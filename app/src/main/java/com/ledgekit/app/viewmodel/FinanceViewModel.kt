@@ -29,11 +29,19 @@ data class FinanceUiState(
         get() = if (selectedWalletId == null) transactions
         else transactions.filter { it.walletId == selectedWalletId || it.toWalletId == selectedWalletId }
 
+    fun categoryEmoji(catId: Long): String {
+        val map = categories.associateBy { it.id }
+        val cat = map[catId] ?: return "🏷️"
+        val parent = cat.parentCategoryId?.let { map[it] }
+        return CategoryEmojiHelper.emojiFor(cat.name, parent?.name, cat.isIncome)
+    }
+
     fun categoryDisplayName(catId: Long): String {
         val map = categories.associateBy { it.id }
         val cat = map[catId] ?: return "Other"
         val parent = cat.parentCategoryId?.let { map[it] }
-        return if (parent != null) "${parent.name} › ${cat.name}" else cat.name
+        val em = CategoryEmojiHelper.emojiFor(cat.name, parent?.name, cat.isIncome)
+        return if (parent != null) "$em ${parent.name} › ${cat.name}" else "$em ${cat.name}"
     }
 
     fun walletBalance(wallet: WalletEntity): Double {
@@ -178,51 +186,137 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         onDone(result)
     }
 
-    fun selectWallet(id: Long?) { selectedWalletId.value = id }
+    fun selectWallet(walletId: Long?) { selectedWalletId.value = walletId }
     fun toggleDarkTheme() { darkTheme.value = !darkTheme.value }
     fun setAccentColor(hex: Long) { accentHex.value = hex }
 
-    fun addTransactions(txs: List<TransactionEntity>) = viewModelScope.launch { dao.insertTransactions(txs) }
-    fun deleteTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.deleteTransaction(tx) }
+    fun addTransactions(list: List<TransactionEntity>) = viewModelScope.launch {
+        dao.insertTransactions(list)
+    }
+
     fun updateTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.updateTransaction(tx) }
     fun markTransactionPaid(tx: TransactionEntity) = viewModelScope.launch { dao.updateTransaction(tx.copy(isPaid = true)) }
 
-    fun addWallet(name: String, initialBalance: Double, colorHex: Long) = viewModelScope.launch {
-        dao.insertWallet(WalletEntity(name = name, initialBalance = initialBalance, colorHex = colorHex))
+    fun deleteTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.deleteTransaction(tx) }
+
+    fun addWallet(name: String, currency: String, initialBal: Double, colorHex: Long) = viewModelScope.launch {
+        dao.insertWallet(WalletEntity(name = name.trim(), currencySymbol = currency, initialBalance = initialBal, colorHex = colorHex))
     }
 
-    fun addCategory(name: String, parentId: Long?, isIncome: Boolean, colorHex: Long) = viewModelScope.launch {
-        dao.insertCategory(CategoryEntity(name = name, parentCategoryId = parentId, isIncome = isIncome, colorHex = colorHex))
-    }
-
-    fun mergeCategories(fromId: Long, toId: Long, onDone: () -> Unit) = viewModelScope.launch {
-        if (fromId != toId) {
-            dao.reassignCategory(fromId, toId)
-            dao.deleteCategoryById(fromId)
+    fun addCategory(name: String, parentCategoryId: Long? = null, isIncome: Boolean = false, colorHex: Long = 0xFF6366F1) =
+        viewModelScope.launch {
+            val clean = name.trim()
+            if (clean.isBlank()) return@launch
+            val parentName = parentCategoryId?.let { pid -> dao.getCategoriesOnce().firstOrNull { it.id == pid }?.name }
+            val emoji = CategoryEmojiHelper.emojiFor(clean, parentName, isIncome)
+            dao.insertCategory(
+                CategoryEntity(
+                    name = clean,
+                    parentCategoryId = parentCategoryId,
+                    iconKey = if (parentCategoryId != null) "subdirectory_arrow_right" else "category",
+                    colorHex = colorHex,
+                    isIncome = isIncome
+                )
+            )
         }
+
+    suspend fun resolveTargetCategoryId(
+        parentNameInput: String,
+        subNameInput: String,
+        fallbackCategoryId: Long,
+        isIncome: Boolean = false
+    ): Long {
+        val pClean = parentNameInput.trim()
+        val sClean = subNameInput.trim()
+        if (pClean.isBlank()) return fallbackCategoryId
+
+        val existing = dao.getCategoriesOnce()
+        var parentCat = existing.firstOrNull {
+            it.parentCategoryId == null && it.name.equals(pClean, ignoreCase = true)
+        }
+        if (parentCat == null) {
+            val newParentId = dao.insertCategory(
+                CategoryEntity(
+                    name = pClean,
+                    parentCategoryId = null,
+                    iconKey = "category",
+                    colorHex = 0xFF6366F1,
+                    isIncome = isIncome
+                )
+            )
+            parentCat = CategoryEntity(id = newParentId, name = pClean, isIncome = isIncome)
+        }
+
+        if (sClean.isBlank()) return parentCat.id
+
+        val latest = dao.getCategoriesOnce()
+        val existingSub = latest.firstOrNull {
+            it.parentCategoryId == parentCat.id && it.name.equals(sClean, ignoreCase = true)
+        }
+        if (existingSub != null) return existingSub.id
+
+        return dao.insertCategory(
+            CategoryEntity(
+                name = sClean,
+                parentCategoryId = parentCat.id,
+                iconKey = "subdirectory_arrow_right",
+                colorHex = parentCat.colorHex,
+                isIncome = isIncome
+            )
+        )
+    }
+
+    fun saveTransactionsSmart(
+        parentCategoryName: String,
+        subCategoryName: String,
+        fallbackCategoryId: Long,
+        isIncome: Boolean = false,
+        buildBatch: (Long) -> List<TransactionEntity>
+    ) = viewModelScope.launch {
+        val targetCatId = resolveTargetCategoryId(parentCategoryName, subCategoryName, fallbackCategoryId, isIncome)
+        dao.insertTransactions(buildBatch(targetCatId))
+    }
+
+    fun updateTransactionSmart(
+        tx: TransactionEntity,
+        parentCategoryName: String,
+        subCategoryName: String
+    ) = viewModelScope.launch {
+        val targetCatId = resolveTargetCategoryId(parentCategoryName, subCategoryName, tx.categoryId, tx.type == TxType.INCOME)
+        dao.updateTransaction(tx.copy(categoryId = targetCatId))
+    }
+
+    fun mergeCategories(fromCategoryId: Long, toCategoryId: Long, onDone: () -> Unit = {}) = viewModelScope.launch {
+        if (fromCategoryId == toCategoryId) return@launch
+        dao.reassignTransactionsCategory(fromCategoryId, toCategoryId)
+        dao.reassignSubcategoriesParent(fromCategoryId, toCategoryId)
+        dao.reassignBudgetsCategory(fromCategoryId, toCategoryId)
+        dao.reassignAssociatedTitlesCategory(fromCategoryId, toCategoryId)
+        dao.deleteCategoryById(fromCategoryId)
         onDone()
     }
 
-    fun addBudget(name: String, limit: Double, categoryId: Long?, colorHex: Long) = viewModelScope.launch {
-        dao.insertBudget(BudgetEntity(name = name, limitAmount = limit, categoryId = categoryId, colorHex = colorHex))
+    fun addBudget(name: String, limitAmount: Double, categoryId: Long?) = viewModelScope.launch {
+        dao.insertBudget(BudgetEntity(name = name.trim(), limitAmount = limitAmount, categoryId = categoryId))
     }
-    fun deleteBudget(b: BudgetEntity) = viewModelScope.launch { dao.deleteBudget(b) }
 
-    fun addGoal(name: String, target: Double, saved: Double, colorHex: Long) = viewModelScope.launch {
-        dao.insertGoal(GoalEntity(name = name, targetAmount = target, savedAmount = saved, colorHex = colorHex))
-    }
-    fun contributeToGoal(goal: GoalEntity, amount: Double) = viewModelScope.launch {
-        dao.updateGoal(goal.copy(savedAmount = (goal.savedAmount + amount).coerceAtLeast(0.0)))
-    }
-    fun deleteGoal(g: GoalEntity) = viewModelScope.launch { dao.deleteGoal(g) }
+    fun deleteBudget(budget: BudgetEntity) = viewModelScope.launch { dao.deleteBudget(budget) }
 
-    fun importCashewSql(uri: Uri, onResult: (Result<CashewImportSummary>) -> Unit) = viewModelScope.launch {
-        val result = withContext(Dispatchers.IO) {
-            runCatching {
-                CashewSqlImporter.importFromUri(getApplication(), uri, dao)
-            }
+    fun addGoal(name: String, targetAmount: Double, savedAmount: Double) = viewModelScope.launch {
+        dao.insertGoal(GoalEntity(name = name.trim(), targetAmount = targetAmount, savedAmount = savedAmount))
+    }
+
+    fun contributeToGoal(goal: GoalEntity, addAmount: Double) = viewModelScope.launch {
+        dao.updateGoal(goal.copy(savedAmount = goal.savedAmount + addAmount))
+    }
+
+    fun deleteGoal(goal: GoalEntity) = viewModelScope.launch { dao.deleteGoal(goal) }
+
+    fun importCashewSql(uri: Uri, onDone: (Result<CashewImportSummary>) -> Unit) = viewModelScope.launch {
+        val res = withContext(Dispatchers.IO) {
+            CashewSqlImporter.importFromUri(getApplication(), uri, dao)
         }
-        onResult(result)
+        onDone(res)
     }
 
     fun exportCashewSqlBytes(onReady: (ByteArray) -> Unit) = viewModelScope.launch {
@@ -233,18 +327,18 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun buildExportCsv(): String {
-        val state = uiState.value
+        val st = uiState.value
         return BackupAndCsvManager.exportTransactionsCsv(
-            transactions = state.filteredTransactions,
-            wallets = state.wallets.associateBy { it.id },
-            categories = state.categories.associateBy { it.id }
+            transactions = st.filteredTransactions,
+            wallets = st.wallets.associateBy { it.id },
+            categories = st.categories.associateBy { it.id }
         )
     }
 
     fun importCsv(csvText: String, onDone: (Int) -> Unit) = viewModelScope.launch {
-        val state = uiState.value
-        val targetWalletId = state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L
-        val parsed = BackupAndCsvManager.parseCsvToTransactions(csvText, targetWalletId, state.categories)
+        val st = uiState.value
+        val targetWalletId = st.selectedWalletId ?: st.wallets.firstOrNull()?.id ?: 1L
+        val parsed = BackupAndCsvManager.parseCsvToTransactions(csvText, targetWalletId, st.categories)
         if (parsed.isNotEmpty()) dao.insertTransactions(parsed)
         onDone(parsed.size)
     }
