@@ -241,3 +241,129 @@ fun HomeScreen(
                         Button(onClick = onImportCashewSql, modifier = Modifier.fillMaxWidth()) {
                             Text("Import Cashew .sql Backup")
                         }
+                    }
+                }
+            }
+        } else {
+            groupedByDay.forEach { (dayKey, dayTxs) ->
+                val sampleMillis = dayTxs.first().dateMillis
+                val headerDate = dayHeaderFmt.format(Date(sampleMillis))
+                val dayNet = dayTxs.sumOf { tx ->
+                    when (tx.type) {
+                        TxType.INCOME, TxType.BORROWED -> tx.amount
+                        TxType.EXPENSE, TxType.LENT -> -tx.amount
+                        else -> 0.0
+                    }
+                }
+                val netFormatted = if (dayNet < 0) "-${formatINR(kotlin.math.abs(dayNet))}" else formatINR(dayNet)
+
+                item(key = "hdr_$dayKey") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = headerDate,
+                            color = Color(0xFF94A3B8),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = netFormatted,
+                            color = Color(0xFF94A3B8),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                items(dayTxs.size, key = { idx -> "tx_${dayTxs[idx].id}" }) { idx ->
+                    val tx = dayTxs[idx]
+                    val cat = state.categories.firstOrNull { it.id == tx.categoryId }
+                    val parent = cat?.parentCategoryId?.let { pid -> state.categories.firstOrNull { it.id == pid } }
+                    val pillName = cat?.name ?: "Other"
+                    val pillEmoji = CategoryEmojiHelper.emojiFor(pillName, parent?.name, cat?.isIncome == true)
+
+                    DayGroupedTransactionRow(
+                        tx = tx,
+                        emoji = pillEmoji,
+                        pillLabel = pillName,
+                        onClick = { onEditTx(tx) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayGroupedTransactionRow(
+    tx: TransactionEntity,
+    emoji: String,
+    pillLabel: String,
+    onClick: () -> Unit
+) {
+    val isExpense = tx.type == TxType.EXPENSE || tx.type == TxType.LENT
+    val amountColor = if (isExpense) Color(0xFFFF5A5F) else Color(0xFF22C55E)
+    val prefix = if (isExpense) "▾ " else "▴ "
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Soft circular icon medallion on the left
+        Surface(
+            shape = CircleShape,
+            color = Color(0xFF282E42),
+            modifier = Modifier.size(44.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(text = emoji, fontSize = 20.sp)
+            }
+        }
+
+        // Title + small pill badge with emoji and category name
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = tx.title.ifBlank { pillLabel },
+                color = Color(0xFFF1F5F9),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = Color(0xFF202536)
+            ) {
+                Text(
+                    text = "$emoji $pillLabel",
+                    color = Color(0xFFCBD5E1),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                )
+            }
+        }
+
+        // Right-aligned colored amount with triangle indicator
+        Text(
+            text = "$prefix${formatINR(tx.amount)}",
+            color = amountColor,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
