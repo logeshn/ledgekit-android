@@ -29,6 +29,8 @@ fun SettingsScreen(
     onImportCashewSql: () -> Unit,
     onBackupDriveJson: () -> Unit,
     onRestoreDriveJson: () -> Unit,
+    onSignOut: () -> Unit,
+    onExportCashewSql: () -> Unit,
     onExportCsv: () -> Unit,
     onImportCsv: () -> Unit
 ) {
@@ -60,18 +62,24 @@ fun SettingsScreen(
             }
         }
 
-        // Google Drive Full Backup & Restore
+        // Signed-In Google Account & Dedicated Drive Sync
         item {
             Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Google Drive Backup & Restore", fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(state.userName ?: "Google Account", fontWeight = FontWeight.Bold)
+                            Text(state.userEmail ?: "Not signed in", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                        TextButton(onClick = onSignOut) { Text("Sign Out") }
+                    }
                     Text(
-                        "Save a complete JSON snapshot (wallets, categories, subcategories, transactions, budgets & goals) directly to your Google Drive folder via Android's native Drive picker.",
+                        "Backups are saved exclusively to this Google account's private Drive App Data folder.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = onBackupDriveJson, modifier = Modifier.weight(1f)) { Text("Backup to Drive") }
-                        FilledTonalButton(onClick = onRestoreDriveJson, modifier = Modifier.weight(1f)) { Text("Restore Backup") }
+                        Button(onClick = onBackupDriveJson, modifier = Modifier.weight(1f)) { Text("Sync to Drive") }
+                        FilledTonalButton(onClick = onRestoreDriveJson, modifier = Modifier.weight(1f)) { Text("Restore Drive") }
                     }
                 }
             }
@@ -86,9 +94,10 @@ fun SettingsScreen(
                         "Import CSVs from the OrderVault Chrome Extension (Zomato, Swiggy, Zepto, Blinkit, Flipkart Min, Amazon Now) directly into your active wallet.",
                         style = MaterialTheme.typography.bodySmall
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = onExportCsv, modifier = Modifier.weight(1f)) { Text("Export CSV") }
-                        FilledTonalButton(onClick = onImportCsv, modifier = Modifier.weight(1f)) { Text("Import CSV") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onExportCashewSql, modifier = Modifier.weight(1f)) { Text("Export .sql") }
+                        FilledTonalButton(onClick = onExportCsv, modifier = Modifier.weight(1f)) { Text("Export CSV") }
+                        OutlinedButton(onClick = onImportCsv, modifier = Modifier.weight(1f)) { Text("Import CSV") }
                     }
                 }
             }

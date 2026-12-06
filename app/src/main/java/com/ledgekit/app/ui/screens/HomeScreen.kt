@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,7 @@ fun HomeScreen(
     state: FinanceUiState,
     onSelectWallet: (Long?) -> Unit,
     onMarkPaid: (TransactionEntity) -> Unit,
+    onEditTx: (TransactionEntity) -> Unit,
     onDeleteTx: (TransactionEntity) -> Unit,
     onImportCashewSql: () -> Unit
 ) {
@@ -41,13 +43,36 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text("LedgeKit", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-            Text(
-                "Balance: ${formatINR(state.totalBalance)}",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary,
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
+                                Color(0xFF0F172A)
+                            )
+                        )
+                    )
+                    .padding(20.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("LedgeKit", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Bold)
+                        Text(state.userName ?: "", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.75f))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text("TOTAL BALANCE", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
+                    Text(
+                        formatINR(state.totalBalance),
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
+                    )
+                }
+            }
         }
 
         item {
@@ -164,6 +189,7 @@ fun HomeScreen(
                         "${walletMap[tx.walletId]?.name ?: "Wallet"} → ${walletMap[tx.toWalletId]?.name ?: "Wallet"}"
                     } else state.categoryDisplayName(tx.categoryId),
                     categoryColor = Color(state.categories.firstOrNull { it.id == tx.categoryId }?.colorHex ?: 0xFF3B82F6),
+                    onEdit = { onEditTx(tx) },
                     onDelete = { onDeleteTx(tx) }
                 )
             }
@@ -202,6 +228,7 @@ fun TransactionRow(
     tx: TransactionEntity,
     categoryLabel: String,
     categoryColor: Color,
+    onEdit: () -> Unit = {},
     onDelete: () -> Unit
 ) {
     val isPositive = tx.type == TxType.INCOME || tx.type == TxType.BORROWED
@@ -212,7 +239,11 @@ fun TransactionRow(
         else -> Color(0xFFF59E0B)
     }
 
-    Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.clickable { onEdit() }
+    ) {
         Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier.size(40.dp).clip(CircleShape).background(categoryColor.copy(alpha = 0.2f)),

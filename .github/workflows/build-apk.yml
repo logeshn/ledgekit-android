@@ -26,7 +26,10 @@ jobs:
       - name: Decode Keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: echo "$KEYSTORE_BASE64" | base64 --decode > ledgekit.jks
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > ledgekit.jks
+          fi
 
       - name: Build Signed Debug APK
         env:
@@ -38,5 +41,5 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LedgeKit-v2-APK
+          name: LedgeKit-v4-APK
           path: app/build/outputs/apk/debug/app-debug.apk

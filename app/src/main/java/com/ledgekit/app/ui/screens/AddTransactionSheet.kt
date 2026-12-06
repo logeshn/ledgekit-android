@@ -21,14 +21,18 @@ import com.ledgekit.app.viewmodel.FinanceUiState
 @Composable
 fun AddTransactionSheet(
     state: FinanceUiState,
+    initialTx: TransactionEntity? = null,
     onDismiss: () -> Unit,
-    onSaveBatch: (List<TransactionEntity>) -> Unit
+    onSaveBatch: (List<TransactionEntity>) -> Unit,
+    onUpdateTx: (TransactionEntity) -> Unit = {}
 ) {
-    var txType by remember { mutableStateOf(TxType.EXPENSE) }
-    var amountText by remember { mutableStateOf("") }
-    var title by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    var isPaid by remember { mutableStateOf(true) }
+    var txType by remember(initialTx) { mutableStateOf(initialTx?.type ?: TxType.EXPENSE) }
+    var amountText by remember(initialTx) {
+        mutableStateOf(initialTx?.amount?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "")
+    }
+    var title by remember(initialTx) { mutableStateOf(initialTx?.title ?: "") }
+    var note by remember(initialTx) { mutableStateOf(initialTx?.note ?: "") }
+    var isPaid by remember(initialTx) { mutableStateOf(initialTx?.isPaid ?: true) }
     var splitCount by remember { mutableStateOf("1") }
 
     // Online Order Pipe Template state
@@ -38,7 +42,7 @@ fun AddTransactionSheet(
     var orderLocation by remember { mutableStateOf("Chennai") }
     var orderItems by remember { mutableStateOf("") }
 
-    var fromWalletId by remember { mutableStateOf(state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L) }
+    var fromWalletId by remember(initialTx) { mutableStateOf(initialTx?.walletId ?: state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L) }
     var toWalletId by remember {
         mutableStateOf(state.wallets.firstOrNull { it.id != fromWalletId }?.id ?: fromWalletId)
     }
@@ -82,7 +86,7 @@ fun AddTransactionSheet(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Add Transaction", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(if (initialTx != null) "Edit Transaction" else "Add Transaction", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
 
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val types = listOf(
@@ -270,6 +274,26 @@ fun AddTransactionSheet(
                         val batch = mutableListOf<TransactionEntity>()
                         val people = (splitCount.toIntOrNull() ?: 1).coerceAtLeast(1)
 
+                        if (initialTx != null) {
+                            onUpdateTx(
+                                initialTx.copy(
+                                    walletId = fromWalletId,
+                                    toWalletId = if (txType == TxType.TRANSFER) toWalletId else null,
+                                    categoryId = selectedCategoryId,
+                                    title = title.trim().ifBlank {
+                                        if (txType == TxType.TRANSFER) "Wallet Transfer"
+                                        else state.categories.firstOrNull { it.id == selectedCategoryId }?.name ?: "Transaction"
+                                    },
+                                    note = note.trim(),
+                                    amount = amt,
+                                    type = txType,
+                                    isPaid = isPaid
+                                )
+                            )
+                            onDismiss()
+                            return@Button
+                        }
+
                         if (txType == TxType.EXPENSE && people > 1) {
                             val myShare = amt / people
                             val lentShare = amt - myShare
@@ -312,7 +336,7 @@ fun AddTransactionSheet(
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp)
             ) {
-                Text("Save Transaction")
+                Text(if (initialTx != null) "Update Transaction" else "Save Transaction")
             }
 
             Spacer(Modifier.height(16.dp))

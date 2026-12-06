@@ -30,6 +30,7 @@ import java.util.*
 @Composable
 fun CalendarScreen(
     state: FinanceUiState,
+    onEditTx: (TransactionEntity) -> Unit = {},
     onDeleteTx: (TransactionEntity) -> Unit
 ) {
     var year by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.YEAR)) }
@@ -155,6 +156,7 @@ fun CalendarScreen(
                             "${walletMap[tx.walletId]?.name ?: "Wallet"} → ${walletMap[tx.toWalletId]?.name ?: "Wallet"}"
                         } else state.categoryDisplayName(tx.categoryId),
                         categoryColor = Color(state.categories.firstOrNull { it.id == tx.categoryId }?.colorHex ?: 0xFF3B82F6),
+                        onEdit = { onEditTx(tx) },
                         onDelete = { onDeleteTx(tx) }
                     )
                 }

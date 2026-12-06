@@ -20,7 +20,10 @@ data class FinanceUiState(
     val goals: List<GoalEntity> = emptyList(),
     val associatedTitles: List<AssociatedTitleEntity> = emptyList(),
     val darkTheme: Boolean = true,
-    val accentHex: Long = 0xFF6366F1
+    val accentHex: Long = 0xFF6366F1,
+    val userEmail: String? = null,
+    val userName: String? = null,
+    val lastDriveSyncMillis: Long = 0L
 ) {
     val filteredTransactions: List<TransactionEntity>
         get() = if (selectedWalletId == null) transactions
@@ -97,6 +100,10 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     private val selectedWalletId = MutableStateFlow<Long?>(null)
     private val darkTheme = MutableStateFlow(true)
     private val accentHex = MutableStateFlow(0xFF6366F1L)
+    private val userEmailFlow = MutableStateFlow(GoogleDriveAuthManager.getSavedEmail(application))
+    private val userNameFlow = MutableStateFlow(GoogleDriveAuthManager.getSavedName(application))
+    private val lastSyncFlow = MutableStateFlow(GoogleDriveAuthManager.getLastSyncTime(application))
+    private var cachedAccessToken: String? = null
 
     private val coreFlow = combine(
         dao.observeWallets(),
@@ -106,13 +113,15 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         dao.observeGoals()
     ) { w, c, t, b, g -> arrayOf(w, c, t, b, g) }
 
+    private val authFlow = combine(userEmailFlow, userNameFlow, lastSyncFlow) { e, n, s -> Triple(e, n, s) }
+    private val prefsFlow = combine(selectedWalletId, darkTheme, accentHex) { w, d, a -> Triple(w, d, a) }
+
     val uiState: StateFlow<FinanceUiState> = combine(
         coreFlow,
         dao.observeAssociatedTitles(),
-        selectedWalletId,
-        darkTheme,
-        accentHex
-    ) { core, assoc, selWallet, dark, accent ->
+        prefsFlow,
+        authFlow
+    ) { core, assoc, prefs, auth ->
         @Suppress("UNCHECKED_CAST")
         FinanceUiState(
             wallets = core[0] as List<WalletEntity>,
@@ -121,11 +130,53 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             budgets = core[3] as List<BudgetEntity>,
             goals = core[4] as List<GoalEntity>,
             associatedTitles = assoc,
-            selectedWalletId = selWallet,
-            darkTheme = dark,
-            accentHex = accent
+            selectedWalletId = prefs.first,
+            darkTheme = prefs.second,
+            accentHex = prefs.third,
+            userEmail = auth.first,
+            userName = auth.second,
+            lastDriveSyncMillis = auth.third
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FinanceUiState())
+
+    fun completeGoogleSignIn(accessToken: String, onDone: (Result<String>) -> Unit) = viewModelScope.launch {
+        val result = runCatching {
+            val (email, name) = GoogleDriveAuthManager.fetchUserProfile(accessToken)
+            cachedAccessToken = accessToken
+            GoogleDriveAuthManager.saveSignedInUser(getApplication(), email, name)
+            userEmailFlow.value = email
+            userNameFlow.value = name
+            email
+        }
+        onDone(result)
+    }
+
+    fun signOutGoogle() {
+        cachedAccessToken = null
+        GoogleDriveAuthManager.clearSession(getApplication())
+        userEmailFlow.value = null
+        userNameFlow.value = null
+        lastSyncFlow.value = 0L
+    }
+
+    fun backupToSignedInDrive(accessToken: String, onDone: (Result<Unit>) -> Unit) = viewModelScope.launch {
+        val result = runCatching {
+            val json = BackupAndCsvManager.exportFullBackupJson(dao)
+            GoogleDriveAuthManager.uploadBackupToDrive(accessToken, json)
+            val now = System.currentTimeMillis()
+            GoogleDriveAuthManager.saveLastSyncTime(getApplication(), now)
+            lastSyncFlow.value = now
+        }
+        onDone(result)
+    }
+
+    fun restoreFromSignedInDrive(accessToken: String, onDone: (Result<Int>) -> Unit) = viewModelScope.launch {
+        val result = runCatching {
+            val json = GoogleDriveAuthManager.downloadBackupFromDrive(accessToken)
+            BackupAndCsvManager.restoreFullBackupJson(dao, json)
+        }
+        onDone(result)
+    }
 
     fun selectWallet(id: Long?) { selectedWalletId.value = id }
     fun toggleDarkTheme() { darkTheme.value = !darkTheme.value }
@@ -133,6 +184,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun addTransactions(txs: List<TransactionEntity>) = viewModelScope.launch { dao.insertTransactions(txs) }
     fun deleteTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.deleteTransaction(tx) }
+    fun updateTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.updateTransaction(tx) }
     fun markTransactionPaid(tx: TransactionEntity) = viewModelScope.launch { dao.updateTransaction(tx.copy(isPaid = true)) }
 
     fun addWallet(name: String, initialBalance: Double, colorHex: Long) = viewModelScope.launch {
@@ -171,6 +223,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         onResult(result)
+    }
+
+    fun exportCashewSqlBytes(onReady: (ByteArray) -> Unit) = viewModelScope.launch {
+        val bytes = withContext(Dispatchers.IO) {
+            CashewSqlExporter.buildCashewSqliteBytes(getApplication(), dao)
+        }
+        onReady(bytes)
     }
 
     fun buildExportCsv(): String {

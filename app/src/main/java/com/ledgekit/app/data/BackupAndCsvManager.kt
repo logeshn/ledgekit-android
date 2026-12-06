@@ -170,7 +170,7 @@ object BackupAndCsvManager {
         return txs.size
     }
 
-   private fun escape(s: String): String {
+    private fun escape(s: String): String {
         return if (s.contains(",") || s.contains("\"") || s.contains("\n")) {
             "\"" + s.replace("\"", "\"\"") + "\""
         } else s
