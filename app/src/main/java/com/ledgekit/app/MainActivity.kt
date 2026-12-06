@@ -227,7 +227,8 @@ class MainActivity : ComponentActivity() {
                                         showAddSheet = true
                                     },
                                     onDeleteTx = vm::deleteTransaction,
-                                    onImportCashewSql = { cashewSqlLauncher.launch(arrayOf("*/*")) }
+                                    onImportCashewSql = { cashewSqlLauncher.launch(arrayOf("*/*")) },
+                                    onViewAllTransactions = { tab = 1 }
                                 )
                                 1 -> CalendarScreen(
                                     state = state,
@@ -280,7 +281,9 @@ class MainActivity : ComponentActivity() {
                                     editingTx = null
                                 },
                                 onSaveBatch = vm::addTransactions,
-                                onUpdateTx = vm::updateTransaction
+                                onUpdateTx = vm::updateTransaction,
+                                onSaveSmart = vm::saveTransactionsSmart,
+                                onUpdateSmart = vm::updateTransactionSmart
                             )
                         }
                     }
