@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.BackupAndCsvManager
 import com.ledgekit.app.data.CategoryEmojiHelper
@@ -21,6 +22,13 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.viewmodel.FinanceUiState
+
+private data class TitleSuggestion(
+    val title: String,
+    val categoryId: Long,
+    val count: Int,
+    val sampleNote: String
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,6 +46,7 @@ fun AddTransactionSheet(
         mutableStateOf(initialTx?.amount?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "")
     }
     var title by remember(initialTx) { mutableStateOf(initialTx?.title ?: "") }
+    var titleDropdownOpen by remember { mutableStateOf(false) }
     var note by remember(initialTx) { mutableStateOf(initialTx?.note ?: "") }
     var isPaid by remember(initialTx) { mutableStateOf(initialTx?.isPaid ?: true) }
     var splitCount by remember { mutableStateOf("1") }
@@ -59,11 +68,114 @@ fun AddTransactionSheet(
     }
 
     val isInc = txType == TxType.INCOME
-    val parentCategories = state.categories.filter { it.parentCategoryId == null && it.isIncome == isInc }
-    var selectedParentId by remember(txType) { mutableStateOf(parentCategories.firstOrNull()?.id ?: 1L) }
-    val subCategories = state.categories.filter { it.parentCategoryId == selectedParentId }
-    var selectedCategoryId by remember(selectedParentId, txType) {
-        mutableStateOf(subCategories.firstOrNull()?.id ?: selectedParentId)
+    val allParents = remember(state.categories, isInc) {
+        state.categories.filter { it.parentCategoryId == null && it.isIncome == isInc }
+    }
+    val initCat = remember(initialTx, state.categories) {
+        initialTx?.let { t -> state.categories.firstOrNull { it.id == t.categoryId } }
+    }
+    val initParent = remember(initCat, allParents) {
+        if (initCat?.parentCategoryId != null) {
+            allParents.firstOrNull { it.id == initCat.parentCategoryId }
+        } else {
+            initCat ?: allParents.firstOrNull()
+        }
+    }
+    val initSubName = remember(initCat) {
+        if (initCat?.parentCategoryId != null) initCat.name else ""
+    }
+
+    var selectedParentId by remember(txType, initialTx) {
+        mutableStateOf(initParent?.id ?: allParents.firstOrNull()?.id ?: 1L)
+    }
+    var selectedCategoryId by remember(selectedParentId, txType, initialTx) {
+        mutableStateOf(initialTx?.categoryId ?: selectedParentId)
+    }
+
+    var categoryInput by remember(initialTx, txType) { mutableStateOf(initParent?.name ?: "") }
+    var categoryDropdownOpen by remember { mutableStateOf(false) }
+
+    val matchedParent = remember(categoryInput, allParents) {
+        allParents.firstOrNull { it.name.equals(categoryInput.trim(), ignoreCase = true) }
+    }
+    val categorySuggestions = remember(categoryInput, allParents) {
+        val q = categoryInput.trim()
+        if (q.isEmpty()) allParents
+        else allParents.filter { it.name.contains(q, ignoreCase = true) }
+    }
+
+    val availableSubs = remember(matchedParent, state.categories) {
+        if (matchedParent == null) emptyList()
+        else state.categories.filter { it.parentCategoryId == matchedParent.id }
+    }
+    var subInput by remember(initialTx, matchedParent?.id) { mutableStateOf(initSubName) }
+    var subDropdownOpen by remember { mutableStateOf(false) }
+
+    val subSuggestions = remember(subInput, availableSubs) {
+        val q = subInput.trim()
+        if (q.isEmpty()) availableSubs
+        else availableSubs.filter { it.name.contains(q, ignoreCase = true) }
+    }
+
+    // Build title history suggestions combining Cashew associated_titles + past transactions
+    val titleHistory = remember(state.associatedTitles, state.transactions, txType) {
+        val map = linkedMapOf<String, TitleSuggestion>()
+        for (a in state.associatedTitles) {
+            val k = a.title.trim()
+            if (k.isNotBlank() && !map.containsKey(k.lowercase())) {
+                map[k.lowercase()] = TitleSuggestion(title = k, categoryId = a.categoryId, count = 10, sampleNote = "")
+            }
+        }
+        val txGroups = state.transactions
+            .filter { txType == TxType.TRANSFER || (it.type == TxType.INCOME) == isInc }
+            .groupBy { it.title.trim().lowercase() }
+        for ((_, list) in txGroups) {
+            val sample = list.firstOrNull { it.title.isNotBlank() } ?: continue
+            val cleanTitle = sample.title.trim()
+            val key = cleanTitle.lowercase()
+            val existing = map[key]
+            if (existing != null) {
+                map[key] = existing.copy(
+                    count = existing.count + list.size,
+                    sampleNote = existing.sampleNote.ifBlank { sample.note }
+                )
+            } else {
+                map[key] = TitleSuggestion(
+                    title = cleanTitle,
+                    categoryId = sample.categoryId,
+                    count = list.size,
+                    sampleNote = sample.note
+                )
+            }
+        }
+        map.values.sortedByDescending { it.count }.toList()
+    }
+
+    val matchingTitles = remember(title, titleHistory) {
+        val q = title.trim()
+        if (q.isEmpty()) titleHistory.take(8)
+        else titleHistory.filter { it.title.contains(q, ignoreCase = true) }.take(8)
+    }
+
+    fun applyCategoryById(targetCatId: Long) {
+        val cat = state.categories.firstOrNull { it.id == targetCatId } ?: return
+        val parent = if (cat.parentCategoryId != null) {
+            state.categories.firstOrNull { it.id == cat.parentCategoryId }
+        } else cat
+        if (parent != null) {
+            selectedParentId = parent.id
+            categoryInput = parent.name
+        }
+        if (cat.parentCategoryId != null) {
+            subInput = cat.name
+            selectedCategoryId = cat.id
+            if (cat.name.contains("delivery", true) || cat.name.contains("quick", true) || cat.name.contains("online", true)) {
+                isOnlineOrder = true
+            }
+        } else {
+            subInput = ""
+            selectedCategoryId = cat.id
+        }
     }
 
     fun buildPipeNote(): String {
@@ -86,6 +198,16 @@ fun AddTransactionSheet(
                 }
                 title = "$mealHint - ${orderLocation.ifBlank { "Online" }} Online Order"
             }
+        }
+    }
+
+    LaunchedEffect(matchedParent?.id, subInput, availableSubs) {
+        val exactSub = availableSubs.firstOrNull { it.name.equals(subInput.trim(), ignoreCase = true) }
+        if (exactSub != null) {
+            selectedCategoryId = exactSub.id
+        } else if (matchedParent != null) {
+            selectedParentId = matchedParent.id
+            selectedCategoryId = matchedParent.id
         }
     }
 
@@ -124,33 +246,70 @@ fun AddTransactionSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            OutlinedTextField(
-                value = title,
-                onValueChange = { newTitle ->
-                    title = newTitle
-                    if (newTitle.contains("online order", ignoreCase = true)) {
-                        isOnlineOrder = true
-                    }
-                    if (txType != TxType.TRANSFER) {
-                        val assoc = state.associatedTitles.firstOrNull {
-                            if (it.isExactMatch) it.title.equals(newTitle.trim(), ignoreCase = true)
-                            else newTitle.contains(it.title, ignoreCase = true)
+            // Title Typeahead Field — loads matching existing titles & prefills Category + Subcategory on selection
+            Box(modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { newTitle ->
+                        title = newTitle
+                        titleDropdownOpen = true
+                        if (newTitle.contains("online order", ignoreCase = true)) {
+                            isOnlineOrder = true
                         }
-                        val matchedCatId = assoc?.categoryId
-                            ?: BackupAndCsvManager.suggestCategoryId(newTitle, state.categories, isInc)
-                        if (matchedCatId != null) {
-                            val cat = state.categories.firstOrNull { it.id == matchedCatId }
-                            if (cat != null) {
-                                selectedParentId = cat.parentCategoryId ?: cat.id
-                                selectedCategoryId = cat.id
+                        if (txType != TxType.TRANSFER) {
+                            val exact = titleHistory.firstOrNull { it.title.equals(newTitle.trim(), ignoreCase = true) }
+                            val fallbackCatId = exact?.categoryId
+                                ?: BackupAndCsvManager.suggestCategoryId(newTitle, state.categories, isInc)
+                            if (fallbackCatId != null) {
+                                applyCategoryById(fallbackCatId)
                             }
                         }
+                    },
+                    label = {
+                        Text(
+                            if (txType == TxType.TRANSFER) "Transfer Note (optional)"
+                            else "Title (type to search & prefill category)"
+                        )
+                    },
+                    singleLine = true,
+                    trailingIcon = {
+                        if (matchingTitles.isNotEmpty()) {
+                            IconButton(onClick = { titleDropdownOpen = !titleDropdownOpen }) {
+                                Icon(
+                                    if (titleDropdownOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = "Saved titles"
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                DropdownMenu(
+                    expanded = titleDropdownOpen && matchingTitles.isNotEmpty(),
+                    onDismissRequest = { titleDropdownOpen = false },
+                    modifier = Modifier.fillMaxWidth(0.88f)
+                ) {
+                    matchingTitles.forEach { sug ->
+                        val cat = state.categories.firstOrNull { it.id == sug.categoryId }
+                        val parent = cat?.parentCategoryId?.let { pid -> state.categories.firstOrNull { it.id == pid } }
+                        val em = CategoryEmojiHelper.emojiFor(cat?.name ?: sug.title, parent?.name, cat?.isIncome == true)
+                        val catSummary = if (parent != null) "${parent.name} › ${cat.name}" else (cat?.name ?: "Other")
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(sug.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("$em $catSummary (${sug.count}×)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            },
+                            onClick = {
+                                title = sug.title
+                                applyCategoryById(sug.categoryId)
+                                titleDropdownOpen = false
+                            }
+                        )
                     }
-                },
-                label = { Text(if (txType == TxType.TRANSFER) "Transfer Note (optional)" else "Title (auto-matches your Cashew history)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+                }
+            }
 
             if (txType == TxType.EXPENSE) {
                 Row(
@@ -233,62 +392,7 @@ fun AddTransactionSheet(
                     }
                 }
             } else {
-                // Typeahead Category & Subcategory Dropdowns (select existing or create typed value)
-                val allParents = remember(state.categories, isInc) {
-                    state.categories.filter { it.parentCategoryId == null && it.isIncome == isInc }
-                }
-                val initCat = remember(initialTx, state.categories) {
-                    initialTx?.let { t -> state.categories.firstOrNull { it.id == t.categoryId } }
-                }
-                val initParent = remember(initCat, allParents) {
-                    if (initCat?.parentCategoryId != null) {
-                        allParents.firstOrNull { it.id == initCat.parentCategoryId }
-                    } else {
-                        initCat ?: allParents.firstOrNull()
-                    }
-                }
-                val initSubName = remember(initCat) {
-                    if (initCat?.parentCategoryId != null) initCat.name else ""
-                }
-
-                var categoryInput by remember(initialTx, txType) { mutableStateOf(initParent?.name ?: "") }
-                var categoryDropdownOpen by remember { mutableStateOf(false) }
-
-                val matchedParent = remember(categoryInput, allParents) {
-                    allParents.firstOrNull { it.name.equals(categoryInput.trim(), ignoreCase = true) }
-                }
-                val categorySuggestions = remember(categoryInput, allParents) {
-                    val q = categoryInput.trim()
-                    if (q.isEmpty()) allParents
-                    else allParents.filter { it.name.contains(q, ignoreCase = true) }
-                }
-
-                val availableSubs = remember(matchedParent, state.categories) {
-                    if (matchedParent == null) emptyList()
-                    else state.categories.filter { it.parentCategoryId == matchedParent.id }
-                }
-                var subInput by remember(initialTx, matchedParent?.id) { mutableStateOf(initSubName) }
-                var subDropdownOpen by remember { mutableStateOf(false) }
-
-                val subSuggestions = remember(subInput, availableSubs) {
-                    val q = subInput.trim()
-                    if (q.isEmpty()) availableSubs
-                    else availableSubs.filter { it.name.contains(q, ignoreCase = true) }
-                }
-
-                LaunchedEffect(matchedParent?.id, subInput, availableSubs) {
-                    val exactSub = availableSubs.firstOrNull { it.name.equals(subInput.trim(), ignoreCase = true) }
-                    if (exactSub != null) {
-                        selectedCategoryId = exactSub.id
-                        if (exactSub.name.contains("delivery", true) || exactSub.name.contains("quick", true) || exactSub.name.contains("online", true)) {
-                            isOnlineOrder = true
-                        }
-                    } else if (matchedParent != null) {
-                        selectedParentId = matchedParent.id
-                        selectedCategoryId = matchedParent.id
-                    }
-                }
-
+                // Typeahead Category Dropdown (select existing or create typed value)
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
                         value = categoryInput,
@@ -345,6 +449,7 @@ fun AddTransactionSheet(
                     }
                 }
 
+                // Typeahead Subcategory Dropdown (select existing or create typed value)
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
                         value = subInput,
