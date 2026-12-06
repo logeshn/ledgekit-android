@@ -10,7 +10,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,10 +20,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.ledgekit.app.data.CategoryEmojiHelper
-import com.ledgekit.app.data.TransactionEntity
-import com.ledgekit.app.data.TxType
-import com.ledgekit.app.ui.components.*
+import com.ledgekit.app.data.*
+import com.ledgekit.app.ui.components.formatCompactINR
+import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.text.SimpleDateFormat
 import java.util.*
@@ -40,21 +39,8 @@ fun HomeScreen(
     onViewAllTransactions: () -> Unit = {}
 ) {
     var quickSearch by remember { mutableStateOf("") }
-    val walletMap = remember(state.wallets) { state.wallets.associateBy { it.id } }
-
-    val displayedTx = remember(state.filteredTransactions, quickSearch) {
-        val q = quickSearch.trim().lowercase()
-        if (q.isEmpty()) state.filteredTransactions.take(25)
-        else state.filteredTransactions.filter {
-            it.title.lowercase().contains(q) ||
-                it.note.lowercase().contains(q) ||
-                state.categoryDisplayName(it.categoryId).lowercase().contains(q)
-        }.take(40)
-    }
-
-    val upcomingUnpaid = remember(state.filteredTransactions) {
-        state.filteredTransactions.filter { !it.isPaid }
-    }
+    val walletMap = state.wallets.associateBy { it.id }
+    val pendingDebts = state.filteredTransactions.filter { !it.isPaid || it.type == TxType.BORROWED || it.type == TxType.LENT }.take(3)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -94,99 +80,73 @@ fun HomeScreen(
             }
         }
 
-        // Wallet Switcher Strip
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 item {
-                    FilterChip(
+                    WalletChip(
+                        name = "All Wallets",
+                        balance = state.wallets.sumOf { state.walletBalance(it) },
+                        color = MaterialTheme.colorScheme.primary,
                         selected = state.selectedWalletId == null,
-                        onClick = { onSelectWallet(null) },
-                        label = { Text("All Wallets") }
+                        onClick = { onSelectWallet(null) }
                     )
                 }
                 items(state.wallets) { w ->
-                    FilterChip(
+                    WalletChip(
+                        name = w.name,
+                        balance = state.walletBalance(w),
+                        color = Color(w.colorHex),
                         selected = state.selectedWalletId == w.id,
-                        onClick = { onSelectWallet(w.id) },
-                        label = { Text("${w.name} (${formatCompactINR(state.walletBalance(w))})") }
+                        onClick = { onSelectWallet(w.id) }
                     )
                 }
             }
         }
 
-        // Monthly Income & Expense Summary
         item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Card(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text("Monthly Income", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(4.dp))
-                        Text(formatINR(state.monthIncome), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
-                    }
-                }
-                Card(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text("Monthly Expense", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(4.dp))
-                        Text(formatINR(state.monthExpense), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SummaryCard("This Month Income", formatINR(state.monthIncome), Color(0xFF10B981), Modifier.weight(1f))
+                SummaryCard("This Month Expense", formatINR(state.monthExpense), Color(0xFFEF4444), Modifier.weight(1f))
+            }
+        }
+
+        if (state.budgets.isNotEmpty()) {
+            item { Text("Budgets", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+            items(state.budgets.take(2)) { b ->
+                val spent = state.budgetSpent(b)
+                val progress = (spent / b.limitAmount.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
+                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(b.name, fontWeight = FontWeight.SemiBold)
+                            Text("${formatINR(spent)} / ${formatINR(b.limitAmount)}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)),
+                            color = if (spent > b.limitAmount) Color(0xFFEF4444) else Color(b.colorHex)
+                        )
                     }
                 }
             }
         }
 
-        // One-Tap Cashew .sql Migration Banner (shown if fewer than 20 transactions exist)
-        if (state.transactions.size < 20) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(Icons.Default.FileUpload, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Import Existing Cashew Data", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text("Load your .sql backup file in one tap.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
-                        Button(onClick = onImportCashewSql) {
-                            Text("Import .sql")
-                        }
-                    }
-                }
-            }
-        }
-
-        // Upcoming / Unpaid Transactions
-        if (upcomingUnpaid.isNotEmpty()) {
-            item {
-                Text("Upcoming / Unpaid (${upcomingUnpaid.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
-            items(upcomingUnpaid, key = { "unpaid_${it.id}" }) { tx ->
-                Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        if (pendingDebts.isNotEmpty()) {
+            item { Text("Upcoming & Debts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+            items(pendingDebts) { tx ->
+                Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(tx.title, fontWeight = FontWeight.SemiBold)
-                            Text("${state.categoryDisplayName(tx.categoryId)} · ${formatShortDate(tx.dateMillis)}", style = MaterialTheme.typography.bodySmall)
+                            Text("${tx.type} • ${formatINR(tx.amount)}", style = MaterialTheme.typography.bodySmall)
                         }
-                        TextButton(onClick = { onMarkPaid(tx) }) {
-                            Text("Mark Paid")
+                        if (!tx.isPaid) {
+                            FilledTonalButton(onClick = { onMarkPaid(tx) }) { Text("Mark Paid") }
                         }
-                        Text(formatINR(tx.amount), fontWeight = FontWeight.Bold, color = Color(0xFFF59E0B))
                     }
                 }
             }
@@ -279,19 +239,64 @@ fun HomeScreen(
                 }
             }
         }
+        if (state.filteredTransactions.isEmpty()) {
+            item {
+                Card(shape = RoundedCornerShape(16.dp)) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "No transactions yet. Import your Cashew .sql backup in one tap, or tap + to add an entry.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Button(onClick = onImportCashewSql, modifier = Modifier.fillMaxWidth()) {
+                            Text("Import Cashew .sql Backup")
+                        }
+                    }
+                }
+            }
+        } else {
+            val shown = state.filteredTransactions.filter { tx ->
+                quickSearch.isBlank() ||
+                    tx.title.contains(quickSearch, true) ||
+                    tx.note.contains(quickSearch, true) ||
+                    state.categoryDisplayName(tx.categoryId).contains(quickSearch, true)
+            }.take(30)
+            items(shown, key = { it.id }) { tx ->
+                TransactionRow(
+                    tx = tx,
+                    categoryLabel = if (tx.type == TxType.TRANSFER) {
+                        "${walletMap[tx.walletId]?.name ?: "Wallet"} → ${walletMap[tx.toWalletId]?.name ?: "Wallet"}"
+                    } else state.categoryDisplayName(tx.categoryId),
+                    categoryColor = Color(state.categories.firstOrNull { it.id == tx.categoryId }?.colorHex ?: 0xFF3B82F6),
+                    onEdit = { onEditTx(tx) },
+                    onDelete = { onDeleteTx(tx) }
+                )
+            }
+        }
+    }
+}
 
-        items(displayedTx, key = { it.id }) { tx ->
-            val txCat = state.categories.firstOrNull { it.id == tx.categoryId }
-            val txEmoji = if (tx.type == TxType.TRANSFER) "🔄" else (txCat?.emoji?.takeIf { it.isNotBlank() } ?: "🏷️")
-            TransactionRow(
-                tx = tx,
-                categoryLabel = if (tx.type == TxType.TRANSFER) {
-                    "$txEmoji ${walletMap[tx.walletId]?.name ?: "Wallet"} → ${walletMap[tx.toWalletId]?.name ?: "Wallet"}"
-                } else state.categoryDisplayName(tx.categoryId),
-                categoryColor = Color(txCat?.colorHex ?: 0xFF3B82F6),
-                onEdit = { onEditTx(tx) },
-                onDelete = { onDeleteTx(tx) }
-            )
+@Composable
+private fun WalletChip(name: String, balance: Double, color: Color, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) color else MaterialTheme.colorScheme.surface,
+        tonalElevation = 2.dp,
+        modifier = Modifier.clickable { onClick() }
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(name, style = MaterialTheme.typography.labelMedium, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+            Text(formatINR(balance), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+@Composable
+private fun SummaryCard(title: String, amount: String, accent: Color, modifier: Modifier = Modifier) {
+    Card(modifier = modifier, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+            Spacer(Modifier.height(4.dp))
+            Text(amount, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = accent)
         }
     }
 }
@@ -317,28 +322,35 @@ fun TransactionRow(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.clickable { onEdit() }
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                modifier = Modifier.size(12.dp).clip(CircleShape).background(categoryColor)
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(tx.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (tx.note.isNotBlank()) {
-                    Text(tx.note, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text("$categoryLabel · ${formatShortDate(tx.dateMillis)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(categoryColor.copy(alpha = 0.2f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(categoryLabel.take(2), fontWeight = FontWeight.Bold, color = categoryColor)
             }
-            Text(
-                text = (if (isPositive) "+" else if (tx.type == TxType.TRANSFER) "" else "-") + formatINR(tx.amount),
-                fontWeight = FontWeight.Bold,
-                color = amtColor
-            )
-            IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(tx.title, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(
+                    "$categoryLabel • ${formatShortDate(tx.dateMillis)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    maxLines = 1
+                )
+                if (tx.note.isNotBlank()) {
+                    Text(tx.note, style = MaterialTheme.typography.labelSmall, maxLines = 1, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    "${if (tx.type == TxType.TRANSFER) "⇄ " else if (isPositive) "+" else "-"}${formatINR(tx.amount)}",
+                    fontWeight = FontWeight.Bold,
+                    color = amtColor
+                )
+                IconButton(onClick = onDelete, modifier = Modifier.size(24.dp)) {
+                    Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", modifier = Modifier.size(16.dp))
+                }
             }
         }
     }
