@@ -25,6 +25,7 @@ import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.text.SimpleDateFormat
 import java.util.*
@@ -94,7 +95,6 @@ fun HomeScreen(
         contentPadding = PaddingValues(bottom = 84.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // Top Radial Category Dial Header matching the reference UI
         item {
             Box(
                 modifier = Modifier
@@ -123,7 +123,6 @@ fun HomeScreen(
                     }
                 }
 
-                // 4 orbiting category medallions
                 val positions = listOf(
                     Alignment.TopCenter to PaddingValues(start = 18.dp, top = 22.dp),
                     Alignment.TopEnd to PaddingValues(end = 92.dp, top = 74.dp),
@@ -153,7 +152,6 @@ fun HomeScreen(
                     }
                 }
 
-                // Search toggle on top-left
                 IconButton(
                     onClick = {
                         searchVisible = !searchVisible
@@ -164,7 +162,6 @@ fun HomeScreen(
                     Icon(Icons.Default.Search, contentDescription = "Search", tint = Color(0xFF94A3B8))
                 }
 
-                // Cycle dial page button on right
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = Color(0xFF22283A),
@@ -182,7 +179,6 @@ fun HomeScreen(
                     )
                 }
 
-                // Pagination dots at bottom center
                 Row(
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -318,7 +314,6 @@ private fun DayGroupedTransactionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Soft circular icon medallion on the left
         Surface(
             shape = CircleShape,
             color = Color(0xFF282E42),
@@ -329,7 +324,6 @@ private fun DayGroupedTransactionRow(
             }
         }
 
-        // Title + small pill badge with emoji and category name
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -358,12 +352,71 @@ private fun DayGroupedTransactionRow(
             }
         }
 
-        // Right-aligned colored amount with triangle indicator
         Text(
             text = "$prefix${formatINR(tx.amount)}",
             color = amountColor,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold
         )
+    }
+}
+
+@Composable
+fun TransactionRow(
+    tx: TransactionEntity,
+    categoryLabel: String,
+    categoryColor: Color,
+    onEdit: () -> Unit = {},
+    onDelete: () -> Unit
+) {
+    val isPositive = tx.type == TxType.INCOME || tx.type == TxType.BORROWED
+    val amtColor = when (tx.type) {
+        TxType.INCOME -> Color(0xFF10B981)
+        TxType.EXPENSE -> Color(0xFFEF4444)
+        TxType.TRANSFER -> Color(0xFF3B82F6)
+        else -> Color(0xFFF59E0B)
+    }
+
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF161922)),
+        modifier = Modifier.clickable { onEdit() }
+    ) {
+        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(categoryColor.copy(alpha = 0.2f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(categoryLabel.take(2), fontWeight = FontWeight.Bold, color = categoryColor)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(tx.title, fontWeight = FontWeight.SemiBold, color = Color(0xFFF1F5F9), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "$categoryLabel • ${formatShortDate(tx.dateMillis)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF94A3B8),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (tx.note.isNotBlank()) {
+                    Text(tx.note, style = MaterialTheme.typography.labelSmall, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    "${if (tx.type == TxType.TRANSFER) "⇄ " else if (isPositive) "+" else "-"}${formatINR(tx.amount)}",
+                    fontWeight = FontWeight.Bold,
+                    color = amtColor
+                )
+                TextButton(
+                    onClick = onDelete,
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                    modifier = Modifier.height(24.dp)
+                ) {
+                    Text("Delete", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                }
+            }
+        }
     }
 }
