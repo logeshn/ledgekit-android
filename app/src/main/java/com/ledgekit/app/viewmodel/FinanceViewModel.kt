@@ -186,29 +186,23 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         onDone(result)
     }
 
-    fun selectWallet(walletId: Long?) { selectedWalletId.value = walletId }
+    fun selectWallet(id: Long?) { selectedWalletId.value = id }
     fun toggleDarkTheme() { darkTheme.value = !darkTheme.value }
     fun setAccentColor(hex: Long) { accentHex.value = hex }
 
-    fun addTransactions(list: List<TransactionEntity>) = viewModelScope.launch {
-        dao.insertTransactions(list)
-    }
-
+    fun addTransactions(txs: List<TransactionEntity>) = viewModelScope.launch { dao.insertTransactions(txs) }
+    fun deleteTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.deleteTransaction(tx) }
     fun updateTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.updateTransaction(tx) }
     fun markTransactionPaid(tx: TransactionEntity) = viewModelScope.launch { dao.updateTransaction(tx.copy(isPaid = true)) }
 
-    fun deleteTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.deleteTransaction(tx) }
-
-    fun addWallet(name: String, currency: String, initialBal: Double, colorHex: Long) = viewModelScope.launch {
-        dao.insertWallet(WalletEntity(name = name.trim(), currencySymbol = currency, initialBalance = initialBal, colorHex = colorHex))
+    fun addWallet(name: String, initialBalance: Double, colorHex: Long) = viewModelScope.launch {
+        dao.insertWallet(WalletEntity(name = name, initialBalance = initialBalance, colorHex = colorHex))
     }
 
     fun addCategory(name: String, parentCategoryId: Long? = null, isIncome: Boolean = false, colorHex: Long = 0xFF6366F1) =
         viewModelScope.launch {
             val clean = name.trim()
             if (clean.isBlank()) return@launch
-            val parentName = parentCategoryId?.let { pid -> dao.getCategoriesOnce().firstOrNull { it.id == pid }?.name }
-            val emoji = CategoryEmojiHelper.emojiFor(clean, parentName, isIncome)
             dao.insertCategory(
                 CategoryEntity(
                     name = clean,
@@ -296,27 +290,26 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         onDone()
     }
 
-    fun addBudget(name: String, limitAmount: Double, categoryId: Long?) = viewModelScope.launch {
-        dao.insertBudget(BudgetEntity(name = name.trim(), limitAmount = limitAmount, categoryId = categoryId))
+    fun addBudget(name: String, limit: Double, categoryId: Long?, colorHex: Long = 0xFF10B981L) = viewModelScope.launch {
+        dao.insertBudget(BudgetEntity(name = name, limitAmount = limit, categoryId = categoryId, colorHex = colorHex))
     }
+    fun deleteBudget(b: BudgetEntity) = viewModelScope.launch { dao.deleteBudget(b) }
 
-    fun deleteBudget(budget: BudgetEntity) = viewModelScope.launch { dao.deleteBudget(budget) }
-
-    fun addGoal(name: String, targetAmount: Double, savedAmount: Double) = viewModelScope.launch {
-        dao.insertGoal(GoalEntity(name = name.trim(), targetAmount = targetAmount, savedAmount = savedAmount))
+    fun addGoal(name: String, target: Double, saved: Double, colorHex: Long = 0xFF3B82F6L) = viewModelScope.launch {
+        dao.insertGoal(GoalEntity(name = name, targetAmount = target, savedAmount = saved, colorHex = colorHex))
     }
-
-    fun contributeToGoal(goal: GoalEntity, addAmount: Double) = viewModelScope.launch {
-        dao.updateGoal(goal.copy(savedAmount = goal.savedAmount + addAmount))
+    fun contributeToGoal(goal: GoalEntity, amount: Double) = viewModelScope.launch {
+        dao.updateGoal(goal.copy(savedAmount = (goal.savedAmount + amount).coerceAtLeast(0.0)))
     }
+    fun deleteGoal(g: GoalEntity) = viewModelScope.launch { dao.deleteGoal(g) }
 
-    fun deleteGoal(goal: GoalEntity) = viewModelScope.launch { dao.deleteGoal(goal) }
-
-    fun importCashewSql(uri: Uri, onDone: (Result<CashewImportSummary>) -> Unit) = viewModelScope.launch {
-        val res = withContext(Dispatchers.IO) {
-            CashewSqlImporter.importFromUri(getApplication(), uri, dao)
+    fun importCashewSql(uri: Uri, onResult: (Result<CashewImportSummary>) -> Unit) = viewModelScope.launch {
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                CashewSqlImporter.importFromUri(getApplication(), uri, dao)
+            }
         }
-        onDone(res)
+        onResult(result)
     }
 
     fun exportCashewSqlBytes(onReady: (ByteArray) -> Unit) = viewModelScope.launch {
@@ -327,18 +320,18 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun buildExportCsv(): String {
-        val st = uiState.value
+        val state = uiState.value
         return BackupAndCsvManager.exportTransactionsCsv(
-            transactions = st.filteredTransactions,
-            wallets = st.wallets.associateBy { it.id },
-            categories = st.categories.associateBy { it.id }
+            transactions = state.filteredTransactions,
+            wallets = state.wallets.associateBy { it.id },
+            categories = state.categories.associateBy { it.id }
         )
     }
 
     fun importCsv(csvText: String, onDone: (Int) -> Unit) = viewModelScope.launch {
-        val st = uiState.value
-        val targetWalletId = st.selectedWalletId ?: st.wallets.firstOrNull()?.id ?: 1L
-        val parsed = BackupAndCsvManager.parseCsvToTransactions(csvText, targetWalletId, st.categories)
+        val state = uiState.value
+        val targetWalletId = state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L
+        val parsed = BackupAndCsvManager.parseCsvToTransactions(csvText, targetWalletId, state.categories)
         if (parsed.isNotEmpty()) dao.insertTransactions(parsed)
         onDone(parsed.size)
     }
