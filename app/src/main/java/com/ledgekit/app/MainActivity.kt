@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ledgekit.app.data.GoogleDriveAuthManager
@@ -207,12 +208,12 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         bottomBar = {
-                            NavigationBar {
+                            NavigationBar(containerColor = Color(0xFF141821)) {
                                 NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Home") })
-                                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text("Calendar") })
-                                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.AccountBalanceWallet, null) }, label = { Text("Budgets") })
-                                NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.PieChart, null) }, label = { Text("Stats") })
-                                NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("More") })
+                                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.ReceiptLong, null) }, label = { Text("Transactions") })
+                                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.PieChart, null) }, label = { Text("Budgets") })
+                                NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.Analytics, null) }, label = { Text("Insights") })
+                                NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.MoreHoriz, null) }, label = { Text("More") })
                             }
                         }
                     ) { padding ->
@@ -240,9 +241,9 @@ class MainActivity : ComponentActivity() {
                                 )
                                 2 -> BudgetsGoalsScreen(
                                     state = state,
-                                    onAddBudget = vm::addBudget,
+                                    onAddBudget = { name, limit, catId, color -> vm.addBudget(name, limit, catId, color) },
                                     onDeleteBudget = vm::deleteBudget,
-                                    onAddGoal = vm::addGoal,
+                                    onAddGoal = { name, target, saved, color -> vm.addGoal(name, target, saved, color) },
                                     onContributeGoal = vm::contributeToGoal,
                                     onDeleteGoal = vm::deleteGoal
                                 )
@@ -251,7 +252,7 @@ class MainActivity : ComponentActivity() {
                                     state = state,
                                     onToggleDark = vm::toggleDarkTheme,
                                     onSelectAccent = vm::setAccentColor,
-                                    onAddWallet = vm::addWallet,
+                                    onAddWallet = { name, bal, color -> vm.addWallet(name, bal, color) },
                                     onAddCategory = vm::addCategory,
                                     onMergeCategories = { fromId, toId ->
                                         vm.mergeCategories(fromId, toId) {
