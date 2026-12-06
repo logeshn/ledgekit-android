@@ -12,17 +12,14 @@ object CashewSqlExporter {
         return "0xFF" + rgb.toString(16).uppercase().padStart(6, '0')
     }
 
-    /**
-     * Builds a Cashew-compatible SQLite 3 file in cacheDir and returns its bytes.
-     * Compatible with Cashew's wallets, categories, transactions, budgets, and objectives tables.
-     */
     suspend fun buildCashewSqliteBytes(context: Context, dao: AppDao): ByteArray {
         val outFile = File(context.cacheDir, "ledgekit_cashew_export_${System.currentTimeMillis()}.db")
         try {
             if (outFile.exists()) outFile.delete()
             val db = SQLiteDatabase.openOrCreateDatabase(outFile.absolutePath, null)
             try {
-                db.execSQL("""
+                db.execSQL(
+                    """
                     CREATE TABLE IF NOT EXISTS "wallets" (
                         "wallet_pk" TEXT NOT NULL PRIMARY KEY,
                         "name" TEXT NOT NULL,
@@ -37,9 +34,11 @@ object CashewSqlExporter {
                         "home_page_widget_display" TEXT,
                         "archived" INTEGER NOT NULL DEFAULT 0
                     )
-                """.trimIndent())
+                    """.trimIndent()
+                )
 
-                db.execSQL("""
+                db.execSQL(
+                    """
                     CREATE TABLE IF NOT EXISTS "categories" (
                         "category_pk" TEXT NOT NULL PRIMARY KEY,
                         "name" TEXT NOT NULL,
@@ -54,9 +53,11 @@ object CashewSqlExporter {
                         "main_category_pk" TEXT,
                         "archived" INTEGER NOT NULL DEFAULT 0
                     )
-                """.trimIndent())
+                    """.trimIndent()
+                )
 
-                db.execSQL("""
+                db.execSQL(
+                    """
                     CREATE TABLE IF NOT EXISTS "transactions" (
                         "transaction_pk" TEXT NOT NULL PRIMARY KEY,
                         "paired_transaction_fk" TEXT,
@@ -83,9 +84,11 @@ object CashewSqlExporter {
                         "objective_loan_fk" TEXT,
                         "budget_fks_exclude" TEXT
                     )
-                """.trimIndent())
+                    """.trimIndent()
+                )
 
-                db.execSQL("""
+                db.execSQL(
+                    """
                     CREATE TABLE IF NOT EXISTS "budgets" (
                         "budget_pk" TEXT NOT NULL PRIMARY KEY,
                         "name" TEXT NOT NULL,
@@ -107,9 +110,11 @@ object CashewSqlExporter {
                         "order" INTEGER NOT NULL DEFAULT 0,
                         "wallet_fk" TEXT NOT NULL DEFAULT '0'
                     )
-                """.trimIndent())
+                    """.trimIndent()
+                )
 
-                db.execSQL("""
+                db.execSQL(
+                    """
                     CREATE TABLE IF NOT EXISTS "objectives" (
                         "objective_pk" TEXT NOT NULL PRIMARY KEY,
                         "type" INTEGER NOT NULL DEFAULT 0,
@@ -127,7 +132,8 @@ object CashewSqlExporter {
                         "archived" INTEGER NOT NULL DEFAULT 0,
                         "wallet_fk" TEXT NOT NULL DEFAULT '0'
                     )
-                """.trimIndent())
+                    """.trimIndent()
+                )
 
                 val wallets = dao.getWalletsOnce()
                 val categories = dao.getCategoriesOnce()
@@ -150,29 +156,27 @@ object CashewSqlExporter {
                             else -> "inr"
                         }
                         db.execSQL(
-                            "INSERT INTO wallets (wallet_pk, name, colour, icon_name, date_created, date_time_modified, "order", currency, currency_format, decimals, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 2, 0)",
+                            "INSERT INTO wallets (wallet_pk, name, colour, icon_name, date_created, date_time_modified, \"order\", currency, currency_format, decimals, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 2, 0)",
                             arrayOf(pk, w.name, hexToCashewColour(w.colorHex), "wallet", nowSec, nowSec, idx, currCode, "${w.currencySymbol}#,##0.00")
                         )
                     }
                     val defaultWalletPk = walletIdToPk.values.firstOrNull() ?: "0"
 
                     val catIdToPk = mutableMapOf<Long, String>()
-                    // Parents first
                     categories.filter { it.parentCategoryId == null }.forEachIndexed { idx, c ->
                         val pk = UUID.randomUUID().toString()
                         catIdToPk[c.id] = pk
                         db.execSQL(
-                            "INSERT INTO categories (category_pk, name, colour, icon_name, date_created, date_time_modified, "order", income, main_category_pk, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 0)",
+                            "INSERT INTO categories (category_pk, name, colour, icon_name, date_created, date_time_modified, \"order\", income, main_category_pk, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 0)",
                             arrayOf(pk, c.name, hexToCashewColour(c.colorHex), c.iconKey, nowSec, nowSec, idx, if (c.isIncome) 1 else 0)
                         )
                     }
-                    // Subcategories second
                     categories.filter { it.parentCategoryId != null }.forEachIndexed { idx, c ->
                         val pk = UUID.randomUUID().toString()
                         catIdToPk[c.id] = pk
                         val mainPk = c.parentCategoryId?.let { catIdToPk[it] }
                         db.execSQL(
-                            "INSERT INTO categories (category_pk, name, colour, icon_name, date_created, date_time_modified, "order", income, main_category_pk, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+                            "INSERT INTO categories (category_pk, name, colour, icon_name, date_created, date_time_modified, \"order\", income, main_category_pk, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
                             arrayOf(pk, c.name, hexToCashewColour(c.colorHex), c.iconKey, nowSec, nowSec, idx, if (c.isIncome) 1 else 0, mainPk)
                         )
                     }
@@ -213,7 +217,7 @@ object CashewSqlExporter {
                     budgets.forEachIndexed { idx, b ->
                         val bPk = UUID.randomUUID().toString()
                         db.execSQL(
-                            "INSERT INTO budgets (budget_pk, name, amount, colour, start_date, end_date, income, archived, period_length, date_created, date_time_modified, pinned, "order", wallet_fk) VALUES (?, ?, ?, ?, ?, ?, 0, 0, 1, ?, ?, 1, ?, ?)",
+                            "INSERT INTO budgets (budget_pk, name, amount, colour, start_date, end_date, income, archived, period_length, date_created, date_time_modified, pinned, \"order\", wallet_fk) VALUES (?, ?, ?, ?, ?, ?, 0, 0, 1, ?, ?, 1, ?, ?)",
                             arrayOf(bPk, b.name, b.limitAmount, hexToCashewColour(b.colorHex), nowSec, nowSec + 2_592_000L, nowSec, nowSec, idx, defaultWalletPk)
                         )
                     }
@@ -221,7 +225,7 @@ object CashewSqlExporter {
                     goals.forEachIndexed { idx, g ->
                         val gPk = UUID.randomUUID().toString()
                         db.execSQL(
-                            "INSERT INTO objectives (objective_pk, type, name, amount, "order", colour, date_created, date_time_modified, income, pinned, archived, wallet_fk) VALUES (?, 0, ?, ?, ?, ?, ?, ?, 0, 1, 0, ?)",
+                            "INSERT INTO objectives (objective_pk, type, name, amount, \"order\", colour, date_created, date_time_modified, income, pinned, archived, wallet_fk) VALUES (?, 0, ?, ?, ?, ?, ?, ?, 0, 1, 0, ?)",
                             arrayOf(gPk, g.name, g.targetAmount, idx, hexToCashewColour(g.colorHex), nowSec, nowSec, defaultWalletPk)
                         )
                     }
