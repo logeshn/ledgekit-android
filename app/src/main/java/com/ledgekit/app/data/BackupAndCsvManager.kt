@@ -170,10 +170,9 @@ object BackupAndCsvManager {
         return txs.size
     }
 
-    private fun escape(s: String): String {
-        return if (s.contains(",") || s.contains(""") || s.contains("
-")) {
-            """ + s.replace(""", """") + """
+   private fun escape(s: String): String {
+        return if (s.contains(",") || s.contains("\"") || s.contains("\n")) {
+            "\"" + s.replace("\"", "\"\"") + "\""
         } else s
     }
 
@@ -183,8 +182,7 @@ object BackupAndCsvManager {
         categories: Map<Long, CategoryEntity>
     ): String {
         val sb = StringBuilder()
-        sb.append("Date,Type,Wallet,ToWallet,Category,Title,Amount,Paid,Note
-")
+        sb.append("Date,Type,Wallet,ToWallet,Category,Title,Amount,Paid,Note\n")
         for (tx in transactions) {
             val dateStr = dateFmt.format(Date(tx.dateMillis))
             val walletName = wallets[tx.walletId]?.name ?: "Personal"
@@ -195,8 +193,7 @@ object BackupAndCsvManager {
             sb.append(
                 listOf(dateStr, tx.type, walletName, toWalletName, catLabel, tx.title, tx.amount.toString(), tx.isPaid.toString(), tx.note)
                     .joinToString(",") { escape(it) }
-            ).append("
-")
+            ).append("\n")
         }
         return sb.toString()
     }
