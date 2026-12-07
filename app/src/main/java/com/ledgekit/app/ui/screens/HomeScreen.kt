@@ -41,13 +41,6 @@ import com.ledgekit.app.viewmodel.FinanceUiState
 import java.text.SimpleDateFormat
 import java.util.*
 
-enum class LedgerRangeMode(val label: String) {
-    DAILY("Daily"),
-    WEEKLY("Weekly"),
-    MONTHLY("Monthly"),
-    YEARLY("Yearly"),
-    ALL("All")
-}
 
 @Composable
 fun HomeScreen(
