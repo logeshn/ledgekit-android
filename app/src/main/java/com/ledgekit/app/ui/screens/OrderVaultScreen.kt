@@ -11,6 +11,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -220,8 +221,65 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
         page++;
         await sleep(650);
       }
-      if (!apiSucceeded) {
-        report('No Zomato orders returned. Tap Login icon to verify session.');
+      // If direct API pagination didn't advance past page 1, drive Zomato's on-page ">" pagination button
+      if (!apiSucceeded && !window.__ovStop) {
+        report('Zomato: auto-clicking Next (>) through all pages...');
+        const getShowingText = () => {
+          const m = (document.body.innerText || '').match(/Showing\s+\d+\s*-\s*\d+\s+of\s+\d+/i);
+          return m ? m[0] : '';
+        };
+        const findNextBtn = () => {
+          // 1. Find the pagination container near "Showing X-Y of Z"
+          const allEls = Array.from(document.querySelectorAll('a, button, div, span'));
+          for (const el of allEls) {
+            const t = (el.innerText || '').trim();
+            const aria = (el.getAttribute('aria-label') || '').toLowerCase();
+            if (t === '>' || t === '›' || aria.includes('next')) {
+              const r = el.getBoundingClientRect();
+              if (r.width >= 20 && r.width <= 80 && r.height >= 20 && r.height <= 80) {
+                return el;
+              }
+            }
+          }
+          // 2. Fallback: find the circular SVG arrow button right after page numbers (1, 2, 3, 4, 5)
+          const pageOne = allEls.find(el => (el.innerText || '').trim() === '1' && el.getBoundingClientRect().width >= 24 && el.getBoundingClientRect().width <= 60);
+          if (pageOne && pageOne.parentElement) {
+            const siblings = Array.from(pageOne.parentElement.children);
+            const last = siblings[siblings.length - 1];
+            if (last && last !== pageOne) return last;
+          }
+          return null;
+        };
+
+        let lastShowing = getShowingText();
+        for (let p = 2; p <= 80 && !window.__ovStop; p++) {
+          window.scrollTo(0, document.body.scrollHeight);
+          await sleep(300);
+          const nextBtn = findNextBtn();
+          if (!nextBtn) {
+            report('Zomato: reached last page (' + (lastShowing || ('page ' + (p - 1))) + ')');
+            break;
+          }
+          nextBtn.click();
+          apiSucceeded = true;
+          // Wait up to 4.5s for "Showing X-Y of Z" to update
+          let changed = false;
+          for (let w = 0; w < 15 && !window.__ovStop; w++) {
+            await sleep(300);
+            const cur = getShowingText();
+            if (cur && cur !== lastShowing) {
+              lastShowing = cur;
+              changed = true;
+              report('Zomato: ' + cur);
+              break;
+            }
+          }
+          if (!changed) {
+            report('Zomato: finished at ' + (lastShowing || ('page ' + (p - 1))));
+            break;
+          }
+          await sleep(500);
+        }
       }
     }
   } catch (e) {
@@ -315,11 +373,12 @@ fun OrderVaultScreen(
     }
     var subTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Capture, 1 = Analyze
     var orders by remember { mutableStateOf(OrderVaultStore.loadOrders(context)) }
+    var sessionCapturedNew by remember { mutableIntStateOf(0) }
     var isFetchingAll by remember { mutableStateOf(false) }
     var autoSyncEnabled by remember { mutableStateOf(OrderVaultStore.isAutoSyncEnabled(context)) }
     var syncedIds by remember { mutableStateOf(OrderVaultStore.getSyncedOrderIds(context)) }
     var pageProgress by remember { mutableIntStateOf(100) }
-    var desktopMode by rememberSaveable { mutableStateOf(false) }
+    var desktopMode by rememberSaveable { mutableStateOf(true) }
     var lastCapturedMsg by remember { mutableStateOf("Ready • Sign in & tap Fetch All") }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
@@ -331,18 +390,35 @@ fun OrderVaultScreen(
     }
     var searchQuery by rememberSaveable { mutableStateOf("") }
 
-    // Helper: clear WebView cookies & storage for switching to another account (captured orders stay saved!)
+    // Helper: full WebView session wipe (cookies, WebStorage, IndexedDB, cache, history) for clean multi-account login
     fun switchAccountForCurrentPlatform() {
         isFetchingAll = false
-        webViewRef?.evaluateJavascript("window.__ovStop = true; try { localStorage.clear(); sessionStorage.clear(); } catch(e) {}", null)
+        val wv = webViewRef
+        wv?.stopLoading()
+        wv?.evaluateJavascript(
+            "window.__ovStop = true; try { localStorage.clear(); sessionStorage.clear(); if (window.caches) { caches.keys().then(ks => ks.forEach(k => caches.delete(k))); } if (indexedDB && indexedDB.databases) { indexedDB.databases().then(dbs => dbs.forEach(d => d.name && indexedDB.deleteDatabase(d.name))); } } catch(e) {}",
+            null
+        )
+        WebStorage.getInstance().deleteAllData()
+        wv?.clearCache(true)
+        wv?.clearFormData()
+        wv?.clearHistory()
+        wv?.tag = 0L
+
         val cm = CookieManager.getInstance()
+        cm.removeSessionCookies(null)
         cm.removeAllCookies {
             cm.flush()
-            webViewRef?.post {
-                webViewRef?.loadUrl(selectedPlatform.loginUrl)
-            }
+            wv?.postDelayed({
+                val useDesktop = (selectedPlatform == VaultPlatform.ZOMATO)
+                desktopMode = useDesktop
+                wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
+                wv.settings.cacheMode = WebSettings.LOAD_NO_CACHE
+                wv.loadUrl(selectedPlatform.loginUrl)
+                wv.postDelayed({ wv.settings.cacheMode = WebSettings.LOAD_DEFAULT }, 3000L)
+            }, 250L)
         }
-        lastCapturedMsg = "Switched ${selectedPlatform.label} session • Sign in to another account (saved orders kept)"
+        lastCapturedMsg = "Cleared session for ${selectedPlatform.label} • Sign in to next account (saved orders kept)"
     }
 
     // Smart Back button: navigate back inside WebView before exiting OrderVault
@@ -372,11 +448,11 @@ fun OrderVaultScreen(
                             Text("OrderVault", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                             Surface(
                                 shape = RoundedCornerShape(99.dp),
-                                color = Color(0xFF6366F1).copy(alpha = 0.22f)
+                                color = if (isFetchingAll) Color(0xFF10B981).copy(alpha = 0.25f) else Color(0xFF6366F1).copy(alpha = 0.22f)
                             ) {
                                 Text(
-                                    text = "${orders.size}",
-                                    color = Color(0xFFA5B4FC),
+                                    text = if (sessionCapturedNew > 0 && isFetchingAll) "${orders.size} (+$sessionCapturedNew)" else "${orders.size}",
+                                    color = if (isFetchingAll) Color(0xFF34D399) else Color(0xFFA5B4FC),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -452,11 +528,14 @@ fun OrderVaultScreen(
                             color = if (isSel) brandColor.copy(alpha = 0.2f) else Color(0xFF181D2B),
                             border = BorderStroke(1.dp, if (isSel) brandColor else Color(0xFF262D40)),
                             modifier = Modifier.clickable {
-                                if (selectedPlatform != platform) {
-                                    isFetchingAll = false
-                                    selectedPlatformName = platform.name
-                                    webViewRef?.evaluateJavascript("window.__ovStop = true;", null)
-                                    webViewRef?.loadUrl(platform.ordersUrl)
+                                isFetchingAll = false
+                                selectedPlatformName = platform.name
+                                val useDesktop = (platform == VaultPlatform.ZOMATO)
+                                desktopMode = useDesktop
+                                webViewRef?.let { wv ->
+                                    wv.evaluateJavascript("window.__ovStop = true;", null)
+                                    wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
+                                    wv.loadUrl(platform.ordersUrl)
                                 }
                             }
                         ) {
@@ -485,20 +564,31 @@ fun OrderVaultScreen(
                         onProgressChanged = { pageProgress = it },
                         onOrdersCaptured = { incoming ->
                             if (incoming.isNotEmpty()) {
-                                val merged = OrderVaultStore.mergeOrders(context, incoming)
+                                val existingMap = orders.associateBy { it.id }.toMutableMap()
+                                var newlyAdded = 0
+                                incoming.forEach { o ->
+                                    if (o.id !in existingMap) newlyAdded++
+                                    existingMap[o.id] = o
+                                }
+                                val merged = existingMap.values.sortedByDescending { it.dateMillis }
                                 orders = merged
+                                OrderVaultStore.saveOrders(context, merged)
+                                if (newlyAdded > 0) sessionCapturedNew += newlyAdded
+
                                 val unsynced = OrderVaultStore.filterUnsynced(context, incoming)
                                 if (autoSyncEnabled && unsynced.isNotEmpty()) {
                                     OrderVaultStore.markOrdersSynced(context, unsynced.map { it.id })
                                     syncedIds = OrderVaultStore.getSyncedOrderIds(context)
                                     onImportToLedger(unsynced, true)
-                                    lastCapturedMsg = "Auto-synced +${unsynced.size} ${selectedPlatform.label} orders"
+                                    lastCapturedMsg = "Captured +$newlyAdded new • Synced ${unsynced.size} • Total: ${merged.size}"
                                 } else {
-                                    lastCapturedMsg = "Captured ${incoming.size} (${unsynced.size} new)"
+                                    lastCapturedMsg = "Captured ${incoming.size} (+$newlyAdded new) • Total: ${merged.size}"
                                 }
                             }
                         },
-                        onSyncStatus = { status -> lastCapturedMsg = status },
+                        onSyncStatus = { status ->
+                            lastCapturedMsg = "$status • Total: ${orders.size}"
+                        },
                         onSyncFinished = { msg ->
                             isFetchingAll = false
                             lastCapturedMsg = "$msg • ${orders.size} total"
@@ -606,7 +696,8 @@ fun OrderVaultScreen(
                                         webViewRef?.evaluateJavascript("window.__ovStop = true;", null)
                                     } else {
                                         isFetchingAll = true
-                                        lastCapturedMsg = "Syncing ${selectedPlatform.label}..."
+                                        sessionCapturedNew = 0
+                                        lastCapturedMsg = "Syncing ${selectedPlatform.label}... (Total: ${orders.size})"
                                         webViewRef?.evaluateJavascript(buildFetchAllJs(selectedPlatform), null)
                                     }
                                 },
@@ -955,7 +1046,7 @@ private fun OrderVaultWebView(
                 settings.builtInZoomControls = true
                 settings.displayZoomControls = false
                 settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                settings.userAgentString = MOBILE_CHROME_UA
+                settings.userAgentString = if (platform == VaultPlatform.ZOMATO) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
 
                 addJavascriptInterface(
                     object {
@@ -1081,7 +1172,15 @@ private fun OrderVaultWebView(
                         ) {
                             val cookies = CookieManager.getInstance().getCookie(url).orEmpty()
                             if (cookies.contains("zat=") || cookies.contains("zhli=")) {
-                                post { currentStatus("Zomato logged in! Tap 'Fetch All' to pull all orders.") }
+                                val lastRedirect = (view?.tag as? Long) ?: 0L
+                                val now = System.currentTimeMillis()
+                                if (now - lastRedirect > 8000L) {
+                                    view?.tag = now
+                                    post { currentStatus("Zomato logged in! Opening Orders page...") }
+                                    view?.post { view.loadUrl(VaultPlatform.ZOMATO.ordersUrl) }
+                                } else {
+                                    post { currentStatus("Zomato logged in! Tap 'Fetch All' to pull all orders.") }
+                                }
                             }
                         }
                     }
