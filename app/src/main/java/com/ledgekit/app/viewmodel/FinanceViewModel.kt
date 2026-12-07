@@ -420,16 +420,16 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 val freeTextDate = OrderVaultStore.parseDateFromFreeText(tx.note)
                     ?: OrderVaultStore.parseDateFromFreeText(matchedVo?.itemsSummary)
 
-                if (freeTextDate != null && kotlin.math.abs(freeTextDate - tx.dateMillis) > 60_000L) {
+                if (freeTextDate != null && dayFmt.format(Date(freeTextDate)) != dayFmt.format(Date(tx.dateMillis))) {
                     targetDate = freeTextDate
                     fixedDates++
                 } else if (matchedVo != null) {
-                    if (!matchedVo.hasValidDate) {
+                    if (!matchedVo.hasValidDate && freeTextDate == null) {
                         toDelete.add(tx.id)
                         removedInvalid++
                         continue
                     }
-                    if (matchedVo.dateMillis != tx.dateMillis) {
+                    if (matchedVo.hasValidDate && dayFmt.format(Date(matchedVo.dateMillis)) != dayFmt.format(Date(tx.dateMillis))) {
                         targetDate = matchedVo.dateMillis
                         fixedDates++
                     }
@@ -483,7 +483,20 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 val resolvedCatName = allCats.firstOrNull { it.id == smartCatId }?.name
                 val catPath = OrderVaultStore.formatCategoryPath(smartCatId, allCats)
                 val cleanTitle = OrderVaultStore.buildCleanLedgerTitle(probeOrder, resolvedCatName, catPath)
-                val cleanNote = if (matchedVo != null) OrderVaultStore.buildCleanLedgerNote(matchedVo) else tx.note
+                val sanitizedFallbackNote = tx.note
+                    .split("|")
+                    .map { it.trim() }
+                    .filter { seg ->
+                        seg.isNotEmpty() &&
+                            !Regex("^\\d{1,2}:\\d{2}(?::\\d{2})?\\s*(?:AM|PM|am|pm)?$").matches(seg) &&
+                            !seg.startsWith("Arrived in", ignoreCase = true)
+                    }
+                    .joinToString(" | ")
+                val cleanNote = if (matchedVo != null) {
+                    OrderVaultStore.buildCleanLedgerNote(matchedVo)
+                } else {
+                    sanitizedFallbackNote.ifBlank { tx.note }
+                }
 
                 val catChanged = smartCatId != tx.categoryId
                 val dateChanged = targetDate != tx.dateMillis

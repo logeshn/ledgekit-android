@@ -654,7 +654,7 @@ object OrderVaultStore {
         return cleaned.toDoubleOrNull() ?: -1.0
     }
 
-    private fun parseTimestampOrNull(vararg raw: Any?): Long? {
+    fun parseTimestampOrNull(vararg raw: Any?): Long? {
         for (v in raw) {
             if (v == null) continue
             when (v) {
@@ -666,6 +666,8 @@ object OrderVaultStore {
                 is String -> {
                     val s = v.trim().replace(Regex("\\s+"), " ")
                     if (s.isBlank() || s.equals("null", ignoreCase = true)) continue
+                    // Reject standalone time-of-day strings like "11:05 pm" or "08:21 PM" without a calendar date
+                    if (Regex("^\\d{1,2}:\\d{2}(?::\\d{2})?\\s*(?:AM|PM|am|pm)?$").matches(s)) continue
                     s.toLongOrNull()?.let { l ->
                         if (l > 1_000_000_000_000L) return l
                         if (l > 1_000_000_000L) return l * 1000L
@@ -943,7 +945,13 @@ object OrderVaultStore {
         if (n.contains("|")) {
             val parts = n.split("|").map { it.trim() }
             val plat = parts.getOrNull(0).orEmpty()
-            val merch = parts.getOrNull(1)?.takeIf { !it.startsWith("Items:", ignoreCase = true) } ?: plat
+            val candidateMerch = parts.getOrNull(1)?.takeIf { seg ->
+                seg.isNotBlank() &&
+                    !seg.startsWith("Items:", ignoreCase = true) &&
+                    !Regex("^\\d{1,2}:\\d{2}\\s*(?:AM|PM|am|pm)$").matches(seg) &&
+                    !seg.startsWith("Arrived in", ignoreCase = true)
+            }
+            val merch = candidateMerch ?: plat
             return plat to merch
         }
         return "" to t
@@ -951,7 +959,44 @@ object OrderVaultStore {
 
     fun parseDateFromFreeText(text: String?): Long? {
         if (text.isNullOrBlank()) return null
-        val m = Regex("(\\d{1,2}\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\\s+\\d{2,4})?(?:[,\\s]+\\d{1,2}:\\d{2}\\s*(?:AM|PM|am|pm)?)?)", RegexOption.IGNORE_CASE).find(text)
-        return if (m != null) parseTimestampOrNull(m.groupValues[1]) else null
+        val iso = Regex("\\b(20\\d{2}-\\d{2}-\\d{2}(?:[T ]\\d{2}:\\d{2}(?::\\d{2})?)?)\\b").find(text)
+        if (iso != null) {
+            parseTimestampOrNull(iso.groupValues[1])?.let { return it }
+        }
+        val m = Regex("\\b(\\d{1,2}\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:[,\\s]+\\d{2,4})?(?:[,\\s]+\\d{1,2}:\\d{2}\\s*(?:AM|PM|am|pm)?)?)\\b", RegexOption.IGNORE_CASE).find(text)
+        if (m != null) {
+            parseTimestampOrNull(m.groupValues[1])?.let { return it }
+        }
+        val slash = Regex("\\b(\\d{1,2}/\\d{1,2}/20\\d{2})\\b").find(text)
+        return if (slash != null) parseTimestampOrNull(slash.groupValues[1]) else null
+    }
+
+    fun collectCandidateObjectsDeep(node: Any?, out: MutableList<JSONObject>, depth: Int = 0) {
+        if (node == null || depth > 8) return
+        when (node) {
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    collectCandidateObjectsDeep(node.opt(i), out, depth + 1)
+                }
+            }
+            is JSONObject -> {
+                val hasOrderKey = node.has("order_id") || node.has("orderId") || node.has("order_job_id") ||
+                    node.has("orderNumber") || node.has("order_number") || node.has("orderCode") ||
+                    node.has("cart_id") || node.has("dom_order_id") ||
+                    ((node.has("grandTotalAmount") || node.has("order_total") || node.has("bill_total") || node.has("total_amount")) &&
+                        (node.has("order_items") || node.has("items") || node.has("cart_items") || node.has("line_items") || node.has("restaurant_name") || node.has("placedTime") || node.has("order_time")))
+                if (hasOrderKey) {
+                    out.add(node)
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val child = node.opt(k)
+                    if (child is JSONObject || child is JSONArray) {
+                        collectCandidateObjectsDeep(child, out, depth + 1)
+                    }
+                }
+            }
+        }
     }
 }

@@ -13,8 +13,8 @@ android {
         applicationId = "com.ledgekit.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 43
-        versionName = "2.28.3"
+        versionCode = 45
+        versionName = "2.30.0"
     }
 
     signingConfigs {
