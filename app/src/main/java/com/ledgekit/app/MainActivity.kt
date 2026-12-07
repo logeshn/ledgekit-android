@@ -33,6 +33,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.screens.*
 import com.ledgekit.app.ui.theme.LedgeKitTheme
 import com.ledgekit.app.viewmodel.FinanceViewModel
@@ -105,6 +106,9 @@ class MainActivity : FragmentActivity() {
             val lifecycleOwner = LocalLifecycleOwner.current
 
             var tab by remember { mutableIntStateOf(0) }
+            var showExploreVault by remember { mutableStateOf(false) }
+            var pendingVaultCsv by remember { mutableStateOf("") }
+            var pendingVaultJson by remember { mutableStateOf("") }
             var showAddSheet by remember { mutableStateOf(false) }
             var editingTx by remember { mutableStateOf<TransactionEntity?>(null) }
             var authLoading by remember { mutableStateOf(false) }
@@ -298,6 +302,28 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
+            val exportVaultCsvLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.CreateDocument("text/csv")
+            ) { uri ->
+                if (uri != null && pendingVaultCsv.isNotBlank()) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(pendingVaultCsv.toByteArray(Charsets.UTF_8))
+                    }
+                    Toast.makeText(context, "Saved OrderVault CSV!", Toast.LENGTH_SHORT).show()
+                }
+            }
+
+            val exportVaultJsonLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.CreateDocument("application/json")
+            ) { uri ->
+                if (uri != null && pendingVaultJson.isNotBlank()) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(pendingVaultJson.toByteArray(Charsets.UTF_8))
+                    }
+                    Toast.makeText(context, "Saved OrderVault JSON!", Toast.LENGTH_SHORT).show()
+                }
+            }
+
             val importCsvLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.OpenDocument()
             ) { uri ->
@@ -328,6 +354,50 @@ class MainActivity : FragmentActivity() {
                                 },
                                 onError = { msg -> lockError = msg }
                             )
+                        }
+                    )
+                } else if (showExploreVault) {
+                    OrderVaultScreen(
+                        onBack = { showExploreVault = false },
+                        onDownloadCsv = { csv ->
+                            pendingVaultCsv = csv
+                            suppressNextRelock = true
+                            exportVaultCsvLauncher.launch("ordervault-orders.csv")
+                        },
+                        onDownloadJson = { json ->
+                            pendingVaultJson = json
+                            suppressNextRelock = true
+                            exportVaultJsonLauncher.launch("ordervault-orders.json")
+                        },
+                        onImportToLedger = { vaultOrders, isAuto ->
+                            val walletId = state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L
+                            val foodCatId = state.categories.firstOrNull {
+                                it.name.equals("Food", ignoreCase = true)
+                            }?.id ?: state.categories.firstOrNull()?.id ?: 1L
+                            val existingKeys = state.transactions.map {
+                                "${it.amount.toLong()}_${it.dateMillis / 60000L}_${it.title.lowercase()}"
+                            }.toSet()
+                            val txs = vaultOrders.mapNotNull { o ->
+                                val title = "${o.restaurant} (${o.platform})"
+                                val key = "${o.amount.toLong()}_${o.dateMillis / 60000L}_${title.lowercase()}"
+                                if (key in existingKeys) null
+                                else TransactionEntity(
+                                    walletId = walletId,
+                                    categoryId = foodCatId,
+                                    type = TxType.EXPENSE,
+                                    amount = o.amount,
+                                    title = title,
+                                    note = "${o.platform} | ${o.restaurant} | Items: ${o.itemsSummary}",
+                                    dateMillis = o.dateMillis,
+                                    isPaid = true
+                                )
+                            }
+                            if (txs.isNotEmpty()) {
+                                vm.addTransactions(txs)
+                                if (!isAuto) {
+                                    Toast.makeText(context, "Synced ${txs.size} new OrderVault orders into LedgeKit!", Toast.LENGTH_LONG).show()
+                                }
+                            }
                         }
                     )
                 } else {
@@ -365,7 +435,8 @@ class MainActivity : FragmentActivity() {
                                         suppressNextRelock = true
                                         cashewSqlLauncher.launch(arrayOf("*/*"))
                                     },
-                                    onViewAllTransactions = { tab = 1 }
+                                    onViewAllTransactions = { tab = 1 },
+                                    onOpenExplore = { showExploreVault = true }
                                 )
                                 1 -> CalendarScreen(
                                     state = state,

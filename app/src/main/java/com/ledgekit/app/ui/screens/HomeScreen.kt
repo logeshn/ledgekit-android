@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -49,7 +50,8 @@ fun HomeScreen(
     onEditTx: (TransactionEntity) -> Unit,
     onDeleteTx: (TransactionEntity) -> Unit,
     onImportCashewSql: () -> Unit,
-    onViewAllTransactions: () -> Unit = {}
+    onViewAllTransactions: () -> Unit = {},
+    onOpenExplore: () -> Unit = {}
 ) {
     var dialPage by remember { mutableIntStateOf(0) }
     var selectedCategoryFilterId by remember { mutableStateOf<Long?>(null) }
@@ -170,7 +172,21 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Spacer(Modifier.width(24.dp))
+                    Surface(
+                        shape = RoundedCornerShape(99.dp),
+                        color = Color(0xFF1E2235),
+                        border = BorderStroke(1.dp, Color(0xFF6366F1)),
+                        modifier = Modifier.clickable { onOpenExplore() }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Default.Explore, contentDescription = "Explore", tint = Color(0xFF818CF8), modifier = Modifier.size(16.dp))
+                            Text("Explore • OrderVault", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                     IconButton(onClick = onViewAllTransactions) {
                         Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = Color(0xFFCBD5E1))
                     }
