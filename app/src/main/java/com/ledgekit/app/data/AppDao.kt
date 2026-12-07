@@ -213,6 +213,51 @@ interface AppDao {
 
     @Query("DELETE FROM associated_titles")
     suspend fun clearAssociatedTitles()
+
+    // --- vault_orders (OrderVault persistence, migrated from SharedPreferences JSON) ---
+
+    @Query("SELECT * FROM vault_orders ORDER BY dateMillis DESC, canonicalId ASC")
+    fun observeVaultOrders(): Flow<List<VaultOrderEntity>>
+
+    @Query("SELECT * FROM vault_orders ORDER BY dateMillis DESC, canonicalId ASC")
+    suspend fun getVaultOrdersOnce(): List<VaultOrderEntity>
+
+    @Query("SELECT * FROM vault_orders WHERE platform = :platform ORDER BY dateMillis DESC, canonicalId ASC")
+    suspend fun getVaultOrdersForPlatformOnce(platform: String): List<VaultOrderEntity>
+
+    @Query("SELECT * FROM vault_orders ORDER BY dateMillis DESC, canonicalId ASC")
+    fun pagingVaultOrdersAll(): PagingSource<Int, VaultOrderEntity>
+
+    @Query("SELECT * FROM vault_orders WHERE platform = :platform ORDER BY dateMillis DESC, canonicalId ASC")
+    fun pagingVaultOrdersForPlatform(platform: String): PagingSource<Int, VaultOrderEntity>
+
+    @Query("SELECT COUNT(*) FROM vault_orders")
+    suspend fun countVaultOrders(): Int
+
+    @Query("SELECT COALESCE(SUM(amountPaise), 0) FROM vault_orders")
+    suspend fun sumVaultOrdersPaise(): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertVaultOrders(orders: List<VaultOrderEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertVaultOrder(order: VaultOrderEntity)
+
+    @Query("DELETE FROM vault_orders WHERE canonicalId IN (:ids)")
+    suspend fun deleteVaultOrdersByIds(ids: List<String>)
+
+    @Query("DELETE FROM vault_orders")
+    suspend fun clearVaultOrders()
+
+    /**
+     * Atomic replace of the entire vault order set. Single transaction
+     * so the Flow only emits once (not empty-then-populated).
+     */
+    @Transaction
+    suspend fun replaceAllVaultOrders(orders: List<VaultOrderEntity>) {
+        clearVaultOrders()
+        if (orders.isNotEmpty()) insertVaultOrders(orders)
+    }
 }
 
 data class CategoryTotalRow(val categoryId: Long, val total: Double)

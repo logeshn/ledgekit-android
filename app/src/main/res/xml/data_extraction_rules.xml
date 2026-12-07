@@ -1,23 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Data extraction rules (Android 12+): same opt-in policy as backup_rules.xml.
+  Explicit include-list for DB + prefs only; WebView/caches/journals are not
+  listed, so the OS skips them. Fixes the previous lint error
+  ("<exclude> path is not in an included path").
+-->
 <data-extraction-rules>
     <cloud-backup>
-        <include domain="database" path="." />
-        <include domain="sharedpref" path="." />
-        <include domain="file" path="." />
-        <exclude domain="database" path="ledgekit.db-journal" />
-        <exclude domain="database" path="ledgekit.db-wal" />
-        <exclude domain="database" path="ledgekit.db-shm" />
-        <exclude domain="file" path="webview" />
-        <exclude domain="file" path="app_webview" />
+        <include domain="database" path="ledgekit.db" />
+        <include domain="sharedpref" path="ledgekit_prefs.xml" />
+        <include domain="sharedpref" path="ledgekit_drive_prefs.xml" />
+        <include domain="sharedpref" path="order_vault_prefs.xml" />
     </cloud-backup>
     <device-transfer>
-        <include domain="database" path="." />
-        <include domain="sharedpref" path="." />
-        <include domain="file" path="." />
-        <exclude domain="database" path="ledgekit.db-journal" />
-        <exclude domain="database" path="ledgekit.db-wal" />
-        <exclude domain="database" path="ledgekit.db-shm" />
-        <exclude domain="file" path="webview" />
-        <exclude domain="file" path="app_webview" />
+        <include domain="database" path="ledgekit.db" />
+        <include domain="sharedpref" path="ledgekit_prefs.xml" />
+        <include domain="sharedpref" path="ledgekit_drive_prefs.xml" />
+        <include domain="sharedpref" path="order_vault_prefs.xml" />
     </device-transfer>
 </data-extraction-rules>

@@ -3,9 +3,17 @@
 
 # Room
 -keep class androidx.room.** { *; }
--keep class * extends androidx.room.RoomDatabase { *; }
--keep class * implements androidx.room.* { *; }
 -dontwarn androidx.room.**
+# Keep the Room database itself.
+-keep class * extends androidx.room.RoomDatabase { *; }
+# Keep generated _Impl classes (AppDatabase_Impl, AppDao_Impl) — Room
+# references them by naming convention at runtime. Without this, R8
+# can obfuscate/delete them on minified release builds.
+-keep class **.*_Impl { *; }
+# Keep @Entity classes; Room reads field names during cursor hydration.
+-keep @androidx.room.Entity class * { *; }
+# Keep @Dao interfaces.
+-keep @androidx.room.Dao interface * { *; }
 
 # Kotlin coroutines / kotlinx
 -keep class kotlinx.coroutines.** { *; }

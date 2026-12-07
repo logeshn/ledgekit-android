@@ -410,7 +410,11 @@ fun OrderVaultScreen(
         VaultPlatform.entries.firstOrNull { it.name == selectedPlatformName } ?: VaultPlatform.ZOMATO
     }
     var subTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Capture, 1 = Analyze
-    var orders by remember { mutableStateOf(OrderVaultStore.loadOrders(context)) }
+    // Orders now come from Room via a cold Flow (P0-3). Replace any direct
+    // mutations of `orders` with writes through OrderVaultStore; the Flow
+    // emits the new list automatically.
+    val orders by OrderVaultStore.observeOrders(context)
+        .collectAsState(initial = emptyList())
     var sessionCapturedNew by remember { mutableIntStateOf(0) }
     var isFetchingAll by remember { mutableStateOf(false) }
     var autoSyncEnabled by remember { mutableStateOf(OrderVaultStore.isAutoSyncEnabled(context)) }
@@ -647,10 +651,15 @@ fun OrderVaultScreen(
                             if (incoming.isNotEmpty()) {
                                 val prevIds = orders.map { OrderVaultStore.canonicalOrderId(it.id) }.toSet()
                                 val newlyAdded = incoming.count { OrderVaultStore.canonicalOrderId(it.id) !in prevIds }
-                                val merged = OrderVaultStore.deduplicateOrders(orders + incoming)
-                                orders = merged
-                                OrderVaultStore.saveOrders(context, merged)
+                                // Write to Room via mergeOrders (IGNORE on canonicalId).
+                                // Write to Room via mergeOrders (INSERT IGNORE on canonicalId).
+                                // The Flow-collected `orders` state auto-refreshes; we can't read
+                                // it synchronously right after the write, so compute the expected
+                                // total from the pre-merge size + newlyAdded.
+                                val preMergeTotal = orders.size
+                                OrderVaultStore.mergeOrders(context, incoming)
                                 if (newlyAdded > 0) sessionCapturedNew += newlyAdded
+                                val newTotal = preMergeTotal + newlyAdded
 
                                 val eligibleForLedger = incoming.filter { o ->
                                     !OrderVaultStore.isOrderCancelledOrFailed(o) && isOrderInSyncRange(o) && isOrderMissingFromLedger(o)
@@ -659,9 +668,9 @@ fun OrderVaultScreen(
                                     OrderVaultStore.markOrdersSynced(context, eligibleForLedger.map { it.id })
                                     syncedIds = OrderVaultStore.getSyncedOrderIds(context)
                                     onImportToLedger(eligibleForLedger, syncWalletId, if (smartCategoryEnabled) null else syncCategoryId, true)
-                                    lastCapturedMsg = "Captured +$newlyAdded new • Added ${eligibleForLedger.size} to ledger • Total: ${merged.size}"
+                                    lastCapturedMsg = "Captured +$newlyAdded new • Added ${eligibleForLedger.size} to ledger • Total: $newTotal"
                                 } else {
-                                    lastCapturedMsg = "Captured ${incoming.size} (+$newlyAdded new) • Total: ${merged.size}"
+                                    lastCapturedMsg = "Captured ${incoming.size} (+$newlyAdded new) • Total: $newTotal"
                                 }
                             }
                         },
@@ -1084,7 +1093,7 @@ fun OrderVaultScreen(
                                 OutlinedButton(
                                     onClick = {
                                         OrderVaultStore.clearOrders(context)
-                                        orders = emptyList()
+                                        // Flow auto-refreshes to emptyList() after Room clears.
                                     },
                                     enabled = orders.isNotEmpty(),
                                     contentPadding = PaddingValues(horizontal = 12.dp)

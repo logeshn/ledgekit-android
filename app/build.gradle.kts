@@ -13,11 +13,16 @@ android {
         applicationId = "com.ledgekit.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 59
-        versionName = "3.3.0"
+        versionCode = 62
+        versionName = "3.4.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
+        }
+        // Tell KSP where Room should write schema JSONs so exportSchema=true
+        // works (required for MigrationTestHelper and future migrations).
+        ksp {
+            arg("room.schemaLocation", "$projectDir/schemas")
         }
     }
 
@@ -77,11 +82,18 @@ android {
         }
     }
     lint {
-        // Fail the release build on errors; warnings are triaged in CI.
+        // Fail on errors; warnings are triaged in CI. Release builds
+        // are what ships to users, so they must pass lint.
         abortOnError = true
         checkReleaseBuilds = true
         warningsAsErrors = false
-        disable += setOf("MissingTranslation", "ExtraTranslation")
+        disable += setOf(
+            "MissingTranslation",
+            "ExtraTranslation",
+            // False positives from META-INF packaging in kotlinx / okio
+            // transitive deps — these are not real code problems.
+            "InvalidPackage"
+        )
     }
     testOptions {
         unitTests {
