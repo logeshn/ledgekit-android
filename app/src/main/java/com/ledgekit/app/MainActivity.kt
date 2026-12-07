@@ -31,7 +31,11 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
@@ -225,6 +229,7 @@ class MainActivity : FragmentActivity() {
                     }
                 } else {
                     authLoading = false
+                    suppressNextRelock = false
                     authError = "Google sign-in was cancelled."
                 }
             }
@@ -267,6 +272,7 @@ class MainActivity : FragmentActivity() {
             val cashewSqlLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.OpenDocument()
             ) { uri ->
+                suppressNextRelock = false
                 if (uri != null) {
                     Toast.makeText(context, "Importing Cashew database...", Toast.LENGTH_SHORT).show()
                     vm.importCashewSql(uri) { res ->
@@ -286,12 +292,15 @@ class MainActivity : FragmentActivity() {
             val exportSqlLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.CreateDocument("application/x-sqlite3")
             ) { uri ->
+                suppressNextRelock = false
                 if (uri != null) {
                     vm.exportCashewSqlBytes { bytes ->
-                        context.contentResolver.openOutputStream(uri)?.use { out ->
-                            out.write(bytes)
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            context.contentResolver.openOutputStream(uri)?.use { out -> out.write(bytes) }
+                            withContext(Dispatchers.Main) {
+                                Toast.makeText(context, "Exported Cashew-compatible .sql file!", Toast.LENGTH_SHORT).show()
+                            }
                         }
-                        Toast.makeText(context, "Exported Cashew-compatible .sql file!", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -299,43 +308,66 @@ class MainActivity : FragmentActivity() {
             val exportCsvLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.CreateDocument("text/csv")
             ) { uri ->
+                suppressNextRelock = false
                 if (uri != null) {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(vm.buildExportCsv().toByteArray(Charsets.UTF_8))
+                    val csvPayload = vm.buildExportCsv()
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(csvPayload.toByteArray(Charsets.UTF_8))
+                        }
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(context, "Exported CSV", Toast.LENGTH_SHORT).show()
+                        }
                     }
-                    Toast.makeText(context, "Exported CSV", Toast.LENGTH_SHORT).show()
                 }
             }
 
             val exportVaultCsvLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.CreateDocument("text/csv")
             ) { uri ->
+                suppressNextRelock = false
                 if (uri != null && pendingVaultCsv.isNotBlank()) {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(pendingVaultCsv.toByteArray(Charsets.UTF_8))
+                    val payload = pendingVaultCsv
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(payload.toByteArray(Charsets.UTF_8))
+                        }
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(context, "Saved OrderVault CSV!", Toast.LENGTH_SHORT).show()
+                        }
                     }
-                    Toast.makeText(context, "Saved OrderVault CSV!", Toast.LENGTH_SHORT).show()
                 }
             }
 
             val exportVaultJsonLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.CreateDocument("application/json")
             ) { uri ->
+                suppressNextRelock = false
                 if (uri != null && pendingVaultJson.isNotBlank()) {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(pendingVaultJson.toByteArray(Charsets.UTF_8))
+                    val payload = pendingVaultJson
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(payload.toByteArray(Charsets.UTF_8))
+                        }
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(context, "Saved OrderVault JSON!", Toast.LENGTH_SHORT).show()
+                        }
                     }
-                    Toast.makeText(context, "Saved OrderVault JSON!", Toast.LENGTH_SHORT).show()
                 }
             }
 
             val importCsvLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.OpenDocument()
             ) { uri ->
+                suppressNextRelock = false
                 if (uri != null) {
-                    val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
-                    vm.importCsv(text) { count ->
-                        Toast.makeText(context, "Imported $count transactions", Toast.LENGTH_SHORT).show()
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+                        withContext(Dispatchers.Main) {
+                            vm.importCsv(text) { count ->
+                                Toast.makeText(context, "Imported $count transactions", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     }
                 }
             }
@@ -345,7 +377,8 @@ class MainActivity : FragmentActivity() {
                     SignInScreen(
                         isLoading = authLoading,
                         errorMessage = authError,
-                        onSignInClick = { requestGoogleAuth(DriveAction.SIGN_IN) }
+                        onSignInClick = { requestGoogleAuth(DriveAction.SIGN_IN) },
+                        onContinueOfflineClick = { vm.continueOfflineLocal() }
                     )
                 } else {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -368,28 +401,42 @@ class MainActivity : FragmentActivity() {
                         },
                         onImportToLedger = { vaultOrders, targetWalletId, targetCategoryId, isAuto ->
                             val walletId = targetWalletId ?: state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L
+                            val existingSourceIds = state.transactions.mapNotNull { it.sourceOrderId }.toMutableSet()
+                            val claimedManualIds = mutableSetOf<Long>()
                             val txs = vaultOrders.mapNotNull { o ->
-                                if (!o.hasValidDate && isAuto) null
-                                else if (com.ledgekit.app.data.OrderVaultStore.existsInLedger(o, state.transactions, state.categories)) null
+                                val canonId = com.ledgekit.app.data.OrderVaultStore.canonicalOrderId(o.id)
+                                if (com.ledgekit.app.data.OrderVaultStore.isOrderCancelledOrFailed(o)) null
+                                else if (!o.hasValidDate && isAuto) null
+                                else if (canonId in existingSourceIds) null
                                 else {
-                                    val resolvedCatId = targetCategoryId
-                                        ?: com.ledgekit.app.data.OrderVaultStore.resolveSmartCategoryId(
-                                            order = o,
-                                            categories = state.categories,
-                                            fallbackCategoryId = null
-                                        )
-                                    val resolvedCatName = state.categories.firstOrNull { it.id == resolvedCatId }?.name
-                                    val catPath = com.ledgekit.app.data.OrderVaultStore.formatCategoryPath(resolvedCatId, state.categories)
-                                    TransactionEntity(
-                                        walletId = walletId,
-                                        categoryId = resolvedCatId,
-                                        type = TxType.EXPENSE,
-                                        amount = o.amount,
-                                        title = com.ledgekit.app.data.OrderVaultStore.buildCleanLedgerTitle(o, resolvedCatName, catPath),
-                                        note = com.ledgekit.app.data.OrderVaultStore.buildCleanLedgerNote(o),
-                                        dateMillis = o.dateMillis,
-                                        isPaid = true
+                                    val match = com.ledgekit.app.data.OrderVaultStore.findMatchingLedgerTx(
+                                        o, state.transactions, state.categories, claimedManualIds
                                     )
+                                    if (match != null) {
+                                        claimedManualIds.add(match.id)
+                                        null
+                                    } else {
+                                        existingSourceIds.add(canonId)
+                                        val resolvedCatId = targetCategoryId
+                                            ?: com.ledgekit.app.data.OrderVaultStore.resolveSmartCategoryId(
+                                                order = o,
+                                                categories = state.categories,
+                                                fallbackCategoryId = null
+                                            )
+                                        val resolvedCatName = state.categories.firstOrNull { it.id == resolvedCatId }?.name
+                                        val catPath = com.ledgekit.app.data.OrderVaultStore.formatCategoryPath(resolvedCatId, state.categories)
+                                        TransactionEntity(
+                                            walletId = walletId,
+                                            categoryId = resolvedCatId,
+                                            type = TxType.EXPENSE,
+                                            amount = o.amount,
+                                            title = com.ledgekit.app.data.OrderVaultStore.buildCleanLedgerTitle(o, resolvedCatName, catPath),
+                                            note = com.ledgekit.app.data.OrderVaultStore.buildCleanLedgerNote(o),
+                                            dateMillis = o.dateMillis,
+                                            isPaid = true,
+                                            sourceOrderId = canonId
+                                        )
+                                    }
                                 }
                             }
                             if (txs.isNotEmpty()) {
@@ -503,8 +550,8 @@ class MainActivity : FragmentActivity() {
                                     onAddWallet = { name, bal, color -> vm.addWallet(name, bal, color) },
                                     onAddCategory = vm::addCategory,
                                     onMergeCategories = { fromId, toId ->
-                                        vm.mergeCategories(fromId, toId) {
-                                            Toast.makeText(context, "Categories merged", Toast.LENGTH_SHORT).show()
+                                        vm.mergeCategories(fromId, toId) { _, msg ->
+                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                         }
                                     },
                                     onImportCashewSql = {

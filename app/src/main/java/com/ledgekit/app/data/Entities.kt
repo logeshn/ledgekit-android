@@ -1,6 +1,7 @@
 package com.ledgekit.app.data
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 object TxType {
@@ -30,7 +31,10 @@ data class CategoryEntity(
     val isIncome: Boolean = false
 )
 
-@Entity(tableName = "transactions")
+@Entity(
+    tableName = "transactions",
+    indices = [Index(value = ["sourceOrderId"], unique = true)]
+)
 data class TransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val walletId: Long,
@@ -43,7 +47,8 @@ data class TransactionEntity(
     val dateMillis: Long = System.currentTimeMillis(),
     val isPaid: Boolean = true,
     val isRecurring: Boolean = false,
-    val recurringDays: Int = 30
+    val recurringDays: Int = 30,
+    val sourceOrderId: String? = null
 )
 
 @Entity(tableName = "budgets")
@@ -52,7 +57,9 @@ data class BudgetEntity(
     val name: String,
     val limitAmount: Double,
     val categoryId: Long? = null,
-    val colorHex: Long = 0xFF10B981
+    val colorHex: Long = 0xFF10B981,
+    val periodDays: Int = 30,
+    val walletId: Long? = null
 )
 
 @Entity(tableName = "goals")

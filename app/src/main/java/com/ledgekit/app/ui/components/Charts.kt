@@ -25,20 +25,27 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 fun formatINR(amount: Double, symbol: String = "₹"): String {
+    val absVal = kotlin.math.abs(amount)
+    val hasDecimals = kotlin.math.abs(absVal - kotlin.math.round(absVal)) > 0.004
     val nf = NumberFormat.getNumberInstance(Locale("en", "IN")).apply {
-        maximumFractionDigits = 0
-        minimumFractionDigits = 0
+        if (hasDecimals) {
+            maximumFractionDigits = 2
+            minimumFractionDigits = 2
+        } else {
+            maximumFractionDigits = 0
+            minimumFractionDigits = 0
+        }
     }
-    val sign = if (amount < 0) "-" else ""
-    return "$sign$symbol${nf.format(kotlin.math.abs(amount))}"
+    val sign = if (amount < -0.004) "-" else ""
+    return "$sign$symbol${nf.format(absVal)}"
 }
 
-fun formatCompactINR(amount: Double): String {
+fun formatCompactINR(amount: Double, symbol: String = "₹"): String {
     val a = kotlin.math.abs(amount)
     return when {
-        a >= 100000 -> "₹${String.format(Locale.US, "%.1f", a / 100000)}L"
-        a >= 1000 -> "₹${String.format(Locale.US, "%.1f", a / 1000)}k"
-        else -> "₹${a.toInt()}"
+        a >= 100000 -> "$symbol${String.format(Locale.US, "%.1f", a / 100000)}L"
+        a >= 1000 -> "$symbol${String.format(Locale.US, "%.1f", a / 1000)}k"
+        else -> "$symbol${a.toInt()}"
     }
 }
 

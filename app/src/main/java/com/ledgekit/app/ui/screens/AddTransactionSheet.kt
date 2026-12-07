@@ -20,7 +20,12 @@ import com.ledgekit.app.data.BackupAndCsvManager
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import androidx.compose.ui.platform.LocalContext
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.components.formatShortDate
+import java.util.Calendar
 import com.ledgekit.app.viewmodel.FinanceUiState
 
 private data class TitleSuggestion(
@@ -48,7 +53,11 @@ fun AddTransactionSheet(
     var title by remember(initialTx) { mutableStateOf(initialTx?.title ?: "") }
     var titleDropdownOpen by remember { mutableStateOf(false) }
     var note by remember(initialTx) { mutableStateOf(initialTx?.note ?: "") }
+    val context = LocalContext.current
+    var txDateMillis by remember(initialTx) { mutableLongStateOf(initialTx?.dateMillis ?: System.currentTimeMillis()) }
     var isPaid by remember(initialTx) { mutableStateOf(initialTx?.isPaid ?: true) }
+    var isRecurring by remember(initialTx) { mutableStateOf(initialTx?.isRecurring ?: false) }
+    var recurringDaysText by remember(initialTx) { mutableStateOf((initialTx?.recurringDays ?: 30).toString()) }
     var splitCount by remember { mutableStateOf("1") }
     var currentParentCategoryInput by remember { mutableStateOf("") }
     var currentSubCategoryInput by remember { mutableStateOf("") }
@@ -90,8 +99,17 @@ fun AddTransactionSheet(
     var fromWalletId by remember(initialTx) {
         mutableStateOf(initialTx?.walletId ?: state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L)
     }
-    var toWalletId by remember {
-        mutableStateOf(state.wallets.firstOrNull { it.id != fromWalletId }?.id ?: fromWalletId)
+    var toWalletId by remember(initialTx) {
+        mutableStateOf(
+            initialTx?.toWalletId?.takeIf { it != fromWalletId }
+                ?: state.wallets.firstOrNull { it.id != fromWalletId }?.id
+                ?: fromWalletId
+        )
+    }
+    LaunchedEffect(fromWalletId, state.wallets) {
+        if (toWalletId == fromWalletId) {
+            state.wallets.firstOrNull { it.id != fromWalletId }?.let { toWalletId = it.id }
+        }
     }
 
     val isInc = txType == TxType.INCOME
@@ -563,8 +581,70 @@ fun AddTransactionSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Text("Date & Time", fontWeight = FontWeight.Medium)
+                OutlinedButton(onClick = {
+                    val cal = Calendar.getInstance().apply { timeInMillis = txDateMillis }
+                    DatePickerDialog(
+                        context,
+                        { _, y, m, d ->
+                            val updatedCal = Calendar.getInstance().apply {
+                                timeInMillis = txDateMillis
+                                set(Calendar.YEAR, y)
+                                set(Calendar.MONTH, m)
+                                set(Calendar.DAY_OF_MONTH, d)
+                            }
+                            txDateMillis = updatedCal.timeInMillis
+                            TimePickerDialog(
+                                context,
+                                { _, hr, min ->
+                                    updatedCal.set(Calendar.HOUR_OF_DAY, hr)
+                                    updatedCal.set(Calendar.MINUTE, min)
+                                    txDateMillis = updatedCal.timeInMillis
+                                },
+                                updatedCal.get(Calendar.HOUR_OF_DAY),
+                                updatedCal.get(Calendar.MINUTE),
+                                false
+                            ).show()
+                        },
+                        cal.get(Calendar.YEAR),
+                        cal.get(Calendar.MONTH),
+                        cal.get(Calendar.DAY_OF_MONTH)
+                    ).show()
+                }) {
+                    Text(formatShortDate(txDateMillis))
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text("Paid / Completed", fontWeight = FontWeight.Medium)
                 Switch(checked = isPaid, onCheckedChange = { isPaid = it })
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("Recurring Transaction", fontWeight = FontWeight.Medium)
+                    if (isRecurring) {
+                        Text("Repeats every ${(recurringDaysText.toIntOrNull() ?: 30).coerceAtLeast(1)} days", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                Switch(checked = isRecurring, onCheckedChange = { isRecurring = it })
+            }
+            if (isRecurring) {
+                OutlinedTextField(
+                    value = recurringDaysText,
+                    onValueChange = { recurringDaysText = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("Repeat interval (days, e.g. 30)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             val amt = amountText.toDoubleOrNull() ?: 0.0
@@ -577,9 +657,20 @@ fun AddTransactionSheet(
                 )
             }
 
+            val transferInvalid = txType == TxType.TRANSFER && (state.wallets.size < 2 || fromWalletId == toWalletId)
+            if (transferInvalid) {
+                Text(
+                    "Select two different wallets for a transfer.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
             Button(
+                enabled = amt > 0.0 && !transferInvalid,
                 onClick = {
-                    if (amt > 0.0) {
+                    val recDays = (recurringDaysText.toIntOrNull() ?: 30).coerceAtLeast(1)
+                    if (amt > 0.0 && !transferInvalid) {
                         if (initialTx != null) {
                             val updated = initialTx.copy(
                                 walletId = fromWalletId,
@@ -594,7 +685,10 @@ fun AddTransactionSheet(
                                 note = note.trim(),
                                 amount = amt,
                                 type = txType,
-                                isPaid = isPaid
+                                dateMillis = txDateMillis,
+                                isPaid = isPaid,
+                                isRecurring = isRecurring,
+                                recurringDays = recDays
                             )
                             if (txType != TxType.TRANSFER && onUpdateSmart != null) {
                                 onUpdateSmart(updated, currentParentCategoryInput, currentSubCategoryInput)
@@ -607,18 +701,27 @@ fun AddTransactionSheet(
 
                         val buildTxBatch: (Long) -> List<TransactionEntity> = { resolvedCatId ->
                             if (txType == TxType.EXPENSE && people > 1) {
-                                val perPerson = amt / people
-                                (1..people).map { idx ->
+                                val myShare = amt / people
+                                val baseTitle = title.trim().ifBlank { "Split Expense" }
+                                val splitNote = if (note.isBlank()) {
+                                    "Split $people ways (Total: ${formatINR(amt)})"
+                                } else {
+                                    "${note.trim()} | Split $people ways (Total: ${formatINR(amt)})"
+                                }
+                                listOf(
                                     TransactionEntity(
                                         walletId = fromWalletId,
                                         categoryId = resolvedCatId,
-                                        title = "${title.trim().ifBlank { "Split Expense" }} ($idx/$people)",
-                                        note = note.trim(),
-                                        amount = perPerson,
+                                        title = "$baseTitle (My 1/$people share)",
+                                        note = splitNote,
+                                        amount = myShare,
                                         type = TxType.EXPENSE,
-                                        isPaid = isPaid
+                                        dateMillis = txDateMillis,
+                                        isPaid = isPaid,
+                                        isRecurring = isRecurring,
+                                        recurringDays = recDays
                                     )
-                                }
+                                )
                             } else {
                                 listOf(
                                     TransactionEntity(
@@ -634,7 +737,10 @@ fun AddTransactionSheet(
                                         note = note.trim(),
                                         amount = amt,
                                         type = txType,
-                                        isPaid = isPaid
+                                        dateMillis = txDateMillis,
+                                        isPaid = isPaid,
+                                        isRecurring = isRecurring,
+                                        recurringDays = recDays
                                     )
                                 )
                             }

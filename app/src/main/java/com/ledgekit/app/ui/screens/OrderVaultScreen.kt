@@ -423,7 +423,14 @@ fun OrderVaultScreen(
 
     val startDateFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.US) }
     fun isOrderInSyncRange(o: VaultOrder): Boolean = o.hasValidDate && (includeAllOlder || o.dateMillis >= syncStartDateMillis)
-    fun isOrderMissingFromLedger(o: VaultOrder): Boolean = !OrderVaultStore.existsInLedger(o, existingTransactions, categories)
+    val ledgerSourceIdSet = remember(existingTransactions) {
+        existingTransactions.mapNotNull { it.sourceOrderId?.let(OrderVaultStore::canonicalOrderId) }.toSet()
+    }
+    fun isOrderMissingFromLedger(o: VaultOrder): Boolean {
+        val canonId = OrderVaultStore.canonicalOrderId(o.id)
+        if (canonId.isNotBlank() && canonId in ledgerSourceIdSet) return false
+        return !OrderVaultStore.existsInLedger(o, existingTransactions, categories)
+    }
     var pageProgress by remember { mutableIntStateOf(100) }
     var desktopMode by rememberSaveable { mutableStateOf(true) }
     var lastCapturedMsg by remember { mutableStateOf("Ready • Sign in & tap Fetch All") }
@@ -620,7 +627,7 @@ fun OrderVaultScreen(
                                 if (newlyAdded > 0) sessionCapturedNew += newlyAdded
 
                                 val eligibleForLedger = incoming.filter { o ->
-                                    isOrderInSyncRange(o) && isOrderMissingFromLedger(o)
+                                    !OrderVaultStore.isOrderCancelledOrFailed(o) && isOrderInSyncRange(o) && isOrderMissingFromLedger(o)
                                 }
                                 if (autoSyncEnabled && eligibleForLedger.isNotEmpty()) {
                                     OrderVaultStore.markOrdersSynced(context, eligibleForLedger.map { it.id })
@@ -853,7 +860,7 @@ fun OrderVaultScreen(
                         val activeWalletLabel = wallets.firstOrNull { it.id == syncWalletId }?.name ?: "Default Wallet"
                         val activeCatLabel = if (smartCategoryEnabled) "Smart Auto-Category" else (expenseCategories.firstOrNull { it.id == syncCategoryId }?.name ?: "Food")
                         val filteredUnsynced = filteredOrders.filter { o ->
-                            isOrderInSyncRange(o) && isOrderMissingFromLedger(o)
+                            !OrderVaultStore.isOrderCancelledOrFailed(o) && isOrderInSyncRange(o) && isOrderMissingFromLedger(o)
                         }
                         val chosenOrders = if (selectedOrderIds.isNotEmpty()) {
                             orders.filter { it.id in selectedOrderIds && isOrderMissingFromLedger(it) }

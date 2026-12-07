@@ -110,6 +110,9 @@ interface AppDao {
     @Query("SELECT * FROM associated_titles ORDER BY id ASC")
     fun observeAssociatedTitles(): Flow<List<AssociatedTitleEntity>>
 
+    @Query("SELECT * FROM associated_titles ORDER BY id ASC")
+    suspend fun getAssociatedTitlesOnce(): List<AssociatedTitleEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAssociatedTitles(items: List<AssociatedTitleEntity>)
 

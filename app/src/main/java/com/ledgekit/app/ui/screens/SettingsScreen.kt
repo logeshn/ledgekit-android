@@ -38,6 +38,7 @@ fun SettingsScreen(
     var showWalletDialog by remember { mutableStateOf(false) }
     var showCatDialog by remember { mutableStateOf(false) }
     var showMergeDialog by remember { mutableStateOf(false) }
+    var showConfirmRestoreDrive by remember { mutableStateOf(false) }
     val accents = listOf(0xFF6366F1L, 0xFF10B981L, 0xFFEF4444L, 0xFFF59E0BL, 0xFFEC4899L, 0xFF0EA5E9L)
 
     LazyColumn(
@@ -80,7 +81,7 @@ fun SettingsScreen(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(onClick = onBackupDriveJson, modifier = Modifier.weight(1f)) { Text("Sync to Drive") }
-                        FilledTonalButton(onClick = onRestoreDriveJson, modifier = Modifier.weight(1f)) { Text("Restore Drive") }
+                        FilledTonalButton(onClick = { showConfirmRestoreDrive = true }, modifier = Modifier.weight(1f)) { Text("Restore Drive") }
                     }
                 }
             }
@@ -268,6 +269,25 @@ fun SettingsScreen(
                 }) { Text("Merge") }
             },
             dismissButton = { TextButton(onClick = { showMergeDialog = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showConfirmRestoreDrive) {
+        AlertDialog(
+            onDismissRequest = { showConfirmRestoreDrive = false },
+            title = { Text("Restore Backup from Google Drive?") },
+            text = {
+                Text("This will replace all current local wallets, categories, transactions, budgets, and goals with the backup stored in your Google Drive.")
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showConfirmRestoreDrive = false
+                    onRestoreDriveJson()
+                }) { Text("Replace & Restore") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmRestoreDrive = false }) { Text("Cancel") }
+            }
         )
     }
 }

@@ -188,24 +188,36 @@ object CashewSqlExporter {
                             catIdToPk[tx.categoryId] ?: defaultCatPk
                         }
                         val subCatPk = if (isSub) catIdToPk[tx.categoryId] else null
-
-                        val signedAmt = when (tx.type) {
-                            TxType.INCOME -> kotlin.math.abs(tx.amount)
-                            TxType.BORROWED -> kotlin.math.abs(tx.amount)
-                            else -> -kotlin.math.abs(tx.amount)
-                        }
-                        val isIncFlag = if (tx.type == TxType.INCOME || tx.type == TxType.BORROWED) 1 else 0
-                        val cashewType = when (tx.type) {
-                            TxType.BORROWED -> 4
-                            TxType.LENT -> 5
-                            else -> null
-                        }
                         val dateSec = tx.dateMillis / 1000L
+                        val paidInt = if (tx.isPaid) 1 else 0
 
-                        db.execSQL(
-                            "INSERT INTO transactions (transaction_pk, name, amount, note, category_fk, sub_category_fk, wallet_fk, date_created, date_time_modified, income, type, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            arrayOf(txPk, tx.title, signedAmt, tx.note, mainCatPk, subCatPk, wPk, dateSec, dateSec, isIncFlag, cashewType, if (tx.isPaid) 1 else 0)
-                        )
+                        if (tx.type == TxType.TRANSFER && tx.toWalletId != null) {
+                            val destPk = UUID.randomUUID().toString()
+                            val toWPk = walletIdToPk[tx.toWalletId] ?: defaultWalletPk
+                            db.execSQL(
+                                "INSERT INTO transactions (transaction_pk, paired_transaction_fk, name, amount, note, category_fk, sub_category_fk, wallet_fk, date_created, date_time_modified, income, type, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?)",
+                                arrayOf(txPk, destPk, tx.title, -kotlin.math.abs(tx.amount), tx.note, mainCatPk, subCatPk, wPk, dateSec, dateSec, paidInt)
+                            )
+                            db.execSQL(
+                                "INSERT INTO transactions (transaction_pk, paired_transaction_fk, name, amount, note, category_fk, sub_category_fk, wallet_fk, date_created, date_time_modified, income, type, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NULL, ?)",
+                                arrayOf(destPk, txPk, tx.title, kotlin.math.abs(tx.amount), tx.note, mainCatPk, subCatPk, toWPk, dateSec, dateSec, paidInt)
+                            )
+                        } else {
+                            val signedAmt = when (tx.type) {
+                                TxType.INCOME, TxType.BORROWED -> kotlin.math.abs(tx.amount)
+                                else -> -kotlin.math.abs(tx.amount)
+                            }
+                            val isIncFlag = if (tx.type == TxType.INCOME || tx.type == TxType.BORROWED) 1 else 0
+                            val cashewType = when (tx.type) {
+                                TxType.BORROWED -> 3
+                                TxType.LENT -> 4
+                                else -> null
+                            }
+                            db.execSQL(
+                                "INSERT INTO transactions (transaction_pk, name, amount, note, category_fk, sub_category_fk, wallet_fk, date_created, date_time_modified, income, type, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                arrayOf(txPk, tx.title, signedAmt, tx.note, mainCatPk, subCatPk, wPk, dateSec, dateSec, isIncFlag, cashewType, paidInt)
+                            )
+                        }
                     }
 
                     budgets.forEachIndexed { idx, b ->

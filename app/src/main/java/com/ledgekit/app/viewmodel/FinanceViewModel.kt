@@ -70,7 +70,8 @@ data class FinanceUiState(
 
     val totalBalance: Double
         get() = if (selectedWalletId == null) {
-            wallets.sumOf { walletBalance(it) }
+            val primarySymbol = wallets.firstOrNull()?.currencySymbol ?: "₹"
+            wallets.filter { it.currencySymbol == primarySymbol }.sumOf { walletBalance(it) }
         } else {
             wallets.firstOrNull { it.id == selectedWalletId }?.let { walletBalance(it) } ?: 0.0
         }
@@ -97,11 +98,31 @@ data class FinanceUiState(
             categories.filter { it.parentCategoryId == budget.categoryId }.map { it.id }.toSet() + budget.categoryId
         } else emptySet()
 
-        return filteredTransactions
+        val now = System.currentTimeMillis()
+        val windowStart = if (budget.periodDays == 30) {
+            Calendar.getInstance().apply {
+                set(Calendar.DAY_OF_MONTH, 1)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        } else {
+            now - budget.periodDays.coerceAtLeast(1).toLong() * 86_400_000L
+        }
+
+        val effectiveWalletId = budget.walletId ?: selectedWalletId
+        val scopedTxs = if (effectiveWalletId != null) {
+            transactions.filter { it.walletId == effectiveWalletId }
+        } else {
+            transactions
+        }
+
+        return scopedTxs
             .filter {
-                it.isPaid &&
-                    it.type == TxType.EXPENSE &&
-                    isCurrentMonth(it.dateMillis) &&
+                it.type == TxType.EXPENSE &&
+                    it.dateMillis >= windowStart &&
+                    (it.isPaid || it.dateMillis >= now) &&
                     (budget.categoryId == null || it.categoryId in childIds)
             }
             .sumOf { it.amount }
@@ -125,14 +146,62 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     private val initialLastSync = GoogleDriveAuthManager.getLastSyncTime(application)
     private val initialBiometricLock = appPrefs.getBoolean("biometric_lock_enabled", false)
 
+    private val initialDarkTheme = appPrefs.getBoolean("dark_theme", true)
+    private val initialAccentHex = appPrefs.getLong("accent_hex", 0xFF6366F1L)
+
     private val selectedWalletId = MutableStateFlow<Long?>(null)
-    private val darkTheme = MutableStateFlow(true)
-    private val accentHex = MutableStateFlow(0xFF6366F1L)
+    private val darkTheme = MutableStateFlow(initialDarkTheme)
+    private val accentHex = MutableStateFlow(initialAccentHex)
     private val biometricLockFlow = MutableStateFlow(initialBiometricLock)
     private val userEmailFlow = MutableStateFlow(initialEmail)
     private val userNameFlow = MutableStateFlow(initialName)
     private val lastSyncFlow = MutableStateFlow(initialLastSync)
     private var cachedAccessToken: String? = null
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            processDueRecurringTransactions()
+        }
+    }
+
+    private suspend fun processDueRecurringTransactions() {
+        val now = System.currentTimeMillis()
+        val allTxs = dao.getTransactionsOnce()
+        val recurringTemplates = allTxs.filter { it.isRecurring && it.recurringDays > 0 }
+        if (recurringTemplates.isEmpty()) return
+
+        val newInstances = mutableListOf<TransactionEntity>()
+        val updatedTemplates = mutableListOf<TransactionEntity>()
+
+        for (tpl in recurringTemplates) {
+            val stepMs = tpl.recurringDays.toLong() * 86_400_000L
+            var nextDue = tpl.dateMillis + stepMs
+            var advanced = false
+            var guard = 0
+            while (nextDue <= now && guard < 36) {
+                newInstances.add(
+                    tpl.copy(
+                        id = 0L,
+                        dateMillis = nextDue,
+                        isRecurring = false,
+                        sourceOrderId = null
+                    )
+                )
+                nextDue += stepMs
+                advanced = true
+                guard++
+            }
+            if (advanced) {
+                updatedTemplates.add(tpl.copy(dateMillis = nextDue - stepMs))
+            }
+        }
+        if (newInstances.isNotEmpty()) {
+            dao.insertTransactions(newInstances)
+        }
+        if (updatedTemplates.isNotEmpty()) {
+            dao.updateTransactions(updatedTemplates)
+        }
+    }
 
     private val coreFlow = combine(
         dao.observeWallets(),
@@ -219,14 +288,26 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun restoreFromSignedInDrive(accessToken: String, onDone: (Result<Int>) -> Unit) = viewModelScope.launch {
         val result = runCatching {
             val json = GoogleDriveAuthManager.downloadBackupFromDrive(accessToken)
-            BackupAndCsvManager.restoreFullBackupJson(dao, json)
+            BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, json)
         }
         onDone(result)
     }
 
     fun selectWallet(id: Long?) { selectedWalletId.value = id }
-    fun toggleDarkTheme() { darkTheme.value = !darkTheme.value }
-    fun setAccentColor(hex: Long) { accentHex.value = hex }
+    fun toggleDarkTheme() {
+        val next = !darkTheme.value
+        appPrefs.edit().putBoolean("dark_theme", next).apply()
+        darkTheme.value = next
+    }
+    fun setAccentColor(hex: Long) {
+        appPrefs.edit().putLong("accent_hex", hex).apply()
+        accentHex.value = hex
+    }
+    fun continueOfflineLocal() {
+        GoogleDriveAuthManager.saveSignedInUser(getApplication(), "offline@local", "Local User")
+        userEmailFlow.value = "offline@local"
+        userNameFlow.value = "Local User"
+    }
 
     fun addTransactions(txs: List<TransactionEntity>) = viewModelScope.launch { dao.insertTransactions(txs) }
     fun deleteTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.deleteTransaction(tx) }
@@ -264,7 +345,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
         val existing = dao.getCategoriesOnce()
         var parentCat = existing.firstOrNull {
-            it.parentCategoryId == null && it.name.equals(pClean, ignoreCase = true)
+            it.parentCategoryId == null && it.isIncome == isIncome && it.name.equals(pClean, ignoreCase = true)
         }
         if (parentCat == null) {
             val newParentId = dao.insertCategory(
@@ -318,14 +399,39 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         dao.updateTransaction(tx.copy(categoryId = targetCatId))
     }
 
-    fun mergeCategories(fromCategoryId: Long, toCategoryId: Long, onDone: () -> Unit = {}) = viewModelScope.launch {
-        if (fromCategoryId == toCategoryId) return@launch
+    fun mergeCategories(fromCategoryId: Long, toCategoryId: Long, onResult: (Boolean, String) -> Unit = { _, _ -> }) = viewModelScope.launch {
+        if (fromCategoryId == toCategoryId) {
+            onResult(false, "Choose two different categories.")
+            return@launch
+        }
+        val allCats = dao.getCategoriesOnce().associateBy { it.id }
+        val fromCat = allCats[fromCategoryId]
+        val toCat = allCats[toCategoryId]
+        if (fromCat == null || toCat == null) {
+            onResult(false, "Selected category no longer exists.")
+            return@launch
+        }
+        if (fromCat.isIncome != toCat.isIncome) {
+            onResult(false, "Cannot merge an expense category with an income category.")
+            return@launch
+        }
+        // Cycle guard: ensure `toCategoryId` is not a descendant of `fromCategoryId`
+        var cursor: Long? = toCat.parentCategoryId
+        var hops = 0
+        while (cursor != null && hops < 50) {
+            if (cursor == fromCategoryId) {
+                onResult(false, "Cannot merge a parent category into one of its own subcategories.")
+                return@launch
+            }
+            cursor = allCats[cursor]?.parentCategoryId
+            hops++
+        }
         dao.reassignTransactionsCategory(fromCategoryId, toCategoryId)
         dao.reassignSubcategoriesParent(fromCategoryId, toCategoryId)
         dao.reassignBudgetsCategory(fromCategoryId, toCategoryId)
         dao.reassignAssociatedTitlesCategory(fromCategoryId, toCategoryId)
         dao.deleteCategoryById(fromCategoryId)
-        onDone()
+        onResult(true, "Categories merged")
     }
 
     fun addBudget(name: String, limit: Double, categoryId: Long?, colorHex: Long = 0xFF10B981L) = viewModelScope.launch {
@@ -344,7 +450,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun importCashewSql(uri: Uri, onResult: (Result<CashewImportSummary>) -> Unit) = viewModelScope.launch {
         val result = withContext(Dispatchers.IO) {
             runCatching {
-                CashewSqlImporter.importFromUri(getApplication(), uri, dao)
+                CashewSqlImporter.importFromUri(getApplication(), AppDatabase.getInstance(getApplication()), uri)
             }
         }
         onResult(result)
@@ -369,7 +475,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun importCsv(csvText: String, onDone: (Int) -> Unit) = viewModelScope.launch {
         val state = uiState.value
         val targetWalletId = state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L
-        val parsed = BackupAndCsvManager.parseCsvToTransactions(csvText, targetWalletId, state.categories)
+        val parsed = BackupAndCsvManager.parseCsvToTransactions(csvText, targetWalletId, state.categories, state.wallets, state.transactions)
         if (parsed.isNotEmpty()) dao.insertTransactions(parsed)
         onDone(parsed.size)
     }
@@ -379,7 +485,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun restoreDriveJson(jsonStr: String, onDone: (Int) -> Unit) = viewModelScope.launch {
-        val count = BackupAndCsvManager.restoreFullBackupJson(dao, jsonStr)
+        val count = BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, jsonStr)
         onDone(count)
     }
 
@@ -402,17 +508,20 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             var removedDups = 0
             var removedInvalid = 0
 
-            // Track used vault orders so multiple identical orders on different dates match distinctly
+            // Track used vault orders and already-matched manual ledger entries
             val remainingVault = vaultOrders.toMutableList()
+            val claimedManualIds = mutableSetOf<Long>()
 
             for (tx in ovTxs) {
                 val (plat, merchant) = OrderVaultStore.extractPlatformAndMerchant(tx)
                 val txAmtRounded = round(tx.amount).toLong()
 
                 val matchedIdx = remainingVault.indexOfFirst { vo ->
-                    vo.platform.equals(plat, ignoreCase = true) &&
-                        vo.restaurant.equals(merchant, ignoreCase = true) &&
-                        kotlin.math.abs(vo.amount - tx.amount) <= 1.50
+                    (!tx.sourceOrderId.isNullOrBlank() &&
+                        OrderVaultStore.canonicalOrderId(vo.id) == OrderVaultStore.canonicalOrderId(tx.sourceOrderId!!)) ||
+                        (vo.platform.equals(plat, ignoreCase = true) &&
+                            vo.restaurant.equals(merchant, ignoreCase = true) &&
+                            kotlin.math.abs(vo.amount - tx.amount) <= 1.50)
                 }
                 val matchedVo = if (matchedIdx >= 0) remainingVault.removeAt(matchedIdx) else null
 
@@ -445,10 +554,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     hasValidDate = true
                 )).copy(dateMillis = targetDate)
 
-                val existingManual = OrderVaultStore.findMatchingLedgerTx(probeForMatch, manualTxs, allCats)
+                val existingManual = OrderVaultStore.findMatchingLedgerTx(probeForMatch, manualTxs, allCats, claimedManualIds)
                 val dayKey = "${dayFmt.format(Date(targetDate))}|$txAmtRounded"
                 val ovKey = "$dayKey|${tx.title.trim().lowercase()}"
 
+                if (existingManual != null) claimedManualIds.add(existingManual.id)
                 if (existingManual != null || ovKey in seenOvKeys) {
                     // If older Cashew/manual record exists without items note, enrich its note with items before removing duplicate
                     if (existingManual != null && existingManual.note.isBlank() && existingManual.id !in enrichedManualIds) {

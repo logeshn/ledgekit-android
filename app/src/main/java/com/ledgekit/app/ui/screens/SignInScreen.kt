@@ -17,7 +17,8 @@ import androidx.compose.ui.unit.dp
 fun SignInScreen(
     isLoading: Boolean,
     errorMessage: String?,
-    onSignInClick: () -> Unit
+    onSignInClick: () -> Unit,
+    onContinueOfflineClick: () -> Unit = {}
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -41,7 +42,7 @@ fun SignInScreen(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Sign in with your Google account to continue. Your email is required so backups are saved exclusively to your own Google Drive.",
+                text = "Local-first personal finance tracker. Sign in with Google for private Drive backup, or continue offline on this device.",
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f)
@@ -60,7 +61,7 @@ fun SignInScreen(
                 ) {
                     Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Text(
-                        "Private & Account-Locked: LedgeKit only accesses its own private App Data folder in your Google Drive.",
+                        "Private & Local-First: Your ledger stays in encrypted local storage, with optional backup to your private Google Drive App Data folder.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -95,6 +96,19 @@ fun SignInScreen(
                 } else {
                     Text("Continue with Google", fontWeight = FontWeight.Bold)
                 }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            OutlinedButton(
+                onClick = onContinueOfflineClick,
+                enabled = !isLoading,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Text("Continue Offline (Local Only)", fontWeight = FontWeight.SemiBold)
             }
         }
     }

@@ -119,7 +119,8 @@ object GoogleDriveAuthManager {
         if (existingId != null) {
             val patchUrl = URL("https://www.googleapis.com/upload/drive/v3/files/$existingId?uploadType=media")
             val conn = (patchUrl.openConnection() as HttpURLConnection).apply {
-                requestMethod = "PATCH"
+                requestMethod = "POST"
+                setRequestProperty("X-HTTP-Method-Override", "PATCH")
                 doOutput = true
                 setRequestProperty("Authorization", "Bearer $accessToken")
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")

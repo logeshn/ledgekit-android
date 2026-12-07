@@ -12,9 +12,9 @@ data class EnrichedExpense(
     val monthKey: String,  // yyyy-MM
     val dow: Int,          // 0=Mon..6=Sun
     val hour: Int,
-    val city: String,      // Karur, Chennai, Other
+    val city: String,
     val isOnline: Boolean,
-    val platform: String,  // Swiggy, Zomato, Zepto, Blinkit, Other, ""
+    val platform: String,
     val restaurant: String,
     val isFoodCategory: Boolean
 )
@@ -38,6 +38,7 @@ data class ExpenseIntelligence(
     val swiggyCount: Int,
     val zomatoSpend: Double,
     val zomatoCount: Int,
+    val cityTotals: Map<String, Double>,
     val karurSpend: Double,
     val chennaiSpend: Double,
     val otherCitySpend: Double,
@@ -48,10 +49,10 @@ data class ExpenseIntelligence(
     val weekdayAvg: Double,
     val onlineCadenceText: String,
     val monthlyBars: List<MonthlyBar>,
-    val dowTotals: List<Double>,        // Mon..Sun
-    val todNormal: List<Double>,        // Morning, Afternoon, Evening, Night
+    val dowTotals: List<Double>,
+    val todNormal: List<Double>,
     val todOnline: List<Double>,
-    val ticketBucketSums: List<Double>, // <50, 50-150, 150-500, 500-2k, 2k+
+    val ticketBucketSums: List<Double>,
     val ticketBucketCounts: List<Int>,
     val topRestaurants: List<RestaurantStat>,
     val topHabits: List<HabitStat>,
@@ -70,10 +71,35 @@ object InsightsEngine {
     private val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     private val monthFmt = SimpleDateFormat("yyyy-MM", Locale.US)
 
+    private fun buildContiguousMonths(sortedKeys: List<String>, currentMonthKey: String): List<String> {
+        if (sortedKeys.isEmpty()) return emptyList()
+        val firstParts = sortedKeys.first().split("-")
+        val lastKey = maxOf(sortedKeys.last(), currentMonthKey)
+        val lastParts = lastKey.split("-")
+        if (firstParts.size != 2 || lastParts.size != 2) return sortedKeys
+        var y = firstParts[0].toIntOrNull() ?: return sortedKeys
+        var m = firstParts[1].toIntOrNull() ?: return sortedKeys
+        val endY = lastParts[0].toIntOrNull() ?: return sortedKeys
+        val endM = lastParts[1].toIntOrNull() ?: return sortedKeys
+
+        val out = mutableListOf<String>()
+        var guard = 0
+        while ((y < endY || (y == endY && m <= endM)) && guard < 120) {
+            out.add(String.format(Locale.US, "%04d-%02d", y, m))
+            m++
+            if (m > 12) {
+                m = 1
+                y++
+            }
+            guard++
+        }
+        return out
+    }
+
     fun compute(
         transactions: List<TransactionEntity>,
         categories: List<CategoryEntity>,
-        rangeDays: Int?, // null = All Time
+        rangeDays: Int?,
         excludeFixed: Boolean
     ): ExpenseIntelligence {
         val catMap = categories.associateBy { it.id }
@@ -92,13 +118,26 @@ object InsightsEngine {
                 val cal = Calendar.getInstance().apply { timeInMillis = tx.dateMillis }
                 val dKey = dateFmt.format(cal.time)
                 val mKey = monthFmt.format(cal.time)
-                val dow = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7 // Mon=0..Sun=6
+                val dow = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7
                 val hr = cal.get(Calendar.HOUR_OF_DAY)
 
                 val hay = "${tx.title} ${tx.note} $parentName $subName".lowercase()
-                val city = when {
+                val pipeParts = if (tx.note.contains("|")) tx.note.split("|").map { it.trim() } else emptyList()
+                val pipeCity = pipeParts.firstOrNull { seg ->
+                    seg.isNotBlank() &&
+                        !seg.startsWith("Items:", ignoreCase = true) &&
+                        OrderVaultStore.normalizeDistrict(seg).isNotBlank() &&
+                        !seg.equals("Swiggy", true) && !seg.equals("Zomato", true) &&
+                        !seg.equals("Zepto", true) && !seg.equals("Blinkit", true)
+                }?.let { OrderVaultStore.normalizeDistrict(it) }
+
+                val city = pipeCity ?: when {
                     hay.contains("karur") && !hay.contains("chennai") -> "Karur"
                     hay.contains("chennai") || hay.contains("cmrl") || hay.contains("mtc") -> "Chennai"
+                    hay.contains("coimbatore") -> "Coimbatore"
+                    hay.contains("trichy") || hay.contains("tiruchirappalli") -> "Tiruchirappalli"
+                    hay.contains("madurai") -> "Madurai"
+                    hay.contains("bengaluru") || hay.contains("bangalore") -> "Bengaluru"
                     else -> "Other"
                 }
 
@@ -106,7 +145,7 @@ object InsightsEngine {
                 val isZomato = hay.contains("zomato")
                 val isZepto = hay.contains("zepto")
                 val isBlinkit = hay.contains("blinkit")
-                val isOnline = isSwiggy || isZomato || isZepto || isBlinkit || hay.contains("online order")
+                val isOnline = isSwiggy || isZomato || isZepto || isBlinkit || hay.contains("online order") || !tx.sourceOrderId.isNullOrBlank()
                 val platform = when {
                     isSwiggy -> "Swiggy"
                     isZomato -> "Zomato"
@@ -117,9 +156,13 @@ object InsightsEngine {
                 }
 
                 var restaurant = ""
-                if (isOnline && tx.note.contains("|")) {
-                    val parts = tx.note.split("|").map { it.trim() }
-                    if (parts.size >= 2) restaurant = parts[1]
+                if (isOnline && pipeParts.size >= 2) {
+                    val seg1 = pipeParts[1]
+                    val isInvalidMerch = seg1.isBlank() ||
+                        seg1.startsWith("Items:", ignoreCase = true) ||
+                        seg1.equals(platform, ignoreCase = true) ||
+                        OrderVaultStore.normalizeDistrict(seg1).equals(seg1, ignoreCase = true)
+                    if (!isInvalidMerch) restaurant = seg1
                 }
 
                 val isFood = parentName.contains("food", true) ||
@@ -161,13 +204,22 @@ object InsightsEngine {
         val swiggyRows = onlineRows.filter { it.platform == "Swiggy" }
         val zomatoRows = onlineRows.filter { it.platform == "Zomato" }
 
-        val karurSpend = enriched.filter { it.city == "Karur" }.sumOf { it.tx.amount }
-        val chennaiSpend = enriched.filter { it.city == "Chennai" }.sumOf { it.tx.amount }
-        val otherCitySpend = enriched.filter { it.city == "Other" }.sumOf { it.tx.amount }
+        val cityTotals = enriched.groupBy { it.city }
+            .mapValues { (_, list) -> list.sumOf { it.tx.amount } }
+            .toList()
+            .sortedByDescending { it.second }
+            .toMap()
 
-        // Monthly bars & MoM
-        val byMonth = enriched.groupBy { it.monthKey }.toSortedMap()
-        val monthlyBars = byMonth.map { (m, list) ->
+        val karurSpend = cityTotals["Karur"] ?: 0.0
+        val chennaiSpend = cityTotals["Chennai"] ?: 0.0
+        val otherCitySpend = enriched.filter { it.city != "Karur" && it.city != "Chennai" }.sumOf { it.tx.amount }
+
+        val currentMonthKey = monthFmt.format(Date())
+        val rawByMonth = enriched.groupBy { it.monthKey }.toSortedMap()
+        val contiguousKeys = buildContiguousMonths(rawByMonth.keys.toList(), currentMonthKey)
+
+        val monthlyBars = contiguousKeys.map { m ->
+            val list = rawByMonth[m].orEmpty()
             MonthlyBar(
                 monthKey = m,
                 normal = list.filter { !it.isOnline }.sumOf { it.tx.amount },
@@ -175,21 +227,22 @@ object InsightsEngine {
             )
         }
 
-        val mKeys = byMonth.keys.toList()
+        // Compare the two most recent COMPLETED months so a partial current month doesn't skew MoM
+        val completedKeys = contiguousKeys.filter { it < currentMonthKey }
+        val momKeys = if (completedKeys.size >= 2) completedKeys else contiguousKeys
         var momLabel = "—"
         var momPct: Double? = null
-        if (mKeys.size >= 2) {
-            val curM = mKeys.last()
-            val prevM = mKeys[mKeys.size - 2]
-            val curV = byMonth[curM]?.sumOf { it.tx.amount } ?: 0.0
-            val prevV = byMonth[prevM]?.sumOf { it.tx.amount } ?: 0.0
+        if (momKeys.size >= 2) {
+            val curM = momKeys.last()
+            val prevM = momKeys[momKeys.size - 2]
+            val curV = rawByMonth[curM]?.sumOf { it.tx.amount } ?: 0.0
+            val prevV = rawByMonth[prevM]?.sumOf { it.tx.amount } ?: 0.0
             momLabel = curM
             momPct = if (prevV > 0) ((curV - prevV) / prevV) * 100.0 else 0.0
-        } else if (mKeys.size == 1) {
-            momLabel = mKeys.first()
+        } else if (momKeys.size == 1) {
+            momLabel = momKeys.first()
         }
 
-        // Peak day & Weekend vs Weekday
         val byDay = enriched.groupBy { it.dateKey }.mapValues { (_, l) -> l.sumOf { it.tx.amount } }
         val peakEntry = byDay.maxByOrNull { it.value }
         val peakDayLabel = if (peakEntry != null) "${peakEntry.key} · ₹${peakEntry.value.toInt()}" else "—"
@@ -201,7 +254,6 @@ object InsightsEngine {
         val weekendAvg = wkndRows.sumOf { it.tx.amount } / wkndDays
         val weekdayAvg = wkdayRows.sumOf { it.tx.amount } / wkdayDays
 
-        // Online cadence
         val onlineCadenceText = if (onlineRows.size >= 2) {
             val minT = onlineRows.minOf { it.tx.dateMillis }
             val maxT = onlineRows.maxOf { it.tx.dateMillis }
@@ -213,11 +265,9 @@ object InsightsEngine {
             "1 order · ₹${onlineRows.first().tx.amount.toInt()}"
         } else "No online orders"
 
-        // Day of week totals
         val dowTotals = MutableList(7) { 0.0 }
         enriched.forEach { dowTotals[it.dow] += it.tx.amount }
 
-        // Time of Day (Morning 5-11, Afternoon 11-16, Evening 16-20, Night 20-05)
         val todNorm = MutableList(4) { 0.0 }
         val todOn = MutableList(4) { 0.0 }
         enriched.forEach { e ->
@@ -230,7 +280,6 @@ object InsightsEngine {
             if (e.isOnline) todOn[idx] += e.tx.amount else todNorm[idx] += e.tx.amount
         }
 
-        // Ticket size buckets
         val bSums = MutableList(5) { 0.0 }
         val bCnts = MutableList(5) { 0 }
         enriched.forEach { e ->
@@ -246,7 +295,6 @@ object InsightsEngine {
             bCnts[idx] += 1
         }
 
-        // Top Restaurants
         val topRestaurants = onlineRows
             .filter { it.restaurant.isNotBlank() }
             .groupBy { it.restaurant }
@@ -261,7 +309,6 @@ object InsightsEngine {
             .sortedByDescending { it.total }
             .take(10)
 
-        // Most Frequent Habits
         val topHabits = enriched
             .groupBy { it.tx.title.ifBlank { it.subCategory.ifBlank { it.parentCategory } } }
             .map { (title, list) -> HabitStat(title, list.size, list.sumOf { it.tx.amount }) }
@@ -270,8 +317,7 @@ object InsightsEngine {
 
         val largestExpenses = enriched.sortedByDescending { it.tx.amount }.take(10)
 
-        // Monthly averages for What-If Simulator
-        val monthCount = byMonth.size.coerceAtLeast(1)
+        val monthCount = contiguousKeys.size.coerceAtLeast(1)
         val avgMoOnline = onlineRows.sumOf { it.tx.amount } / monthCount
         val avgMoSnacksTea = enriched.filter {
             it.parentCategory.contains("snack", true) || it.parentCategory.contains("tea", true) || it.parentCategory.contains("coffee", true)
@@ -280,9 +326,10 @@ object InsightsEngine {
             it.parentCategory.contains("shop", true) || it.parentCategory.contains("entertain", true) || it.parentCategory.contains("trip", true)
         }.sumOf { it.tx.amount } / monthCount
 
-        // 3-Month Run Rate & Momentum
-        val last3Months = mKeys.takeLast(3)
-        val prior3Months = mKeys.dropLast(3).takeLast(3)
+        // Use contiguous completed months (if available) for 3-Month Run Rate & Momentum
+        val runRatePoolKeys = if (completedKeys.isNotEmpty()) completedKeys else contiguousKeys
+        val last3Months = runRatePoolKeys.takeLast(3)
+        val prior3Months = runRatePoolKeys.dropLast(3).takeLast(3)
         val last3Rows = enriched.filter { it.monthKey in last3Months }
         val prior3Rows = enriched.filter { it.monthKey in prior3Months }
         val l3Div = last3Months.size.coerceAtLeast(1)
@@ -326,6 +373,7 @@ object InsightsEngine {
             swiggyCount = swiggyRows.size,
             zomatoSpend = zomatoRows.sumOf { it.tx.amount },
             zomatoCount = zomatoRows.size,
+            cityTotals = cityTotals,
             karurSpend = karurSpend,
             chennaiSpend = chennaiSpend,
             otherCitySpend = otherCitySpend,
