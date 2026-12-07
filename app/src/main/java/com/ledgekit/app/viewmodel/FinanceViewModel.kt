@@ -10,7 +10,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlin.math.round
 
 data class FinanceUiState(
     val wallets: List<WalletEntity> = emptyList(),
@@ -103,6 +107,14 @@ data class FinanceUiState(
             .sumOf { it.amount }
     }
 }
+
+
+data class SyncedRepairSummary(
+    val updatedCategories: Int,
+    val fixedDates: Int,
+    val removedDuplicates: Int,
+    val removedInvalidDates: Int
+)
 
 class FinanceViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = AppDatabase.getInstance(application).dao()
@@ -369,5 +381,143 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun restoreDriveJson(jsonStr: String, onDone: (Int) -> Unit) = viewModelScope.launch {
         val count = BackupAndCsvManager.restoreFullBackupJson(dao, jsonStr)
         onDone(count)
+    }
+
+    fun repairAlreadySyncedOrderVaultData(onDone: (SyncedRepairSummary) -> Unit) = viewModelScope.launch {
+        val summary = withContext(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val allTxs = dao.getTransactionsOnce()
+            val allCats = dao.getCategoriesOnce()
+            val vaultOrders = OrderVaultStore.loadOrders(app)
+            val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+
+            val (ovTxs, manualTxs) = allTxs.partition { OrderVaultStore.isOrderVaultSyncedTx(it) }
+
+            val seenOvKeys = mutableSetOf<String>()
+            val toDelete = mutableListOf<Long>()
+            val toUpdate = mutableListOf<TransactionEntity>()
+            val enrichedManualIds = mutableSetOf<Long>()
+            var updatedCats = 0
+            var fixedDates = 0
+            var removedDups = 0
+            var removedInvalid = 0
+
+            // Track used vault orders so multiple identical orders on different dates match distinctly
+            val remainingVault = vaultOrders.toMutableList()
+
+            for (tx in ovTxs) {
+                val (plat, merchant) = OrderVaultStore.extractPlatformAndMerchant(tx)
+                val txAmtRounded = round(tx.amount).toLong()
+
+                val matchedIdx = remainingVault.indexOfFirst { vo ->
+                    vo.platform.equals(plat, ignoreCase = true) &&
+                        vo.restaurant.equals(merchant, ignoreCase = true) &&
+                        kotlin.math.abs(vo.amount - tx.amount) <= 1.50
+                }
+                val matchedVo = if (matchedIdx >= 0) remainingVault.removeAt(matchedIdx) else null
+
+                var targetDate = tx.dateMillis
+                if (matchedVo != null) {
+                    if (!matchedVo.hasValidDate) {
+                        toDelete.add(tx.id)
+                        removedInvalid++
+                        continue
+                    }
+                    if (matchedVo.dateMillis != tx.dateMillis) {
+                        targetDate = matchedVo.dateMillis
+                        fixedDates++
+                    }
+                } else {
+                    val freeTextDate = OrderVaultStore.parseDateFromFreeText(tx.note)
+                    if (freeTextDate != null && freeTextDate != tx.dateMillis) {
+                        targetDate = freeTextDate
+                        fixedDates++
+                    }
+                }
+
+                val probeForMatch = (matchedVo ?: VaultOrder(
+                    id = "TX_${tx.id}",
+                    platform = plat,
+                    restaurant = merchant,
+                    amount = tx.amount,
+                    dateMillis = targetDate,
+                    itemsSummary = tx.note,
+                    hasValidDate = true
+                )).copy(dateMillis = targetDate)
+
+                val existingManual = OrderVaultStore.findMatchingLedgerTx(probeForMatch, manualTxs, allCats)
+                val dayKey = "${dayFmt.format(Date(targetDate))}|$txAmtRounded"
+                val ovKey = "$dayKey|${tx.title.trim().lowercase()}"
+
+                if (existingManual != null || ovKey in seenOvKeys) {
+                    // If older Cashew/manual record exists without items note, enrich its note with items before removing duplicate
+                    if (existingManual != null && existingManual.note.isBlank() && existingManual.id !in enrichedManualIds) {
+                        val itemsNote = matchedVo?.itemsSummary?.takeIf { it.isNotBlank() }
+                        if (itemsNote != null) {
+                            val dist = OrderVaultStore.inferDistrict(matchedVo)
+                            toUpdate.add(existingManual.copy(note = "${matchedVo.platform} | ${matchedVo.restaurant} | $dist | Items: $itemsNote"))
+                            enrichedManualIds.add(existingManual.id)
+                        }
+                    }
+                    toDelete.add(tx.id)
+                    removedDups++
+                    continue
+                }
+                seenOvKeys.add(ovKey)
+
+                val probeOrder = matchedVo ?: VaultOrder(
+                    id = "TX_${tx.id}",
+                    platform = plat,
+                    restaurant = merchant,
+                    amount = tx.amount,
+                    dateMillis = targetDate,
+                    itemsSummary = tx.note,
+                    hasValidDate = true
+                )
+                val smartCatId = OrderVaultStore.resolveSmartCategoryId(
+                    order = probeOrder.copy(dateMillis = targetDate),
+                    categories = allCats,
+                    fallbackCategoryId = tx.categoryId
+                )
+
+                val catChanged = smartCatId != tx.categoryId
+                val dateChanged = targetDate != tx.dateMillis
+                if (catChanged) updatedCats++
+                if (catChanged || dateChanged) {
+                    toUpdate.add(tx.copy(categoryId = smartCatId, dateMillis = targetDate))
+                }
+            }
+
+            if (toDelete.isNotEmpty()) {
+                toDelete.chunked(400).forEach { chunk -> dao.deleteTransactionsByIds(chunk) }
+            }
+            if (toUpdate.isNotEmpty()) {
+                dao.updateTransactions(toUpdate)
+            }
+            OrderVaultStore.clearSyncedIds(app)
+
+            SyncedRepairSummary(
+                updatedCategories = updatedCats,
+                fixedDates = fixedDates,
+                removedDuplicates = removedDups,
+                removedInvalidDates = removedInvalid
+            )
+        }
+        onDone(summary)
+    }
+
+    fun removeAllOrderVaultSyncedTransactions(onDone: (Int) -> Unit) = viewModelScope.launch {
+        val removedCount = withContext(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val ovIds = dao.getTransactionsOnce()
+                .filter { OrderVaultStore.isOrderVaultSyncedTx(it) }
+                .map { it.id }
+            if (ovIds.isNotEmpty()) {
+                ovIds.chunked(400).forEach { chunk -> dao.deleteTransactionsByIds(chunk) }
+            }
+            OrderVaultStore.clearSyncedIds(app)
+            ovIds.size
+        }
+        onDone(removedCount)
     }
 }

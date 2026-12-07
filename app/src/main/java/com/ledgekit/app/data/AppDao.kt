@@ -62,8 +62,14 @@ interface AppDao {
     @Update
     suspend fun updateTransaction(tx: TransactionEntity)
 
+    @Update
+    suspend fun updateTransactions(txs: List<TransactionEntity>)
+
     @Delete
     suspend fun deleteTransaction(tx: TransactionEntity)
+
+    @Query("DELETE FROM transactions WHERE id IN (:ids)")
+    suspend fun deleteTransactionsByIds(ids: List<Long>)
 
     @Query("DELETE FROM transactions")
     suspend fun clearTransactions()

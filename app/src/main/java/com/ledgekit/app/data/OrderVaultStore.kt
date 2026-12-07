@@ -52,7 +52,8 @@ data class VaultOrder(
     val dateMillis: Long,
     val itemsSummary: String,
     val status: String = "Delivered",
-    val district: String = ""
+    val district: String = "",
+    val hasValidDate: Boolean = true
 )
 
 object OrderVaultStore {
@@ -128,15 +129,84 @@ object OrderVaultStore {
             .edit().putBoolean("sync_include_all_older", includeAll).apply()
     }
 
-    fun existsInLedger(order: VaultOrder, ledgerTxs: List<TransactionEntity>): Boolean {
-        val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        val orderDay = dayFmt.format(Date(order.dateMillis))
-        val orderAmtRounded = kotlin.math.round(order.amount).toLong()
-        return ledgerTxs.any { tx ->
-            tx.type == TxType.EXPENSE &&
-                kotlin.math.round(tx.amount).toLong() == orderAmtRounded &&
-                dayFmt.format(Date(tx.dateMillis)) == orderDay
+    private fun dayIndex(millis: Long): Long {
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = millis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
         }
+        return cal.timeInMillis / 86_400_000L
+    }
+
+    /**
+     * Matches a captured VaultOrder against ANY existing ledger transaction (including older Cashew/manual records
+     * that have different titles or ₹1 rounding differences like ₹374 vs ₹374.51 or midnight ±1 day logging).
+     */
+    fun findMatchingLedgerTx(
+        order: VaultOrder,
+        ledgerTxs: List<TransactionEntity>,
+        categories: List<CategoryEntity> = emptyList()
+    ): TransactionEntity? {
+        val orderDayIdx = dayIndex(order.dateMillis)
+        val platLow = order.platform.lowercase()
+        val restLow = order.restaurant.lowercase().trim()
+        val restToken = restLow.split(" ").firstOrNull { it.length >= 4 } ?: restLow
+        val catMap = categories.associateBy { it.id }
+
+        fun isOrderCompatibleCategory(catId: Long): Boolean {
+            if (catMap.isEmpty()) return true
+            val c = catMap[catId] ?: return true
+            val p = c.parentCategoryId?.let { catMap[it] }
+            val names = "${c.name} ${p?.name ?: ""}".lowercase()
+            return names.contains("food") || names.contains("dinner") || names.contains("lunch") ||
+                names.contains("breakfast") || names.contains("snack") || names.contains("tea") ||
+                names.contains("coffee") || names.contains("grocer") || names.contains("home") ||
+                names.contains("medical") || names.contains("personal") || names.contains("shop")
+        }
+
+        // Pass 1: Same calendar day + amount within ₹1.50 (prefer platform/restaurant/compatible category match)
+        val sameDayCandidates = ledgerTxs.filter { tx ->
+            tx.type == TxType.EXPENSE &&
+                kotlin.math.abs(tx.amount - order.amount) <= 1.50 &&
+                dayIndex(tx.dateMillis) == orderDayIdx
+        }
+        if (sameDayCandidates.isNotEmpty()) {
+            val strong = sameDayCandidates.firstOrNull { tx ->
+                val hay = "${tx.title} ${tx.note}".lowercase()
+                hay.contains(platLow) ||
+                    (restToken.length >= 4 && hay.contains(restToken)) ||
+                    hay.contains("online order") ||
+                    isOrderCompatibleCategory(tx.categoryId)
+            }
+            if (strong != null) return strong
+            // Even if category is unrecognized, an exact/near-exact amount on the exact same day is likely the same spend
+            return sameDayCandidates.first()
+        }
+
+        // Pass 2: ±1 calendar day (e.g. ordered late night, logged in Cashew after midnight)
+        // Require amount within ₹1.50 AND either text match (platform/restaurant/online order) or compatible category
+        val adjacentCandidates = ledgerTxs.filter { tx ->
+            tx.type == TxType.EXPENSE &&
+                kotlin.math.abs(tx.amount - order.amount) <= 1.50 &&
+                kotlin.math.abs(dayIndex(tx.dateMillis) - orderDayIdx) == 1L
+        }
+        return adjacentCandidates.firstOrNull { tx ->
+            val hay = "${tx.title} ${tx.note}".lowercase()
+            hay.contains(platLow) ||
+                (restToken.length >= 4 && hay.contains(restToken)) ||
+                hay.contains("online order") ||
+                (kotlin.math.abs(tx.dateMillis - order.dateMillis) <= 18L * 3_600_000L && isOrderCompatibleCategory(tx.categoryId))
+        }
+    }
+
+    fun existsInLedger(
+        order: VaultOrder,
+        ledgerTxs: List<TransactionEntity>,
+        categories: List<CategoryEntity> = emptyList()
+    ): Boolean {
+        return findMatchingLedgerTx(order, ledgerTxs, categories) != null
     }
 
     fun getSyncedOrderIds(context: Context): Set<String> {
@@ -175,7 +245,8 @@ object OrderVaultStore {
                         dateMillis = o.optLong("dateMillis", System.currentTimeMillis()),
                         itemsSummary = o.optString("itemsSummary"),
                         status = o.optString("status", "Delivered"),
-                        district = o.optString("district", "")
+                        district = o.optString("district", ""),
+                        hasValidDate = o.optBoolean("hasValidDate", true)
                     )
                 )
             }
@@ -227,6 +298,7 @@ object OrderVaultStore {
                     put("itemsSummary", o.itemsSummary)
                     put("status", o.status)
                     put("district", o.district)
+                    put("hasValidDate", o.hasValidDate)
                 }
             )
         }
@@ -250,18 +322,23 @@ object OrderVaultStore {
     fun exportCsv(orders: List<VaultOrder>): String {
         val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
         val sb = StringBuilder()
-        sb.appendLine("Order ID,Platform,Date,District,Merchant/Restaurant,Amount,Status,Items")
+        sb.appendLine("Order ID,Platform,Date,District,Merchant/Restaurant,Amount,Status,Item Count,Items")
         orders.forEach { o ->
             val escMerch = o.restaurant.replace("\"", "\"\"")
-            val escItems = o.itemsSummary.replace("\"", "\"\"")
-            sb.appendLine("\"${o.id}\",\"${o.platform}\",\"${fmt.format(Date(o.dateMillis))}\",\"${inferDistrict(o)}\",\"$escMerch\",${o.amount},\"${o.status}\",\"$escItems\"")
+            val itemsClean = o.itemsSummary.trim()
+            val escItems = itemsClean.replace("\"", "\"\"")
+            val itemCount = if (itemsClean.isBlank()) 0 else itemsClean.split(",").count { it.isNotBlank() }
+            sb.appendLine("\"${o.id}\",\"${o.platform}\",\"${fmt.format(Date(o.dateMillis))}\",\"${inferDistrict(o)}\",\"$escMerch\",${o.amount},\"${o.status}\",$itemCount,\"$escItems\"")
         }
         return sb.toString()
     }
 
     fun exportJson(orders: List<VaultOrder>): String {
+        val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
         val arr = JSONArray()
         orders.forEach { o ->
+            val itemsArr = JSONArray()
+            o.itemsSummary.split(",").map { it.trim() }.filter { it.isNotBlank() }.forEach { itemsArr.put(it) }
             arr.put(
                 JSONObject().apply {
                     put("id", o.id)
@@ -269,9 +346,12 @@ object OrderVaultStore {
                     put("restaurant", o.restaurant)
                     put("amount", o.amount)
                     put("dateMillis", o.dateMillis)
+                    put("dateFormatted", fmt.format(Date(o.dateMillis)))
+                    put("district", inferDistrict(o))
                     put("itemsSummary", o.itemsSummary)
+                    put("items", itemsArr)
                     put("status", o.status)
-                    put("district", o.district)
+                    put("hasValidDate", o.hasValidDate)
                 }
             )
         }
@@ -435,45 +515,86 @@ object OrderVaultStore {
             if (isInstamart) "Swiggy Instamart" else platform.label
         )
 
-        val dateMillis = parseTimestamp(
+        val parsedMillis = parseTimestampOrNull(
             obj.opt("ordered_time_in_seconds"),
             obj.opt("order_time"),
+            obj.opt("orderTime"),
             obj.opt("orderDateTime"),
             obj.opt("placedTime"),
             obj.opt("deliveredTime"),
             obj.opt("order_date"),
+            obj.opt("ordered_on"),
             obj.opt("created_at"),
             obj.opt("createdAt"),
             obj.opt("orderDate"),
             obj.opt("placed_at"),
+            obj.opt("placedAt"),
+            obj.opt("display_date"),
+            obj.opt("formatted_date"),
+            obj.opt("date"),
             obj.opt("timestamp")
         )
+        val hasValidDate = parsedMillis != null
+        val dateMillis = parsedMillis ?: System.currentTimeMillis()
 
         val itemsList = mutableListOf<String>()
         val itemsArr = obj.optJSONArray("order_items")
+            ?: obj.optJSONArray("orderItems")
             ?: obj.optJSONArray("items")
             ?: obj.optJSONArray("cart_items")
+            ?: obj.optJSONArray("line_items")
             ?: obj.optJSONArray("dishList")
             ?: obj.optJSONArray("products")
         if (itemsArr != null) {
             for (i in 0 until itemsArr.length()) {
-                val itObj = itemsArr.optJSONObject(i) ?: continue
+                val rawEl = itemsArr.opt(i)
+                if (rawEl is String && rawEl.isNotBlank()) {
+                    itemsList.add(rawEl.trim())
+                    continue
+                }
+                val itObj = rawEl as? JSONObject ?: continue
                 val name = firstNonBlank(
                     itObj.optString("name"),
                     itObj.optString("display_name"),
                     itObj.optString("product_name"),
+                    itObj.optString("dish_name"),
+                    itObj.optString("menu_item_name"),
+                    itObj.optString("itemName"),
                     itObj.optString("title"),
                     itObj.optString("item_name"),
-                    itObj.optString("productName")
+                    itObj.optString("productName"),
+                    itObj.optJSONObject("product")?.optString("name"),
+                    itObj.optJSONObject("productVariant")?.optString("name"),
+                    itObj.optJSONObject("product_variant")?.optString("name")
                 )
-                val qty = itObj.optInt("quantity", itObj.optInt("qty", 1)).coerceAtLeast(1)
-                if (name.isNotBlank()) itemsList.add("$name x$qty")
+                val qty = itObj.optInt("quantity", itObj.optInt("qty", itObj.optInt("count", 1))).coerceAtLeast(1)
+                val itemPrice = firstPositiveDouble(
+                    itObj.optDouble("final_price", -1.0),
+                    itObj.optDouble("total", -1.0),
+                    itObj.optDouble("price", -1.0),
+                    itObj.optDouble("sellingPrice", -1.0).let { p ->
+                        if (platform == VaultPlatform.ZEPTO && p >= 1000.0 && p % 1.0 == 0.0) p / 100.0 else p
+                    }
+                )
+                if (name.isNotBlank()) {
+                    if (itemPrice > 0.0) {
+                        val pStr = if (itemPrice % 1.0 == 0.0) itemPrice.toLong().toString() else String.format(Locale.US, "%.2f", itemPrice)
+                        itemsList.add("$name x$qty (₹$pStr)")
+                    } else {
+                        itemsList.add("$name x$qty")
+                    }
+                }
             }
         }
         val itemsStr = if (itemsList.isNotEmpty()) {
             itemsList.joinToString(", ")
         } else {
-            firstNonBlank(obj.optString("dishString"), obj.optString("items_summary"))
+            firstNonBlank(
+                obj.optString("dishString"),
+                obj.optString("items_summary"),
+                obj.optString("item_names"),
+                obj.optString("itemsText")
+            )
         }
         val status = firstNonBlank(
             obj.optString("order_status"),
@@ -508,7 +629,8 @@ object OrderVaultStore {
             dateMillis = dateMillis,
             itemsSummary = itemsStr,
             status = status,
-            district = district
+            district = district,
+            hasValidDate = hasValidDate
         )
     }
 
@@ -532,7 +654,7 @@ object OrderVaultStore {
         return cleaned.toDoubleOrNull() ?: -1.0
     }
 
-    private fun parseTimestamp(vararg raw: Any?): Long {
+    private fun parseTimestampOrNull(vararg raw: Any?): Long? {
         for (v in raw) {
             if (v == null) continue
             when (v) {
@@ -542,32 +664,72 @@ object OrderVaultStore {
                     if (l > 1_000_000_000L) return l * 1000L
                 }
                 is String -> {
-                    val s = v.trim()
-                    if (s.isBlank() || s == "null") continue
+                    val s = v.trim().replace(Regex("\s+"), " ")
+                    if (s.isBlank() || s.equals("null", ignoreCase = true)) continue
                     s.toLongOrNull()?.let { l ->
                         if (l > 1_000_000_000_000L) return l
                         if (l > 1_000_000_000L) return l * 1000L
                     }
-                    val formats = listOf(
+                    val cleanedIso = s.replace(Regex("\.\d+(Z|[+-]\d\d:?\d\d)$"), "$1")
+                    val formatsWithYear = listOf(
                         "yyyy-MM-dd HH:mm:ss",
+                        "yyyy-MM-dd HH:mm",
+                        "yyyy-MM-dd'T'HH:mm:ss'Z'",
+                        "yyyy-MM-dd'T'HH:mm:ssXXX",
                         "yyyy-MM-dd'T'HH:mm:ss",
-                        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+                        "yyyy-MM-dd",
                         "MMMM dd, yyyy 'at' hh:mm a",
                         "MMMM d, yyyy 'at' h:mm a",
                         "MMM dd, yyyy 'at' hh:mm a",
+                        "MMM d, yyyy 'at' h:mm a",
+                        "MMM dd, yyyy, hh:mm a",
+                        "MMM d, yyyy, h:mm a",
                         "MMM dd, yyyy hh:mm a",
-                        "dd MMM yyyy, hh:mm a"
+                        "dd MMM yyyy, hh:mm a",
+                        "d MMM yyyy, h:mm a",
+                        "dd MMM yyyy hh:mm a",
+                        "dd MMM ''yy, hh:mm a",
+                        "dd MMM ''yy",
+                        "dd MMM yyyy",
+                        "d MMM yyyy",
+                        "MMM dd, yyyy",
+                        "dd/MM/yyyy HH:mm",
+                        "dd/MM/yyyy"
                     )
-                    for (pattern in formats) {
-                        runCatching {
-                            val d = SimpleDateFormat(pattern, Locale.US).parse(s)
-                            if (d != null) return d.time
+                    for (pattern in formatsWithYear) {
+                        val candidate = if (pattern.contains("'T'")) cleanedIso else s
+                        val parsed = runCatching {
+                            val sdf = SimpleDateFormat(pattern, Locale.US)
+                            if (pattern.endsWith("'Z'")) sdf.timeZone = TimeZone.getTimeZone("UTC")
+                            sdf.parse(candidate)
+                        }.getOrNull()
+                        if (parsed != null) return parsed.time
+                    }
+                    // Handle yearless formats like "02 Dec, 09:58 PM" or "15 Nov, 10:30 AM"
+                    val currentYear = Calendar.getInstance().get(Calendar.YEAR)
+                    val yearlessFormats = listOf(
+                        "dd MMM, hh:mm a yyyy",
+                        "d MMM, h:mm a yyyy",
+                        "dd MMM hh:mm a yyyy",
+                        "MMM dd, hh:mm a yyyy",
+                        "dd MMM yyyy"
+                    )
+                    for (pattern in yearlessFormats) {
+                        val parsed = runCatching {
+                            SimpleDateFormat(pattern, Locale.US).parse("$s $currentYear")
+                        }.getOrNull()
+                        if (parsed != null) {
+                            val cal = Calendar.getInstance().apply { time = parsed }
+                            if (cal.timeInMillis > System.currentTimeMillis() + 86_400_000L) {
+                                cal.add(Calendar.YEAR, -1)
+                            }
+                            return cal.timeInMillis
                         }
                     }
                 }
             }
         }
-        return System.currentTimeMillis()
+        return null
     }
 
     fun normalizeDistrict(raw: String?): String {
@@ -616,5 +778,119 @@ object OrderVaultStore {
             return fromText
         }
         return "Other / Unspecified"
+    }
+
+    fun isSmartCategoryEnabled(context: Context): Boolean {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean("sync_smart_category", true)
+    }
+
+    fun setSmartCategoryEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean("sync_smart_category", enabled).apply()
+    }
+
+    /**
+     * Maps an OrderVault order to the user's actual LedgeKit category & subcategory hierarchy:
+     * - Zepto / Blinkit / Swiggy Instamart -> Home & Groceries (or Medical / Personal Care if matched)
+     * - Tea / Coffee / Teabon -> Tea & Coffee
+     * - Sweets / Ice cream / Bakery / Juice / Milkshake -> Snacks
+     * - Zomato / Swiggy Food -> Food > Breakfast (5-11), Lunch (11-16), Dinner (18-5), or Snacks (16-18)
+     */
+    fun resolveSmartCategoryId(
+        order: VaultOrder,
+        categories: List<CategoryEntity>,
+        fallbackCategoryId: Long?
+    ): Long {
+        val expenseCats = categories.filter { !it.isIncome }
+        if (expenseCats.isEmpty()) return fallbackCategoryId ?: 1L
+
+        val catMap = expenseCats.associateBy { it.id }
+        fun findByName(vararg keywords: String, parentName: String? = null): Long? {
+            for (kw in keywords) {
+                val match = expenseCats.firstOrNull { c ->
+                    val nameOk = c.name.equals(kw, ignoreCase = true) || c.name.contains(kw, ignoreCase = true)
+                    val parentOk = if (parentName == null) true else {
+                        val p = c.parentCategoryId?.let { catMap[it] }
+                        p != null && p.name.contains(parentName, ignoreCase = true)
+                    }
+                    nameOk && parentOk
+                }
+                if (match != null) return match.id
+            }
+            return null
+        }
+
+        val hay = "${order.restaurant} ${order.itemsSummary}".lowercase()
+        val plat = order.platform.lowercase()
+
+        // 1. Quick-commerce platforms (Zepto, Blinkit, Swiggy Instamart)
+        if (plat.contains("zepto") || plat.contains("blinkit") || plat.contains("instamart")) {
+            if (hay.contains("medicine") || hay.contains("tablet") || hay.contains("pharmacy") || hay.contains("syrup")) {
+                findByName("Medical Expense", "Medical")?.let { return it }
+            }
+            if (hay.contains("shampoo") || hay.contains("toothpaste") || hay.contains("toothbrush") || hay.contains("sunscreen") || hay.contains("face wash")) {
+                findByName("Personal Care")?.let { return it }
+            }
+            findByName("Groceries", "Home & Groceries")?.let { return it }
+        }
+
+        // 2. Tea & Coffee
+        if (hay.contains("teabon") || hay.contains("chai") || hay.contains("coffee") ||
+            Regex("\btea\b").containsMatchIn(hay)
+        ) {
+            findByName("Tea & Coffee", "Coffee", "Tea")?.let { return it }
+        }
+
+        // 3. Sweets, Ice Cream, Bakery, Juices, Milkshakes -> Snacks
+        if (hay.contains("sweet") || hay.contains("mithai") || hay.contains("anandhaas") ||
+            hay.contains("ice cream") || hay.contains("baskin") || hay.contains("ibaco") ||
+            hay.contains("kulfi") || hay.contains("waffle") || hay.contains("cake") ||
+            hay.contains("pastry") || hay.contains("brownie") || hay.contains("milkshake") ||
+            hay.contains("frozen bottle") || hay.contains("juice") || hay.contains("katli")
+        ) {
+            findByName("Snacks")?.let { return it }
+        }
+
+        // 4. Food orders -> match user's Food subcategory (Breakfast / Lunch / Dinner) by order hour
+        val hour = Calendar.getInstance().apply { timeInMillis = order.dateMillis }.get(Calendar.HOUR_OF_DAY)
+        val mealSub = when (hour) {
+            in 5..10 -> findByName("Breakfast", parentName = "Food") ?: findByName("Breakfast")
+            in 11..15 -> findByName("Lunch", parentName = "Food") ?: findByName("Lunch")
+            in 16..17 -> findByName("Snacks") ?: findByName("Lunch", parentName = "Food")
+            else -> findByName("Dinner", parentName = "Food") ?: findByName("Dinner")
+        }
+        if (mealSub != null) return mealSub
+
+        return findByName("Food") ?: fallbackCategoryId ?: expenseCats.first().id
+    }
+
+    fun isOrderVaultSyncedTx(tx: TransactionEntity): Boolean {
+        val t = tx.title.trim()
+        val suffixes = listOf(
+            "(Zomato)",
+            "(Swiggy)",
+            "(Swiggy Instamart)",
+            "(Instamart)",
+            "(Zepto)",
+            "(Blinkit)"
+        )
+        return suffixes.any { t.endsWith(it, ignoreCase = true) }
+    }
+
+    fun extractPlatformAndMerchant(tx: TransactionEntity): Pair<String, String> {
+        val t = tx.title.trim()
+        val m = Regex("^(.+?)\\s*\\((Zomato|Swiggy Instamart|Swiggy|Instamart|Zepto|Blinkit)\\)$", RegexOption.IGNORE_CASE).find(t)
+        return if (m != null) {
+            m.groupValues[2].trim() to m.groupValues[1].trim()
+        } else {
+            "" to t
+        }
+    }
+
+    fun parseDateFromFreeText(text: String?): Long? {
+        if (text.isNullOrBlank()) return null
+        val m = Regex("(\\d{1,2}\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\\s+\\d{2,4})?(?:[,\\s]+\\d{1,2}:\\d{2}\\s*(?:AM|PM|am|pm)?)?)", RegexOption.IGNORE_CASE).find(text)
+        return if (m != null) parseTimestampOrNull(m.groupValues[1]) else null
     }
 }

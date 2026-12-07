@@ -368,21 +368,28 @@ class MainActivity : FragmentActivity() {
                         },
                         onImportToLedger = { vaultOrders, targetWalletId, targetCategoryId, isAuto ->
                             val walletId = targetWalletId ?: state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L
-                            val catId = targetCategoryId ?: state.categories.firstOrNull {
-                                it.name.equals("Food", ignoreCase = true)
-                            }?.id ?: state.categories.firstOrNull()?.id ?: 1L
                             val txs = vaultOrders.mapNotNull { o ->
-                                if (com.ledgekit.app.data.OrderVaultStore.existsInLedger(o, state.transactions)) null
-                                else TransactionEntity(
-                                    walletId = walletId,
-                                    categoryId = catId,
-                                    type = TxType.EXPENSE,
-                                    amount = o.amount,
-                                    title = "${o.restaurant} (${o.platform})",
-                                    note = "${o.platform} | ${o.restaurant} | Items: ${o.itemsSummary}",
-                                    dateMillis = o.dateMillis,
-                                    isPaid = true
-                                )
+                                if (!o.hasValidDate && isAuto) null
+                                else if (com.ledgekit.app.data.OrderVaultStore.existsInLedger(o, state.transactions, state.categories)) null
+                                else {
+                                    val resolvedCatId = targetCategoryId
+                                        ?: com.ledgekit.app.data.OrderVaultStore.resolveSmartCategoryId(
+                                            order = o,
+                                            categories = state.categories,
+                                            fallbackCategoryId = null
+                                        )
+                                    val dist = com.ledgekit.app.data.OrderVaultStore.inferDistrict(o)
+                                    TransactionEntity(
+                                        walletId = walletId,
+                                        categoryId = resolvedCatId,
+                                        type = TxType.EXPENSE,
+                                        amount = o.amount,
+                                        title = "${o.restaurant} (${o.platform})",
+                                        note = "${o.platform} | ${o.restaurant} | $dist | Items: ${o.itemsSummary}",
+                                        dateMillis = o.dateMillis,
+                                        isPaid = true
+                                    )
+                                }
                             }
                             if (txs.isNotEmpty()) {
                                 vm.addTransactions(txs)
@@ -391,6 +398,17 @@ class MainActivity : FragmentActivity() {
                                 }
                             } else if (!isAuto) {
                                 Toast.makeText(context, "Selected orders are already in LedgeKit.", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onRepairSyncedData = {
+                            vm.repairAlreadySyncedOrderVaultData { s ->
+                                val msg = "Repaired! Categories: ${s.updatedCategories}, Dates: ${s.fixedDates}, Duplicates removed: ${s.removedDuplicates}, Undated removed: ${s.removedInvalidDates}"
+                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        onRemoveAllSyncedData = {
+                            vm.removeAllOrderVaultSyncedTransactions { count ->
+                                Toast.makeText(context, "Removed $count OrderVault-synced entries. Ready to re-sync cleanly!", Toast.LENGTH_LONG).show()
                             }
                         }
                     )

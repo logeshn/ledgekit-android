@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
@@ -383,7 +384,9 @@ fun OrderVaultScreen(
     onBack: () -> Unit,
     onDownloadCsv: (String) -> Unit,
     onDownloadJson: (String) -> Unit,
-    onImportToLedger: (List<VaultOrder>, Long?, Long?, Boolean) -> Unit
+    onImportToLedger: (List<VaultOrder>, Long?, Long?, Boolean) -> Unit,
+    onRepairSyncedData: () -> Unit = {},
+    onRemoveAllSyncedData: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var selectedPlatformName by rememberSaveable { mutableStateOf(VaultPlatform.ZOMATO.name) }
@@ -411,14 +414,16 @@ fun OrderVaultScreen(
                 ?: expenseCategories.firstOrNull()?.id
         )
     }
+    var smartCategoryEnabled by remember { mutableStateOf(OrderVaultStore.isSmartCategoryEnabled(context)) }
     var syncStartDateMillis by remember { mutableLongStateOf(OrderVaultStore.getSyncStartDateMillis(context)) }
     var includeAllOlder by remember { mutableStateOf(OrderVaultStore.isIncludeAllOlder(context)) }
     var showSyncControlsDialog by remember { mutableStateOf(false) }
+    var showConfirmRemoveSynced by remember { mutableStateOf(false) }
     var selectedOrderIds by remember { mutableStateOf(setOf<String>()) }
 
     val startDateFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.US) }
-    fun isOrderInSyncRange(o: VaultOrder): Boolean = includeAllOlder || o.dateMillis >= syncStartDateMillis
-    fun isOrderMissingFromLedger(o: VaultOrder): Boolean = !OrderVaultStore.existsInLedger(o, existingTransactions)
+    fun isOrderInSyncRange(o: VaultOrder): Boolean = o.hasValidDate && (includeAllOlder || o.dateMillis >= syncStartDateMillis)
+    fun isOrderMissingFromLedger(o: VaultOrder): Boolean = !OrderVaultStore.existsInLedger(o, existingTransactions, categories)
     var pageProgress by remember { mutableIntStateOf(100) }
     var desktopMode by rememberSaveable { mutableStateOf(true) }
     var lastCapturedMsg by remember { mutableStateOf("Ready • Sign in & tap Fetch All") }
@@ -620,7 +625,7 @@ fun OrderVaultScreen(
                                 if (autoSyncEnabled && eligibleForLedger.isNotEmpty()) {
                                     OrderVaultStore.markOrdersSynced(context, eligibleForLedger.map { it.id })
                                     syncedIds = OrderVaultStore.getSyncedOrderIds(context)
-                                    onImportToLedger(eligibleForLedger, syncWalletId, syncCategoryId, true)
+                                    onImportToLedger(eligibleForLedger, syncWalletId, if (smartCategoryEnabled) null else syncCategoryId, true)
                                     lastCapturedMsg = "Captured +$newlyAdded new • Added ${eligibleForLedger.size} to ledger • Total: ${merged.size}"
                                 } else {
                                     lastCapturedMsg = "Captured ${incoming.size} (+$newlyAdded new) • Total: ${merged.size}"
@@ -846,7 +851,7 @@ fun OrderVaultScreen(
                 ) {
                     item {
                         val activeWalletLabel = wallets.firstOrNull { it.id == syncWalletId }?.name ?: "Default Wallet"
-                        val activeCatLabel = expenseCategories.firstOrNull { it.id == syncCategoryId }?.name ?: "Food"
+                        val activeCatLabel = if (smartCategoryEnabled) "Smart Auto-Category" else (expenseCategories.firstOrNull { it.id == syncCategoryId }?.name ?: "Food")
                         val filteredUnsynced = filteredOrders.filter { o ->
                             isOrderInSyncRange(o) && isOrderMissingFromLedger(o)
                         }
@@ -904,7 +909,7 @@ fun OrderVaultScreen(
                                         OrderVaultStore.markOrdersSynced(context, chosenOrders.map { it.id })
                                         syncedIds = OrderVaultStore.getSyncedOrderIds(context)
                                         selectedOrderIds = selectedOrderIds - chosenOrders.map { it.id }.toSet()
-                                        onImportToLedger(chosenOrders, syncWalletId, syncCategoryId, false)
+                                        onImportToLedger(chosenOrders, syncWalletId, if (smartCategoryEnabled) null else syncCategoryId, false)
                                     }
                                 },
                                 enabled = chosenOrders.isNotEmpty(),
@@ -928,6 +933,38 @@ fun OrderVaultScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                            }
+
+                            // One-tap Repair & Clean Re-sync buttons for already synced ledger data
+                            val syncedInLedgerCount = remember(existingTransactions) {
+                                existingTransactions.count { OrderVaultStore.isOrderVaultSyncedTx(it) }
+                            }
+                            if (syncedInLedgerCount > 0) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            onRepairSyncedData()
+                                            syncedIds = emptySet()
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier.weight(1f).height(38.dp)
+                                    ) {
+                                        Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(5.dp))
+                                        Text("Fix Synced ($syncedInLedgerCount)", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { showConfirmRemoveSynced = true },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier.weight(1f).height(38.dp)
+                                    ) {
+                                        Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFFF6B6B), modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(5.dp))
+                                        Text("Undo Synced", fontSize = 11.sp, color = Color(0xFFFF6B6B), fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                }
                             }
 
                             // Selection helper row (Select All / Clear) when there are unsynced orders
@@ -1162,7 +1199,7 @@ fun OrderVaultScreen(
                                             )
                                         }
                                         Text(
-                                            text = "${o.platform} • ${formatShortDate(o.dateMillis)}" + if (isSynced) " • Synced" else "",
+                                            text = "${o.platform} • " + (if (o.hasValidDate) formatShortDate(o.dateMillis) else "Date unknown") + if (isSynced) " • Synced" else "",
                                             color = Color(0xFF94A3B8),
                                             fontSize = 11.sp
                                         )
@@ -1313,9 +1350,27 @@ fun OrderVaultScreen(
                         }
                     }
 
-                    if (expenseCategories.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Smart Auto-Category", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("Maps Dinner/Lunch/Breakfast, Snacks, Tea & Groceries automatically", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                        }
+                        Switch(
+                            checked = smartCategoryEnabled,
+                            onCheckedChange = { enabled ->
+                                smartCategoryEnabled = enabled
+                                OrderVaultStore.setSmartCategoryEnabled(context, enabled)
+                            }
+                        )
+                    }
+
+                    if (!smartCategoryEnabled && expenseCategories.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Target Category", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("Fixed Override Category", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(expenseCategories) { c ->
                                     FilterChip(
@@ -1346,6 +1401,33 @@ fun OrderVaultScreen(
             },
             confirmButton = {
                 Button(onClick = { showSyncControlsDialog = false }) { Text("Done") }
+            }
+        )
+    }
+
+    if (showConfirmRemoveSynced) {
+        AlertDialog(
+            onDismissRequest = { showConfirmRemoveSynced = false },
+            title = { Text("Remove Synced OrderVault Entries?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "This removes only transactions synced from OrderVault (ending in Zomato/Swiggy/Zepto/Blinkit). Your Cashew & manual transactions stay untouched, and you can re-sync cleanly using your Start Date & Smart Auto-Category.",
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                    onClick = {
+                        showConfirmRemoveSynced = false
+                        onRemoveAllSyncedData()
+                        syncedIds = emptySet()
+                        selectedOrderIds = emptySet()
+                    }
+                ) { Text("Remove & Reset") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmRemoveSynced = false }) { Text("Cancel") }
             }
         )
     }
