@@ -6,11 +6,36 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.*
 
-enum class VaultPlatform(val label: String, val ordersUrl: String, val accentHex: Long) {
-    ZOMATO("Zomato", "https://www.zomato.com/users/orders", 0xFFE23744),
-    SWIGGY("Swiggy", "https://www.swiggy.com/my-account/orders", 0xFFFC8019),
-    ZEPTO("Zepto", "https://www.zeptonow.com/account/orders", 0xFF8B5CF6),
-    BLINKIT("Blinkit", "https://blinkit.com/account/orders", 0xFFF8CB46)
+enum class VaultPlatform(
+    val label: String,
+    val ordersUrl: String,
+    val loginUrl: String,
+    val accentHex: Long
+) {
+    ZOMATO(
+        label = "Zomato",
+        ordersUrl = "https://www.zomato.com/users/orders",
+        loginUrl = "https://www.zomato.com/login",
+        accentHex = 0xFFE23744
+    ),
+    SWIGGY(
+        label = "Swiggy",
+        ordersUrl = "https://www.swiggy.com/my-account/orders",
+        loginUrl = "https://www.swiggy.com/my-account",
+        accentHex = 0xFFFC8019
+    ),
+    ZEPTO(
+        label = "Zepto",
+        ordersUrl = "https://www.zeptonow.com/account/orders",
+        loginUrl = "https://www.zeptonow.com/account",
+        accentHex = 0xFF8B5CF6
+    ),
+    BLINKIT(
+        label = "Blinkit",
+        ordersUrl = "https://blinkit.com/account/orders",
+        loginUrl = "https://blinkit.com/account",
+        accentHex = 0xFFF8CB46
+    )
 }
 
 data class VaultOrder(
@@ -147,30 +172,44 @@ object OrderVaultStore {
     }
 
     /**
-     * Generic recursive JSON order extractor supporting Swiggy, Zomato, Zepto, and Blinkit API responses.
+     * Generic recursive JSON order extractor supporting Swiggy (Food + Instamart/Dash),
+     * Zomato, Zepto, and Blinkit API responses.
      */
-    fun extractOrdersFromJson(platform: VaultPlatform, rawJson: String): List<VaultOrder> {
+    fun extractOrdersFromJson(
+        platform: VaultPlatform,
+        rawJson: String,
+        sourceUrl: String = ""
+    ): List<VaultOrder> {
         val results = mutableListOf<VaultOrder>()
         val trimmed = rawJson.trim()
         if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return emptyList()
 
+        val urlHintInstamart = sourceUrl.contains("instamart", ignoreCase = true) ||
+            sourceUrl.contains("order_type=DASH", ignoreCase = true) ||
+            sourceUrl.contains("/dash/", ignoreCase = true)
+
         runCatching {
             val root: Any = if (trimmed.startsWith("{")) JSONObject(trimmed) else JSONArray(trimmed)
-            walkJson(platform, root, results)
+            walkJson(platform, root, urlHintInstamart, results)
         }
         return results.distinctBy { it.id }
     }
 
-    private fun walkJson(platform: VaultPlatform, node: Any?, out: MutableList<VaultOrder>) {
+    private fun walkJson(
+        platform: VaultPlatform,
+        node: Any?,
+        urlHintInstamart: Boolean,
+        out: MutableList<VaultOrder>
+    ) {
         when (node) {
             is JSONObject -> {
-                parseCandidateOrder(platform, node)?.let { out.add(it) }
+                parseCandidateOrder(platform, node, urlHintInstamart)?.let { out.add(it) }
                 val keys = node.keys()
                 while (keys.hasNext()) {
                     val k = keys.next()
                     val v = node.opt(k)
                     if (v is JSONObject || v is JSONArray) {
-                        walkJson(platform, v, out)
+                        walkJson(platform, v, urlHintInstamart, out)
                     }
                 }
             }
@@ -178,57 +217,103 @@ object OrderVaultStore {
                 for (i in 0 until node.length()) {
                     val v = node.opt(i)
                     if (v is JSONObject || v is JSONArray) {
-                        walkJson(platform, v, out)
+                        walkJson(platform, v, urlHintInstamart, out)
                     }
                 }
             }
         }
     }
 
-    private fun parseCandidateOrder(platform: VaultPlatform, obj: JSONObject): VaultOrder? {
+    private fun parseCandidateOrder(
+        platform: VaultPlatform,
+        obj: JSONObject,
+        urlHintInstamart: Boolean
+    ): VaultOrder? {
         val id = firstNonBlank(
             obj.optString("order_id"),
             obj.optString("orderId"),
+            obj.optString("order_job_id"),
+            obj.optString("job_id"),
             obj.optString("orderNumber"),
             obj.optString("order_number"),
             obj.optString("hashId")
         )
         if (id.isBlank()) return null
 
+        val paymentObj = obj.optJSONObject("payment_info")
+            ?: obj.optJSONObject("paymentInfo")
+            ?: obj.optJSONObject("bill_details")
+            ?: obj.optJSONObject("order_payment_details")
+
         val amount = firstPositiveDouble(
             obj.optDouble("order_total", -1.0),
+            obj.optDouble("order_total_with_tip", -1.0),
             obj.optDouble("net_total", -1.0),
             obj.optDouble("grandTotal", -1.0),
             obj.optDouble("grand_total", -1.0),
             obj.optDouble("totalAmount", -1.0),
             obj.optDouble("total_amount", -1.0),
             obj.optDouble("payable_amount", -1.0),
+            obj.optDouble("order_payment_amount", -1.0),
+            obj.optDouble("bill_amount", -1.0),
+            obj.optDouble("order_amount", -1.0),
+            obj.optDouble("cart_total", -1.0),
+            paymentObj?.optDouble("total", -1.0) ?: -1.0,
+            paymentObj?.optDouble("order_total", -1.0) ?: -1.0,
+            paymentObj?.optDouble("amount_paid", -1.0) ?: -1.0,
             parseMoneyString(obj.optString("totalCost")),
-            parseMoneyString(obj.optString("displayTotal"))
+            parseMoneyString(obj.optString("displayTotal")),
+            parseMoneyString(obj.optString("formatted_total"))
         )
         if (amount <= 0.0) return null
+
+        val orderTypeRaw = firstNonBlank(
+            obj.optString("order_type"),
+            obj.optString("orderType"),
+            obj.optString("business_line"),
+            obj.optString("businessLine"),
+            obj.optString("vertical")
+        ).lowercase()
+
+        val isInstamart = platform == VaultPlatform.SWIGGY && (
+            urlHintInstamart ||
+                orderTypeRaw.contains("instamart") ||
+                orderTypeRaw.contains("dash") ||
+                orderTypeRaw.contains("grocery") ||
+                obj.optString("order_title").contains("instamart", ignoreCase = true) ||
+                obj.optString("store_name").contains("instamart", ignoreCase = true)
+            )
 
         val merchant = firstNonBlank(
             obj.optString("restaurant_name"),
             obj.optString("restaurantName"),
             obj.optJSONObject("resInfo")?.optString("name"),
             obj.optJSONObject("restaurant")?.optString("name"),
+            obj.optJSONObject("storeInfo")?.optString("name"),
+            obj.optJSONObject("store_info")?.optString("name"),
             obj.optString("store_name"),
             obj.optString("storeName"),
-            platform.label
+            obj.optString("merchant_name"),
+            obj.optString("orderTitle"),
+            obj.optString("order_title"),
+            if (isInstamart) "Swiggy Instamart" else platform.label
         )
 
         val dateMillis = parseTimestamp(
+            obj.opt("ordered_time_in_seconds"),
             obj.opt("order_time"),
+            obj.opt("orderDateTime"),
             obj.opt("created_at"),
             obj.opt("createdAt"),
             obj.opt("orderDate"),
-            obj.opt("placed_at")
+            obj.opt("placed_at"),
+            obj.opt("timestamp")
         )
 
         val itemsList = mutableListOf<String>()
         val itemsArr = obj.optJSONArray("order_items")
             ?: obj.optJSONArray("items")
+            ?: obj.optJSONArray("cart_items")
             ?: obj.optJSONArray("dishList")
             ?: obj.optJSONArray("products")
         if (itemsArr != null) {
@@ -236,6 +321,8 @@ object OrderVaultStore {
                 val itObj = itemsArr.optJSONObject(i) ?: continue
                 val name = firstNonBlank(
                     itObj.optString("name"),
+                    itObj.optString("display_name"),
+                    itObj.optString("product_name"),
                     itObj.optString("title"),
                     itObj.optString("item_name"),
                     itObj.optString("productName")
@@ -244,16 +331,24 @@ object OrderVaultStore {
                 if (name.isNotBlank()) itemsList.add("$name x$qty")
             }
         }
-        val itemsStr = if (itemsList.isNotEmpty()) itemsList.joinToString(", ") else obj.optString("dishString", "")
+        val itemsStr = if (itemsList.isNotEmpty()) {
+            itemsList.joinToString(", ")
+        } else {
+            firstNonBlank(obj.optString("dishString"), obj.optString("items_summary"))
+        }
         val status = firstNonBlank(
             obj.optString("order_status"),
             obj.optString("status"),
+            obj.optJSONObject("status")?.optString("statusMessage"),
             "Delivered"
         )
 
+        val platformLabel = if (isInstamart) "Swiggy Instamart" else platform.label
+        val idPrefix = if (isInstamart) "SWIGGY_IM" else platform.name
+
         return VaultOrder(
-            id = "${platform.name}_$id",
-            platform = platform.label,
+            id = "${idPrefix}_$id",
+            platform = platformLabel,
             restaurant = merchant,
             amount = amount,
             dateMillis = dateMillis,

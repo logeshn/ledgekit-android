@@ -24,9 +24,11 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -49,16 +51,24 @@ import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
 
+private enum class VaultSortMode(val label: String) {
+    DATE_DESC("Date: Newest"),
+    DATE_ASC("Date: Oldest"),
+    AMOUNT_DESC("Amount: High"),
+    AMOUNT_ASC("Amount: Low")
+}
+
 private const val INTERCEPTOR_JS = """
 (function() {
   if (window.__orderVaultHooked) return;
   window.__orderVaultHooked = true;
+  const urlRe = /order|history|dapi|mapi|instamart|dash|webroutes|checkout/i;
   const origFetch = window.fetch;
   window.fetch = async function(...args) {
     const resp = await origFetch.apply(this, args);
     try {
       const url = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
-      if (/order|history|dapi|webroutes|checkout/i.test(url)) {
+      if (urlRe.test(url)) {
         const clone = resp.clone();
         clone.text().then(txt => {
           if (txt && txt.length > 40 && window.OrderVaultBridge) {
@@ -79,7 +89,7 @@ private const val INTERCEPTOR_JS = """
     this.addEventListener('load', function() {
       try {
         const url = this.__ovUrl || '';
-        if (/order|history|dapi|webroutes|checkout/i.test(url) && this.responseText && window.OrderVaultBridge) {
+        if (urlRe.test(url) && this.responseText && window.OrderVaultBridge) {
           window.OrderVaultBridge.onApiResponse(url, this.responseText);
         }
       } catch (e) {}
@@ -104,29 +114,55 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
   const host = (location.hostname || '').toLowerCase();
   let apiSucceeded = false;
 
+  async function paginateSwiggyEndpoint(baseUrl, label) {
+    let lastOrderId = '';
+    let page = 1;
+    let foundAny = false;
+    while (!window.__ovStop && page <= 120) {
+      const sep = baseUrl.includes('?') ? '&' : '?';
+      const url = lastOrderId
+        ? baseUrl + sep + 'order_id=' + encodeURIComponent(lastOrderId)
+        : baseUrl;
+      const resp = await fetch(url, { credentials: 'include' });
+      if (!resp.ok) break;
+      const txt = await resp.text();
+      sendBody(url, txt);
+      let data = null;
+      try { data = JSON.parse(txt); } catch (e) { break; }
+      const orders = (data && data.data && Array.isArray(data.data.orders))
+        ? data.data.orders
+        : (data && Array.isArray(data.orders) ? data.orders : []);
+      if (!orders.length) break;
+      foundAny = true;
+      apiSucceeded = true;
+      const lastObj = orders[orders.length - 1] || {};
+      const nextId = String(lastObj.order_id || lastObj.orderId || lastObj.order_job_id || '');
+      report(label + ': page ' + page + ' (' + orders.length + ' orders)');
+      if (!nextId || nextId === lastOrderId) break;
+      lastOrderId = nextId;
+      page++;
+      await sleep(550);
+    }
+    return foundAny;
+  }
+
   try {
     if (host.includes('swiggy.com')) {
-      report('Fetching Swiggy history...');
-      let lastOrderId = '';
-      let page = 1;
-      while (!window.__ovStop && page <= 120) {
-        const url = lastOrderId
-          ? 'https://www.swiggy.com/dapi/order/all?order_id=' + encodeURIComponent(lastOrderId)
-          : 'https://www.swiggy.com/dapi/order/all';
-        const resp = await fetch(url, { credentials: 'include' });
-        if (!resp.ok) break;
-        const txt = await resp.text();
-        sendBody(url, txt);
-        const data = JSON.parse(txt);
-        const orders = (data && data.data && data.data.orders) ? data.data.orders : [];
-        if (!orders.length) break;
-        apiSucceeded = true;
-        const nextId = String(orders[orders.length - 1].order_id || '');
-        if (!nextId || nextId === lastOrderId) break;
-        lastOrderId = nextId;
-        report('Swiggy: page ' + page + ' (' + orders.length + ' orders)');
-        page++;
-        await sleep(600);
+      report('Fetching Swiggy Food orders...');
+      await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all', 'Swiggy Food');
+
+      if (!window.__ovStop) {
+        report('Fetching Swiggy Instamart / Dash orders...');
+        const gotDash = await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all?order_type=DASH', 'Swiggy Instamart');
+        if (!gotDash && !window.__ovStop) {
+          await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all?order_type=INSTAMART', 'Swiggy Instamart');
+        }
+        if (!window.__ovStop) {
+          await paginateSwiggyEndpoint('https://www.swiggy.com/api/instamart/order/all', 'Swiggy Instamart API');
+        }
+        if (!window.__ovStop) {
+          await paginateSwiggyEndpoint('https://www.swiggy.com/mapi/order/all?order_type=DASH', 'Swiggy Instamart MAPI');
+        }
       }
     } else if (host.includes('zomato.com')) {
       report('Fetching Zomato history...');
@@ -206,12 +242,30 @@ fun OrderVaultScreen(
     var autoSyncEnabled by remember { mutableStateOf(OrderVaultStore.isAutoSyncEnabled(context)) }
     var syncedIds by remember { mutableStateOf(OrderVaultStore.getSyncedOrderIds(context)) }
     var pageProgress by remember { mutableIntStateOf(100) }
-    var lastCapturedMsg by remember { mutableStateOf("Ready • Sign in once & tap Fetch All") }
+    var lastCapturedMsg by remember { mutableStateOf("Ready • Sign in & tap Fetch All") }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
-    // Analyze tab filters
+    // Analyze tab filters + sort
     var filterPlatform by rememberSaveable { mutableStateOf("ALL") }
+    var sortModeName by rememberSaveable { mutableStateOf(VaultSortMode.DATE_DESC.name) }
+    val sortMode = remember(sortModeName) {
+        VaultSortMode.entries.firstOrNull { it.name == sortModeName } ?: VaultSortMode.DATE_DESC
+    }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+
+    // Helper: clear WebView cookies & storage for switching to another account (captured orders stay saved!)
+    fun switchAccountForCurrentPlatform() {
+        isFetchingAll = false
+        webViewRef?.evaluateJavascript("window.__ovStop = true; try { localStorage.clear(); sessionStorage.clear(); } catch(e) {}", null)
+        val cm = CookieManager.getInstance()
+        cm.removeAllCookies {
+            cm.flush()
+            webViewRef?.post {
+                webViewRef?.loadUrl(selectedPlatform.loginUrl)
+            }
+        }
+        lastCapturedMsg = "Switched ${selectedPlatform.label} session • Sign in to another account (saved orders kept)"
+    }
 
     // Smart Back button: navigate back inside WebView before exiting OrderVault
     BackHandler {
@@ -253,7 +307,6 @@ fun OrderVaultScreen(
                         }
                     },
                     actions = {
-                        // Compact segmented toggle right in the top bar
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = Color(0xFF0B0D12),
@@ -305,43 +358,66 @@ fun OrderVaultScreen(
                     .zIndex(if (subTab == 0) 1f else 0f)
                     .alpha(if (subTab == 0) 1f else 0f)
             ) {
-                // Sleek Platform Selector Row
-                LazyRow(
+                // Sleek Platform Selector Row + Direct Login / Switch Account Action
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Color(0xFF10131C))
                         .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(VaultPlatform.entries) { platform ->
-                        val isSel = selectedPlatform == platform
-                        val brandColor = Color(platform.accentHex)
-                        Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = if (isSel) brandColor.copy(alpha = 0.2f) else Color(0xFF181D2B),
-                            border = BorderStroke(1.dp, if (isSel) brandColor else Color(0xFF262D40)),
-                            modifier = Modifier.clickable {
-                                if (selectedPlatform != platform) {
-                                    isFetchingAll = false
-                                    selectedPlatformName = platform.name
-                                    webViewRef?.evaluateJavascript("window.__ovStop = true;", null)
-                                    webViewRef?.loadUrl(platform.ordersUrl)
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(VaultPlatform.entries) { platform ->
+                            val isSel = selectedPlatform == platform
+                            val brandColor = Color(platform.accentHex)
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = if (isSel) brandColor.copy(alpha = 0.2f) else Color(0xFF181D2B),
+                                border = BorderStroke(1.dp, if (isSel) brandColor else Color(0xFF262D40)),
+                                modifier = Modifier.clickable {
+                                    if (selectedPlatform != platform) {
+                                        isFetchingAll = false
+                                        selectedPlatformName = platform.name
+                                        webViewRef?.evaluateJavascript("window.__ovStop = true;", null)
+                                        webViewRef?.loadUrl(platform.ordersUrl)
+                                    }
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(brandColor))
+                                    Text(
+                                        text = platform.label,
+                                        color = if (isSel) Color.White else Color(0xFF94A3B8),
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                    )
                                 }
                             }
+                        }
+                    }
+
+                    // Switch Account button (allows logging into multiple Zomato / Swiggy accounts without losing captured orders)
+                    Surface(
+                        shape = RoundedCornerShape(99.dp),
+                        color = Color(0xFF1E2235),
+                        border = BorderStroke(0.8.dp, Color(0xFF475569)),
+                        modifier = Modifier.clickable { switchAccountForCurrentPlatform() }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(brandColor))
-                                Text(
-                                    text = platform.label,
-                                    color = if (isSel) Color.White else Color(0xFF94A3B8),
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
-                                )
-                            }
+                            Icon(Icons.Default.SwapHoriz, contentDescription = "Switch Account", tint = Color(0xFFA5B4FC), modifier = Modifier.size(14.dp))
+                            Text("Switch", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -375,7 +451,7 @@ fun OrderVaultScreen(
                     )
                 }
 
-                // Compact Bottom Control Dock (Browser nav + Status + Auto-Sync + Fetch All)
+                // Compact Bottom Control Dock (Browser nav + Login Page + Auto-Sync + Fetch All)
                 Surface(
                     color = Color(0xFF141821),
                     border = BorderStroke(0.6.dp, Color(0xFF23293A)),
@@ -420,7 +496,7 @@ fun OrderVaultScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { webViewRef?.goBack() }, modifier = Modifier.size(34.dp)) {
                                     Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
                                 }
@@ -429,6 +505,16 @@ fun OrderVaultScreen(
                                 }
                                 IconButton(onClick = { webViewRef?.reload() }, modifier = Modifier.size(34.dp)) {
                                     Icon(Icons.Default.Refresh, contentDescription = "Reload", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
+                                }
+                                // Quick Login Page button (opens https://www.zomato.com/login for Zomato)
+                                IconButton(
+                                    onClick = {
+                                        webViewRef?.loadUrl(selectedPlatform.loginUrl)
+                                        lastCapturedMsg = "Opened ${selectedPlatform.label} login page"
+                                    },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(Icons.Default.Login, contentDescription = "Login Page", tint = Color(0xFF818CF8), modifier = Modifier.size(18.dp))
                                 }
                             }
 
@@ -469,12 +555,22 @@ fun OrderVaultScreen(
 
             // ================= LAYER 2: ANALYZE & DOWNLOAD =================
             if (subTab == 1) {
-                val filteredOrders = remember(orders, filterPlatform, searchQuery) {
+                val filteredOrders = remember(orders, filterPlatform, searchQuery, sortMode) {
                     val q = searchQuery.trim().lowercase()
-                    orders.filter { o ->
-                        val pOk = filterPlatform == "ALL" || o.platform.equals(filterPlatform, ignoreCase = true)
+                    val filtered = orders.filter { o ->
+                        val pOk = when (filterPlatform) {
+                            "ALL" -> true
+                            "Instamart" -> o.platform.contains("Instamart", ignoreCase = true)
+                            else -> o.platform.startsWith(filterPlatform, ignoreCase = true)
+                        }
                         val qOk = q.isEmpty() || o.restaurant.lowercase().contains(q) || o.itemsSummary.lowercase().contains(q)
                         pOk && qOk
+                    }
+                    when (sortMode) {
+                        VaultSortMode.DATE_DESC -> filtered.sortedByDescending { it.dateMillis }
+                        VaultSortMode.DATE_ASC -> filtered.sortedBy { it.dateMillis }
+                        VaultSortMode.AMOUNT_DESC -> filtered.sortedByDescending { it.amount }
+                        VaultSortMode.AMOUNT_ASC -> filtered.sortedBy { it.amount }
                     }
                 }
                 val totalSpend = remember(filteredOrders) { filteredOrders.sumOf { it.amount } }
@@ -494,7 +590,6 @@ fun OrderVaultScreen(
                     contentPadding = PaddingValues(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Quick Actions: Sync + CSV + JSON + Clear
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
@@ -556,7 +651,6 @@ fun OrderVaultScreen(
                         }
                     }
 
-                    // Summary KPIs
                     item {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(
@@ -586,7 +680,6 @@ fun OrderVaultScreen(
                         }
                     }
 
-                    // Platform Share Bars
                     if (byPlatform.isNotEmpty()) {
                         item {
                             val grandTot = orders.sumOf { it.amount }.coerceAtLeast(1.0)
@@ -601,7 +694,10 @@ fun OrderVaultScreen(
                                     byPlatform.forEach { (plat, cnt, sum) ->
                                         val frac = (sum / grandTot).toFloat().coerceIn(0.03f, 1f)
                                         val pAccent = Color(
-                                            VaultPlatform.entries.firstOrNull { it.label.equals(plat, ignoreCase = true) }?.accentHex ?: 0xFF6366F1
+                                            when {
+                                                plat.contains("Instamart", ignoreCase = true) -> 0xFFFB923C
+                                                else -> VaultPlatform.entries.firstOrNull { plat.startsWith(it.label, ignoreCase = true) }?.accentHex ?: 0xFF6366F1
+                                            }
                                         )
                                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -618,11 +714,11 @@ fun OrderVaultScreen(
                         }
                     }
 
-                    // Filter Chips + Search Bar
+                    // Platform Filter Chips + Sort by Ordered Date Chips + Search Bar
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val opts = listOf("ALL") + VaultPlatform.entries.map { it.label }
+                                val opts = listOf("ALL", "Zomato", "Swiggy", "Instamart", "Zepto", "Blinkit")
                                 items(opts) { opt ->
                                     FilterChip(
                                         selected = filterPlatform == opt,
@@ -631,6 +727,23 @@ fun OrderVaultScreen(
                                     )
                                 }
                             }
+
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(VaultSortMode.entries) { mode ->
+                                    FilterChip(
+                                        selected = sortMode == mode,
+                                        onClick = { sortModeName = mode.name },
+                                        label = {
+                                            Text(
+                                                mode.label,
+                                                fontSize = 11.sp,
+                                                fontWeight = if (sortMode == mode) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+
                             OutlinedTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
@@ -659,7 +772,10 @@ fun OrderVaultScreen(
                         items(filteredOrders, key = { it.id }) { o ->
                             val isSynced = o.id in syncedIds
                             val pColor = Color(
-                                VaultPlatform.entries.firstOrNull { it.label.equals(o.platform, ignoreCase = true) }?.accentHex ?: 0xFF6366F1
+                                when {
+                                    o.platform.contains("Instamart", ignoreCase = true) -> 0xFFFB923C
+                                    else -> VaultPlatform.entries.firstOrNull { o.platform.startsWith(it.label, ignoreCase = true) }?.accentHex ?: 0xFF6366F1
+                                }
                             )
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
@@ -749,7 +865,7 @@ private fun OrderVaultWebView(
                     object {
                         @JavascriptInterface
                         fun onApiResponse(url: String, body: String) {
-                            val parsed = OrderVaultStore.extractOrdersFromJson(currentPlatform, body)
+                            val parsed = OrderVaultStore.extractOrdersFromJson(currentPlatform, body, url)
                             if (parsed.isNotEmpty()) {
                                 post { currentCallback(parsed) }
                             }

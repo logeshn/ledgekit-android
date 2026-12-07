@@ -57,6 +57,7 @@ fun HomeScreen(
     var selectedCategoryFilterId by remember { mutableStateOf<Long?>(null) }
     var searchVisible by remember { mutableStateOf(false) }
     var quickSearch by remember { mutableStateOf("") }
+    var sortNewestFirst by remember { mutableStateOf(true) }
 
     val dayHeaderFmt = remember { SimpleDateFormat("EEEE, d MMMM", Locale.US) }
     val dayKeyFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
@@ -143,9 +144,14 @@ fun HomeScreen(
         }
     }
 
-    val groupedByDay = remember(filteredList) {
+    val groupedByDay = remember(filteredList, sortNewestFirst) {
+        val ordered = if (sortNewestFirst) {
+            filteredList.sortedByDescending { it.dateMillis }
+        } else {
+            filteredList.sortedBy { it.dateMillis }
+        }
         val map = linkedMapOf<String, MutableList<TransactionEntity>>()
-        for (tx in filteredList) {
+        for (tx in ordered) {
             val k = dayKeyFmt.format(Date(tx.dateMillis))
             map.getOrPut(k) { mutableListOf() }.add(tx)
         }
@@ -643,6 +649,32 @@ fun HomeScreen(
                             placeholder = { Text("Search Tea, Petrol, Biryani...") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        }
+
+        if (groupedByDay.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Recent Activity", color = Color(0xFFCBD5E1), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Surface(
+                        shape = RoundedCornerShape(99.dp),
+                        color = Color(0xFF151922),
+                        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                        modifier = Modifier.clickable { sortNewestFirst = !sortNewestFirst }
+                    ) {
+                        Text(
+                            text = if (sortNewestFirst) "Date: Newest ↓" else "Date: Oldest ↑",
+                            color = Color(0xFFA5B4FC),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
                 }
