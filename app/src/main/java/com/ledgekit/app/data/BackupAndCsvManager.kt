@@ -1,5 +1,7 @@
 package com.ledgekit.app.data
 
+import androidx.room.withTransaction
+
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -231,7 +233,7 @@ object BackupAndCsvManager {
             }
         }
 
-        androidx.room.withTransaction(db) {
+        db.withTransaction {
             dao.clearAssociatedTitles()
             dao.clearTransactions()
             dao.clearBudgets()
