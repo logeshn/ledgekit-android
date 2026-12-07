@@ -294,7 +294,7 @@ object BackupAndCsvManager {
         val records = parseCsvRecords(csvText).filter { row -> row.any { it.isNotBlank() } }
         if (records.size < 2) return emptyList()
 
-        val header = records.first().map { it.removePrefix("﻿").trim().lowercase() }
+        val header = records.first().map { it.removePrefix("\uFEFF").trim().lowercase() }
         val isOrderVault = header.contains("platform") && header.contains("total paid")
 
         val walletByName = wallets.associateBy { it.name.trim().lowercase() }
