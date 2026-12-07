@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -105,8 +106,8 @@ class MainActivity : FragmentActivity() {
             val context = LocalContext.current
             val lifecycleOwner = LocalLifecycleOwner.current
 
-            var tab by remember { mutableIntStateOf(0) }
-            var showExploreVault by remember { mutableStateOf(false) }
+            var tab by rememberSaveable { mutableIntStateOf(0) }
+            var showExploreVault by rememberSaveable { mutableStateOf(false) }
             var pendingVaultCsv by remember { mutableStateOf("") }
             var pendingVaultJson by remember { mutableStateOf("") }
             var showAddSheet by remember { mutableStateOf(false) }
@@ -115,30 +116,34 @@ class MainActivity : FragmentActivity() {
             var authError by remember { mutableStateOf<String?>(null) }
             var pendingAction by remember { mutableStateOf(DriveAction.SIGN_IN) }
 
-            // Biometric lock state
-            var isUnlocked by remember { mutableStateOf(!state.biometricLockEnabled) }
+            // Biometric lock state (persists across config changes + 45s OTP grace period)
+            var isUnlocked by rememberSaveable { mutableStateOf(!state.biometricLockEnabled) }
             var lockError by remember { mutableStateOf<String?>(null) }
             var suppressNextRelock by remember { mutableStateOf(false) }
-            var wasBackgrounded by remember { mutableStateOf(false) }
+            var backgroundedAtMillis by rememberSaveable { mutableLongStateOf(0L) }
 
-            // Re-lock when app returns from background (except after internal file/auth pickers)
+            // Re-lock when app returns from background after 45s grace period (allows quick OTP switch without locking)
             DisposableEffect(lifecycleOwner, state.biometricLockEnabled, state.userEmail) {
                 val observer = LifecycleEventObserver { _, event ->
                     when (event) {
                         Lifecycle.Event.ON_STOP -> {
-                            if (state.biometricLockEnabled && !state.userEmail.isNullOrBlank()) {
+                            if (!isChangingConfigurations && state.biometricLockEnabled && !state.userEmail.isNullOrBlank()) {
                                 if (!suppressNextRelock) {
-                                    wasBackgrounded = true
+                                    backgroundedAtMillis = System.currentTimeMillis()
                                 }
                             }
                         }
                         Lifecycle.Event.ON_START -> {
                             if (suppressNextRelock) {
                                 suppressNextRelock = false
-                            } else if (wasBackgrounded && state.biometricLockEnabled && !state.userEmail.isNullOrBlank()) {
-                                wasBackgrounded = false
-                                isUnlocked = false
-                                lockError = null
+                                backgroundedAtMillis = 0L
+                            } else if (backgroundedAtMillis > 0L && state.biometricLockEnabled && !state.userEmail.isNullOrBlank()) {
+                                val elapsed = System.currentTimeMillis() - backgroundedAtMillis
+                                backgroundedAtMillis = 0L
+                                if (elapsed > 45_000L) {
+                                    isUnlocked = false
+                                    lockError = null
+                                }
                             }
                         }
                         else -> Unit
@@ -342,21 +347,9 @@ class MainActivity : FragmentActivity() {
                         errorMessage = authError,
                         onSignInClick = { requestGoogleAuth(DriveAction.SIGN_IN) }
                     )
-                } else if (state.biometricLockEnabled && !isUnlocked) {
-                    FingerprintLockScreen(
-                        errorMessage = lockError,
-                        onUnlockClick = {
-                            lockError = null
-                            launchBiometricPrompt(
-                                onSuccess = {
-                                    lockError = null
-                                    isUnlocked = true
-                                },
-                                onError = { msg -> lockError = msg }
-                            )
-                        }
-                    )
-                } else if (showExploreVault) {
+                } else {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        if (showExploreVault) {
                     OrderVaultScreen(
                         onBack = { showExploreVault = false },
                         onDownloadCsv = { csv ->
@@ -400,7 +393,7 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                     )
-                } else {
+                        } else {
                     Scaffold(
                         floatingActionButton = {
                             FloatingActionButton(onClick = {
@@ -532,6 +525,24 @@ class MainActivity : FragmentActivity() {
                                 onUpdateTx = vm::updateTransaction,
                                 onSaveSmart = vm::saveTransactionsSmart,
                                 onUpdateSmart = vm::updateTransactionSmart
+                            )
+                        }
+                    }
+                        }
+
+                        if (state.biometricLockEnabled && !isUnlocked) {
+                            FingerprintLockScreen(
+                                errorMessage = lockError,
+                                onUnlockClick = {
+                                    lockError = null
+                                    launchBiometricPrompt(
+                                        onSuccess = {
+                                            lockError = null
+                                            isUnlocked = true
+                                        },
+                                        onError = { msg -> lockError = msg }
+                                    )
+                                }
                             )
                         }
                     }

@@ -7,6 +7,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,19 +15,26 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.data.VaultPlatform
@@ -97,7 +106,7 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
 
   try {
     if (host.includes('swiggy.com')) {
-      report('Fetching all Swiggy orders via API...');
+      report('Fetching Swiggy history...');
       let lastOrderId = '';
       let page = 1;
       while (!window.__ovStop && page <= 120) {
@@ -115,12 +124,12 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
         const nextId = String(orders[orders.length - 1].order_id || '');
         if (!nextId || nextId === lastOrderId) break;
         lastOrderId = nextId;
-        report('Swiggy: fetched page ' + page + ' (' + orders.length + ' orders)...');
+        report('Swiggy: page ' + page + ' (' + orders.length + ' orders)');
         page++;
         await sleep(600);
       }
     } else if (host.includes('zomato.com')) {
-      report('Fetching all Zomato orders via API...');
+      report('Fetching Zomato history...');
       let page = 1;
       while (!window.__ovStop && page <= 120) {
         const url = 'https://www.zomato.com/webroutes/user/orders?page=' + page;
@@ -132,7 +141,7 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
         const entities = (data && data.entities && data.entities.ORDER) ? Object.keys(data.entities.ORDER) : [];
         if (!entities.length) break;
         apiSucceeded = true;
-        report('Zomato: fetched page ' + page + ' (' + entities.length + ' orders)...');
+        report('Zomato: page ' + page + ' (' + entities.length + ' orders)');
         const sections = data && data.sections && data.sections.SECTION_USER_ORDER_HISTORY;
         if (sections && sections.hasMore === false) break;
         page++;
@@ -140,12 +149,11 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
       }
     }
   } catch (e) {
-    report('API pagination paused, switching to auto-scroll...');
+    report('Switching to auto-scroll...');
   }
 
-  // Fallback / Universal Auto-Scroll + Auto-Click "Load More" for Zepto, Blinkit, or if API was blocked
   if (!apiSucceeded && !window.__ovStop) {
-    report('Auto-scrolling & clicking Load More for ${platform.label}...');
+    report('Loading older ${platform.label} orders...');
     let idleRounds = 0;
     let lastHeight = 0;
     for (let step = 1; step <= 80 && !window.__ovStop; step++) {
@@ -169,12 +177,12 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
         idleRounds = 0;
         lastHeight = newHeight;
       }
-      report('${platform.label}: loading older orders (step ' + step + ')...');
+      report('${platform.label}: loading more (step ' + step + ')');
     }
   }
 
   if (window.OrderVaultBridge) {
-    window.OrderVaultBridge.onSyncFinished(window.__ovStop ? 'Stopped by user.' : 'Finished loading all available orders.');
+    window.OrderVaultBridge.onSyncFinished(window.__ovStop ? 'Stopped' : 'Sync complete');
   }
 })();
 """
@@ -188,174 +196,162 @@ fun OrderVaultScreen(
     onImportToLedger: (List<VaultOrder>, Boolean) -> Unit
 ) {
     val context = LocalContext.current
-    var selectedPlatform by remember { mutableStateOf(VaultPlatform.ZOMATO) }
-    var subTab by remember { mutableIntStateOf(0) } // 0 = Capture (WebView), 1 = Analyze & Download
+    var selectedPlatformName by rememberSaveable { mutableStateOf(VaultPlatform.ZOMATO.name) }
+    val selectedPlatform = remember(selectedPlatformName) {
+        VaultPlatform.entries.firstOrNull { it.name == selectedPlatformName } ?: VaultPlatform.ZOMATO
+    }
+    var subTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Capture, 1 = Analyze
     var orders by remember { mutableStateOf(OrderVaultStore.loadOrders(context)) }
     var isFetchingAll by remember { mutableStateOf(false) }
     var autoSyncEnabled by remember { mutableStateOf(OrderVaultStore.isAutoSyncEnabled(context)) }
     var syncedIds by remember { mutableStateOf(OrderVaultStore.getSyncedOrderIds(context)) }
-    var lastCapturedMsg by remember { mutableStateOf("Sign in once below, then tap 'Fetch All' to pull your full history.") }
+    var pageProgress by remember { mutableIntStateOf(100) }
+    var lastCapturedMsg by remember { mutableStateOf("Ready • Sign in once & tap Fetch All") }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+
+    // Analyze tab filters
+    var filterPlatform by rememberSaveable { mutableStateOf("ALL") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+
+    // Smart Back button: navigate back inside WebView before exiting OrderVault
+    BackHandler {
+        if (subTab == 1) {
+            subTab = 0
+        } else if (webViewRef?.canGoBack() == true) {
+            webViewRef?.goBack()
+        } else {
+            onBack()
+        }
+    }
 
     Scaffold(
         containerColor = Color(0xFF0B0D12),
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF141821)),
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
-                    }
-                },
-                title = {
-                    Column {
-                        Text("Explore • OrderVault", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text("${orders.size} captured orders", color = Color(0xFF94A3B8), fontSize = 11.sp)
-                    }
-                },
-                actions = {
-                    if (subTab == 0) {
-                        IconButton(onClick = { webViewRef?.reload() }) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Reload", tint = Color.White)
+            Column(modifier = Modifier.background(Color(0xFF141821))) {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF141821)),
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
                         }
-                    } else if (orders.isNotEmpty()) {
-                        IconButton(onClick = {
-                            OrderVaultStore.clearOrders(context)
-                            orders = emptyList()
-                        }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Clear", tint = Color(0xFFFF6B6B))
+                    },
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("OrderVault", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = Color(0xFF6366F1).copy(alpha = 0.22f)
+                            ) {
+                                Text(
+                                    text = "${orders.size}",
+                                    color = Color(0xFFA5B4FC),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        // Compact segmented toggle right in the top bar
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFF0B0D12),
+                            border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                            modifier = Modifier.padding(end = 8.dp)
+                        ) {
+                            Row(modifier = Modifier.padding(2.dp)) {
+                                listOf("Capture" to 0, "Analyze" to 1).forEach { (lbl, idx) ->
+                                    val isSel = subTab == idx
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (isSel) Color(0xFF6366F1) else Color.Transparent,
+                                        modifier = Modifier.clickable { subTab = idx }
+                                    ) {
+                                        Text(
+                                            text = lbl,
+                                            color = if (isSel) Color.White else Color(0xFF94A3B8),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
+                )
+                if (subTab == 0 && pageProgress in 1..99) {
+                    LinearProgressIndicator(
+                        progress = { pageProgress / 100f },
+                        modifier = Modifier.fillMaxWidth().height(2.5.dp),
+                        color = Color(selectedPlatform.accentHex),
+                        trackColor = Color(0xFF1E2235)
+                    )
                 }
-            )
+            }
         }
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .background(Color(0xFF0B0D12))
         ) {
-            // Mode Switcher: Live Capture vs Analyze & Download
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // ================= LAYER 1: CAPTURE (WEBVIEW STAYS MOUNTED SO IT NEVER REFRESHES!) =================
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(if (subTab == 0) 1f else 0f)
+                    .alpha(if (subTab == 0) 1f else 0f)
             ) {
-                listOf("Capture Orders" to 0, "Analyze & Download (${orders.size})" to 1).forEach { (label, idx) ->
-                    val isSel = subTab == idx
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSel) Color(0xFF6366F1) else Color(0xFF151922),
-                        border = BorderStroke(1.dp, if (isSel) Color(0xFF818CF8) else Color(0xFF23293A)),
-                        modifier = Modifier.weight(1f).clickable { subTab = idx }
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp)) {
-                            Text(
-                                text = label,
-                                color = if (isSel) Color.White else Color(0xFF94A3B8),
-                                fontSize = 12.sp,
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (subTab == 0) {
-                // Platform Selector Chips + Fetch All Button
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                // Sleek Platform Selector Row
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF10131C))
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    LazyRow(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(VaultPlatform.entries) { platform ->
-                            val isSel = selectedPlatform == platform
-                            FilterChip(
-                                selected = isSel,
-                                onClick = {
+                    items(VaultPlatform.entries) { platform ->
+                        val isSel = selectedPlatform == platform
+                        val brandColor = Color(platform.accentHex)
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = if (isSel) brandColor.copy(alpha = 0.2f) else Color(0xFF181D2B),
+                            border = BorderStroke(1.dp, if (isSel) brandColor else Color(0xFF262D40)),
+                            modifier = Modifier.clickable {
+                                if (selectedPlatform != platform) {
                                     isFetchingAll = false
-                                    selectedPlatform = platform
+                                    selectedPlatformName = platform.name
                                     webViewRef?.evaluateJavascript("window.__ovStop = true;", null)
                                     webViewRef?.loadUrl(platform.ordersUrl)
-                                },
-                                label = {
-                                    Text(
-                                        platform.label,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
-                                    )
                                 }
-                            )
-                        }
-                    }
-
-                    Button(
-                        onClick = {
-                            if (isFetchingAll) {
-                                isFetchingAll = false
-                                webViewRef?.evaluateJavascript("window.__ovStop = true;", null)
-                            } else {
-                                isFetchingAll = true
-                                lastCapturedMsg = "Starting full history sync for ${selectedPlatform.label}..."
-                                webViewRef?.evaluateJavascript(buildFetchAllJs(selectedPlatform), null)
                             }
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isFetchingAll) Color(0xFFEF4444) else Color(0xFF10B981)
-                        ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.height(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (isFetchingAll) Icons.Default.Stop else Icons.Default.CloudDownload,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (isFetchingAll) "Stop" else "Fetch All", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                // Live Capture Status Banner + Auto-Sync Toggle
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF151922),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = lastCapturedMsg,
-                            color = Color(0xFFA5B4FC),
-                            fontSize = 11.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Auto-Sync", color = Color(0xFFCBD5E1), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                            Switch(
-                                checked = autoSyncEnabled,
-                                onCheckedChange = { enabled ->
-                                    autoSyncEnabled = enabled
-                                    OrderVaultStore.setAutoSyncEnabled(context, enabled)
-                                }
-                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(brandColor))
+                                Text(
+                                    text = platform.label,
+                                    color = if (isSel) Color.White else Color(0xFF94A3B8),
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
                         }
                     }
                 }
 
-                // Embedded WebView with Persistent Cookies & JS Fetch/XHR Interceptor
-                Box(modifier = Modifier.fillMaxSize().padding(top = 4.dp)) {
+                // Full-height WebView
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     OrderVaultWebView(
                         platform = selectedPlatform,
                         onWebViewCreated = { webViewRef = it },
+                        onProgressChanged = { pageProgress = it },
                         onOrdersCaptured = { incoming ->
                             if (incoming.isNotEmpty()) {
                                 val merged = OrderVaultStore.mergeOrders(context, incoming)
@@ -365,59 +361,142 @@ fun OrderVaultScreen(
                                     OrderVaultStore.markOrdersSynced(context, unsynced.map { it.id })
                                     syncedIds = OrderVaultStore.getSyncedOrderIds(context)
                                     onImportToLedger(unsynced, true)
-                                    lastCapturedMsg = "Auto-synced ${unsynced.size} new ${selectedPlatform.label} orders to ledger (Total: ${merged.size})"
+                                    lastCapturedMsg = "Auto-synced +${unsynced.size} ${selectedPlatform.label} orders"
                                 } else {
-                                    lastCapturedMsg = "Captured ${incoming.size} from ${selectedPlatform.label} (${unsynced.size} new • Total: ${merged.size})"
+                                    lastCapturedMsg = "Captured ${incoming.size} (${unsynced.size} new)"
                                 }
                             }
                         },
-                        onSyncStatus = { status ->
-                            lastCapturedMsg = status
-                        },
+                        onSyncStatus = { status -> lastCapturedMsg = status },
                         onSyncFinished = { msg ->
                             isFetchingAll = false
-                            lastCapturedMsg = "$msg (Total saved: ${orders.size})"
+                            lastCapturedMsg = "$msg • ${orders.size} total"
                         }
                     )
                 }
-            } else {
-                // Analyze & Download Tab
-                val totalSpend = remember(orders) { orders.sumOf { it.amount } }
-                val avgOrder = if (orders.isNotEmpty()) totalSpend / orders.size else 0.0
+
+                // Compact Bottom Control Dock (Browser nav + Status + Auto-Sync + Fetch All)
+                Surface(
+                    color = Color(0xFF141821),
+                    border = BorderStroke(0.6.dp, Color(0xFF23293A)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = lastCapturedMsg,
+                                color = Color(0xFFA5B4FC),
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = if (autoSyncEnabled) Color(0xFF10B981).copy(alpha = 0.18f) else Color(0xFF1E2235),
+                                border = BorderStroke(0.8.dp, if (autoSyncEnabled) Color(0xFF10B981) else Color(0xFF334155)),
+                                modifier = Modifier.clickable {
+                                    autoSyncEnabled = !autoSyncEnabled
+                                    OrderVaultStore.setAutoSyncEnabled(context, autoSyncEnabled)
+                                }
+                            ) {
+                                Text(
+                                    text = if (autoSyncEnabled) "Auto-Sync: ON" else "Auto-Sync: OFF",
+                                    color = if (autoSyncEnabled) Color(0xFF34D399) else Color(0xFF94A3B8),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                IconButton(onClick = { webViewRef?.goBack() }, modifier = Modifier.size(34.dp)) {
+                                    Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(onClick = { webViewRef?.goForward() }, modifier = Modifier.size(34.dp)) {
+                                    Icon(Icons.Default.ArrowForward, contentDescription = "Forward", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(onClick = { webViewRef?.reload() }, modifier = Modifier.size(34.dp)) {
+                                    Icon(Icons.Default.Refresh, contentDescription = "Reload", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
+                                }
+                            }
+
+                            Button(
+                                onClick = {
+                                    if (isFetchingAll) {
+                                        isFetchingAll = false
+                                        webViewRef?.evaluateJavascript("window.__ovStop = true;", null)
+                                    } else {
+                                        isFetchingAll = true
+                                        lastCapturedMsg = "Syncing ${selectedPlatform.label}..."
+                                        webViewRef?.evaluateJavascript(buildFetchAllJs(selectedPlatform), null)
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isFetchingAll) Color(0xFFEF4444) else Color(0xFF6366F1)
+                                ),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                modifier = Modifier.height(34.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isFetchingAll) Icons.Default.Stop else Icons.Default.CloudDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (isFetchingAll) "Stop Sync" else "Fetch All Orders",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ================= LAYER 2: ANALYZE & DOWNLOAD =================
+            if (subTab == 1) {
+                val filteredOrders = remember(orders, filterPlatform, searchQuery) {
+                    val q = searchQuery.trim().lowercase()
+                    orders.filter { o ->
+                        val pOk = filterPlatform == "ALL" || o.platform.equals(filterPlatform, ignoreCase = true)
+                        val qOk = q.isEmpty() || o.restaurant.lowercase().contains(q) || o.itemsSummary.lowercase().contains(q)
+                        pOk && qOk
+                    }
+                }
+                val totalSpend = remember(filteredOrders) { filteredOrders.sumOf { it.amount } }
+                val avgOrder = if (filteredOrders.isNotEmpty()) totalSpend / filteredOrders.size else 0.0
                 val byPlatform = remember(orders) {
                     orders.groupBy { it.platform }
                         .map { (p, list) -> Triple(p, list.size, list.sumOf { it.amount }) }
                         .sortedByDescending { it.third }
                 }
+                val pendingUnsynced = remember(orders, syncedIds) { orders.filter { it.id !in syncedIds } }
 
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .zIndex(2f)
+                        .background(Color(0xFF0B0D12)),
                     contentPadding = PaddingValues(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    // Quick Actions: Sync + CSV + JSON + Clear
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = { onDownloadCsv(OrderVaultStore.exportCsv(orders)) },
-                                    enabled = orders.isNotEmpty(),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("CSV", fontSize = 12.sp)
-                                }
-                                FilledTonalButton(
-                                    onClick = { onDownloadJson(OrderVaultStore.exportJson(orders)) },
-                                    enabled = orders.isNotEmpty(),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("JSON", fontSize = 12.sp)
-                                }
-                            }
-                            val pendingUnsynced = orders.filter { it.id !in syncedIds }
                             Button(
                                 onClick = {
                                     if (pendingUnsynced.isNotEmpty()) {
@@ -428,18 +507,56 @@ fun OrderVaultScreen(
                                 },
                                 enabled = pendingUnsynced.isNotEmpty(),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
-                                modifier = Modifier.fillMaxWidth()
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().height(44.dp)
                             ) {
-                                Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    imageVector = if (pendingUnsynced.isEmpty()) Icons.Default.CheckCircle else Icons.Default.Sync,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    if (pendingUnsynced.isEmpty()) "All ${orders.size} Orders Synced to Ledger"
-                                    else "Sync ${pendingUnsynced.size} New Orders to LedgeKit Ledger"
+                                    text = if (pendingUnsynced.isEmpty()) "All ${orders.size} Orders Synced to LedgeKit"
+                                    else "Sync ${pendingUnsynced.size} New Orders to Ledger",
+                                    fontWeight = FontWeight.Bold
                                 )
+                            }
+
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilledTonalButton(
+                                    onClick = { onDownloadCsv(OrderVaultStore.exportCsv(filteredOrders)) },
+                                    enabled = filteredOrders.isNotEmpty(),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("CSV", fontSize = 12.sp)
+                                }
+                                FilledTonalButton(
+                                    onClick = { onDownloadJson(OrderVaultStore.exportJson(filteredOrders)) },
+                                    enabled = filteredOrders.isNotEmpty(),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("JSON", fontSize = 12.sp)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        OrderVaultStore.clearOrders(context)
+                                        orders = emptyList()
+                                    },
+                                    enabled = orders.isNotEmpty(),
+                                    contentPadding = PaddingValues(horizontal = 12.dp)
+                                ) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Clear", tint = Color(0xFFFF6B6B), modifier = Modifier.size(16.dp))
+                                }
                             }
                         }
                     }
 
+                    // Summary KPIs
                     item {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(
@@ -449,9 +566,9 @@ fun OrderVaultScreen(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
-                                    Text("Total Captured", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                    Text("Total Spend", color = Color(0xFF94A3B8), fontSize = 11.sp)
                                     Text(formatINR(totalSpend), color = Color(0xFFFF6B6B), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                                    Text("${orders.size} orders", color = Color(0xFF64748B), fontSize = 11.sp)
+                                    Text("${filteredOrders.size} orders", color = Color(0xFF64748B), fontSize = 11.sp)
                                 }
                             }
                             Surface(
@@ -461,7 +578,7 @@ fun OrderVaultScreen(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
-                                    Text("Average Order", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                    Text("Avg Order", color = Color(0xFF94A3B8), fontSize = 11.sp)
                                     Text(formatINR(avgOrder), color = Color(0xFF818CF8), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                                     Text("${byPlatform.size} platforms", color = Color(0xFF64748B), fontSize = 11.sp)
                                 }
@@ -469,8 +586,10 @@ fun OrderVaultScreen(
                         }
                     }
 
+                    // Platform Share Bars
                     if (byPlatform.isNotEmpty()) {
                         item {
+                            val grandTot = orders.sumOf { it.amount }.coerceAtLeast(1.0)
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = Color(0xFF151922),
@@ -480,9 +599,18 @@ fun OrderVaultScreen(
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("Spend by Platform", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                     byPlatform.forEach { (plat, cnt, sum) ->
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text("$plat ($cnt orders)", color = Color(0xFFCBD5E1), fontSize = 13.sp)
-                                            Text(formatINR(sum), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        val frac = (sum / grandTot).toFloat().coerceIn(0.03f, 1f)
+                                        val pAccent = Color(
+                                            VaultPlatform.entries.firstOrNull { it.label.equals(plat, ignoreCase = true) }?.accentHex ?: 0xFF6366F1
+                                        )
+                                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text("$plat ($cnt)", color = Color(0xFFCBD5E1), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                                Text(formatINR(sum), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF23293A))) {
+                                                Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(pAccent))
+                                            }
                                         }
                                     }
                                 }
@@ -490,15 +618,37 @@ fun OrderVaultScreen(
                         }
                     }
 
-                    if (orders.isEmpty()) {
-                        item {
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFF151922),
+                    // Filter Chips + Search Bar
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val opts = listOf("ALL") + VaultPlatform.entries.map { it.label }
+                                items(opts) { opt ->
+                                    FilterChip(
+                                        selected = filterPlatform == opt,
+                                        onClick = { filterPlatform = opt },
+                                        label = { Text(if (opt == "ALL") "All" else opt, fontSize = 12.sp) }
+                                    )
+                                }
+                            }
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                placeholder = { Text("Search restaurant or dish...", fontSize = 13.sp) },
+                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth()
-                            ) {
+                            )
+                        }
+                    }
+
+                    if (filteredOrders.isEmpty()) {
+                        item {
+                            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF151922), modifier = Modifier.fillMaxWidth()) {
                                 Text(
-                                    "No orders captured yet. Switch to 'Capture Orders', pick Zomato/Swiggy/Zepto/Blinkit, sign in once, and tap 'Fetch All'.",
+                                    text = if (orders.isEmpty()) "No orders captured yet. Switch to 'Capture', sign in once, and tap 'Fetch All Orders'."
+                                    else "No orders match your filter.",
                                     color = Color(0xFF94A3B8),
                                     fontSize = 13.sp,
                                     modifier = Modifier.padding(16.dp)
@@ -506,7 +656,11 @@ fun OrderVaultScreen(
                             }
                         }
                     } else {
-                        items(orders, key = { it.id }) { o ->
+                        items(filteredOrders, key = { it.id }) { o ->
+                            val isSynced = o.id in syncedIds
+                            val pColor = Color(
+                                VaultPlatform.entries.firstOrNull { it.label.equals(o.platform, ignoreCase = true) }?.accentHex ?: 0xFF6366F1
+                            )
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = Color(0xFF151922),
@@ -519,16 +673,19 @@ fun OrderVaultScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(pColor))
+                                            Text(
+                                                text = o.restaurant,
+                                                color = Color.White,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                         Text(
-                                            text = o.restaurant,
-                                            color = Color.White,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "${o.platform} • ${formatShortDate(o.dateMillis)}",
+                                            text = "${o.platform} • ${formatShortDate(o.dateMillis)}" + if (isSynced) " • Synced" else "",
                                             color = Color(0xFF94A3B8),
                                             fontSize = 11.sp
                                         )
@@ -564,6 +721,7 @@ fun OrderVaultScreen(
 private fun OrderVaultWebView(
     platform: VaultPlatform,
     onWebViewCreated: (WebView) -> Unit,
+    onProgressChanged: (Int) -> Unit,
     onOrdersCaptured: (List<VaultOrder>) -> Unit,
     onSyncStatus: (String) -> Unit,
     onSyncFinished: (String) -> Unit
@@ -572,6 +730,7 @@ private fun OrderVaultWebView(
     val currentCallback by rememberUpdatedState(onOrdersCaptured)
     val currentStatus by rememberUpdatedState(onSyncStatus)
     val currentFinished by rememberUpdatedState(onSyncFinished)
+    val currentProgress by rememberUpdatedState(onProgressChanged)
 
     AndroidView(
         modifier = Modifier.fillMaxSize(),
@@ -609,7 +768,12 @@ private fun OrderVaultWebView(
                     "OrderVaultBridge"
                 )
 
-                webChromeClient = WebChromeClient()
+                webChromeClient = object : WebChromeClient() {
+                    override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                        super.onProgressChanged(view, newProgress)
+                        currentProgress(newProgress)
+                    }
+                }
                 webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView?, url: String?) {
                         super.onPageFinished(view, url)
