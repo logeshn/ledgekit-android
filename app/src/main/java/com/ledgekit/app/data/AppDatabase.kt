@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AssociatedTitleEntity::class
     ],
     version = 4,
-    exportSchema = true
+    exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): AppDao

@@ -376,7 +376,7 @@ object CashewSqlImporter {
                     AssociatedTitleEntity(title = ra.title, categoryId = cid, isExactMatch = ra.exact)
                 }
 
-                withTransaction(db) {
+                db.withTransaction {
                     dao.clearAssociatedTitles()
                     dao.clearTransactions()
                     dao.clearBudgets()
