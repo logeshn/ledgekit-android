@@ -22,6 +22,7 @@ import com.ledgekit.app.viewmodel.FinanceUiState
 fun SettingsScreen(
     state: FinanceUiState,
     onToggleDark: () -> Unit,
+    onToggleBiometricLock: (Boolean) -> Unit = {},
     onSelectAccent: (Long) -> Unit,
     onAddWallet: (String, Double, Long) -> Unit,
     onAddCategory: (String, Long?, Boolean, Long) -> Unit,
@@ -125,6 +126,31 @@ fun SettingsScreen(
                         TextButton(onClick = { showWalletDialog = true }) { Text("+ Add Wallet") }
                     }
                     state.wallets.forEach { w -> Text("• ${w.name}", style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
+        }
+
+        // Security & Fingerprint Lock
+        item {
+            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Fingerprint / App Lock", fontWeight = FontWeight.Bold)
+                            Text(
+                                "Require fingerprint, face, or device PIN when opening LedgeKit.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Switch(
+                            checked = state.biometricLockEnabled,
+                            onCheckedChange = { onToggleBiometricLock(it) }
+                        )
+                    }
                 }
             }
         }

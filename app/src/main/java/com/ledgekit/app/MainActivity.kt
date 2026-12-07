@@ -1,22 +1,35 @@
 package com.ledgekit.app
 
 import android.app.Activity
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.TransactionEntity
@@ -26,13 +39,70 @@ import com.ledgekit.app.viewmodel.FinanceViewModel
 
 private enum class DriveAction { SIGN_IN, BACKUP, RESTORE }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
+
+    private fun allowedAuthenticators(): Int {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        } else {
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        }
+    }
+
+    private fun canUseBiometricAuth(): Boolean {
+        val status = BiometricManager.from(this).canAuthenticate(allowedAuthenticators())
+        return status == BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    private fun launchBiometricPrompt(
+        title: String = "Unlock LedgeKit",
+        subtitle: String = "Use your fingerprint or device screen lock to continue",
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (!canUseBiometricAuth()) {
+            onError("No fingerprint or screen lock is set up on this device.")
+            return
+        }
+        val executor = ContextCompat.getMainExecutor(this)
+        val prompt = BiometricPrompt(
+            this,
+            executor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    super.onAuthenticationSucceeded(result)
+                    onSuccess()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    super.onAuthenticationError(errorCode, errString)
+                    onError(errString.toString())
+                }
+
+                override fun onAuthenticationFailed() {
+                    super.onAuthenticationFailed()
+                    onError("Fingerprint not recognized. Try again.")
+                }
+            }
+        )
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setSubtitle(subtitle)
+            .setAllowedAuthenticators(allowedAuthenticators())
+            .build()
+        prompt.authenticate(promptInfo)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             val vm: FinanceViewModel = viewModel()
             val state by vm.uiState.collectAsState()
             val context = LocalContext.current
+            val lifecycleOwner = LocalLifecycleOwner.current
 
             var tab by remember { mutableIntStateOf(0) }
             var showAddSheet by remember { mutableStateOf(false) }
@@ -40,6 +110,54 @@ class MainActivity : ComponentActivity() {
             var authLoading by remember { mutableStateOf(false) }
             var authError by remember { mutableStateOf<String?>(null) }
             var pendingAction by remember { mutableStateOf(DriveAction.SIGN_IN) }
+
+            // Biometric lock state
+            var isUnlocked by remember { mutableStateOf(!state.biometricLockEnabled) }
+            var lockError by remember { mutableStateOf<String?>(null) }
+            var suppressNextRelock by remember { mutableStateOf(false) }
+            var wasBackgrounded by remember { mutableStateOf(false) }
+
+            // Re-lock when app returns from background (except after internal file/auth pickers)
+            DisposableEffect(lifecycleOwner, state.biometricLockEnabled, state.userEmail) {
+                val observer = LifecycleEventObserver { _, event ->
+                    when (event) {
+                        Lifecycle.Event.ON_STOP -> {
+                            if (state.biometricLockEnabled && !state.userEmail.isNullOrBlank()) {
+                                if (!suppressNextRelock) {
+                                    wasBackgrounded = true
+                                }
+                            }
+                        }
+                        Lifecycle.Event.ON_START -> {
+                            if (suppressNextRelock) {
+                                suppressNextRelock = false
+                            } else if (wasBackgrounded && state.biometricLockEnabled && !state.userEmail.isNullOrBlank()) {
+                                wasBackgrounded = false
+                                isUnlocked = false
+                                lockError = null
+                            }
+                        }
+                        else -> Unit
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+
+            // Automatically trigger fingerprint prompt whenever locked & signed in
+            LaunchedEffect(isUnlocked, state.biometricLockEnabled, state.userEmail) {
+                if (state.biometricLockEnabled && !isUnlocked && !state.userEmail.isNullOrBlank()) {
+                    launchBiometricPrompt(
+                        onSuccess = {
+                            lockError = null
+                            isUnlocked = true
+                        },
+                        onError = { msg ->
+                            lockError = msg
+                        }
+                    )
+                }
+            }
 
             fun executeAuthorizedAction(action: DriveAction, accessToken: String) {
                 when (action) {
@@ -104,6 +222,7 @@ class MainActivity : ComponentActivity() {
 
             fun requestGoogleAuth(action: DriveAction) {
                 pendingAction = action
+                suppressNextRelock = true
                 if (action == DriveAction.SIGN_IN) {
                     authLoading = true
                     authError = null
@@ -197,6 +316,20 @@ class MainActivity : ComponentActivity() {
                         errorMessage = authError,
                         onSignInClick = { requestGoogleAuth(DriveAction.SIGN_IN) }
                     )
+                } else if (state.biometricLockEnabled && !isUnlocked) {
+                    FingerprintLockScreen(
+                        errorMessage = lockError,
+                        onUnlockClick = {
+                            lockError = null
+                            launchBiometricPrompt(
+                                onSuccess = {
+                                    lockError = null
+                                    isUnlocked = true
+                                },
+                                onError = { msg -> lockError = msg }
+                            )
+                        }
+                    )
                 } else {
                     Scaffold(
                         floatingActionButton = {
@@ -228,7 +361,10 @@ class MainActivity : ComponentActivity() {
                                         showAddSheet = true
                                     },
                                     onDeleteTx = vm::deleteTransaction,
-                                    onImportCashewSql = { cashewSqlLauncher.launch(arrayOf("*/*")) },
+                                    onImportCashewSql = {
+                                        suppressNextRelock = true
+                                        cashewSqlLauncher.launch(arrayOf("*/*"))
+                                    },
                                     onViewAllTransactions = { tab = 1 }
                                 )
                                 1 -> CalendarScreen(
@@ -251,6 +387,34 @@ class MainActivity : ComponentActivity() {
                                 4 -> SettingsScreen(
                                     state = state,
                                     onToggleDark = vm::toggleDarkTheme,
+                                    onToggleBiometricLock = { enable ->
+                                        if (enable) {
+                                            if (!canUseBiometricAuth()) {
+                                                Toast.makeText(
+                                                    context,
+                                                    "Set up a fingerprint or screen lock in Android Settings first.",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            } else {
+                                                launchBiometricPrompt(
+                                                    title = "Enable Fingerprint Lock",
+                                                    subtitle = "Confirm your fingerprint to lock LedgeKit",
+                                                    onSuccess = {
+                                                        vm.setBiometricLockEnabled(true)
+                                                        isUnlocked = true
+                                                        Toast.makeText(context, "Fingerprint lock enabled", Toast.LENGTH_SHORT).show()
+                                                    },
+                                                    onError = { msg ->
+                                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                                    }
+                                                )
+                                            }
+                                        } else {
+                                            vm.setBiometricLockEnabled(false)
+                                            isUnlocked = true
+                                            Toast.makeText(context, "Fingerprint lock disabled", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
                                     onSelectAccent = vm::setAccentColor,
                                     onAddWallet = { name, bal, color -> vm.addWallet(name, bal, color) },
                                     onAddCategory = vm::addCategory,
@@ -259,16 +423,28 @@ class MainActivity : ComponentActivity() {
                                             Toast.makeText(context, "Categories merged", Toast.LENGTH_SHORT).show()
                                         }
                                     },
-                                    onImportCashewSql = { cashewSqlLauncher.launch(arrayOf("*/*")) },
+                                    onImportCashewSql = {
+                                        suppressNextRelock = true
+                                        cashewSqlLauncher.launch(arrayOf("*/*"))
+                                    },
                                     onBackupDriveJson = { requestGoogleAuth(DriveAction.BACKUP) },
                                     onRestoreDriveJson = { requestGoogleAuth(DriveAction.RESTORE) },
                                     onSignOut = {
                                         vm.signOutGoogle()
                                         Toast.makeText(context, "Signed out", Toast.LENGTH_SHORT).show()
                                     },
-                                    onExportCashewSql = { exportSqlLauncher.launch("ledgekit-cashew-export.sql") },
-                                    onExportCsv = { exportCsvLauncher.launch("ledgekit-ledger.csv") },
-                                    onImportCsv = { importCsvLauncher.launch(arrayOf("text/*", "application/csv")) }
+                                    onExportCashewSql = {
+                                        suppressNextRelock = true
+                                        exportSqlLauncher.launch("ledgekit-cashew-export.sql")
+                                    },
+                                    onExportCsv = {
+                                        suppressNextRelock = true
+                                        exportCsvLauncher.launch("ledgekit-ledger.csv")
+                                    },
+                                    onImportCsv = {
+                                        suppressNextRelock = true
+                                        importCsvLauncher.launch(arrayOf("text/*", "application/csv"))
+                                    }
                                 )
                             }
                         }
@@ -289,6 +465,73 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FingerprintLockScreen(
+    errorMessage: String?,
+    onUnlockClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF0B0D12))
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = Color(0xFF6366F1).copy(alpha = 0.18f),
+                modifier = Modifier.size(84.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Fingerprint,
+                        contentDescription = "Fingerprint",
+                        tint = Color(0xFF818CF8),
+                        modifier = Modifier.size(48.dp)
+                    )
+                }
+            }
+
+            Text(
+                text = "LedgeKit is Locked",
+                color = Color.White,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            Text(
+                text = "Authenticate with your fingerprint or screen lock to view your finances.",
+                color = Color(0xFF94A3B8),
+                fontSize = 13.sp
+            )
+
+            if (!errorMessage.isNullOrBlank()) {
+                Text(
+                    text = errorMessage,
+                    color = Color(0xFFFF6B6B),
+                    fontSize = 12.sp
+                )
+            }
+
+            Button(
+                onClick = onUnlockClick,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth(0.75f)
+                    .height(50.dp)
+            ) {
+                Icon(Icons.Default.Fingerprint, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Unlock with Fingerprint", fontWeight = FontWeight.SemiBold)
             }
         }
     }

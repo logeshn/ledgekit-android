@@ -1,6 +1,7 @@
 package com.ledgekit.app.viewmodel
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,7 +24,8 @@ data class FinanceUiState(
     val accentHex: Long = 0xFF6366F1,
     val userEmail: String? = null,
     val userName: String? = null,
-    val lastDriveSyncMillis: Long = 0L
+    val lastDriveSyncMillis: Long = 0L,
+    val biometricLockEnabled: Boolean = false
 ) {
     val filteredTransactions: List<TransactionEntity>
         get() = if (selectedWalletId == null) transactions
@@ -105,12 +107,19 @@ data class FinanceUiState(
 class FinanceViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = AppDatabase.getInstance(application).dao()
 
+    private val appPrefs = application.getSharedPreferences("ledgekit_prefs", Context.MODE_PRIVATE)
+    private val initialEmail = GoogleDriveAuthManager.getSavedEmail(application)
+    private val initialName = GoogleDriveAuthManager.getSavedName(application)
+    private val initialLastSync = GoogleDriveAuthManager.getLastSyncTime(application)
+    private val initialBiometricLock = appPrefs.getBoolean("biometric_lock_enabled", false)
+
     private val selectedWalletId = MutableStateFlow<Long?>(null)
     private val darkTheme = MutableStateFlow(true)
     private val accentHex = MutableStateFlow(0xFF6366F1L)
-    private val userEmailFlow = MutableStateFlow(GoogleDriveAuthManager.getSavedEmail(application))
-    private val userNameFlow = MutableStateFlow(GoogleDriveAuthManager.getSavedName(application))
-    private val lastSyncFlow = MutableStateFlow(GoogleDriveAuthManager.getLastSyncTime(application))
+    private val biometricLockFlow = MutableStateFlow(initialBiometricLock)
+    private val userEmailFlow = MutableStateFlow(initialEmail)
+    private val userNameFlow = MutableStateFlow(initialName)
+    private val lastSyncFlow = MutableStateFlow(initialLastSync)
     private var cachedAccessToken: String? = null
 
     private val coreFlow = combine(
@@ -122,7 +131,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     ) { w, c, t, b, g -> arrayOf(w, c, t, b, g) }
 
     private val authFlow = combine(userEmailFlow, userNameFlow, lastSyncFlow) { e, n, s -> Triple(e, n, s) }
-    private val prefsFlow = combine(selectedWalletId, darkTheme, accentHex) { w, d, a -> Triple(w, d, a) }
+    private val prefsFlow = combine(selectedWalletId, darkTheme, accentHex, biometricLockFlow) { w, d, a, bio ->
+        arrayOf(w, d, a, bio)
+    }
 
     val uiState: StateFlow<FinanceUiState> = combine(
         coreFlow,
@@ -138,14 +149,29 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             budgets = core[3] as List<BudgetEntity>,
             goals = core[4] as List<GoalEntity>,
             associatedTitles = assoc,
-            selectedWalletId = prefs.first,
-            darkTheme = prefs.second,
-            accentHex = prefs.third,
+            selectedWalletId = prefs[0] as Long?,
+            darkTheme = prefs[1] as Boolean,
+            accentHex = prefs[2] as Long,
             userEmail = auth.first,
             userName = auth.second,
-            lastDriveSyncMillis = auth.third
+            lastDriveSyncMillis = auth.third,
+            biometricLockEnabled = prefs[3] as Boolean
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FinanceUiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        FinanceUiState(
+            userEmail = initialEmail,
+            userName = initialName,
+            lastDriveSyncMillis = initialLastSync,
+            biometricLockEnabled = initialBiometricLock
+        )
+    )
+
+    fun setBiometricLockEnabled(enabled: Boolean) {
+        appPrefs.edit().putBoolean("biometric_lock_enabled", enabled).apply()
+        biometricLockFlow.value = enabled
+    }
 
     fun completeGoogleSignIn(accessToken: String, onDone: (Result<String>) -> Unit) = viewModelScope.launch {
         val result = runCatching {
