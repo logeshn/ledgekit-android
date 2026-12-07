@@ -1,6 +1,9 @@
 package com.ledgekit.app.ui.screens
 
 import android.annotation.SuppressLint
+import android.app.Dialog
+import android.graphics.Bitmap
+import android.os.Message
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
@@ -72,7 +75,7 @@ private const val INTERCEPTOR_JS = """
 (function() {
   if (window.__orderVaultHooked) return;
   window.__orderVaultHooked = true;
-  const urlRe = /order|history|dapi|mapi|instamart|dash|webroutes|checkout/i;
+  const urlRe = /order|history|dapi|mapi|instamart|dash|webroutes|checkout|layout|consumer|account|graphql|bff/i;
   const origFetch = window.fetch;
   window.fetch = async function(...args) {
     const resp = await origFetch.apply(this, args);
@@ -176,22 +179,49 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
       }
     } else if (host.includes('zomato.com')) {
       report('Fetching Zomato history...');
+      const headers = {
+        'Accept': 'application/json, text/plain, */*',
+        'x-requested-with': 'XMLHttpRequest'
+      };
       let page = 1;
+      let totalFound = 0;
       while (!window.__ovStop && page <= 120) {
         const url = 'https://www.zomato.com/webroutes/user/orders?page=' + page;
-        const resp = await fetch(url, { credentials: 'include' });
-        if (!resp.ok) break;
+        const resp = await fetch(url, { credentials: 'include', headers });
+        if (!resp.ok) {
+          report('Zomato API status ' + resp.status + ' (make sure you are logged in)');
+          break;
+        }
         const txt = await resp.text();
         sendBody(url, txt);
-        const data = JSON.parse(txt);
-        const entities = (data && data.entities && data.entities.ORDER) ? Object.keys(data.entities.ORDER) : [];
-        if (!entities.length) break;
+        let data = null;
+        try { data = JSON.parse(txt); } catch (e) { break; }
+        const orderMap = (data && data.entities && data.entities.ORDER) ? data.entities.ORDER : {};
+        const orderKeys = Object.keys(orderMap);
+        if (!orderKeys.length) {
+          if (page === 1) {
+            // Try fallback Zomato user orders endpoint
+            const fbUrl = 'https://www.zomato.com/webroutes/getPage?page_url=/users/orders';
+            const fbResp = await fetch(fbUrl, { credentials: 'include', headers });
+            if (fbResp.ok) {
+              const fbTxt = await fbResp.text();
+              sendBody(fbUrl, fbTxt);
+            }
+          }
+          break;
+        }
         apiSucceeded = true;
-        report('Zomato: page ' + page + ' (' + entities.length + ' orders)');
+        totalFound += orderKeys.length;
+        report('Zomato: page ' + page + ' (' + totalFound + ' orders found)');
         const sections = data && data.sections && data.sections.SECTION_USER_ORDER_HISTORY;
+        const totalPages = sections && sections.totalPages ? Number(sections.totalPages) : 0;
         if (sections && sections.hasMore === false) break;
+        if (totalPages > 0 && page >= totalPages) break;
         page++;
         await sleep(650);
+      }
+      if (!apiSucceeded) {
+        report('No Zomato orders returned. Tap Login icon to verify session.');
       }
     }
   } catch (e) {
@@ -225,6 +255,43 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
       }
       report('${platform.label}: loading more (step ' + step + ')');
     }
+  }
+
+  // DOM card fallback for Blinkit & Zepto (captures rendered order cards if API shape was obfuscated)
+  if ((host.includes('blinkit.com') || host.includes('zeptonow.com')) && !window.__ovStop) {
+    try {
+      const cards = Array.from(document.querySelectorAll('div, li, article, section'))
+        .filter(el => {
+          const t = (el.innerText || '').trim();
+          return t.length >= 18 && t.length <= 420 && /₹\s*[\d,]+/.test(t) && /delivered|order|cancelled|placed|items|arrived/i.test(t);
+        });
+      const seen = new Set();
+      const domOrders = [];
+      for (const c of cards) {
+        const txt = (c.innerText || '').replace(/\s+/g, ' ').trim();
+        const amtMatch = txt.match(/₹\s*([\d,]+(?:\.\d{1,2})?)/);
+        if (!amtMatch) continue;
+        const amt = parseFloat(amtMatch[1].replace(/,/g, ''));
+        if (!amt || amt <= 0) continue;
+        const dateMatch = txt.match(/(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{2,4}(?:[,\s]+\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)?)/i);
+        const dateStr = dateMatch ? dateMatch[1] : '';
+        const key = amt + '|' + dateStr + '|' + txt.slice(0, 32);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        domOrders.push({
+          dom_order_id: 'DOM_' + Math.abs(key.split('').reduce((a, b) => ((a << 5) - a + b.charCodeAt(0)) | 0, 0)),
+          amount: amt,
+          order_date: dateStr,
+          restaurant_name: host.includes('blinkit.com') ? 'Blinkit' : 'Zepto',
+          dishString: txt.slice(0, 140),
+          order_status: /cancelled/i.test(txt) ? 'Cancelled' : 'Delivered'
+        });
+      }
+      if (domOrders.length > 0) {
+        sendBody(location.href, JSON.stringify({ orders: domOrders }));
+        report('${platform.label}: captured ' + domOrders.length + ' orders from page');
+      }
+    } catch (e) {}
   }
 
   if (window.OrderVaultBridge) {
@@ -875,6 +942,7 @@ private fun OrderVaultWebView(
                 cm.setAcceptThirdPartyCookies(this, true)
                 settings.javaScriptEnabled = true
                 settings.javaScriptCanOpenWindowsAutomatically = true
+                settings.setSupportMultipleWindows(true)
                 settings.domStorageEnabled = true
                 settings.databaseEnabled = true
                 settings.setGeolocationEnabled(true)
@@ -924,6 +992,66 @@ private fun OrderVaultWebView(
                     ) {
                         callback?.invoke(origin, true, false)
                     }
+
+                    override fun onCreateWindow(
+                        view: WebView?,
+                        isDialog: Boolean,
+                        isUserGesture: Boolean,
+                        resultMsg: Message?
+                    ): Boolean {
+                        val parentCtx = view?.context ?: return false
+                        val dialog = Dialog(parentCtx, android.R.style.Theme_DeviceDefault_Light_NoActionBar)
+                        val popupWebView = WebView(parentCtx).apply {
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                            val pcm = CookieManager.getInstance()
+                            pcm.setAcceptCookie(true)
+                            pcm.setAcceptThirdPartyCookies(this, true)
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.databaseEnabled = true
+                            settings.useWideViewPort = true
+                            settings.loadWithOverviewMode = true
+                            settings.textZoom = 100
+                            settings.userAgentString = view.settings.userAgentString
+
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onCloseWindow(window: WebView?) {
+                                    CookieManager.getInstance().flush()
+                                    if (dialog.isShowing) dialog.dismiss()
+                                }
+                            }
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(
+                                    v: WebView?,
+                                    req: WebResourceRequest?
+                                ): Boolean {
+                                    val u = req?.url?.toString() ?: return false
+                                    if (!u.startsWith("http://") && !u.startsWith("https://")) {
+                                        return true
+                                    }
+                                    return false
+                                }
+
+                                override fun onPageFinished(v: WebView?, url: String?) {
+                                    super.onPageFinished(v, url)
+                                    CookieManager.getInstance().flush()
+                                }
+                            }
+                        }
+                        dialog.setContentView(popupWebView)
+                        dialog.setOnDismissListener {
+                            CookieManager.getInstance().flush()
+                            popupWebView.destroy()
+                        }
+                        dialog.show()
+                        val transport = resultMsg?.obj as? WebView.WebViewTransport
+                        transport?.webView = popupWebView
+                        resultMsg?.sendToTarget()
+                        return true
+                    }
                 }
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(
@@ -938,10 +1066,24 @@ private fun OrderVaultWebView(
                         return false
                     }
 
+                    override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                        super.onPageStarted(view, url, favicon)
+                        view?.evaluateJavascript(INTERCEPTOR_JS, null)
+                    }
+
                     override fun onPageFinished(view: WebView?, url: String?) {
                         super.onPageFinished(view, url)
                         CookieManager.getInstance().flush()
                         view?.evaluateJavascript(INTERCEPTOR_JS, null)
+                        if (url != null && url.contains("zomato.com", ignoreCase = true) &&
+                            !url.contains("/login", ignoreCase = true) &&
+                            !url.contains("/orders", ignoreCase = true)
+                        ) {
+                            val cookies = CookieManager.getInstance().getCookie(url).orEmpty()
+                            if (cookies.contains("zat=") || cookies.contains("zhli=")) {
+                                post { currentStatus("Zomato logged in! Tap 'Fetch All' to pull all orders.") }
+                            }
+                        }
                     }
                 }
 

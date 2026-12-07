@@ -236,7 +236,13 @@ object OrderVaultStore {
             obj.optString("job_id"),
             obj.optString("orderNumber"),
             obj.optString("order_number"),
-            obj.optString("hashId")
+            obj.optString("orderCode"),
+            obj.optString("code"),
+            obj.optString("cart_id"),
+            obj.optString("hashId"),
+            if (obj.has("grandTotalAmount") || obj.has("placedTime") || obj.has("bill_total") || obj.has("dom_order_id")) {
+                firstNonBlank(obj.optString("dom_order_id"), obj.optString("id"))
+            } else ""
         )
         if (id.isBlank()) return null
 
@@ -245,24 +251,39 @@ object OrderVaultStore {
             ?: obj.optJSONObject("bill_details")
             ?: obj.optJSONObject("order_payment_details")
 
+        val zeptoPaiseAmt = obj.optDouble("grandTotalAmount", -1.0).let { raw ->
+            if (raw > 0.0) {
+                // Zepto APIs commonly return grandTotalAmount in paise (e.g., 45900 = ₹459.00)
+                if (platform == VaultPlatform.ZEPTO && raw >= 1000.0 && raw % 1.0 == 0.0) raw / 100.0 else raw
+            } else -1.0
+        }
+
         val amount = firstPositiveDouble(
             obj.optDouble("order_total", -1.0),
             obj.optDouble("order_total_with_tip", -1.0),
             obj.optDouble("net_total", -1.0),
             obj.optDouble("grandTotal", -1.0),
             obj.optDouble("grand_total", -1.0),
+            zeptoPaiseAmt,
             obj.optDouble("totalAmount", -1.0),
             obj.optDouble("total_amount", -1.0),
             obj.optDouble("payable_amount", -1.0),
+            obj.optDouble("paidAmount", -1.0),
+            obj.optDouble("finalAmount", -1.0),
             obj.optDouble("order_payment_amount", -1.0),
             obj.optDouble("bill_amount", -1.0),
+            obj.optDouble("bill_total", -1.0),
+            obj.optDouble("total_bill", -1.0),
             obj.optDouble("order_amount", -1.0),
             obj.optDouble("cart_total", -1.0),
+            obj.optDouble("amount", -1.0),
             paymentObj?.optDouble("total", -1.0) ?: -1.0,
             paymentObj?.optDouble("order_total", -1.0) ?: -1.0,
             paymentObj?.optDouble("amount_paid", -1.0) ?: -1.0,
             parseMoneyString(obj.optString("totalCost")),
             parseMoneyString(obj.optString("displayTotal")),
+            parseMoneyString(obj.optString("display_amount")),
+            parseMoneyString(obj.optString("formatted_amount")),
             parseMoneyString(obj.optString("formatted_total"))
         )
         if (amount <= 0.0) return null
@@ -303,6 +324,9 @@ object OrderVaultStore {
             obj.opt("ordered_time_in_seconds"),
             obj.opt("order_time"),
             obj.opt("orderDateTime"),
+            obj.opt("placedTime"),
+            obj.opt("deliveredTime"),
+            obj.opt("order_date"),
             obj.opt("created_at"),
             obj.opt("createdAt"),
             obj.opt("orderDate"),
@@ -397,6 +421,9 @@ object OrderVaultStore {
                         "yyyy-MM-dd HH:mm:ss",
                         "yyyy-MM-dd'T'HH:mm:ss",
                         "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+                        "MMMM dd, yyyy 'at' hh:mm a",
+                        "MMMM d, yyyy 'at' h:mm a",
+                        "MMM dd, yyyy 'at' hh:mm a",
                         "MMM dd, yyyy hh:mm a",
                         "dd MMM yyyy, hh:mm a"
                     )
