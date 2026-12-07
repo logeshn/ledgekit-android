@@ -169,19 +169,23 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
 
   try {
     if (host.includes('swiggy.com')) {
-      report('Fetching Swiggy Food orders...');
-      await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all', 'Swiggy Food');
-
-      if (!window.__ovStop) {
-        report('Checking Swiggy Instamart orders...');
+      const isImMode = '${platform.name}' === 'INSTAMART' || (location.pathname || '').toLowerCase().includes('instamart');
+      if (!isImMode) {
+        report('Fetching Swiggy Food orders...');
+        await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all', 'Swiggy Food');
+      } else {
+        report('Fetching Swiggy Instamart orders...');
         const imEndpoints = [
+          'https://www.swiggy.com/api/instamart/orders',
           'https://www.swiggy.com/api/instamart/order/all',
+          'https://www.swiggy.com/api/instamart/order/history',
           'https://www.swiggy.com/dapi/instamart/orders',
           'https://www.swiggy.com/mapi/order/all?order_type=INSTAMART'
         ];
         for (const ep of imEndpoints) {
           if (window.__ovStop) break;
-          await paginateSwiggyEndpoint(ep, 'Swiggy Instamart');
+          const ok = await paginateSwiggyEndpoint(ep, 'Instamart');
+          if (ok) break;
         }
       }
     } else if (host.includes('zomato.com')) {
@@ -322,7 +326,7 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
   }
 
   // DOM card fallback for Blinkit & Zepto (captures rendered order cards if API shape was obfuscated)
-  if ((host.includes('blinkit.com') || host.includes('zeptonow.com')) && !window.__ovStop) {
+  if ((host.includes('blinkit.com') || host.includes('zeptonow.com') || (host.includes('swiggy.com') && ('${platform.name}' === 'INSTAMART' || (location.pathname || '').toLowerCase().includes('instamart')))) && !window.__ovStop) {
     try {
       const cards = Array.from(document.querySelectorAll('div, li, article, section'))
         .filter(el => {
@@ -346,7 +350,7 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
           dom_order_id: 'DOM_' + Math.abs(key.split('').reduce((a, b) => ((a << 5) - a + b.charCodeAt(0)) | 0, 0)),
           amount: amt,
           order_date: dateStr,
-          restaurant_name: host.includes('blinkit.com') ? 'Blinkit' : 'Zepto',
+          restaurant_name: host.includes('blinkit.com') ? 'Blinkit' : (host.includes('zeptonow.com') ? 'Zepto' : 'Swiggy Instamart'),
           dishString: txt.slice(0, 140),
           order_status: /cancelled/i.test(txt) ? 'Cancelled' : 'Delivered'
         });

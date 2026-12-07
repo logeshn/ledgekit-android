@@ -24,6 +24,12 @@ enum class VaultPlatform(
         loginUrl = "https://www.swiggy.com/my-account",
         accentHex = 0xFFFC8019
     ),
+    INSTAMART(
+        label = "Instamart",
+        ordersUrl = "https://www.swiggy.com/instamart/orders",
+        loginUrl = "https://www.swiggy.com/my-account",
+        accentHex = 0xFFFB923C
+    ),
     ZEPTO(
         label = "Zepto",
         ordersUrl = "https://www.zeptonow.com/account/orders",
@@ -179,6 +185,7 @@ object OrderVaultStore {
         val trimmed = rawId.trim()
         return when {
             trimmed.startsWith("SWIGGY_IM_", ignoreCase = true) -> "SWIGGY_" + trimmed.substring(10)
+            trimmed.startsWith("INSTAMART_", ignoreCase = true) -> "SWIGGY_" + trimmed.substring(10)
             else -> trimmed
         }
     }
@@ -399,14 +406,15 @@ object OrderVaultStore {
         val explicitlyFood = orderTypeRaw == "regular" || orderTypeRaw == "food" ||
             (restNameRaw.isNotBlank() && !restNameRaw.contains("instamart", ignoreCase = true))
 
-        val isInstamart = platform == VaultPlatform.SWIGGY && !explicitlyFood && (
-            orderTypeRaw.contains("instamart") ||
-                orderTypeRaw.contains("dash") ||
-                orderTypeRaw.contains("grocery") ||
-                obj.optString("order_title").contains("instamart", ignoreCase = true) ||
-                obj.optString("store_name").contains("instamart", ignoreCase = true) ||
-                (urlHintInstamart && restNameRaw.isBlank())
-            )
+        val isInstamart = (platform == VaultPlatform.INSTAMART && !explicitlyFood) ||
+            (platform == VaultPlatform.SWIGGY && !explicitlyFood && (
+                orderTypeRaw.contains("instamart") ||
+                    orderTypeRaw.contains("dash") ||
+                    orderTypeRaw.contains("grocery") ||
+                    obj.optString("order_title").contains("instamart", ignoreCase = true) ||
+                    obj.optString("store_name").contains("instamart", ignoreCase = true) ||
+                    (urlHintInstamart && restNameRaw.isBlank())
+                ))
 
         val merchant = firstNonBlank(
             obj.optString("restaurant_name"),
