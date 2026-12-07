@@ -54,13 +54,13 @@ fun AddTransactionSheet(
     var currentSubCategoryInput by remember { mutableStateOf("") }
 
     // Online Order Pipe Template state (Platform | Store | City | Items: ...)
-    val parsedNoteParts = remember(editingTx?.id) {
-        val raw = editingTx?.note?.trim().orEmpty()
+    val parsedNoteParts = remember(initialTx?.id) {
+        val raw = initialTx?.note?.trim().orEmpty()
         if (raw.contains("|")) raw.split("|").map { it.trim() } else emptyList()
     }
-    val initialPlatform = remember(editingTx?.id) {
+    val initialPlatform = remember(initialTx?.id) {
         parsedNoteParts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: run {
-            val t = editingTx?.title.orEmpty().lowercase()
+            val t = initialTx?.title.orEmpty().lowercase()
             when {
                 t.contains("blinkit") -> "Blinkit"
                 t.contains("zepto") -> "Zepto"
@@ -70,13 +70,13 @@ fun AddTransactionSheet(
             }
         }
     }
-    val initialMerchant = remember(editingTx?.id) {
+    val initialMerchant = remember(initialTx?.id) {
         parsedNoteParts.getOrNull(1)?.takeIf { it.isNotBlank() && !it.startsWith("Items:", ignoreCase = true) } ?: ""
     }
-    val initialLocation = remember(editingTx?.id) {
+    val initialLocation = remember(initialTx?.id) {
         parsedNoteParts.getOrNull(2)?.takeIf { it.isNotBlank() && !it.startsWith("Items:", ignoreCase = true) } ?: "Chennai"
     }
-    val initialItems = remember(editingTx?.id) {
+    val initialItems = remember(initialTx?.id) {
         parsedNoteParts.firstOrNull { it.startsWith("Items:", ignoreCase = true) }
             ?.substringAfter(":")?.trim().orEmpty()
     }
