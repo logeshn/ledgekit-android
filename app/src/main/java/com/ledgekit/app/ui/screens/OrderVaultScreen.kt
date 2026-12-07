@@ -420,6 +420,7 @@ fun OrderVaultScreen(
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
     // Analyze tab filters + sort
+    var analyzeMode by rememberSaveable { mutableIntStateOf(1) } // 0 = Orders & Sync, 1 = Rich Insights
     var filterPlatform by rememberSaveable { mutableStateOf("ALL") }
     var sortModeName by rememberSaveable { mutableStateOf(VaultSortMode.DATE_DESC.name) }
     val sortMode = remember(sortModeName) {
@@ -762,6 +763,46 @@ fun OrderVaultScreen(
 
             // ================= LAYER 2: ANALYZE & DOWNLOAD =================
             if (subTab == 1) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .zIndex(2f)
+                        .background(Color(0xFF0B0D12))
+                ) {
+                    // Sub-switcher: Rich Insights vs Orders & Sync
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF10131C))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("Rich Insights" to 1, "Orders & Sync (${orders.size})" to 0).forEach { (lbl, idx) ->
+                            val isSel = analyzeMode == idx
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSel) Color(0xFF6366F1) else Color(0xFF181D2B),
+                                border = BorderStroke(1.dp, if (isSel) Color(0xFF818CF8) else Color(0xFF262D40)),
+                                modifier = Modifier.weight(1f).clickable { analyzeMode = idx }
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
+                                    Text(
+                                        text = lbl,
+                                        color = if (isSel) Color.White else Color(0xFF94A3B8),
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (analyzeMode == 1) {
+                        OrderVaultInsightsView(
+                            orders = orders,
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
                 val filteredOrders = remember(orders, filterPlatform, searchQuery, sortMode) {
                     val q = searchQuery.trim().lowercase()
                     val filtered = orders.filter { o ->
@@ -1139,6 +1180,8 @@ fun OrderVaultScreen(
                                     )
                                 }
                             }
+                        }
+                    }
                         }
                     }
                 }

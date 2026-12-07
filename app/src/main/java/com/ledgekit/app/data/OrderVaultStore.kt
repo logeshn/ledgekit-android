@@ -51,7 +51,8 @@ data class VaultOrder(
     val amount: Double,
     val dateMillis: Long,
     val itemsSummary: String,
-    val status: String = "Delivered"
+    val status: String = "Delivered",
+    val district: String = ""
 )
 
 object OrderVaultStore {
@@ -173,7 +174,8 @@ object OrderVaultStore {
                         amount = o.optDouble("amount", 0.0),
                         dateMillis = o.optLong("dateMillis", System.currentTimeMillis()),
                         itemsSummary = o.optString("itemsSummary"),
-                        status = o.optString("status", "Delivered")
+                        status = o.optString("status", "Delivered"),
+                        district = o.optString("district", "")
                     )
                 )
             }
@@ -224,6 +226,7 @@ object OrderVaultStore {
                     put("dateMillis", o.dateMillis)
                     put("itemsSummary", o.itemsSummary)
                     put("status", o.status)
+                    put("district", o.district)
                 }
             )
         }
@@ -247,11 +250,11 @@ object OrderVaultStore {
     fun exportCsv(orders: List<VaultOrder>): String {
         val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
         val sb = StringBuilder()
-        sb.appendLine("Order ID,Platform,Date,Merchant/Restaurant,Amount,Status,Items")
+        sb.appendLine("Order ID,Platform,Date,District,Merchant/Restaurant,Amount,Status,Items")
         orders.forEach { o ->
             val escMerch = o.restaurant.replace("\"", "\"\"")
             val escItems = o.itemsSummary.replace("\"", "\"\"")
-            sb.appendLine("\"${o.id}\",\"${o.platform}\",\"${fmt.format(Date(o.dateMillis))}\",\"$escMerch\",${o.amount},\"${o.status}\",\"$escItems\"")
+            sb.appendLine("\"${o.id}\",\"${o.platform}\",\"${fmt.format(Date(o.dateMillis))}\",\"${inferDistrict(o)}\",\"$escMerch\",${o.amount},\"${o.status}\",\"$escItems\"")
         }
         return sb.toString()
     }
@@ -268,6 +271,7 @@ object OrderVaultStore {
                     put("dateMillis", o.dateMillis)
                     put("itemsSummary", o.itemsSummary)
                     put("status", o.status)
+                    put("district", o.district)
                 }
             )
         }
@@ -478,6 +482,22 @@ object OrderVaultStore {
             "Delivered"
         )
 
+        val rawLocation = firstNonBlank(
+            obj.optString("restaurant_city_name"),
+            obj.optString("city_name"),
+            obj.optString("cityName"),
+            obj.optString("city"),
+            obj.optJSONObject("delivery_address")?.optString("city"),
+            obj.optJSONObject("delivery_address")?.optString("area"),
+            obj.optJSONObject("delivery_address")?.optString("address"),
+            obj.optJSONObject("resInfo")?.optJSONObject("locality")?.optString("cityName"),
+            obj.optJSONObject("resInfo")?.optJSONObject("locality")?.optString("localityName"),
+            obj.optJSONObject("restaurant")?.optString("city"),
+            obj.optString("restaurant_area_name"),
+            obj.optString("area_name"),
+            obj.optString("locality")
+        )
+        val district = normalizeDistrict(rawLocation)
         val platformLabel = if (isInstamart) "Swiggy Instamart" else platform.label
 
         return VaultOrder(
@@ -487,7 +507,8 @@ object OrderVaultStore {
             amount = amount,
             dateMillis = dateMillis,
             itemsSummary = itemsStr,
-            status = status
+            status = status,
+            district = district
         )
     }
 
@@ -547,5 +568,53 @@ object OrderVaultStore {
             }
         }
         return System.currentTimeMillis()
+    }
+
+    fun normalizeDistrict(raw: String?): String {
+        val s = raw?.trim().orEmpty()
+        if (s.isBlank() || s.equals("null", ignoreCase = true)) return ""
+        val low = s.lowercase()
+        val mapping = listOf(
+            "chennai" to "Chennai",
+            "ramapuram" to "Chennai",
+            "porur" to "Chennai",
+            "guindy" to "Chennai",
+            "ashok nagar" to "Chennai",
+            "tambaram" to "Chennai",
+            "velachery" to "Chennai",
+            "adyar" to "Chennai",
+            "karur" to "Karur",
+            "gandhigramam" to "Karur",
+            "tiruchirappalli" to "Tiruchirappalli",
+            "trichy" to "Tiruchirappalli",
+            "thanjavur" to "Thanjavur",
+            "kumbakonam" to "Thanjavur",
+            "coimbatore" to "Coimbatore",
+            "madurai" to "Madurai",
+            "salem" to "Salem",
+            "erode" to "Erode",
+            "vellore" to "Vellore",
+            "bengaluru" to "Bengaluru",
+            "bangalore" to "Bengaluru",
+            "puducherry" to "Puducherry",
+            "pondicherry" to "Puducherry",
+            "ooty" to "Nilgiris",
+            "nilgiris" to "Nilgiris"
+        )
+        for ((k, v) in mapping) {
+            if (low.contains(k)) return v
+        }
+        val part = if (s.contains(",")) s.substringAfterLast(",").trim() else s
+        return part.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString() }
+    }
+
+    fun inferDistrict(order: VaultOrder): String {
+        val direct = normalizeDistrict(order.district)
+        if (direct.isNotBlank()) return direct
+        val fromText = normalizeDistrict("${order.restaurant} ${order.itemsSummary}")
+        if (fromText.isNotBlank() && fromText != "${order.restaurant} ${order.itemsSummary}".trim()) {
+            return fromText
+        }
+        return "Other / Unspecified"
     }
 }
