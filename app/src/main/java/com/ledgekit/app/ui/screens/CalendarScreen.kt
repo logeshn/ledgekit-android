@@ -94,10 +94,12 @@ fun CalendarScreen(
                 }
             }
             LedgerRangeMode.WEEKLY -> {
-                val weekStart = (selectedCal.clone() as Calendar).apply {
+                val wkCal = (selectedCal.clone() as Calendar).apply {
                     firstDayOfWeek = Calendar.MONDAY
-                    set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
-                }.timeInMillis
+                }
+                val diffFromMon = (wkCal.get(Calendar.DAY_OF_WEEK) + 5) % 7
+                wkCal.add(Calendar.DAY_OF_MONTH, -diffFromMon)
+                val weekStart = wkCal.timeInMillis
                 val weekEnd = weekStart + 7L * 86_400_000L
                 state.filteredTransactions.filter { it.dateMillis in weekStart until weekEnd }
             }
