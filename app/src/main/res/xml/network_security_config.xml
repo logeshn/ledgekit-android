@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Finance app: HTTPS only. No cleartext, no user CAs, no debug overrides. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">googleapis.com</domain>
+        <domain includeSubdomains="true">swiggy.com</domain>
+        <domain includeSubdomains="true">zomato.com</domain>
+        <domain includeSubdomains="true">zeptonow.com</domain>
+        <domain includeSubdomains="true">blinkit.com</domain>
+        <domain includeSubdomains="true">instamart.com</domain>
+        <domain includeSubdomains="true">flipkart.com</domain>
+        <domain includeSubdomains="true">amazon.in</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

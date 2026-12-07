@@ -16,8 +16,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         GoalEntity::class,
         AssociatedTitleEntity::class
     ],
-    version = 4,
-    exportSchema = false
+    version = 5,
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): AppDao
@@ -35,6 +35,27 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Scale indexes: every hot filter path gets an index so
+                // 100k+ row ledgers stop doing full table scans.
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_categories_parentCategoryId ON categories(parentCategoryId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_categories_isIncome ON categories(isIncome)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_walletId ON transactions(walletId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_toWalletId ON transactions(toWalletId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_categoryId ON transactions(categoryId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_dateMillis ON transactions(dateMillis)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_type ON transactions(type)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_walletId_dateMillis ON transactions(walletId, dateMillis)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_categoryId_dateMillis ON transactions(categoryId, dateMillis)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_type_dateMillis ON transactions(type, dateMillis)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_budgets_categoryId ON budgets(categoryId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_budgets_walletId ON budgets(walletId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_associated_titles_categoryId ON associated_titles(categoryId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_associated_titles_title ON associated_titles(title)")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -42,7 +63,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "ledgekit.db"
                 )
-                    .addMigrations(MIGRATION_3_4)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
                     .addCallback(SeedCallback())
                     .build()
                 INSTANCE = instance

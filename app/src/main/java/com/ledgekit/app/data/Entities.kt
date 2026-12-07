@@ -21,7 +21,10 @@ data class WalletEntity(
     val colorHex: Long = 0xFF6366F1
 )
 
-@Entity(tableName = "categories")
+@Entity(
+    tableName = "categories",
+    indices = [Index(value = ["parentCategoryId"]), Index(value = ["isIncome"])]
+)
 data class CategoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
@@ -33,7 +36,17 @@ data class CategoryEntity(
 
 @Entity(
     tableName = "transactions",
-    indices = [Index(value = ["sourceOrderId"], unique = true)]
+    indices = [
+        Index(value = ["sourceOrderId"], unique = true),
+        Index(value = ["walletId"]),
+        Index(value = ["toWalletId"]),
+        Index(value = ["categoryId"]),
+        Index(value = ["dateMillis"]),
+        Index(value = ["type"]),
+        Index(value = ["walletId", "dateMillis"]),
+        Index(value = ["categoryId", "dateMillis"]),
+        Index(value = ["type", "dateMillis"])
+    ]
 )
 data class TransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -51,7 +64,10 @@ data class TransactionEntity(
     val sourceOrderId: String? = null
 )
 
-@Entity(tableName = "budgets")
+@Entity(
+    tableName = "budgets",
+    indices = [Index(value = ["categoryId"]), Index(value = ["walletId"])]
+)
 data class BudgetEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
@@ -71,7 +87,10 @@ data class GoalEntity(
     val colorHex: Long = 0xFF3B82F6
 )
 
-@Entity(tableName = "associated_titles")
+@Entity(
+    tableName = "associated_titles",
+    indices = [Index(value = ["categoryId"]), Index(value = ["title"])]
+)
 data class AssociatedTitleEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,

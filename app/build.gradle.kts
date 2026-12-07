@@ -13,8 +13,12 @@ android {
         applicationId = "com.ledgekit.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 58
-        versionName = "3.2.2"
+        versionCode = 59
+        versionName = "3.3.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables {
+            useSupportLibrary = true
+        }
     }
 
     signingConfigs {
@@ -36,7 +40,11 @@ android {
             }
         }
         release {
-            isMinifyEnabled = false
+            // Multi-millionaire release hardening: R8 + resource shrinking
+            // so the shipped binary is small, obfuscated and not debuggable.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            isDebuggable = false
             if (rootProject.file("ledgekit.jks").exists()) {
                 signingConfig = signingConfigs.getByName("fixed")
             }
@@ -56,6 +64,29 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    packaging {
+        resources {
+            excludes += setOf(
+                "META-INF/DEPENDENCIES",
+                "META-INF/LICENSE",
+                "META-INF/LICENSE.txt",
+                "META-INF/NOTICE",
+                "META-INF/NOTICE.txt"
+            )
+        }
+    }
+    lint {
+        // Fail the release build on errors; warnings are triaged in CI.
+        abortOnError = true
+        checkReleaseBuilds = true
+        warningsAsErrors = false
+        disable += setOf("MissingTranslation", "ExtraTranslation")
+    }
+    testOptions {
+        unitTests {
+            isReturnDefaultValues = true
+        }
     }
 }
 
@@ -84,5 +115,14 @@ dependencies {
     implementation("androidx.room:room-ktx:$roomVersion")
     ksp("androidx.room:room-compiler:$roomVersion")
 
+    // Paging 3: bounded lists for 100k+ row ledgers (DAO exposes PagingSource).
+    implementation("androidx.paging:paging-runtime-ktx:3.3.2")
+    implementation("androidx.paging:paging-compose:3.3.2")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    // Unit tests (pure JVM, no device needed in CI).
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    testImplementation("androidx.room:room-testing:2.6.1")
 }
