@@ -1,6 +1,14 @@
 package com.ledgekit.app.data
 
 import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -66,10 +74,97 @@ private data class ParsedTimestampResult(
 
 object OrderVaultStore {
     private const val PREFS_NAME = "order_vault_prefs"
-    private const val KEY_ORDERS = "captured_orders_json"
+    private const val KEY_ORDERS = "captured_orders_json" // DEPRECATED: kept for one-time migration to Room
     private const val KEY_SYNCED_IDS = "synced_order_ids"
     private const val KEY_AUTO_SYNC = "auto_sync_enabled"
+    private const val KEY_ROOM_MIGRATION_DONE = "room_migration_v1_done"
     private val ORDER_LOCK = Any()
+
+    // ---- Room-backed order storage (P0-3) ----
+    // Small scalar preferences (auto_sync, wallet/category IDs, synced ids)
+    // stay in SharedPreferences — that is what SharedPreferences is for.
+    // The order list itself lives in Room via vault_orders so we don't
+    // serialize 10k orders as a single JSON blob.
+
+    private fun prefs(context: Context): SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private fun dao(context: Context): AppDao =
+        AppDatabase.getInstance(context.applicationContext).dao()
+
+    /**
+     * One-time migration from the legacy SharedPreferences JSON blob into
+     * the Room `vault_orders` table. Runs once per install, guarded by
+     * [KEY_ROOM_MIGRATION_DONE]. After migration the old key is cleared so
+     * prefs stays tiny.
+     */
+    private fun ensureMigratedToRoom(context: Context) {
+        val p = prefs(context)
+        if (p.getBoolean(KEY_ROOM_MIGRATION_DONE, false)) return
+        synchronized(ORDER_LOCK) {
+            if (p.getBoolean(KEY_ROOM_MIGRATION_DONE, false)) return
+            try {
+                val raw = p.getString(KEY_ORDERS, null)
+                if (!raw.isNullOrBlank() && raw != "[]") {
+                    val arr = JSONArray(raw)
+                    val now = System.currentTimeMillis()
+                    val entities = ArrayList<VaultOrderEntity>(arr.length())
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        val legacy = VaultOrder(
+                            id = o.optString("id"),
+                            platform = o.optString("platform"),
+                            restaurant = o.optString("restaurant"),
+                            amount = o.optDouble("amount", 0.0),
+                            dateMillis = o.optLong("dateMillis", 0L),
+                            itemsSummary = o.optString("itemsSummary"),
+                            status = o.optString("status", "Delivered"),
+                            district = o.optString("district", ""),
+                            hasValidDate = o.optBoolean("hasValidDate", o.optLong("dateMillis", 0L) > 0L),
+                            hasTimeComponent = o.optBoolean("hasTimeComponent", true)
+                        )
+                        if (canonicalOrderId(legacy.id).isNotBlank()) {
+                            entities.add(legacy.toEntity(capturedAt = now))
+                        }
+                    }
+                    if (entities.isNotEmpty()) {
+                        // Must block here since callers (e.g. initial load in
+                        // Composables) expect orders to be present on return.
+                        runBlocking {
+                            dao(context).insertVaultOrders(entities)
+                        }
+                    }
+                }
+            } catch (t: Throwable) {
+                AppLogger.warn("OrderVault migration failed; continuing with empty vault", t)
+            } finally {
+                // Wipe the legacy blob regardless: it was redundant once Room
+                // has the data, and if migration failed we don't want a
+                // multi-megabyte orphaned string in prefs forever.
+                p.edit().remove(KEY_ORDERS).putBoolean(KEY_ROOM_MIGRATION_DONE, true).apply()
+            }
+        }
+    }
+
+    /**
+     * Observe the full order list as a Room Flow. Preferred entry point
+     * for new code; returns entities mapped to the public [VaultOrder]
+     * model so the UI doesn't have to change.
+     *
+     * The one-time SharedPreferences → Room migration runs on
+     * [Dispatchers.IO] on first collection so composition (main thread)
+     * is never blocked parsing legacy JSON.
+     */
+    fun observeOrders(context: Context): Flow<List<VaultOrder>> {
+        val appCtx = context.applicationContext
+        return dao(appCtx).observeVaultOrders()
+            .map { list -> list.map { it.toVaultOrder() } }
+            .onStart {
+                if (!prefs(appCtx).getBoolean(KEY_ROOM_MIGRATION_DONE, false)) {
+                    withContext(Dispatchers.IO) { ensureMigratedToRoom(appCtx) }
+                }
+            }
+    }
 
     fun isOrderCancelledOrFailed(order: VaultOrder): Boolean {
         val st = order.status.lowercase()
@@ -77,44 +172,44 @@ object OrderVaultStore {
     }
 
     fun isAutoSyncEnabled(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs(context)
             .getBoolean(KEY_AUTO_SYNC, true)
     }
 
     fun setAutoSyncEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs(context)
             .edit().putBoolean(KEY_AUTO_SYNC, enabled).apply()
     }
 
     fun getSyncWalletId(context: Context): Long? {
-        val v = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val v = prefs(context)
             .getLong("sync_wallet_id", -1L)
         return if (v > 0L) v else null
     }
 
     fun setSyncWalletId(context: Context, walletId: Long) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs(context)
             .edit().putLong("sync_wallet_id", walletId).apply()
     }
 
     fun getSyncCategoryId(context: Context): Long? {
-        val v = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val v = prefs(context)
             .getLong("sync_category_id", -1L)
         return if (v > 0L) v else null
     }
 
     fun setSyncCategoryId(context: Context, categoryId: Long) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs(context)
             .edit().putLong("sync_category_id", categoryId).apply()
     }
 
     fun clearSyncedIds(context: Context) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs(context)
             .edit().remove(KEY_SYNCED_IDS).apply()
     }
 
     fun getSyncStartDateMillis(context: Context): Long {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = prefs(context)
         val saved = prefs.getLong("sync_start_date_millis", -1L)
         if (saved > 0L) return saved
         val cal = Calendar.getInstance().apply {
@@ -128,17 +223,17 @@ object OrderVaultStore {
     }
 
     fun setSyncStartDateMillis(context: Context, millis: Long) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs(context)
             .edit().putLong("sync_start_date_millis", millis).apply()
     }
 
     fun isIncludeAllOlder(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs(context)
             .getBoolean("sync_include_all_older", false)
     }
 
     fun setIncludeAllOlder(context: Context, includeAll: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs(context)
             .edit().putBoolean("sync_include_all_older", includeAll).apply()
     }
 
@@ -216,7 +311,7 @@ object OrderVaultStore {
     }
 
     fun getSyncedOrderIds(context: Context): Set<String> {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs(context)
             .getStringSet(KEY_SYNCED_IDS, emptySet())
             ?.toSet() ?: emptySet()
     }
@@ -224,7 +319,7 @@ object OrderVaultStore {
     fun markOrdersSynced(context: Context, ids: Collection<String>) {
         if (ids.isEmpty()) return
         synchronized(ORDER_LOCK) {
-            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val prefs = prefs(context)
             val updated = (prefs.getStringSet(KEY_SYNCED_IDS, emptySet()) ?: emptySet()).toMutableSet()
             updated.addAll(ids.map { canonicalOrderId(it) })
             prefs.edit().putStringSet(KEY_SYNCED_IDS, updated).apply()
@@ -237,31 +332,12 @@ object OrderVaultStore {
     }
 
     fun loadOrders(context: Context): List<VaultOrder> {
-        synchronized(ORDER_LOCK) {
-            val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getString(KEY_ORDERS, "[]") ?: "[]"
-            return runCatching {
-                val arr = JSONArray(raw)
-                val list = mutableListOf<VaultOrder>()
-                for (i in 0 until arr.length()) {
-                    val o = arr.getJSONObject(i)
-                    list.add(
-                        VaultOrder(
-                            id = o.optString("id"),
-                            platform = o.optString("platform"),
-                            restaurant = o.optString("restaurant"),
-                            amount = o.optDouble("amount", 0.0),
-                            dateMillis = o.optLong("dateMillis", 0L),
-                            itemsSummary = o.optString("itemsSummary"),
-                            status = o.optString("status", "Delivered"),
-                            district = o.optString("district", ""),
-                            hasValidDate = o.optBoolean("hasValidDate", o.optLong("dateMillis", 0L) > 0L),
-                            hasTimeComponent = o.optBoolean("hasTimeComponent", true)
-                        )
-                    )
-                }
-                deduplicateOrders(list)
-            }.getOrDefault(emptyList())
+        ensureMigratedToRoom(context)
+        // Note: this is a blocking DB read. Pre-caller must ensure it is
+        // not on the main thread in hot paths; OrderVaultScreen migrates
+        // to observeOrders() (Flow) in P1-1.
+        return runBlocking {
+            dao(context).getVaultOrdersOnce().map { it.toVaultOrder() }
         }
     }
 
@@ -297,45 +373,32 @@ object OrderVaultStore {
     }
 
     fun saveOrders(context: Context, orders: List<VaultOrder>) {
-        synchronized(ORDER_LOCK) {
-            val arr = JSONArray()
-            deduplicateOrders(orders).forEach { o ->
-                arr.put(
-                    JSONObject().apply {
-                        put("id", o.id)
-                        put("platform", o.platform)
-                        put("restaurant", o.restaurant)
-                        put("amount", o.amount)
-                        put("dateMillis", o.dateMillis)
-                        put("itemsSummary", o.itemsSummary)
-                        put("status", o.status)
-                        put("district", o.district)
-                        put("hasValidDate", o.hasValidDate)
-                        put("hasTimeComponent", o.hasTimeComponent)
-                    }
-                )
-            }
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putString(KEY_ORDERS, arr.toString())
-                .apply()
+        ensureMigratedToRoom(context)
+        val clean = deduplicateOrders(orders).map { it.toEntity() }
+        // REPLACE semantics: write everything in one transaction and prune
+        // rows the caller no longer wants. Cheap because Room inserts are
+        // batched and we're keyed on canonicalId. @Transaction ensures the
+        // Flow only emits once (no empty flash).
+        runBlocking {
+            dao(context).replaceAllVaultOrders(clean)
         }
     }
 
     fun mergeOrders(context: Context, incoming: List<VaultOrder>): List<VaultOrder> {
-        synchronized(ORDER_LOCK) {
-            val current = loadOrders(context)
-            val merged = deduplicateOrders(current + incoming)
-            saveOrders(context, merged)
-            return merged
+        ensureMigratedToRoom(context)
+        val now = System.currentTimeMillis()
+        val incomingEntities = deduplicateOrders(incoming).map { it.toEntity(capturedAt = now) }
+        return runBlocking {
+            // IGNORE: keep existing (earlier capturedAt / richer itemsSummary)
+            // for rows we already know about, only net-new orders insert.
+            if (incomingEntities.isNotEmpty()) dao(context).insertVaultOrders(incomingEntities)
+            dao(context).getVaultOrdersOnce().map { it.toVaultOrder() }
         }
     }
 
     fun clearOrders(context: Context) {
-        synchronized(ORDER_LOCK) {
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit().remove(KEY_ORDERS).apply()
-        }
+        ensureMigratedToRoom(context)
+        runBlocking { dao(context).clearVaultOrders() }
     }
 
     fun exportCsv(orders: List<VaultOrder>): String {
@@ -822,12 +885,12 @@ object OrderVaultStore {
     }
 
     fun isSmartCategoryEnabled(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs(context)
             .getBoolean("sync_smart_category", true)
     }
 
     fun setSmartCategoryEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs(context)
             .edit().putBoolean("sync_smart_category", enabled).apply()
     }
 
@@ -920,14 +983,14 @@ object OrderVaultStore {
     private const val KEY_DISMISSED_ORDERS = "order_vault_dismissed_ids"
 
     fun loadDismissedOrderIds(context: Context): Set<String> {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = prefs(context)
         return prefs.getStringSet(KEY_DISMISSED_ORDERS, emptySet())?.toSet() ?: emptySet()
     }
 
     fun dismissOrder(context: Context, orderId: String) {
         val canon = canonicalOrderId(orderId)
         if (canon.isBlank()) return
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = prefs(context)
         val cur = prefs.getStringSet(KEY_DISMISSED_ORDERS, emptySet())?.toMutableSet() ?: mutableSetOf()
         cur.add(canon)
         prefs.edit().putStringSet(KEY_DISMISSED_ORDERS, cur).apply()

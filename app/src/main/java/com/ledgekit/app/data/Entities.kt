@@ -1,6 +1,7 @@
 package com.ledgekit.app.data
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
@@ -96,4 +97,37 @@ data class AssociatedTitleEntity(
     val title: String,
     val categoryId: Long,
     val isExactMatch: Boolean = false
+)
+
+/**
+ * Persisted food/grocery order captured via the OrderVault WebView bridge.
+ * Previously the entire list was serialized as a single JSON blob in
+ * SharedPreferences (TransactionTooLargeException at ~1k orders, slow
+ * main-thread reads). Moving to Room gives us indexed lookups, Paging
+ * support, and reliable bulk I/O.
+ */
+@Entity(
+    tableName = "vault_orders",
+    indices = [
+        Index(value = ["platform"]),
+        Index(value = ["dateMillis"]),
+        Index(value = ["platform", "dateMillis"]),
+        Index(value = ["status"])
+    ]
+)
+data class VaultOrderEntity(
+    /** Canonical (platform-normalized) order ID — primary key. */
+    @PrimaryKey val canonicalId: String,
+    val rawId: String,
+    val platform: String,
+    val restaurant: String,
+    val amountPaise: Long,
+    val dateMillis: Long,
+    val itemsSummary: String = "",
+    val status: String = "Delivered",
+    val district: String = "",
+    val hasValidDate: Boolean = true,
+    val hasTimeComponent: Boolean = true,
+    /** When this row was first captured locally (for sync UX). */
+    val capturedAtMillis: Long = System.currentTimeMillis()
 )

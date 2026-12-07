@@ -14,9 +14,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TransactionEntity::class,
         BudgetEntity::class,
         GoalEntity::class,
-        AssociatedTitleEntity::class
+        AssociatedTitleEntity::class,
+        VaultOrderEntity::class
     ],
-    version = 5,
+    version = 8,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -56,6 +57,108 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Canonical CREATE TABLE SQL for vault_orders, matching exactly
+        // what Room generates from VaultOrderEntity for v8+ (no DEFAULTs,
+        // table-level PRIMARY KEY, canonical Room column affinity).
+        private const val CREATE_VAULT_ORDERS_V8 =
+            "CREATE TABLE IF NOT EXISTS vault_orders (" +
+                "`canonicalId` TEXT NOT NULL, " +
+                "`rawId` TEXT NOT NULL, " +
+                "`platform` TEXT NOT NULL, " +
+                "`restaurant` TEXT NOT NULL, " +
+                "`amountPaise` INTEGER NOT NULL, " +
+                "`dateMillis` INTEGER NOT NULL, " +
+                "`itemsSummary` TEXT NOT NULL, " +
+                "`status` TEXT NOT NULL, " +
+                "`district` TEXT NOT NULL, " +
+                "`hasValidDate` INTEGER NOT NULL, " +
+                "`hasTimeComponent` INTEGER NOT NULL, " +
+                "`capturedAtMillis` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`canonicalId`))"
+
+        private fun createVaultOrderIndexes(db: SupportSQLiteDatabase) {
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vault_orders_platform` ON vault_orders(`platform`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vault_orders_dateMillis` ON vault_orders(`dateMillis`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vault_orders_platform_dateMillis` ON vault_orders(`platform`, `dateMillis`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vault_orders_status` ON vault_orders(`status`)")
+        }
+
+        // v5→v6 and v6→v7 were buggy internal test builds that crashed on
+        // open. They are kept here only to satisfy the migration graph so
+        // Room can resolve every possible upgrade path (5→6→7→8 for a
+        // device that somehow partially ran them); their SQL is irrelevant
+        // because the real work is done by MIGRATION_7_8 which always ends
+        // in a known-good state.
+
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Buggy test version; no-op placeholder. Handled by later migrations.
+            }
+        }
+
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Buggy test version; no-op placeholder. Handled by later migrations.
+            }
+        }
+
+        /**
+         * Rebuild from v7 (the first attempted fix) to v8 (canonical schema).
+         * Uses DROP IF EXISTS to be bullet-proof against partially-applied
+         * v6/v7 migrations that might have left a malformed vault_orders
+         * table or no table at all.
+         *
+         * v6/v7 were never released to production — the only data they
+         * could hold is auto-captured food orders from the user's own
+         * test device, so destructive handling of that single table is
+         * acceptable. All real ledger tables (wallets/transactions/
+         * categories/budgets/goals/associated_titles) are untouched.
+         */
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Drop any partial or malformed vault_orders left by v6/v7.
+                db.execSQL("DROP TABLE IF EXISTS vault_orders")
+                // Drop any stale indexes from partial runs.
+                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_platform`")
+                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_dateMillis`")
+                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_platform_dateMillis`")
+                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_status`")
+                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_canonicalId`")
+                // Recreate clean with canonical schema.
+                db.execSQL(CREATE_VAULT_ORDERS_V8)
+                createVaultOrderIndexes(db)
+            }
+        }
+
+        /**
+         * Direct v6→v8 path: same destructive handling of vault_orders
+         * since v6 was the buggy DEFAULT-clause build.
+         */
+        private val MIGRATION_6_8 = object : Migration(6, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS vault_orders")
+                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_platform`")
+                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_dateMillis`")
+                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_platform_dateMillis`")
+                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_status`")
+                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_canonicalId`")
+                db.execSQL(CREATE_VAULT_ORDERS_V8)
+                createVaultOrderIndexes(db)
+            }
+        }
+
+        /**
+         * Direct v5→v8 for production users (v3.3.0 / PR #1) upgrading
+         * straight to v3.4.2. Vault_orders is brand new, no prior data
+         * to migrate — just CREATE TABLE + indexes.
+         */
+        private val MIGRATION_5_8 = object : Migration(5, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(CREATE_VAULT_ORDERS_V8)
+                createVaultOrderIndexes(db)
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -63,7 +166,15 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "ledgekit.db"
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(
+                        MIGRATION_3_4,
+                        MIGRATION_4_5,
+                        MIGRATION_5_6,
+                        MIGRATION_6_7,
+                        MIGRATION_5_8,
+                        MIGRATION_6_8,
+                        MIGRATION_7_8
+                    )
                     .addCallback(SeedCallback())
                     .build()
                 INSTANCE = instance
