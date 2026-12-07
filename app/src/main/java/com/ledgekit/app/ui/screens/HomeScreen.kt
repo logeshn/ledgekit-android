@@ -41,7 +41,6 @@ import com.ledgekit.app.viewmodel.FinanceUiState
 import java.text.SimpleDateFormat
 import java.util.*
 
-
 @Composable
 fun HomeScreen(
     state: FinanceUiState,
@@ -158,6 +157,7 @@ fun HomeScreen(
         contentPadding = PaddingValues(bottom = 84.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        // Top Header + Greeting + Account Cards + Budget + Lent/Borrowed + Balance Curve
         item {
             Column(
                 modifier = Modifier
@@ -193,6 +193,7 @@ fun HomeScreen(
                     )
                 }
 
+                // Wallet / Account Cards Row (e.g. Expense Tracker, Kulfi Business)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(state.wallets, key = { it.id }) { w ->
                         val isSelected = state.selectedWalletId == w.id
@@ -255,6 +256,7 @@ fun HomeScreen(
                     }
                 }
 
+                // Monthly Budget Progress Card with "Today" marker & Daily Allowance
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = Color(0xFF151922),
@@ -382,6 +384,7 @@ fun HomeScreen(
                     }
                 }
 
+                // Lent & Borrowed Cards Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -457,6 +460,7 @@ fun HomeScreen(
                     }
                 }
 
+                // Balance / Net Trend Line Card
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = Color(0xFF151922),
@@ -502,6 +506,7 @@ fun HomeScreen(
             }
         }
 
+        // Radial Category Dial Header
         item {
             Box(
                 modifier = Modifier
