@@ -82,6 +82,18 @@ private const val MOBILE_CHROME_UA =
 private const val DESKTOP_CHROME_UA =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
+/** Hosts allowed to feed the OrderVault JS bridge. Everything else is dropped. */
+private val TRUSTED_VAULT_HOSTS = listOf(
+    "swiggy.com", "zomato.com", "zeptonow.com", "blinkit.com",
+    "instamart.com", "flipkart.com", "amazon.in", "amazon.com"
+)
+
+private fun isTrustedVaultOrigin(url: String): Boolean {
+    val lower = url.lowercase()
+    if (!lower.startsWith("https://")) return false
+    return TRUSTED_VAULT_HOSTS.any { host -> lower.contains(host) }
+}
+
 private const val INTERCEPTOR_JS = """
 (function() {
   if (window.__orderVaultHooked) return;
@@ -1675,22 +1687,30 @@ private fun OrderVaultWebView(
                 settings.setSupportMultipleWindows(true)
                 settings.domStorageEnabled = true
                 settings.databaseEnabled = true
-                settings.setGeolocationEnabled(true)
-                settings.allowContentAccess = true
-                settings.allowFileAccess = true
+                // Hardened: no geolocation, no file/content access, no mixed content.
+                settings.setGeolocationEnabled(false)
+                settings.allowContentAccess = false
+                settings.allowFileAccess = false
+                settings.allowFileAccessFromFileURLs = false
+                settings.allowUniversalAccessFromFileURLs = false
+                settings.safeBrowsingEnabled = true
                 settings.useWideViewPort = true
                 settings.loadWithOverviewMode = true
                 settings.textZoom = 100
                 settings.setSupportZoom(true)
                 settings.builtInZoomControls = true
                 settings.displayZoomControls = false
-                settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 settings.userAgentString = if (platform == VaultPlatform.ZOMATO) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
 
                 addJavascriptInterface(
                     object {
                         @JavascriptInterface
                         fun onApiResponse(url: String, body: String) {
+                            // Only trusted platform origins may feed the bridge.
+                            // Any other page (ads, redirects, XSS) is dropped.
+                            if (!isTrustedVaultOrigin(url)) return
+                            if (body.length > 2_000_000) return
                             val parsed = OrderVaultStore.extractOrdersFromJson(currentPlatform, body, url)
                             if (parsed.isNotEmpty()) {
                                 post { currentCallback(parsed) }
@@ -1720,7 +1740,8 @@ private fun OrderVaultWebView(
                         origin: String?,
                         callback: GeolocationPermissions.Callback?
                     ) {
-                        callback?.invoke(origin, true, false)
+                        // Never auto-grant location to web content.
+                        callback?.invoke(origin, false, false)
                     }
 
                     override fun onCreateWindow(
@@ -1742,6 +1763,13 @@ private fun OrderVaultWebView(
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             settings.databaseEnabled = true
+                            settings.setGeolocationEnabled(false)
+                            settings.javaScriptCanOpenWindowsAutomatically = false
+                            settings.setSupportMultipleWindows(false)
+                            settings.allowContentAccess = false
+                            settings.allowFileAccess = false
+                            settings.safeBrowsingEnabled = true
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             settings.useWideViewPort = true
                             settings.loadWithOverviewMode = true
                             settings.textZoom = 100
@@ -1759,7 +1787,8 @@ private fun OrderVaultWebView(
                                     req: WebResourceRequest?
                                 ): Boolean {
                                     val u = req?.url?.toString() ?: return false
-                                    if (!u.startsWith("http://") && !u.startsWith("https://")) {
+                                    // HTTPS only; block intent://, tel:, file:, etc.
+                                    if (!u.startsWith("https://")) {
                                         return true
                                     }
                                     return false
@@ -1789,8 +1818,8 @@ private fun OrderVaultWebView(
                         request: WebResourceRequest?
                     ): Boolean {
                         val url = request?.url?.toString() ?: return false
-                        // Block intent:// or native app deep-link hijacks so sites stay inside WebView
-                        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+                        // HTTPS only; block intent://, tel:, file: and http downgrades.
+                        if (!url.startsWith("https://")) {
                             return true
                         }
                         return false
@@ -1837,6 +1866,13 @@ private fun OrderVaultWebView(
 
                 loadUrl(platform.ordersUrl)
                 onWebViewCreated(this)
+            }
+        },
+        onRelease = { webView ->
+            runCatching {
+                webView.removeJavascriptInterface("OrderVaultBridge")
+                webView.stopLoading()
+                webView.destroy()
             }
         }
     )

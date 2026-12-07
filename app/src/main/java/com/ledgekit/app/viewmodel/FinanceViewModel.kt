@@ -31,6 +31,32 @@ data class FinanceUiState(
     val lastDriveSyncMillis: Long = 0L,
     val biometricLockEnabled: Boolean = false
 ) {
+    // Cached lookups: built once per state emission instead of per row.
+    // Previously categoryEmoji()/categoryDisplayName() rebuilt
+    // associateBy on every call and walletBalance() scanned all
+    // transactions per wallet — O(rows × txs) on every recomposition.
+    private val categoryById: Map<Long, CategoryEntity> by lazy {
+        categories.associateBy { it.id }
+    }
+
+    private val walletBalances: Map<Long, Double> by lazy {
+        val balances = wallets.associate { it.id to it.initialBalance }.toMutableMap()
+        for (tx in transactions) {
+            if (!tx.isPaid) continue
+            when (tx.type) {
+                TxType.INCOME -> balances[tx.walletId] = (balances[tx.walletId] ?: 0.0) + tx.amount
+                TxType.EXPENSE -> balances[tx.walletId] = (balances[tx.walletId] ?: 0.0) - tx.amount
+                TxType.TRANSFER -> {
+                    balances[tx.walletId] = (balances[tx.walletId] ?: 0.0) - tx.amount
+                    tx.toWalletId?.let { balances[it] = (balances[it] ?: 0.0) + tx.amount }
+                }
+                TxType.BORROWED -> balances[tx.walletId] = (balances[tx.walletId] ?: 0.0) + tx.amount
+                TxType.LENT -> balances[tx.walletId] = (balances[tx.walletId] ?: 0.0) - tx.amount
+            }
+        }
+        balances
+    }
+
     val filteredTransactions: List<TransactionEntity>
         get() = if (selectedWalletId == null) transactions
         else transactions.filter { it.walletId == selectedWalletId || it.toWalletId == selectedWalletId }
@@ -44,37 +70,20 @@ data class FinanceUiState(
         }
 
     fun categoryEmoji(catId: Long): String {
-        val map = categories.associateBy { it.id }
-        val cat = map[catId] ?: return "🏷️"
-        val parent = cat.parentCategoryId?.let { map[it] }
+        val cat = categoryById[catId] ?: return "🏷️"
+        val parent = cat.parentCategoryId?.let { categoryById[it] }
         return CategoryEmojiHelper.emojiFor(cat.name, parent?.name, cat.isIncome)
     }
 
     fun categoryDisplayName(catId: Long): String {
-        val map = categories.associateBy { it.id }
-        val cat = map[catId] ?: return "Other"
-        val parent = cat.parentCategoryId?.let { map[it] }
+        val cat = categoryById[catId] ?: return "Other"
+        val parent = cat.parentCategoryId?.let { categoryById[it] }
         val em = CategoryEmojiHelper.emojiFor(cat.name, parent?.name, cat.isIncome)
         return if (parent != null) "$em ${parent.name} › ${cat.name}" else "$em ${cat.name}"
     }
 
-    fun walletBalance(wallet: WalletEntity): Double {
-        var bal = wallet.initialBalance
-        for (tx in transactions) {
-            if (!tx.isPaid) continue
-            when (tx.type) {
-                TxType.INCOME -> if (tx.walletId == wallet.id) bal += tx.amount
-                TxType.EXPENSE -> if (tx.walletId == wallet.id) bal -= tx.amount
-                TxType.TRANSFER -> {
-                    if (tx.walletId == wallet.id) bal -= tx.amount
-                    if (tx.toWalletId == wallet.id) bal += tx.amount
-                }
-                TxType.BORROWED -> if (tx.walletId == wallet.id) bal += tx.amount
-                TxType.LENT -> if (tx.walletId == wallet.id) bal -= tx.amount
-            }
-        }
-        return bal
-    }
+    fun walletBalance(wallet: WalletEntity): Double =
+        walletBalances[wallet.id] ?: wallet.initialBalance
 
     val totalBalance: Double
         get() = if (selectedWalletId == null) {
@@ -325,9 +334,15 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         userNameFlow.value = "Local User"
     }
 
-    fun addTransactions(txs: List<TransactionEntity>) = viewModelScope.launch { dao.insertTransactions(txs) }
+    fun addTransactions(txs: List<TransactionEntity>) = viewModelScope.launch {
+        val clean = txs.map { it.copy(amount = Money.sanitize(it.amount), title = Money.sanitizeText(it.title), note = Money.sanitizeText(it.note)) }
+            .filter { Money.isValidAmount(it.amount) }
+        if (clean.isNotEmpty()) dao.insertTransactions(clean)
+    }
     fun addOrderVaultTransactions(txs: List<TransactionEntity>) = viewModelScope.launch {
-        dao.insertTransactionsIgnoreConflicts(txs)
+        val clean = txs.map { it.copy(amount = Money.sanitize(it.amount), title = Money.sanitizeText(it.title), note = Money.sanitizeText(it.note)) }
+            .filter { Money.isValidAmount(it.amount) }
+        if (clean.isNotEmpty()) dao.insertTransactionsIgnoreConflicts(clean)
     }
     fun deleteTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.deleteTransaction(tx) }
 
@@ -410,16 +425,21 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         onDone(updated, actionReq)
     }
 
-    fun updateTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.updateTransaction(tx) }
+    fun updateTransaction(tx: TransactionEntity) = viewModelScope.launch {
+        if (!Money.isValidAmount(tx.amount)) return@launch
+        dao.updateTransaction(tx.copy(amount = Money.sanitize(tx.amount), title = Money.sanitizeText(tx.title), note = Money.sanitizeText(tx.note)))
+    }
     fun markTransactionPaid(tx: TransactionEntity) = viewModelScope.launch { dao.updateTransaction(tx.copy(isPaid = true)) }
 
     fun addWallet(name: String, initialBalance: Double, colorHex: Long) = viewModelScope.launch {
-        dao.insertWallet(WalletEntity(name = name, initialBalance = initialBalance, colorHex = colorHex))
+        val cleanName = Money.sanitizeText(name)
+        if (cleanName.isBlank()) return@launch
+        dao.insertWallet(WalletEntity(name = cleanName, initialBalance = Money.sanitize(initialBalance), colorHex = colorHex))
     }
 
     fun addCategory(name: String, parentCategoryId: Long? = null, isIncome: Boolean = false, colorHex: Long = 0xFF6366F1) =
         viewModelScope.launch {
-            val clean = name.trim()
+            val clean = Money.sanitizeText(name)
             if (clean.isBlank()) return@launch
             dao.insertCategory(
                 CategoryEntity(
@@ -438,8 +458,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         fallbackCategoryId: Long,
         isIncome: Boolean = false
     ): Long {
-        val pClean = parentNameInput.trim()
-        val sClean = subNameInput.trim()
+        val pClean = Money.sanitizeText(parentNameInput)
+        val sClean = Money.sanitizeText(subNameInput)
         if (pClean.isBlank()) return fallbackCategoryId
 
         val existing = dao.getCategoriesOnce()
@@ -534,11 +554,17 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun addBudget(name: String, limit: Double, categoryId: Long?, colorHex: Long = 0xFF10B981L) = viewModelScope.launch {
-        dao.insertBudget(BudgetEntity(name = name, limitAmount = limit, categoryId = categoryId, colorHex = colorHex))
+        val cleanName = Money.sanitizeText(name)
+        if (cleanName.isBlank() || !Money.isValidAmount(limit)) return@launch
+        dao.insertBudget(BudgetEntity(name = cleanName, limitAmount = Money.sanitize(limit), categoryId = categoryId, colorHex = colorHex))
     }
     fun deleteBudget(b: BudgetEntity) = viewModelScope.launch { dao.deleteBudget(b) }
 
-    fun updateWallet(wallet: WalletEntity) = viewModelScope.launch { dao.updateWallet(wallet) }
+    fun updateWallet(wallet: WalletEntity) = viewModelScope.launch {
+        val cleanName = Money.sanitizeText(wallet.name)
+        if (cleanName.isBlank()) return@launch
+        dao.updateWallet(wallet.copy(name = cleanName, initialBalance = Money.sanitize(wallet.initialBalance)))
+    }
     fun deleteWalletSafe(walletId: Long, onDone: (Boolean, String) -> Unit) = viewModelScope.launch {
         val allWallets = dao.getWalletsOnce()
         if (allWallets.size <= 1) {
@@ -555,7 +581,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         onDone(true, "Account deleted")
     }
 
-    fun updateCategory(cat: CategoryEntity) = viewModelScope.launch { dao.updateCategory(cat) }
+    fun updateCategory(cat: CategoryEntity) = viewModelScope.launch {
+        val cleanName = Money.sanitizeText(cat.name)
+        if (cleanName.isBlank()) return@launch
+        dao.updateCategory(cat.copy(name = cleanName))
+    }
     fun deleteCategorySafe(catId: Long, onDone: (Boolean, String) -> Unit) = viewModelScope.launch {
         val txs = dao.getTransactionsOnce()
         val cats = dao.getCategoriesOnce()
@@ -568,22 +598,37 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun addAssociatedTitle(title: String, categoryId: Long, isExactMatch: Boolean = false) = viewModelScope.launch {
-        val clean = title.trim()
+        val clean = Money.sanitizeText(title)
         if (clean.isNotBlank()) {
             dao.insertAssociatedTitle(AssociatedTitleEntity(title = clean, categoryId = categoryId, isExactMatch = isExactMatch))
         }
     }
     fun deleteAssociatedTitle(id: Long) = viewModelScope.launch { dao.deleteAssociatedTitleById(id) }
 
-    fun updateBudget(budget: BudgetEntity) = viewModelScope.launch { dao.updateBudget(budget) }
-    fun updateGoal(goal: GoalEntity) = viewModelScope.launch { dao.updateGoal(goal) }
+    fun updateBudget(budget: BudgetEntity) = viewModelScope.launch {
+        val cleanName = Money.sanitizeText(budget.name)
+        if (cleanName.isBlank()) return@launch
+        dao.updateBudget(budget.copy(name = cleanName, limitAmount = Money.sanitize(budget.limitAmount)))
+    }
+    fun updateGoal(goal: GoalEntity) = viewModelScope.launch {
+        val cleanName = Money.sanitizeText(goal.name)
+        if (cleanName.isBlank()) return@launch
+        dao.updateGoal(goal.copy(
+            name = cleanName,
+            targetAmount = Money.sanitize(goal.targetAmount.coerceAtLeast(0.0)),
+            savedAmount = Money.sanitize(goal.savedAmount.coerceAtLeast(0.0))
+        ))
+    }
 
 
     fun addGoal(name: String, target: Double, saved: Double, colorHex: Long = 0xFF3B82F6L) = viewModelScope.launch {
-        dao.insertGoal(GoalEntity(name = name, targetAmount = target, savedAmount = saved, colorHex = colorHex))
+        val cleanName = Money.sanitizeText(name)
+        if (cleanName.isBlank() || !Money.isValidAmount(target)) return@launch
+        dao.insertGoal(GoalEntity(name = cleanName, targetAmount = Money.sanitize(target), savedAmount = Money.sanitize(saved.coerceAtLeast(0.0)), colorHex = colorHex))
     }
     fun contributeToGoal(goal: GoalEntity, amount: Double) = viewModelScope.launch {
-        dao.updateGoal(goal.copy(savedAmount = (goal.savedAmount + amount).coerceAtLeast(0.0)))
+        if (!Money.isValidAmount(amount)) return@launch
+        dao.updateGoal(goal.copy(savedAmount = Money.sanitize((goal.savedAmount + amount).coerceAtLeast(0.0))))
     }
     fun deleteGoal(g: GoalEntity) = viewModelScope.launch { dao.deleteGoal(g) }
 

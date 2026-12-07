@@ -1,5 +1,6 @@
 package com.ledgekit.app.data
 
+import androidx.paging.PagingSource
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
@@ -86,6 +87,79 @@ interface AppDao {
     @Query("DELETE FROM transactions")
     suspend fun clearTransactions()
 
+    // --- Scale-ready queries (indexed, bounded, aggregated in SQL) ---
+
+    @Query(
+        "SELECT * FROM transactions WHERE dateMillis >= :fromMillis AND dateMillis < :toMillis " +
+            "ORDER BY dateMillis DESC, id DESC"
+    )
+    fun observeTransactionsInRange(fromMillis: Long, toMillis: Long): Flow<List<TransactionEntity>>
+
+    @Query(
+        "SELECT * FROM transactions WHERE walletId = :walletId " +
+            "ORDER BY dateMillis DESC, id DESC"
+    )
+    fun observeTransactionsForWallet(walletId: Long): Flow<List<TransactionEntity>>
+
+    @Query(
+        "SELECT * FROM transactions WHERE dateMillis >= :fromMillis AND dateMillis < :toMillis " +
+            "ORDER BY dateMillis DESC, id DESC"
+    )
+    fun pagingTransactionsInRange(
+        fromMillis: Long,
+        toMillis: Long
+    ): PagingSource<Int, TransactionEntity>
+
+    @Query(
+        "SELECT * FROM transactions WHERE walletId = :walletId " +
+            "ORDER BY dateMillis DESC, id DESC"
+    )
+    fun pagingTransactionsForWallet(walletId: Long): PagingSource<Int, TransactionEntity>
+
+    @Query(
+        "SELECT * FROM transactions ORDER BY dateMillis DESC, id DESC"
+    )
+    fun pagingTransactionsAll(): PagingSource<Int, TransactionEntity>
+
+    @Query(
+        "SELECT COALESCE(SUM(amount), 0.0) FROM transactions " +
+            "WHERE isPaid = 1 AND type = :type AND dateMillis >= :fromMillis AND dateMillis < :toMillis"
+    )
+    suspend fun sumAmountByTypeInRange(type: String, fromMillis: Long, toMillis: Long): Double
+
+    @Query(
+        "SELECT COALESCE(SUM(amount), 0.0) FROM transactions " +
+            "WHERE isPaid = 1 AND type = :type AND walletId = :walletId " +
+            "AND dateMillis >= :fromMillis AND dateMillis < :toMillis"
+    )
+    suspend fun sumAmountByTypeForWalletInRange(
+        type: String,
+        walletId: Long,
+        fromMillis: Long,
+        toMillis: Long
+    ): Double
+
+    @Query(
+        "SELECT categoryId AS categoryId, COALESCE(SUM(amount), 0.0) AS total " +
+            "FROM transactions WHERE isPaid = 1 AND type = 'EXPENSE' " +
+            "AND dateMillis >= :fromMillis AND dateMillis < :toMillis " +
+            "GROUP BY categoryId ORDER BY total DESC"
+    )
+    suspend fun expenseTotalsByCategoryInRange(
+        fromMillis: Long,
+        toMillis: Long
+    ): List<CategoryTotalRow>
+
+    @Query(
+        "SELECT COUNT(*) FROM transactions WHERE walletId = :walletId"
+    )
+    suspend fun countTransactionsForWallet(walletId: Long): Int
+
+    @Query(
+        "SELECT COUNT(*) FROM transactions WHERE dateMillis >= :fromMillis AND dateMillis < :toMillis"
+    )
+    suspend fun countTransactionsInRange(fromMillis: Long, toMillis: Long): Int
+
     @Query("SELECT * FROM budgets ORDER BY id ASC")
     fun observeBudgets(): Flow<List<BudgetEntity>>
 
@@ -140,3 +214,5 @@ interface AppDao {
     @Query("DELETE FROM associated_titles")
     suspend fun clearAssociatedTitles()
 }
+
+data class CategoryTotalRow(val categoryId: Long, val total: Double)

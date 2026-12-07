@@ -20,35 +20,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.text.NumberFormat
+import com.ledgekit.app.data.Money
 import java.text.SimpleDateFormat
 import java.util.*
 
-fun formatINR(amount: Double, symbol: String = "₹"): String {
-    val absVal = kotlin.math.abs(amount)
-    val hasDecimals = kotlin.math.abs(absVal - kotlin.math.round(absVal)) > 0.004
-    val formatLocale = if (symbol == "₹") Locale("en", "IN") else Locale.US
-    val nf = NumberFormat.getNumberInstance(formatLocale).apply {
-        if (hasDecimals) {
-            maximumFractionDigits = 2
-            minimumFractionDigits = 2
-        } else {
-            maximumFractionDigits = 0
-            minimumFractionDigits = 0
-        }
-    }
-    val sign = if (amount < -0.004) "-" else ""
-    return "$sign$symbol${nf.format(absVal)}"
-}
+fun formatINR(amount: Double, symbol: String = "₹"): String = Money.format(amount, symbol)
 
-fun formatCompactINR(amount: Double, symbol: String = "₹"): String {
-    val a = kotlin.math.abs(amount)
-    return when {
-        a >= 100000 -> "$symbol${String.format(Locale.US, "%.1f", a / 100000)}L"
-        a >= 1000 -> "$symbol${String.format(Locale.US, "%.1f", a / 1000)}k"
-        else -> formatINR(amount, symbol)
-    }
-}
+fun formatCompactINR(amount: Double, symbol: String = "₹"): String = Money.formatCompact(amount, symbol)
 
 fun formatShortDate(millis: Long): String {
     return SimpleDateFormat("dd MMM, hh:mm a", Locale.US).format(Date(millis))
