@@ -1,13 +1,20 @@
 package com.ledgekit.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,7 +22,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -24,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
+import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.viewmodel.FinanceUiState
@@ -47,6 +58,57 @@ fun HomeScreen(
 
     val dayHeaderFmt = remember { SimpleDateFormat("EEEE, d MMMM", Locale.US) }
     val dayKeyFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
+
+    val greetingText = remember {
+        when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+            in 0..11 -> "Good morning"
+            in 12..16 -> "Good afternoon"
+            else -> "Good evening"
+        }
+    }
+    val displayName = remember(state.userName, state.userEmail) {
+        state.userName?.takeIf { it.isNotBlank() }
+            ?: state.userEmail?.substringBefore("@")?.replace(".", " ")?.replaceFirstChar { it.uppercase() }
+            ?: "Logesh Natarajan"
+    }
+
+    val calNow = remember { Calendar.getInstance() }
+    val dayOfMonth = calNow.get(Calendar.DAY_OF_MONTH)
+    val daysInMonth = calNow.getActualMaximum(Calendar.DAY_OF_MONTH)
+    val daysRemaining = (daysInMonth - dayOfMonth).coerceAtLeast(1)
+    val monthStartFmt = remember { SimpleDateFormat("d MMM", Locale.US) }
+    val startLabel = remember {
+        val c = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }
+        monthStartFmt.format(c.time)
+    }
+    val endLabel = remember {
+        val c = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, daysInMonth) }
+        monthStartFmt.format(c.time)
+    }
+
+    val totalBudgetLimit = remember(state.budgets) {
+        if (state.budgets.isNotEmpty()) state.budgets.sumOf { it.limitAmount } else 30000.0
+    }
+    val totalBudgetSpent = remember(state.budgets, state.filteredTransactions) {
+        if (state.budgets.isNotEmpty()) state.budgets.sumOf { state.budgetSpent(it) }
+        else state.monthExpense
+    }
+    val budgetPct = ((totalBudgetSpent / totalBudgetLimit.coerceAtLeast(1.0)) * 100.0).toInt().coerceIn(0, 999)
+    val remainingBudget = (totalBudgetLimit - totalBudgetSpent).coerceAtLeast(0.0)
+    val dailyAllowance = remainingBudget / daysRemaining
+
+    val lentTotal = remember(state.filteredTransactions) {
+        state.filteredTransactions.filter { it.type == TxType.LENT }.sumOf { it.amount }
+    }
+    val lentCount = remember(state.filteredTransactions) {
+        state.filteredTransactions.count { it.type == TxType.LENT }
+    }
+    val borrowedTotal = remember(state.filteredTransactions) {
+        state.filteredTransactions.filter { it.type == TxType.BORROWED }.sumOf { it.amount }
+    }
+    val borrowedCount = remember(state.filteredTransactions) {
+        state.filteredTransactions.count { it.type == TxType.BORROWED }
+    }
 
     val topCategories = remember(state.categories) {
         state.categories.filter { it.parentCategoryId == null && !it.isIncome }
@@ -91,15 +153,365 @@ fun HomeScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0D0F14)),
+            .background(Color(0xFF0B0D12)),
         contentPadding = PaddingValues(bottom = 84.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        // Top Header + Greeting + Account Cards + Budget + Lent/Borrowed + Balance Curve
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Spacer(Modifier.width(24.dp))
+                    IconButton(onClick = onViewAllTransactions) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = Color(0xFFCBD5E1))
+                    }
+                }
+
+                Column(modifier = Modifier.padding(horizontal = 4.dp)) {
+                    Text(
+                        text = greetingText,
+                        color = Color(0xFFF1F5F9),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = displayName,
+                        color = Color.White,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                // Wallet / Account Cards Row (e.g. Expense Tracker, Kulfi Business)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    state.wallets.forEach { w ->
+                        val isSelected = state.selectedWalletId == w.id
+                        val wTxCount = state.transactions.count { it.walletId == w.id || it.toWalletId == w.id }
+                        val wBal = state.walletBalance(w)
+                        val isNeg = wBal < 0.0
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color(0xFF151922),
+                            border = BorderStroke(
+                                width = if (isSelected) 1.5.dp else 1.dp,
+                                color = if (isSelected) Color(0xFF818CF8) else Color(0xFF23293A)
+                            ),
+                            modifier = Modifier
+                                .width(196.dp)
+                                .clickable {
+                                    onSelectWallet(if (isSelected) null else w.id)
+                                }
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = w.name,
+                                        color = Color.White,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (isSelected) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(16.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFF94A3B8))
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "${if (isNeg) "▾ " else ""}${formatINR(wBal)}",
+                                    color = if (isNeg) Color(0xFFFF6B6B) else Color(0xFF34D399),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "$wTxCount transactions",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Monthly Budget Progress Card with "Today" marker & Daily Allowance
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0xFF151922),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF6366F1), Color(0xFF8B9CF6))
+                                    )
+                                )
+                                .padding(16.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "Budget",
+                                        color = Color.White,
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Row(verticalAlignment = Alignment.Bottom) {
+                                        Text(
+                                            text = formatINR(totalBudgetSpent),
+                                            color = Color.White,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "spent of ${formatINR(totalBudgetLimit)}",
+                                            color = Color.White.copy(alpha = 0.85f),
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.22f),
+                                    modifier = Modifier.size(36.dp).clickable { onViewAllTransactions() }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.History, contentDescription = "History", tint = Color.White, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val todayFraction = (dayOfMonth.toFloat() / daysInMonth.toFloat()).coerceIn(0.08f, 0.92f)
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color(0xFFE2E8F0),
+                                    modifier = Modifier.align(Alignment.TopStart).padding(start = (todayFraction * 220f).dp)
+                                ) {
+                                    Text(
+                                        text = "Today",
+                                        color = Color(0xFF0F172A),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(22.dp)
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(Color(0xFF202534))
+                            ) {
+                                val fillFrac = (budgetPct / 100f).coerceIn(0.04f, 1f)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(fillFrac)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(Color(0xFF4F46E5))
+                                )
+                                Text(
+                                    text = "$budgetPct%",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.align(Alignment.Center)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .padding(start = (todayFraction * 240f).dp)
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFE2E8F0))
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(startLabel, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                Text(endLabel, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                            }
+
+                            Text(
+                                text = "You can spend ${formatINR(dailyAllowance)}/day for $daysRemaining more days",
+                                color = Color(0xFF94A3B8),
+                                fontSize = 12.sp,
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                            )
+                        }
+                    }
+                }
+
+                // Lent & Borrowed Cards Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF151922),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF334155)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                }
+                                Text("Lent", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Text(
+                                text = formatINR(lentTotal),
+                                color = Color(0xFF60A5FA),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.align(Alignment.End)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("x$lentCount", color = Color(0xFF64748B), fontSize = 11.sp)
+                                Text("All Time", color = Color(0xFF64748B), fontSize = 11.sp)
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF151922),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF334155)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                }
+                                Text("Borrowed", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Text(
+                                text = formatINR(borrowedTotal),
+                                color = Color(0xFF60A5FA),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.align(Alignment.End)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("x$borrowedCount", color = Color(0xFF64748B), fontSize = 11.sp)
+                                Text("All Time", color = Color(0xFF64748B), fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+
+                // Balance / Net Trend Line Card
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0xFF151922),
+                    modifier = Modifier.fillMaxWidth().height(110.dp)
+                ) {
+                    val points = remember(state.filteredTransactions) {
+                        val recent = state.filteredTransactions.take(16).reversed()
+                        if (recent.size < 2) listOf(100.0, 80.0, 65.0, 40.0, 20.0)
+                        else {
+                            var running = 0.0
+                            recent.map { tx ->
+                                running += if (tx.type == TxType.INCOME || tx.type == TxType.BORROWED) tx.amount else -tx.amount
+                                running
+                            }
+                        }
+                    }
+                    Box(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+                        Text(
+                            text = formatCompactINR(state.totalBalance),
+                            color = Color(0xFF94A3B8),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.align(Alignment.CenterStart)
+                        )
+                        Canvas(modifier = Modifier.fillMaxSize().padding(start = 52.dp, top = 8.dp, bottom = 8.dp)) {
+                            val minV = points.minOrNull() ?: 0.0
+                            val maxV = points.maxOrNull() ?: 1.0
+                            val span = (maxV - minV).coerceAtLeast(1.0)
+                            val path = Path()
+                            points.forEachIndexed { idx, v ->
+                                val x = if (points.size == 1) 0f else (idx.toFloat() / (points.size - 1)) * size.width
+                                val y = size.height - (((v - minV) / span).toFloat() * size.height)
+                                if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                            }
+                            drawPath(
+                                path = path,
+                                color = Color(0xFF94A3B8),
+                                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Radial Category Dial Header
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .background(Color(0xFF161922))
                     .height(196.dp)

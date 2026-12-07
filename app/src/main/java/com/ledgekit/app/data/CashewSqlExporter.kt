@@ -12,14 +12,17 @@ object CashewSqlExporter {
         return "0xFF" + rgb.toString(16).uppercase().padStart(6, '0')
     }
 
+    /**
+     * Builds a Cashew-compatible SQLite 3 file in cacheDir and returns its bytes.
+     * Compatible with Cashew's wallets, categories, transactions, budgets, and objectives tables.
+     */
     suspend fun buildCashewSqliteBytes(context: Context, dao: AppDao): ByteArray {
         val outFile = File(context.cacheDir, "ledgekit_cashew_export_${System.currentTimeMillis()}.db")
         try {
             if (outFile.exists()) outFile.delete()
             val db = SQLiteDatabase.openOrCreateDatabase(outFile.absolutePath, null)
             try {
-                db.execSQL(
-                    """
+                db.execSQL("""
                     CREATE TABLE IF NOT EXISTS "wallets" (
                         "wallet_pk" TEXT NOT NULL PRIMARY KEY,
                         "name" TEXT NOT NULL,
@@ -34,11 +37,9 @@ object CashewSqlExporter {
                         "home_page_widget_display" TEXT,
                         "archived" INTEGER NOT NULL DEFAULT 0
                     )
-                    """.trimIndent()
-                )
+                """.trimIndent())
 
-                db.execSQL(
-                    """
+                db.execSQL("""
                     CREATE TABLE IF NOT EXISTS "categories" (
                         "category_pk" TEXT NOT NULL PRIMARY KEY,
                         "name" TEXT NOT NULL,
@@ -53,11 +54,9 @@ object CashewSqlExporter {
                         "main_category_pk" TEXT,
                         "archived" INTEGER NOT NULL DEFAULT 0
                     )
-                    """.trimIndent()
-                )
+                """.trimIndent())
 
-                db.execSQL(
-                    """
+                db.execSQL("""
                     CREATE TABLE IF NOT EXISTS "transactions" (
                         "transaction_pk" TEXT NOT NULL PRIMARY KEY,
                         "paired_transaction_fk" TEXT,
@@ -84,11 +83,9 @@ object CashewSqlExporter {
                         "objective_loan_fk" TEXT,
                         "budget_fks_exclude" TEXT
                     )
-                    """.trimIndent()
-                )
+                """.trimIndent())
 
-                db.execSQL(
-                    """
+                db.execSQL("""
                     CREATE TABLE IF NOT EXISTS "budgets" (
                         "budget_pk" TEXT NOT NULL PRIMARY KEY,
                         "name" TEXT NOT NULL,
@@ -110,11 +107,9 @@ object CashewSqlExporter {
                         "order" INTEGER NOT NULL DEFAULT 0,
                         "wallet_fk" TEXT NOT NULL DEFAULT '0'
                     )
-                    """.trimIndent()
-                )
+                """.trimIndent())
 
-                db.execSQL(
-                    """
+                db.execSQL("""
                     CREATE TABLE IF NOT EXISTS "objectives" (
                         "objective_pk" TEXT NOT NULL PRIMARY KEY,
                         "type" INTEGER NOT NULL DEFAULT 0,
@@ -132,8 +127,7 @@ object CashewSqlExporter {
                         "archived" INTEGER NOT NULL DEFAULT 0,
                         "wallet_fk" TEXT NOT NULL DEFAULT '0'
                     )
-                    """.trimIndent()
-                )
+                """.trimIndent())
 
                 val wallets = dao.getWalletsOnce()
                 val categories = dao.getCategoriesOnce()

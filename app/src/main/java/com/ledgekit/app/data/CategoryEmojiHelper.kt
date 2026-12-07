@@ -3,7 +3,7 @@ package com.ledgekit.app.data
 object CategoryEmojiHelper {
     private val keywordRules: List<Pair<List<String>, String>> = listOf(
         listOf("food", "meal", "lunch", "dinner", "breakfast", "biryani", "briyani", "restaurant", "dine", "mess", "hotel", "parotta", "dosa", "shawarma") to "🍽️",
-        listOf("snack", "fried chicken", "kfc", "popcorn", "shawarma", "burger", "pizza", "ice cream", "juice", "sweet", "kulfi", "vada", "bun", "karam", "cool drinks", "water bottle", "chocolate") to "🍿",
+        listOf("snack", "fried chicken", "kfc", "popcorn", "burger", "pizza", "ice cream", "juice", "sweet", "kulfi", "vada", "bun", "karam", "cool drinks", "water bottle", "chocolate") to "🍿",
         listOf("tea", "coffee", "chai", "cafe", "latte", "espresso") to "☕",
         listOf("grocer", "vegetable", "fruit", "supermarket", "dmart", "zepto", "blinkit", "instamart", "home", "furniture", "monitor", "appliance") to "🛒",
         listOf("transport", "train", "bus", "omnibus", "redbus", "metro", "mtc", "rapido", "auto", "taxi", "cab", "uber", "ola", "commute") to "🚆",
