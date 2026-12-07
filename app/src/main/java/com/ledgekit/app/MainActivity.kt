@@ -488,7 +488,13 @@ class MainActivity : FragmentActivity() {
                                 Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                             }
                         },
-                        onRemoveAllSyncedData = {
+                        onMergeOrderIntoTx = { vo, tx, onDone ->
+                                        vm.mergeOrderIntoExistingTx(vo, tx, updateTitle = false, onDone = onDone)
+                                    },
+                                    onAutoReconcileOldRecords = { vaultOrders, onDone ->
+                                        vm.autoMatchAndUpdateOldRecords(vaultOrders, onDone)
+                                    },
+                                    onRemoveAllSyncedData = {
                             vm.removeAllOrderVaultSyncedTransactions { count ->
                                 Toast.makeText(context, "Removed $count OrderVault-synced entries. Ready to re-sync cleanly!", Toast.LENGTH_LONG).show()
                             }

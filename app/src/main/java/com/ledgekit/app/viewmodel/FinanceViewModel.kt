@@ -331,7 +331,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun deleteTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.deleteTransaction(tx) }
 
     fun mergeOrderIntoExistingTx(
-        order: OrderVaultStore.VaultOrder,
+        order: VaultOrder,
         existingTx: TransactionEntity,
         updateTitle: Boolean = false,
         onDone: (String) -> Unit = {}
@@ -358,7 +358,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun autoMatchAndUpdateOldRecords(
-        orders: List<OrderVaultStore.VaultOrder>,
+        orders: List<VaultOrder>,
         onDone: (updatedCount: Int, actionRequiredCount: Int) -> Unit
     ) = viewModelScope.launch {
         val allTxs = dao.getTransactionsOnce()

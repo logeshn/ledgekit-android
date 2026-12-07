@@ -6,6 +6,7 @@ import android.app.Dialog
 import android.graphics.Bitmap
 import android.os.Message
 import android.view.ViewGroup
+import android.widget.Toast
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.WebResourceRequest
@@ -66,6 +67,7 @@ import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.*
 
 private enum class VaultSortMode(val label: String) {
@@ -386,7 +388,9 @@ fun OrderVaultScreen(
     onDownloadJson: (String) -> Unit,
     onImportToLedger: (List<VaultOrder>, Long?, Long?, Boolean) -> Unit,
     onRepairSyncedData: () -> Unit = {},
-    onRemoveAllSyncedData: () -> Unit = {}
+    onRemoveAllSyncedData: () -> Unit = {},
+    onMergeOrderIntoTx: (VaultOrder, TransactionEntity, (String) -> Unit) -> Unit = { _, _, _ -> },
+    onAutoReconcileOldRecords: (List<VaultOrder>, (Int, Int) -> Unit) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     var selectedPlatformName by rememberSaveable { mutableStateOf(VaultPlatform.ZOMATO.name) }
@@ -1524,7 +1528,7 @@ fun OrderVaultScreen(
                             val candidates = remember(o.id, existingTransactions) {
                                 OrderVaultStore.findSameDayExpenseCandidates(o, existingTransactions, windowDays = 1).take(4)
                             }
-                            val targetCatId = OrderVaultStore.resolveCategoryIdForOrder(o, categories, defaultCategoryId)
+                            val targetCatId = OrderVaultStore.resolveSmartCategoryId(o, categories, syncCategoryId)
                             val targetCatName = categories.firstOrNull { it.id == targetCatId }?.name
                             val previewTitle = OrderVaultStore.buildCleanLedgerTitle(o, targetCatName)
                             val previewNote = OrderVaultStore.buildCleanLedgerNote(o)
@@ -1545,7 +1549,7 @@ fun OrderVaultScreen(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text("${o.platform} • ${o.restaurant}", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text(
-                                                "${OrderVaultStore.formatOrderDate(o.dateMillis)} • $previewTitle",
+                                                "${SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US).format(Date(o.dateMillis))} • $previewTitle",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -1611,7 +1615,7 @@ fun OrderVaultScreen(
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Button(
                                             onClick = {
-                                                onAddOrdersToLedger(listOf(o))
+                                                onImportToLedger(listOf(o), syncWalletId, syncCategoryId, true)
                                             },
                                             modifier = Modifier.weight(1f)
                                         ) {
