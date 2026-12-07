@@ -95,7 +95,6 @@ fun CalendarScreen(
             }
             LedgerRangeMode.WEEKLY -> {
                 val wkCal = (selectedCal.clone() as Calendar).apply {
-                    firstDayOfWeek = Calendar.MONDAY
                 }
                 val diffFromMon = (wkCal.get(Calendar.DAY_OF_WEEK) + 5) % 7
                 wkCal.add(Calendar.DAY_OF_MONTH, -diffFromMon)
