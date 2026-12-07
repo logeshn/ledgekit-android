@@ -372,7 +372,7 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
           order_date: dateStr,
           restaurant_name: host.includes('blinkit.com') ? 'Blinkit' : (host.includes('zeptonow.com') ? 'Zepto' : 'Swiggy Instamart'),
           dishString: txt.slice(0, 140),
-          order_status: /(cancelled|payment\s*failed|failed|rejected|refunded|aborted|declined|not\s*delivered)/i.test(txt) ? 'Cancelled/Failed' : 'Delivered'
+          order_status: /cancelled/i.test(txt) ? 'Cancelled' : 'Delivered'
         });
       }
       if (domOrders.length > 0) {

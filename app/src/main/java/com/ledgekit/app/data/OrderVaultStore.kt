@@ -158,7 +158,7 @@ object OrderVaultStore {
     fun observeOrders(context: Context): Flow<List<VaultOrder>> {
         val appCtx = context.applicationContext
         return dao(appCtx).observeVaultOrders()
-            .map { list -> list.map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) } }
+            .map { list -> list.map { it.toVaultOrder() } }
             .onStart {
                 if (!prefs(appCtx).getBoolean(KEY_ROOM_MIGRATION_DONE, false)) {
                     withContext(Dispatchers.IO) { ensureMigratedToRoom(appCtx) }
@@ -166,25 +166,9 @@ object OrderVaultStore {
             }
     }
 
-    fun isStatusCancelledOrFailed(rawStatus: String?): Boolean {
-        if (rawStatus.isNullOrBlank()) return false
-        val st = rawStatus.lowercase().trim()
-        return st.contains("cancel") ||
-            st.contains("fail") ||
-            st.contains("reject") ||
-            st.contains("refund") ||
-            st.contains("abort") ||
-            st.contains("declin") ||
-            st.contains("unpaid") ||
-            st.contains("not delivered") ||
-            st.contains("undelivered") ||
-            st.contains("payment pending") ||
-            st.contains("expired") ||
-            st.contains("void")
-    }
-
     fun isOrderCancelledOrFailed(order: VaultOrder): Boolean {
-        return isStatusCancelledOrFailed(order.status) || isStatusCancelledOrFailed(order.itemsSummary)
+        val st = order.status.lowercase()
+        return st.contains("cancel") || st.contains("fail") || st.contains("reject") || st.contains("refund") || st.contains("abort")
     }
 
     fun isAutoSyncEnabled(context: Context): Boolean {
@@ -353,7 +337,7 @@ object OrderVaultStore {
         // not on the main thread in hot paths; OrderVaultScreen migrates
         // to observeOrders() (Flow) in P1-1.
         return runBlocking {
-            dao(context).getVaultOrdersOnce().map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) }
+            dao(context).getVaultOrdersOnce().map { it.toVaultOrder() }
         }
     }
 
@@ -369,7 +353,6 @@ object OrderVaultStore {
     fun deduplicateOrders(orders: List<VaultOrder>): List<VaultOrder> {
         val byKey = linkedMapOf<String, VaultOrder>()
         for (o in orders) {
-            if (isOrderCancelledOrFailed(o)) continue
             val canonId = canonicalOrderId(o.id)
             if (canonId.isBlank()) continue
             val normalized = o.copy(id = canonId)
@@ -706,37 +689,12 @@ object OrderVaultStore {
                 obj.optString("itemsText")
             )
         }
-        val statusObj = obj.optJSONObject("status")
-        val stateObj = obj.optJSONObject("order_state") ?: obj.optJSONObject("state")
-        val payObj = obj.optJSONObject("payment") ?: obj.optJSONObject("payment_details")
-        val rawStatus = firstNonBlank(
+        val status = firstNonBlank(
             obj.optString("order_status"),
-            obj.optString("orderStatus"),
-            obj.optString("delivery_status"),
-            obj.optString("deliveryStatus"),
-            obj.optString("payment_status"),
-            obj.optString("paymentStatus"),
-            obj.optString("status_text"),
-            obj.optString("statusText"),
-            obj.optString("status_message"),
-            obj.optString("statusMessage"),
             obj.optString("status"),
-            obj.optString("order_state"),
-            obj.optString("state"),
-            statusObj?.optString("statusMessage"),
-            statusObj?.optString("message"),
-            statusObj?.optString("title"),
-            statusObj?.optString("text"),
-            statusObj?.optString("label"),
-            statusObj?.optString("status"),
-            stateObj?.optString("title"),
-            stateObj?.optString("text"),
-            stateObj?.optString("status"),
-            payObj?.optString("status"),
-            payObj?.optString("message")
+            obj.optJSONObject("status")?.optString("statusMessage"),
+            "Delivered"
         )
-        val status = rawStatus.ifBlank { "Delivered" }
-        if (isStatusCancelledOrFailed(status)) return null
 
         val rawLocation = firstNonBlank(
             obj.optString("restaurant_city_name"),
