@@ -195,7 +195,7 @@ fun HomeScreen(
 
                 // Wallet / Account Cards Row (e.g. Expense Tracker, Kulfi Business)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    state.wallets.forEach { w ->
+                    items(state.wallets, key = { it.id }) { w ->
                         val isSelected = state.selectedWalletId == w.id
                         val wTxCount = state.transactions.count { it.walletId == w.id || it.toWalletId == w.id }
                         val wBal = state.walletBalance(w)
