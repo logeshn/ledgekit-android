@@ -1,7 +1,10 @@
 package com.ledgekit.app.ui.screens
 
 import android.annotation.SuppressLint
+import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.GeolocationPermissions
+import android.webkit.WebResourceRequest
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -23,7 +26,9 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -57,6 +62,11 @@ private enum class VaultSortMode(val label: String) {
     AMOUNT_DESC("Amount: High"),
     AMOUNT_ASC("Amount: Low")
 }
+
+private const val MOBILE_CHROME_UA =
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+private const val DESKTOP_CHROME_UA =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 private const val INTERCEPTOR_JS = """
 (function() {
@@ -242,6 +252,7 @@ fun OrderVaultScreen(
     var autoSyncEnabled by remember { mutableStateOf(OrderVaultStore.isAutoSyncEnabled(context)) }
     var syncedIds by remember { mutableStateOf(OrderVaultStore.getSyncedOrderIds(context)) }
     var pageProgress by remember { mutableIntStateOf(100) }
+    var desktopMode by rememberSaveable { mutableStateOf(false) }
     var lastCapturedMsg by remember { mutableStateOf("Ready • Sign in & tap Fetch All") }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
@@ -358,66 +369,43 @@ fun OrderVaultScreen(
                     .zIndex(if (subTab == 0) 1f else 0f)
                     .alpha(if (subTab == 0) 1f else 0f)
             ) {
-                // Sleek Platform Selector Row + Direct Login / Switch Account Action
-                Row(
+                // Sleek Platform Selector Row (all 4 platforms visible cleanly without clipping)
+                LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Color(0xFF10131C))
                         .padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    LazyRow(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(VaultPlatform.entries) { platform ->
-                            val isSel = selectedPlatform == platform
-                            val brandColor = Color(platform.accentHex)
-                            Surface(
-                                shape = RoundedCornerShape(99.dp),
-                                color = if (isSel) brandColor.copy(alpha = 0.2f) else Color(0xFF181D2B),
-                                border = BorderStroke(1.dp, if (isSel) brandColor else Color(0xFF262D40)),
-                                modifier = Modifier.clickable {
-                                    if (selectedPlatform != platform) {
-                                        isFetchingAll = false
-                                        selectedPlatformName = platform.name
-                                        webViewRef?.evaluateJavascript("window.__ovStop = true;", null)
-                                        webViewRef?.loadUrl(platform.ordersUrl)
-                                    }
-                                }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(brandColor))
-                                    Text(
-                                        text = platform.label,
-                                        color = if (isSel) Color.White else Color(0xFF94A3B8),
-                                        fontSize = 12.sp,
-                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
-                                    )
+                    items(VaultPlatform.entries) { platform ->
+                        val isSel = selectedPlatform == platform
+                        val brandColor = Color(platform.accentHex)
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = if (isSel) brandColor.copy(alpha = 0.2f) else Color(0xFF181D2B),
+                            border = BorderStroke(1.dp, if (isSel) brandColor else Color(0xFF262D40)),
+                            modifier = Modifier.clickable {
+                                if (selectedPlatform != platform) {
+                                    isFetchingAll = false
+                                    selectedPlatformName = platform.name
+                                    webViewRef?.evaluateJavascript("window.__ovStop = true;", null)
+                                    webViewRef?.loadUrl(platform.ordersUrl)
                                 }
                             }
-                        }
-                    }
-
-                    // Switch Account button (allows logging into multiple Zomato / Swiggy accounts without losing captured orders)
-                    Surface(
-                        shape = RoundedCornerShape(99.dp),
-                        color = Color(0xFF1E2235),
-                        border = BorderStroke(0.8.dp, Color(0xFF475569)),
-                        modifier = Modifier.clickable { switchAccountForCurrentPlatform() }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(Icons.Default.SwapHoriz, contentDescription = "Switch Account", tint = Color(0xFFA5B4FC), modifier = Modifier.size(14.dp))
-                            Text("Switch", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(brandColor))
+                                Text(
+                                    text = platform.label,
+                                    color = if (isSel) Color.White else Color(0xFF94A3B8),
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
                         }
                     }
                 }
@@ -515,6 +503,32 @@ fun OrderVaultScreen(
                                     modifier = Modifier.size(34.dp)
                                 ) {
                                     Icon(Icons.Default.Login, contentDescription = "Login Page", tint = Color(0xFF818CF8), modifier = Modifier.size(18.dp))
+                                }
+                                // Switch Account button (clears session cookies & opens login while keeping saved orders)
+                                IconButton(
+                                    onClick = { switchAccountForCurrentPlatform() },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(Icons.Default.SwapHoriz, contentDescription = "Switch Account", tint = Color(0xFFA5B4FC), modifier = Modifier.size(18.dp))
+                                }
+                                // Desktop / Mobile Mode toggle (fixes broken mobile web login modals)
+                                IconButton(
+                                    onClick = {
+                                        desktopMode = !desktopMode
+                                        webViewRef?.let { wv ->
+                                            wv.settings.userAgentString = if (desktopMode) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
+                                            wv.reload()
+                                        }
+                                        lastCapturedMsg = if (desktopMode) "Desktop site mode ON" else "Mobile site mode ON"
+                                    },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (desktopMode) Icons.Default.DesktopWindows else Icons.Default.PhoneAndroid,
+                                        contentDescription = "Toggle Desktop Site",
+                                        tint = if (desktopMode) Color(0xFF34D399) else Color(0xFFCBD5E1),
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                             }
 
@@ -854,12 +868,26 @@ private fun OrderVaultWebView(
             val cm = CookieManager.getInstance()
             cm.setAcceptCookie(true)
             WebView(ctx).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
                 cm.setAcceptThirdPartyCookies(this, true)
                 settings.javaScriptEnabled = true
+                settings.javaScriptCanOpenWindowsAutomatically = true
                 settings.domStorageEnabled = true
                 settings.databaseEnabled = true
+                settings.setGeolocationEnabled(true)
+                settings.allowContentAccess = true
+                settings.allowFileAccess = true
+                settings.useWideViewPort = true
+                settings.loadWithOverviewMode = true
+                settings.textZoom = 100
+                settings.setSupportZoom(true)
+                settings.builtInZoomControls = true
+                settings.displayZoomControls = false
                 settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                settings.userAgentString = settings.userAgentString.replace("; wv", "")
+                settings.userAgentString = MOBILE_CHROME_UA
 
                 addJavascriptInterface(
                     object {
@@ -889,8 +917,27 @@ private fun OrderVaultWebView(
                         super.onProgressChanged(view, newProgress)
                         currentProgress(newProgress)
                     }
+
+                    override fun onGeolocationPermissionsShowPrompt(
+                        origin: String?,
+                        callback: GeolocationPermissions.Callback?
+                    ) {
+                        callback?.invoke(origin, true, false)
+                    }
                 }
                 webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView?,
+                        request: WebResourceRequest?
+                    ): Boolean {
+                        val url = request?.url?.toString() ?: return false
+                        // Block intent:// or native app deep-link hijacks so sites stay inside WebView
+                        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+                            return true
+                        }
+                        return false
+                    }
+
                     override fun onPageFinished(view: WebView?, url: String?) {
                         super.onPageFinished(view, url)
                         CookieManager.getInstance().flush()
