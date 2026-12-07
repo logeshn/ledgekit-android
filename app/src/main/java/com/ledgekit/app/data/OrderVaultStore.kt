@@ -824,13 +824,24 @@ object OrderVaultStore {
         val hay = "${order.restaurant} ${order.itemsSummary}".lowercase()
         val plat = order.platform.lowercase()
 
-        // 1. Quick-commerce platforms (Zepto, Blinkit, Swiggy Instamart)
+        // 1. Quick-commerce platforms (Zepto, Blinkit, Swiggy Instamart):
+        // Never use platform name as category — classify by actual items first, then fall back to Groceries
         if (plat.contains("zepto") || plat.contains("blinkit") || plat.contains("instamart")) {
-            if (hay.contains("medicine") || hay.contains("tablet") || hay.contains("pharmacy") || hay.contains("syrup")) {
+            if (hay.contains("medicine") || hay.contains("tablet") || hay.contains("pharmacy") || hay.contains("syrup") || hay.contains("bandage")) {
                 findByName("Medical Expense", "Medical")?.let { return it }
             }
-            if (hay.contains("shampoo") || hay.contains("toothpaste") || hay.contains("toothbrush") || hay.contains("sunscreen") || hay.contains("face wash")) {
+            if (hay.contains("shampoo") || hay.contains("toothpaste") || hay.contains("toothbrush") || hay.contains("sunscreen") || hay.contains("face wash") || hay.contains("soap") || hay.contains("deodorant")) {
                 findByName("Personal Care")?.let { return it }
+            }
+            if (hay.contains("chips") || hay.contains("lays") || hay.contains("kurkure") || hay.contains("biscuit") ||
+                hay.contains("chocolate") || hay.contains("ice cream") || hay.contains("kulfi") || hay.contains("cake") ||
+                hay.contains("cookie") || hay.contains("namkeen") || hay.contains("mixture") || hay.contains("cola") ||
+                hay.contains("coke") || hay.contains("pepsi") || hay.contains("sprite") || hay.contains("juice")
+            ) {
+                findByName("Snacks")?.let { return it }
+            }
+            if (hay.contains("tea") || hay.contains("coffee") || hay.contains("bru") || hay.contains("nescafe")) {
+                findByName("Tea & Coffee", "Coffee", "Tea")?.let { return it }
             }
             findByName("Groceries", "Home & Groceries")?.let { return it }
         }
@@ -865,8 +876,43 @@ object OrderVaultStore {
         return findByName("Food") ?: fallbackCategoryId ?: expenseCats.first().id
     }
 
+    fun formatCategoryPath(categoryId: Long, categories: List<CategoryEntity>): String {
+        val catMap = categories.associateBy { it.id }
+        val c = catMap[categoryId] ?: return "Food"
+        val p = c.parentCategoryId?.let { catMap[it] }
+        return if (p != null) "${p.name} - ${c.name}" else c.name
+    }
+
+    fun buildCleanLedgerTitle(
+        order: VaultOrder,
+        resolvedCategoryName: String?,
+        formattedCategoryPath: String? = null
+    ): String {
+        val dist = inferDistrict(order).takeIf { it != "Other / Unspecified" }
+        val base = formattedCategoryPath?.takeIf { it.isNotBlank() }
+            ?: resolvedCategoryName?.takeIf { it.isNotBlank() }
+            ?: "Food"
+        return if (dist != null) "$base - $dist" else base
+    }
+
+    fun buildCleanLedgerNote(order: VaultOrder): String {
+        val dist = inferDistrict(order)
+        val parts = mutableListOf(order.platform)
+        if (order.restaurant.isNotBlank() && !order.restaurant.equals(order.platform, ignoreCase = true)) {
+            parts.add(order.restaurant)
+        }
+        if (dist != "Other / Unspecified") {
+            parts.add(dist)
+        }
+        if (order.itemsSummary.isNotBlank()) {
+            parts.add("Items: ${order.itemsSummary}")
+        }
+        return parts.joinToString(" | ")
+    }
+
     fun isOrderVaultSyncedTx(tx: TransactionEntity): Boolean {
         val t = tx.title.trim()
+        val n = tx.note.trim()
         val suffixes = listOf(
             "(Zomato)",
             "(Swiggy)",
@@ -875,17 +921,32 @@ object OrderVaultStore {
             "(Zepto)",
             "(Blinkit)"
         )
-        return suffixes.any { t.endsWith(it, ignoreCase = true) }
+        if (suffixes.any { t.endsWith(it, ignoreCase = true) }) return true
+        val notePrefixes = listOf(
+            "Zomato |",
+            "Swiggy |",
+            "Swiggy Instamart |",
+            "Instamart |",
+            "Zepto |",
+            "Blinkit |"
+        )
+        return notePrefixes.any { n.startsWith(it, ignoreCase = true) } && n.contains("Items:", ignoreCase = true)
     }
 
     fun extractPlatformAndMerchant(tx: TransactionEntity): Pair<String, String> {
         val t = tx.title.trim()
         val m = Regex("^(.+?)\\s*\\((Zomato|Swiggy Instamart|Swiggy|Instamart|Zepto|Blinkit)\\)$", RegexOption.IGNORE_CASE).find(t)
-        return if (m != null) {
-            m.groupValues[2].trim() to m.groupValues[1].trim()
-        } else {
-            "" to t
+        if (m != null) {
+            return m.groupValues[2].trim() to m.groupValues[1].trim()
         }
+        val n = tx.note.trim()
+        if (n.contains("|")) {
+            val parts = n.split("|").map { it.trim() }
+            val plat = parts.getOrNull(0).orEmpty()
+            val merch = parts.getOrNull(1)?.takeIf { !it.startsWith("Items:", ignoreCase = true) } ?: plat
+            return plat to merch
+        }
+        return "" to t
     }
 
     fun parseDateFromFreeText(text: String?): Long? {

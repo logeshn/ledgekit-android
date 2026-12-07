@@ -54,11 +54,38 @@ fun AddTransactionSheet(
     var currentSubCategoryInput by remember { mutableStateOf("") }
 
     // Online Order Pipe Template state (Platform | Store | City | Items: ...)
+    val parsedNoteParts = remember(editingTx?.id) {
+        val raw = editingTx?.note?.trim().orEmpty()
+        if (raw.contains("|")) raw.split("|").map { it.trim() } else emptyList()
+    }
+    val initialPlatform = remember(editingTx?.id) {
+        parsedNoteParts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: run {
+            val t = editingTx?.title.orEmpty().lowercase()
+            when {
+                t.contains("blinkit") -> "Blinkit"
+                t.contains("zepto") -> "Zepto"
+                t.contains("instamart") -> "Instamart"
+                t.contains("swiggy") -> "Swiggy"
+                else -> "Zomato"
+            }
+        }
+    }
+    val initialMerchant = remember(editingTx?.id) {
+        parsedNoteParts.getOrNull(1)?.takeIf { it.isNotBlank() && !it.startsWith("Items:", ignoreCase = true) } ?: ""
+    }
+    val initialLocation = remember(editingTx?.id) {
+        parsedNoteParts.getOrNull(2)?.takeIf { it.isNotBlank() && !it.startsWith("Items:", ignoreCase = true) } ?: "Chennai"
+    }
+    val initialItems = remember(editingTx?.id) {
+        parsedNoteParts.firstOrNull { it.startsWith("Items:", ignoreCase = true) }
+            ?.substringAfter(":")?.trim().orEmpty()
+    }
+
     var isOnlineOrder by remember { mutableStateOf(false) }
-    var orderPlatform by remember { mutableStateOf("Zomato") }
-    var orderMerchant by remember { mutableStateOf("") }
-    var orderLocation by remember { mutableStateOf("Chennai") }
-    var orderItems by remember { mutableStateOf("") }
+    var orderPlatform by remember { mutableStateOf(initialPlatform) }
+    var orderMerchant by remember { mutableStateOf(initialMerchant) }
+    var orderLocation by remember { mutableStateOf(initialLocation) }
+    var orderItems by remember { mutableStateOf(initialItems) }
 
     var fromWalletId by remember(initialTx) {
         mutableStateOf(initialTx?.walletId ?: state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L)

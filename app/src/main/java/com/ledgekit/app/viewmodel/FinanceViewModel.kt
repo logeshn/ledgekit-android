@@ -417,7 +417,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 val matchedVo = if (matchedIdx >= 0) remainingVault.removeAt(matchedIdx) else null
 
                 var targetDate = tx.dateMillis
-                if (matchedVo != null) {
+                val freeTextDate = OrderVaultStore.parseDateFromFreeText(tx.note)
+                    ?: OrderVaultStore.parseDateFromFreeText(matchedVo?.itemsSummary)
+
+                if (freeTextDate != null && kotlin.math.abs(freeTextDate - tx.dateMillis) > 60_000L) {
+                    targetDate = freeTextDate
+                    fixedDates++
+                } else if (matchedVo != null) {
                     if (!matchedVo.hasValidDate) {
                         toDelete.add(tx.id)
                         removedInvalid++
@@ -425,12 +431,6 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     }
                     if (matchedVo.dateMillis != tx.dateMillis) {
                         targetDate = matchedVo.dateMillis
-                        fixedDates++
-                    }
-                } else {
-                    val freeTextDate = OrderVaultStore.parseDateFromFreeText(tx.note)
-                    if (freeTextDate != null && freeTextDate != tx.dateMillis) {
-                        targetDate = freeTextDate
                         fixedDates++
                     }
                 }
@@ -480,11 +480,25 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     fallbackCategoryId = tx.categoryId
                 )
 
+                val resolvedCatName = allCats.firstOrNull { it.id == smartCatId }?.name
+                val catPath = OrderVaultStore.formatCategoryPath(smartCatId, allCats)
+                val cleanTitle = OrderVaultStore.buildCleanLedgerTitle(probeOrder, resolvedCatName, catPath)
+                val cleanNote = if (matchedVo != null) OrderVaultStore.buildCleanLedgerNote(matchedVo) else tx.note
+
                 val catChanged = smartCatId != tx.categoryId
                 val dateChanged = targetDate != tx.dateMillis
+                val titleChanged = cleanTitle != tx.title
+                val noteChanged = cleanNote != tx.note
                 if (catChanged) updatedCats++
-                if (catChanged || dateChanged) {
-                    toUpdate.add(tx.copy(categoryId = smartCatId, dateMillis = targetDate))
+                if (catChanged || dateChanged || titleChanged || noteChanged) {
+                    toUpdate.add(
+                        tx.copy(
+                            categoryId = smartCatId,
+                            dateMillis = targetDate,
+                            title = cleanTitle,
+                            note = cleanNote
+                        )
+                    )
                 }
             }
 

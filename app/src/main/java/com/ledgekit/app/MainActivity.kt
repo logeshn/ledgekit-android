@@ -378,14 +378,15 @@ class MainActivity : FragmentActivity() {
                                             categories = state.categories,
                                             fallbackCategoryId = null
                                         )
-                                    val dist = com.ledgekit.app.data.OrderVaultStore.inferDistrict(o)
+                                    val resolvedCatName = state.categories.firstOrNull { it.id == resolvedCatId }?.name
+                                    val catPath = com.ledgekit.app.data.OrderVaultStore.formatCategoryPath(resolvedCatId, state.categories)
                                     TransactionEntity(
                                         walletId = walletId,
                                         categoryId = resolvedCatId,
                                         type = TxType.EXPENSE,
                                         amount = o.amount,
-                                        title = "${o.restaurant} (${o.platform})",
-                                        note = "${o.platform} | ${o.restaurant} | $dist | Items: ${o.itemsSummary}",
+                                        title = com.ledgekit.app.data.OrderVaultStore.buildCleanLedgerTitle(o, resolvedCatName, catPath),
+                                        note = com.ledgekit.app.data.OrderVaultStore.buildCleanLedgerNote(o),
                                         dateMillis = o.dateMillis,
                                         isPaid = true
                                     )
