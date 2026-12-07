@@ -432,6 +432,15 @@ fun OrderVaultScreen(
         if (canonId.isNotBlank() && canonId in ledgerSourceIdSet) return false
         return !ledgerMatcher.existsInLedger(o)
     }
+    var dismissedOrderIds by remember { mutableStateOf(OrderVaultStore.loadDismissedOrderIds(context)) }
+    var showActionRequiredSheet by remember { mutableStateOf(false) }
+    val actionRequiredOrders = remember(orders, existingTransactions, dismissedOrderIds) {
+        orders.filter { o ->
+            !OrderVaultStore.isOrderCancelledOrFailed(o) &&
+                OrderVaultStore.canonicalOrderId(o.id) !in dismissedOrderIds &&
+                isOrderMissingFromLedger(o)
+        }
+    }
     var pageProgress by remember { mutableIntStateOf(100) }
     var desktopMode by rememberSaveable { mutableStateOf(true) }
     var lastCapturedMsg by remember { mutableStateOf("Ready • Sign in & tap Fetch All") }
@@ -811,6 +820,34 @@ fun OrderVaultScreen(
                                         fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                     )
                                 }
+                            }
+                        }
+                    }
+
+
+                    if (actionRequiredOrders.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            modifier = Modifier.fillMaxWidth().clickable { showActionRequiredSheet = true }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Action Required: ${actionRequiredOrders.size} unmatched orders",
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    fontSize = 13.sp
+                                )
+                                Text(
+                                    "Review →",
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    fontSize = 12.sp
+                                )
                             }
                         }
                     }
@@ -1439,6 +1476,167 @@ fun OrderVaultScreen(
             }
         )
     }
+
+    if (showActionRequiredSheet) {
+        ModalBottomSheet(onDismissRequest = { showActionRequiredSheet = false }) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Action Required (${actionRequiredOrders.size})", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Match old ledger expenses to update notes, add as new, or dismiss.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    FilledTonalButton(onClick = {
+                        onAutoReconcileOldRecords(actionRequiredOrders) { updated, remaining ->
+                            Toast.makeText(
+                                context,
+                                "Auto-updated $updated old records. $remaining still need review.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }) {
+                        Text("Auto-Match", fontSize = 12.sp)
+                    }
+                }
+
+                if (actionRequiredOrders.isEmpty()) {
+                    Text(
+                        "All orders are matched or resolved!",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 460.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(actionRequiredOrders, key = { "ar_${it.id}" }) { o ->
+                            val candidates = remember(o.id, existingTransactions) {
+                                OrderVaultStore.findSameDayExpenseCandidates(o, existingTransactions, windowDays = 1).take(4)
+                            }
+                            val targetCatId = OrderVaultStore.resolveCategoryIdForOrder(o, categories, defaultCategoryId)
+                            val targetCatName = categories.firstOrNull { it.id == targetCatId }?.name
+                            val previewTitle = OrderVaultStore.buildCleanLedgerTitle(o, targetCatName)
+                            val previewNote = OrderVaultStore.buildCleanLedgerNote(o)
+
+                            Card(
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("${o.platform} • ${o.restaurant}", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(
+                                                "${OrderVaultStore.formatOrderDate(o.dateMillis)} • $previewTitle",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Text(
+                                            "₹${String.format(Locale.US, "%.2f", o.amount)}",
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Text(
+                                        previewNote,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+
+                                    if (candidates.isNotEmpty()) {
+                                        Text(
+                                            "Existing expenses on same/adjacent day:",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        candidates.forEach { tx ->
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = MaterialTheme.colorScheme.surface,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(tx.title, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text(
+                                                            "₹${String.format(Locale.US, "%.2f", tx.amount)} • ${tx.note.ifBlank { "No note" }}",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                    TextButton(onClick = {
+                                                        onMergeOrderIntoTx(o, tx) { msg ->
+                                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    }) {
+                                                        Text("Merge Note", fontSize = 11.sp)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        Text(
+                                            "No existing expense found within ±1 day.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            onClick = {
+                                                onAddOrdersToLedger(listOf(o))
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Add New", fontSize = 12.sp)
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                OrderVaultStore.dismissOrder(context, o.id)
+                                                dismissedOrderIds = OrderVaultStore.loadDismissedOrderIds(context)
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Dismiss", fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+        }
+    }
+
 }
 
 @SuppressLint("SetJavaScriptEnabled")

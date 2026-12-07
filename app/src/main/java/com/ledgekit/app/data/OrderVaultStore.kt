@@ -917,16 +917,51 @@ object OrderVaultStore {
         return if (p != null) "${p.name} - ${c.name}" else c.name
     }
 
+    private const val KEY_DISMISSED_ORDERS = "order_vault_dismissed_ids"
+
+    fun loadDismissedOrderIds(context: Context): Set<String> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getStringSet(KEY_DISMISSED_ORDERS, emptySet())?.toSet() ?: emptySet()
+    }
+
+    fun dismissOrder(context: Context, orderId: String) {
+        val canon = canonicalOrderId(orderId)
+        if (canon.isBlank()) return
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val cur = prefs.getStringSet(KEY_DISMISSED_ORDERS, emptySet())?.toMutableSet() ?: mutableSetOf()
+        cur.add(canon)
+        prefs.edit().putStringSet(KEY_DISMISSED_ORDERS, cur).apply()
+    }
+
+    fun findSameDayExpenseCandidates(
+        order: VaultOrder,
+        existingTransactions: List<TransactionEntity>,
+        windowDays: Int = 1
+    ): List<TransactionEntity> {
+        val windowMs = windowDays * 86_400_000L
+        return existingTransactions
+            .filter { tx ->
+                tx.type == TxType.EXPENSE &&
+                    kotlin.math.abs(tx.dateMillis - order.dateMillis) <= windowMs
+            }
+            .sortedBy { tx -> kotlin.math.abs(tx.amount - order.amount) }
+    }
+
     fun buildCleanLedgerTitle(
         order: VaultOrder,
         resolvedCategoryName: String?,
         formattedCategoryPath: String? = null
     ): String {
         val dist = inferDistrict(order).takeIf { it != "Other / Unspecified" }
-        val base = formattedCategoryPath?.takeIf { it.isNotBlank() }
-            ?: resolvedCategoryName?.takeIf { it.isNotBlank() }
-            ?: "Food"
-        return if (dist != null) "$base - $dist" else base
+        val rawSub = resolvedCategoryName?.trim()?.takeIf { it.isNotBlank() }
+            ?: formattedCategoryPath?.substringAfterLast(" - ")?.trim()?.takeIf { it.isNotBlank() }
+            ?: "Dinner"
+        val lower = rawSub.lowercase()
+        val isMealWithCity = lower in setOf("breakfast", "lunch", "dinner", "snacks")
+        return when {
+            isMealWithCity && dist != null -> "$rawSub - $dist Online Order"
+            else -> "$rawSub - Online Order"
+        }
     }
 
     fun buildCleanLedgerNote(order: VaultOrder): String {

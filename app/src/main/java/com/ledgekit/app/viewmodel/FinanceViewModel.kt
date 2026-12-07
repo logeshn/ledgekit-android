@@ -329,6 +329,86 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         dao.insertTransactionsIgnoreConflicts(txs)
     }
     fun deleteTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.deleteTransaction(tx) }
+
+    fun mergeOrderIntoExistingTx(
+        order: OrderVaultStore.VaultOrder,
+        existingTx: TransactionEntity,
+        updateTitle: Boolean = false,
+        onDone: (String) -> Unit = {}
+    ) = viewModelScope.launch {
+        val cats = dao.getCategoriesOnce()
+        val catName = cats.firstOrNull { it.id == existingTx.categoryId }?.name
+        val richNote = OrderVaultStore.buildCleanLedgerNote(order)
+        val mergedNote = when {
+            existingTx.note.isBlank() -> richNote
+            existingTx.note.contains("|") -> richNote
+            else -> "$richNote (${existingTx.note.trim()})"
+        }
+        val newTitle = if (updateTitle) {
+            OrderVaultStore.buildCleanLedgerTitle(order, catName)
+        } else existingTx.title
+        dao.updateTransaction(
+            existingTx.copy(
+                title = newTitle,
+                note = mergedNote,
+                sourceOrderId = OrderVaultStore.canonicalOrderId(order.id).ifBlank { existingTx.sourceOrderId }
+            )
+        )
+        onDone("Merged note into '${existingTx.title}'")
+    }
+
+    fun autoMatchAndUpdateOldRecords(
+        orders: List<OrderVaultStore.VaultOrder>,
+        onDone: (updatedCount: Int, actionRequiredCount: Int) -> Unit
+    ) = viewModelScope.launch {
+        val allTxs = dao.getTransactionsOnce()
+        val cats = dao.getCategoriesOnce()
+        val claimedIds = mutableSetOf<Long>()
+        var updated = 0
+        var actionReq = 0
+
+        for (o in orders) {
+            if (OrderVaultStore.isOrderCancelledOrFailed(o)) continue
+            val canonId = OrderVaultStore.canonicalOrderId(o.id)
+            if (canonId.isNotBlank() && allTxs.any { OrderVaultStore.canonicalOrderId(it.sourceOrderId.orEmpty()) == canonId }) {
+                continue
+            }
+            val exactMatches = OrderVaultStore.findSameDayExpenseCandidates(o, allTxs, windowDays = 0)
+                .filter { tx ->
+                    tx.id !in claimedIds &&
+                        tx.sourceOrderId.isNullOrBlank() &&
+                        kotlin.math.abs(tx.amount - o.amount) <= 1.50
+                }
+            if (exactMatches.size == 1) {
+                val target = exactMatches.first()
+                claimedIds.add(target.id)
+                val richNote = OrderVaultStore.buildCleanLedgerNote(o)
+                val mergedNote = when {
+                    target.note.isBlank() -> richNote
+                    target.note.contains("|") -> target.note
+                    else -> "$richNote (${target.note.trim()})"
+                }
+                val catName = cats.firstOrNull { it.id == target.categoryId }?.name
+                val cleanTitle = if (target.title.contains("Online Order", ignoreCase = true)) {
+                    target.title
+                } else {
+                    OrderVaultStore.buildCleanLedgerTitle(o, catName)
+                }
+                dao.updateTransaction(
+                    target.copy(
+                        title = cleanTitle,
+                        note = mergedNote,
+                        sourceOrderId = canonId.ifBlank { null }
+                    )
+                )
+                updated++
+            } else {
+                actionReq++
+            }
+        }
+        onDone(updated, actionReq)
+    }
+
     fun updateTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.updateTransaction(tx) }
     fun markTransactionPaid(tx: TransactionEntity) = viewModelScope.launch { dao.updateTransaction(tx.copy(isPaid = true)) }
 
