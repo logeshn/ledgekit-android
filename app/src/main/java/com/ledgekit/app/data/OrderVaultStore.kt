@@ -158,7 +158,7 @@ object OrderVaultStore {
     fun observeOrders(context: Context): Flow<List<VaultOrder>> {
         val appCtx = context.applicationContext
         return dao(appCtx).observeVaultOrders()
-            .map { list -> list.map { it.toVaultOrder() } }
+            .map { list -> list.map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) } }
             .onStart {
                 if (!prefs(appCtx).getBoolean(KEY_ROOM_MIGRATION_DONE, false)) {
                     withContext(Dispatchers.IO) { ensureMigratedToRoom(appCtx) }
@@ -166,9 +166,125 @@ object OrderVaultStore {
             }
     }
 
+    fun isStatusCancelledOrFailed(rawStatus: String?): Boolean {
+        if (rawStatus.isNullOrBlank()) return false
+        val st = rawStatus.lowercase().trim()
+        return st.contains("cancel") ||
+            st.contains("fail") ||
+            st.contains("reject") ||
+            st.contains("refund") ||
+            st.contains("abort") ||
+            st.contains("declin") ||
+            st.contains("unpaid") ||
+            st.contains("not delivered") ||
+            st.contains("undelivered") ||
+            st.contains("payment pending") ||
+            st.contains("expired") ||
+            st.contains("void")
+    }
+
     fun isOrderCancelledOrFailed(order: VaultOrder): Boolean {
-        val st = order.status.lowercase()
-        return st.contains("cancel") || st.contains("fail") || st.contains("reject") || st.contains("refund") || st.contains("abort")
+        return isStatusCancelledOrFailed(order.status) || isStatusCancelledOrFailed(order.itemsSummary)
+    }
+
+    private fun objectHasFailedOrCancelledStatus(obj: JSONObject): Boolean {
+        val statusObj = obj.optJSONObject("status")
+        val stateObj = obj.optJSONObject("order_state") ?: obj.optJSONObject("state")
+        val payObj = obj.optJSONObject("payment") ?: obj.optJSONObject("payment_details")
+        val statusCandidates = listOf(
+            obj.optString("order_status"),
+            obj.optString("orderStatus"),
+            obj.optString("delivery_status"),
+            obj.optString("deliveryStatus"),
+            obj.optString("payment_status"),
+            obj.optString("paymentStatus"),
+            obj.optString("status_text"),
+            obj.optString("statusText"),
+            obj.optString("status_message"),
+            obj.optString("statusMessage"),
+            obj.optString("status"),
+            obj.optString("order_state"),
+            obj.optString("state"),
+            statusObj?.optString("statusMessage"),
+            statusObj?.optString("message"),
+            statusObj?.optString("title"),
+            statusObj?.optString("text"),
+            statusObj?.optString("label"),
+            statusObj?.optString("status"),
+            stateObj?.optString("title"),
+            stateObj?.optString("text"),
+            stateObj?.optString("status"),
+            payObj?.optString("status"),
+            payObj?.optString("message")
+        )
+        if (statusCandidates.any { isStatusCancelledOrFailed(it) }) return true
+
+        for (target in listOfNotNull(obj, statusObj, stateObj, payObj)) {
+            val keys = target.keys()
+            while (keys.hasNext()) {
+                val k = keys.next().lowercase()
+                if (k.contains("status") || k.contains("state") || k.contains("payment") || k.contains("message") || k.contains("title") || k.contains("text") || k.contains("label")) {
+                    val v = target.opt(k)
+                    if (v is String && isStatusCancelledOrFailed(v)) return true
+                }
+            }
+        }
+        return deepHasFailedSignal(obj, 0)
+    }
+
+    /** Keys whose values are free text (dish names, addresses...) and must not be scanned for status words. */
+    private val NON_STATUS_KEY_HINTS = listOf(
+        "item", "dish", "product", "menu", "name", "address", "instruction", "note",
+        "image", "img", "url", "link", "tag", "review", "rating", "feedback", "coupon", "offer"
+    )
+
+    private val FAILED_PHRASE_REGEX = Regex(
+        "\\b(payment\\s*(has\\s*)?(failed|unsuccessful|declined|pending)|order\\s*(was\\s*|is\\s*|has\\s*been\\s*)?(cancel+ed|failed|rejected)|" +
+            "cancel+ed|failed|failure|rejected|not\\s*delivered|undelivered|aborted|declined)\\b",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * Zomato/Swiggy/Blinkit put "Payment failed" / "Cancelled" in all sorts of nested
+     * label fields (deliveryDetails.deliveryLabel, actionInfo, header text...). Scan every
+     * short string in the order object (except free-text keys) plus boolean flags.
+     */
+    private fun deepHasFailedSignal(node: Any?, depth: Int): Boolean {
+        if (depth > 5) return false
+        when (node) {
+            is JSONObject -> {
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val kl = k.lowercase()
+                    val v = node.opt(k)
+                    if (v is Boolean) {
+                        if (v && (kl.contains("cancel") || kl.contains("fail") || kl.contains("reject")) &&
+                            !kl.contains("cancellable") && !kl.contains("can_cancel") && !kl.contains("cancelable") &&
+                            !kl.startsWith("is_cancel_") && !kl.startsWith("show") && !kl.startsWith("allow")
+                        ) return true
+                        continue
+                    }
+                    if (NON_STATUS_KEY_HINTS.any { kl.contains(it) } &&
+                        !kl.contains("status") && !kl.contains("state") && !kl.contains("label") && !kl.contains("message")
+                    ) continue
+                    when (v) {
+                        is String -> if (v.length in 4..90 && FAILED_PHRASE_REGEX.containsMatchIn(v)) return true
+                        is JSONObject, is JSONArray -> if (deepHasFailedSignal(v, depth + 1)) return true
+                    }
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    val v = node.opt(i)
+                    when (v) {
+                        is String -> if (v.length in 4..90 && FAILED_PHRASE_REGEX.containsMatchIn(v)) return true
+                        is JSONObject, is JSONArray -> if (deepHasFailedSignal(v, depth + 1)) return true
+                    }
+                }
+            }
+        }
+        return false
     }
 
     fun isAutoSyncEnabled(context: Context): Boolean {
@@ -337,7 +453,7 @@ object OrderVaultStore {
         // not on the main thread in hot paths; OrderVaultScreen migrates
         // to observeOrders() (Flow) in P1-1.
         return runBlocking {
-            dao(context).getVaultOrdersOnce().map { it.toVaultOrder() }
+            dao(context).getVaultOrdersOnce().map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) }
         }
     }
 
@@ -353,6 +469,7 @@ object OrderVaultStore {
     fun deduplicateOrders(orders: List<VaultOrder>): List<VaultOrder> {
         val byKey = linkedMapOf<String, VaultOrder>()
         for (o in orders) {
+            if (isOrderCancelledOrFailed(o)) continue
             val canonId = canonicalOrderId(o.id)
             if (canonId.isBlank()) continue
             val normalized = o.copy(id = canonId)
@@ -394,6 +511,13 @@ object OrderVaultStore {
             if (incomingEntities.isNotEmpty()) dao(context).insertVaultOrders(incomingEntities)
             dao(context).getVaultOrdersOnce().map { it.toVaultOrder() }
         }
+    }
+
+    /** Remove previously stored orders that turned out to be failed/cancelled. */
+    fun purgeOrders(context: Context, canonicalIds: Collection<String>) {
+        if (canonicalIds.isEmpty()) return
+        ensureMigratedToRoom(context)
+        runBlocking { dao(context).deleteVaultOrdersByIds(canonicalIds.map { canonicalOrderId(it) }.distinct()) }
     }
 
     fun clearOrders(context: Context) {
@@ -445,7 +569,8 @@ object OrderVaultStore {
     fun extractOrdersFromJson(
         platform: VaultPlatform,
         rawJson: String,
-        sourceUrl: String = ""
+        sourceUrl: String = "",
+        failedOut: MutableSet<String>? = null
     ): List<VaultOrder> {
         val results = mutableListOf<VaultOrder>()
         val trimmed = rawJson.trim()
@@ -457,7 +582,7 @@ object OrderVaultStore {
 
         runCatching {
             val root: Any = if (trimmed.startsWith("{")) JSONObject(trimmed) else JSONArray(trimmed)
-            walkJson(platform, root, urlHintInstamart, results)
+            walkJson(platform, root, urlHintInstamart, results, failedOut)
         }
         return results.distinctBy { canonicalOrderId(it.id) }
     }
@@ -466,17 +591,18 @@ object OrderVaultStore {
         platform: VaultPlatform,
         node: Any?,
         urlHintInstamart: Boolean,
-        out: MutableList<VaultOrder>
+        out: MutableList<VaultOrder>,
+        failedOut: MutableSet<String>?
     ) {
         when (node) {
             is JSONObject -> {
-                parseCandidateOrder(platform, node, urlHintInstamart)?.let { out.add(it) }
+                parseCandidateOrder(platform, node, urlHintInstamart, failedOut)?.let { out.add(it) }
                 val keys = node.keys()
                 while (keys.hasNext()) {
                     val k = keys.next()
                     val v = node.opt(k)
                     if (v is JSONObject || v is JSONArray) {
-                        walkJson(platform, v, urlHintInstamart, out)
+                        walkJson(platform, v, urlHintInstamart, out, failedOut)
                     }
                 }
             }
@@ -484,7 +610,7 @@ object OrderVaultStore {
                 for (i in 0 until node.length()) {
                     val v = node.opt(i)
                     if (v is JSONObject || v is JSONArray) {
-                        walkJson(platform, v, urlHintInstamart, out)
+                        walkJson(platform, v, urlHintInstamart, out, failedOut)
                     }
                 }
             }
@@ -494,7 +620,8 @@ object OrderVaultStore {
     private fun parseCandidateOrder(
         platform: VaultPlatform,
         obj: JSONObject,
-        urlHintInstamart: Boolean
+        urlHintInstamart: Boolean,
+        failedOut: MutableSet<String>? = null
     ): VaultOrder? {
         // Reject coupon/discount/promo objects that merely have "code" + "amount"
         val hasExplicitOrderKey = obj.has("order_id") || obj.has("orderId") ||
@@ -581,8 +708,10 @@ object OrderVaultStore {
             obj.optString("restaurant_name"),
             obj.optString("restaurantName")
         )
+        val looksInstamartType = orderTypeRaw.contains("dash") || orderTypeRaw.contains("instamart") ||
+            orderTypeRaw.contains("grocery") || urlHintInstamart
         val explicitlyFood = orderTypeRaw == "regular" || orderTypeRaw == "food" ||
-            (restNameRaw.isNotBlank() && !restNameRaw.contains("instamart", ignoreCase = true))
+            (!looksInstamartType && restNameRaw.isNotBlank() && !restNameRaw.contains("instamart", ignoreCase = true))
 
         val isInstamart = (platform == VaultPlatform.INSTAMART && !explicitlyFood) ||
             (platform == VaultPlatform.SWIGGY && !explicitlyFood && (
@@ -689,12 +818,27 @@ object OrderVaultStore {
                 obj.optString("itemsText")
             )
         }
+        if (objectHasFailedOrCancelledStatus(obj)) {
+            failedOut?.add(canonicalOrderId("${platform.name}_$id"))
+            return null
+        }
         val status = firstNonBlank(
             obj.optString("order_status"),
+            obj.optString("orderStatus"),
+            obj.optString("delivery_status"),
+            obj.optString("deliveryStatus"),
+            obj.optString("status_text"),
+            obj.optString("statusText"),
             obj.optString("status"),
             obj.optJSONObject("status")?.optString("statusMessage"),
+            obj.optJSONObject("status")?.optString("title"),
+            obj.optJSONObject("status")?.optString("text"),
             "Delivered"
         )
+        if (isStatusCancelledOrFailed(status)) {
+            failedOut?.add(canonicalOrderId("${platform.name}_$id"))
+            return null
+        }
 
         val rawLocation = firstNonBlank(
             obj.optString("restaurant_city_name"),

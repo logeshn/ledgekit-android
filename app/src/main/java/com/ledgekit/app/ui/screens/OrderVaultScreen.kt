@@ -104,6 +104,7 @@ private const val INTERCEPTOR_JS = """
     const resp = await origFetch.apply(this, args);
     try {
       const url = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
+      if (/\/order\/all/i.test(url)) { (window.__ovOrderAllUrls = window.__ovOrderAllUrls || []).push(url); }
       if (urlRe.test(url)) {
         const clone = resp.clone();
         clone.text().then(txt => {
@@ -125,6 +126,7 @@ private const val INTERCEPTOR_JS = """
     this.addEventListener('load', function() {
       try {
         const url = this.__ovUrl || '';
+        if (/\/order\/all/i.test(url)) { (window.__ovOrderAllUrls = window.__ovOrderAllUrls || []).push(url); }
         if (urlRe.test(url) && this.responseText && window.OrderVaultBridge) {
           window.OrderVaultBridge.onApiResponse(url, this.responseText);
         }
@@ -162,7 +164,7 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
       const resp = await fetch(url, { credentials: 'include' });
       if (!resp.ok) break;
       const txt = await resp.text();
-      sendBody(url, txt);
+      sendBody(/instamart/i.test(label) ? url + (url.includes('?') ? '&' : '?') + 'ov=instamart' : url, txt);
       let data = null;
       try { data = JSON.parse(txt); } catch (e) { break; }
       const orders = (data && data.data && Array.isArray(data.data.orders))
@@ -188,6 +190,10 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
       if (!isImMode) {
         report('Fetching Swiggy Food orders...');
         await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all', 'Swiggy Food');
+        try {
+          report('Fetching Swiggy Instamart orders...');
+          await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all?order_type=DASH', 'Swiggy Instamart');
+        } catch (e) {}
       } else {
         report('Opening Swiggy Instamart & more tab...');
         const clickImTab = () => {
@@ -205,8 +211,26 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
           return false;
         };
         clickImTab();
-        await sleep(1600);
-        // Leave apiSucceeded = false so the auto-scroll + "Show More Orders" clicker + DOM fallback runs right below!
+        await sleep(2000);
+        // Prefer the exact URL Swiggy's own Instamart tab just called, then known variants.
+        const toAbs = u => { try { return new URL(u, location.origin).href; } catch (e) { return ''; } };
+        const stripCursor = u => u.replace(/([?&])order_id=[^&]*&?/, '$1').replace(/[?&]$/, '');
+        const candidates = [];
+        const seenUrls = (window.__ovOrderAllUrls || []).filter(u => /order_type|dash|instamart/i.test(u));
+        if (seenUrls.length) {
+          const u = toAbs(stripCursor(seenUrls[seenUrls.length - 1]));
+          if (u) candidates.push(u);
+        }
+        ['https://www.swiggy.com/dapi/order/all?order_type=DASH',
+         'https://www.swiggy.com/dapi/order/all?order_type=INSTAMART'].forEach(u => { if (!candidates.includes(u)) candidates.push(u); });
+        for (const base of candidates) {
+          if (window.__ovStop) break;
+          try {
+            report('Fetching Swiggy Instamart orders...');
+            if (await paginateSwiggyEndpoint(base, 'Swiggy Instamart')) break;
+          } catch (e) {}
+        }
+        // If the API gave nothing, apiSucceeded stays false so the auto-scroll + "Show More Orders" + DOM fallback runs below.
       }
     } else if (host.includes('zomato.com')) {
       report('Fetching Zomato history...');
@@ -372,7 +396,7 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
           order_date: dateStr,
           restaurant_name: host.includes('blinkit.com') ? 'Blinkit' : (host.includes('zeptonow.com') ? 'Zepto' : 'Swiggy Instamart'),
           dishString: txt.slice(0, 140),
-          order_status: /cancelled/i.test(txt) ? 'Cancelled' : 'Delivered'
+          order_status: /(cancelled|payment\s*failed|failed|rejected|refunded|aborted|declined|not\s*delivered)/i.test(txt) ? 'Cancelled/Failed' : 'Delivered'
         });
       }
       if (domOrders.length > 0) {
@@ -413,8 +437,11 @@ fun OrderVaultScreen(
     // Orders now come from Room via a cold Flow (P0-3). Replace any direct
     // mutations of `orders` with writes through OrderVaultStore; the Flow
     // emits the new list automatically.
-    val orders by OrderVaultStore.observeOrders(context)
+    val rawVaultOrders by OrderVaultStore.observeOrders(context)
         .collectAsState(initial = emptyList())
+    val orders = remember(rawVaultOrders) {
+        rawVaultOrders.filterNot { OrderVaultStore.isOrderCancelledOrFailed(it) }
+    }
     var sessionCapturedNew by remember { mutableIntStateOf(0) }
     var isFetchingAll by remember { mutableStateOf(false) }
     var autoSyncEnabled by remember { mutableStateOf(OrderVaultStore.isAutoSyncEnabled(context)) }
@@ -1720,7 +1747,13 @@ private fun OrderVaultWebView(
                             // Any other page (ads, redirects, XSS) is dropped.
                             if (!isTrustedVaultOrigin(url)) return
                             if (body.length > 2_000_000) return
-                            val parsed = OrderVaultStore.extractOrdersFromJson(currentPlatform, body, url)
+                            val failedIds = mutableSetOf<String>()
+                            val parsed = OrderVaultStore.extractOrdersFromJson(currentPlatform, body, url, failedIds)
+                            // Failed / cancelled orders must never be kept or synced; drop any
+                            // copy captured earlier (e.g. before this filter existed).
+                            if (failedIds.isNotEmpty()) {
+                                OrderVaultStore.purgeOrders(ctx.applicationContext, failedIds)
+                            }
                             if (parsed.isNotEmpty()) {
                                 post { currentCallback(parsed) }
                             }
