@@ -1,0 +1,274 @@
+package com.ledgekit.app.data
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import java.io.File
+import java.util.UUID
+
+object CashewSqlExporter {
+
+    private fun hexToCashewColour(colorHex: Long): String {
+        val rgb = colorHex and 0xFFFFFFL
+        return "0xFF" + rgb.toString(16).uppercase().padStart(6, '0')
+    }
+
+    /**
+     * Builds a Cashew-compatible SQLite 3 file in cacheDir and returns its bytes.
+     * Compatible with Cashew's wallets, categories, transactions, budgets, and objectives tables.
+     */
+    suspend fun buildCashewSqliteBytes(context: Context, dao: AppDao): ByteArray {
+        val outFile = File(context.cacheDir, "ledgekit_cashew_export_${System.currentTimeMillis()}.db")
+        try {
+            if (outFile.exists()) outFile.delete()
+            val db = SQLiteDatabase.openOrCreateDatabase(outFile.absolutePath, null)
+            try {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS "wallets" (
+                        "wallet_pk" TEXT NOT NULL PRIMARY KEY,
+                        "name" TEXT NOT NULL,
+                        "colour" TEXT,
+                        "icon_name" TEXT,
+                        "date_created" INTEGER NOT NULL,
+                        "date_time_modified" INTEGER,
+                        "order" INTEGER NOT NULL DEFAULT 0,
+                        "currency" TEXT,
+                        "currency_format" TEXT,
+                        "decimals" INTEGER NOT NULL DEFAULT 2,
+                        "home_page_widget_display" TEXT,
+                        "archived" INTEGER NOT NULL DEFAULT 0
+                    )
+                """.trimIndent())
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS "categories" (
+                        "category_pk" TEXT NOT NULL PRIMARY KEY,
+                        "name" TEXT NOT NULL,
+                        "colour" TEXT,
+                        "icon_name" TEXT,
+                        "emoji_icon_name" TEXT,
+                        "date_created" INTEGER NOT NULL,
+                        "date_time_modified" INTEGER,
+                        "order" INTEGER NOT NULL DEFAULT 0,
+                        "income" INTEGER NOT NULL DEFAULT 0,
+                        "method_added" INTEGER,
+                        "main_category_pk" TEXT,
+                        "archived" INTEGER NOT NULL DEFAULT 0
+                    )
+                """.trimIndent())
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS "transactions" (
+                        "transaction_pk" TEXT NOT NULL PRIMARY KEY,
+                        "paired_transaction_fk" TEXT,
+                        "name" TEXT NOT NULL,
+                        "amount" REAL NOT NULL,
+                        "note" TEXT NOT NULL DEFAULT '',
+                        "category_fk" TEXT NOT NULL,
+                        "sub_category_fk" TEXT,
+                        "wallet_fk" TEXT NOT NULL DEFAULT '0',
+                        "date_created" INTEGER NOT NULL,
+                        "date_time_modified" INTEGER,
+                        "original_date_due" INTEGER,
+                        "income" INTEGER NOT NULL DEFAULT 0,
+                        "period_length" INTEGER,
+                        "reoccurrence" INTEGER,
+                        "end_date" INTEGER,
+                        "upcoming_transaction_notification" INTEGER DEFAULT 1,
+                        "type" INTEGER,
+                        "paid" INTEGER NOT NULL DEFAULT 1,
+                        "created_another_future_transaction" INTEGER DEFAULT 0,
+                        "skip_paid" INTEGER DEFAULT 0,
+                        "method_added" INTEGER,
+                        "objective_fk" TEXT,
+                        "objective_loan_fk" TEXT,
+                        "budget_fks_exclude" TEXT
+                    )
+                """.trimIndent())
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS "budgets" (
+                        "budget_pk" TEXT NOT NULL PRIMARY KEY,
+                        "name" TEXT NOT NULL,
+                        "amount" REAL NOT NULL,
+                        "colour" TEXT,
+                        "start_date" INTEGER NOT NULL,
+                        "end_date" INTEGER NOT NULL,
+                        "wallet_fks" TEXT,
+                        "category_fks" TEXT,
+                        "category_fks_exclude" TEXT,
+                        "income" INTEGER NOT NULL DEFAULT 0,
+                        "archived" INTEGER NOT NULL DEFAULT 0,
+                        "added_transactions_only" INTEGER NOT NULL DEFAULT 0,
+                        "period_length" INTEGER NOT NULL DEFAULT 1,
+                        "reoccurrence" INTEGER,
+                        "date_created" INTEGER NOT NULL,
+                        "date_time_modified" INTEGER,
+                        "pinned" INTEGER NOT NULL DEFAULT 0,
+                        "order" INTEGER NOT NULL DEFAULT 0,
+                        "wallet_fk" TEXT NOT NULL DEFAULT '0'
+                    )
+                """.trimIndent())
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS "associated_titles" (
+                        "associated_title_pk" TEXT NOT NULL PRIMARY KEY,
+                        "category_fk" TEXT NOT NULL,
+                        "title" TEXT NOT NULL,
+                        "date_created" INTEGER NOT NULL,
+                        "date_time_modified" INTEGER,
+                        "order" INTEGER NOT NULL DEFAULT 0,
+                        "is_exact_match" INTEGER NOT NULL DEFAULT 0,
+                        "archived" INTEGER NOT NULL DEFAULT 0
+                    )
+                """.trimIndent())
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS "objectives" (
+                        "objective_pk" TEXT NOT NULL PRIMARY KEY,
+                        "type" INTEGER NOT NULL DEFAULT 0,
+                        "name" TEXT NOT NULL,
+                        "amount" REAL NOT NULL,
+                        "order" INTEGER NOT NULL DEFAULT 0,
+                        "colour" TEXT,
+                        "date_created" INTEGER NOT NULL,
+                        "end_date" INTEGER,
+                        "date_time_modified" INTEGER,
+                        "icon_name" TEXT,
+                        "emoji_icon_name" TEXT,
+                        "income" INTEGER NOT NULL DEFAULT 0,
+                        "pinned" INTEGER NOT NULL DEFAULT 1,
+                        "archived" INTEGER NOT NULL DEFAULT 0,
+                        "wallet_fk" TEXT NOT NULL DEFAULT '0'
+                    )
+                """.trimIndent())
+
+                val wallets = dao.getWalletsOnce()
+                val categories = dao.getCategoriesOnce()
+                val transactions = dao.getTransactionsOnce()
+                val budgets = dao.getBudgetsOnce()
+                val goals = dao.getGoalsOnce()
+                val associatedTitles = dao.getAssociatedTitlesOnce()
+
+                val walletIdToPk = mutableMapOf<Long, String>()
+                val nowSec = System.currentTimeMillis() / 1000L
+
+                db.beginTransaction()
+                try {
+                    wallets.forEachIndexed { idx, w ->
+                        val pk = if (idx == 0) "0" else UUID.randomUUID().toString()
+                        walletIdToPk[w.id] = pk
+                        val currCode = when (w.currencySymbol) {
+                            "$" -> "usd"
+                            "€" -> "eur"
+                            "£" -> "gbp"
+                            else -> "inr"
+                        }
+                        db.execSQL(
+                            "INSERT INTO wallets (wallet_pk, name, colour, icon_name, date_created, date_time_modified, \"order\", currency, currency_format, decimals, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 2, 0)",
+                            arrayOf(pk, w.name, hexToCashewColour(w.colorHex), "wallet", nowSec, nowSec, idx, currCode, "${w.currencySymbol}#,##0.00")
+                        )
+                    }
+                    val defaultWalletPk = walletIdToPk.values.firstOrNull() ?: "0"
+
+                    val catIdToPk = mutableMapOf<Long, String>()
+                    categories.filter { it.parentCategoryId == null }.forEachIndexed { idx, c ->
+                        val pk = UUID.randomUUID().toString()
+                        catIdToPk[c.id] = pk
+                        db.execSQL(
+                            "INSERT INTO categories (category_pk, name, colour, icon_name, date_created, date_time_modified, \"order\", income, main_category_pk, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 0)",
+                            arrayOf(pk, c.name, hexToCashewColour(c.colorHex), c.iconKey, nowSec, nowSec, idx, if (c.isIncome) 1 else 0)
+                        )
+                    }
+                    categories.filter { it.parentCategoryId != null }.forEachIndexed { idx, c ->
+                        val pk = UUID.randomUUID().toString()
+                        catIdToPk[c.id] = pk
+                        val mainPk = c.parentCategoryId?.let { catIdToPk[it] }
+                        db.execSQL(
+                            "INSERT INTO categories (category_pk, name, colour, icon_name, date_created, date_time_modified, \"order\", income, main_category_pk, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+                            arrayOf(pk, c.name, hexToCashewColour(c.colorHex), c.iconKey, nowSec, nowSec, idx, if (c.isIncome) 1 else 0, mainPk)
+                        )
+                    }
+                    val defaultCatPk = catIdToPk.values.firstOrNull() ?: "uncategorized"
+
+                    val catMap = categories.associateBy { it.id }
+                    for (tx in transactions) {
+                        val txPk = UUID.randomUUID().toString()
+                        val wPk = walletIdToPk[tx.walletId] ?: defaultWalletPk
+                        val catObj = catMap[tx.categoryId]
+                        val isSub = catObj?.parentCategoryId != null
+                        val mainCatPk = if (isSub) {
+                            catIdToPk[catObj?.parentCategoryId] ?: defaultCatPk
+                        } else {
+                            catIdToPk[tx.categoryId] ?: defaultCatPk
+                        }
+                        val subCatPk = if (isSub) catIdToPk[tx.categoryId] else null
+                        val dateSec = tx.dateMillis / 1000L
+                        val paidInt = if (tx.isPaid) 1 else 0
+
+                        if (tx.type == TxType.TRANSFER && tx.toWalletId != null) {
+                            val destPk = UUID.randomUUID().toString()
+                            val toWPk = walletIdToPk[tx.toWalletId] ?: defaultWalletPk
+                            db.execSQL(
+                                "INSERT INTO transactions (transaction_pk, paired_transaction_fk, name, amount, note, category_fk, sub_category_fk, wallet_fk, date_created, date_time_modified, income, type, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?)",
+                                arrayOf(txPk, destPk, tx.title, -kotlin.math.abs(tx.amount), tx.note, mainCatPk, subCatPk, wPk, dateSec, dateSec, paidInt)
+                            )
+                            db.execSQL(
+                                "INSERT INTO transactions (transaction_pk, paired_transaction_fk, name, amount, note, category_fk, sub_category_fk, wallet_fk, date_created, date_time_modified, income, type, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NULL, ?)",
+                                arrayOf(destPk, txPk, tx.title, kotlin.math.abs(tx.amount), tx.note, mainCatPk, subCatPk, toWPk, dateSec, dateSec, paidInt)
+                            )
+                        } else {
+                            val signedAmt = when (tx.type) {
+                                TxType.INCOME, TxType.BORROWED -> kotlin.math.abs(tx.amount)
+                                else -> -kotlin.math.abs(tx.amount)
+                            }
+                            val isIncFlag = if (tx.type == TxType.INCOME || tx.type == TxType.BORROWED) 1 else 0
+                            val cashewType = when (tx.type) {
+                                TxType.BORROWED -> 3
+                                TxType.LENT -> 4
+                                else -> null
+                            }
+                            db.execSQL(
+                                "INSERT INTO transactions (transaction_pk, name, amount, note, category_fk, sub_category_fk, wallet_fk, date_created, date_time_modified, income, type, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                arrayOf(txPk, tx.title, signedAmt, tx.note, mainCatPk, subCatPk, wPk, dateSec, dateSec, isIncFlag, cashewType, paidInt)
+                            )
+                        }
+                    }
+
+                    budgets.forEachIndexed { idx, b ->
+                        val bPk = UUID.randomUUID().toString()
+                        db.execSQL(
+                            "INSERT INTO budgets (budget_pk, name, amount, colour, start_date, end_date, income, archived, period_length, date_created, date_time_modified, pinned, \"order\", wallet_fk) VALUES (?, ?, ?, ?, ?, ?, 0, 0, 1, ?, ?, 1, ?, ?)",
+                            arrayOf(bPk, b.name, b.limitAmount, hexToCashewColour(b.colorHex), nowSec, nowSec + 2_592_000L, nowSec, nowSec, idx, defaultWalletPk)
+                        )
+                    }
+
+                    goals.forEachIndexed { idx, g ->
+                        val gPk = UUID.randomUUID().toString()
+                        db.execSQL(
+                            "INSERT INTO objectives (objective_pk, type, name, amount, \"order\", colour, date_created, date_time_modified, income, pinned, archived, wallet_fk) VALUES (?, 0, ?, ?, ?, ?, ?, ?, 0, 1, 0, ?)",
+                            arrayOf(gPk, g.name, g.targetAmount, idx, hexToCashewColour(g.colorHex), nowSec, nowSec, defaultWalletPk)
+                        )
+                    }
+
+                    associatedTitles.forEachIndexed { idx, a ->
+                        val aPk = UUID.randomUUID().toString()
+                        val cPk = catIdToPk[a.categoryId] ?: defaultCatPk
+                        db.execSQL(
+                            "INSERT INTO associated_titles (associated_title_pk, category_fk, title, date_created, date_time_modified, \"order\", is_exact_match, archived) VALUES (?, ?, ?, ?, ?, ?, ?, 0)",
+                            arrayOf(aPk, cPk, a.title, nowSec, nowSec, idx, if (a.isExactMatch) 1 else 0)
+                        )
+                    }
+
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
+                }
+            } finally {
+                db.close()
+            }
+            return outFile.readBytes()
+        } finally {
+            if (outFile.exists()) outFile.delete()
+        }
+    }
+}
