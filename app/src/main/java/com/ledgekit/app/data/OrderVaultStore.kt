@@ -664,13 +664,13 @@ object OrderVaultStore {
                     if (l > 1_000_000_000L) return l * 1000L
                 }
                 is String -> {
-                    val s = v.trim().replace(Regex("\s+"), " ")
+                    val s = v.trim().replace(Regex("\\s+"), " ")
                     if (s.isBlank() || s.equals("null", ignoreCase = true)) continue
                     s.toLongOrNull()?.let { l ->
                         if (l > 1_000_000_000_000L) return l
                         if (l > 1_000_000_000L) return l * 1000L
                     }
-                    val cleanedIso = s.replace(Regex("\.\d+(Z|[+-]\d\d:?\d\d)$"), "$1")
+                    val cleanedIso = s.replace(Regex("\\.\\d+(Z|[+-]\\d\\d:?\\d\\d)$"), "$1")
                     val formatsWithYear = listOf(
                         "yyyy-MM-dd HH:mm:ss",
                         "yyyy-MM-dd HH:mm",
@@ -837,7 +837,7 @@ object OrderVaultStore {
 
         // 2. Tea & Coffee
         if (hay.contains("teabon") || hay.contains("chai") || hay.contains("coffee") ||
-            Regex("\btea\b").containsMatchIn(hay)
+            Regex("\\btea\\b").containsMatchIn(hay)
         ) {
             findByName("Tea & Coffee", "Coffee", "Tea")?.let { return it }
         }
