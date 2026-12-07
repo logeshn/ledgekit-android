@@ -1,6 +1,7 @@
 package com.ledgekit.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -11,26 +12,32 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEmojiHelper
+import com.ledgekit.app.data.InsightsEngine
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.viewmodel.FinanceUiState
-import java.util.*
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private enum class InsightRange(val label: String, val days: Int?) {
     DAYS_7("7D", 7),
@@ -40,237 +47,110 @@ private enum class InsightRange(val label: String, val days: Int?) {
     ALL("All Time", null)
 }
 
-private data class InsightBucket(
+private data class SubcategoryTreeNode(
     val id: String,
-    val title: String,
-    val subtitle: String,
+    val name: String,
     val emoji: String,
     val amount: Double,
-    val sharePct: Float,
-    val accent: Color,
+    val pctOfCategory: Int,
+    val txCount: Int,
     val txs: List<TransactionEntity>
+)
+
+private data class CategoryTreeNode(
+    val id: String,
+    val name: String,
+    val emoji: String,
+    val amount: Double,
+    val pctOfOutgoing: Int,
+    val ringFraction: Float,
+    val txCount: Int,
+    val txs: List<TransactionEntity>,
+    val subcategories: List<SubcategoryTreeNode>
 )
 
 @Composable
 fun AnalyticsScreen(state: FinanceUiState) {
-    var selectedRange by remember { mutableStateOf(InsightRange.DAYS_30) }
-    var activeTab by remember { mutableIntStateOf(0) } // 0=Overview, 1=Categories, 2=Subcategories, 3=Habits & Titles
+    var selectedRange by remember { mutableStateOf(InsightRange.ALL) }
+    var excludeFixed by remember { mutableStateOf(false) }
+    var activeTab by remember { mutableIntStateOf(0) } // 0=Overview, 1=Category Tree, 2=Food & Online, 3=Habits & Sim, 4=Health & Forecast
     var expandedTileId by remember { mutableStateOf<String?>(null) }
 
-    val rangeTxs = remember(state.filteredTransactions, selectedRange) {
-        val d = selectedRange.days
-        if (d == null) state.filteredTransactions
-        else {
-            val cutoff = System.currentTimeMillis() - d.toLong() * 86_400_000L
-            state.filteredTransactions.filter { it.dateMillis >= cutoff }
-        }
-    }
+    // What-If Simulator Sliders
+    var cutOnlinePct by remember { mutableFloatStateOf(30f) }
+    var cutSnacksPct by remember { mutableFloatStateOf(20f) }
+    var cutShopPct by remember { mutableFloatStateOf(15f) }
 
-    val expenseTxs = remember(rangeTxs) { rangeTxs.filter { it.type == TxType.EXPENSE } }
-    val incomeTxs = remember(rangeTxs) { rangeTxs.filter { it.type == TxType.INCOME } }
-    val totalExpense = remember(expenseTxs) { expenseTxs.sumOf { it.amount } }
-    val totalIncome = remember(incomeTxs) { incomeTxs.sumOf { it.amount } }
-    val netFlow = totalIncome - totalExpense
-    val savingsRate = if (totalIncome > 0) ((netFlow / totalIncome) * 100.0).toInt() else 0
-
-    val activeDays = remember(expenseTxs) {
-        expenseTxs.map {
-            val c = Calendar.getInstance().apply { timeInMillis = it.dateMillis }
-            "${c.get(Calendar.YEAR)}-${c.get(Calendar.DAY_OF_YEAR)}"
-        }.distinct().size.coerceAtLeast(1)
-    }
-    val avgPerActiveDay = totalExpense / activeDays
-    val largestTx = remember(expenseTxs) { expenseTxs.maxByOrNull { it.amount } }
-    val weekendTxs = remember(expenseTxs) {
-        expenseTxs.filter {
-            val dow = Calendar.getInstance().apply { timeInMillis = it.dateMillis }.get(Calendar.DAY_OF_WEEK)
-            dow == Calendar.SATURDAY || dow == Calendar.SUNDAY
-        }
-    }
-    val weekdayTxs = remember(expenseTxs) {
-        expenseTxs.filter {
-            val dow = Calendar.getInstance().apply { timeInMillis = it.dateMillis }.get(Calendar.DAY_OF_WEEK)
-            dow != Calendar.SATURDAY && dow != Calendar.SUNDAY
-        }
+    val intel = remember(state.filteredTransactions, state.categories, selectedRange, excludeFixed) {
+        InsightsEngine.compute(state.filteredTransactions, state.categories, selectedRange.days, excludeFixed)
     }
 
     val catMap = remember(state.categories) { state.categories.associateBy { it.id } }
 
-    // Parent Category Buckets
-    val categoryBuckets = remember(expenseTxs, catMap, totalExpense) {
-        val grouped = expenseTxs.groupBy { tx ->
+    // Filtered expense transactions matching current range + excludeFixed for inline drill-downs
+    val rangeExpenseTxs = remember(state.filteredTransactions, selectedRange, excludeFixed, catMap) {
+        val cutoff = selectedRange.days?.let { System.currentTimeMillis() - it.toLong() * 86_400_000L } ?: 0L
+        state.filteredTransactions.filter { tx ->
+            if (!tx.isPaid || tx.type != TxType.EXPENSE || tx.dateMillis < cutoff) return@filter false
+            if (excludeFixed) {
+                val c = catMap[tx.categoryId]
+                val pName = (c?.parentCategoryId?.let { catMap[it]?.name } ?: c?.name ?: "").lowercase()
+                if (pName.contains("rent") || pName.contains("business")) return@filter false
+            }
+            true
+        }
+    }
+
+    // Hierarchical Category -> Subcategory Tree
+    val categoryTree = remember(rangeExpenseTxs, catMap) {
+        val totalExp = rangeExpenseTxs.sumOf { it.amount }
+        val groupedByParent = rangeExpenseTxs.groupBy { tx ->
             val c = catMap[tx.categoryId]
             c?.parentCategoryId ?: tx.categoryId
         }
-        grouped.map { (parentId, list) ->
+        groupedByParent.map { (parentId, parentList) ->
             val pCat = catMap[parentId]
-            val name = pCat?.name ?: "Other"
-            val sum = list.sumOf { it.amount }
-            val pct = if (totalExpense > 0) (sum / totalExpense).toFloat() else 0f
-            InsightBucket(
-                id = "cat_$parentId",
-                title = name,
-                subtitle = "${list.size} txns • Avg ${formatINR(sum / list.size.coerceAtLeast(1))}",
-                emoji = CategoryEmojiHelper.emojiFor(name, null, false),
-                amount = sum,
-                sharePct = pct,
-                accent = Color(pCat?.colorHex ?: 0xFF6366F1),
-                txs = list.sortedByDescending { it.dateMillis }
-            )
-        }.sortedByDescending { it.amount }
-    }
+            val pName = pCat?.name ?: "Other"
+            val pSum = parentList.sumOf { it.amount }
+            val pFrac = if (totalExp > 0) (pSum / totalExp).toFloat() else 0f
+            val pPct = (pFrac * 100f).roundToInt()
 
-    // Subcategory Buckets (explicitly breaks down every subcategory with its parent!)
-    val subcategoryBuckets = remember(expenseTxs, catMap, totalExpense) {
-        val grouped = expenseTxs.groupBy { it.categoryId }
-        grouped.map { (catId, list) ->
-            val c = catMap[catId]
-            val parent = c?.parentCategoryId?.let { catMap[it] }
-            val subName = c?.name ?: "General"
-            val parentName = parent?.name
-            val displayTitle = if (parentName != null) "$parentName › $subName" else "$subName (Direct)"
-            val sum = list.sumOf { it.amount }
-            val pct = if (totalExpense > 0) (sum / totalExpense).toFloat() else 0f
-            InsightBucket(
-                id = "sub_$catId",
-                title = displayTitle,
-                subtitle = "${list.size} txns • ${(pct * 100).toInt()}% of spend • Avg ${formatINR(sum / list.size.coerceAtLeast(1))}",
-                emoji = CategoryEmojiHelper.emojiFor(subName, parentName, false),
-                amount = sum,
-                sharePct = pct,
-                accent = Color(c?.colorHex ?: parent?.colorHex ?: 0xFF38BDF8),
-                txs = list.sortedByDescending { it.dateMillis }
-            )
-        }.sortedByDescending { it.amount }
-    }
+            val subGroups = parentList
+                .filter { tx -> catMap[tx.categoryId]?.parentCategoryId != null }
+                .groupBy { it.categoryId }
 
-    // Top Titles / Merchants Buckets
-    val titleBuckets = remember(expenseTxs, catMap, totalExpense) {
-        expenseTxs
-            .filter { it.title.isNotBlank() }
-            .groupBy { it.title.trim() }
-            .map { (t, list) ->
-                val sum = list.sumOf { it.amount }
-                val sampleCat = catMap[list.first().categoryId]
-                val parent = sampleCat?.parentCategoryId?.let { catMap[it] }
-                val pct = if (totalExpense > 0) (sum / totalExpense).toFloat() else 0f
-                InsightBucket(
-                    id = "title_$t",
-                    title = t,
-                    subtitle = "${list.size}× • Avg ${formatINR(sum / list.size.coerceAtLeast(1))} • ${sampleCat?.name ?: "Other"}",
-                    emoji = CategoryEmojiHelper.emojiFor(sampleCat?.name ?: t, parent?.name, false),
-                    amount = sum,
-                    sharePct = pct,
-                    accent = Color(0xFFF59E0B),
-                    txs = list.sortedByDescending { it.dateMillis }
+            val subNodes = subGroups.map { (subId, subList) ->
+                val sCat = catMap[subId]
+                val sName = sCat?.name ?: "Subcategory"
+                val sSum = subList.sumOf { it.amount }
+                val sPct = if (pSum > 0) ((sSum / pSum) * 100.0).roundToInt() else 0
+                SubcategoryTreeNode(
+                    id = "tree_sub_${parentId}_$subId",
+                    name = sName,
+                    emoji = CategoryEmojiHelper.emojiFor(sName, pName, false),
+                    amount = sSum,
+                    pctOfCategory = sPct,
+                    txCount = subList.size,
+                    txs = subList.sortedByDescending { it.dateMillis }
                 )
-            }
-            .sortedByDescending { it.amount }
-            .take(15)
+            }.sortedByDescending { it.amount }
+
+            CategoryTreeNode(
+                id = "tree_cat_$parentId",
+                name = pName,
+                emoji = CategoryEmojiHelper.emojiFor(pName, null, false),
+                amount = pSum,
+                pctOfOutgoing = pPct,
+                ringFraction = pFrac.coerceIn(0.03f, 1f),
+                txCount = parentList.size,
+                txs = parentList.sortedByDescending { it.dateMillis },
+                subcategories = subNodes
+            )
+        }.sortedByDescending { it.amount }
     }
 
-    // Time of Day Buckets (Morning, Afternoon, Evening, Night)
-    val timeOfDayBuckets = remember(expenseTxs, totalExpense) {
-        val slots = listOf(
-            Triple("tod_morning", "Morning (5 AM – 12 PM)", "🌅") to (5..11),
-            Triple("tod_afternoon", "Afternoon (12 PM – 5 PM)", "☀️") to (12..16),
-            Triple("tod_evening", "Evening (5 PM – 9 PM)", "🌆") to (17..20),
-            Triple("tod_night", "Night (9 PM – 5 AM)", "🌙") to null
-        )
-        slots.map { (meta, range) ->
-            val list = expenseTxs.filter { tx ->
-                val hr = Calendar.getInstance().apply { timeInMillis = tx.dateMillis }.get(Calendar.HOUR_OF_DAY)
-                if (range != null) hr in range else (hr >= 21 || hr < 5)
-            }
-            val sum = list.sumOf { it.amount }
-            val pct = if (totalExpense > 0) (sum / totalExpense).toFloat() else 0f
-            InsightBucket(
-                id = meta.first,
-                title = meta.second,
-                subtitle = "${list.size} txns • ${(pct * 100).toInt()}% of spend",
-                emoji = meta.third,
-                amount = sum,
-                sharePct = pct,
-                accent = Color(0xFFA78BFA),
-                txs = list.sortedByDescending { it.dateMillis }
-            )
-        }
-    }
-
-    // Day of Week Buckets
-    val weekdayBuckets = remember(expenseTxs, totalExpense) {
-        val days = listOf(
-            Calendar.MONDAY to "Monday",
-            Calendar.TUESDAY to "Tuesday",
-            Calendar.WEDNESDAY to "Wednesday",
-            Calendar.THURSDAY to "Thursday",
-            Calendar.FRIDAY to "Friday",
-            Calendar.SATURDAY to "Saturday",
-            Calendar.SUNDAY to "Sunday"
-        )
-        days.map { (dow, name) ->
-            val list = expenseTxs.filter {
-                Calendar.getInstance().apply { timeInMillis = it.dateMillis }.get(Calendar.DAY_OF_WEEK) == dow
-            }
-            val sum = list.sumOf { it.amount }
-            val pct = if (totalExpense > 0) (sum / totalExpense).toFloat() else 0f
-            InsightBucket(
-                id = "dow_$dow",
-                title = name,
-                subtitle = "${list.size} txns • Avg ${formatINR(sum / list.size.coerceAtLeast(1))}",
-                emoji = if (dow == Calendar.SATURDAY || dow == Calendar.SUNDAY) "🎉" else "📅",
-                amount = sum,
-                sharePct = pct,
-                accent = Color(0xFF34D399),
-                txs = list.sortedByDescending { it.dateMillis }
-            )
-        }
-    }
-
-    // KPI Tiles for Overview (all clickable to load transactions right underneath)
-    val kpiBuckets = remember(expenseTxs, incomeTxs, weekendTxs, weekdayTxs, largestTx, totalExpense, totalIncome, netFlow, avgPerActiveDay, savingsRate) {
-        listOf(
-            InsightBucket(
-                id = "kpi_expense",
-                title = "Total Spend",
-                subtitle = "${expenseTxs.size} expenses • Avg ${formatINR(avgPerActiveDay)}/active day",
-                emoji = "💸",
-                amount = totalExpense,
-                sharePct = 1f,
-                accent = Color(0xFFFF5A5F),
-                txs = expenseTxs.sortedByDescending { it.dateMillis }
-            ),
-            InsightBucket(
-                id = "kpi_income",
-                title = "Total Income",
-                subtitle = "${incomeTxs.size} entries • Savings rate $savingsRate%",
-                emoji = "💰",
-                amount = totalIncome,
-                sharePct = 1f,
-                accent = Color(0xFF22C55E),
-                txs = incomeTxs.sortedByDescending { it.dateMillis }
-            ),
-            InsightBucket(
-                id = "kpi_largest",
-                title = "Largest Expense",
-                subtitle = largestTx?.title?.ifBlank { "Single transaction" } ?: "No expenses",
-                emoji = "🔥",
-                amount = largestTx?.amount ?: 0.0,
-                sharePct = if (totalExpense > 0 && largestTx != null) (largestTx.amount / totalExpense).toFloat() else 0f,
-                accent = Color(0xFFF97316),
-                txs = listOfNotNull(largestTx)
-            ),
-            InsightBucket(
-                id = "kpi_weekend",
-                title = "Weekend Spend",
-                subtitle = "${weekendTxs.size} txns vs ${weekdayTxs.size} weekday txns",
-                emoji = "🗓️",
-                amount = weekendTxs.sumOf { it.amount },
-                sharePct = if (totalExpense > 0) (weekendTxs.sumOf { it.amount } / totalExpense).toFloat() else 0f,
-                accent = Color(0xFF818CF8),
-                txs = weekendTxs.sortedByDescending { it.dateMillis }
-            )
-        )
+    val activeWalletName = remember(state.selectedWalletId, state.wallets) {
+        state.wallets.firstOrNull { it.id == state.selectedWalletId }?.name ?: "Expense Intelligence"
     }
 
     LazyColumn(
@@ -278,23 +158,37 @@ fun AnalyticsScreen(state: FinanceUiState) {
             .fillMaxSize()
             .background(Color(0xFF0B0D12)),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Header + Range Chips + Exclude Fixed Toggle + Section Tabs
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "Detailed Insights",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-                Text(
-                    "Tap any tile below to inspect its transactions right underneath.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF94A3B8)
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = activeWalletName,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "${intel.txCount} expenses • ${intel.activeDays} active days",
+                            fontSize = 12.sp,
+                            color = Color(0xFF94A3B8)
+                        )
+                    }
+                    FilterChip(
+                        selected = excludeFixed,
+                        onClick = { excludeFixed = !excludeFixed },
+                        label = { Text("Excl. Rent/Biz", fontSize = 11.sp) }
+                    )
+                }
 
-                // Range Filter Chips
+                // Date Range Filter Pills
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(InsightRange.entries) { r ->
                         FilterChip(
@@ -308,326 +202,679 @@ fun AnalyticsScreen(state: FinanceUiState) {
                     }
                 }
 
-                // Insight Section Tabs
+                // 5 Clean User-Friendly Navigation Tabs
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val tabs = listOf("Overview", "Categories", "Subcategories", "Habits & Titles")
+                    val tabs = listOf("Overview", "Category Tree", "Food & Online", "Habits & Sim", "Health & Forecast")
                     items(tabs.indices.toList()) { idx ->
-                        FilterChip(
-                            selected = activeTab == idx,
-                            onClick = {
+                        val isSel = activeTab == idx
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSel) Color(0xFF6366F1) else Color(0xFF151922),
+                            border = BorderStroke(1.dp, if (isSel) Color(0xFF818CF8) else Color(0xFF23293A)),
+                            modifier = Modifier.clickable {
                                 activeTab = idx
                                 expandedTileId = null
-                            },
-                            label = { Text(tabs[idx], fontSize = 12.sp, fontWeight = if (activeTab == idx) FontWeight.Bold else FontWeight.Normal) }
-                        )
-                    }
-                }
-            }
-        }
-
-        when (activeTab) {
-            0 -> {
-                // Overview: KPIs + Top 5 Subcategories + Top 5 Categories
-                item {
-                    SectionLabel("Key Metrics (tap to view transactions)")
-                }
-                items(kpiBuckets, key = { it.id }) { bucket ->
-                    ExpandableInsightTile(
-                        bucket = bucket,
-                        isExpanded = expandedTileId == bucket.id,
-                        onToggle = { expandedTileId = if (expandedTileId == bucket.id) null else bucket.id },
-                        state = state
-                    )
-                }
-
-                item {
-                    Spacer(Modifier.height(4.dp))
-                    SectionLabel("Top Subcategories (${subcategoryBuckets.size})")
-                }
-                items(subcategoryBuckets.take(5), key = { "ov_${it.id}" }) { bucket ->
-                    val keyId = "ov_${bucket.id}"
-                    ExpandableInsightTile(
-                        bucket = bucket,
-                        isExpanded = expandedTileId == keyId,
-                        onToggle = { expandedTileId = if (expandedTileId == keyId) null else keyId },
-                        state = state
-                    )
-                }
-            }
-            1 -> {
-                item {
-                    SectionLabel("All Categories (${categoryBuckets.size})")
-                }
-                if (categoryBuckets.isEmpty()) {
-                    item { EmptyInsightCard() }
-                } else {
-                    items(categoryBuckets, key = { it.id }) { bucket ->
-                        ExpandableInsightTile(
-                            bucket = bucket,
-                            isExpanded = expandedTileId == bucket.id,
-                            onToggle = { expandedTileId = if (expandedTileId == bucket.id) null else bucket.id },
-                            state = state
-                        )
-                    }
-                }
-            }
-            2 -> {
-                item {
-                    SectionLabel("Subcategory Breakdown (${subcategoryBuckets.size})")
-                }
-                if (subcategoryBuckets.isEmpty()) {
-                    item { EmptyInsightCard() }
-                } else {
-                    items(subcategoryBuckets, key = { it.id }) { bucket ->
-                        ExpandableInsightTile(
-                            bucket = bucket,
-                            isExpanded = expandedTileId == bucket.id,
-                            onToggle = { expandedTileId = if (expandedTileId == bucket.id) null else bucket.id },
-                            state = state
-                        )
-                    }
-                }
-            }
-            3 -> {
-                item { SectionLabel("Top Titles & Merchants") }
-                items(titleBuckets, key = { it.id }) { bucket ->
-                    ExpandableInsightTile(
-                        bucket = bucket,
-                        isExpanded = expandedTileId == bucket.id,
-                        onToggle = { expandedTileId = if (expandedTileId == bucket.id) null else bucket.id },
-                        state = state
-                    )
-                }
-
-                item {
-                    Spacer(Modifier.height(6.dp))
-                    SectionLabel("Spend by Time of Day")
-                }
-                items(timeOfDayBuckets, key = { it.id }) { bucket ->
-                    ExpandableInsightTile(
-                        bucket = bucket,
-                        isExpanded = expandedTileId == bucket.id,
-                        onToggle = { expandedTileId = if (expandedTileId == bucket.id) null else bucket.id },
-                        state = state
-                    )
-                }
-
-                item {
-                    Spacer(Modifier.height(6.dp))
-                    SectionLabel("Spend by Day of Week")
-                }
-                items(weekdayBuckets, key = { it.id }) { bucket ->
-                    ExpandableInsightTile(
-                        bucket = bucket,
-                        isExpanded = expandedTileId == bucket.id,
-                        onToggle = { expandedTileId = if (expandedTileId == bucket.id) null else bucket.id },
-                        state = state
-                    )
-                }
-            }
-        }
-
-        item { Spacer(Modifier.height(72.dp)) }
-    }
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        color = Color(0xFF94A3B8),
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
-    )
-}
-
-@Composable
-private fun EmptyInsightCard() {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF151922),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(
-            "No expense data in this range.",
-            color = Color(0xFF94A3B8),
-            modifier = Modifier.padding(16.dp)
-        )
-    }
-}
-
-@Composable
-private fun ExpandableInsightTile(
-    bucket: InsightBucket,
-    isExpanded: Boolean,
-    onToggle: () -> Unit,
-    state: FinanceUiState
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF151922),
-        border = BorderStroke(
-            width = if (isExpanded) 1.5.dp else 0.7.dp,
-            color = if (isExpanded) bucket.accent else Color(0xFF23293A)
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onToggle() }
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = bucket.accent.copy(alpha = 0.2f),
-                    modifier = Modifier.size(42.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(bucket.emoji, fontSize = 19.sp)
-                    }
-                }
-
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = bucket.title,
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = bucket.subtitle,
-                        color = Color(0xFF94A3B8),
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = formatINR(bucket.amount),
-                        color = bucket.accent,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Icon(
-                        imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = if (isExpanded) "Collapse" else "Expand",
-                        tint = Color(0xFF94A3B8),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            // Share progress bar
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(Color(0xFF23293A))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(bucket.sharePct.coerceIn(0.02f, 1f))
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(bucket.accent)
-                )
-            }
-
-            // Inline Drill-Down Data loaded directly next to / below the clicked tile
-            if (isExpanded) {
-                HorizontalDivider(color = Color(0xFF23293A), thickness = 1.dp)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Matching Transactions (${bucket.txs.size})",
-                        color = Color(0xFFCBD5E1),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    TextButton(
-                        onClick = onToggle,
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                        modifier = Modifier.height(24.dp)
-                    ) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color(0xFF94A3B8), modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Hide", fontSize = 11.sp, color = Color(0xFF94A3B8))
-                    }
-                }
-
-                if (bucket.txs.isEmpty()) {
-                    Text("No transactions in this bucket.", fontSize = 12.sp, color = Color(0xFF64748B))
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        bucket.txs.take(25).forEach { tx ->
-                            val catName = state.categoryDisplayName(tx.categoryId)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0xFF1D2230))
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        text = tx.title.ifBlank { catName },
-                                        color = Color(0xFFF1F5F9),
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "$catName • ${formatShortDate(tx.dateMillis)}",
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (tx.note.isNotBlank()) {
-                                        Text(
-                                            text = tx.note,
-                                            color = Color(0xFF64748B),
-                                            fontSize = 10.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = formatINR(tx.amount),
-                                    color = if (tx.type == TxType.INCOME) Color(0xFF22C55E) else Color(0xFFFF6B6B),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
                             }
-                        }
-                        if (bucket.txs.size > 25) {
+                        ) {
                             Text(
-                                text = "+ ${bucket.txs.size - 25} more transactions",
-                                fontSize = 11.sp,
-                                color = Color(0xFF818CF8),
-                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                                text = tabs[idx],
+                                color = if (isSel) Color.White else Color(0xFF94A3B8),
+                                fontSize = 12.sp,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                             )
                         }
                     }
                 }
             }
         }
+
+        when (activeTab) {
+            // ================= TAB 0: OVERVIEW =================
+            0 -> {
+                // Smart Insights Strip
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionLabel("Smart Insights")
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MiniStatCard(
+                                title = "Latest MoM",
+                                value = intel.momLatestLabel,
+                                badge = intel.momPct?.let { "${if (it >= 0) "↑" else "↓"}${abs(it).roundToInt()}%" } ?: "—",
+                                badgeColor = if ((intel.momPct ?: 0.0) > 0) Color(0xFFFF6B6B) else Color(0xFF22C55E),
+                                modifier = Modifier.weight(1f)
+                            )
+                            MiniStatCard(
+                                title = "Peak Spend Day",
+                                value = intel.peakDayLabel,
+                                badge = "Peak",
+                                badgeColor = Color(0xFFF59E0B),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MiniStatCard(
+                                title = "Weekend vs Weekday",
+                                value = "${formatINR(intel.weekendAvg)} / ${formatINR(intel.weekdayAvg)}",
+                                badge = "Avg/Day",
+                                badgeColor = Color(0xFF818CF8),
+                                modifier = Modifier.weight(1f)
+                            )
+                            MiniStatCard(
+                                title = "Online Cadence",
+                                value = intel.onlineCadenceText,
+                                badge = "Delivery",
+                                badgeColor = Color(0xFF38BDF8),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+
+                // KPI Cards
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionLabel("Key Totals")
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            KpiCard("Total Spend", formatINR(intel.totalSpend), "${intel.txCount} tx • ${formatINR(intel.avgTx)} avg", Color(0xFFFF6B6B), Modifier.weight(1f))
+                            KpiCard("Avg Daily", formatINR(intel.avgDaily), "${intel.activeDays} active days", Color(0xFF818CF8), Modifier.weight(1f))
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            KpiCard("Online Food", formatINR(intel.onlineSpend), "${intel.onlineCount} orders", Color(0xFF6366F1), Modifier.weight(1f))
+                            KpiCard("Normal Food", formatINR(intel.normalFoodSpend), "${intel.normalFoodCount} tx", Color(0xFF10B981), Modifier.weight(1f))
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            KpiCard("Karur Spend", formatINR(intel.karurSpend), "Tagged Karur", Color(0xFF10B981), Modifier.weight(1f))
+                            KpiCard("Chennai Spend", formatINR(intel.chennaiSpend), "Tagged Chennai", Color(0xFF818CF8), Modifier.weight(1f))
+                        }
+                    }
+                }
+
+                // Monthly Spend Trend (Normal vs Online)
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF151922),
+                        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Monthly Spend Trend (Normal vs Online)", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            val bars = intel.monthlyBars.takeLast(8)
+                            val maxVal = bars.maxOfOrNull { it.normal + it.online }?.coerceAtLeast(1.0) ?: 1.0
+                            if (bars.isEmpty()) {
+                                Text("No monthly data yet.", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            } else {
+                                bars.forEach { b ->
+                                    val tot = b.normal + b.online
+                                    val normFrac = (b.normal / maxVal).toFloat().coerceIn(0f, 1f)
+                                    val onFrac = (b.online / maxVal).toFloat().coerceIn(0f, 1f)
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text(b.monthKey, color = Color(0xFFCBD5E1), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                            Text("${formatINR(tot)} (Online ${formatCompactINR(b.online)})", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF23293A))
+                                        ) {
+                                            if (normFrac > 0f) Box(Modifier.fillMaxWidth(normFrac).fillMaxHeight().background(Color(0xFF475569)))
+                                            if (onFrac > 0f) Box(Modifier.fillMaxWidth(onFrac).fillMaxHeight().background(Color(0xFF6366F1)))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Day of Week Pattern
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF151922),
+                        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Day of Week Pattern (Mon–Sun)", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            val labels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                            val maxDow = intel.dowTotals.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(110.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                labels.forEachIndexed { idx, lbl ->
+                                    val v = intel.dowTotals.getOrElse(idx) { 0.0 }
+                                    val hFrac = (v / maxDow).toFloat().coerceIn(0.06f, 1f)
+                                    val isWknd = idx >= 5
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Bottom,
+                                        modifier = Modifier.weight(1f).fillMaxHeight()
+                                    ) {
+                                        Text(formatCompactINR(v), fontSize = 9.sp, color = Color(0xFF94A3B8), maxLines = 1)
+                                        Spacer(Modifier.height(4.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .width(18.dp)
+                                                .fillMaxHeight(hFrac * 0.72f)
+                                                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                                                .background(if (isWknd) Color(0xFF6366F1) else Color(0xFF475569))
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(lbl, fontSize = 11.sp, color = if (isWknd) Color(0xFF818CF8) else Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ================= TAB 1: CATEGORY -> SUBCATEGORY TREE =================
+            1 -> {
+                item { SectionLabel("Tap any category or subcategory to inspect transactions") }
+                if (categoryTree.isEmpty()) {
+                    item { EmptyInsightCard() }
+                } else {
+                    items(categoryTree, key = { it.id }) { catNode ->
+                        CategoryTreeSection(
+                            node = catNode,
+                            expandedTileId = expandedTileId,
+                            onToggleTile = { id -> expandedTileId = if (expandedTileId == id) null else id },
+                            state = state
+                        )
+                    }
+                }
+            }
+
+            // ================= TAB 2: FOOD & ONLINE ORDERS =================
+            2 -> {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionLabel("Online vs Normal Food")
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            KpiCard("Online Orders", formatINR(intel.onlineSpend), "${intel.onlineCount} orders", Color(0xFF6366F1), Modifier.weight(1f))
+                            KpiCard("Normal Food", formatINR(intel.normalFoodSpend), "${intel.normalFoodCount} tx", Color(0xFF10B981), Modifier.weight(1f))
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            KpiCard("Swiggy", formatINR(intel.swiggySpend), "${intel.swiggyCount} orders", Color(0xFFF97316), Modifier.weight(1f))
+                            KpiCard("Zomato", formatINR(intel.zomatoSpend), "${intel.zomatoCount} orders", Color(0xFFEF4444), Modifier.weight(1f))
+                        }
+                    }
+                }
+
+                item { SectionLabel("Top Restaurants Ordered From (tap to view orders)") }
+                if (intel.topRestaurants.isEmpty()) {
+                    item { EmptyInsightCard("No online restaurant orders parsed in this range.") }
+                } else {
+                    items(intel.topRestaurants, key = { "rest_${it.name}" }) { r ->
+                        val tileKey = "rest_${r.name}"
+                        val isExp = expandedTileId == tileKey
+                        val matchingTxs = remember(rangeExpenseTxs, r.name) {
+                            rangeExpenseTxs.filter { it.note.contains(r.name, ignoreCase = true) || it.title.contains(r.name, ignoreCase = true) }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFF151922),
+                            border = BorderStroke(if (isExp) 1.4.dp else 0.8.dp, if (isExp) Color(0xFF6366F1) else Color(0xFF23293A)),
+                            modifier = Modifier.fillMaxWidth().clickable { expandedTileId = if (isExp) null else tileKey }
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(r.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("${r.platform.ifBlank { "Online" }} • ${r.orders} orders • Avg ${formatINR(r.total / r.orders.coerceAtLeast(1))}", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                    }
+                                    Text(formatINR(r.total), color = Color(0xFFFF6B6B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                }
+                                if (isExp) {
+                                    InlineTxDrillDown(
+                                        title = "${r.name} Orders (${matchingTxs.size})",
+                                        txs = matchingTxs,
+                                        state = state,
+                                        onHide = { expandedTileId = null }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ================= TAB 3: HABITS & WHAT-IF SIMULATOR =================
+            3 -> {
+                // Interactive Monthly Savings What-If Simulator
+                item {
+                    val saveOnline = intel.avgMonthlyOnline * (cutOnlinePct / 100f)
+                    val saveSnacks = intel.avgMonthlySnacksTea * (cutSnacksPct / 100f)
+                    val saveShop = intel.avgMonthlyShopEnt * (cutShopPct / 100f)
+                    val monthlySave = saveOnline + saveSnacks + saveShop
+                    val annualSave = monthlySave * 12.0
+
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(0xFF151922),
+                        border = BorderStroke(1.dp, Color(0xFF4F46E5)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .background(Brush.verticalGradient(listOf(Color(0xFF1E1B4B), Color(0xFF151922))))
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column {
+                                    Text("What-If Savings Simulator", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Text("Slide to test monthly habit cuts", color = Color(0xFFA5B4FC), fontSize = 11.sp)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("Projected / Yr", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                                    Text(formatINR(annualSave), color = Color(0xFF34D399), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
+
+                            SimSliderRow("Cut Online Food Orders", cutOnlinePct, saveOnline) { cutOnlinePct = it }
+                            SimSliderRow("Cut Snacks & Tea/Coffee", cutSnacksPct, saveSnacks) { cutSnacksPct = it }
+                            SimSliderRow("Cut Shopping & Entertainment", cutShopPct, saveShop) { cutShopPct = it }
+
+                            Text(
+                                text = "Total Monthly Savings: ${formatINR(monthlySave)} / mo",
+                                color = Color(0xFF34D399),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.align(Alignment.End)
+                            )
+                        }
+                    }
+                }
+
+                // Time of Day & Ticket Size Distribution
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF151922),
+                        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Spending by Time of Day", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            val slots = listOf("🌅 Morning (5–11)", "☀️ Afternoon (11–16)", "🌆 Evening (16–20)", "🌙 Night (20–05)")
+                            val maxTod = slots.indices.maxOfOrNull { intel.todNormal[it] + intel.todOnline[it] }?.coerceAtLeast(1.0) ?: 1.0
+                            slots.forEachIndexed { i, lbl ->
+                                val tot = intel.todNormal[i] + intel.todOnline[i]
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(lbl, color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                                    Text(formatINR(tot), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF23293A))) {
+                                    Box(Modifier.fillMaxWidth((tot / maxTod).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().background(Color(0xFF818CF8)))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF151922),
+                        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Transaction Size Distribution", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            val bLabels = listOf("< ₹50", "₹50–150", "₹150–500", "₹500–2K", "₹2K+")
+                            val maxB = intel.ticketBucketSums.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
+                            bLabels.forEachIndexed { i, lbl ->
+                                val sum = intel.ticketBucketSums.getOrElse(i) { 0.0 }
+                                val cnt = intel.ticketBucketCounts.getOrElse(i) { 0 }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("$lbl ($cnt tx)", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                                    Text(formatINR(sum), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF23293A))) {
+                                    Box(Modifier.fillMaxWidth((sum / maxB).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().background(Color(0xFF38BDF8)))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Most Frequent Habits (tappable)
+                item { SectionLabel("Most Frequent Spending Habits (tap to view)") }
+                items(intel.topHabits.take(12), key = { "hab_${it.title}" }) { h ->
+                    val tileKey = "hab_${h.title}"
+                    val isExp = expandedTileId == tileKey
+                    val matchingTxs = remember(rangeExpenseTxs, h.title) {
+                        rangeExpenseTxs.filter { it.title.equals(h.title, ignoreCase = true) }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFF151922),
+                        border = BorderStroke(if (isExp) 1.4.dp else 0.7.dp, if (isExp) Color(0xFFF59E0B) else Color(0xFF23293A)),
+                        modifier = Modifier.fillMaxWidth().clickable { expandedTileId = if (isExp) null else tileKey }
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(h.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${h.count}× • Avg ${formatINR(h.total / h.count.coerceAtLeast(1))}", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                }
+                                Text(formatINR(h.total), color = Color(0xFFF59E0B), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+                            if (isExp) {
+                                InlineTxDrillDown("${h.title} (${matchingTxs.size})", matchingTxs, state) { expandedTileId = null }
+                            }
+                        }
+                    }
+                }
+
+                // Largest Single Expenses
+                item { SectionLabel("Largest Single Expenses") }
+                items(intel.largestExpenses.take(10), key = { "big_${it.tx.id}" }) { e ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFF151922),
+                        border = BorderStroke(0.7.dp, Color(0xFF23293A)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(e.tx.title.ifBlank { e.parentCategory }, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${e.parentCategory} • ${e.dateKey}", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                            }
+                            Text(formatINR(e.tx.amount), color = Color(0xFFFF5A5F), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            // ================= TAB 4: HEALTH & FORECAST =================
+            4 -> {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionLabel("Run-Rate & Forecast (Trailing 3 Months)")
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            KpiCard("Lifestyle Run-Rate", "${formatINR(intel.lifestyleRunRateMo)}/mo", "${formatINR(intel.lifestyleRunRateMo * 12)} / yr", Color(0xFF818CF8), Modifier.weight(1f))
+                            KpiCard("Total Run-Rate", "${formatINR(intel.totalRunRateMo)}/mo", "${formatINR(intel.totalRunRateMo * 12)} / yr", Color(0xFFFF6B6B), Modifier.weight(1f))
+                        }
+                    }
+                }
+
+                // Spend DNA: Essential vs Discretionary
+                item {
+                    val dnaTot = (intel.essentialSpend + intel.discretionarySpend).coerceAtLeast(1.0)
+                    val essPct = ((intel.essentialSpend / dnaTot) * 100.0).roundToInt()
+                    val discPct = 100 - essPct
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF151922),
+                        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Spend DNA: Essential vs Discretionary", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Row(modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(99.dp))) {
+                                Box(Modifier.weight(essPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(Color(0xFF10B981)))
+                                Box(Modifier.weight(discPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(Color(0xFF6366F1)))
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Essential $essPct% (${formatCompactINR(intel.essentialSpend)})", color = Color(0xFF10B981), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Discretionary $discPct% (${formatCompactINR(intel.discretionarySpend)})", color = Color(0xFF818CF8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+
+                // Category Momentum (Last 3m vs Prior 3m)
+                item { SectionLabel("Category Momentum (Last 3m vs Prior 3m)") }
+                if (intel.momentum.isEmpty()) {
+                    item { EmptyInsightCard("Need at least 2 months of data to compute momentum.") }
+                } else {
+                    items(intel.momentum, key = { "mom_${it.category}" }) { m ->
+                        val isUp = m.changePct > 0
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFF151922),
+                            border = BorderStroke(0.7.dp, Color(0xFF23293A)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(m.category, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Prior ${formatINR(m.priorAvg)}/mo → Recent ${formatINR(m.recentAvg)}/mo", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isUp) Color(0xFFFF5A5F).copy(alpha = 0.18f) else Color(0xFF10B981).copy(alpha = 0.18f)
+                                ) {
+                                    Text(
+                                        text = "${if (isUp) "↑" else "↓"} ${abs(m.changePct).roundToInt()}%",
+                                        color = if (isUp) Color(0xFFFF6B6B) else Color(0xFF34D399),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item { Spacer(Modifier.height(76.dp)) }
+    }
+}
+
+@Composable
+private fun SimSliderRow(label: String, pct: Float, monthlySave: Double, onChange: (Float) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = Color(0xFFE2E8F0), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text("${pct.roundToInt()}% (Saves ${formatINR(monthlySave)}/mo)", color = Color(0xFFA5B4FC), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+        Slider(value = pct, onValueChange = onChange, valueRange = 0f..100f, steps = 19)
+    }
+}
+
+@Composable
+private fun MiniStatCard(title: String, value: String, badge: String, badgeColor: Color, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFF151922),
+        border = BorderStroke(0.7.dp, Color(0xFF23293A)),
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Text(badge, color = badgeColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(value, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun KpiCard(title: String, value: String, sub: String, accent: Color, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFF151922),
+        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            Text(value, color = accent, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun CategoryTreeSection(
+    node: CategoryTreeNode,
+    expandedTileId: String?,
+    onToggleTile: (String) -> Unit,
+    state: FinanceUiState
+) {
+    val isParentExpanded = expandedTileId == node.id
+
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { onToggleTile(node.id) }
+                .padding(vertical = 6.dp, horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(modifier = Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokeW = 3.dp.toPx()
+                    val inset = strokeW / 2f
+                    val arcSize = Size(size.width - strokeW, size.height - strokeW)
+                    drawArc(Color(0xFF282E42), -90f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(strokeW))
+                    drawArc(Color(0xFF94A3B8), -90f, 360f * node.ringFraction, false, Offset(inset, inset), arcSize, style = Stroke(strokeW, cap = StrokeCap.Round))
+                }
+                Surface(shape = CircleShape, color = Color(0xFF282E42), modifier = Modifier.size(44.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Text(node.emoji, fontSize = 21.sp) }
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(node.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${node.pctOfOutgoing}% of outgoing", color = Color(0xFF94A3B8), fontSize = 12.sp)
+            }
+
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("▾ ${formatINR(node.amount)}", color = Color(0xFFFF6B6B), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("${node.txCount} transactions", color = Color(0xFF94A3B8), fontSize = 12.sp)
+            }
+        }
+
+        if (isParentExpanded) {
+            InlineTxDrillDown("${node.name} Transactions (${node.txs.size})", node.txs, state) { onToggleTile(node.id) }
+        }
+
+        node.subcategories.forEachIndexed { idx, sub ->
+            val isLast = idx == node.subcategories.lastIndex
+            val isSubExpanded = expandedTileId == sub.id
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable { onToggleTile(sub.id) },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Canvas(modifier = Modifier.width(58.dp).fillMaxHeight()) {
+                        val lineX = 27.dp.toPx()
+                        val midY = size.height * 0.42f
+                        val branchColor = Color(0xFF2E3446)
+                        val strokeW = 2.dp.toPx()
+                        drawLine(branchColor, Offset(lineX, 0f), Offset(lineX, if (isLast) midY - 6.dp.toPx() else size.height), strokeW)
+                        val path = Path().apply {
+                            moveTo(lineX, midY - 8.dp.toPx())
+                            quadraticBezierTo(lineX, midY, lineX + 10.dp.toPx(), midY)
+                            lineTo(size.width - 4.dp.toPx(), midY)
+                        }
+                        drawPath(path, branchColor, style = Stroke(strokeW, cap = StrokeCap.Round))
+                    }
+
+                    Row(
+                        modifier = Modifier.weight(1f).padding(vertical = 6.dp, horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFF202536)) {
+                                Text(
+                                    text = "${sub.emoji} ${sub.name}",
+                                    color = Color(0xFFE2E8F0),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                            Text("${sub.pctOfCategory}% of category", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("▾ ${formatINR(sub.amount)}", color = Color(0xFFFF6B6B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("${sub.txCount} transactions", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                        }
+                    }
+                }
+
+                if (isSubExpanded) {
+                    Box(modifier = Modifier.padding(start = 54.dp, bottom = 6.dp)) {
+                        InlineTxDrillDown("${sub.name} (${sub.txs.size})", sub.txs, state) { onToggleTile(sub.id) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InlineTxDrillDown(
+    title: String,
+    txs: List<TransactionEntity>,
+    state: FinanceUiState,
+    onHide: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFF151922),
+        border = BorderStroke(0.8.dp, Color(0xFF2B3245)),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = Color(0xFFCBD5E1), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                TextButton(onClick = onHide, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(24.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = "Hide", tint = Color(0xFF94A3B8), modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Hide", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                }
+            }
+            txs.take(25).forEach { tx ->
+                val catName = state.categoryDisplayName(tx.categoryId)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF1D2230)).padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(tx.title.ifBlank { catName }, color = Color(0xFFF1F5F9), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("$catName • ${formatShortDate(tx.dateMillis)}", color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (tx.note.isNotBlank()) Text(tx.note, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(formatINR(tx.amount), color = if (tx.type == TxType.INCOME) Color(0xFF22C55E) else Color(0xFFFF6B6B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            if (txs.size > 25) {
+                Text("+ ${txs.size - 25} more transactions", fontSize = 11.sp, color = Color(0xFF818CF8), modifier = Modifier.align(Alignment.CenterHorizontally))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(text = text, color = Color(0xFF94A3B8), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp, bottom = 2.dp))
+}
+
+@Composable
+private fun EmptyInsightCard(msg: String = "No expense data in this range.") {
+    Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF151922), modifier = Modifier.fillMaxWidth()) {
+        Text(msg, color = Color(0xFF94A3B8), modifier = Modifier.padding(16.dp))
     }
 }
