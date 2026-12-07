@@ -174,19 +174,24 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
         report('Fetching Swiggy Food orders...');
         await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all', 'Swiggy Food');
       } else {
-        report('Fetching Swiggy Instamart orders...');
-        const imEndpoints = [
-          'https://www.swiggy.com/api/instamart/orders',
-          'https://www.swiggy.com/api/instamart/order/all',
-          'https://www.swiggy.com/api/instamart/order/history',
-          'https://www.swiggy.com/dapi/instamart/orders',
-          'https://www.swiggy.com/mapi/order/all?order_type=INSTAMART'
-        ];
-        for (const ep of imEndpoints) {
-          if (window.__ovStop) break;
-          const ok = await paginateSwiggyEndpoint(ep, 'Instamart');
-          if (ok) break;
-        }
+        report('Opening Swiggy Instamart & more tab...');
+        const clickImTab = () => {
+          const els = Array.from(document.querySelectorAll('div, button, span, a, li'));
+          for (const el of els) {
+            const t = (el.innerText || '').trim().toLowerCase();
+            if (t === 'instamart & more' || t === 'instamart' || t.startsWith('instamart &')) {
+              const r = el.getBoundingClientRect();
+              if (r.width > 40 && r.height > 15 && r.height < 80) {
+                el.click();
+                return true;
+              }
+            }
+          }
+          return false;
+        };
+        clickImTab();
+        await sleep(1600);
+        // Leave apiSucceeded = false so the auto-scroll + "Show More Orders" clicker + DOM fallback runs right below!
       }
     } else if (host.includes('zomato.com')) {
       report('Fetching Zomato history...');
@@ -305,7 +310,7 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
       let clicked = false;
       for (const b of btns) {
         const t = (b.innerText || '').trim().toLowerCase();
-        if (/^(load more|show more|view more|see more|more orders|older orders)$/.test(t)) {
+        if (/^(load more|show more|show more orders|view more|see more|more orders|older orders|load more orders)$/.test(t)) {
           b.click();
           clicked = true;
           break;
@@ -1508,6 +1513,16 @@ private fun OrderVaultWebView(
                         super.onPageFinished(view, url)
                         CookieManager.getInstance().flush()
                         view?.evaluateJavascript(INTERCEPTOR_JS, null)
+                        if (url != null && url.contains("swiggy.com/my-account", ignoreCase = true) &&
+                            currentPlatform == VaultPlatform.INSTAMART
+                        ) {
+                            view?.postDelayed({
+                                view.evaluateJavascript(
+                                    "(function(){ const els=Array.from(document.querySelectorAll('div,button,span,a')); for(const el of els){ const t=(el.innerText||'').trim().toLowerCase(); if(t==='instamart & more'||t.startsWith('instamart &')){ el.click(); break; } } })();",
+                                    null
+                                )
+                            }, 900L)
+                        }
                         if (url != null && url.contains("zomato.com", ignoreCase = true) &&
                             !url.contains("/login", ignoreCase = true) &&
                             !url.contains("/orders", ignoreCase = true)

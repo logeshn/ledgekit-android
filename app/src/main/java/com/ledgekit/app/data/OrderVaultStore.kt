@@ -26,7 +26,7 @@ enum class VaultPlatform(
     ),
     INSTAMART(
         label = "Instamart",
-        ordersUrl = "https://www.swiggy.com/instamart/orders",
+        ordersUrl = "https://www.swiggy.com/my-account/orders",
         loginUrl = "https://www.swiggy.com/my-account",
         accentHex = 0xFFFB923C
     ),
