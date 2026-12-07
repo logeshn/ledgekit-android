@@ -329,14 +329,16 @@ object OrderVaultStore {
 
     fun exportCsv(orders: List<VaultOrder>): String {
         val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+        val q = 34.toChar().toString()
+        val dq = q + q
         val sb = StringBuilder()
         sb.appendLine("Order ID,Platform,Date,District,Merchant/Restaurant,Amount,Status,Item Count,Items")
         orders.forEach { o ->
-            val escMerch = o.restaurant.replace(""", """")
+            val escMerch = o.restaurant.replace(q, dq)
             val itemsClean = o.itemsSummary.trim()
-            val escItems = itemsClean.replace(""", """")
+            val escItems = itemsClean.replace(q, dq)
             val itemCount = if (itemsClean.isBlank()) 0 else itemsClean.split(",").count { it.isNotBlank() }
-            sb.appendLine(""${o.id}","${o.platform}","${fmt.format(Date(o.dateMillis))}","${inferDistrict(o)}","$escMerch",${o.amount},"${o.status}",$itemCount,"$escItems"")
+            sb.appendLine(q + o.id + q + "," + q + o.platform + q + "," + q + fmt.format(Date(o.dateMillis)) + q + "," + q + inferDistrict(o) + q + "," + q + escMerch + q + "," + o.amount + "," + q + o.status + q + "," + itemCount + "," + q + escItems + q)
         }
         return sb.toString()
     }

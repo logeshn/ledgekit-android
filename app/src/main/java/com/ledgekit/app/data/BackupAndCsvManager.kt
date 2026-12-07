@@ -443,12 +443,16 @@ object BackupAndCsvManager {
         val curField = StringBuilder()
         var inQuotes = false
         var i = 0
+        val quote = 34.toChar()
+        val comma = 44.toChar()
+        val cr = 13.toChar()
+        val lf = 10.toChar()
         while (i < csvText.length) {
             val c = csvText[i]
             if (inQuotes) {
-                if (c == '"') {
-                    if (i + 1 < csvText.length && csvText[i + 1] == '"') {
-                        curField.append('"')
+                if (c == quote) {
+                    if (i + 1 < csvText.length && csvText[i + 1] == quote) {
+                        curField.append(quote)
                         i++
                     } else {
                         inQuotes = false
@@ -458,22 +462,19 @@ object BackupAndCsvManager {
                 }
             } else {
                 when (c) {
-                    '"' -> inQuotes = true
-                    ',' -> {
+                    quote -> inQuotes = true
+                    comma -> {
                         currentRow.add(curField.toString())
                         curField.clear()
                     }
-                    '
-' -> {
-                        if (i + 1 < csvText.length && csvText[i + 1] == '
-') i++
+                    cr -> {
+                        if (i + 1 < csvText.length && csvText[i + 1] == lf) i++
                         currentRow.add(curField.toString())
                         curField.clear()
                         rows.add(currentRow)
                         currentRow = mutableListOf()
                     }
-                    '
-' -> {
+                    lf -> {
                         currentRow.add(curField.toString())
                         curField.clear()
                         rows.add(currentRow)
