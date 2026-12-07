@@ -1,6 +1,7 @@
 package com.ledgekit.app.ui.screens
 
 import android.annotation.SuppressLint
+import android.app.DatePickerDialog
 import android.app.Dialog
 import android.graphics.Bitmap
 import android.os.Message
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,11 +56,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
+import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.OrderVaultStore
+import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
+import java.text.SimpleDateFormat
+import java.util.*
 
 private enum class VaultSortMode(val label: String) {
     DATE_DESC("Date: Newest"),
@@ -361,10 +368,14 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OrderVaultScreen(
+    wallets: List<WalletEntity> = emptyList(),
+    categories: List<CategoryEntity> = emptyList(),
+    existingTransactions: List<TransactionEntity> = emptyList(),
+    defaultWalletId: Long? = null,
     onBack: () -> Unit,
     onDownloadCsv: (String) -> Unit,
     onDownloadJson: (String) -> Unit,
-    onImportToLedger: (List<VaultOrder>, Boolean) -> Unit
+    onImportToLedger: (List<VaultOrder>, Long?, Long?, Boolean) -> Unit
 ) {
     val context = LocalContext.current
     var selectedPlatformName by rememberSaveable { mutableStateOf(VaultPlatform.ZOMATO.name) }
@@ -377,6 +388,29 @@ fun OrderVaultScreen(
     var isFetchingAll by remember { mutableStateOf(false) }
     var autoSyncEnabled by remember { mutableStateOf(OrderVaultStore.isAutoSyncEnabled(context)) }
     var syncedIds by remember { mutableStateOf(OrderVaultStore.getSyncedOrderIds(context)) }
+    val expenseCategories = remember(categories) { categories.filter { !it.isIncome } }
+    var syncWalletId by remember(wallets, defaultWalletId) {
+        mutableStateOf(
+            OrderVaultStore.getSyncWalletId(context)
+                ?: defaultWalletId
+                ?: wallets.firstOrNull()?.id
+        )
+    }
+    var syncCategoryId by remember(expenseCategories) {
+        mutableStateOf(
+            OrderVaultStore.getSyncCategoryId(context)
+                ?: expenseCategories.firstOrNull { it.name.equals("Food", ignoreCase = true) }?.id
+                ?: expenseCategories.firstOrNull()?.id
+        )
+    }
+    var syncStartDateMillis by remember { mutableLongStateOf(OrderVaultStore.getSyncStartDateMillis(context)) }
+    var includeAllOlder by remember { mutableStateOf(OrderVaultStore.isIncludeAllOlder(context)) }
+    var showSyncControlsDialog by remember { mutableStateOf(false) }
+    var selectedOrderIds by remember { mutableStateOf(setOf<String>()) }
+
+    val startDateFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.US) }
+    fun isOrderInSyncRange(o: VaultOrder): Boolean = includeAllOlder || o.dateMillis >= syncStartDateMillis
+    fun isOrderMissingFromLedger(o: VaultOrder): Boolean = !OrderVaultStore.existsInLedger(o, existingTransactions)
     var pageProgress by remember { mutableIntStateOf(100) }
     var desktopMode by rememberSaveable { mutableStateOf(true) }
     var lastCapturedMsg by remember { mutableStateOf("Ready • Sign in & tap Fetch All") }
@@ -575,12 +609,14 @@ fun OrderVaultScreen(
                                 OrderVaultStore.saveOrders(context, merged)
                                 if (newlyAdded > 0) sessionCapturedNew += newlyAdded
 
-                                val unsynced = OrderVaultStore.filterUnsynced(context, incoming)
-                                if (autoSyncEnabled && unsynced.isNotEmpty()) {
-                                    OrderVaultStore.markOrdersSynced(context, unsynced.map { it.id })
+                                val eligibleForLedger = incoming.filter { o ->
+                                    isOrderInSyncRange(o) && isOrderMissingFromLedger(o)
+                                }
+                                if (autoSyncEnabled && eligibleForLedger.isNotEmpty()) {
+                                    OrderVaultStore.markOrdersSynced(context, eligibleForLedger.map { it.id })
                                     syncedIds = OrderVaultStore.getSyncedOrderIds(context)
-                                    onImportToLedger(unsynced, true)
-                                    lastCapturedMsg = "Captured +$newlyAdded new • Synced ${unsynced.size} • Total: ${merged.size}"
+                                    onImportToLedger(eligibleForLedger, syncWalletId, syncCategoryId, true)
+                                    lastCapturedMsg = "Captured +$newlyAdded new • Added ${eligibleForLedger.size} to ledger • Total: ${merged.size}"
                                 } else {
                                     lastCapturedMsg = "Captured ${incoming.size} (+$newlyAdded new) • Total: ${merged.size}"
                                 }
@@ -763,31 +799,123 @@ fun OrderVaultScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
+                        val activeWalletLabel = wallets.firstOrNull { it.id == syncWalletId }?.name ?: "Default Wallet"
+                        val activeCatLabel = expenseCategories.firstOrNull { it.id == syncCategoryId }?.name ?: "Food"
+                        val filteredUnsynced = filteredOrders.filter { o ->
+                            isOrderInSyncRange(o) && isOrderMissingFromLedger(o)
+                        }
+                        val chosenOrders = if (selectedOrderIds.isNotEmpty()) {
+                            orders.filter { it.id in selectedOrderIds && isOrderMissingFromLedger(it) }
+                        } else {
+                            filteredUnsynced
+                        }
+
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // Sync Controls Summary Card
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFF151922),
+                                border = BorderStroke(0.8.dp, Color(0xFF2B3245)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = "Sync Target: $activeWalletLabel • $activeCatLabel",
+                                            color = Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = (if (includeAllOlder) "From: All older data" else "From: ${startDateFmt.format(Date(syncStartDateMillis))}") +
+                                                if (autoSyncEnabled) " • Auto-Sync ON" else " • Manual",
+                                            color = Color(0xFF94A3B8),
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                    FilledTonalButton(
+                                        onClick = { showSyncControlsDialog = true },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier.height(32.dp)
+                                    ) {
+                                        Icon(Icons.Default.Tune, contentDescription = "Sync Controls", modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Controls", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+
+                            // Primary Sync Button (syncs selected orders, or all unsynced in current filter)
                             Button(
                                 onClick = {
-                                    if (pendingUnsynced.isNotEmpty()) {
-                                        OrderVaultStore.markOrdersSynced(context, pendingUnsynced.map { it.id })
+                                    if (chosenOrders.isNotEmpty()) {
+                                        OrderVaultStore.markOrdersSynced(context, chosenOrders.map { it.id })
                                         syncedIds = OrderVaultStore.getSyncedOrderIds(context)
-                                        onImportToLedger(pendingUnsynced, false)
+                                        selectedOrderIds = selectedOrderIds - chosenOrders.map { it.id }.toSet()
+                                        onImportToLedger(chosenOrders, syncWalletId, syncCategoryId, false)
                                     }
                                 },
-                                enabled = pendingUnsynced.isNotEmpty(),
+                                enabled = chosenOrders.isNotEmpty(),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth().height(44.dp)
                             ) {
                                 Icon(
-                                    imageVector = if (pendingUnsynced.isEmpty()) Icons.Default.CheckCircle else Icons.Default.Sync,
+                                    imageVector = if (chosenOrders.isEmpty()) Icons.Default.CheckCircle else Icons.Default.Sync,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = if (pendingUnsynced.isEmpty()) "All ${orders.size} Orders Synced to LedgeKit"
-                                    else "Sync ${pendingUnsynced.size} New Orders to Ledger",
-                                    fontWeight = FontWeight.Bold
+                                    text = when {
+                                        chosenOrders.isEmpty() -> "All Visible Orders Synced"
+                                        selectedOrderIds.isNotEmpty() -> "Sync Selected (${chosenOrders.size}) to $activeWalletLabel"
+                                        else -> "Sync ${chosenOrders.size} New to $activeWalletLabel"
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
+                            }
+
+                            // Selection helper row (Select All / Clear) when there are unsynced orders
+                            if (filteredUnsynced.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (selectedOrderIds.isEmpty()) "Tap orders below to pick specific ones"
+                                        else "${selectedOrderIds.size} selected",
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 11.sp
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(
+                                            onClick = { selectedOrderIds = filteredUnsynced.map { it.id }.toSet() },
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                            modifier = Modifier.height(26.dp)
+                                        ) {
+                                            Text("Select All (${filteredUnsynced.size})", fontSize = 11.sp)
+                                        }
+                                        if (selectedOrderIds.isNotEmpty()) {
+                                            TextButton(
+                                                onClick = { selectedOrderIds = emptySet() },
+                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                                modifier = Modifier.height(26.dp)
+                                            ) {
+                                                Text("Clear", fontSize = 11.sp, color = Color(0xFFFF6B6B))
+                                            }
+                                        }
+                                    }
+                                }
                             }
 
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -942,7 +1070,8 @@ fun OrderVaultScreen(
                         }
                     } else {
                         items(filteredOrders, key = { it.id }) { o ->
-                            val isSynced = o.id in syncedIds
+                            val isSynced = !isOrderMissingFromLedger(o)
+                            val isSelected = o.id in selectedOrderIds
                             val pColor = Color(
                                 when {
                                     o.platform.contains("Instamart", ignoreCase = true) -> 0xFFFB923C
@@ -951,15 +1080,29 @@ fun OrderVaultScreen(
                             )
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFF151922),
-                                border = BorderStroke(0.7.dp, Color(0xFF23293A)),
-                                modifier = Modifier.fillMaxWidth()
+                                color = if (isSelected) Color(0xFF1A2236) else Color(0xFF151922),
+                                border = BorderStroke(if (isSelected) 1.2.dp else 0.7.dp, if (isSelected) Color(0xFF6366F1) else Color(0xFF23293A)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !isSynced) {
+                                        selectedOrderIds = if (isSelected) selectedOrderIds - o.id else selectedOrderIds + o.id
+                                    }
                             ) {
                                 Row(
                                     modifier = Modifier.padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
+                                    if (!isSynced) {
+                                        Checkbox(
+                                            checked = isSelected,
+                                            onCheckedChange = { checked ->
+                                                selectedOrderIds = if (checked) selectedOrderIds + o.id else selectedOrderIds - o.id
+                                            },
+                                            modifier = Modifier.size(22.dp).padding(end = 8.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                    }
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(pColor))
@@ -1001,6 +1144,162 @@ fun OrderVaultScreen(
                 }
             }
         }
+    }
+
+    if (showSyncControlsDialog) {
+        AlertDialog(
+            onDismissRequest = { showSyncControlsDialog = false },
+            title = { Text("Sync Controls", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Auto-Sync New Orders", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Automatically add newly captured orders to LedgeKit", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                        }
+                        Switch(
+                            checked = autoSyncEnabled,
+                            onCheckedChange = { enabled ->
+                                autoSyncEnabled = enabled
+                                OrderVaultStore.setAutoSyncEnabled(context, enabled)
+                            }
+                        )
+                    }
+
+                    // Sync Start Date + Include All Older Checkbox
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Sync Start Date", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            OutlinedButton(
+                                enabled = !includeAllOlder,
+                                onClick = {
+                                    val cal = Calendar.getInstance().apply { timeInMillis = syncStartDateMillis }
+                                    DatePickerDialog(
+                                        context,
+                                        { _, y, m, d ->
+                                            val picked = Calendar.getInstance().apply {
+                                                set(y, m, d, 0, 0, 0)
+                                                set(Calendar.MILLISECOND, 0)
+                                            }.timeInMillis
+                                            syncStartDateMillis = picked
+                                            OrderVaultStore.setSyncStartDateMillis(context, picked)
+                                        },
+                                        cal.get(Calendar.YEAR),
+                                        cal.get(Calendar.MONTH),
+                                        cal.get(Calendar.DAY_OF_MONTH)
+                                    ).show()
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.height(30.dp)
+                            ) {
+                                Text(startDateFmt.format(Date(syncStartDateMillis)), fontSize = 11.sp)
+                            }
+                        }
+
+                        if (!includeAllOlder) {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val presets = listOf("Today" to 0, "7D" to 7, "30D" to 30, "90D" to 90)
+                                items(presets) { (lbl, daysBack) ->
+                                    FilterChip(
+                                        selected = false,
+                                        onClick = {
+                                            val c = Calendar.getInstance().apply {
+                                                add(Calendar.DAY_OF_YEAR, -daysBack)
+                                                set(Calendar.HOUR_OF_DAY, 0)
+                                                set(Calendar.MINUTE, 0)
+                                                set(Calendar.SECOND, 0)
+                                                set(Calendar.MILLISECOND, 0)
+                                            }.timeInMillis
+                                            syncStartDateMillis = c
+                                            OrderVaultStore.setSyncStartDateMillis(context, c)
+                                        },
+                                        label = { Text(lbl, fontSize = 11.sp) }
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    includeAllOlder = !includeAllOlder
+                                    OrderVaultStore.setIncludeAllOlder(context, includeAllOlder)
+                                },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = includeAllOlder,
+                                onCheckedChange = { checked ->
+                                    includeAllOlder = checked
+                                    OrderVaultStore.setIncludeAllOlder(context, checked)
+                                }
+                            )
+                            Text("Include all older orders (ignore start date)", fontSize = 12.sp)
+                        }
+                    }
+
+                    if (wallets.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Target Wallet", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(wallets) { w ->
+                                    FilterChip(
+                                        selected = syncWalletId == w.id,
+                                        onClick = {
+                                            syncWalletId = w.id
+                                            OrderVaultStore.setSyncWalletId(context, w.id)
+                                        },
+                                        label = { Text(w.name, fontSize = 12.sp) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (expenseCategories.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Target Category", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(expenseCategories) { c ->
+                                    FilterChip(
+                                        selected = syncCategoryId == c.id,
+                                        onClick = {
+                                            syncCategoryId = c.id
+                                            OrderVaultStore.setSyncCategoryId(context, c.id)
+                                        },
+                                        label = { Text(c.name, fontSize = 12.sp) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            OrderVaultStore.clearSyncedIds(context)
+                            syncedIds = emptySet()
+                            selectedOrderIds = emptySet()
+                            lastCapturedMsg = "Sync status reset • You can now re-sync orders"
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Reset Sync Status (Allow Re-Sync)", fontSize = 12.sp, color = Color(0xFFFF6B6B))
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showSyncControlsDialog = false }) { Text("Done") }
+            }
+        )
     }
 }
 

@@ -351,6 +351,10 @@ class MainActivity : FragmentActivity() {
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (showExploreVault) {
                     OrderVaultScreen(
+                        wallets = state.wallets,
+                        categories = state.categories,
+                        existingTransactions = state.transactions,
+                        defaultWalletId = state.selectedWalletId,
                         onBack = { showExploreVault = false },
                         onDownloadCsv = { csv ->
                             pendingVaultCsv = csv
@@ -362,24 +366,19 @@ class MainActivity : FragmentActivity() {
                             suppressNextRelock = true
                             exportVaultJsonLauncher.launch("ordervault-orders.json")
                         },
-                        onImportToLedger = { vaultOrders, isAuto ->
-                            val walletId = state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L
-                            val foodCatId = state.categories.firstOrNull {
+                        onImportToLedger = { vaultOrders, targetWalletId, targetCategoryId, isAuto ->
+                            val walletId = targetWalletId ?: state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L
+                            val catId = targetCategoryId ?: state.categories.firstOrNull {
                                 it.name.equals("Food", ignoreCase = true)
                             }?.id ?: state.categories.firstOrNull()?.id ?: 1L
-                            val existingKeys = state.transactions.map {
-                                "${it.amount.toLong()}_${it.dateMillis / 60000L}_${it.title.lowercase()}"
-                            }.toSet()
                             val txs = vaultOrders.mapNotNull { o ->
-                                val title = "${o.restaurant} (${o.platform})"
-                                val key = "${o.amount.toLong()}_${o.dateMillis / 60000L}_${title.lowercase()}"
-                                if (key in existingKeys) null
+                                if (com.ledgekit.app.data.OrderVaultStore.existsInLedger(o, state.transactions)) null
                                 else TransactionEntity(
                                     walletId = walletId,
-                                    categoryId = foodCatId,
+                                    categoryId = catId,
                                     type = TxType.EXPENSE,
                                     amount = o.amount,
-                                    title = title,
+                                    title = "${o.restaurant} (${o.platform})",
                                     note = "${o.platform} | ${o.restaurant} | Items: ${o.itemsSummary}",
                                     dateMillis = o.dateMillis,
                                     isPaid = true
@@ -388,8 +387,10 @@ class MainActivity : FragmentActivity() {
                             if (txs.isNotEmpty()) {
                                 vm.addTransactions(txs)
                                 if (!isAuto) {
-                                    Toast.makeText(context, "Synced ${txs.size} new OrderVault orders into LedgeKit!", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, "Synced ${txs.size} OrderVault orders into LedgeKit!", Toast.LENGTH_LONG).show()
                                 }
+                            } else if (!isAuto) {
+                                Toast.makeText(context, "Selected orders are already in LedgeKit.", Toast.LENGTH_SHORT).show()
                             }
                         }
                     )

@@ -64,6 +64,74 @@ object OrderVaultStore {
             .edit().putBoolean(KEY_AUTO_SYNC, enabled).apply()
     }
 
+    fun getSyncWalletId(context: Context): Long? {
+        val v = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getLong("sync_wallet_id", -1L)
+        return if (v > 0L) v else null
+    }
+
+    fun setSyncWalletId(context: Context, walletId: Long) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putLong("sync_wallet_id", walletId).apply()
+    }
+
+    fun getSyncCategoryId(context: Context): Long? {
+        val v = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getLong("sync_category_id", -1L)
+        return if (v > 0L) v else null
+    }
+
+    fun setSyncCategoryId(context: Context, categoryId: Long) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putLong("sync_category_id", categoryId).apply()
+    }
+
+    fun clearSyncedIds(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().remove(KEY_SYNCED_IDS).apply()
+    }
+
+    fun getSyncStartDateMillis(context: Context): Long {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val saved = prefs.getLong("sync_start_date_millis", -1L)
+        if (saved > 0L) return saved
+        // Default: 30 days ago at 00:00:00
+        val cal = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, -30)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return cal.timeInMillis
+    }
+
+    fun setSyncStartDateMillis(context: Context, millis: Long) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putLong("sync_start_date_millis", millis).apply()
+    }
+
+    fun isIncludeAllOlder(context: Context): Boolean {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean("sync_include_all_older", false)
+    }
+
+    fun setIncludeAllOlder(context: Context, includeAll: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean("sync_include_all_older", includeAll).apply()
+    }
+
+    fun existsInLedger(order: VaultOrder, ledgerTxs: List<TransactionEntity>): Boolean {
+        val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val orderDay = dayFmt.format(Date(order.dateMillis))
+        val orderAmtRounded = kotlin.math.round(order.amount).toLong()
+        return ledgerTxs.any { tx ->
+            tx.type == TxType.EXPENSE &&
+                kotlin.math.round(tx.amount).toLong() == orderAmtRounded &&
+                dayFmt.format(Date(tx.dateMillis)) == orderDay
+        }
+    }
+
     fun getSyncedOrderIds(context: Context): Set<String> {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getStringSet(KEY_SYNCED_IDS, emptySet())
