@@ -173,16 +173,15 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
       await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all', 'Swiggy Food');
 
       if (!window.__ovStop) {
-        report('Fetching Swiggy Instamart / Dash orders...');
-        const gotDash = await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all?order_type=DASH', 'Swiggy Instamart');
-        if (!gotDash && !window.__ovStop) {
-          await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all?order_type=INSTAMART', 'Swiggy Instamart');
-        }
-        if (!window.__ovStop) {
-          await paginateSwiggyEndpoint('https://www.swiggy.com/api/instamart/order/all', 'Swiggy Instamart API');
-        }
-        if (!window.__ovStop) {
-          await paginateSwiggyEndpoint('https://www.swiggy.com/mapi/order/all?order_type=DASH', 'Swiggy Instamart MAPI');
+        report('Checking Swiggy Instamart orders...');
+        const imEndpoints = [
+          'https://www.swiggy.com/api/instamart/order/all',
+          'https://www.swiggy.com/dapi/instamart/orders',
+          'https://www.swiggy.com/mapi/order/all?order_type=INSTAMART'
+        ];
+        for (const ep of imEndpoints) {
+          if (window.__ovStop) break;
+          await paginateSwiggyEndpoint(ep, 'Swiggy Instamart');
         }
       }
     } else if (host.includes('zomato.com')) {
@@ -598,13 +597,9 @@ fun OrderVaultScreen(
                         onProgressChanged = { pageProgress = it },
                         onOrdersCaptured = { incoming ->
                             if (incoming.isNotEmpty()) {
-                                val existingMap = orders.associateBy { it.id }.toMutableMap()
-                                var newlyAdded = 0
-                                incoming.forEach { o ->
-                                    if (o.id !in existingMap) newlyAdded++
-                                    existingMap[o.id] = o
-                                }
-                                val merged = existingMap.values.sortedByDescending { it.dateMillis }
+                                val prevIds = orders.map { OrderVaultStore.canonicalOrderId(it.id) }.toSet()
+                                val newlyAdded = incoming.count { OrderVaultStore.canonicalOrderId(it.id) !in prevIds }
+                                val merged = OrderVaultStore.deduplicateOrders(orders + incoming)
                                 orders = merged
                                 OrderVaultStore.saveOrders(context, merged)
                                 if (newlyAdded > 0) sessionCapturedNew += newlyAdded
@@ -769,6 +764,7 @@ fun OrderVaultScreen(
                         val pOk = when (filterPlatform) {
                             "ALL" -> true
                             "Instamart" -> o.platform.contains("Instamart", ignoreCase = true)
+                            "Swiggy" -> o.platform.equals("Swiggy", ignoreCase = true)
                             else -> o.platform.startsWith(filterPlatform, ignoreCase = true)
                         }
                         val qOk = q.isEmpty() || o.restaurant.lowercase().contains(q) || o.itemsSummary.lowercase().contains(q)

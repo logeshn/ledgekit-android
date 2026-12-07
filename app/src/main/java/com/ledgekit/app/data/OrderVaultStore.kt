@@ -171,13 +171,43 @@ object OrderVaultStore {
                     )
                 )
             }
-            list.sortedByDescending { it.dateMillis }
+            deduplicateOrders(list)
         }.getOrDefault(emptyList())
+    }
+
+    fun canonicalOrderId(rawId: String): String {
+        val trimmed = rawId.trim()
+        return when {
+            trimmed.startsWith("SWIGGY_IM_", ignoreCase = true) -> "SWIGGY_" + trimmed.substring(10)
+            else -> trimmed
+        }
+    }
+
+    fun deduplicateOrders(orders: List<VaultOrder>): List<VaultOrder> {
+        val byKey = linkedMapOf<String, VaultOrder>()
+        for (o in orders) {
+            val canonId = canonicalOrderId(o.id)
+            val normalized = o.copy(id = canonId)
+            val existing = byKey[canonId]
+            if (existing == null) {
+                byKey[canonId] = normalized
+            } else {
+                // Prefer Swiggy (Food) over mislabeled Swiggy Instamart, or prefer richer itemsSummary
+                val existingIsIm = existing.platform.equals("Swiggy Instamart", ignoreCase = true)
+                val newIsIm = normalized.platform.equals("Swiggy Instamart", ignoreCase = true)
+                if (existingIsIm && !newIsIm) {
+                    byKey[canonId] = normalized
+                } else if (normalized.itemsSummary.length > existing.itemsSummary.length) {
+                    byKey[canonId] = normalized
+                }
+            }
+        }
+        return byKey.values.sortedByDescending { it.dateMillis }
     }
 
     fun saveOrders(context: Context, orders: List<VaultOrder>) {
         val arr = JSONArray()
-        orders.distinctBy { it.id }.sortedByDescending { it.dateMillis }.forEach { o ->
+        deduplicateOrders(orders).forEach { o ->
             arr.put(
                 JSONObject().apply {
                     put("id", o.id)
@@ -197,9 +227,7 @@ object OrderVaultStore {
     }
 
     fun mergeOrders(context: Context, incoming: List<VaultOrder>): List<VaultOrder> {
-        val existing = loadOrders(context).associateBy { it.id }.toMutableMap()
-        incoming.forEach { existing[it.id] = it }
-        val merged = existing.values.sortedByDescending { it.dateMillis }
+        val merged = deduplicateOrders(loadOrders(context) + incoming)
         saveOrders(context, merged)
         return merged
     }
@@ -364,13 +392,20 @@ object OrderVaultStore {
             obj.optString("vertical")
         ).lowercase()
 
-        val isInstamart = platform == VaultPlatform.SWIGGY && (
-            urlHintInstamart ||
-                orderTypeRaw.contains("instamart") ||
+        val restNameRaw = firstNonBlank(
+            obj.optString("restaurant_name"),
+            obj.optString("restaurantName")
+        )
+        val explicitlyFood = orderTypeRaw == "regular" || orderTypeRaw == "food" ||
+            (restNameRaw.isNotBlank() && !restNameRaw.contains("instamart", ignoreCase = true))
+
+        val isInstamart = platform == VaultPlatform.SWIGGY && !explicitlyFood && (
+            orderTypeRaw.contains("instamart") ||
                 orderTypeRaw.contains("dash") ||
                 orderTypeRaw.contains("grocery") ||
                 obj.optString("order_title").contains("instamart", ignoreCase = true) ||
-                obj.optString("store_name").contains("instamart", ignoreCase = true)
+                obj.optString("store_name").contains("instamart", ignoreCase = true) ||
+                (urlHintInstamart && restNameRaw.isBlank())
             )
 
         val merchant = firstNonBlank(
@@ -436,10 +471,9 @@ object OrderVaultStore {
         )
 
         val platformLabel = if (isInstamart) "Swiggy Instamart" else platform.label
-        val idPrefix = if (isInstamart) "SWIGGY_IM" else platform.name
 
         return VaultOrder(
-            id = "${idPrefix}_$id",
+            id = "${platform.name}_$id",
             platform = platformLabel,
             restaurant = merchant,
             amount = amount,
