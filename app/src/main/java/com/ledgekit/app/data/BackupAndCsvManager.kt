@@ -1,10 +1,9 @@
 package com.ledgekit.app.data
 
-import androidx.room.withTransaction
-
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.text.ParsePosition
 import java.util.Date
 import java.util.Locale
 
@@ -88,6 +87,7 @@ object BackupAndCsvManager {
                 put("categoryId", t.categoryId); put("title", t.title); put("note", t.note)
                 put("amount", t.amount); put("type", t.type); put("dateMillis", t.dateMillis)
                 put("isPaid", t.isPaid); put("isRecurring", t.isRecurring); put("recurringDays", t.recurringDays)
+                put("sourceOrderId", t.sourceOrderId ?: JSONObject.NULL)
             })
         }
         root.put("transactions", tArr)
@@ -97,6 +97,7 @@ object BackupAndCsvManager {
             bArr.put(JSONObject().apply {
                 put("id", b.id); put("name", b.name); put("limitAmount", b.limitAmount)
                 put("categoryId", b.categoryId ?: JSONObject.NULL); put("colorHex", b.colorHex)
+                put("periodDays", b.periodDays); put("walletId", b.walletId ?: JSONObject.NULL)
             })
         }
         root.put("budgets", bArr)
@@ -124,8 +125,10 @@ object BackupAndCsvManager {
 
     suspend fun restoreFullBackupJson(db: AppDatabase, dao: AppDao, jsonStr: String): Int {
         val root = JSONObject(jsonStr)
-        if (!root.has("wallets") && !root.has("transactions")) {
-            throw IllegalArgumentException("Invalid LedgeKit backup file.")
+        if (!root.has("wallets") || !root.has("transactions") ||
+            root.optJSONArray("wallets") == null || root.optJSONArray("transactions") == null
+        ) {
+            throw IllegalArgumentException("Invalid or incomplete LedgeKit backup file.")
         }
 
         val wArr = root.optJSONArray("wallets") ?: JSONArray()
@@ -233,7 +236,7 @@ object BackupAndCsvManager {
             }
         }
 
-        db.withTransaction {
+        androidx.room.withTransaction(db) {
             dao.clearAssociatedTitles()
             dao.clearTransactions()
             dao.clearBudgets()
@@ -252,7 +255,7 @@ object BackupAndCsvManager {
     }
 
     private fun escape(s: String): String {
-        return if (s.contains(",") || s.contains("\"") || s.contains("\n")) {
+        return if (s.contains(",") || s.contains("\"") || s.contains("\n") || s.contains("\r")) {
             "\"" + s.replace("\"", "\"\"") + "\""
         } else s
     }
@@ -432,8 +435,9 @@ object BackupAndCsvManager {
         for (f in formats) {
             try {
                 val sdf = SimpleDateFormat(f, Locale.US).apply { isLenient = false }
-                val parsed = sdf.parse(s)
-                if (parsed != null) return parsed.time
+                val position = ParsePosition(0)
+                val parsed = sdf.parse(s, position)
+                if (parsed != null && position.index == s.length) return parsed.time
             } catch (_: Exception) {}
         }
         return null
@@ -445,16 +449,14 @@ object BackupAndCsvManager {
         val curField = StringBuilder()
         var inQuotes = false
         var i = 0
-        val quote = 34.toChar()
-        val comma = 44.toChar()
         val cr = 13.toChar()
         val lf = 10.toChar()
         while (i < csvText.length) {
             val c = csvText[i]
             if (inQuotes) {
-                if (c == quote) {
-                    if (i + 1 < csvText.length && csvText[i + 1] == quote) {
-                        curField.append(quote)
+                if (c == '"') {
+                    if (i + 1 < csvText.length && csvText[i + 1] == '"') {
+                        curField.append('"')
                         i++
                     } else {
                         inQuotes = false
@@ -464,8 +466,8 @@ object BackupAndCsvManager {
                 }
             } else {
                 when (c) {
-                    quote -> inQuotes = true
-                    comma -> {
+                    '"' -> inQuotes = true
+                    ',' -> {
                         currentRow.add(curField.toString())
                         curField.clear()
                     }

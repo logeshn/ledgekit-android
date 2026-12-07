@@ -501,7 +501,7 @@ fun HomeScreen(
                     }
                     Box(modifier = Modifier.fillMaxSize().padding(12.dp)) {
                         Text(
-                            text = formatCompactINR(state.totalBalance),
+                            text = formatCompactINR(state.totalBalance, state.totalBalanceCurrencySymbol),
                             color = Color(0xFF94A3B8),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -747,6 +747,7 @@ fun HomeScreen(
                         tx = tx,
                         emoji = pillEmoji,
                         pillLabel = pillName,
+                        currencySymbol = state.wallets.firstOrNull { it.id == tx.walletId }?.currencySymbol ?: "₹",
                         onClick = { onEditTx(tx) }
                     )
                 }
@@ -760,6 +761,7 @@ private fun DayGroupedTransactionRow(
     tx: TransactionEntity,
     emoji: String,
     pillLabel: String,
+    currencySymbol: String,
     onClick: () -> Unit
 ) {
     val isExpense = tx.type == TxType.EXPENSE || tx.type == TxType.LENT
@@ -813,7 +815,7 @@ private fun DayGroupedTransactionRow(
         }
 
         Text(
-            text = "$prefix${formatINR(tx.amount)}",
+            text = "$prefix${formatINR(tx.amount, currencySymbol)}",
             color = amountColor,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold

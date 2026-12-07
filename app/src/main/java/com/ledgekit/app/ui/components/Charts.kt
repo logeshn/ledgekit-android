@@ -27,7 +27,8 @@ import java.util.*
 fun formatINR(amount: Double, symbol: String = "₹"): String {
     val absVal = kotlin.math.abs(amount)
     val hasDecimals = kotlin.math.abs(absVal - kotlin.math.round(absVal)) > 0.004
-    val nf = NumberFormat.getNumberInstance(Locale("en", "IN")).apply {
+    val formatLocale = if (symbol == "₹") Locale("en", "IN") else Locale.US
+    val nf = NumberFormat.getNumberInstance(formatLocale).apply {
         if (hasDecimals) {
             maximumFractionDigits = 2
             minimumFractionDigits = 2
@@ -45,7 +46,7 @@ fun formatCompactINR(amount: Double, symbol: String = "₹"): String {
     return when {
         a >= 100000 -> "$symbol${String.format(Locale.US, "%.1f", a / 100000)}L"
         a >= 1000 -> "$symbol${String.format(Locale.US, "%.1f", a / 1000)}k"
-        else -> "$symbol${a.toInt()}"
+        else -> formatINR(amount, symbol)
     }
 }
 

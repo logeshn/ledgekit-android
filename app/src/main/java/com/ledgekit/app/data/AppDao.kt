@@ -14,6 +14,12 @@ interface AppDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWallet(wallet: WalletEntity): Long
 
+    @Update
+    suspend fun updateWallet(wallet: WalletEntity)
+
+    @Query("DELETE FROM wallets WHERE id = :id")
+    suspend fun deleteWalletById(id: Long)
+
     @Query("DELETE FROM wallets")
     suspend fun clearWallets()
 
@@ -25,6 +31,9 @@ interface AppDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCategory(category: CategoryEntity): Long
+
+    @Update
+    suspend fun updateCategory(category: CategoryEntity)
 
     @Query("DELETE FROM categories WHERE id = :id")
     suspend fun deleteCategoryById(id: Long)
@@ -59,6 +68,9 @@ interface AppDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransactions(txs: List<TransactionEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTransactionsIgnoreConflicts(txs: List<TransactionEntity>)
+
     @Update
     suspend fun updateTransaction(tx: TransactionEntity)
 
@@ -82,6 +94,9 @@ interface AppDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertBudget(budget: BudgetEntity): Long
+
+    @Update
+    suspend fun updateBudget(budget: BudgetEntity)
 
     @Delete
     suspend fun deleteBudget(budget: BudgetEntity)
@@ -115,6 +130,12 @@ interface AppDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAssociatedTitles(items: List<AssociatedTitleEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAssociatedTitle(item: AssociatedTitleEntity): Long
+
+    @Query("DELETE FROM associated_titles WHERE id = :id")
+    suspend fun deleteAssociatedTitleById(id: Long)
 
     @Query("DELETE FROM associated_titles")
     suspend fun clearAssociatedTitles()

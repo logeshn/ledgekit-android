@@ -71,6 +71,9 @@ private data class CategoryTreeNode(
 
 @Composable
 fun AnalyticsScreen(state: FinanceUiState) {
+    fun formatINR(amount: Double): String =
+        com.ledgekit.app.ui.components.formatINR(amount, state.totalBalanceCurrencySymbol)
+
     var selectedRange by remember { mutableStateOf(InsightRange.ALL) }
     var excludeFixed by remember { mutableStateOf(false) }
     var activeTab by remember { mutableIntStateOf(0) } // 0=Overview, 1=Category Tree, 2=Food & Online, 3=Habits & Sim, 4=Health & Forecast
@@ -81,16 +84,16 @@ fun AnalyticsScreen(state: FinanceUiState) {
     var cutSnacksPct by remember { mutableFloatStateOf(20f) }
     var cutShopPct by remember { mutableFloatStateOf(15f) }
 
-    val intel = remember(state.filteredTransactions, state.categories, selectedRange, excludeFixed) {
-        InsightsEngine.compute(state.filteredTransactions, state.categories, selectedRange.days, excludeFixed)
+    val intel = remember(state.analyticsTransactions, state.categories, selectedRange, excludeFixed) {
+        InsightsEngine.compute(state.analyticsTransactions, state.categories, selectedRange.days, excludeFixed)
     }
 
     val catMap = remember(state.categories) { state.categories.associateBy { it.id } }
 
     // Filtered expense transactions matching current range + excludeFixed for inline drill-downs
-    val rangeExpenseTxs = remember(state.filteredTransactions, selectedRange, excludeFixed, catMap) {
+    val rangeExpenseTxs = remember(state.analyticsTransactions, selectedRange, excludeFixed, catMap) {
         val cutoff = selectedRange.days?.let { System.currentTimeMillis() - it.toLong() * 86_400_000L } ?: 0L
-        state.filteredTransactions.filter { tx ->
+        state.analyticsTransactions.filter { tx ->
             if (!tx.isPaid || tx.type != TxType.EXPENSE || tx.dateMillis < cutoff) return@filter false
             if (excludeFixed) {
                 val c = catMap[tx.categoryId]
@@ -284,8 +287,14 @@ fun AnalyticsScreen(state: FinanceUiState) {
                             KpiCard("Normal Food", formatINR(intel.normalFoodSpend), "${intel.normalFoodCount} tx", Color(0xFF10B981), Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            KpiCard("Karur Spend", formatINR(intel.karurSpend), "Tagged Karur", Color(0xFF10B981), Modifier.weight(1f))
-                            KpiCard("Chennai Spend", formatINR(intel.chennaiSpend), "Tagged Chennai", Color(0xFF818CF8), Modifier.weight(1f))
+                            val topCities = intel.cityTotals.entries.filter { it.key != "Other" }.take(2)
+                            topCities.forEachIndexed { index, (city, spend) ->
+                                KpiCard("$city Spend", formatINR(spend), "Tagged $city", if (index == 0) Color(0xFF10B981) else Color(0xFF818CF8), Modifier.weight(1f))
+                            }
+                            if (topCities.isEmpty()) {
+                                KpiCard("City Spend", formatINR(0.0), "No location tags", Color(0xFF10B981), Modifier.weight(1f))
+                                KpiCard("City Spend", formatINR(0.0), "No location tags", Color(0xFF818CF8), Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -312,7 +321,7 @@ fun AnalyticsScreen(state: FinanceUiState) {
                                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                             Text(b.monthKey, color = Color(0xFFCBD5E1), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                            Text("${formatINR(tot)} (Online ${formatCompactINR(b.online)})", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                            Text("${formatINR(tot)} (Online ${formatCompactINR(b.online, state.totalBalanceCurrencySymbol)})", color = Color(0xFF94A3B8), fontSize = 11.sp)
                                         }
                                         Row(
                                             modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF23293A))
@@ -353,7 +362,7 @@ fun AnalyticsScreen(state: FinanceUiState) {
                                         verticalArrangement = Arrangement.Bottom,
                                         modifier = Modifier.weight(1f).fillMaxHeight()
                                     ) {
-                                        Text(formatCompactINR(v), fontSize = 9.sp, color = Color(0xFF94A3B8), maxLines = 1)
+                                        Text(formatCompactINR(v, state.totalBalanceCurrencySymbol), fontSize = 9.sp, color = Color(0xFF94A3B8), maxLines = 1)
                                         Spacer(Modifier.height(4.dp))
                                         Box(
                                             modifier = Modifier
@@ -622,8 +631,8 @@ fun AnalyticsScreen(state: FinanceUiState) {
                                 Box(Modifier.weight(discPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(Color(0xFF6366F1)))
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Essential $essPct% (${formatCompactINR(intel.essentialSpend)})", color = Color(0xFF10B981), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Discretionary $discPct% (${formatCompactINR(intel.discretionarySpend)})", color = Color(0xFF818CF8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Essential $essPct% (${formatCompactINR(intel.essentialSpend, state.totalBalanceCurrencySymbol)})", color = Color(0xFF10B981), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Discretionary $discPct% (${formatCompactINR(intel.discretionarySpend, state.totalBalanceCurrencySymbol)})", color = Color(0xFF818CF8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }

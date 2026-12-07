@@ -426,10 +426,11 @@ fun OrderVaultScreen(
     val ledgerSourceIdSet = remember(existingTransactions) {
         existingTransactions.mapNotNull { it.sourceOrderId?.let(OrderVaultStore::canonicalOrderId) }.toSet()
     }
+    val ledgerMatcher = remember(existingTransactions) { OrderVaultStore.LedgerMatcher(existingTransactions) }
     fun isOrderMissingFromLedger(o: VaultOrder): Boolean {
         val canonId = OrderVaultStore.canonicalOrderId(o.id)
         if (canonId.isNotBlank() && canonId in ledgerSourceIdSet) return false
-        return !OrderVaultStore.existsInLedger(o, existingTransactions, categories)
+        return !ledgerMatcher.existsInLedger(o)
     }
     var pageProgress by remember { mutableIntStateOf(100) }
     var desktopMode by rememberSaveable { mutableStateOf(true) }

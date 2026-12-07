@@ -131,15 +131,7 @@ object InsightsEngine {
                         !seg.equals("Zepto", true) && !seg.equals("Blinkit", true)
                 }?.let { OrderVaultStore.normalizeDistrict(it) }
 
-                val city = pipeCity ?: when {
-                    hay.contains("karur") && !hay.contains("chennai") -> "Karur"
-                    hay.contains("chennai") || hay.contains("cmrl") || hay.contains("mtc") -> "Chennai"
-                    hay.contains("coimbatore") -> "Coimbatore"
-                    hay.contains("trichy") || hay.contains("tiruchirappalli") -> "Tiruchirappalli"
-                    hay.contains("madurai") -> "Madurai"
-                    hay.contains("bengaluru") || hay.contains("bangalore") -> "Bengaluru"
-                    else -> "Other"
-                }
+                val city = pipeCity ?: OrderVaultStore.normalizeDistrict(hay).ifBlank { "Other" }
 
                 val isSwiggy = hay.contains("swiggy")
                 val isZomato = hay.contains("zomato")

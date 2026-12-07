@@ -110,6 +110,19 @@ object CashewSqlExporter {
                 """.trimIndent())
 
                 db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS "associated_titles" (
+                        "associated_title_pk" TEXT NOT NULL PRIMARY KEY,
+                        "category_fk" TEXT NOT NULL,
+                        "title" TEXT NOT NULL,
+                        "date_created" INTEGER NOT NULL,
+                        "date_time_modified" INTEGER,
+                        "order" INTEGER NOT NULL DEFAULT 0,
+                        "is_exact_match" INTEGER NOT NULL DEFAULT 0,
+                        "archived" INTEGER NOT NULL DEFAULT 0
+                    )
+                """.trimIndent())
+
+                db.execSQL("""
                     CREATE TABLE IF NOT EXISTS "objectives" (
                         "objective_pk" TEXT NOT NULL PRIMARY KEY,
                         "type" INTEGER NOT NULL DEFAULT 0,
@@ -134,6 +147,7 @@ object CashewSqlExporter {
                 val transactions = dao.getTransactionsOnce()
                 val budgets = dao.getBudgetsOnce()
                 val goals = dao.getGoalsOnce()
+                val associatedTitles = dao.getAssociatedTitlesOnce()
 
                 val walletIdToPk = mutableMapOf<Long, String>()
                 val nowSec = System.currentTimeMillis() / 1000L
@@ -209,8 +223,8 @@ object CashewSqlExporter {
                             }
                             val isIncFlag = if (tx.type == TxType.INCOME || tx.type == TxType.BORROWED) 1 else 0
                             val cashewType = when (tx.type) {
-                                TxType.BORROWED -> 3
-                                TxType.LENT -> 4
+                                TxType.LENT -> 3
+                                TxType.BORROWED -> 4
                                 else -> null
                             }
                             db.execSQL(
@@ -222,9 +236,13 @@ object CashewSqlExporter {
 
                     budgets.forEachIndexed { idx, b ->
                         val bPk = UUID.randomUUID().toString()
+                        val categoryFks = b.categoryId?.let { catIdToPk[it] }
+                            ?.let { org.json.JSONArray().put(it).toString() }
+                        val budgetWalletPk = b.walletId?.let { walletIdToPk[it] } ?: defaultWalletPk
+                        val periodLength = ((b.periodDays.coerceAtLeast(1) + 29) / 30).coerceAtLeast(1)
                         db.execSQL(
-                            "INSERT INTO budgets (budget_pk, name, amount, colour, start_date, end_date, income, archived, period_length, date_created, date_time_modified, pinned, \"order\", wallet_fk) VALUES (?, ?, ?, ?, ?, ?, 0, 0, 1, ?, ?, 1, ?, ?)",
-                            arrayOf(bPk, b.name, b.limitAmount, hexToCashewColour(b.colorHex), nowSec, nowSec + 2_592_000L, nowSec, nowSec, idx, defaultWalletPk)
+                            "INSERT INTO budgets (budget_pk, name, amount, colour, start_date, end_date, category_fks, income, archived, period_length, date_created, date_time_modified, pinned, \"order\", wallet_fk) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, 1, ?, ?)",
+                            arrayOf(bPk, b.name, b.limitAmount, hexToCashewColour(b.colorHex), nowSec, nowSec + b.periodDays.coerceAtLeast(1) * 86_400L, categoryFks, periodLength, nowSec, nowSec, idx, budgetWalletPk)
                         )
                     }
 
@@ -233,6 +251,15 @@ object CashewSqlExporter {
                         db.execSQL(
                             "INSERT INTO objectives (objective_pk, type, name, amount, \"order\", colour, date_created, date_time_modified, income, pinned, archived, wallet_fk) VALUES (?, 0, ?, ?, ?, ?, ?, ?, 0, 1, 0, ?)",
                             arrayOf(gPk, g.name, g.targetAmount, idx, hexToCashewColour(g.colorHex), nowSec, nowSec, defaultWalletPk)
+                        )
+                    }
+
+                    associatedTitles.forEachIndexed { idx, a ->
+                        val aPk = UUID.randomUUID().toString()
+                        val cPk = catIdToPk[a.categoryId] ?: defaultCatPk
+                        db.execSQL(
+                            "INSERT INTO associated_titles (associated_title_pk, category_fk, title, date_created, date_time_modified, \"order\", is_exact_match, archived) VALUES (?, ?, ?, ?, ?, ?, ?, 0)",
+                            arrayOf(aPk, cPk, a.title, nowSec, nowSec, idx, if (a.isExactMatch) 1 else 0)
                         )
                     }
 

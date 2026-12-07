@@ -165,34 +165,45 @@ object OrderVaultStore {
         ledgerTxs: List<TransactionEntity>,
         categories: List<CategoryEntity> = emptyList(),
         excludedTxIds: Set<Long> = emptySet()
-    ): TransactionEntity? {
-        val canonId = canonicalOrderId(order.id)
-        if (canonId.isNotBlank()) {
-            ledgerTxs.firstOrNull { !it.sourceOrderId.isNullOrBlank() && canonicalOrderId(it.sourceOrderId!!) == canonId }?.let {
-                return it
+    ): TransactionEntity? = LedgerMatcher(ledgerTxs).findMatchingLedgerTx(order, excludedTxIds)
+
+    class LedgerMatcher(ledgerTxs: List<TransactionEntity>) {
+        private val bySourceOrderId = ledgerTxs
+            .filter { !it.sourceOrderId.isNullOrBlank() }
+            .associateBy { OrderVaultStore.canonicalOrderId(it.sourceOrderId.orEmpty()) }
+        private val expensesByDay = ledgerTxs
+            .asSequence()
+            .filter { it.type == TxType.EXPENSE }
+            .groupBy { OrderVaultStore.dayIndex(it.dateMillis) }
+
+        fun findMatchingLedgerTx(order: VaultOrder, excludedTxIds: Set<Long> = emptySet()): TransactionEntity? {
+            val canonId = OrderVaultStore.canonicalOrderId(order.id)
+            if (canonId.isNotBlank()) {
+                bySourceOrderId[canonId]?.takeIf { it.id !in excludedTxIds }?.let {
+                    return it
+                }
+            }
+
+            val orderDayIdx = OrderVaultStore.dayIndex(order.dateMillis)
+            val platLow = order.platform.lowercase().trim()
+            val restLow = order.restaurant.lowercase().trim()
+            val restTokens = restLow.split(Regex("[^a-z0-9]+")).filter { it.length >= 4 && it !in setOf("swiggy", "zomato", "zepto", "blinkit", "instamart", "food", "restaurant", "mess", "hotel") }
+
+            val candidates = expensesByDay[orderDayIdx].orEmpty().filter { tx ->
+                tx.id !in excludedTxIds && abs(tx.amount - order.amount) <= 1.50
+            }
+            if (candidates.isEmpty()) return null
+
+            return candidates.firstOrNull { tx ->
+                val hay = "${tx.title} ${tx.note}".lowercase()
+                val hasPlat = platLow.isNotBlank() && hay.contains(platLow)
+                val hasRest = restTokens.any { tok -> hay.contains(tok) }
+                val hasPipeNote = tx.note.contains("|") && (hasPlat || hasRest)
+                hasPlat || hasRest || hasPipeNote
             }
         }
 
-        val orderDayIdx = dayIndex(order.dateMillis)
-        val platLow = order.platform.lowercase().trim()
-        val restLow = order.restaurant.lowercase().trim()
-        val restTokens = restLow.split(Regex("[^a-z0-9]+")).filter { it.length >= 4 && it !in setOf("swiggy", "zomato", "zepto", "blinkit", "instamart", "food", "restaurant", "mess", "hotel") }
-
-        val candidates = ledgerTxs.filter { tx ->
-            tx.id !in excludedTxIds &&
-                tx.type == TxType.EXPENSE &&
-                abs(tx.amount - order.amount) <= 1.50 &&
-                dayIndex(tx.dateMillis) == orderDayIdx
-        }
-        if (candidates.isEmpty()) return null
-
-        return candidates.firstOrNull { tx ->
-            val hay = "${tx.title} ${tx.note}".lowercase()
-            val hasPlat = platLow.isNotBlank() && hay.contains(platLow)
-            val hasRest = restTokens.any { tok -> hay.contains(tok) }
-            val hasPipeNote = tx.note.contains("|") && (hasPlat || hasRest)
-            hasPlat || hasRest || hasPipeNote
-        }
+        fun existsInLedger(order: VaultOrder): Boolean = findMatchingLedgerTx(order) != null
     }
 
     fun existsInLedger(
@@ -201,7 +212,7 @@ object OrderVaultStore {
         categories: List<CategoryEntity> = emptyList(),
         excludedTxIds: Set<Long> = emptySet()
     ): Boolean {
-        return findMatchingLedgerTx(order, ledgerTxs, categories, excludedTxIds) != null
+        return LedgerMatcher(ledgerTxs).findMatchingLedgerTx(order, excludedTxIds) != null
     }
 
     fun getSyncedOrderIds(context: Context): Set<String> {
@@ -329,16 +340,14 @@ object OrderVaultStore {
 
     fun exportCsv(orders: List<VaultOrder>): String {
         val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
-        val q = 34.toChar().toString()
-        val dq = q + q
         val sb = StringBuilder()
         sb.appendLine("Order ID,Platform,Date,District,Merchant/Restaurant,Amount,Status,Item Count,Items")
         orders.forEach { o ->
-            val escMerch = o.restaurant.replace(q, dq)
+            val escMerch = o.restaurant.replace(""", """")
             val itemsClean = o.itemsSummary.trim()
-            val escItems = itemsClean.replace(q, dq)
+            val escItems = itemsClean.replace(""", """")
             val itemCount = if (itemsClean.isBlank()) 0 else itemsClean.split(",").count { it.isNotBlank() }
-            sb.appendLine(q + o.id + q + "," + q + o.platform + q + "," + q + fmt.format(Date(o.dateMillis)) + q + "," + q + inferDistrict(o) + q + "," + q + escMerch + q + "," + o.amount + "," + q + o.status + q + "," + itemCount + "," + q + escItems + q)
+            sb.appendLine(""${o.id}","${o.platform}","${fmt.format(Date(o.dateMillis))}","${inferDistrict(o)}","$escMerch",${o.amount},"${o.status}",$itemCount,"$escItems"")
         }
         return sb.toString()
     }
@@ -461,7 +470,7 @@ object OrderVaultStore {
 
         val zeptoGrandRaw = obj.optDouble("grandTotalAmount", -1.0)
         val zeptoAmt = if (zeptoGrandRaw > 0.0) {
-            val isPaise = currencyUnit == "PAISE" || (platform == VaultPlatform.ZEPTO && zeptoGrandRaw >= 10_000.0 && zeptoGrandRaw % 100.0 == 0.0 && !obj.has("grandTotal"))
+            val isPaise = currencyUnit == "PAISE"
             if (isPaise) zeptoGrandRaw / 100.0 else zeptoGrandRaw
         } else -1.0
 

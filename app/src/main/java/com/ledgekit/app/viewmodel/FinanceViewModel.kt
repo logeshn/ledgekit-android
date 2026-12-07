@@ -35,6 +35,14 @@ data class FinanceUiState(
         get() = if (selectedWalletId == null) transactions
         else transactions.filter { it.walletId == selectedWalletId || it.toWalletId == selectedWalletId }
 
+    val analyticsTransactions: List<TransactionEntity>
+        get() = if (selectedWalletId != null) filteredTransactions
+        else {
+            val primarySymbol = wallets.firstOrNull()?.currencySymbol ?: "₹"
+            val walletIds = wallets.filter { it.currencySymbol == primarySymbol }.map { it.id }.toSet()
+            transactions.filter { it.walletId in walletIds || it.toWalletId?.let { destId -> destId in walletIds } == true }
+        }
+
     fun categoryEmoji(catId: Long): String {
         val map = categories.associateBy { it.id }
         val cat = map[catId] ?: return "🏷️"
@@ -76,6 +84,10 @@ data class FinanceUiState(
             wallets.firstOrNull { it.id == selectedWalletId }?.let { walletBalance(it) } ?: 0.0
         }
 
+    val totalBalanceCurrencySymbol: String
+        get() = wallets.firstOrNull { it.id == selectedWalletId }?.currencySymbol
+            ?: wallets.firstOrNull()?.currencySymbol ?: "₹"
+
     private fun isCurrentMonth(millis: Long): Boolean {
         val now = Calendar.getInstance()
         val cal = Calendar.getInstance().apply { timeInMillis = millis }
@@ -111,18 +123,19 @@ data class FinanceUiState(
             now - budget.periodDays.coerceAtLeast(1).toLong() * 86_400_000L
         }
 
-        val effectiveWalletId = budget.walletId ?: selectedWalletId
+        val effectiveWalletId = budget.walletId
         val scopedTxs = if (effectiveWalletId != null) {
             transactions.filter { it.walletId == effectiveWalletId }
         } else {
-            transactions
+            val primarySymbol = wallets.firstOrNull()?.currencySymbol ?: "₹"
+            val walletIds = wallets.filter { it.currencySymbol == primarySymbol }.map { it.id }.toSet()
+            transactions.filter { it.walletId in walletIds }
         }
 
         return scopedTxs
             .filter {
                 it.type == TxType.EXPENSE &&
                     it.dateMillis >= windowStart &&
-                    (it.isPaid || it.dateMillis >= now) &&
                     (budget.categoryId == null || it.categoryId in childIds)
             }
             .sumOf { it.amount }
@@ -288,7 +301,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun restoreFromSignedInDrive(accessToken: String, onDone: (Result<Int>) -> Unit) = viewModelScope.launch {
         val result = runCatching {
             val json = GoogleDriveAuthManager.downloadBackupFromDrive(accessToken)
-            BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, json)
+            withContext(Dispatchers.Default) {
+                BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, json)
+            }
         }
         onDone(result)
     }
@@ -310,6 +325,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun addTransactions(txs: List<TransactionEntity>) = viewModelScope.launch { dao.insertTransactions(txs) }
+    fun addOrderVaultTransactions(txs: List<TransactionEntity>) = viewModelScope.launch {
+        dao.insertTransactionsIgnoreConflicts(txs)
+    }
     fun deleteTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.deleteTransaction(tx) }
     fun updateTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.updateTransaction(tx) }
     fun markTransactionPaid(tx: TransactionEntity) = viewModelScope.launch { dao.updateTransaction(tx.copy(isPaid = true)) }
@@ -439,6 +457,47 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
     fun deleteBudget(b: BudgetEntity) = viewModelScope.launch { dao.deleteBudget(b) }
 
+    fun updateWallet(wallet: WalletEntity) = viewModelScope.launch { dao.updateWallet(wallet) }
+    fun deleteWalletSafe(walletId: Long, onDone: (Boolean, String) -> Unit) = viewModelScope.launch {
+        val allWallets = dao.getWalletsOnce()
+        if (allWallets.size <= 1) {
+            onDone(false, "Cannot delete the last remaining account.")
+            return@launch
+        }
+        val txs = dao.getTransactionsOnce()
+        if (txs.any { it.walletId == walletId || it.toWalletId == walletId }) {
+            onDone(false, "Account has transactions. Move or delete them first.")
+            return@launch
+        }
+        dao.deleteWalletById(walletId)
+        if (selectedWalletId.value == walletId) selectedWalletId.value = null
+        onDone(true, "Account deleted")
+    }
+
+    fun updateCategory(cat: CategoryEntity) = viewModelScope.launch { dao.updateCategory(cat) }
+    fun deleteCategorySafe(catId: Long, onDone: (Boolean, String) -> Unit) = viewModelScope.launch {
+        val txs = dao.getTransactionsOnce()
+        val cats = dao.getCategoriesOnce()
+        if (txs.any { it.categoryId == catId } || cats.any { it.parentCategoryId == catId }) {
+            onDone(false, "Category has transactions or subcategories. Merge or reassign them first.")
+            return@launch
+        }
+        dao.deleteCategoryById(catId)
+        onDone(true, "Category deleted")
+    }
+
+    fun addAssociatedTitle(title: String, categoryId: Long, isExactMatch: Boolean = false) = viewModelScope.launch {
+        val clean = title.trim()
+        if (clean.isNotBlank()) {
+            dao.insertAssociatedTitle(AssociatedTitleEntity(title = clean, categoryId = categoryId, isExactMatch = isExactMatch))
+        }
+    }
+    fun deleteAssociatedTitle(id: Long) = viewModelScope.launch { dao.deleteAssociatedTitleById(id) }
+
+    fun updateBudget(budget: BudgetEntity) = viewModelScope.launch { dao.updateBudget(budget) }
+    fun updateGoal(goal: GoalEntity) = viewModelScope.launch { dao.updateGoal(goal) }
+
+
     fun addGoal(name: String, target: Double, saved: Double, colorHex: Long = 0xFF3B82F6L) = viewModelScope.launch {
         dao.insertGoal(GoalEntity(name = name, targetAmount = target, savedAmount = saved, colorHex = colorHex))
     }
@@ -463,29 +522,36 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         onReady(bytes)
     }
 
-    fun buildExportCsv(): String {
+    fun buildExportCsv(onReady: (String) -> Unit) = viewModelScope.launch {
         val state = uiState.value
-        return BackupAndCsvManager.exportTransactionsCsv(
-            transactions = state.filteredTransactions,
-            wallets = state.wallets.associateBy { it.id },
-            categories = state.categories.associateBy { it.id }
-        )
+        val csv = withContext(Dispatchers.Default) {
+            BackupAndCsvManager.exportTransactionsCsv(
+                transactions = state.filteredTransactions,
+                wallets = state.wallets.associateBy { it.id },
+                categories = state.categories.associateBy { it.id }
+            )
+        }
+        onReady(csv)
     }
 
     fun importCsv(csvText: String, onDone: (Int) -> Unit) = viewModelScope.launch {
         val state = uiState.value
         val targetWalletId = state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L
-        val parsed = BackupAndCsvManager.parseCsvToTransactions(csvText, targetWalletId, state.categories, state.wallets, state.transactions)
+        val parsed = withContext(Dispatchers.Default) {
+            BackupAndCsvManager.parseCsvToTransactions(csvText, targetWalletId, state.categories, state.wallets, state.transactions)
+        }
         if (parsed.isNotEmpty()) dao.insertTransactions(parsed)
         onDone(parsed.size)
     }
 
     fun exportDriveJson(onReady: (String) -> Unit) = viewModelScope.launch {
-        onReady(BackupAndCsvManager.exportFullBackupJson(dao))
+        onReady(withContext(Dispatchers.Default) { BackupAndCsvManager.exportFullBackupJson(dao) })
     }
 
     fun restoreDriveJson(jsonStr: String, onDone: (Int) -> Unit) = viewModelScope.launch {
-        val count = BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, jsonStr)
+        val count = withContext(Dispatchers.Default) {
+            BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, jsonStr)
+        }
         onDone(count)
     }
 

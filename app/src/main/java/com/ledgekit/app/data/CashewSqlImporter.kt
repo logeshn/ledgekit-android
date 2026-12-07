@@ -169,21 +169,22 @@ object CashewSqlImporter {
                 }
 
                 // 4. Parse Budgets into memory
-                data class RawBudget(val name: String, val amount: Double, val colour: String?, val catFksJson: String?, val periodDays: Int)
+                data class RawBudget(val name: String, val amount: Double, val colour: String?, val catFksJson: String?, val periodDays: Int, val walletFk: String?)
                 val rawBudgets = mutableListOf<RawBudget>()
                 val bCols = getTableColumns(sqlDb, "budgets")
                 if (bCols.isNotEmpty()) {
                     val colSel = if ("colour" in bCols) "colour" else "NULL"
                     val catFksSel = if ("category_fks" in bCols) "category_fks" else "NULL"
                     val periodSel = if ("period_length" in bCols) "period_length" else "1"
+                    val walletSel = if ("wallet_fk" in bCols) "wallet_fk" else "NULL"
                     val whereClause = if ("archived" in bCols) "WHERE archived = 0" else ""
-                    sqlDb.rawQuery("SELECT name, amount, $colSel, $catFksSel, $periodSel FROM budgets $whereClause", null).use { c ->
+                    sqlDb.rawQuery("SELECT name, amount, $colSel, $catFksSel, $periodSel, $walletSel FROM budgets $whereClause", null).use { c ->
                         while (c.moveToNext()) {
                             val bName = c.getString(0)?.takeIf { it.isNotBlank() } ?: "Budget"
                             val bAmt = abs(c.getDouble(1))
                             if (bAmt > 0) {
                                 val pLen = c.getInt(4).coerceAtLeast(1)
-                                rawBudgets.add(RawBudget(bName, bAmt, c.getString(2), c.getString(3), pLen * 30))
+                                rawBudgets.add(RawBudget(bName, bAmt, c.getString(2), c.getString(3), pLen * 30, c.getString(5)))
                             }
                         }
                     }
@@ -316,10 +317,10 @@ object CashewSqlImporter {
 
                     if (st.pk.isNotBlank()) consumedPks.add(st.pk)
 
-                    // Cashew TransactionSpecialType: 0=upcoming, 1=subscription, 2=repetitive, 3=credit(borrowed), 4=debt(lent)
+                    // Cashew TransactionSpecialType: 3=credit (lent), 4=debt (borrowed).
                     val txType = when (st.cashewType) {
-                        3 -> TxType.BORROWED
-                        4 -> TxType.LENT
+                        3 -> TxType.LENT
+                        4 -> TxType.BORROWED
                         else -> if (st.incomeFlag == 1 || st.rawAmount > 0) TxType.INCOME else TxType.EXPENSE
                     }
 
@@ -356,7 +357,8 @@ object CashewSqlImporter {
                         limitAmount = rb.amount,
                         categoryId = mappedCat,
                         colorHex = parseCashewColor(rb.colour, 0xFF6366F1L),
-                        periodDays = rb.periodDays
+                        periodDays = rb.periodDays,
+                        walletId = rb.walletFk?.let { walletPkToId[it] }
                     )
                 }
 
@@ -374,7 +376,7 @@ object CashewSqlImporter {
                     AssociatedTitleEntity(title = ra.title, categoryId = cid, isExactMatch = ra.exact)
                 }
 
-                db.withTransaction {
+                withTransaction(db) {
                     dao.clearAssociatedTitles()
                     dao.clearTransactions()
                     dao.clearBudgets()
