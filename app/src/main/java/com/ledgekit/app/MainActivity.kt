@@ -637,8 +637,12 @@ class MainActivity : FragmentActivity() {
                                     onBackupDriveJson = { requestGoogleAuth(DriveAction.BACKUP) },
                                     onRestoreDriveJson = { requestGoogleAuth(DriveAction.RESTORE) },
                                     onSignOut = {
-                                        vm.signOutGoogle()
-                                        Toast.makeText(context, "Signed out", Toast.LENGTH_SHORT).show()
+                                        if (state.userEmail == "offline@local" || state.userEmail.isNullOrBlank()) {
+                                            requestGoogleAuth(DriveAction.SIGN_IN)
+                                        } else {
+                                            vm.signOutGoogle()
+                                            Toast.makeText(context, "Disconnected Google Drive • Running in Local Mode", Toast.LENGTH_SHORT).show()
+                                        }
                                     },
                                     onExportCsv = {
                                         suppressNextRelock = true

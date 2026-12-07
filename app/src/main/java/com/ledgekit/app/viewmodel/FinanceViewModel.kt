@@ -154,8 +154,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     private val dao = AppDatabase.getInstance(application).dao()
 
     private val appPrefs = application.getSharedPreferences("ledgekit_prefs", Context.MODE_PRIVATE)
-    private val initialEmail = GoogleDriveAuthManager.getSavedEmail(application)
-    private val initialName = GoogleDriveAuthManager.getSavedName(application)
+    private val initialEmail = GoogleDriveAuthManager.getSavedEmail(application) ?: "offline@local"
+    private val initialName = GoogleDriveAuthManager.getSavedName(application) ?: "Local User"
     private val initialLastSync = GoogleDriveAuthManager.getLastSyncTime(application)
     private val initialBiometricLock = appPrefs.getBoolean("biometric_lock_enabled", false)
 
@@ -282,8 +282,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun signOutGoogle() {
         cachedAccessToken = null
         GoogleDriveAuthManager.clearSession(getApplication())
-        userEmailFlow.value = null
-        userNameFlow.value = null
+        GoogleDriveAuthManager.saveSignedInUser(getApplication(), "offline@local", "Local User")
+        userEmailFlow.value = "offline@local"
+        userNameFlow.value = "Local User"
         lastSyncFlow.value = 0L
     }
 

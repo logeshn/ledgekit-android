@@ -238,11 +238,12 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(state.userName ?: "Google Account", fontWeight = FontWeight.Bold)
-                            Text(state.userEmail ?: "Offline Mode", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            val isLocal = state.userEmail == "offline@local" || state.userEmail.isNullOrBlank()
+                            Text(if (isLocal) "Local-First Mode (On-Device)" else (state.userName ?: "Google Account"), fontWeight = FontWeight.Bold)
+                            Text(if (isLocal) "All data stays on your phone • Google Drive optional" else state.userEmail.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                         }
                         TextButton(onClick = onSignOut) {
-                            Text(if (state.userEmail == "offline@local") "Sign In" else "Sign Out")
+                            Text(if (state.userEmail == "offline@local" || state.userEmail.isNullOrBlank()) "Connect Google" else "Disconnect")
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
