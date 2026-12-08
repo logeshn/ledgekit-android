@@ -291,7 +291,7 @@ fun AddTransactionSheet(
             allTitleSuggestions
                 .filter { sug ->
                     val catName = categoryById[sug.categoryId]?.name.orEmpty()
-                    Money.relaxedSearchMatches(q, sug.title, catName, sug.defaultNote)
+                    Money.relaxedSearchMatches(q, sug.title, catName, sug.sampleNote)
                 }
                 .sortedWith(
                     compareByDescending<TitleSuggestion> { sug ->
