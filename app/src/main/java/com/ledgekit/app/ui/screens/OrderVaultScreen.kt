@@ -2197,9 +2197,19 @@ private fun OrderVaultWebView(
                     object {
                         @JavascriptInterface
                         fun onApiResponse(url: String, body: String) {
-                            if (!isTrustedVaultOrigin(activeMainFrameUrl.get().orEmpty())) return
-                            if (!isTrustedVaultOrigin(url)) return
-                            if (body.length > 20_000_000) return
+                            val mainUrl = activeMainFrameUrl.get().orEmpty()
+                            if (!isTrustedVaultOrigin(mainUrl)) {
+                                AppLogger.vault("DROP untrusted mainFrame=$mainUrl for api=$url")
+                                return
+                            }
+                            if (!isTrustedVaultOrigin(url)) {
+                                AppLogger.vault("DROP untrusted apiUrl=$url")
+                                return
+                            }
+                            if (body.length > 20_000_000) {
+                                AppLogger.vault("DROP oversized (${body.length}B) api=$url")
+                                return
+                            }
                             val failedIds = mutableSetOf<String>()
                             val parsed = OrderVaultStore.extractOrdersFromJson(currentPlatform, body, url, failedIds)
                             if (failedIds.isNotEmpty()) {
@@ -2208,29 +2218,50 @@ private fun OrderVaultWebView(
                             }
                             if (parsed.isNotEmpty()) {
                                 val mergeRes = OrderVaultStore.mergeOrdersDetailed(ctx.applicationContext, parsed)
+                                AppLogger.vault("[${currentPlatform.label}] OK ${body.length}B -> parsed=${parsed.size}, new=${mergeRes.newlyAddedCount}, upd=${mergeRes.updatedCount}, rej=${failedIds.size} | $url")
                                 post { currentCallback(parsed, mergeRes) }
-                            } else if (url.contains("instamart", ignoreCase = true) && url.contains("/orders", ignoreCase = true)) {
-                                val sampleKeys = runCatching {
-                                    val root = org.json.JSONObject(body)
-                                    val d = root.optJSONObject("data") ?: root
-                                    val arr = d.optJSONArray("orders") ?: d.optJSONArray("order_details") ?: d.optJSONArray("dash_orders") ?: d.optJSONArray("items")
-                                    val first = arr?.optJSONObject(0) ?: d
-                                    val ks = mutableListOf<String>()
-                                    val it = first.keys()
-                                    while (it.hasNext() && ks.size < 8) ks.add(it.next())
-                                    ks.joinToString(",")
-                                }.getOrDefault("")
-                                post { currentStatus("Instamart 0 parsed (rej=${failedIds.size}, keys=$sampleKeys)") }
+                            } else {
+                                val isOrderEndpoint = url.contains("/order", ignoreCase = true) ||
+                                    url.contains("order_history", ignoreCase = true) ||
+                                    url.contains("instamart", ignoreCase = true)
+                                if (isOrderEndpoint) {
+                                    val diag = runCatching {
+                                        val trimmed = body.trim()
+                                        if (trimmed.startsWith("{")) {
+                                            val root = org.json.JSONObject(trimmed)
+                                            val d = root.optJSONObject("data") ?: root.optJSONObject("response") ?: root
+                                            val arr = d.optJSONArray("orders")
+                                                ?: d.optJSONArray("order_details")
+                                                ?: d.optJSONArray("dash_orders")
+                                                ?: d.optJSONArray("items")
+                                                ?: d.optJSONArray("snippets")
+                                            val first = arr?.optJSONObject(0) ?: d
+                                            val ks = mutableListOf<String>()
+                                            val it = first.keys()
+                                            while (it.hasNext() && ks.size < 12) ks.add(it.next())
+                                            val snippet = first.toString().take(320)
+                                            "keys=${ks.joinToString(",")} sample=$snippet"
+                                        } else {
+                                            "non-json=${trimmed.take(160)}"
+                                        }
+                                    }.getOrDefault("parse-err")
+                                    AppLogger.vault("[${currentPlatform.label}] 0 PARSED (${body.length}B, rej=${failedIds.size}) | $url | $diag")
+                                    if (url.contains("instamart", ignoreCase = true) && url.contains("/orders", ignoreCase = true)) {
+                                        post { currentStatus("Instamart 0 parsed (rej=${failedIds.size}) - check Terminal in Settings") }
+                                    }
+                                }
                             }
                         }
 
                         @JavascriptInterface
                         fun onSyncStatus(msg: String) {
+                            AppLogger.vault("STATUS [${currentPlatform.label}]: $msg")
                             post { currentStatus(msg) }
                         }
 
                         @JavascriptInterface
                         fun onSyncFinished(msg: String) {
+                            AppLogger.vault("FINISHED [${currentPlatform.label}]: $msg")
                             post { currentFinished(msg) }
                         }
                     },
@@ -2342,7 +2373,10 @@ private fun OrderVaultWebView(
 
                     override fun onPageFinished(view: WebView?, url: String?) {
                         super.onPageFinished(view, url)
-                        if (!url.isNullOrBlank()) activeMainFrameUrl.set(url)
+                        if (!url.isNullOrBlank()) {
+                            activeMainFrameUrl.set(url)
+                            AppLogger.vault("PAGE [${currentPlatform.label}]: $url")
+                        }
                         CookieManager.getInstance().flush()
                         if (url != null && isTrustedVaultOrigin(url)) {
                             view?.evaluateJavascript(INTERCEPTOR_JS, null)

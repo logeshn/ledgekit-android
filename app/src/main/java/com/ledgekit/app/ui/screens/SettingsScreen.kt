@@ -23,6 +23,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.ledgekit.app.data.*
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
@@ -89,6 +101,15 @@ fun SettingsScreen(
     var showMergeDialog by remember { mutableStateOf(false) }
     var showConfirmRestoreDrive by remember { mutableStateOf(false) }
     var showConfirmRestoreLocalJson by remember { mutableStateOf(false) }
+    var versionTapCount by remember { mutableIntStateOf(0) }
+    var showDevTerminal by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    val appVersionLabel = remember(ctx) {
+        runCatching {
+            val pInfo = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+            "LedgeKit v${pInfo.versionName ?: "3.5.9"}"
+        }.getOrDefault("LedgeKit v3.5.9")
+    }
     val accents = listOf(0xFF6366F1L, 0xFF10B981L, 0xFFEF4444L, 0xFFF59E0BL, 0xFFEC4899L, 0xFF0EA5E9L)
 
     val recurringTxs = remember(state.transactions) { state.transactions.filter { it.isRecurring } }
@@ -287,6 +308,29 @@ fun SettingsScreen(
                 }
             }
         }
+
+        // Subtle version footer (tap 5 times to open hidden Developer Terminal)
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+                    .clickable {
+                        versionTapCount++
+                        if (versionTapCount >= 5) {
+                            versionTapCount = 0
+                            showDevTerminal = true
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = appVersionLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                )
+            }
+        }
     }
 
     // Cashew-style 6-Tile "Edit Data" Bottom Sheet
@@ -401,6 +445,11 @@ fun SettingsScreen(
                 Spacer(Modifier.height(14.dp))
             }
         }
+    }
+
+
+    if (showDevTerminal) {
+        DeveloperTerminalDialog(onDismiss = { showDevTerminal = false })
     }
 
     if (showMergeDialog) {
@@ -716,5 +765,175 @@ private fun EditDataDetailContent(
             EditDataSection.NONE -> Unit
         }
         Spacer(Modifier.height(14.dp))
+    }
+}
+
+
+@Composable
+private fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val allLogs by AppLogger.logs.collectAsState()
+    var levelFilter by remember { mutableStateOf("ALL") }
+    var search by remember { mutableStateOf("") }
+    val timeFmt = remember { SimpleDateFormat("HH:mm:ss.SSS", Locale.US) }
+
+    val filtered = remember(allLogs, levelFilter, search) {
+        val q = search.trim().lowercase()
+        allLogs.asReversed().filter { e ->
+            val lvlOk = when (levelFilter) {
+                "VAULT" -> e.tag == "VAULT" || e.level == "VLT"
+                "WARN/ERR" -> e.level == "WRN" || e.level == "ERR"
+                "INFO" -> e.level == "INF" || e.level == "DBG"
+                else -> true
+            }
+            val qOk = q.isEmpty() || e.message.lowercase().contains(q) || e.tag.lowercase().contains(q)
+            lvlOk && qOk
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color(0xFF0A0D12)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = ">_ LedgeKit Terminal",
+                            color = Color(0xFF22C55E),
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                        Text(
+                            text = "${filtered.size} / ${allLogs.size} log entries (newest first)",
+                            color = Color(0xFF94A3B8),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = {
+                            val text = AppLogger.exportText().ifBlank { "(no logs yet)" }
+                            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cm?.setPrimaryClip(ClipData.newPlainText("LedgeKit Logs", text))
+                            Toast.makeText(ctx, "Copied ${allLogs.size} log lines", Toast.LENGTH_SHORT).show()
+                        }) {
+                            Text("Copy", color = Color(0xFF38BDF8), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                        }
+                        TextButton(onClick = { AppLogger.clear() }) {
+                            Text("Clear", color = Color(0xFFF59E0B), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                        }
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Default.Close, contentDescription = "Close Terminal", tint = Color(0xFFE2E8F0))
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    placeholder = {
+                        Text(
+                            "Filter logs (e.g. instamart, zepto, swiggy, keys)...",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp,
+                            color = Color(0xFF64748B)
+                        )
+                    },
+                    singleLine = true,
+                    textStyle = LocalTextStyle.current.copy(
+                        color = Color(0xFFE2E8F0),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 12.sp
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(listOf("ALL", "VAULT", "WARN/ERR", "INFO")) { f ->
+                        FilterChip(
+                            selected = levelFilter == f,
+                            onClick = { levelFilter = f },
+                            label = {
+                                Text(
+                                    f,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = Color(0xFF1E293B))
+
+                if (filtered.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            "No logs captured yet. Run OrderVault Fetch All or browse to see live logs here.",
+                            color = Color(0xFF64748B),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(24.dp)
+                        )
+                    }
+                } else {
+                    SelectionContainer(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(filtered, key = { it.id }) { entry ->
+                                val lvlColor = when (entry.level) {
+                                    "ERR" -> Color(0xFFEF4444)
+                                    "WRN" -> Color(0xFFF59E0B)
+                                    "VLT" -> Color(0xFF22C55E)
+                                    "INF" -> Color(0xFF38BDF8)
+                                    else -> Color(0xFF94A3B8)
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(Color(0xFF111622), RoundedCornerShape(8.dp))
+                                        .padding(8.dp)
+                                ) {
+                                    Text(
+                                        text = "[${timeFmt.format(Date(entry.timestampMillis))}] [${entry.level}/${entry.tag}]",
+                                        color = lvlColor,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.sp
+                                    )
+                                    Text(
+                                        text = entry.message,
+                                        color = Color(0xFFE2E8F0),
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
