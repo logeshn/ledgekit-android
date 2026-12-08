@@ -435,56 +435,35 @@ class MainActivity : FragmentActivity() {
                             exportVaultJsonLauncher.launch("ordervault-orders.json")
                         },
                         onImportToLedger = { vaultOrders, targetWalletId, targetCategoryId, isAuto ->
-                            val walletId = targetWalletId ?: state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L
-                            val existingSourceIds = state.transactions.mapNotNull { it.sourceOrderId }.toMutableSet()
-                            val claimedManualIds = mutableSetOf<Long>()
-                            val ledgerMatcher = com.ledgekit.app.data.OrderVaultStore.LedgerMatcher(state.transactions)
-                            val txs = vaultOrders.mapNotNull { o ->
-                                val canonId = com.ledgekit.app.data.OrderVaultStore.canonicalOrderId(o.id)
-                                if (com.ledgekit.app.data.OrderVaultStore.isOrderCancelledOrFailed(o)) null
-                                else if (!o.hasValidDate && isAuto) null
-                                else if (canonId in existingSourceIds) null
-                                else {
-                                    val match = ledgerMatcher.findMatchingLedgerTx(o, claimedManualIds)
-                                    if (match != null) {
-                                        claimedManualIds.add(match.id)
-                                        null
-                                    } else {
-                                        existingSourceIds.add(canonId)
-                                        val resolvedCatId = targetCategoryId
-                                            ?: com.ledgekit.app.data.OrderVaultStore.resolveSmartCategoryId(
-                                                order = o,
-                                                categories = state.categories,
-                                                fallbackCategoryId = null
-                                            )
-                                        val resolvedCatName = state.categories.firstOrNull { it.id == resolvedCatId }?.name
-                                        val catPath = com.ledgekit.app.data.OrderVaultStore.formatCategoryPath(resolvedCatId, state.categories)
-                                        TransactionEntity(
-                                            walletId = walletId,
-                                            categoryId = resolvedCatId,
-                                            type = TxType.EXPENSE,
-                                            amount = o.amount,
-                                            title = com.ledgekit.app.data.OrderVaultStore.buildCleanLedgerTitle(o, resolvedCatName, catPath),
-                                            note = com.ledgekit.app.data.OrderVaultStore.buildCleanLedgerNote(o),
-                                            dateMillis = o.dateMillis,
-                                            isPaid = true,
-                                            sourceOrderId = canonId
-                                        )
-                                    }
-                                }
-                            }
-                            if (txs.isNotEmpty()) {
-                                vm.addOrderVaultTransactions(txs)
+                            vm.importOrderVaultOrders(
+                                vaultOrders = vaultOrders,
+                                targetWalletId = targetWalletId,
+                                targetCategoryId = targetCategoryId,
+                                isAuto = isAuto
+                            ) { inserted, skippedExisting, skippedUndated ->
                                 if (!isAuto) {
-                                    Toast.makeText(context, "Synced ${txs.size} OrderVault orders into LedgeKit!", Toast.LENGTH_LONG).show()
+                                    val msg = when {
+                                        inserted > 0 && skippedUndated > 0 ->
+                                            "Synced $inserted orders ($skippedUndated skipped: missing date)"
+                                        inserted > 0 ->
+                                            "Synced $inserted OrderVault orders into LedgeKit!"
+                                        skippedUndated > 0 ->
+                                            "Skipped $skippedUndated orders with unknown date."
+                                        skippedExisting > 0 ->
+                                            "Selected orders are already in LedgeKit."
+                                        else ->
+                                            "No valid orders to sync."
+                                    }
+                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                 }
-                            } else if (!isAuto) {
-                                Toast.makeText(context, "Selected orders are already in LedgeKit.", Toast.LENGTH_SHORT).show()
                             }
+                        },
+                        onPurgeFailedOrderIds = { failedIds ->
+                            vm.purgeFailedOrderVaultTransactions(failedIds)
                         },
                         onRepairSyncedData = {
                             vm.repairAlreadySyncedOrderVaultData { s ->
-                                val msg = "Repaired! Categories: ${s.updatedCategories}, Dates: ${s.fixedDates}, Duplicates removed: ${s.removedDuplicates}, Undated removed: ${s.removedInvalidDates}"
+                                val msg = "Repaired! Categories: ${s.updatedCategories}, Dates: ${s.fixedDates}, Duplicates: ${s.removedDuplicates}, Failed/Cancelled removed: ${s.removedFailed}, Undated: ${s.removedInvalidDates}"
                                 Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                             }
                         },

@@ -243,6 +243,16 @@ interface AppDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertVaultOrder(order: VaultOrderEntity)
 
+    @Query("DELETE FROM transactions WHERE sourceOrderId IN (:sourceOrderIds)")
+    suspend fun deleteTransactionsBySourceOrderIds(sourceOrderIds: List<String>)
+
+    @Query("SELECT * FROM vault_orders WHERE canonicalId IN (:ids)")
+    suspend fun getVaultOrdersByIds(ids: List<String>): List<VaultOrderEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertVaultOrders(orders: List<VaultOrderEntity>)
+
+
     @Query("DELETE FROM vault_orders WHERE canonicalId IN (:ids)")
     suspend fun deleteVaultOrdersByIds(ids: List<String>)
 

@@ -62,6 +62,7 @@ import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.WalletEntity
+import com.ledgekit.app.data.VaultMergeResult
 import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.formatINR
@@ -89,9 +90,10 @@ private val TRUSTED_VAULT_HOSTS = listOf(
 )
 
 private fun isTrustedVaultOrigin(url: String): Boolean {
-    val lower = url.lowercase()
-    if (!lower.startsWith("https://")) return false
-    return TRUSTED_VAULT_HOSTS.any { host -> lower.contains(host) }
+    val parsed = runCatching { android.net.Uri.parse(url) }.getOrNull() ?: return false
+    if (!"https".equals(parsed.scheme, ignoreCase = true)) return false
+    val host = parsed.host?.lowercase() ?: return false
+    return TRUSTED_VAULT_HOSTS.any { trusted -> host == trusted || host.endsWith(".$trusted") }
 }
 
 private const val INTERCEPTOR_JS = """
@@ -99,12 +101,22 @@ private const val INTERCEPTOR_JS = """
   if (window.__orderVaultHooked) return;
   window.__orderVaultHooked = true;
   const urlRe = /order|history|dapi|mapi|instamart|dash|webroutes|checkout|layout|consumer|account|graphql|bff/i;
+  const resolveUrl = raw => {
+    try { return new URL(raw, location.href).href; } catch (e) { return String(raw || ''); }
+  };
+  const recordOrderUrl = absUrl => {
+    if (/(\/order\/all|\/dash\/.*order|\/instamart\/.*order|order_type=)/i.test(absUrl)) {
+      window.__ovOrderApiUrls = window.__ovOrderApiUrls || [];
+      if (!window.__ovOrderApiUrls.includes(absUrl)) window.__ovOrderApiUrls.push(absUrl);
+    }
+  };
   const origFetch = window.fetch;
   window.fetch = async function(...args) {
     const resp = await origFetch.apply(this, args);
     try {
-      const url = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
-      if (/\/order\/all/i.test(url)) { (window.__ovOrderAllUrls = window.__ovOrderAllUrls || []).push(url); }
+      const rawUrl = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
+      const url = resolveUrl(rawUrl);
+      recordOrderUrl(url);
       if (urlRe.test(url)) {
         const clone = resp.clone();
         clone.text().then(txt => {
@@ -119,14 +131,14 @@ private const val INTERCEPTOR_JS = """
   const origOpen = XMLHttpRequest.prototype.open;
   const origSend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function(method, url) {
-    this.__ovUrl = url;
+    this.__ovUrl = resolveUrl(url);
     return origOpen.apply(this, arguments);
   };
   XMLHttpRequest.prototype.send = function() {
     this.addEventListener('load', function() {
       try {
         const url = this.__ovUrl || '';
-        if (/\/order\/all/i.test(url)) { (window.__ovOrderAllUrls = window.__ovOrderAllUrls || []).push(url); }
+        recordOrderUrl(url);
         if (urlRe.test(url) && this.responseText && window.OrderVaultBridge) {
           window.OrderVaultBridge.onApiResponse(url, this.responseText);
         }
@@ -153,47 +165,107 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
   let apiSucceeded = false;
 
   async function paginateSwiggyEndpoint(baseUrl, label) {
-    let lastOrderId = '';
+    let cursor = '';
+    let cursorParam = 'order_id';
     let page = 1;
-    let foundAny = false;
+    let totalOrders = 0;
+    const seenCursors = new Set();
+    const headers = {
+      'Accept': 'application/json, text/plain, */*',
+      '__fetch_req__': 'true'
+    };
     while (!window.__ovStop && page <= 120) {
       const sep = baseUrl.includes('?') ? '&' : '?';
-      const url = lastOrderId
-        ? baseUrl + sep + 'order_id=' + encodeURIComponent(lastOrderId)
+      const url = cursor
+        ? baseUrl + sep + cursorParam + '=' + encodeURIComponent(cursor)
         : baseUrl;
-      const resp = await fetch(url, { credentials: 'include' });
+      const resp = await fetch(url, { credentials: 'include', headers });
       if (!resp.ok) break;
       const txt = await resp.text();
-      sendBody(/instamart/i.test(label) ? url + (url.includes('?') ? '&' : '?') + 'ov=instamart' : url, txt);
+      const tagUrl = /instamart/i.test(label)
+        ? url + (url.includes('?') ? '&' : '?') + 'ov=instamart'
+        : url;
+      sendBody(tagUrl, txt);
       let data = null;
       try { data = JSON.parse(txt); } catch (e) { break; }
-      const orders = (data && data.data && Array.isArray(data.data.orders))
-        ? data.data.orders
-        : (data && Array.isArray(data.orders) ? data.orders : []);
+      if (data && typeof data.statusCode === 'number' && data.statusCode !== 0 && data.statusCode !== 200) {
+        break;
+      }
+      const root = (data && data.data) ? data.data : data;
+      const orders = Array.isArray(root && root.orders) ? root.orders
+        : Array.isArray(root && root.order_details) ? root.order_details
+        : Array.isArray(root && root.dash_orders) ? root.dash_orders
+        : Array.isArray(root && root.order_list) ? root.order_list
+        : Array.isArray(root && root.items) ? root.items
+        : [];
       if (!orders.length) break;
-      foundAny = true;
+      totalOrders += orders.length;
       apiSucceeded = true;
-      const lastObj = orders[orders.length - 1] || {};
-      const nextId = String(lastObj.order_id || lastObj.orderId || lastObj.order_job_id || '');
-      report(label + ': page ' + page + ' (' + orders.length + ' orders)');
-      if (!nextId || nextId === lastOrderId) break;
-      lastOrderId = nextId;
+      report(label + ': page ' + page + ' (' + totalOrders + ' orders)');
+
+      let nextCursor = '';
+      if (root && (root.next_page_token || root.nextPageToken)) {
+        nextCursor = String(root.next_page_token || root.nextPageToken);
+        cursorParam = root.next_page_token ? 'next_page_token' : 'nextPageToken';
+      } else if (root && (root.next_cursor || root.cursor)) {
+        nextCursor = String(root.next_cursor || root.cursor);
+        cursorParam = root.next_cursor ? 'next_cursor' : 'cursor';
+      } else if (root && root.last_order_id) {
+        nextCursor = String(root.last_order_id);
+        cursorParam = 'order_id';
+      } else {
+        const lastObj = orders[orders.length - 1] || {};
+        nextCursor = String(
+          lastObj.order_id || lastObj.orderId || lastObj.order_job_id ||
+          lastObj.job_id || (lastObj.order_details && lastObj.order_details.order_id) ||
+          lastObj.id || ''
+        );
+        cursorParam = 'order_id';
+      }
+      if (!nextCursor || seenCursors.has(nextCursor)) break;
+      seenCursors.add(nextCursor);
+      cursor = nextCursor;
       page++;
       await sleep(550);
     }
-    return foundAny;
+    return totalOrders > 0;
   }
 
   try {
     if (host.includes('swiggy.com')) {
+      const toAbs = u => { try { return new URL(u, location.origin).href; } catch (e) { return ''; } };
+      const stripCursor = u => u.replace(/([?&])(order_id|next_page_token|nextPageToken|next_cursor|cursor)=[^&]*&?/g, '$1').replace(/[?&]$/, '');
+      const buildImCandidates = () => {
+        const out = [];
+        const captured = (window.__ovOrderApiUrls || []).filter(u => /order_type=(dash|instamart)|\/dash\/|\/instamart\//i.test(u));
+        for (const u of captured.reverse()) {
+          const clean = toAbs(stripCursor(u));
+          if (clean && !out.includes(clean)) out.push(clean);
+        }
+        [
+          'https://www.swiggy.com/dapi/order/all?order_type=DASH',
+          'https://www.swiggy.com/mapi/order/all?order_type=DASH',
+          'https://www.swiggy.com/dapi/order/all?order_type=INSTAMART',
+          'https://www.swiggy.com/mapi/order/all?order_type=INSTAMART',
+          'https://www.swiggy.com/dapi/dash/order/all'
+        ].forEach(u => { if (!out.includes(u)) out.push(u); });
+        return out;
+      };
+
       const isImMode = '${platform.name}' === 'INSTAMART' || (location.pathname || '').toLowerCase().includes('instamart');
       if (!isImMode) {
         report('Fetching Swiggy Food orders...');
-        await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all', 'Swiggy Food');
-        try {
-          report('Fetching Swiggy Instamart orders...');
-          await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all?order_type=DASH', 'Swiggy Instamart');
-        } catch (e) {}
+        const gotFood = await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all', 'Swiggy Food');
+        if (!gotFood && !window.__ovStop) {
+          await paginateSwiggyEndpoint('https://www.swiggy.com/mapi/order/all', 'Swiggy Food');
+        }
+        for (const base of buildImCandidates()) {
+          if (window.__ovStop) break;
+          try {
+            report('Fetching Swiggy Instamart orders...');
+            if (await paginateSwiggyEndpoint(base, 'Swiggy Instamart')) break;
+          } catch (e) {}
+        }
       } else {
         report('Opening Swiggy Instamart & more tab...');
         const clickImTab = () => {
@@ -212,25 +284,13 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
         };
         clickImTab();
         await sleep(2000);
-        // Prefer the exact URL Swiggy's own Instamart tab just called, then known variants.
-        const toAbs = u => { try { return new URL(u, location.origin).href; } catch (e) { return ''; } };
-        const stripCursor = u => u.replace(/([?&])order_id=[^&]*&?/, '$1').replace(/[?&]$/, '');
-        const candidates = [];
-        const seenUrls = (window.__ovOrderAllUrls || []).filter(u => /order_type|dash|instamart/i.test(u));
-        if (seenUrls.length) {
-          const u = toAbs(stripCursor(seenUrls[seenUrls.length - 1]));
-          if (u) candidates.push(u);
-        }
-        ['https://www.swiggy.com/dapi/order/all?order_type=DASH',
-         'https://www.swiggy.com/dapi/order/all?order_type=INSTAMART'].forEach(u => { if (!candidates.includes(u)) candidates.push(u); });
-        for (const base of candidates) {
+        for (const base of buildImCandidates()) {
           if (window.__ovStop) break;
           try {
             report('Fetching Swiggy Instamart orders...');
             if (await paginateSwiggyEndpoint(base, 'Swiggy Instamart')) break;
           } catch (e) {}
         }
-        // If the API gave nothing, apiSucceeded stays false so the auto-scroll + "Show More Orders" + DOM fallback runs below.
       }
     } else if (host.includes('zomato.com')) {
       report('Fetching Zomato history...');
@@ -369,23 +429,28 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
     }
   }
 
-  // DOM card fallback for Blinkit & Zepto (captures rendered order cards if API shape was obfuscated)
-  if ((host.includes('blinkit.com') || host.includes('zeptonow.com') || (host.includes('swiggy.com') && ('${platform.name}' === 'INSTAMART' || (location.pathname || '').toLowerCase().includes('instamart')))) && !window.__ovStop) {
+  // DOM card fallback for Blinkit, Zepto & Instamart (only when API pagination did not succeed)
+  if (!apiSucceeded && (host.includes('blinkit.com') || host.includes('zeptonow.com') || (host.includes('swiggy.com') && ('${platform.name}' === 'INSTAMART' || (location.pathname || '').toLowerCase().includes('instamart')))) && !window.__ovStop) {
     try {
-      const cards = Array.from(document.querySelectorAll('div, li, article, section'))
+      const rawCards = Array.from(document.querySelectorAll('div, li, article, section'))
         .filter(el => {
           const t = (el.innerText || '').trim();
-          return t.length >= 18 && t.length <= 420 && /₹\s*[\d,]+/.test(t) && /delivered|order|cancelled|placed|items|arrived/i.test(t);
+          return t.length >= 18 && t.length <= 500 && /₹\s*[\d,]+/.test(t) && /delivered|order|cancelled|canceled|failed|placed|items|arrived|refunded/i.test(t);
         });
+      const cards = rawCards.filter(el => !rawCards.some(other => other !== el && el.contains(other)));
       const seen = new Set();
       const domOrders = [];
       for (const c of cards) {
         const txt = (c.innerText || '').replace(/\s+/g, ' ').trim();
+        const parentTxt = (c.parentElement && c.parentElement.innerText ? c.parentElement.innerText : '').replace(/\s+/g, ' ').trim();
+        const statusTxt = parentTxt.length <= 650 ? parentTxt : txt;
+        const isFailed = /(cancel+ed|payment\s*(has\s*)?(failed|unsuccessful|pending|declined|aborted)|order\s*(failed|rejected|cancel+ed)|failed|rejected|refunded|aborted|declined|not\s*delivered|undelivered|unsuccessful)/i.test(statusTxt);
         const amtMatch = txt.match(/₹\s*([\d,]+(?:\.\d{1,2})?)/);
         if (!amtMatch) continue;
         const amt = parseFloat(amtMatch[1].replace(/,/g, ''));
         if (!amt || amt <= 0) continue;
-        const dateMatch = txt.match(/(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+\d{2,4})?(?:[,\s]+\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)?)/i);
+        const dateMatch = txt.match(/(\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:[,'\s]+\d{2,4})?(?:[,\s]+(?:at\s+)?\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)?)/i)
+          || txt.match(/((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?:,\s*\d{4})?(?:[,\s]+(?:at\s+)?\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)?)/i);
         const dateStr = dateMatch ? dateMatch[1] : '';
         const key = amt + '|' + dateStr + '|' + txt.slice(0, 32);
         if (seen.has(key)) continue;
@@ -396,7 +461,7 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
           order_date: dateStr,
           restaurant_name: host.includes('blinkit.com') ? 'Blinkit' : (host.includes('zeptonow.com') ? 'Zepto' : 'Swiggy Instamart'),
           dishString: txt.slice(0, 140),
-          order_status: /(cancelled|payment\s*failed|failed|rejected|refunded|aborted|declined|not\s*delivered)/i.test(txt) ? 'Cancelled/Failed' : 'Delivered'
+          order_status: isFailed ? 'Cancelled/Failed' : 'Delivered'
         });
       }
       if (domOrders.length > 0) {
@@ -426,7 +491,8 @@ fun OrderVaultScreen(
     onRepairSyncedData: () -> Unit = {},
     onRemoveAllSyncedData: () -> Unit = {},
     onMergeOrderIntoTx: (VaultOrder, TransactionEntity, (String) -> Unit) -> Unit = { _, _, _ -> },
-    onAutoReconcileOldRecords: (List<VaultOrder>, (Int, Int) -> Unit) -> Unit = { _, _ -> }
+    onAutoReconcileOldRecords: (List<VaultOrder>, (Int, Int) -> Unit) -> Unit = { _, _ -> },
+    onPurgeFailedOrderIds: (Set<String>) -> Unit = {}
 ) {
     val context = LocalContext.current
     var selectedPlatformName by rememberSaveable { mutableStateOf(VaultPlatform.ZOMATO.name) }
@@ -437,11 +503,8 @@ fun OrderVaultScreen(
     // Orders now come from Room via a cold Flow (P0-3). Replace any direct
     // mutations of `orders` with writes through OrderVaultStore; the Flow
     // emits the new list automatically.
-    val rawVaultOrders by OrderVaultStore.observeOrders(context)
+    val orders by OrderVaultStore.observeOrders(context)
         .collectAsState(initial = emptyList())
-    val orders = remember(rawVaultOrders) {
-        rawVaultOrders.filterNot { OrderVaultStore.isOrderCancelledOrFailed(it) }
-    }
     var sessionCapturedNew by remember { mutableIntStateOf(0) }
     var isFetchingAll by remember { mutableStateOf(false) }
     var autoSyncEnabled by remember { mutableStateOf(OrderVaultStore.isAutoSyncEnabled(context)) }
@@ -674,33 +737,26 @@ fun OrderVaultScreen(
                         platform = selectedPlatform,
                         onWebViewCreated = { webViewRef = it },
                         onProgressChanged = { pageProgress = it },
-                        onOrdersCaptured = { incoming ->
-                            if (incoming.isNotEmpty()) {
-                                val prevIds = orders.map { OrderVaultStore.canonicalOrderId(it.id) }.toSet()
-                                val newlyAdded = incoming.count { OrderVaultStore.canonicalOrderId(it.id) !in prevIds }
-                                // Write to Room via mergeOrders (IGNORE on canonicalId).
-                                // Write to Room via mergeOrders (INSERT IGNORE on canonicalId).
-                                // The Flow-collected `orders` state auto-refreshes; we can't read
-                                // it synchronously right after the write, so compute the expected
-                                // total from the pre-merge size + newlyAdded.
-                                val preMergeTotal = orders.size
-                                OrderVaultStore.mergeOrders(context, incoming)
-                                if (newlyAdded > 0) sessionCapturedNew += newlyAdded
-                                val newTotal = preMergeTotal + newlyAdded
-
-                                val eligibleForLedger = incoming.filter { o ->
-                                    !OrderVaultStore.isOrderCancelledOrFailed(o) && isOrderInSyncRange(o) && isOrderMissingFromLedger(o)
-                                }
-                                if (autoSyncEnabled && eligibleForLedger.isNotEmpty()) {
-                                    OrderVaultStore.markOrdersSynced(context, eligibleForLedger.map { it.id })
-                                    syncedIds = OrderVaultStore.getSyncedOrderIds(context)
-                                    onImportToLedger(eligibleForLedger, syncWalletId, if (smartCategoryEnabled) null else syncCategoryId, true)
-                                    lastCapturedMsg = "Captured +$newlyAdded new • Added ${eligibleForLedger.size} to ledger • Total: $newTotal"
-                                } else {
-                                    lastCapturedMsg = "Captured ${incoming.size} (+$newlyAdded new) • Total: $newTotal"
-                                }
+                        onOrdersCaptured = { incoming, mergeRes ->
+                            if (mergeRes.newlyAddedCount > 0) sessionCapturedNew += mergeRes.newlyAddedCount
+                            val newTotal = mergeRes.allOrders.size
+                            val eligibleForLedger = incoming.filter { o ->
+                                !OrderVaultStore.isOrderCancelledOrFailed(o) && isOrderInSyncRange(o) && isOrderMissingFromLedger(o)
+                            }
+                            if (autoSyncEnabled && eligibleForLedger.isNotEmpty()) {
+                                onImportToLedger(
+                                    eligibleForLedger,
+                                    syncWalletId,
+                                    if (smartCategoryEnabled) null else syncCategoryId,
+                                    true
+                                )
+                                syncedIds = OrderVaultStore.getSyncedOrderIds(context)
+                                lastCapturedMsg = "Captured +${mergeRes.newlyAddedCount} new • Syncing ${eligibleForLedger.size} to ledger • Total: $newTotal"
+                            } else {
+                                lastCapturedMsg = "Captured ${incoming.size} (+${mergeRes.newlyAddedCount} new, ${mergeRes.updatedCount} updated) • Total: $newTotal"
                             }
                         },
+                        onPurgeFailedOrderIds = onPurgeFailedOrderIds,
                         onSyncStatus = { status ->
                             lastCapturedMsg = "$status • Total: ${orders.size}"
                         },
@@ -1000,13 +1056,15 @@ fun OrderVaultScreen(
                             }
 
                             // Primary Sync Button (syncs selected orders, or all unsynced in current filter)
+                            val olderExcludedCount = filteredOrders.count { o ->
+                                !OrderVaultStore.isOrderCancelledOrFailed(o) && !isOrderInSyncRange(o) && isOrderMissingFromLedger(o)
+                            }
                             Button(
                                 onClick = {
                                     if (chosenOrders.isNotEmpty()) {
-                                        OrderVaultStore.markOrdersSynced(context, chosenOrders.map { it.id })
-                                        syncedIds = OrderVaultStore.getSyncedOrderIds(context)
                                         selectedOrderIds = selectedOrderIds - chosenOrders.map { it.id }.toSet()
                                         onImportToLedger(chosenOrders, syncWalletId, if (smartCategoryEnabled) null else syncCategoryId, false)
+                                        syncedIds = OrderVaultStore.getSyncedOrderIds(context)
                                     }
                                 },
                                 enabled = chosenOrders.isNotEmpty(),
@@ -1022,9 +1080,13 @@ fun OrderVaultScreen(
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = when {
-                                        chosenOrders.isEmpty() -> "All Visible Orders Synced"
-                                        selectedOrderIds.isNotEmpty() -> "Sync Selected (${chosenOrders.size}) to $activeWalletLabel"
-                                        else -> "Sync ${chosenOrders.size} New to $activeWalletLabel"
+                                        selectedOrderIds.isNotEmpty() && chosenOrders.isNotEmpty() ->
+                                            "Sync Selected (${chosenOrders.size}) to $activeWalletLabel"
+                                        chosenOrders.isNotEmpty() ->
+                                            "Sync ${chosenOrders.size} New to $activeWalletLabel"
+                                        olderExcludedCount > 0 ->
+                                            "Synced in Date Range ($olderExcludedCount older in Controls)"
+                                        else -> "All Visible Orders Synced"
                                     },
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -1663,7 +1725,7 @@ fun OrderVaultScreen(
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Button(
                                             onClick = {
-                                                onImportToLedger(listOf(o), syncWalletId, syncCategoryId, true)
+                                                onImportToLedger(listOf(o), syncWalletId, if (smartCategoryEnabled) null else syncCategoryId, false)
                                             },
                                             modifier = Modifier.weight(1f)
                                         ) {
@@ -1697,12 +1759,14 @@ private fun OrderVaultWebView(
     platform: VaultPlatform,
     onWebViewCreated: (WebView) -> Unit,
     onProgressChanged: (Int) -> Unit,
-    onOrdersCaptured: (List<VaultOrder>) -> Unit,
+    onOrdersCaptured: (List<VaultOrder>, VaultMergeResult) -> Unit,
+    onPurgeFailedOrderIds: (Set<String>) -> Unit = {},
     onSyncStatus: (String) -> Unit,
     onSyncFinished: (String) -> Unit
 ) {
     val currentPlatform by rememberUpdatedState(platform)
     val currentCallback by rememberUpdatedState(onOrdersCaptured)
+    val currentPurgeFailed by rememberUpdatedState(onPurgeFailedOrderIds)
     val currentStatus by rememberUpdatedState(onSyncStatus)
     val currentFinished by rememberUpdatedState(onSyncFinished)
     val currentProgress by rememberUpdatedState(onProgressChanged)
@@ -1743,19 +1807,17 @@ private fun OrderVaultWebView(
                     object {
                         @JavascriptInterface
                         fun onApiResponse(url: String, body: String) {
-                            // Only trusted platform origins may feed the bridge.
-                            // Any other page (ads, redirects, XSS) is dropped.
                             if (!isTrustedVaultOrigin(url)) return
                             if (body.length > 2_000_000) return
                             val failedIds = mutableSetOf<String>()
                             val parsed = OrderVaultStore.extractOrdersFromJson(currentPlatform, body, url, failedIds)
-                            // Failed / cancelled orders must never be kept or synced; drop any
-                            // copy captured earlier (e.g. before this filter existed).
                             if (failedIds.isNotEmpty()) {
                                 OrderVaultStore.purgeOrders(ctx.applicationContext, failedIds)
+                                post { currentPurgeFailed(failedIds) }
                             }
                             if (parsed.isNotEmpty()) {
-                                post { currentCallback(parsed) }
+                                val mergeRes = OrderVaultStore.mergeOrdersDetailed(ctx.applicationContext, parsed)
+                                post { currentCallback(parsed, mergeRes) }
                             }
                         }
 

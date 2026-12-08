@@ -2,9 +2,9 @@ package com.ledgekit.app.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.runBlocking
@@ -14,7 +14,6 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.abs
-import kotlin.math.round
 
 enum class VaultPlatform(
     val label: String,
@@ -67,10 +66,22 @@ data class VaultOrder(
     val hasTimeComponent: Boolean = true
 )
 
+data class VaultMergeResult(
+    val allOrders: List<VaultOrder>,
+    val newlyAddedCount: Int,
+    val updatedCount: Int
+)
+
 private data class ParsedTimestampResult(
     val millis: Long,
     val hasTime: Boolean
 )
+
+private sealed class CandidateParseResult {
+    data object NotAnOrder : CandidateParseResult()
+    data class Rejected(val canonicalId: String) : CandidateParseResult()
+    data class Accepted(val order: VaultOrder) : CandidateParseResult()
+}
 
 object OrderVaultStore {
     private const val PREFS_NAME = "order_vault_prefs"
@@ -78,26 +89,17 @@ object OrderVaultStore {
     private const val KEY_SYNCED_IDS = "synced_order_ids"
     private const val KEY_AUTO_SYNC = "auto_sync_enabled"
     private const val KEY_ROOM_MIGRATION_DONE = "room_migration_v1_done"
+    private const val KEY_DISMISSED_ORDERS = "order_vault_dismissed_ids"
     private val ORDER_LOCK = Any()
-
-    // ---- Room-backed order storage (P0-3) ----
-    // Small scalar preferences (auto_sync, wallet/category IDs, synced ids)
-    // stay in SharedPreferences — that is what SharedPreferences is for.
-    // The order list itself lives in Room via vault_orders so we don't
-    // serialize 10k orders as a single JSON blob.
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private fun dao(context: Context): AppDao =
-        AppDatabase.getInstance(context.applicationContext).dao()
+    private fun db(context: Context): AppDatabase =
+        AppDatabase.getInstance(context.applicationContext)
 
-    /**
-     * One-time migration from the legacy SharedPreferences JSON blob into
-     * the Room `vault_orders` table. Runs once per install, guarded by
-     * [KEY_ROOM_MIGRATION_DONE]. After migration the old key is cleared so
-     * prefs stays tiny.
-     */
+    private fun dao(context: Context): AppDao = db(context).dao()
+
     private fun ensureMigratedToRoom(context: Context) {
         val p = prefs(context)
         if (p.getBoolean(KEY_ROOM_MIGRATION_DONE, false)) return
@@ -123,38 +125,22 @@ object OrderVaultStore {
                             hasValidDate = o.optBoolean("hasValidDate", o.optLong("dateMillis", 0L) > 0L),
                             hasTimeComponent = o.optBoolean("hasTimeComponent", true)
                         )
-                        if (canonicalOrderId(legacy.id).isNotBlank()) {
+                        if (canonicalOrderId(legacy.id).isNotBlank() && !isOrderCancelledOrFailed(legacy)) {
                             entities.add(legacy.toEntity(capturedAt = now))
                         }
                     }
                     if (entities.isNotEmpty()) {
-                        // Must block here since callers (e.g. initial load in
-                        // Composables) expect orders to be present on return.
-                        runBlocking {
-                            dao(context).insertVaultOrders(entities)
-                        }
+                        runBlocking { dao(context).insertVaultOrders(entities) }
                     }
                 }
             } catch (t: Throwable) {
                 AppLogger.warn("OrderVault migration failed; continuing with empty vault", t)
             } finally {
-                // Wipe the legacy blob regardless: it was redundant once Room
-                // has the data, and if migration failed we don't want a
-                // multi-megabyte orphaned string in prefs forever.
                 p.edit().remove(KEY_ORDERS).putBoolean(KEY_ROOM_MIGRATION_DONE, true).apply()
             }
         }
     }
 
-    /**
-     * Observe the full order list as a Room Flow. Preferred entry point
-     * for new code; returns entities mapped to the public [VaultOrder]
-     * model so the UI doesn't have to change.
-     *
-     * The one-time SharedPreferences → Room migration runs on
-     * [Dispatchers.IO] on first collection so composition (main thread)
-     * is never blocked parsing legacy JSON.
-     */
     fun observeOrders(context: Context): Flow<List<VaultOrder>> {
         val appCtx = context.applicationContext
         return dao(appCtx).observeVaultOrders()
@@ -166,9 +152,14 @@ object OrderVaultStore {
             }
     }
 
+    private fun normalizeStatusText(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        return raw.replace('_', ' ').replace('-', ' ').replace(Regex("\\s+"), " ").trim().lowercase()
+    }
+
     fun isStatusCancelledOrFailed(rawStatus: String?): Boolean {
-        if (rawStatus.isNullOrBlank()) return false
-        val st = rawStatus.lowercase().trim()
+        val st = normalizeStatusText(rawStatus)
+        if (st.isBlank() || st == "null") return false
         return st.contains("cancel") ||
             st.contains("fail") ||
             st.contains("reject") ||
@@ -176,101 +167,181 @@ object OrderVaultStore {
             st.contains("abort") ||
             st.contains("declin") ||
             st.contains("unpaid") ||
+            st.contains("unsuccessful") ||
+            st.contains("incomplete") ||
             st.contains("not delivered") ||
             st.contains("undelivered") ||
+            st.contains("not placed") ||
+            st.contains("not completed") ||
             st.contains("payment pending") ||
+            st.contains("awaiting payment") ||
+            st.contains("user dropped") ||
+            st.contains("dropped") ||
             st.contains("expired") ||
+            st.contains("reversed") ||
+            st.contains("chargeback") ||
+            st.contains("timed out") ||
+            st.contains("timeout") ||
+            st.contains("abandoned") ||
             st.contains("void")
+    }
+
+    private fun isPaymentStatusUnsuccessful(rawStatus: String?): Boolean {
+        val st = normalizeStatusText(rawStatus)
+        if (st.isBlank() || st == "null") return false
+        if (isStatusCancelledOrFailed(st)) return true
+        return st == "pending" ||
+            st == "initiated" ||
+            st == "created" ||
+            st == "error" ||
+            st == "new" ||
+            st == "attempted" ||
+            st == "processing" ||
+            st == "not paid"
     }
 
     fun isOrderCancelledOrFailed(order: VaultOrder): Boolean {
         return isStatusCancelledOrFailed(order.status) || isStatusCancelledOrFailed(order.itemsSummary)
     }
 
-    private fun objectHasFailedOrCancelledStatus(obj: JSONObject): Boolean {
-        val statusObj = obj.optJSONObject("status")
-        val stateObj = obj.optJSONObject("order_state") ?: obj.optJSONObject("state")
-        val payObj = obj.optJSONObject("payment") ?: obj.optJSONObject("payment_details")
-        val statusCandidates = listOf(
-            obj.optString("order_status"),
-            obj.optString("orderStatus"),
-            obj.optString("delivery_status"),
-            obj.optString("deliveryStatus"),
-            obj.optString("payment_status"),
-            obj.optString("paymentStatus"),
-            obj.optString("status_text"),
-            obj.optString("statusText"),
-            obj.optString("status_message"),
-            obj.optString("statusMessage"),
-            obj.optString("status"),
-            obj.optString("order_state"),
-            obj.optString("state"),
-            statusObj?.optString("statusMessage"),
-            statusObj?.optString("message"),
-            statusObj?.optString("title"),
-            statusObj?.optString("text"),
-            statusObj?.optString("label"),
-            statusObj?.optString("status"),
-            stateObj?.optString("title"),
-            stateObj?.optString("text"),
-            stateObj?.optString("status"),
-            payObj?.optString("status"),
-            payObj?.optString("message")
-        )
-        if (statusCandidates.any { isStatusCancelledOrFailed(it) }) return true
+    private val CANCEL_REASON_KEYS = listOf(
+        "cancel_reason", "cancellation_reason", "cancellation_message",
+        "cancelled_by", "canceled_by", "failure_reason", "fail_reason",
+        "payment_failure_reason", "rejection_reason", "reject_reason"
+    )
 
-        for (target in listOfNotNull(obj, statusObj, stateObj, payObj)) {
-            val keys = target.keys()
-            while (keys.hasNext()) {
-                val k = keys.next().lowercase()
-                if (k.contains("status") || k.contains("state") || k.contains("payment") || k.contains("message") || k.contains("title") || k.contains("text") || k.contains("label")) {
-                    val v = target.opt(k)
-                    if (v is String && isStatusCancelledOrFailed(v)) return true
-                }
-            }
-        }
-        return deepHasFailedSignal(obj, 0)
-    }
+    private val NEGATIVE_BOOL_KEYS = listOf(
+        "is_cancelled", "isCancelled", "is_canceled", "isCanceled",
+        "is_failed", "isFailed", "is_payment_failed", "isPaymentFailed",
+        "payment_failed", "is_refund_initiated", "refund_initiated",
+        "is_refunded", "isRefunded", "isOrderCancelled", "order_cancelled"
+    )
 
-    /** Keys whose values are free text (dish names, addresses...) and must not be scanned for status words. */
+    private val PAYMENT_STATUS_KEYS = listOf(
+        "payment_status", "paymentStatus", "payment_txn_status", "paymentTxnStatus",
+        "pg_status", "pgStatus", "txn_status", "txnStatus", "payment_state", "paymentState"
+    )
+
     private val NON_STATUS_KEY_HINTS = listOf(
         "item", "dish", "product", "menu", "name", "address", "instruction", "note",
-        "image", "img", "url", "link", "tag", "review", "rating", "feedback", "coupon", "offer"
+        "image", "img", "url", "link", "review", "rating", "feedback", "coupon", "offer",
+        "policy", "disclaimer", "faq", "help", "terms", "tooltip", "tnc", "banner",
+        "promo", "description", "desc", "cancellable", "cancelable", "can_cancel",
+        "support", "chat", "template", "config", "analytics", "experiment", "retry",
+        "placeholder", "hint"
+    )
+
+    private val STATUS_KEY_HINTS = listOf(
+        "status", "state", "payment", "delivery", "label", "message", "title",
+        "subtitle", "text", "header", "badge", "pill", "reason", "cancel", "fail", "refund"
     )
 
     private val FAILED_PHRASE_REGEX = Regex(
-        "\\b(payment\\s*(has\\s*)?(failed|unsuccessful|declined|pending)|order\\s*(was\\s*|is\\s*|has\\s*been\\s*)?(cancel+ed|failed|rejected)|" +
-            "cancel+ed|failed|failure|rejected|not\\s*delivered|undelivered|aborted|declined)\\b",
+        "\\b(payment\\s*(has\\s*)?(failed|failure|unsuccessful|declined|pending|aborted|expired|dropped|incomplete|cancel+ed|reversed)|" +
+            "txn\\s*(failed|failure|aborted|declined|pending)|" +
+            "transaction\\s*(failed|failure|declined|aborted|reversed)|" +
+            "order\\s*(was\\s*|is\\s*|has\\s*been\\s*)?(cancel+ed|failed|rejected|aborted|declined|refunded|unsuccessful|incomplete)|" +
+            "auto\\s*cancel+ed|user\\s*cancel+ed|user\\s*dropped|" +
+            "cancel+ed|failed|failure|rejected|unsuccessful|not\\s*delivered|undelivered|aborted|declined|" +
+            "refunded|refund\\s*initiated|payment\\s*pending|awaiting\\s*payment|chargeback|timed\\s*out)\\b",
         RegexOption.IGNORE_CASE
     )
 
-    /**
-     * Zomato/Swiggy/Blinkit put "Payment failed" / "Cancelled" in all sorts of nested
-     * label fields (deliveryDetails.deliveryLabel, actionInfo, header text...). Scan every
-     * short string in the order object (except free-text keys) plus boolean flags.
-     */
-    private fun deepHasFailedSignal(node: Any?, depth: Int): Boolean {
-        if (depth > 5) return false
+    private fun isMeaningfulReason(raw: String?): Boolean {
+        val s = raw?.trim().orEmpty()
+        if (s.isBlank()) return false
+        val low = s.lowercase()
+        return low != "null" && low != "none" && low != "n/a" && low != "0" && low != "false" && low != "-"
+    }
+
+    private fun objectHasFailedOrCancelledStatus(obj: JSONObject): Boolean {
+        val statusObj = obj.optJSONObject("status")
+        val stateObj = obj.optJSONObject("order_state") ?: obj.optJSONObject("state")
+        val payObj = obj.optJSONObject("payment")
+            ?: obj.optJSONObject("payment_details")
+            ?: obj.optJSONObject("payment_info")
+            ?: obj.optJSONObject("paymentInfo")
+            ?: obj.optJSONObject("order_payment_details")
+        val deliveryObj = obj.optJSONObject("deliveryDetails")
+            ?: obj.optJSONObject("delivery_details")
+            ?: obj.optJSONObject("delivery_info")
+
+        val targets = listOfNotNull(obj, statusObj, stateObj, payObj, deliveryObj)
+
+        // 1. Explicit boolean / numeric failure/cancellation flags
+        for (target in targets) {
+            for (flagKey in NEGATIVE_BOOL_KEYS) {
+                val v = target.opt(flagKey)
+                if (v is Boolean && v) return true
+                if (v is Number && v.toInt() == 1) return true
+                if (v is String && v.equals("true", ignoreCase = true)) return true
+            }
+            // 2. Explicit cancellation / failure reason strings
+            for (reasonKey in CANCEL_REASON_KEYS) {
+                if (isMeaningfulReason(target.optString(reasonKey))) return true
+            }
+            // 3. Explicit payment status keys (also rejects "pending", "initiated", "created", "error")
+            for (payKey in PAYMENT_STATUS_KEYS) {
+                val v = target.opt(payKey)
+                if (v is String && isPaymentStatusUnsuccessful(v)) return true
+            }
+        }
+
+        // 4. General status/state/label scan using ORIGINAL key casing (fixes camelCase opt() bug!)
+        for (target in targets) {
+            val keys = target.keys()
+            while (keys.hasNext()) {
+                val origKey = keys.next()
+                val kl = origKey.lowercase()
+                if (NON_STATUS_KEY_HINTS.any { kl.contains(it) }) continue
+                if (STATUS_KEY_HINTS.any { kl.contains(it) }) {
+                    val v = target.opt(origKey)
+                    if (v is String) {
+                        if (kl.contains("payment") && kl.contains("status") && isPaymentStatusUnsuccessful(v)) return true
+                        if (isStatusCancelledOrFailed(v)) return true
+                        val norm = normalizeStatusText(v)
+                        if (kl == "order_status" || kl == "orderstatus" || kl == "status" || kl == "state") {
+                            if (norm == "pending" || norm == "initiated" || norm == "created" || norm == "error") return true
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Deep scan for nested Zomato/Swiggy/Blinkit/Zepto status labels
+        return deepHasFailedSignal(obj, 0, parentKeyIsStatus = false)
+    }
+
+    private fun deepHasFailedSignal(node: Any?, depth: Int, parentKeyIsStatus: Boolean): Boolean {
+        if (depth > 8) return false
         when (node) {
             is JSONObject -> {
                 val keys = node.keys()
                 while (keys.hasNext()) {
-                    val k = keys.next()
-                    val kl = k.lowercase()
-                    val v = node.opt(k)
+                    val origKey = keys.next()
+                    val kl = origKey.lowercase()
+                    val v = node.opt(origKey)
                     if (v is Boolean) {
-                        if (v && (kl.contains("cancel") || kl.contains("fail") || kl.contains("reject")) &&
+                        if (v && (kl.contains("cancel") || kl.contains("fail") || kl.contains("reject") || kl.contains("refund")) &&
                             !kl.contains("cancellable") && !kl.contains("can_cancel") && !kl.contains("cancelable") &&
-                            !kl.startsWith("is_cancel_") && !kl.startsWith("show") && !kl.startsWith("allow")
+                            !kl.startsWith("is_cancel_") && !kl.startsWith("show") && !kl.startsWith("allow") &&
+                            !kl.contains("policy")
                         ) return true
                         continue
                     }
-                    if (NON_STATUS_KEY_HINTS.any { kl.contains(it) } &&
-                        !kl.contains("status") && !kl.contains("state") && !kl.contains("label") && !kl.contains("message")
-                    ) continue
+                    if (NON_STATUS_KEY_HINTS.any { kl.contains(it) }) continue
+                    val keyIsStatus = parentKeyIsStatus || STATUS_KEY_HINTS.any { kl.contains(it) }
                     when (v) {
-                        is String -> if (v.length in 4..90 && FAILED_PHRASE_REGEX.containsMatchIn(v)) return true
-                        is JSONObject, is JSONArray -> if (deepHasFailedSignal(v, depth + 1)) return true
+                        is String -> {
+                            if (keyIsStatus && v.length in 3..110) {
+                                val norm = normalizeStatusText(v)
+                                if (FAILED_PHRASE_REGEX.containsMatchIn(norm)) return true
+                                if (kl.contains("payment") && kl.contains("status") && isPaymentStatusUnsuccessful(norm)) return true
+                            }
+                        }
+                        is JSONObject, is JSONArray -> {
+                            if (deepHasFailedSignal(v, depth + 1, keyIsStatus)) return true
+                        }
                     }
                 }
             }
@@ -278,8 +349,15 @@ object OrderVaultStore {
                 for (i in 0 until node.length()) {
                     val v = node.opt(i)
                     when (v) {
-                        is String -> if (v.length in 4..90 && FAILED_PHRASE_REGEX.containsMatchIn(v)) return true
-                        is JSONObject, is JSONArray -> if (deepHasFailedSignal(v, depth + 1)) return true
+                        is String -> {
+                            if (parentKeyIsStatus && v.length in 3..110) {
+                                val norm = normalizeStatusText(v)
+                                if (FAILED_PHRASE_REGEX.containsMatchIn(norm)) return true
+                            }
+                        }
+                        is JSONObject, is JSONArray -> {
+                            if (deepHasFailedSignal(v, depth + 1, parentKeyIsStatus)) return true
+                        }
                     }
                 }
             }
@@ -287,90 +365,59 @@ object OrderVaultStore {
         return false
     }
 
-    fun isAutoSyncEnabled(context: Context): Boolean {
-        return prefs(context)
-            .getBoolean(KEY_AUTO_SYNC, true)
-    }
+    fun isAutoSyncEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTO_SYNC, true)
+    fun setAutoSyncEnabled(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean(KEY_AUTO_SYNC, enabled).apply() }
 
-    fun setAutoSyncEnabled(context: Context, enabled: Boolean) {
-        prefs(context)
-            .edit().putBoolean(KEY_AUTO_SYNC, enabled).apply()
-    }
+    fun getSyncWalletId(context: Context): Long? = prefs(context).getLong("sync_wallet_id", -1L).takeIf { it > 0L }
+    fun setSyncWalletId(context: Context, walletId: Long) { prefs(context).edit().putLong("sync_wallet_id", walletId).apply() }
 
-    fun getSyncWalletId(context: Context): Long? {
-        val v = prefs(context)
-            .getLong("sync_wallet_id", -1L)
-        return if (v > 0L) v else null
-    }
+    fun getSyncCategoryId(context: Context): Long? = prefs(context).getLong("sync_category_id", -1L).takeIf { it > 0L }
+    fun setSyncCategoryId(context: Context, categoryId: Long) { prefs(context).edit().putLong("sync_category_id", categoryId).apply() }
 
-    fun setSyncWalletId(context: Context, walletId: Long) {
-        prefs(context)
-            .edit().putLong("sync_wallet_id", walletId).apply()
-    }
-
-    fun getSyncCategoryId(context: Context): Long? {
-        val v = prefs(context)
-            .getLong("sync_category_id", -1L)
-        return if (v > 0L) v else null
-    }
-
-    fun setSyncCategoryId(context: Context, categoryId: Long) {
-        prefs(context)
-            .edit().putLong("sync_category_id", categoryId).apply()
-    }
-
-    fun clearSyncedIds(context: Context) {
-        prefs(context)
-            .edit().remove(KEY_SYNCED_IDS).apply()
-    }
+    fun clearSyncedIds(context: Context) { prefs(context).edit().remove(KEY_SYNCED_IDS).apply() }
 
     fun getSyncStartDateMillis(context: Context): Long {
-        val prefs = prefs(context)
-        val saved = prefs.getLong("sync_start_date_millis", -1L)
+        val saved = prefs(context).getLong("sync_start_date_millis", -1L)
         if (saved > 0L) return saved
-        val cal = Calendar.getInstance().apply {
+        return Calendar.getInstance().apply {
             add(Calendar.DAY_OF_YEAR, -30)
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
-        }
-        return cal.timeInMillis
+        }.timeInMillis
     }
 
     fun setSyncStartDateMillis(context: Context, millis: Long) {
-        prefs(context)
-            .edit().putLong("sync_start_date_millis", millis).apply()
+        prefs(context).edit().putLong("sync_start_date_millis", millis).apply()
     }
 
-    fun isIncludeAllOlder(context: Context): Boolean {
-        return prefs(context)
-            .getBoolean("sync_include_all_older", false)
-    }
-
+    fun isIncludeAllOlder(context: Context): Boolean = prefs(context).getBoolean("sync_include_all_older", false)
     fun setIncludeAllOlder(context: Context, includeAll: Boolean) {
-        prefs(context)
-            .edit().putBoolean("sync_include_all_older", includeAll).apply()
+        prefs(context).edit().putBoolean("sync_include_all_older", includeAll).apply()
     }
 
-    private fun dayIndex(millis: Long): Long {
-        val cal = Calendar.getInstance().apply {
-            timeInMillis = millis
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
+    /** Timezone-safe calendar day key (YYYY * 1000 + dayOfYear). */
+    internal fun dayIndex(millis: Long): Long {
+        if (millis <= 0L) return Long.MIN_VALUE
+        val cal = Calendar.getInstance().apply { timeInMillis = millis }
+        return cal.get(Calendar.YEAR) * 1000L + cal.get(Calendar.DAY_OF_YEAR)
+    }
+
+    /** Days difference between two timestamps using calendar dates (handles year boundaries cleanly). */
+    private fun calendarDayDistance(aMillis: Long, bMillis: Long): Int {
+        if (aMillis <= 0L || bMillis <= 0L) return Int.MAX_VALUE
+        val ca = Calendar.getInstance().apply {
+            timeInMillis = aMillis
+            set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }
-        return cal.timeInMillis / 86_400_000L
+        val cb = Calendar.getInstance().apply {
+            timeInMillis = bMillis
+            set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        return kotlin.math.round(abs(ca.timeInMillis - cb.timeInMillis) / 86_400_000.0).toInt()
     }
 
-    /**
-     * Matches a captured VaultOrder against an existing ledger transaction ONLY when:
-     * 1) `tx.sourceOrderId` matches `canonicalOrderId(order.id)`, OR
-     * 2) Same calendar day + amount within ₹1.50 + corroborating merchant/platform/order-note match
-     *    (never deleting unrelated same-day expenses like a ₹100 tea on a ₹100 Zepto order, and
-     *     never letting one manual record absorb multiple orders).
-     */
     fun findMatchingLedgerTx(
         order: VaultOrder,
         ledgerTxs: List<TransactionEntity>,
@@ -381,24 +428,30 @@ object OrderVaultStore {
     class LedgerMatcher(ledgerTxs: List<TransactionEntity>) {
         private val bySourceOrderId = ledgerTxs
             .filter { !it.sourceOrderId.isNullOrBlank() }
-            .associateBy { OrderVaultStore.canonicalOrderId(it.sourceOrderId.orEmpty()) }
+            .associateBy { canonicalOrderId(it.sourceOrderId.orEmpty()) }
         private val expensesByDay = ledgerTxs
             .asSequence()
-            .filter { it.type == TxType.EXPENSE }
-            .groupBy { OrderVaultStore.dayIndex(it.dateMillis) }
+            .filter { it.type == TxType.EXPENSE && it.dateMillis > 0L }
+            .groupBy { dayIndex(it.dateMillis) }
 
         fun findMatchingLedgerTx(order: VaultOrder, excludedTxIds: Set<Long> = emptySet()): TransactionEntity? {
-            val canonId = OrderVaultStore.canonicalOrderId(order.id)
+            val canonId = canonicalOrderId(order.id)
             if (canonId.isNotBlank()) {
-                bySourceOrderId[canonId]?.takeIf { it.id !in excludedTxIds }?.let {
-                    return it
-                }
+                bySourceOrderId[canonId]?.takeIf { it.id !in excludedTxIds }?.let { return it }
             }
+            if (!order.hasValidDate || order.dateMillis <= 0L) return null
 
-            val orderDayIdx = OrderVaultStore.dayIndex(order.dateMillis)
+            val orderDayIdx = dayIndex(order.dateMillis)
             val platLow = order.platform.lowercase().trim()
+            val platTokens = when {
+                platLow.contains("instamart") -> listOf("instamart", "swiggy")
+                platLow.isNotBlank() -> listOf(platLow)
+                else -> emptyList()
+            }
             val restLow = order.restaurant.lowercase().trim()
-            val restTokens = restLow.split(Regex("[^a-z0-9]+")).filter { it.length >= 4 && it !in setOf("swiggy", "zomato", "zepto", "blinkit", "instamart", "food", "restaurant", "mess", "hotel") }
+            val restTokens = restLow.split(Regex("[^a-z0-9]+")).filter {
+                it.length >= 4 && it !in setOf("swiggy", "zomato", "zepto", "blinkit", "instamart", "food", "restaurant", "mess", "hotel")
+            }
 
             val candidates = expensesByDay[orderDayIdx].orEmpty().filter { tx ->
                 tx.id !in excludedTxIds && abs(tx.amount - order.amount) <= 1.50
@@ -407,7 +460,7 @@ object OrderVaultStore {
 
             return candidates.firstOrNull { tx ->
                 val hay = "${tx.title} ${tx.note}".lowercase()
-                val hasPlat = platLow.isNotBlank() && hay.contains(platLow)
+                val hasPlat = platTokens.any { hay.contains(it) }
                 val hasRest = restTokens.any { tok -> hay.contains(tok) }
                 val hasPipeNote = tx.note.contains("|") && (hasPlat || hasRest)
                 hasPlat || hasRest || hasPipeNote
@@ -422,23 +475,18 @@ object OrderVaultStore {
         ledgerTxs: List<TransactionEntity>,
         categories: List<CategoryEntity> = emptyList(),
         excludedTxIds: Set<Long> = emptySet()
-    ): Boolean {
-        return LedgerMatcher(ledgerTxs).findMatchingLedgerTx(order, excludedTxIds) != null
-    }
+    ): Boolean = LedgerMatcher(ledgerTxs).findMatchingLedgerTx(order, excludedTxIds) != null
 
-    fun getSyncedOrderIds(context: Context): Set<String> {
-        return prefs(context)
-            .getStringSet(KEY_SYNCED_IDS, emptySet())
-            ?.toSet() ?: emptySet()
-    }
+    fun getSyncedOrderIds(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_SYNCED_IDS, emptySet())?.toSet() ?: emptySet()
 
     fun markOrdersSynced(context: Context, ids: Collection<String>) {
         if (ids.isEmpty()) return
         synchronized(ORDER_LOCK) {
-            val prefs = prefs(context)
-            val updated = (prefs.getStringSet(KEY_SYNCED_IDS, emptySet()) ?: emptySet()).toMutableSet()
-            updated.addAll(ids.map { canonicalOrderId(it) })
-            prefs.edit().putStringSet(KEY_SYNCED_IDS, updated).apply()
+            val p = prefs(context)
+            val updated = (p.getStringSet(KEY_SYNCED_IDS, emptySet()) ?: emptySet()).toMutableSet()
+            updated.addAll(ids.map { canonicalOrderId(it) }.filter { it.isNotBlank() })
+            p.edit().putStringSet(KEY_SYNCED_IDS, updated).apply()
         }
     }
 
@@ -449,9 +497,6 @@ object OrderVaultStore {
 
     fun loadOrders(context: Context): List<VaultOrder> {
         ensureMigratedToRoom(context)
-        // Note: this is a blocking DB read. Pre-caller must ensure it is
-        // not on the main thread in hot paths; OrderVaultScreen migrates
-        // to observeOrders() (Flow) in P1-1.
         return runBlocking {
             dao(context).getVaultOrdersOnce().map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) }
         }
@@ -466,6 +511,50 @@ object OrderVaultStore {
         }
     }
 
+    private fun isGenericMerchant(restaurant: String, platform: String): Boolean {
+        val r = restaurant.trim().lowercase()
+        val p = platform.trim().lowercase()
+        return r.isBlank() || r == p || r in setOf("swiggy", "zomato", "zepto", "blinkit", "instamart", "swiggy instamart")
+    }
+
+    private fun mergeTwoOrders(existing: VaultOrder, incoming: VaultOrder): VaultOrder {
+        val bestPlatform = when {
+            existing.platform.equals("Swiggy Instamart", ignoreCase = true) ||
+                incoming.platform.equals("Swiggy Instamart", ignoreCase = true) -> "Swiggy Instamart"
+            incoming.platform.isNotBlank() && existing.platform.isBlank() -> incoming.platform
+            else -> existing.platform
+        }
+        val useIncomingDate = when {
+            !existing.hasValidDate && incoming.hasValidDate -> true
+            existing.hasValidDate && !incoming.hasValidDate -> false
+            !existing.hasTimeComponent && incoming.hasTimeComponent && incoming.hasValidDate -> true
+            else -> false
+        }
+        val bestRestaurant = when {
+            isGenericMerchant(existing.restaurant, existing.platform) &&
+                !isGenericMerchant(incoming.restaurant, incoming.platform) -> incoming.restaurant
+            existing.restaurant.isBlank() -> incoming.restaurant
+            else -> existing.restaurant
+        }
+        val bestItems = if (incoming.itemsSummary.length > existing.itemsSummary.length) {
+            incoming.itemsSummary
+        } else existing.itemsSummary
+        val bestDistrict = if (existing.district.isBlank() && incoming.district.isNotBlank()) {
+            incoming.district
+        } else existing.district
+        val bestAmount = if (existing.amount <= 0.0 && incoming.amount > 0.0) incoming.amount else existing.amount
+        return existing.copy(
+            platform = bestPlatform,
+            restaurant = bestRestaurant,
+            amount = bestAmount,
+            dateMillis = if (useIncomingDate) incoming.dateMillis else existing.dateMillis,
+            hasValidDate = if (useIncomingDate) incoming.hasValidDate else existing.hasValidDate,
+            hasTimeComponent = if (useIncomingDate) incoming.hasTimeComponent else existing.hasTimeComponent,
+            itemsSummary = bestItems,
+            district = bestDistrict
+        )
+    }
+
     fun deduplicateOrders(orders: List<VaultOrder>): List<VaultOrder> {
         val byKey = linkedMapOf<String, VaultOrder>()
         for (o in orders) {
@@ -474,17 +563,7 @@ object OrderVaultStore {
             if (canonId.isBlank()) continue
             val normalized = o.copy(id = canonId)
             val existing = byKey[canonId]
-            if (existing == null) {
-                byKey[canonId] = normalized
-            } else {
-                val existingIsIm = existing.platform.equals("Swiggy Instamart", ignoreCase = true)
-                val newIsIm = normalized.platform.equals("Swiggy Instamart", ignoreCase = true)
-                if (existingIsIm && !newIsIm) {
-                    byKey[canonId] = normalized
-                } else if (normalized.itemsSummary.length > existing.itemsSummary.length) {
-                    byKey[canonId] = normalized
-                }
-            }
+            byKey[canonId] = if (existing == null) normalized else mergeTwoOrders(existing, normalized)
         }
         return byKey.values.sortedByDescending { it.dateMillis }
     }
@@ -492,32 +571,67 @@ object OrderVaultStore {
     fun saveOrders(context: Context, orders: List<VaultOrder>) {
         ensureMigratedToRoom(context)
         val clean = deduplicateOrders(orders).map { it.toEntity() }
-        // REPLACE semantics: write everything in one transaction and prune
-        // rows the caller no longer wants. Cheap because Room inserts are
-        // batched and we're keyed on canonicalId. @Transaction ensures the
-        // Flow only emits once (no empty flash).
-        runBlocking {
-            dao(context).replaceAllVaultOrders(clean)
-        }
+        runBlocking { dao(context).replaceAllVaultOrders(clean) }
     }
 
-    fun mergeOrders(context: Context, incoming: List<VaultOrder>): List<VaultOrder> {
+    /**
+     * Atomic smart-merge into Room: inserts new orders AND upgrades existing rows when
+     * incoming data has better fields (valid date, time component, items summary,
+     * district, or confirmed Swiggy Instamart platform).
+     */
+    fun mergeOrdersDetailed(context: Context, incoming: List<VaultOrder>): VaultMergeResult {
         ensureMigratedToRoom(context)
+        val cleanIncoming = deduplicateOrders(incoming)
         val now = System.currentTimeMillis()
-        val incomingEntities = deduplicateOrders(incoming).map { it.toEntity(capturedAt = now) }
-        return runBlocking {
-            // IGNORE: keep existing (earlier capturedAt / richer itemsSummary)
-            // for rows we already know about, only net-new orders insert.
-            if (incomingEntities.isNotEmpty()) dao(context).insertVaultOrders(incomingEntities)
-            dao(context).getVaultOrdersOnce().map { it.toVaultOrder() }
+        val database = db(context)
+        val appDao = database.dao()
+
+        var newCount = 0
+        var updatedCount = 0
+        val allAfter = runBlocking {
+            if (cleanIncoming.isNotEmpty()) {
+                database.withTransaction {
+                    val ids = cleanIncoming.map { it.id }
+                    val existingMap = ids.chunked(400)
+                        .flatMap { chunk -> appDao.getVaultOrdersByIds(chunk) }
+                        .associateBy { it.canonicalId }
+
+                    val toUpsert = ArrayList<VaultOrderEntity>(cleanIncoming.size)
+                    for (inc in cleanIncoming) {
+                        val existingEntity = existingMap[inc.id]
+                        if (existingEntity == null) {
+                            newCount++
+                            toUpsert.add(inc.toEntity(capturedAt = now))
+                        } else {
+                            val existingOrder = existingEntity.toVaultOrder()
+                            val merged = mergeTwoOrders(existingOrder, inc)
+                            if (merged != existingOrder) {
+                                updatedCount++
+                                toUpsert.add(merged.toEntity(capturedAt = existingEntity.capturedAtMillis))
+                            }
+                        }
+                    }
+                    if (toUpsert.isNotEmpty()) {
+                        toUpsert.chunked(400).forEach { chunk -> appDao.upsertVaultOrders(chunk) }
+                    }
+                }
+            }
+            appDao.getVaultOrdersOnce().map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) }
         }
+        return VaultMergeResult(allOrders = allAfter, newlyAddedCount = newCount, updatedCount = updatedCount)
     }
 
-    /** Remove previously stored orders that turned out to be failed/cancelled. */
+    fun mergeOrders(context: Context, incoming: List<VaultOrder>): List<VaultOrder> =
+        mergeOrdersDetailed(context, incoming).allOrders
+
     fun purgeOrders(context: Context, canonicalIds: Collection<String>) {
         if (canonicalIds.isEmpty()) return
         ensureMigratedToRoom(context)
-        runBlocking { dao(context).deleteVaultOrdersByIds(canonicalIds.map { canonicalOrderId(it) }.distinct()) }
+        val normalized = canonicalIds.map { canonicalOrderId(it) }.filter { it.isNotBlank() }.distinct()
+        if (normalized.isEmpty()) return
+        runBlocking {
+            normalized.chunked(400).forEach { chunk -> dao(context).deleteVaultOrdersByIds(chunk) }
+        }
     }
 
     fun clearOrders(context: Context) {
@@ -578,13 +692,15 @@ object OrderVaultStore {
 
         val urlHintInstamart = sourceUrl.contains("instamart", ignoreCase = true) ||
             sourceUrl.contains("order_type=DASH", ignoreCase = true) ||
-            sourceUrl.contains("/dash/", ignoreCase = true)
+            sourceUrl.contains("order_type=INSTAMART", ignoreCase = true) ||
+            sourceUrl.contains("/dash/", ignoreCase = true) ||
+            sourceUrl.contains("ov=instamart", ignoreCase = true)
 
         runCatching {
             val root: Any = if (trimmed.startsWith("{")) JSONObject(trimmed) else JSONArray(trimmed)
             walkJson(platform, root, urlHintInstamart, results, failedOut)
         }
-        return results.distinctBy { canonicalOrderId(it.id) }
+        return deduplicateOrders(results)
     }
 
     private fun walkJson(
@@ -596,13 +712,26 @@ object OrderVaultStore {
     ) {
         when (node) {
             is JSONObject -> {
-                parseCandidateOrder(platform, node, urlHintInstamart, failedOut)?.let { out.add(it) }
-                val keys = node.keys()
-                while (keys.hasNext()) {
-                    val k = keys.next()
-                    val v = node.opt(k)
-                    if (v is JSONObject || v is JSONArray) {
-                        walkJson(platform, v, urlHintInstamart, out, failedOut)
+                when (val res = parseCandidateOrder(platform, node, urlHintInstamart)) {
+                    is CandidateParseResult.Accepted -> {
+                        out.add(res.order)
+                        // CRITICAL: Do NOT descend into children of an order object
+                        return
+                    }
+                    is CandidateParseResult.Rejected -> {
+                        if (res.canonicalId.isNotBlank()) failedOut?.add(res.canonicalId)
+                        // CRITICAL: Stop here so nested payment/bill objects inside a failed order are NEVER extracted!
+                        return
+                    }
+                    CandidateParseResult.NotAnOrder -> {
+                        val keys = node.keys()
+                        while (keys.hasNext()) {
+                            val k = keys.next()
+                            val v = node.opt(k)
+                            if (v is JSONObject || v is JSONArray) {
+                                walkJson(platform, v, urlHintInstamart, out, failedOut)
+                            }
+                        }
                     }
                 }
             }
@@ -617,29 +746,43 @@ object OrderVaultStore {
         }
     }
 
+    private fun extractDoubleField(obj: JSONObject?, key: String): Double {
+        if (obj == null || !obj.has(key) || obj.isNull(key)) return -1.0
+        val v = obj.opt(key)
+        return when (v) {
+            is Number -> v.toDouble()
+            is String -> parseMoneyString(v)
+            else -> -1.0
+        }
+    }
+
     private fun parseCandidateOrder(
         platform: VaultPlatform,
         obj: JSONObject,
-        urlHintInstamart: Boolean,
-        failedOut: MutableSet<String>? = null
-    ): VaultOrder? {
-        // Reject coupon/discount/promo objects that merely have "code" + "amount"
+        urlHintInstamart: Boolean
+    ): CandidateParseResult {
         val hasExplicitOrderKey = obj.has("order_id") || obj.has("orderId") ||
-            obj.has("order_job_id") || obj.has("job_id") ||
+            obj.has("order_job_id") || obj.has("job_id") || obj.has("dash_order_id") ||
             obj.has("orderNumber") || obj.has("order_number") ||
             obj.has("orderCode") || obj.has("dom_order_id") || obj.has("hashId")
-        val hasOrderPayloadSignals = (obj.has("grandTotalAmount") || obj.has("order_total") || obj.has("bill_total") || obj.has("total_amount")) &&
-            (obj.has("order_items") || obj.has("orderItems") || obj.has("items") || obj.has("cart_items") ||
-                obj.has("line_items") || obj.has("restaurant_name") || obj.has("restaurantName") ||
-                obj.has("placedTime") || obj.has("order_time") || obj.has("orderTime"))
+        val hasOrderPayloadSignals = (
+            obj.has("grandTotalAmount") || obj.has("order_total") || obj.has("net_total") ||
+                obj.has("bill_total") || obj.has("total_amount")
+            ) && (
+            obj.has("order_items") || obj.has("orderItems") || obj.has("items") || obj.has("cart_items") ||
+                obj.has("line_items") || obj.has("order_items_v2") || obj.has("item_list") ||
+                obj.has("restaurant_name") || obj.has("restaurantName") || obj.has("store_name") ||
+                obj.has("placedTime") || obj.has("order_time") || obj.has("orderTime")
+            )
 
-        if (!hasExplicitOrderKey && !hasOrderPayloadSignals) return null
+        if (!hasExplicitOrderKey && !hasOrderPayloadSignals) return CandidateParseResult.NotAnOrder
 
         val id = firstNonBlank(
             obj.optString("order_id"),
             obj.optString("orderId"),
             obj.optString("order_job_id"),
             obj.optString("job_id"),
+            obj.optString("dash_order_id"),
             obj.optString("orderNumber"),
             obj.optString("order_number"),
             obj.optString("orderCode"),
@@ -647,115 +790,211 @@ object OrderVaultStore {
             obj.optString("hashId"),
             if (hasOrderPayloadSignals) firstNonBlank(obj.optString("cart_id"), obj.optString("id")) else ""
         )
-        if (id.isBlank()) return null
+        if (id.isBlank()) return CandidateParseResult.NotAnOrder
+
+        val canonicalId = canonicalOrderId("${platform.name}_$id")
+
+        // Check cancelled / payment-failed status BEFORE amount check so ₹0 failed orders
+        // are still recorded in failedOut and block child traversal!
+        if (objectHasFailedOrCancelledStatus(obj)) {
+            return CandidateParseResult.Rejected(canonicalId)
+        }
+
+        val status = firstNonBlank(
+            obj.optString("order_status"),
+            obj.optString("orderStatus"),
+            obj.optString("order_delivery_status"),
+            obj.optString("delivery_status"),
+            obj.optString("deliveryStatus"),
+            obj.optString("status_text"),
+            obj.optString("statusText"),
+            obj.optString("status"),
+            obj.optJSONObject("status")?.optString("statusMessage"),
+            obj.optJSONObject("status")?.optString("title"),
+            obj.optJSONObject("status")?.optString("text"),
+            obj.optJSONObject("deliveryDetails")?.optString("deliveryLabel"),
+            obj.optJSONObject("delivery_details")?.optString("delivery_label"),
+            "Delivered"
+        )
+        if (isStatusCancelledOrFailed(status)) {
+            return CandidateParseResult.Rejected(canonicalId)
+        }
 
         val paymentObj = obj.optJSONObject("payment_info")
             ?: obj.optJSONObject("paymentInfo")
-            ?: obj.optJSONObject("bill_details")
+            ?: obj.optJSONObject("payment_details")
             ?: obj.optJSONObject("order_payment_details")
+            ?: obj.optJSONObject("payment")
+        val billObj = obj.optJSONObject("bill_details")
+            ?: obj.optJSONObject("bill")
+            ?: obj.optJSONObject("pricing_details")
+            ?: obj.optJSONObject("fare_details")
 
         val currencyUnit = firstNonBlank(
             obj.optString("currencyUnit"),
             obj.optString("currency_unit"),
-            paymentObj?.optString("currencyUnit")
+            paymentObj?.optString("currencyUnit"),
+            billObj?.optString("currencyUnit")
         ).uppercase()
+        val isPaiseUnit = currencyUnit == "PAISE"
 
-        val zeptoGrandRaw = obj.optDouble("grandTotalAmount", -1.0)
+        val zeptoGrandRaw = extractDoubleField(obj, "grandTotalAmount")
         val zeptoAmt = if (zeptoGrandRaw > 0.0) {
-            val isPaise = currencyUnit == "PAISE"
-            if (isPaise) zeptoGrandRaw / 100.0 else zeptoGrandRaw
+            if (isPaiseUnit) zeptoGrandRaw / 100.0 else zeptoGrandRaw
         } else -1.0
 
-        val amount = firstPositiveDouble(
-            obj.optDouble("order_total", -1.0),
-            obj.optDouble("order_total_with_tip", -1.0),
-            obj.optDouble("net_total", -1.0),
-            obj.optDouble("grandTotal", -1.0),
-            obj.optDouble("grand_total", -1.0),
+        val rawAmount = firstPositiveDouble(
+            extractDoubleField(obj, "order_total"),
+            extractDoubleField(obj, "order_total_with_tip"),
+            extractDoubleField(obj, "net_total"),
+            extractDoubleField(obj, "grandTotal"),
+            extractDoubleField(obj, "grand_total"),
             zeptoAmt,
-            obj.optDouble("totalAmount", -1.0),
-            obj.optDouble("total_amount", -1.0),
-            obj.optDouble("payable_amount", -1.0),
-            obj.optDouble("paidAmount", -1.0),
-            obj.optDouble("finalAmount", -1.0),
-            obj.optDouble("order_payment_amount", -1.0),
-            obj.optDouble("bill_amount", -1.0),
-            obj.optDouble("bill_total", -1.0),
-            obj.optDouble("total_bill", -1.0),
-            obj.optDouble("order_amount", -1.0),
-            obj.optDouble("cart_total", -1.0),
-            obj.optDouble("amount", -1.0),
-            paymentObj?.optDouble("total", -1.0) ?: -1.0,
-            paymentObj?.optDouble("order_total", -1.0) ?: -1.0,
-            paymentObj?.optDouble("amount_paid", -1.0) ?: -1.0,
+            extractDoubleField(obj, "totalAmount"),
+            extractDoubleField(obj, "total_amount"),
+            extractDoubleField(obj, "payable_amount"),
+            extractDoubleField(obj, "paidAmount"),
+            extractDoubleField(obj, "finalAmount"),
+            extractDoubleField(obj, "final_bill_amount"),
+            extractDoubleField(obj, "total_bill_amount"),
+            extractDoubleField(obj, "order_payment_amount"),
+            extractDoubleField(obj, "bill_amount"),
+            extractDoubleField(obj, "bill_total"),
+            extractDoubleField(obj, "total_bill"),
+            extractDoubleField(obj, "order_amount"),
+            extractDoubleField(obj, "cart_total"),
+            extractDoubleField(obj, "amount"),
+            extractDoubleField(billObj, "grand_total"),
+            extractDoubleField(billObj, "total"),
+            extractDoubleField(billObj, "net_total"),
+            extractDoubleField(billObj, "payable_amount"),
+            extractDoubleField(paymentObj, "total"),
+            extractDoubleField(paymentObj, "order_total"),
+            extractDoubleField(paymentObj, "amount_paid"),
+            extractDoubleField(paymentObj, "amount"),
             parseMoneyString(obj.optString("totalCost")),
             parseMoneyString(obj.optString("displayTotal")),
             parseMoneyString(obj.optString("display_amount")),
             parseMoneyString(obj.optString("formatted_amount")),
             parseMoneyString(obj.optString("formatted_total"))
         )
-        if (amount <= 0.0) return null
+        // If Zepto/other platform uses currencyUnit=PAISE on non-grandTotalAmount fallback fields
+        val amount = if (rawAmount > 0.0 && isPaiseUnit && zeptoAmt <= 0.0 && rawAmount >= 100.0 && rawAmount % 1.0 == 0.0) {
+            rawAmount / 100.0
+        } else rawAmount
 
-        val orderTypeRaw = firstNonBlank(
+        if (amount <= 0.0) return CandidateParseResult.NotAnOrder
+
+        // Accurate Instamart vs Swiggy Food classification
+        val typeSignals = listOf(
             obj.optString("order_type"),
             obj.optString("orderType"),
+            obj.optString("order_sub_type"),
+            obj.optString("orderSubType"),
             obj.optString("business_line"),
             obj.optString("businessLine"),
-            obj.optString("vertical")
-        ).lowercase()
+            obj.optString("order_business_line"),
+            obj.optString("vertical"),
+            obj.optString("service_line"),
+            obj.optString("serviceLine"),
+            obj.optJSONArray("order_tags")?.toString().orEmpty(),
+            obj.optJSONArray("tags")?.toString().orEmpty()
+        ).joinToString(" ").lowercase()
 
         val restNameRaw = firstNonBlank(
             obj.optString("restaurant_name"),
-            obj.optString("restaurantName")
-        )
-        val looksInstamartType = orderTypeRaw.contains("dash") || orderTypeRaw.contains("instamart") ||
-            orderTypeRaw.contains("grocery") || urlHintInstamart
-        val explicitlyFood = orderTypeRaw == "regular" || orderTypeRaw == "food" ||
-            (!looksInstamartType && restNameRaw.isNotBlank() && !restNameRaw.contains("instamart", ignoreCase = true))
-
-        val isInstamart = (platform == VaultPlatform.INSTAMART && !explicitlyFood) ||
-            (platform == VaultPlatform.SWIGGY && !explicitlyFood && (
-                orderTypeRaw.contains("instamart") ||
-                    orderTypeRaw.contains("dash") ||
-                    orderTypeRaw.contains("grocery") ||
-                    obj.optString("order_title").contains("instamart", ignoreCase = true) ||
-                    obj.optString("store_name").contains("instamart", ignoreCase = true) ||
-                    (urlHintInstamart && restNameRaw.isBlank())
-                ))
-
-        val merchant = firstNonBlank(
-            obj.optString("restaurant_name"),
             obj.optString("restaurantName"),
             obj.optJSONObject("resInfo")?.optString("name"),
-            obj.optJSONObject("restaurant")?.optString("name"),
-            obj.optJSONObject("storeInfo")?.optString("name"),
-            obj.optJSONObject("store_info")?.optString("name"),
+            obj.optJSONObject("restaurant")?.optString("name")
+        )
+        val storeNameRaw = firstNonBlank(
             obj.optString("store_name"),
             obj.optString("storeName"),
-            obj.optString("merchant_name"),
-            obj.optString("orderTitle"),
+            obj.optJSONObject("storeInfo")?.optString("name"),
+            obj.optJSONObject("store_info")?.optString("name"),
             obj.optString("order_title"),
-            if (isInstamart) "Swiggy Instamart" else platform.label
+            obj.optString("orderTitle")
         )
+
+        val hasInstamartSignal = typeSignals.contains("instamart") ||
+            typeSignals.contains("dash") ||
+            typeSignals.contains("grocery") ||
+            typeSignals.contains("quick_commerce") ||
+            restNameRaw.contains("instamart", ignoreCase = true) ||
+            storeNameRaw.contains("instamart", ignoreCase = true) ||
+            obj.has("order_job_id") ||
+            obj.has("dash_order_id") ||
+            obj.has("store_info") ||
+            obj.has("storeInfo")
+
+        val hasExplicitFoodSignal = (
+            (typeSignals.contains("regular") || typeSignals.contains("food")) &&
+                !hasInstamartSignal &&
+                !urlHintInstamart
+            ) || (
+            !hasInstamartSignal &&
+                !urlHintInstamart &&
+                restNameRaw.isNotBlank() &&
+                !restNameRaw.contains("instamart", ignoreCase = true) &&
+                storeNameRaw.isBlank()
+            )
+
+        val isSwiggyFamily = platform == VaultPlatform.SWIGGY || platform == VaultPlatform.INSTAMART
+        val isInstamart = isSwiggyFamily && (
+            hasInstamartSignal ||
+                (urlHintInstamart && !hasExplicitFoodSignal) ||
+                (platform == VaultPlatform.INSTAMART && !hasExplicitFoodSignal)
+            )
+
+        val platformLabel = when {
+            isInstamart -> "Swiggy Instamart"
+            platform == VaultPlatform.INSTAMART -> "Swiggy"
+            else -> platform.label
+        }
+
+        val merchant = if (isInstamart) {
+            firstNonBlank(storeNameRaw, restNameRaw, obj.optString("merchant_name"), "Swiggy Instamart")
+        } else {
+            firstNonBlank(restNameRaw, storeNameRaw, obj.optString("merchant_name"), platformLabel)
+        }
+
+        val deliveryObj = obj.optJSONObject("deliveryDetails") ?: obj.optJSONObject("delivery_details")
+        val tsObj = obj.optJSONObject("timestamps") ?: obj.optJSONObject("order_details")
 
         val tsResult = parseTimestampDetailed(
             obj.opt("ordered_time_in_seconds"),
+            obj.opt("delivered_time_in_seconds"),
+            obj.opt("delivery_time_in_seconds"),
             obj.opt("order_time"),
             obj.opt("orderTime"),
             obj.opt("orderDateTime"),
+            obj.opt("order_date_time"),
+            obj.opt("order_creation_time"),
+            obj.opt("order_placed_time"),
+            obj.opt("order_created_at"),
             obj.opt("placedTime"),
             obj.opt("deliveredTime"),
             obj.opt("order_date"),
+            obj.opt("order_date_str"),
             obj.opt("ordered_on"),
             obj.opt("created_at"),
             obj.opt("createdAt"),
+            obj.opt("created_time"),
             obj.opt("orderDate"),
             obj.opt("placed_at"),
             obj.opt("placedAt"),
+            obj.opt("pg_response_time"),
             obj.opt("display_date"),
             obj.opt("formatted_date"),
+            obj.opt("date_text"),
             obj.opt("date"),
-            obj.opt("timestamp")
+            obj.opt("timestamp"),
+            obj.opt("updated_at"),
+            deliveryObj?.opt("deliveryTime"),
+            deliveryObj?.opt("deliveryMessage"),
+            tsObj?.opt("ordered_time_in_seconds"),
+            tsObj?.opt("created_at"),
+            tsObj?.opt("order_time")
         )
         val hasValidDate = tsResult != null
         val hasTimeComponent = tsResult?.hasTime ?: true
@@ -764,11 +1003,17 @@ object OrderVaultStore {
         val itemsList = mutableListOf<String>()
         val itemsArr = obj.optJSONArray("order_items")
             ?: obj.optJSONArray("orderItems")
+            ?: obj.optJSONArray("order_items_v2")
             ?: obj.optJSONArray("items")
+            ?: obj.optJSONArray("item_list")
             ?: obj.optJSONArray("cart_items")
             ?: obj.optJSONArray("line_items")
             ?: obj.optJSONArray("dishList")
             ?: obj.optJSONArray("products")
+            ?: obj.optJSONArray("sku_list")
+            ?: obj.optJSONArray("dash_items")
+            ?: obj.optJSONObject("cart")?.optJSONArray("items")
+            ?: obj.optJSONObject("order_details")?.optJSONArray("items")
         if (itemsArr != null) {
             for (i in 0 until itemsArr.length()) {
                 val rawEl = itemsArr.opt(i)
@@ -787,16 +1032,18 @@ object OrderVaultStore {
                     itObj.optString("title"),
                     itObj.optString("item_name"),
                     itObj.optString("productName"),
+                    itObj.optString("sku_name"),
+                    itObj.optString("variant_name"),
                     itObj.optJSONObject("product")?.optString("name"),
                     itObj.optJSONObject("productVariant")?.optString("name"),
                     itObj.optJSONObject("product_variant")?.optString("name")
                 )
                 val qty = itObj.optInt("quantity", itObj.optInt("qty", itObj.optInt("count", 1))).coerceAtLeast(1)
                 val itemPrice = firstPositiveDouble(
-                    itObj.optDouble("final_price", -1.0),
-                    itObj.optDouble("total", -1.0),
-                    itObj.optDouble("price", -1.0),
-                    itObj.optDouble("sellingPrice", -1.0)
+                    extractDoubleField(itObj, "final_price"),
+                    extractDoubleField(itObj, "total"),
+                    extractDoubleField(itObj, "price"),
+                    extractDoubleField(itObj, "sellingPrice")
                 )
                 if (name.isNotBlank()) {
                     if (itemPrice > 0.0) {
@@ -818,26 +1065,9 @@ object OrderVaultStore {
                 obj.optString("itemsText")
             )
         }
-        if (objectHasFailedOrCancelledStatus(obj)) {
-            failedOut?.add(canonicalOrderId("${platform.name}_$id"))
-            return null
-        }
-        val status = firstNonBlank(
-            obj.optString("order_status"),
-            obj.optString("orderStatus"),
-            obj.optString("delivery_status"),
-            obj.optString("deliveryStatus"),
-            obj.optString("status_text"),
-            obj.optString("statusText"),
-            obj.optString("status"),
-            obj.optJSONObject("status")?.optString("statusMessage"),
-            obj.optJSONObject("status")?.optString("title"),
-            obj.optJSONObject("status")?.optString("text"),
-            "Delivered"
-        )
-        if (isStatusCancelledOrFailed(status)) {
-            failedOut?.add(canonicalOrderId("${platform.name}_$id"))
-            return null
+
+        if (isStatusCancelledOrFailed(itemsStr)) {
+            return CandidateParseResult.Rejected(canonicalId)
         }
 
         val rawLocation = firstNonBlank(
@@ -856,19 +1086,20 @@ object OrderVaultStore {
             obj.optString("locality")
         )
         val district = normalizeDistrict(rawLocation)
-        val platformLabel = if (isInstamart) "Swiggy Instamart" else platform.label
 
-        return VaultOrder(
-            id = canonicalOrderId("${platform.name}_$id"),
-            platform = platformLabel,
-            restaurant = merchant,
-            amount = amount,
-            dateMillis = dateMillis,
-            itemsSummary = itemsStr,
-            status = status,
-            district = district,
-            hasValidDate = hasValidDate,
-            hasTimeComponent = hasTimeComponent
+        return CandidateParseResult.Accepted(
+            VaultOrder(
+                id = canonicalId,
+                platform = platformLabel,
+                restaurant = merchant,
+                amount = amount,
+                dateMillis = dateMillis,
+                itemsSummary = itemsStr,
+                status = status,
+                district = district,
+                hasValidDate = hasValidDate,
+                hasTimeComponent = hasTimeComponent
+            )
         )
     }
 
@@ -881,7 +1112,7 @@ object OrderVaultStore {
 
     private fun firstPositiveDouble(vararg values: Double): Double {
         for (v in values) {
-            if (!v.isNaN() && v > 0.0) return v
+            if (!v.isNaN() && !v.isInfinite() && v > 0.0) return v
         }
         return 0.0
     }
@@ -890,6 +1121,21 @@ object OrderVaultStore {
         if (s.isNullOrBlank()) return -1.0
         val cleaned = s.replace(Regex("[^0-9.]"), "")
         return cleaned.toDoubleOrNull() ?: -1.0
+    }
+
+    private fun normalizeDateString(raw: String): String {
+        var s = raw.trim().replace(Regex("\\s+"), " ")
+        // Strip leading phrases like "Ordered on ", "Delivered on ", "Placed on "
+        s = s.replace(Regex("^(?:ordered|delivered|placed)\\s+(?:on|at)\\s+", RegexOption.IGNORE_CASE), "")
+        // Strip leading weekday names like "Thu, " or "Monday, "
+        s = s.replace(Regex("^(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)[a-z]*,?\\s+", RegexOption.IGNORE_CASE), "")
+        // Strip ordinal suffixes: "12th Oct" -> "12 Oct"
+        s = s.replace(Regex("\\b(\\d{1,2})(?:st|nd|rd|th)\\b", RegexOption.IGNORE_CASE), "$1")
+        // Normalize Blinkit's "12 Oct'24" -> "12 Oct '24"
+        s = s.replace(Regex("([A-Za-z])'(\\d{2})\\b"), "$1 '$2")
+        // Normalize lowercase am/pm -> AM/PM
+        s = s.replace(Regex("\\b(am|pm)\\b", RegexOption.IGNORE_CASE)) { it.value.uppercase(Locale.US) }
+        return s.trim()
     }
 
     private fun parseTimestampDetailed(vararg raw: Any?): ParsedTimestampResult? {
@@ -902,14 +1148,48 @@ object OrderVaultStore {
                     if (l > 1_000_000_000L) return ParsedTimestampResult(l * 1000L, true)
                 }
                 is String -> {
-                    val s = v.trim().replace(Regex("\\s+"), " ")
-                    if (s.isBlank() || s.equals("null", ignoreCase = true)) continue
-                    if (Regex("^\\d{1,2}:\\d{2}(?::\\d{2})?\\s*(?:AM|PM|am|pm)?$").matches(s)) continue
-                    s.toLongOrNull()?.let { l ->
+                    val original = v.trim()
+                    if (original.isBlank() || original.equals("null", ignoreCase = true)) continue
+                    if (Regex("^\\d{1,2}:\\d{2}(?::\\d{2})?\\s*(?:AM|PM|am|pm)?$").matches(original)) continue
+
+                    // Numeric epoch string (including float seconds like "1705312345.0")
+                    original.toDoubleOrNull()?.toLong()?.let { l ->
                         if (l > 1_000_000_000_000L) return ParsedTimestampResult(l, true)
                         if (l > 1_000_000_000L) return ParsedTimestampResult(l * 1000L, true)
                     }
-                    val cleanedIso = s.replace(Regex("\\.\\d+(Z|[+-]\\d\\d:?\\d\\d)$"), "$1")
+
+                    val s = normalizeDateString(original)
+
+                    // Handle "Today, 8:15 PM" / "Yesterday, 8:15 PM"
+                    val relMatch = Regex("^(today|yesterday)(?:[,\\s]+(?:at\\s+)?(\\d{1,2}:\\d{2}\\s*(?:AM|PM)?))?$", RegexOption.IGNORE_CASE).find(s)
+                    if (relMatch != null) {
+                        val cal = Calendar.getInstance()
+                        if (relMatch.groupValues[1].equals("yesterday", ignoreCase = true)) {
+                            cal.add(Calendar.DAY_OF_YEAR, -1)
+                        }
+                        val timePart = relMatch.groupValues[2].trim()
+                        if (timePart.isNotBlank()) {
+                            val parsedTime = listOf("hh:mm a", "h:mm a", "HH:mm").firstNotNullOfOrNull { pat ->
+                                runCatching { SimpleDateFormat(pat, Locale.US).apply { isLenient = false }.parse(timePart) }.getOrNull()
+                            }
+                            if (parsedTime != null) {
+                                val tCal = Calendar.getInstance().apply { time = parsedTime }
+                                cal.set(Calendar.HOUR_OF_DAY, tCal.get(Calendar.HOUR_OF_DAY))
+                                cal.set(Calendar.MINUTE, tCal.get(Calendar.MINUTE))
+                                cal.set(Calendar.SECOND, 0)
+                                return ParsedTimestampResult(cal.timeInMillis, true)
+                            }
+                        }
+                        cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0); cal.set(Calendar.SECOND, 0)
+                        return ParsedTimestampResult(cal.timeInMillis, false)
+                    }
+
+                    // Normalize fractional seconds on ISO strings (with or without TZ)
+                    val cleanedIso = s
+                        .replace(Regex("\\.\\d+(Z|[+-]\\d\\d:?\\d\\d)$"), "$1")
+                        .replace(Regex("\\.\\d+$"), "")
+                        .replace(Regex("([+-]\\d\\d)(\\d\\d)$"), "$1:$2")
+
                     val timedPatterns = listOf(
                         "yyyy-MM-dd HH:mm:ss",
                         "yyyy-MM-dd HH:mm",
@@ -920,14 +1200,25 @@ object OrderVaultStore {
                         "MMMM d, yyyy 'at' h:mm a",
                         "MMM dd, yyyy 'at' hh:mm a",
                         "MMM d, yyyy 'at' h:mm a",
+                        "MMMM dd, yyyy, hh:mm a",
+                        "MMMM d, yyyy, h:mm a",
                         "MMM dd, yyyy, hh:mm a",
                         "MMM d, yyyy, h:mm a",
                         "MMM dd, yyyy hh:mm a",
+                        "MMM d, yyyy h:mm a",
                         "dd MMM yyyy, hh:mm a",
                         "d MMM yyyy, h:mm a",
+                        "dd MMM yyyy 'at' hh:mm a",
+                        "d MMM yyyy 'at' h:mm a",
                         "dd MMM yyyy hh:mm a",
+                        "d MMM yyyy h:mm a",
                         "dd MMM ''yy, hh:mm a",
-                        "dd/MM/yyyy HH:mm"
+                        "d MMM ''yy, h:mm a",
+                        "dd MMM ''yy hh:mm a",
+                        "dd/MM/yyyy HH:mm:ss",
+                        "dd/MM/yyyy HH:mm",
+                        "dd-MM-yyyy HH:mm:ss",
+                        "dd-MM-yyyy HH:mm"
                     )
                     for (pattern in timedPatterns) {
                         val candidate = if (pattern.contains("'T'")) cleanedIso else s
@@ -939,7 +1230,11 @@ object OrderVaultStore {
                         if (parsed != null) return ParsedTimestampResult(parsed.time, true)
                     }
 
-                    val dateOnlyPatterns = listOf("yyyy-MM-dd", "dd MMM ''yy", "dd MMM yyyy", "d MMM yyyy", "MMM dd, yyyy", "dd/MM/yyyy")
+                    val dateOnlyPatterns = listOf(
+                        "yyyy-MM-dd", "dd MMM ''yy", "d MMM ''yy", "dd MMM yyyy", "d MMM yyyy",
+                        "MMMM dd, yyyy", "MMMM d, yyyy", "MMM dd, yyyy", "MMM d, yyyy",
+                        "dd/MM/yyyy", "dd-MM-yyyy"
+                    )
                     for (pattern in dateOnlyPatterns) {
                         val parsed = runCatching {
                             SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(s)
@@ -948,7 +1243,10 @@ object OrderVaultStore {
                     }
 
                     val currentYear = Calendar.getInstance().get(Calendar.YEAR)
-                    val yearlessTimed = listOf("dd MMM, hh:mm a yyyy", "d MMM, h:mm a yyyy", "dd MMM hh:mm a yyyy", "MMM dd, hh:mm a yyyy")
+                    val yearlessTimed = listOf(
+                        "dd MMM, hh:mm a yyyy", "d MMM, h:mm a yyyy", "dd MMM hh:mm a yyyy",
+                        "dd MMM 'at' hh:mm a yyyy", "MMM dd, hh:mm a yyyy", "MMM d, h:mm a yyyy"
+                    )
                     for (pattern in yearlessTimed) {
                         val parsed = runCatching {
                             SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse("$s $currentYear")
@@ -962,9 +1260,11 @@ object OrderVaultStore {
                         }
                     }
 
-                    val yearlessDateOnly = runCatching {
-                        SimpleDateFormat("dd MMM yyyy", Locale.US).apply { isLenient = false }.parse("$s $currentYear")
-                    }.getOrNull()
+                    val yearlessDateOnly = listOf("dd MMM yyyy", "MMM dd yyyy").firstNotNullOfOrNull { pat ->
+                        runCatching {
+                            SimpleDateFormat(pat, Locale.US).apply { isLenient = false }.parse("$s $currentYear")
+                        }.getOrNull()
+                    }
                     if (yearlessDateOnly != null) {
                         val cal = Calendar.getInstance().apply { time = yearlessDateOnly }
                         if (cal.timeInMillis > System.currentTimeMillis() + 86_400_000L) {
@@ -1028,14 +1328,9 @@ object OrderVaultStore {
         return "Other / Unspecified"
     }
 
-    fun isSmartCategoryEnabled(context: Context): Boolean {
-        return prefs(context)
-            .getBoolean("sync_smart_category", true)
-    }
-
+    fun isSmartCategoryEnabled(context: Context): Boolean = prefs(context).getBoolean("sync_smart_category", true)
     fun setSmartCategoryEnabled(context: Context, enabled: Boolean) {
-        prefs(context)
-            .edit().putBoolean("sync_smart_category", enabled).apply()
+        prefs(context).edit().putBoolean("sync_smart_category", enabled).apply()
     }
 
     fun resolveSmartCategoryId(
@@ -1067,7 +1362,7 @@ object OrderVaultStore {
 
         if (plat.contains("zepto") || plat.contains("blinkit") || plat.contains("instamart")) {
             if (hay.contains("medicine") || hay.contains("tablet") || hay.contains("pharmacy") || hay.contains("syrup") || hay.contains("bandage")) {
-                findByName("Medical Expense", "Medical")?.let { return it }
+                findByName("Medical Expense", "Medical", "Pharmacy")?.let { return it }
             }
             if (hay.contains("shampoo") || hay.contains("toothpaste") || hay.contains("toothbrush") || hay.contains("sunscreen") || hay.contains("face wash") || hay.contains("soap") || hay.contains("deodorant")) {
                 findByName("Personal Care")?.let { return it }
@@ -1082,7 +1377,7 @@ object OrderVaultStore {
             if (hay.contains("tea") || hay.contains("coffee") || hay.contains("bru") || hay.contains("nescafe")) {
                 findByName("Tea & Coffee", "Coffee", "Tea")?.let { return it }
             }
-            findByName("Groceries", "Home & Groceries")?.let { return it }
+            findByName("Quick Commerce", "Groceries", "Home & Groceries")?.let { return it }
         }
 
         if (hay.contains("teabon") || hay.contains("chai") || hay.contains("coffee") ||
@@ -1097,11 +1392,10 @@ object OrderVaultStore {
             hay.contains("pastry") || hay.contains("brownie") || hay.contains("milkshake") ||
             hay.contains("frozen bottle") || hay.contains("juice") || hay.contains("katli")
         ) {
-            findByName("Snacks")?.let { return it }
+            findByName("Snacks", "Sweets")?.let { return it }
         }
 
-        // Date-only (00:00 without a real time) should not be guessed as Dinner/Night
-        if (!order.hasTimeComponent) {
+        if (!order.hasTimeComponent || !order.hasValidDate) {
             return findByName("Food Delivery", "Food") ?: fallbackCategoryId ?: expenseCats.first().id
         }
 
@@ -1114,7 +1408,7 @@ object OrderVaultStore {
         }
         if (mealSub != null) return mealSub
 
-        return findByName("Food") ?: fallbackCategoryId ?: expenseCats.first().id
+        return findByName("Food Delivery", "Food") ?: fallbackCategoryId ?: expenseCats.first().id
     }
 
     fun formatCategoryPath(categoryId: Long, categories: List<CategoryEntity>): String {
@@ -1124,34 +1418,36 @@ object OrderVaultStore {
         return if (p != null) "${p.name} - ${c.name}" else c.name
     }
 
-    private const val KEY_DISMISSED_ORDERS = "order_vault_dismissed_ids"
-
-    fun loadDismissedOrderIds(context: Context): Set<String> {
-        val prefs = prefs(context)
-        return prefs.getStringSet(KEY_DISMISSED_ORDERS, emptySet())?.toSet() ?: emptySet()
-    }
+    fun loadDismissedOrderIds(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_DISMISSED_ORDERS, emptySet())?.toSet() ?: emptySet()
 
     fun dismissOrder(context: Context, orderId: String) {
         val canon = canonicalOrderId(orderId)
         if (canon.isBlank()) return
-        val prefs = prefs(context)
-        val cur = prefs.getStringSet(KEY_DISMISSED_ORDERS, emptySet())?.toMutableSet() ?: mutableSetOf()
+        val p = prefs(context)
+        val cur = p.getStringSet(KEY_DISMISSED_ORDERS, emptySet())?.toMutableSet() ?: mutableSetOf()
         cur.add(canon)
-        prefs.edit().putStringSet(KEY_DISMISSED_ORDERS, cur).apply()
+        p.edit().putStringSet(KEY_DISMISSED_ORDERS, cur).apply()
     }
 
+    /**
+     * Finds existing expense transactions within [windowDays] calendar days of [order.dateMillis].
+     * windowDays = 0 means same calendar day (previously broken by 0 * 86_400_000L = 0ms!).
+     */
     fun findSameDayExpenseCandidates(
         order: VaultOrder,
         existingTransactions: List<TransactionEntity>,
         windowDays: Int = 1
     ): List<TransactionEntity> {
-        val windowMs = windowDays * 86_400_000L
+        if (!order.hasValidDate || order.dateMillis <= 0L) return emptyList()
+        val maxDayDist = windowDays.coerceAtLeast(0)
         return existingTransactions
             .filter { tx ->
                 tx.type == TxType.EXPENSE &&
-                    kotlin.math.abs(tx.dateMillis - order.dateMillis) <= windowMs
+                    tx.dateMillis > 0L &&
+                    calendarDayDistance(tx.dateMillis, order.dateMillis) <= maxDayDist
             }
-            .sortedBy { tx -> kotlin.math.abs(tx.amount - order.amount) }
+            .sortedBy { tx -> abs(tx.amount - order.amount) }
     }
 
     fun buildCleanLedgerTitle(
@@ -1225,40 +1521,11 @@ object OrderVaultStore {
         if (iso != null) {
             parseTimestampOrNull(iso.groupValues[1])?.let { return it }
         }
-        val m = Regex("\\b(\\d{1,2}\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:[,\\s]+\\d{2,4})?(?:[,\\s]+\\d{1,2}:\\d{2}\\s*(?:AM|PM|am|pm)?)?)\\b", RegexOption.IGNORE_CASE).find(text)
+        val m = Regex("\\b(\\d{1,2}(?:st|nd|rd|th)?\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:[,'\\s]+\\d{2,4})?(?:[,\\s]+(?:at\\s+)?\\d{1,2}:\\d{2}\\s*(?:AM|PM|am|pm)?)?)\\b", RegexOption.IGNORE_CASE).find(text)
         if (m != null) {
             parseTimestampOrNull(m.groupValues[1])?.let { return it }
         }
         val slash = Regex("\\b(\\d{1,2}/\\d{1,2}/20\\d{2})\\b").find(text)
         return if (slash != null) parseTimestampOrNull(slash.groupValues[1]) else null
-    }
-
-    fun collectCandidateObjectsDeep(node: Any?, out: MutableList<JSONObject>, depth: Int = 0) {
-        if (node == null || depth > 8) return
-        when (node) {
-            is JSONArray -> {
-                for (i in 0 until node.length()) {
-                    collectCandidateObjectsDeep(node.opt(i), out, depth + 1)
-                }
-            }
-            is JSONObject -> {
-                val hasOrderKey = node.has("order_id") || node.has("orderId") || node.has("order_job_id") ||
-                    node.has("orderNumber") || node.has("order_number") || node.has("orderCode") ||
-                    node.has("cart_id") || node.has("dom_order_id") ||
-                    ((node.has("grandTotalAmount") || node.has("order_total") || node.has("bill_total") || node.has("total_amount")) &&
-                        (node.has("order_items") || node.has("items") || node.has("cart_items") || node.has("line_items") || node.has("restaurant_name") || node.has("placedTime") || node.has("order_time")))
-                if (hasOrderKey) {
-                    out.add(node)
-                }
-                val keys = node.keys()
-                while (keys.hasNext()) {
-                    val k = keys.next()
-                    val child = node.opt(k)
-                    if (child is JSONObject || child is JSONArray) {
-                        collectCandidateObjectsDeep(child, out, depth + 1)
-                    }
-                }
-            }
-        }
     }
 }
