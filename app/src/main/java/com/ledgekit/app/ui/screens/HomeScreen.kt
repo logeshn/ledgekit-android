@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEmojiHelper
+import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatCompactINR
@@ -140,9 +141,7 @@ fun HomeScreen(
             }
             val searchMatch = if (q.isEmpty()) true else {
                 val c = catMap[tx.categoryId]
-                tx.title.lowercase().contains(q) ||
-                    tx.note.lowercase().contains(q) ||
-                    (c?.name ?: "").lowercase().contains(q)
+                Money.relaxedSearchMatches(q, tx.title, tx.note, c?.name ?: "")
             }
             catMatch && searchMatch
         }

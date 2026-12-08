@@ -282,10 +282,30 @@ fun AddTransactionSheet(
         map.values.sortedByDescending { it.count }
     }
 
-    val filteredTitleSuggestions = remember(title, allTitleSuggestions) {
-        val q = title.trim().lowercase()
-        if (q.isBlank()) allTitleSuggestions.take(8)
-        else allTitleSuggestions.filter { it.title.lowercase().contains(q) }.take(8)
+    val filteredTitleSuggestions = remember(title, allTitleSuggestions, categoryById) {
+        val q = title.trim()
+        if (q.isBlank()) {
+            allTitleSuggestions.take(8)
+        } else {
+            val normQ = q.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+            allTitleSuggestions
+                .filter { sug ->
+                    val catName = categoryById[sug.categoryId]?.name.orEmpty()
+                    Money.relaxedSearchMatches(q, sug.title, catName, sug.defaultNote)
+                }
+                .sortedWith(
+                    compareByDescending<TitleSuggestion> { sug ->
+                        val normTitle = sug.title.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+                        when {
+                            normTitle == normQ -> 3
+                            normTitle.startsWith(normQ) -> 2
+                            normTitle.contains(normQ) -> 1
+                            else -> 0
+                        }
+                    }.thenByDescending { it.count }
+                )
+                .take(8)
+        }
     }
 
     fun applyTitleAutoCategory(newTitle: String) {
@@ -1141,8 +1161,8 @@ fun AddTransactionSheet(
                                     val q = categorySearch.trim().lowercase()
                                     if (q.isBlank()) parentCats
                                     else parentCats.filter { p ->
-                                        p.name.lowercase().contains(q) ||
-                                            filteredCats.any { it.parentCategoryId == p.id && it.name.lowercase().contains(q) }
+                                        Money.relaxedSearchMatches(q, p.name) ||
+                                            filteredCats.any { it.parentCategoryId == p.id && Money.relaxedSearchMatches(q, p.name, it.name) }
                                     }
                                 }
                                 val activeParentId = categoryById[selectedCategoryId]?.parentCategoryId ?: selectedCategoryId

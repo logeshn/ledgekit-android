@@ -62,6 +62,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import com.ledgekit.app.data.AppLogger
 import com.ledgekit.app.data.CategoryEntity
+import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.WalletEntity
@@ -1152,7 +1153,7 @@ fun OrderVaultScreen(
                             "Swiggy" -> o.platform.equals("Swiggy", ignoreCase = true)
                             else -> o.platform.startsWith(filterPlatform, ignoreCase = true)
                         }
-                        val qOk = q.isEmpty() || o.restaurant.lowercase().contains(q) || o.itemsSummary.lowercase().contains(q)
+                        val qOk = q.isEmpty() || Money.relaxedSearchMatches(q, o.platform, o.restaurant, o.itemsSummary, o.district)
                         pOk && qOk
                     }
                     when (sortMode) {

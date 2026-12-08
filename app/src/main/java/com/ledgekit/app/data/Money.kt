@@ -69,4 +69,22 @@ object Money {
             else -> format(amount, symbol)
         }
     }
+
+    private val NON_ALNUM_REGEX = Regex("[^a-z0-9]+")
+
+    /**
+     * Relaxed, punctuation-insensitive, order-independent token search.
+     * E.g. "lunch chennai" or "chennai lunch" matches "Lunch - Chennai Online Order".
+     */
+    fun relaxedSearchMatches(query: String, vararg fields: String): Boolean {
+        val normQuery = query.lowercase().replace(NON_ALNUM_REGEX, " ").trim()
+        if (normQuery.isBlank()) return true
+        val normTarget = fields.joinToString(" ").lowercase().replace(NON_ALNUM_REGEX, " ").trim()
+        if (normTarget.contains(normQuery)) return true
+        val compactQuery = normQuery.replace(" ", "")
+        val compactTarget = normTarget.replace(" ", "")
+        if (compactQuery.isNotEmpty() && compactTarget.contains(compactQuery)) return true
+        val tokens = normQuery.split(" ").filter { it.isNotBlank() }
+        return tokens.isNotEmpty() && tokens.all { tok -> normTarget.contains(tok) }
+    }
 }
