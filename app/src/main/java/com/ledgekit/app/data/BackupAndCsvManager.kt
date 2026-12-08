@@ -60,7 +60,7 @@ object BackupAndCsvManager {
     suspend fun exportFullBackupJson(dao: AppDao): String {
         val root = JSONObject()
         root.put("app", "LedgeKit")
-        root.put("version", 2)
+        root.put("version", 3)
         root.put("exportedAt", System.currentTimeMillis())
 
         val wArr = JSONArray()
@@ -121,11 +121,34 @@ object BackupAndCsvManager {
         }
         root.put("associatedTitles", aArr)
 
+        val vArr = JSONArray()
+        dao.getVaultOrdersOnce().forEach { vo ->
+            vArr.put(JSONObject().apply {
+                put("canonicalId", vo.canonicalId)
+                put("rawId", vo.rawId)
+                put("platform", vo.platform)
+                put("restaurant", vo.restaurant)
+                put("amountPaise", vo.amountPaise)
+                put("dateMillis", vo.dateMillis)
+                put("itemsSummary", vo.itemsSummary)
+                put("status", vo.status)
+                put("district", vo.district)
+                put("hasValidDate", vo.hasValidDate)
+                put("hasTimeComponent", vo.hasTimeComponent)
+                put("capturedAtMillis", vo.capturedAtMillis)
+            })
+        }
+        root.put("vaultOrders", vArr)
+
         return root.toString(2)
     }
 
     suspend fun restoreFullBackupJson(db: AppDatabase, dao: AppDao, jsonStr: String): Int {
         val root = JSONObject(jsonStr)
+        val backupVersion = root.optInt("version", 1)
+        if (backupVersion > 3) {
+            throw IllegalArgumentException("Unsupported backup version ($backupVersion). Please update LedgeKit first.")
+        }
         if (!root.has("wallets") || !root.has("transactions") ||
             root.optJSONArray("wallets") == null || root.optJSONArray("transactions") == null
         ) {
@@ -237,6 +260,49 @@ object BackupAndCsvManager {
             }
         }
 
+        val validWalletIds = parsedWallets.map { it.id }.toSet()
+        val fallbackWalletId = parsedWallets.firstOrNull()?.id ?: 1L
+        val fallbackCatId = parsedCats.firstOrNull()?.id ?: 1L
+
+        val validatedTxs = parsedTxs.map { tx ->
+            tx.copy(
+                walletId = if (tx.walletId in validWalletIds) tx.walletId else fallbackWalletId,
+                toWalletId = tx.toWalletId?.takeIf { it in validWalletIds },
+                categoryId = if (tx.categoryId in validCatIds) tx.categoryId else fallbackCatId
+            )
+        }
+        val validatedBudgets = parsedBudgets.map { b ->
+            b.copy(
+                walletId = b.walletId?.takeIf { it in validWalletIds },
+                categoryId = b.categoryId?.takeIf { it in validCatIds }
+            )
+        }
+
+        val vArr = root.optJSONArray("vaultOrders") ?: JSONArray()
+        val parsedVaultOrders = mutableListOf<VaultOrderEntity>()
+        for (i in 0 until vArr.length()) {
+            val o = vArr.getJSONObject(i)
+            val canonId = o.optString("canonicalId", "").trim()
+            if (canonId.isNotBlank()) {
+                parsedVaultOrders.add(
+                    VaultOrderEntity(
+                        canonicalId = canonId,
+                        rawId = o.optString("rawId", canonId),
+                        platform = o.optString("platform", "Swiggy"),
+                        restaurant = o.optString("restaurant", ""),
+                        amountPaise = o.optLong("amountPaise", 0L).coerceAtLeast(0L),
+                        dateMillis = o.optLong("dateMillis", 0L),
+                        itemsSummary = o.optString("itemsSummary", ""),
+                        status = o.optString("status", "Delivered"),
+                        district = o.optString("district", ""),
+                        hasValidDate = o.optBoolean("hasValidDate", true),
+                        hasTimeComponent = o.optBoolean("hasTimeComponent", true),
+                        capturedAtMillis = o.optLong("capturedAtMillis", System.currentTimeMillis())
+                    )
+                )
+            }
+        }
+
         db.withTransaction {
             dao.clearAssociatedTitles()
             dao.clearTransactions()
@@ -247,10 +313,16 @@ object BackupAndCsvManager {
 
             parsedWallets.forEach { dao.insertWallet(it) }
             parsedCats.forEach { dao.insertCategory(it) }
-            if (parsedTxs.isNotEmpty()) parsedTxs.chunked(500).forEach { dao.insertTransactions(it) }
-            parsedBudgets.forEach { dao.insertBudget(it) }
+            if (validatedTxs.isNotEmpty()) validatedTxs.chunked(500).forEach { dao.insertTransactions(it) }
+            validatedBudgets.forEach { dao.insertBudget(it) }
             parsedGoals.forEach { dao.insertGoal(it) }
             if (parsedAssoc.isNotEmpty()) dao.insertAssociatedTitles(parsedAssoc)
+            if (root.has("vaultOrders")) {
+                dao.clearVaultOrders()
+                if (parsedVaultOrders.isNotEmpty()) {
+                    parsedVaultOrders.chunked(400).forEach { dao.upsertVaultOrders(it) }
+                }
+            }
         }
         return parsedTxs.size
     }

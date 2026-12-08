@@ -1,17 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Auto Backup (pre-Android 12): opt-in list.
-
-  Lint requires that every <exclude> lives inside an <include> path,
-  so instead of including "." and excluding sub-paths, we explicitly
-  include exactly the files we want backed up: the ledger DB plus
-  the small preference files. Everything else (WebView cookies/profile,
-  caches, journal/WAL files) is simply not listed and is therefore
-  excluded by default.
+  Auto Backup (pre-Android 12): UI preferences only.
+  The SQLite ledger DB and Drive/OrderVault prefs are intentionally omitted
+  so plaintext financial data (and partial DBs without -wal) are never pushed
+  to Android Auto Backup. Use in-app JSON / Cashew SQL / Drive backup instead.
 -->
 <full-backup-content>
-    <include domain="database" path="ledgekit.db" />
     <include domain="sharedpref" path="ledgekit_prefs.xml" />
-    <include domain="sharedpref" path="ledgekit_drive_prefs.xml" />
-    <include domain="sharedpref" path="order_vault_prefs.xml" />
 </full-backup-content>

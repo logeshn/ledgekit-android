@@ -1,21 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Data extraction rules (Android 12+): same opt-in policy as backup_rules.xml.
-  Explicit include-list for DB + prefs only; WebView/caches/journals are not
-  listed, so the OS skips them. Fixes the previous lint error
-  ("<exclude> path is not in an included path").
+  Data extraction rules (Android 12+): UI preferences only.
+  The SQLite ledger DB and Drive/OrderVault prefs are intentionally omitted
+  so plaintext financial data (and partial DBs without -wal) are never pushed
+  to cloud backup or device transfer.
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <include domain="database" path="ledgekit.db" />
         <include domain="sharedpref" path="ledgekit_prefs.xml" />
-        <include domain="sharedpref" path="ledgekit_drive_prefs.xml" />
-        <include domain="sharedpref" path="order_vault_prefs.xml" />
     </cloud-backup>
     <device-transfer>
-        <include domain="database" path="ledgekit.db" />
         <include domain="sharedpref" path="ledgekit_prefs.xml" />
-        <include domain="sharedpref" path="ledgekit_drive_prefs.xml" />
-        <include domain="sharedpref" path="order_vault_prefs.xml" />
     </device-transfer>
 </data-extraction-rules>

@@ -26,7 +26,6 @@
 -keepclassmembers class com.ledgekit.app.ui.screens.** {
     @android.webkit.JavascriptInterface <methods>;
 }
--keep class * implements android.webkit.JavascriptInterface { *; }
 
 # Compose
 -keep class androidx.compose.** { *; }

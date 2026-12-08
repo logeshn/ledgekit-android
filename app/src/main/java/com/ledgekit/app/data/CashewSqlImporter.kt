@@ -176,15 +176,23 @@ object CashewSqlImporter {
                     val colSel = if ("colour" in bCols) "colour" else "NULL"
                     val catFksSel = if ("category_fks" in bCols) "category_fks" else "NULL"
                     val periodSel = if ("period_length" in bCols) "period_length" else "1"
+                    val reoccSel = if ("reoccurrence" in bCols) "reoccurrence" else "3"
                     val walletSel = if ("wallet_fk" in bCols) "wallet_fk" else "NULL"
                     val whereClause = if ("archived" in bCols) "WHERE archived = 0" else ""
-                    sqlDb.rawQuery("SELECT name, amount, $colSel, $catFksSel, $periodSel, $walletSel FROM budgets $whereClause", null).use { c ->
+                    sqlDb.rawQuery("SELECT name, amount, $colSel, $catFksSel, $periodSel, $walletSel, $reoccSel FROM budgets $whereClause", null).use { c ->
                         while (c.moveToNext()) {
                             val bName = c.getString(0)?.takeIf { it.isNotBlank() } ?: "Budget"
                             val bAmt = abs(c.getDouble(1))
                             if (bAmt > 0) {
                                 val pLen = c.getInt(4).coerceAtLeast(1)
-                                rawBudgets.add(RawBudget(bName, bAmt, c.getString(2), c.getString(3), pLen * 30, c.getString(5)))
+                                val reocc = if (c.isNull(6)) 3 else c.getInt(6)
+                                val periodDays = when (reocc) {
+                                    0, 1 -> pLen
+                                    2 -> pLen * 7
+                                    4 -> pLen * 365
+                                    else -> pLen * 30
+                                }.coerceIn(1, 3650)
+                                rawBudgets.add(RawBudget(bName, bAmt, c.getString(2), c.getString(3), periodDays, c.getString(5)))
                             }
                         }
                     }
