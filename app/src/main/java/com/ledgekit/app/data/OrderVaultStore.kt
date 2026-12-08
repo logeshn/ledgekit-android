@@ -476,18 +476,23 @@ object OrderVaultStore {
                 it.length >= 4 && it !in setOf("swiggy", "zomato", "zepto", "blinkit", "instamart", "food", "restaurant", "mess", "hotel")
             }
 
-            val candidates = expensesByDay[orderDayIdx].orEmpty().filter { tx ->
-                tx.id !in excludedTxIds && abs(tx.amount - order.amount) <= 1.50
+            fun matchInDay(dayKey: Long): TransactionEntity? {
+                val candidates = expensesByDay[dayKey].orEmpty().filter { tx ->
+                    tx.id !in excludedTxIds && abs(tx.amount - order.amount) <= 1.50
+                }
+                if (candidates.isEmpty()) return null
+                return candidates.firstOrNull { tx ->
+                    val hay = "${tx.title} ${tx.note}".lowercase()
+                    val hasPlat = platTokens.any { hay.contains(it) }
+                    val hasRest = restTokens.any { tok -> hay.contains(tok) }
+                    val hasPipeNote = tx.note.contains("|") && (hasPlat || hasRest)
+                    hasPlat || hasRest || hasPipeNote
+                }
             }
-            if (candidates.isEmpty()) return null
 
-            return candidates.firstOrNull { tx ->
-                val hay = "${tx.title} ${tx.note}".lowercase()
-                val hasPlat = platTokens.any { hay.contains(it) }
-                val hasRest = restTokens.any { tok -> hay.contains(tok) }
-                val hasPipeNote = tx.note.contains("|") && (hasPlat || hasRest)
-                hasPlat || hasRest || hasPipeNote
-            }
+            return matchInDay(orderDayIdx)
+                ?: matchInDay(dayIndex(order.dateMillis - 86_400_000L))
+                ?: matchInDay(dayIndex(order.dateMillis + 86_400_000L))
         }
 
         fun existsInLedger(order: VaultOrder): Boolean = findMatchingLedgerTx(order) != null
@@ -817,13 +822,16 @@ object OrderVaultStore {
             obj.has("orderNumber") || obj.has("order_number") ||
             obj.has("orderCode") || obj.has("dom_order_id") || obj.has("hashId")
         val hasOrderPayloadSignals = (
-            obj.has("grandTotalAmount") || obj.has("order_total") || obj.has("net_total") ||
-                obj.has("bill_total") || obj.has("total_amount")
+            obj.has("grandTotalAmount") || obj.has("grandTotal") || obj.has("grand_total") ||
+                obj.has("order_total") || obj.has("net_total") ||
+                obj.has("bill_total") || obj.has("total_amount") || obj.has("totalAmount")
             ) && (
             obj.has("order_items") || obj.has("orderItems") || obj.has("items") || obj.has("cart_items") ||
-                obj.has("line_items") || obj.has("order_items_v2") || obj.has("item_list") ||
-                obj.has("restaurant_name") || obj.has("restaurantName") || obj.has("store_name") ||
-                obj.has("placedTime") || obj.has("order_time") || obj.has("orderTime")
+                obj.has("line_items") || obj.has("order_items_v2") || obj.has("item_list") || obj.has("products") ||
+                obj.has("restaurant_name") || obj.has("restaurantName") || obj.has("store_name") || obj.has("storeName") ||
+                obj.has("placedTime") || obj.has("placedAt") || obj.has("placed_at") ||
+                obj.has("createdAt") || obj.has("created_at") || obj.has("orderDate") || obj.has("order_date") ||
+                obj.has("order_time") || obj.has("orderTime")
             )
 
         if (!hasExplicitOrderKey && !hasOrderPayloadSignals) return CandidateParseResult.NotAnOrder
@@ -967,24 +975,23 @@ object OrderVaultStore {
             obj.optString("orderTitle")
         )
 
+        val hasNonNullStoreInfo = (obj.optJSONObject("store_info")?.length() ?: 0) > 0 ||
+            (obj.optJSONObject("storeInfo")?.length() ?: 0) > 0
         val hasInstamartSignal = typeSignals.contains("instamart") ||
-            typeSignals.contains("dash") ||
+            Regex("\\bdash\\b").containsMatchIn(typeSignals) ||
             typeSignals.contains("grocery") ||
             typeSignals.contains("quick_commerce") ||
             restNameRaw.contains("instamart", ignoreCase = true) ||
             storeNameRaw.contains("instamart", ignoreCase = true) ||
-            obj.has("order_job_id") ||
-            obj.has("dash_order_id") ||
-            obj.has("store_info") ||
-            obj.has("storeInfo")
+            (!obj.isNull("order_job_id") && obj.optString("order_job_id").isNotBlank()) ||
+            (!obj.isNull("dash_order_id") && obj.optString("dash_order_id").isNotBlank()) ||
+            hasNonNullStoreInfo
 
         val hasExplicitFoodSignal = (
             (typeSignals.contains("regular") || typeSignals.contains("food")) &&
-                !hasInstamartSignal &&
-                !urlHintInstamart
+                !hasInstamartSignal
             ) || (
             !hasInstamartSignal &&
-                !urlHintInstamart &&
                 restNameRaw.isNotBlank() &&
                 !restNameRaw.contains("instamart", ignoreCase = true) &&
                 storeNameRaw.isBlank()
@@ -1789,7 +1796,24 @@ object OrderVaultStore {
             candidates.add(o)
         }
 
-        // Pass 1: Exact 1-to-1 same-day match
+        fun txMatchesOrderHint(tx: TransactionEntity, o: VaultOrder): Boolean {
+            val hay = "${tx.title} ${tx.note}".lowercase()
+            val platLow = o.platform.lowercase().trim()
+            val platTokens = when {
+                platLow.contains("instamart") -> listOf("instamart", "swiggy")
+                platLow.isNotBlank() -> listOf(platLow)
+                else -> emptyList()
+            }
+            if (platTokens.any { hay.contains(it) }) return true
+            val restTokens = o.restaurant.lowercase().trim().split(Regex("[^a-z0-9]+")).filter {
+                it.length >= 4 && it !in setOf("swiggy", "zomato", "zepto", "blinkit", "instamart", "food", "restaurant", "mess", "hotel")
+            }
+            if (restTokens.any { hay.contains(it) }) return true
+            return hay.contains("online order") || hay.contains("food") || hay.contains("dinner") ||
+                hay.contains("lunch") || hay.contains("breakfast") || hay.contains("snacks")
+        }
+
+        // Pass 1a: Exact 1-to-1 same-day match (with platform/food tie-breaker if multiple same-amount txs exist)
         for (o in candidates) {
             val canonId = canonicalOrderId(o.id)
             val exactMatches = findSameDayExpenseCandidates(o, allTransactions, windowDays = 0)
@@ -1798,14 +1822,57 @@ object OrderVaultStore {
                         tx.sourceOrderId.isNullOrBlank() &&
                         abs(tx.amount - o.amount) <= 1.50
                 }
-            if (exactMatches.size == 1) {
-                val target = exactMatches.first()
-                claimedTxIds.add(target.id)
+            val chosen = when {
+                exactMatches.size == 1 -> exactMatches.first()
+                exactMatches.size > 1 -> {
+                    val hinted = exactMatches.filter { txMatchesOrderHint(it, o) }
+                    if (hinted.size == 1) hinted.first() else null
+                }
+                else -> null
+            }
+            if (chosen != null) {
+                claimedTxIds.add(chosen.id)
                 if (canonId.isNotBlank()) {
                     existingSourceIds.add(canonId)
                     matchedOrderCanons.add(canonId)
                 }
-                actions.add(AutoMatchAction(transaction = target, orders = listOf(o), isConsolidated = false))
+                actions.add(AutoMatchAction(transaction = chosen, orders = listOf(o), isConsolidated = false))
+            }
+        }
+
+        // Pass 1b: Adjacent-day (+/- 1 day) 1-to-1 match for late-night / next-day logged orders
+        for (o in candidates) {
+            val canonId = canonicalOrderId(o.id)
+            if (canonId.isNotBlank() && canonId in matchedOrderCanons) continue
+            val adjMatches = findSameDayExpenseCandidates(o, allTransactions, windowDays = 1)
+                .filter { tx ->
+                    tx.id !in claimedTxIds &&
+                        tx.sourceOrderId.isNullOrBlank() &&
+                        abs(tx.amount - o.amount) <= 1.50
+                }
+            val chosen = when {
+                adjMatches.size == 1 -> {
+                    val onlyTx = adjMatches.first()
+                    val competingOrders = candidates.count { other ->
+                        val oc = canonicalOrderId(other.id)
+                        oc !in matchedOrderCanons && abs(other.amount - onlyTx.amount) <= 1.50 &&
+                            calendarDayDistance(other.dateMillis, onlyTx.dateMillis) <= 1
+                    }
+                    if (competingOrders == 1 || txMatchesOrderHint(onlyTx, o)) onlyTx else null
+                }
+                adjMatches.size > 1 -> {
+                    val hinted = adjMatches.filter { txMatchesOrderHint(it, o) }
+                    if (hinted.size == 1) hinted.first() else null
+                }
+                else -> null
+            }
+            if (chosen != null) {
+                claimedTxIds.add(chosen.id)
+                if (canonId.isNotBlank()) {
+                    existingSourceIds.add(canonId)
+                    matchedOrderCanons.add(canonId)
+                }
+                actions.add(AutoMatchAction(transaction = chosen, orders = listOf(o), isConsolidated = false))
             }
         }
 

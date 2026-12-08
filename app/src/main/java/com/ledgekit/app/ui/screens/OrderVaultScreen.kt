@@ -87,7 +87,7 @@ private const val DESKTOP_CHROME_UA =
 
 /** Hosts allowed to feed the OrderVault JS bridge. Everything else is dropped. */
 private val TRUSTED_VAULT_HOSTS = listOf(
-    "swiggy.com", "zomato.com", "zeptonow.com", "blinkit.com",
+    "swiggy.com", "zomato.com", "zeptonow.com", "zepto.com", "zepto.co.in", "blinkit.com",
     "instamart.com", "flipkart.com", "amazon.in", "amazon.com"
 )
 
@@ -107,7 +107,7 @@ private const val INTERCEPTOR_JS = """
     try { return new URL(raw, location.href).href; } catch (e) { return String(raw || ''); }
   };
   const recordOrderUrl = absUrl => {
-    if (/(\/order\/all|\/dash\/.*order|\/instamart\/.*order|order_type=)/i.test(absUrl)) {
+    if (/(\/order\/all|\/dash\/|\/instamart\/|order_type=|\/orders?(?:\?|$|\/)|order\/history)/i.test(absUrl)) {
       window.__ovOrderApiUrls = window.__ovOrderApiUrls || [];
       if (!window.__ovOrderApiUrls.includes(absUrl)) window.__ovOrderApiUrls.push(absUrl);
     }
@@ -166,11 +166,26 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
   const host = (location.hostname || '').toLowerCase();
   let apiSucceeded = false;
 
-  async function paginateSwiggyEndpoint(baseUrl, label) {
+  function isInstamartOrderObj(o) {
+    if (!o || typeof o !== 'object') return false;
+    const sig = [
+      o.order_type, o.orderType, o.order_sub_type, o.orderSubType,
+      o.business_line, o.businessLine, o.order_business_line, o.vertical, o.service_line
+    ].filter(Boolean).join(' ').toLowerCase();
+    if (/instamart|\bdash\b|grocery|quick_commerce/i.test(sig)) return true;
+    if (o.order_job_id || o.dash_order_id) return true;
+    if (o.store_info && typeof o.store_info === 'object' && Object.keys(o.store_info).length > 0) return true;
+    if (o.storeInfo && typeof o.storeInfo === 'object' && Object.keys(o.storeInfo).length > 0) return true;
+    const sn = String(o.store_name || o.storeName || o.restaurant_name || o.restaurantName || '').toLowerCase();
+    return sn.includes('instamart');
+  }
+
+  async function paginateSwiggyEndpoint(baseUrl, label, markApiSucceeded = true) {
     let cursor = '';
     let cursorParam = 'order_id';
     let page = 1;
     let totalOrders = 0;
+    let hasInstamartOrders = false;
     const seenCursors = new Set();
     const headers = {
       'Accept': 'application/json, text/plain, */*',
@@ -202,7 +217,8 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
         : [];
       if (!orders.length) break;
       totalOrders += orders.length;
-      apiSucceeded = true;
+      if (orders.some(isInstamartOrderObj)) hasInstamartOrders = true;
+      if (markApiSucceeded || hasInstamartOrders) apiSucceeded = true;
       report(label + ': page ' + page + ' (' + totalOrders + ' orders)');
 
       let nextCursor = '';
@@ -230,7 +246,7 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
       page++;
       await sleep(550);
     }
-    return totalOrders > 0;
+    return { ok: totalOrders > 0, hasInstamart: hasInstamartOrders };
   }
 
   try {
@@ -257,15 +273,16 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
       const isImMode = '${platform.name}' === 'INSTAMART' || (location.pathname || '').toLowerCase().includes('instamart');
       if (!isImMode) {
         report('Fetching Swiggy Food orders...');
-        const gotFood = await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all', 'Swiggy Food');
-        if (!gotFood && !window.__ovStop) {
-          await paginateSwiggyEndpoint('https://www.swiggy.com/mapi/order/all', 'Swiggy Food');
+        const foodRes = await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all', 'Swiggy Food', true);
+        if (!foodRes.ok && !window.__ovStop) {
+          await paginateSwiggyEndpoint('https://www.swiggy.com/mapi/order/all', 'Swiggy Food', true);
         }
         for (const base of buildImCandidates()) {
           if (window.__ovStop) break;
           try {
             report('Fetching Swiggy Instamart orders...');
-            if (await paginateSwiggyEndpoint(base, 'Swiggy Instamart')) break;
+            const imRes = await paginateSwiggyEndpoint(base, 'Swiggy Instamart', false);
+            if (imRes.hasInstamart) break;
           } catch (e) {}
         }
       } else {
@@ -285,12 +302,13 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
           return false;
         };
         clickImTab();
-        await sleep(2000);
+        await sleep(2500);
         for (const base of buildImCandidates()) {
           if (window.__ovStop) break;
           try {
             report('Fetching Swiggy Instamart orders...');
-            if (await paginateSwiggyEndpoint(base, 'Swiggy Instamart')) break;
+            const imRes = await paginateSwiggyEndpoint(base, 'Swiggy Instamart', false);
+            if (imRes.hasInstamart) break;
           } catch (e) {}
         }
       }
@@ -397,6 +415,28 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
           await sleep(500);
         }
       }
+    } else if (host.includes('zeptonow.com') || host.includes('zepto.com') || host.includes('zepto.co.in')) {
+      report('Extracting Zepto orders...');
+      try {
+        const nextData = document.getElementById('__NEXT_DATA__');
+        if (nextData && nextData.textContent && nextData.textContent.length > 40) {
+          sendBody(location.href, nextData.textContent);
+        }
+      } catch (e) {}
+      const zeptoUrls = (window.__ovOrderApiUrls || []).filter(u => /zepto/i.test(u) && /order/i.test(u));
+      for (const zUrl of zeptoUrls) {
+        if (window.__ovStop) break;
+        try {
+          const resp = await fetch(zUrl, { credentials: 'include', headers: { 'Accept': 'application/json, text/plain, */*' } });
+          if (resp.ok) {
+            const txt = await resp.text();
+            if (txt && txt.length > 40 && (txt.includes('grandTotalAmount') || txt.includes('orderNumber') || txt.includes('order_id'))) {
+              sendBody(zUrl, txt);
+              apiSucceeded = true;
+            }
+          }
+        } catch (e) {}
+      }
     }
   } catch (e) {
     report('Switching to auto-scroll...');
@@ -432,36 +472,43 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
   }
 
   // DOM card fallback for Blinkit, Zepto & Instamart (only when API pagination did not succeed)
-  if (!apiSucceeded && (host.includes('blinkit.com') || host.includes('zeptonow.com') || (host.includes('swiggy.com') && ('${platform.name}' === 'INSTAMART' || (location.pathname || '').toLowerCase().includes('instamart')))) && !window.__ovStop) {
+  if (!apiSucceeded && (host.includes('blinkit.com') || host.includes('zeptonow.com') || host.includes('zepto.com') || host.includes('zepto.co.in') || (host.includes('swiggy.com') && ('${platform.name}' === 'INSTAMART' || (location.pathname || '').toLowerCase().includes('instamart')))) && !window.__ovStop) {
     try {
-      const rawCards = Array.from(document.querySelectorAll('div, li, article, section'))
+      const rawCards = Array.from(document.querySelectorAll('div, li, article, section, a, button'))
         .filter(el => {
           const t = (el.innerText || '').trim();
-          return t.length >= 18 && t.length <= 500 && /₹\s*[\d,]+/.test(t) && /delivered|order|cancelled|canceled|failed|placed|items|arrived|refunded/i.test(t);
+          return t.length >= 15 && t.length <= 800 && /(?:₹|Rs\.?)\s*[\d,]+/i.test(t) && /delivered|order|cancelled|canceled|failed|placed|items|arrived|refunded|completed|today|yesterday/i.test(t);
         });
       const cards = rawCards.filter(el => !rawCards.some(other => other !== el && el.contains(other)));
       const seen = new Set();
       const domOrders = [];
+      const extractDateStr = s => {
+        const m = s.match(/(\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:[,'\s]+\d{2,4})?(?:[,\s]+(?:at\s+)?\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)?)/i)
+          || s.match(/((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?:,\s*\d{4})?(?:[,\s]+(?:at\s+)?\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)?)/i)
+          || s.match(/((?:today|yesterday)(?:[,\s]+(?:at\s+)?\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)?)/i)
+          || s.match(/(\d{1,2}[\/\-]\d{1,2}[\/\-]20\d{2}(?:[,\s]+\d{1,2}:\d{2}(?:\s*(?:AM|PM|am|pm))?)?)/i)
+          || s.match(/(20\d{2}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}(?::\d{2})?)?)/i);
+        return m ? m[1] : '';
+      };
       for (const c of cards) {
         const txt = (c.innerText || '').replace(/\s+/g, ' ').trim();
         const parentTxt = (c.parentElement && c.parentElement.innerText ? c.parentElement.innerText : '').replace(/\s+/g, ' ').trim();
-        const statusTxt = parentTxt.length <= 650 ? parentTxt : txt;
+        const statusTxt = parentTxt.length <= 850 ? parentTxt : txt;
         const isFailed = /(cancel+ed|payment\s*(has\s*)?(failed|unsuccessful|pending|declined|aborted)|order\s*(failed|rejected|cancel+ed)|failed|rejected|refunded|aborted|declined|not\s*delivered|undelivered|unsuccessful)/i.test(statusTxt);
-        const amtMatch = txt.match(/₹\s*([\d,]+(?:\.\d{1,2})?)/);
+        const amtMatch = txt.match(/(?:₹|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)/i);
         if (!amtMatch) continue;
         const amt = parseFloat(amtMatch[1].replace(/,/g, ''));
         if (!amt || amt <= 0) continue;
-        const dateMatch = txt.match(/(\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:[,'\s]+\d{2,4})?(?:[,\s]+(?:at\s+)?\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)?)/i)
-          || txt.match(/((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?:,\s*\d{4})?(?:[,\s]+(?:at\s+)?\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)?)/i);
-        const dateStr = dateMatch ? dateMatch[1] : '';
+        const dateStr = extractDateStr(txt) || (parentTxt.length <= 850 ? extractDateStr(parentTxt) : '');
         const key = amt + '|' + dateStr + '|' + txt.slice(0, 32);
         if (seen.has(key)) continue;
         seen.add(key);
+        const isZeptoHost = host.includes('zeptonow.com') || host.includes('zepto.com') || host.includes('zepto.co.in');
         domOrders.push({
           dom_order_id: 'DOM_' + Math.abs(key.split('').reduce((a, b) => ((a << 5) - a + b.charCodeAt(0)) | 0, 0)),
           amount: amt,
           order_date: dateStr,
-          restaurant_name: host.includes('blinkit.com') ? 'Blinkit' : (host.includes('zeptonow.com') ? 'Zepto' : 'Swiggy Instamart'),
+          restaurant_name: host.includes('blinkit.com') ? 'Blinkit' : (isZeptoHost ? 'Zepto' : 'Swiggy Instamart'),
           dishString: txt.slice(0, 140),
           order_status: isFailed ? 'Cancelled/Failed' : 'Delivered'
         });

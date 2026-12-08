@@ -257,4 +257,58 @@ class OrderVaultStoreTest {
         assertEquals(11L, OrderVaultStore.resolveSmartCategoryId(chai, cats, 1L))
         assertEquals("Tea - Chennai Online Order", OrderVaultStore.buildCleanLedgerTitle(chai, "Tea"))
     }
+
+    @Test
+    fun swiggyFoodOrder_onInstamartHintedUrl_isNotMislabeledAsInstamart() {
+        val json = """
+            {"data":{"orders":[
+              {"order_id":"201","order_type":"regular","restaurant_name":"A2B","store_info":null,"order_total":280,"order_status":"Delivered","ordered_time_in_seconds":1730000000},
+              {"order_id":"202","order_type":"DASH","store_name":"Instamart","order_total":420,"order_status":"Delivered","ordered_time_in_seconds":1730001000}
+            ]}}
+        """.trimIndent()
+        val orders = OrderVaultStore.extractOrdersFromJson(
+            VaultPlatform.SWIGGY,
+            json,
+            "https://www.swiggy.com/dapi/order/all?order_type=DASH&ov=instamart"
+        )
+        val byId = orders.associateBy { it.id }
+        assertEquals("Swiggy", byId["SWIGGY_201"]?.platform)
+        assertEquals("Swiggy Instamart", byId["SWIGGY_202"]?.platform)
+    }
+
+    @Test
+    fun zeptoOrderWithIdAndPlacedAt_extractsPaiseAmount() {
+        val json = """
+            {"orders":[
+              {"id":"z-uuid-1","grandTotalAmount":34900,"currencyUnit":"PAISE","placedAt":"2025-03-10T18:30:00Z","status":"DELIVERED","storeName":"Zepto"}
+            ]}
+        """.trimIndent()
+        val orders = OrderVaultStore.extractOrdersFromJson(VaultPlatform.ZEPTO, json, "https://api.zeptonow.com/api/v1/orders")
+        assertEquals(1, orders.size)
+        assertEquals("Zepto", orders[0].platform)
+        assertEquals(349.0, orders[0].amount, 0.01)
+        assertTrue(orders[0].hasValidDate)
+    }
+
+    @Test
+    fun planAutoMatchReconciliation_matchesAdjacentDayAndTieBreaksSameDaySwiggy() {
+        val lateNight = Calendar.getInstance().apply { set(2025, Calendar.MARCH, 10, 23, 50, 0) }.timeInMillis
+        val nextMorning = Calendar.getInstance().apply { set(2025, Calendar.MARCH, 11, 0, 15, 0) }.timeInMillis
+        val sameDay = Calendar.getInstance().apply { set(2025, Calendar.MARCH, 12, 13, 0, 0) }.timeInMillis
+
+        val oLate = VaultOrder("SWIGGY_301", "Swiggy", "KFC", 320.0, lateNight, "Wings x1", hasValidDate = true)
+        val txNext = TransactionEntity(id = 11, walletId = 1, categoryId = 1, title = "Dinner", amount = 320.0, dateMillis = nextMorning)
+
+        val oTie = VaultOrder("SWIGGY_302", "Swiggy", "Dominos", 250.0, sameDay, "Pizza x1", hasValidDate = true)
+        val txFood = TransactionEntity(id = 12, walletId = 1, categoryId = 1, title = "Lunch - Swiggy", amount = 250.0, dateMillis = sameDay)
+        val txOther = TransactionEntity(id = 13, walletId = 1, categoryId = 1, title = "Petrol", amount = 250.0, dateMillis = sameDay)
+
+        val plan = OrderVaultStore.planAutoMatchReconciliation(
+            unmatchedOrders = listOf(oLate, oTie),
+            allVaultOrders = listOf(oLate, oTie),
+            allTransactions = listOf(txNext, txFood, txOther)
+        )
+        assertEquals(2, plan.actions.size)
+        assertEquals(0, plan.unmatchedCount)
+    }
 }
