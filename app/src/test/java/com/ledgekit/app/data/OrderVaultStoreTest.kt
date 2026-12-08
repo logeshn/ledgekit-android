@@ -214,4 +214,47 @@ class OrderVaultStoreTest {
         assertEquals(1, partialMatches[0].alreadyLinkedCount)
         assertEquals(300.0, partialMatches[0].remainingAmount, 0.01)
     }
+
+    @Test
+    fun smartCategoryAndTitle_matchCashewSubcategoriesAndConventions() {
+        val cats = listOf(
+            CategoryEntity(id = 1, name = "Food", isIncome = false),
+            CategoryEntity(id = 2, name = "Breakfast", parentCategoryId = 1, isIncome = false),
+            CategoryEntity(id = 3, name = "Lunch", parentCategoryId = 1, isIncome = false),
+            CategoryEntity(id = 4, name = "Dinner", parentCategoryId = 1, isIncome = false),
+            CategoryEntity(id = 5, name = "Snacks", isIncome = false),
+            CategoryEntity(id = 6, name = "Ice Cream & Sweets", parentCategoryId = 5, isIncome = false),
+            CategoryEntity(id = 7, name = "Juices & Beverages", parentCategoryId = 5, isIncome = false),
+            CategoryEntity(id = 8, name = "Chicken & Non-Veg", parentCategoryId = 5, isIncome = false),
+            CategoryEntity(id = 9, name = "Street Food & Quick Bites", parentCategoryId = 5, isIncome = false),
+            CategoryEntity(id = 10, name = "Tea & Coffee", isIncome = false),
+            CategoryEntity(id = 11, name = "Tea", parentCategoryId = 10, isIncome = false),
+            CategoryEntity(id = 12, name = "Coffee", parentCategoryId = 10, isIncome = false),
+            CategoryEntity(id = 13, name = "Home & Groceries", isIncome = false),
+            CategoryEntity(id = 14, name = "Daily Essentials", parentCategoryId = 13, isIncome = false)
+        )
+        val night = Calendar.getInstance().apply { set(2025, Calendar.MARCH, 10, 21, 0, 0) }.timeInMillis
+        val afternoon = Calendar.getInstance().apply { set(2025, Calendar.MARCH, 10, 16, 30, 0) }.timeInMillis
+
+        val dinner = VaultOrder("S1", "Swiggy", "Mani's Dum Biryani", 401.0, night, "Chicken Biryani x1", district = "Ramapuram, Chennai")
+        val dinnerCatId = OrderVaultStore.resolveSmartCategoryId(dinner, cats, 1L)
+        assertEquals(4L, dinnerCatId)
+        assertEquals("Dinner - Chennai Online Order", OrderVaultStore.buildCleanLedgerTitle(dinner, "Dinner"))
+
+        val sweets = VaultOrder("Z1", "Zomato", "Shree Anandhaas Sweets", 254.0, afternoon, "Kaju Katli x1", district = "Porur, Chennai")
+        assertEquals(6L, OrderVaultStore.resolveSmartCategoryId(sweets, cats, 1L))
+        assertEquals("Sweets - Online Order", OrderVaultStore.buildCleanLedgerTitle(sweets, "Ice Cream & Sweets"))
+
+        val kfc = VaultOrder("S2", "Swiggy", "KFC", 350.0, afternoon, "Hot Wings x1", district = "Karur")
+        assertEquals(8L, OrderVaultStore.resolveSmartCategoryId(kfc, cats, 1L))
+        assertEquals("KFC - Online Order", OrderVaultStore.buildCleanLedgerTitle(kfc, "Chicken & Non-Veg"))
+
+        val instamart = VaultOrder("IM1", "Swiggy Instamart", "Instamart", 420.0, afternoon, "Milk x2, Curd x1", district = "Chennai")
+        assertEquals(14L, OrderVaultStore.resolveSmartCategoryId(instamart, cats, 1L))
+        assertEquals("Groceries - Chennai Online Order", OrderVaultStore.buildCleanLedgerTitle(instamart, "Daily Essentials"))
+
+        val chai = VaultOrder("Z2", "Zomato", "Chai Kings", 120.0, afternoon, "Ginger Tea x2", district = "Chennai")
+        assertEquals(11L, OrderVaultStore.resolveSmartCategoryId(chai, cats, 1L))
+        assertEquals("Tea - Chennai Online Order", OrderVaultStore.buildCleanLedgerTitle(chai, "Tea"))
+    }
 }

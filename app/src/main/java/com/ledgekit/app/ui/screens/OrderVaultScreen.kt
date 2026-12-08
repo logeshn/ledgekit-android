@@ -1102,6 +1102,54 @@ fun OrderVaultScreen(
                                 )
                             }
 
+                            // One-click insert for all unsynced OrderVault records from the last 2 years
+                            val twoYearsCutoffMillis = remember {
+                                Calendar.getInstance().apply { add(Calendar.YEAR, -2) }.timeInMillis
+                            }
+                            val unsyncedLast2Years = remember(filteredOrders, existingTransactions, twoYearsCutoffMillis) {
+                                filteredOrders.filter { o ->
+                                    !OrderVaultStore.isOrderCancelledOrFailed(o) &&
+                                        o.hasValidDate &&
+                                        o.dateMillis >= twoYearsCutoffMillis &&
+                                        isOrderMissingFromLedger(o)
+                                }
+                            }
+                            FilledTonalButton(
+                                onClick = {
+                                    if (unsyncedLast2Years.isNotEmpty()) {
+                                        selectedOrderIds = selectedOrderIds - unsyncedLast2Years.map { it.id }.toSet()
+                                        onImportToLedger(
+                                            unsyncedLast2Years,
+                                            syncWalletId,
+                                            if (smartCategoryEnabled) null else syncCategoryId,
+                                            false
+                                        )
+                                        syncedIds = OrderVaultStore.getSyncedOrderIds(context)
+                                    }
+                                },
+                                enabled = unsyncedLast2Years.isNotEmpty(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().height(40.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (unsyncedLast2Years.isEmpty()) Icons.Default.CheckCircle else Icons.Default.CloudDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (unsyncedLast2Years.isNotEmpty()) {
+                                        "Insert Last 2 Years (${unsyncedLast2Years.size}) to $activeWalletLabel"
+                                    } else {
+                                        "Last 2 Years Already Synced"
+                                    },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
                             // One-tap Repair & Clean Re-sync buttons for already synced ledger data
                             val syncedInLedgerCount = remember(existingTransactions) {
                                 existingTransactions.count { OrderVaultStore.isOrderVaultSyncedTx(it) }
@@ -1671,6 +1719,10 @@ fun OrderVaultScreen(
                     }
                 }
 
+                var showAllSameDayOrderIds by remember { mutableStateOf(setOf<String>()) }
+                val txDateTimeFmt = remember { SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US) }
+                val shortDayFmt = remember { SimpleDateFormat("dd MMM", Locale.US) }
+
                 if (actionRequiredOrders.isEmpty()) {
                     Text(
                         "All orders are matched or resolved!",
@@ -1695,11 +1747,17 @@ fun OrderVaultScreen(
                             val consolidatedTxIds = remember(consolidatedMatches) {
                                 consolidatedMatches.map { it.transaction.id }.toSet()
                             }
-                            val candidates = remember(o.id, existingTransactions, consolidatedTxIds) {
+                            val similarCandidates = remember(o.id, existingTransactions, consolidatedTxIds) {
                                 OrderVaultStore.findSameDayExpenseCandidates(o, existingTransactions, windowDays = 1)
                                     .filter { it.id !in consolidatedTxIds }
                                     .take(4)
                             }
+                            val sameDayAllCandidates = remember(o.id, existingTransactions) {
+                                OrderVaultStore.findSameDayExpenseCandidates(o, existingTransactions, windowDays = 0)
+                                    .sortedByDescending { it.dateMillis }
+                            }
+                            val showAllForDay = o.id in showAllSameDayOrderIds
+                            val displayedCandidates = if (showAllForDay) sameDayAllCandidates else similarCandidates
                             val targetCatId = OrderVaultStore.resolveSmartCategoryId(o, categories, syncCategoryId)
                             val targetCatName = categories.firstOrNull { it.id == targetCatId }?.name
                             val previewTitle = OrderVaultStore.buildCleanLedgerTitle(o, targetCatName)
@@ -1767,7 +1825,14 @@ fun OrderVaultScreen(
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
                                                     Column(modifier = Modifier.weight(1f)) {
-                                                        Text(tx.title, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text(tx.title.ifBlank { "Untitled Expense" }, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text(
+                                                            "${txDateTimeFmt.format(Date(tx.dateMillis))} • ₹${String.format(Locale.US, "%.2f", tx.amount)}",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
                                                         Text(
                                                             peerSummary,
                                                             style = MaterialTheme.typography.labelSmall,
@@ -1792,14 +1857,48 @@ fun OrderVaultScreen(
                                         }
                                     }
 
-                                    if (candidates.isNotEmpty()) {
-                                        Text(
-                                            "Existing expenses on same/adjacent day:",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                        candidates.forEach { tx ->
+                                    if (displayedCandidates.isNotEmpty() || sameDayAllCandidates.isNotEmpty()) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                if (showAllForDay) {
+                                                    "All expenses on ${shortDayFmt.format(Date(o.dateMillis))} (${sameDayAllCandidates.size}):"
+                                                } else {
+                                                    "Existing expenses on same/adjacent day:"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (sameDayAllCandidates.isNotEmpty()) {
+                                                TextButton(
+                                                    onClick = {
+                                                        showAllSameDayOrderIds = if (showAllForDay) {
+                                                            showAllSameDayOrderIds - o.id
+                                                        } else {
+                                                            showAllSameDayOrderIds + o.id
+                                                        }
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                                    modifier = Modifier.height(26.dp)
+                                                ) {
+                                                    Text(
+                                                        if (showAllForDay) {
+                                                            "Show similar"
+                                                        } else {
+                                                            "Show all on ${shortDayFmt.format(Date(o.dateMillis))} (${sameDayAllCandidates.size})"
+                                                        },
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        displayedCandidates.forEach { tx ->
                                             val linkedCount = OrderVaultStore.parseSourceOrderIds(tx.sourceOrderId).size
                                             Surface(
                                                 shape = RoundedCornerShape(10.dp),
@@ -1812,15 +1911,23 @@ fun OrderVaultScreen(
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
                                                     Column(modifier = Modifier.weight(1f)) {
-                                                        Text(tx.title, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text(tx.title.ifBlank { "Untitled Expense" }, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                         Text(
-                                                            "₹${String.format(Locale.US, "%.2f", tx.amount)}" +
-                                                                (if (linkedCount > 0) " • $linkedCount linked" else "") +
-                                                                " • ${tx.note.ifBlank { "No note" }}",
+                                                            "${txDateTimeFmt.format(Date(tx.dateMillis))} • ₹${String.format(Locale.US, "%.2f", tx.amount)}" +
+                                                                (if (linkedCount > 0) " • $linkedCount linked" else ""),
                                                             style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
+                                                        if (tx.note.isNotBlank()) {
+                                                            Text(
+                                                                tx.note,
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
                                                     }
                                                     TextButton(onClick = {
                                                         onMergeOrderIntoTx(o, tx) { msg ->

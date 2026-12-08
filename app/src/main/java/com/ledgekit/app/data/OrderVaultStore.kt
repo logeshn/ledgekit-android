@@ -1344,6 +1344,16 @@ object OrderVaultStore {
             "tambaram" to "Chennai",
             "velachery" to "Chennai",
             "adyar" to "Chennai",
+            "st. thomas mount" to "Chennai",
+            "thomas mount" to "Chennai",
+            "vadapalani" to "Chennai",
+            "anna nagar" to "Chennai",
+            "t nagar" to "Chennai",
+            "pallavaram" to "Chennai",
+            "chromepet" to "Chennai",
+            "sholinganallur" to "Chennai",
+            "perungudi" to "Chennai",
+            "medavakkam" to "Chennai",
             "karur" to "Karur",
             "gandhigramam" to "Karur",
             "tiruchirappalli" to "Tiruchirappalli",
@@ -1411,39 +1421,84 @@ object OrderVaultStore {
         val hay = "${order.restaurant} ${order.itemsSummary}".lowercase()
         val plat = order.platform.lowercase()
 
-        if (plat.contains("zepto") || plat.contains("blinkit") || plat.contains("instamart")) {
-            if (hay.contains("medicine") || hay.contains("tablet") || hay.contains("pharmacy") || hay.contains("syrup") || hay.contains("bandage")) {
-                findByName("Medical Expense", "Medical", "Pharmacy")?.let { return it }
-            }
-            if (hay.contains("shampoo") || hay.contains("toothpaste") || hay.contains("toothbrush") || hay.contains("sunscreen") || hay.contains("face wash") || hay.contains("soap") || hay.contains("deodorant")) {
-                findByName("Personal Care")?.let { return it }
-            }
-            if (hay.contains("chips") || hay.contains("lays") || hay.contains("kurkure") || hay.contains("biscuit") ||
-                hay.contains("chocolate") || hay.contains("ice cream") || hay.contains("kulfi") || hay.contains("cake") ||
-                hay.contains("cookie") || hay.contains("namkeen") || hay.contains("mixture") || hay.contains("cola") ||
-                hay.contains("coke") || hay.contains("pepsi") || hay.contains("sprite") || hay.contains("juice")
-            ) {
-                findByName("Snacks")?.let { return it }
-            }
-            if (hay.contains("tea") || hay.contains("coffee") || hay.contains("bru") || hay.contains("nescafe")) {
-                findByName("Tea & Coffee", "Coffee", "Tea")?.let { return it }
-            }
-            findByName("Quick Commerce", "Groceries", "Home & Groceries")?.let { return it }
+        fun findSubOrParent(subKeywords: Array<String>, parentName: String, vararg fallbackNames: String): Long? {
+            findByName(*subKeywords, parentName = parentName)?.let { return it }
+            findByName(*subKeywords)?.let { return it }
+            findByName(parentName)?.let { return it }
+            if (fallbackNames.isNotEmpty()) findByName(*fallbackNames)?.let { return it }
+            return null
         }
 
-        if (hay.contains("teabon") || hay.contains("chai") || hay.contains("coffee") ||
-            Regex("\\btea\\b").containsMatchIn(hay)
-        ) {
-            findByName("Tea & Coffee", "Coffee", "Tea")?.let { return it }
+        if (plat.contains("zepto") || plat.contains("blinkit") || plat.contains("instamart")) {
+            if (hay.contains("medicine") || hay.contains("tablet") || hay.contains("pharmacy") || hay.contains("syrup") || hay.contains("bandage")) {
+                findSubOrParent(arrayOf("Medicine"), "Medical Expense", "Medical", "Pharmacy")?.let { return it }
+            }
+            if (hay.contains("shampoo") || hay.contains("toothpaste") || hay.contains("toothbrush") || hay.contains("sunscreen") || hay.contains("face wash") || hay.contains("soap") || hay.contains("deodorant")) {
+                findSubOrParent(arrayOf("Self Care"), "Personal Care")?.let { return it }
+            }
+            if (hay.contains("water bottle") || hay.contains("drinking water") || hay.contains("bisleri") || hay.contains("aquafina") || hay.contains("kinley")) {
+                findSubOrParent(arrayOf("Drinking Water"), "Snacks")?.let { return it }
+            }
+            if (hay.contains("chocolate") || hay.contains("dairy milk") || hay.contains("kitkat") || hay.contains("ferrero") || hay.contains("snickers")) {
+                findSubOrParent(arrayOf("Chocolates"), "Shopping", "Ice Cream & Sweets", "Snacks")?.let { return it }
+            }
+            if (hay.contains("ice cream") || hay.contains("kulfi") || hay.contains("cake") || hay.contains("sweet") || hay.contains("mithai") || hay.contains("brownie")) {
+                findSubOrParent(arrayOf("Ice Cream & Sweets", "Sweets"), "Snacks")?.let { return it }
+            }
+            if (hay.contains("cola") || hay.contains("coke") || hay.contains("pepsi") || hay.contains("sprite") || hay.contains("juice") || hay.contains("frooti") || hay.contains("maaza") || hay.contains("soda") || hay.contains("cool drink")) {
+                findSubOrParent(arrayOf("Juices & Beverages"), "Snacks")?.let { return it }
+            }
+            if (hay.contains("chips") || hay.contains("lays") || hay.contains("kurkure") || hay.contains("biscuit") ||
+                hay.contains("cookie") || hay.contains("namkeen") || hay.contains("mixture")
+            ) {
+                findSubOrParent(arrayOf("Street Food & Quick Bites"), "Snacks")?.let { return it }
+            }
+            if (hay.contains("coffee") || hay.contains("bru") || hay.contains("nescafe")) {
+                findSubOrParent(arrayOf("Coffee"), "Tea & Coffee")?.let { return it }
+            }
+            if (hay.contains("chai") || Regex("\\btea\\b").containsMatchIn(hay)) {
+                findSubOrParent(arrayOf("Tea"), "Tea & Coffee")?.let { return it }
+            }
+            if (hay.contains("fruit") || hay.contains("vegetable") || hay.contains("tomato") || hay.contains("onion") || hay.contains("banana") || hay.contains("apple") || hay.contains("coriander") || hay.contains("potato")) {
+                findSubOrParent(arrayOf("Fruits & Vegetables"), "Home & Groceries")?.let { return it }
+            }
+            findSubOrParent(arrayOf("Daily Essentials"), "Home & Groceries", "Quick Commerce", "Groceries")?.let { return it }
+        }
+
+        if (hay.contains("coffee") || hay.contains("starbucks") || hay.contains("cafe coffee")) {
+            findSubOrParent(arrayOf("Coffee"), "Tea & Coffee")?.let { return it }
+        }
+        if (hay.contains("teabon") || hay.contains("chai") || Regex("\\btea\\b").containsMatchIn(hay)) {
+            findSubOrParent(arrayOf("Tea"), "Tea & Coffee")?.let { return it }
         }
 
         if (hay.contains("sweet") || hay.contains("mithai") || hay.contains("anandhaas") ||
             hay.contains("ice cream") || hay.contains("baskin") || hay.contains("ibaco") ||
             hay.contains("kulfi") || hay.contains("waffle") || hay.contains("cake") ||
-            hay.contains("pastry") || hay.contains("brownie") || hay.contains("milkshake") ||
-            hay.contains("frozen bottle") || hay.contains("juice") || hay.contains("katli")
+            hay.contains("pastry") || hay.contains("brownie") || hay.contains("katli") ||
+            hay.contains("gulab jamun") || hay.contains("rasmalai")
         ) {
-            findByName("Snacks", "Sweets")?.let { return it }
+            findSubOrParent(arrayOf("Ice Cream & Sweets", "Sweets"), "Snacks")?.let { return it }
+        }
+
+        if (hay.contains("milkshake") || hay.contains("frozen bottle") || hay.contains("juice") ||
+            hay.contains("lassi") || hay.contains("cool drink") || hay.contains("coke") ||
+            hay.contains("pepsi") || hay.contains("sprite") || hay.contains("mojito")
+        ) {
+            findSubOrParent(arrayOf("Juices & Beverages"), "Snacks")?.let { return it }
+        }
+
+        val isMainMealItem = hay.contains("biryani") || hay.contains("briyani") || hay.contains("meals") ||
+            hay.contains("parotta") || hay.contains("dosa") || hay.contains("idli") ||
+            hay.contains("fried rice") || hay.contains("noodles") || hay.contains("thali") ||
+            hay.contains("chapati") || hay.contains("naan")
+        if (!isMainMealItem && (
+                hay.contains("kfc") || hay.contains("fried chicken") || hay.contains("popcorn chicken") ||
+                    hay.contains("chicken wings") || hay.contains("hot wings") || hay.contains("nuggets") ||
+                    hay.contains("chicken strips") || hay.contains("shawarma")
+                )
+        ) {
+            findSubOrParent(arrayOf("Chicken & Non-Veg"), "Snacks")?.let { return it }
         }
 
         if (!order.hasTimeComponent || !order.hasValidDate) {
@@ -1454,7 +1509,7 @@ object OrderVaultStore {
         val mealSub = when (hour) {
             in 5..10 -> findByName("Breakfast", parentName = "Food") ?: findByName("Breakfast")
             in 11..15 -> findByName("Lunch", parentName = "Food") ?: findByName("Lunch")
-            in 16..17 -> findByName("Snacks") ?: findByName("Lunch", parentName = "Food")
+            in 16..17 -> findSubOrParent(arrayOf("Street Food & Quick Bites"), "Snacks") ?: findByName("Lunch", parentName = "Food")
             else -> findByName("Dinner", parentName = "Food") ?: findByName("Dinner")
         }
         if (mealSub != null) return mealSub
@@ -1511,10 +1566,56 @@ object OrderVaultStore {
             ?: formattedCategoryPath?.substringAfterLast(" - ")?.trim()?.takeIf { it.isNotBlank() }
             ?: "Dinner"
         val lower = rawSub.lowercase()
-        val isMealWithCity = lower in setOf("breakfast", "lunch", "dinner", "snacks")
+        val hay = "${order.restaurant} ${order.itemsSummary}".lowercase()
+
+        // If only parent "Food" was passed, infer meal name from timestamp so titles match "Dinner - Chennai Online Order"
+        val effectiveLabel = if (lower == "food" || lower == "food delivery") {
+            if (order.hasTimeComponent && order.hasValidDate) {
+                val hour = Calendar.getInstance().apply { timeInMillis = order.dateMillis }.get(Calendar.HOUR_OF_DAY)
+                when (hour) {
+                    in 5..10 -> "Breakfast"
+                    in 11..15 -> "Lunch"
+                    in 16..17 -> "Snacks"
+                    else -> "Dinner"
+                }
+            } else "Dinner"
+        } else rawSub
+        val effLower = effectiveLabel.lowercase()
+
         return when {
-            isMealWithCity && dist != null -> "$rawSub - $dist Online Order"
-            else -> "$rawSub - Online Order"
+            effLower in setOf("breakfast", "lunch", "dinner", "tea", "coffee") -> {
+                if (dist != null) "$effectiveLabel - $dist Online Order" else "$effectiveLabel - Online Order"
+            }
+            effLower == "snacks" || effLower.contains("street food") || effLower.contains("quick bites") -> {
+                if (dist != null) "Snacks - $dist Online Order" else "Snacks - Online Order"
+            }
+            effLower.contains("ice cream") || effLower.contains("sweets") -> {
+                when {
+                    hay.contains("kulfi") -> "Snacks - Kulfi Online Order"
+                    hay.contains("ice cream") || hay.contains("baskin") || hay.contains("ibaco") -> "Ice cream - Online Order"
+                    else -> "Sweets - Online Order"
+                }
+            }
+            effLower.contains("chicken") || effLower.contains("non-veg") -> {
+                when {
+                    hay.contains("kfc") -> "KFC - Online Order"
+                    hay.contains("fried chicken") -> "Fried chicken - Online Order"
+                    dist != null -> "Snacks - $dist Online Order"
+                    else -> "Snacks - Online Order"
+                }
+            }
+            effLower.contains("juice") || effLower.contains("beverage") -> {
+                when {
+                    hay.contains("coke") || hay.contains("pepsi") || hay.contains("sprite") || hay.contains("cola") || hay.contains("cool drink") ->
+                        "Cool Drinks - Online Order"
+                    dist != null -> "Juice - $dist Online Order"
+                    else -> "Juice - Online Order"
+                }
+            }
+            effLower.contains("daily essentials") || effLower.contains("groceries") || effLower.contains("quick commerce") -> {
+                if (dist != null) "Groceries - $dist Online Order" else "Groceries - Online Order"
+            }
+            else -> "$effectiveLabel - Online Order"
         }
     }
 
