@@ -1,32 +1,52 @@
 package com.ledgekit.app.ui.screens
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.data.BackupAndCsvManager
 import com.ledgekit.app.data.CategoryEmojiHelper
+import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
-import androidx.compose.ui.platform.LocalContext
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
-import java.util.Calendar
 import com.ledgekit.app.viewmodel.FinanceUiState
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 private data class TitleSuggestion(
     val title: String,
@@ -35,7 +55,77 @@ private data class TitleSuggestion(
     val sampleNote: String
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class CashewAddStep {
+    ENTER_TITLE,
+    SELECT_CATEGORY,
+    ENTER_AMOUNT,
+    FULL_FORM
+}
+
+/** Evaluates simple calculator expressions like "150+45", "300/2", "120×3". */
+private fun evaluateCalcExpression(expr: String): Double? {
+    val clean = expr.replace("×", "*").replace("÷", "/").replace(" ", "")
+    if (clean.isBlank()) return null
+    clean.toDoubleOrNull()?.takeIf { it.isFinite() }?.let { return it }
+    return try {
+        val tokens = mutableListOf<String>()
+        val num = StringBuilder()
+        for (i in clean.indices) {
+            val c = clean[i]
+            if (c.isDigit() || c == '.' || (c == '-' && (i == 0 || clean[i - 1] in "+-*/"))) {
+                num.append(c)
+            } else if (c in "+-*/") {
+                if (num.isNotEmpty()) {
+                    tokens.add(num.toString())
+                    num.clear()
+                }
+                tokens.add(c.toString())
+            }
+        }
+        if (num.isNotEmpty()) tokens.add(num.toString())
+        if (tokens.isEmpty()) return null
+
+        val pass1 = mutableListOf<String>()
+        var idx = 0
+        while (idx < tokens.size) {
+            val t = tokens[idx]
+            if ((t == "*" || t == "/") && pass1.isNotEmpty() && idx + 1 < tokens.size) {
+                val left = pass1.removeAt(pass1.lastIndex).toDoubleOrNull() ?: return null
+                val right = tokens[idx + 1].toDoubleOrNull() ?: return null
+                val res = if (t == "*") left * right else if (right != 0.0) left / right else return null
+                pass1.add(res.toString())
+                idx += 2
+            } else {
+                pass1.add(t)
+                idx++
+            }
+        }
+        var acc = pass1.firstOrNull()?.toDoubleOrNull() ?: return null
+        idx = 1
+        while (idx + 1 < pass1.size) {
+            val op = pass1[idx]
+            val rhs = pass1[idx + 1].toDoubleOrNull() ?: return null
+            acc = when (op) {
+                "+" -> acc + rhs
+                "-" -> acc - rhs
+                else -> acc
+            }
+            idx += 2
+        }
+        acc.takeIf { it.isFinite() }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun isSameDay(aMillis: Long, bMillis: Long): Boolean {
+    val ca = Calendar.getInstance().apply { timeInMillis = aMillis }
+    val cb = Calendar.getInstance().apply { timeInMillis = bMillis }
+    return ca.get(Calendar.YEAR) == cb.get(Calendar.YEAR) &&
+        ca.get(Calendar.DAY_OF_YEAR) == cb.get(Calendar.DAY_OF_YEAR)
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AddTransactionSheet(
     state: FinanceUiState,
@@ -46,12 +136,20 @@ fun AddTransactionSheet(
     onSaveSmart: ((String, String, Long, Boolean, (Long) -> List<TransactionEntity>) -> Unit)? = null,
     onUpdateSmart: ((TransactionEntity, String, String) -> Unit)? = null
 ) {
+    // Cashew flow: new transactions start on Enter Title sheet; edits open Full Form directly
+    var step by remember(initialTx?.id) {
+        mutableStateOf(if (initialTx != null) CashewAddStep.FULL_FORM else CashewAddStep.ENTER_TITLE)
+    }
+
     var txType by remember(initialTx) { mutableStateOf(initialTx?.type ?: TxType.EXPENSE) }
     var amountText by remember(initialTx) {
-        mutableStateOf(initialTx?.amount?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "")
+        mutableStateOf(
+            initialTx?.amount?.let {
+                if (it % 1.0 == 0.0) it.toLong().toString() else String.format(Locale.US, "%.2f", it)
+            } ?: ""
+        )
     }
     var title by remember(initialTx) { mutableStateOf(initialTx?.title ?: "") }
-    var titleDropdownOpen by remember { mutableStateOf(false) }
     var note by remember(initialTx) { mutableStateOf(initialTx?.note ?: "") }
     val context = LocalContext.current
     var txDateMillis by remember(initialTx) { mutableLongStateOf(initialTx?.dateMillis ?: System.currentTimeMillis()) }
@@ -61,6 +159,8 @@ fun AddTransactionSheet(
     var splitCount by remember { mutableStateOf("1") }
     var currentParentCategoryInput by remember { mutableStateOf("") }
     var currentSubCategoryInput by remember { mutableStateOf("") }
+    var categorySelected by remember(initialTx?.id) { mutableStateOf(initialTx != null) }
+    var categorySearch by remember { mutableStateOf("") }
 
     // Online Order Pipe Template state (Platform | Store | City | Items: ...)
     val parsedNoteParts = remember(initialTx?.id) {
@@ -68,16 +168,7 @@ fun AddTransactionSheet(
         if (raw.contains("|")) raw.split("|").map { it.trim() } else emptyList()
     }
     val initialPlatform = remember(initialTx?.id) {
-        parsedNoteParts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: run {
-            val t = initialTx?.title.orEmpty().lowercase()
-            when {
-                t.contains("blinkit") -> "Blinkit"
-                t.contains("zepto") -> "Zepto"
-                t.contains("instamart") -> "Instamart"
-                t.contains("swiggy") -> "Swiggy"
-                else -> "Zomato"
-            }
-        }
+        parsedNoteParts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: "Swiggy"
     }
     val initialMerchant = remember(initialTx?.id) {
         parsedNoteParts.getOrNull(1)?.takeIf { it.isNotBlank() && !it.startsWith("Items:", ignoreCase = true) } ?: ""
@@ -95,132 +186,123 @@ fun AddTransactionSheet(
     var orderMerchant by remember { mutableStateOf(initialMerchant) }
     var orderLocation by remember { mutableStateOf(initialLocation) }
     var orderItems by remember { mutableStateOf(initialItems) }
+    var showMoreOptions by remember { mutableStateOf(false) }
 
-    var fromWalletId by remember(initialTx) {
-        mutableStateOf(initialTx?.walletId ?: state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L)
-    }
+    val defaultWalletId = initialTx?.walletId ?: state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L
+    var fromWalletId by remember(initialTx) { mutableLongStateOf(defaultWalletId) }
     var toWalletId by remember(initialTx) {
-        mutableStateOf(
-            initialTx?.toWalletId?.takeIf { it != fromWalletId }
-                ?: state.wallets.firstOrNull { it.id != fromWalletId }?.id
-                ?: fromWalletId
+        mutableLongStateOf(
+            initialTx?.toWalletId ?: state.wallets.firstOrNull { it.id != defaultWalletId }?.id ?: defaultWalletId
         )
     }
-    LaunchedEffect(fromWalletId, state.wallets) {
-        if (toWalletId == fromWalletId) {
-            state.wallets.firstOrNull { it.id != fromWalletId }?.let { toWalletId = it.id }
-        }
-    }
+
+    val activeWallet = state.wallets.firstOrNull { it.id == fromWalletId }
+    val activeCurrencySymbol = activeWallet?.currencySymbol ?: "₹"
 
     val isInc = txType == TxType.INCOME
-    val allParents = remember(state.categories, isInc) {
-        state.categories.filter { it.parentCategoryId == null && it.isIncome == isInc }
+    val filteredCats = remember(state.categories, isInc) {
+        state.categories.filter { it.isIncome == isInc }
     }
-    val initCat = remember(initialTx, state.categories) {
-        initialTx?.let { t -> state.categories.firstOrNull { it.id == t.categoryId } }
+    val parentCats = remember(filteredCats) {
+        filteredCats.filter { it.parentCategoryId == null }
     }
-    val initParent = remember(initCat, allParents) {
-        if (initCat?.parentCategoryId != null) {
-            allParents.firstOrNull { it.id == initCat.parentCategoryId }
-        } else {
-            initCat ?: allParents.firstOrNull()
-        }
-    }
-    val initSubName = remember(initCat) {
-        if (initCat?.parentCategoryId != null) initCat.name else ""
+    val categoryById = remember(state.categories) { state.categories.associateBy { it.id } }
+
+    var selectedCategoryId by remember(initialTx, isInc) {
+        mutableLongStateOf(initialTx?.categoryId ?: filteredCats.firstOrNull()?.id ?: 1L)
     }
 
-    var selectedParentId by remember(txType, initialTx) {
-        mutableStateOf(initParent?.id ?: allParents.firstOrNull()?.id ?: 1L)
-    }
-    var selectedCategoryId by remember(selectedParentId, txType, initialTx) {
-        mutableStateOf(initialTx?.categoryId ?: selectedParentId)
-    }
-
-    var categoryInput by remember(initialTx, txType) { mutableStateOf(initParent?.name ?: "") }
-    var categoryDropdownOpen by remember { mutableStateOf(false) }
-
-    val matchedParent = remember(categoryInput, allParents) {
-        allParents.firstOrNull { it.name.equals(categoryInput.trim(), ignoreCase = true) }
-    }
-    val categorySuggestions = remember(categoryInput, allParents) {
-        val q = categoryInput.trim()
-        if (q.isEmpty()) allParents
-        else allParents.filter { it.name.contains(q, ignoreCase = true) }
-    }
-
-    val availableSubs = remember(matchedParent, state.categories) {
-        if (matchedParent == null) emptyList()
-        else state.categories.filter { it.parentCategoryId == matchedParent.id }
-    }
-    var subInput by remember(initialTx, matchedParent?.id) { mutableStateOf(initSubName) }
-    var subDropdownOpen by remember { mutableStateOf(false) }
-
-    val subSuggestions = remember(subInput, availableSubs) {
-        val q = subInput.trim()
-        if (q.isEmpty()) availableSubs
-        else availableSubs.filter { it.name.contains(q, ignoreCase = true) }
-    }
-
-    // Build title history suggestions combining Cashew associated_titles + past transactions
-    val titleHistory = remember(state.associatedTitles, state.transactions, txType) {
-        val map = linkedMapOf<String, TitleSuggestion>()
-        for (a in state.associatedTitles) {
-            val k = a.title.trim()
-            if (k.isNotBlank() && !map.containsKey(k.lowercase())) {
-                map[k.lowercase()] = TitleSuggestion(title = k, categoryId = a.categoryId, count = 10, sampleNote = "")
-            }
-        }
-        val txGroups = state.transactions
-            .filter { txType == TxType.TRANSFER || (it.type == TxType.INCOME) == isInc }
-            .groupBy { it.title.trim().lowercase() }
-        for ((_, list) in txGroups) {
-            val sample = list.firstOrNull { it.title.isNotBlank() } ?: continue
-            val cleanTitle = sample.title.trim()
-            val key = cleanTitle.lowercase()
-            val existing = map[key]
-            if (existing != null) {
-                map[key] = existing.copy(
-                    count = existing.count + list.size,
-                    sampleNote = existing.sampleNote.ifBlank { sample.note }
-                )
+    LaunchedEffect(selectedCategoryId, state.categories) {
+        val sel = categoryById[selectedCategoryId]
+        if (sel != null) {
+            val parent = sel.parentCategoryId?.let { categoryById[it] }
+            if (parent != null) {
+                currentParentCategoryInput = parent.name
+                currentSubCategoryInput = sel.name
             } else {
-                map[key] = TitleSuggestion(
-                    title = cleanTitle,
-                    categoryId = sample.categoryId,
-                    count = list.size,
-                    sampleNote = sample.note
-                )
+                currentParentCategoryInput = sel.name
+                currentSubCategoryInput = ""
             }
         }
-        map.values.sortedByDescending { it.count }.toList()
     }
 
-    val matchingTitles = remember(title, titleHistory) {
-        val q = title.trim()
-        if (q.isEmpty()) titleHistory.take(8)
-        else titleHistory.filter { it.title.contains(q, ignoreCase = true) }.take(8)
-    }
-
-    fun applyCategoryById(targetCatId: Long) {
-        val cat = state.categories.firstOrNull { it.id == targetCatId } ?: return
-        val parent = if (cat.parentCategoryId != null) {
-            state.categories.firstOrNull { it.id == cat.parentCategoryId }
-        } else cat
-        if (parent != null) {
-            selectedParentId = parent.id
-            categoryInput = parent.name
-        }
-        if (cat.parentCategoryId != null) {
-            subInput = cat.name
-            selectedCategoryId = cat.id
-            if (cat.name.contains("delivery", true) || cat.name.contains("quick", true) || cat.name.contains("online", true)) {
-                isOnlineOrder = true
+    // History + associated_titles suggestions (inline chips, never steals keyboard focus)
+    val allTitleSuggestions = remember(state.transactions, state.associatedTitles, isInc) {
+        val map = LinkedHashMap<String, TitleSuggestion>()
+        state.associatedTitles.forEach { a ->
+            val cat = categoryById[a.categoryId]
+            if (cat != null && cat.isIncome == isInc) {
+                val key = a.title.trim().lowercase()
+                if (key.isNotBlank() && key !in map) {
+                    map[key] = TitleSuggestion(a.title.trim(), a.categoryId, 10, "")
+                }
             }
-        } else {
-            subInput = ""
-            selectedCategoryId = cat.id
         }
+        state.transactions.filter { (it.type == TxType.INCOME) == isInc }.forEach { tx ->
+            val clean = tx.title.trim()
+            val key = clean.lowercase()
+            if (clean.isNotBlank()) {
+                val existing = map[key]
+                if (existing == null) {
+                    map[key] = TitleSuggestion(clean, tx.categoryId, 1, tx.note)
+                } else {
+                    map[key] = existing.copy(count = existing.count + 1)
+                }
+            }
+        }
+        map.values.sortedByDescending { it.count }
+    }
+
+    val filteredTitleSuggestions = remember(title, allTitleSuggestions) {
+        val q = title.trim().lowercase()
+        if (q.isBlank()) allTitleSuggestions.take(8)
+        else allTitleSuggestions.filter { it.title.lowercase().contains(q) }.take(8)
+    }
+
+    fun applyTitleAutoCategory(newTitle: String) {
+        if (txType == TxType.TRANSFER) return
+        val exact = allTitleSuggestions.firstOrNull { it.title.equals(newTitle.trim(), ignoreCase = true) }
+        if (exact != null) {
+            selectedCategoryId = exact.categoryId
+            categorySelected = true
+            return
+        }
+        val suggested = BackupAndCsvManager.suggestCategoryId(newTitle, state.categories, isInc)
+        if (suggested != null) {
+            selectedCategoryId = suggested
+            categorySelected = true
+        }
+    }
+
+    fun openDatePicker() {
+        val cal = Calendar.getInstance().apply { timeInMillis = txDateMillis }
+        DatePickerDialog(
+            context,
+            { _, y, m, d ->
+                cal.set(Calendar.YEAR, y)
+                cal.set(Calendar.MONTH, m)
+                cal.set(Calendar.DAY_OF_MONTH, d)
+                txDateMillis = cal.timeInMillis
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
+
+    fun openTimePicker() {
+        val cal = Calendar.getInstance().apply { timeInMillis = txDateMillis }
+        TimePickerDialog(
+            context,
+            { _, h, min ->
+                cal.set(Calendar.HOUR_OF_DAY, h)
+                cal.set(Calendar.MINUTE, min)
+                txDateMillis = cal.timeInMillis
+            },
+            cal.get(Calendar.HOUR_OF_DAY),
+            cal.get(Calendar.MINUTE),
+            false
+        ).show()
     }
 
     fun buildPipeNote(): String {
@@ -231,535 +313,1093 @@ fun AddTransactionSheet(
         return parts.joinToString(" | ")
     }
 
-    LaunchedEffect(isOnlineOrder, orderPlatform, orderMerchant, orderLocation, orderItems) {
-        if (isOnlineOrder) {
-            note = buildPipeNote()
-            if (title.isBlank() || title.endsWith("Online Order")) {
-                val mealHint = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
-                    in 5..11 -> "Breakfast"
-                    in 12..16 -> "Lunch"
-                    in 17..18 -> "Snacks"
-                    else -> "Dinner"
-                }
-                title = "$mealHint - ${orderLocation.ifBlank { "Online" }} Online Order"
-            }
-        }
+    val amtVal = remember(amountText) {
+        val raw = evaluateCalcExpression(amountText) ?: amountText.toDoubleOrNull() ?: 0.0
+        if (Money.isValidAmount(raw)) Money.sanitize(raw) else 0.0
     }
+    val transferInvalid = txType == TxType.TRANSFER && (state.wallets.size < 2 || fromWalletId == toWalletId)
 
-    LaunchedEffect(matchedParent?.id, subInput, availableSubs) {
-        val exactSub = availableSubs.firstOrNull { it.name.equals(subInput.trim(), ignoreCase = true) }
-        if (exactSub != null) {
-            selectedCategoryId = exactSub.id
-        } else if (matchedParent != null) {
-            selectedParentId = matchedParent.id
-            selectedCategoryId = matchedParent.id
-        }
-    }
+    fun commitTransaction() {
+        if (!Money.isValidAmount(amtVal) || transferInvalid) return
+        val recDays = recurringDaysText.toIntOrNull()?.coerceAtLeast(1) ?: 30
+        val people = splitCount.toIntOrNull()?.coerceAtLeast(1) ?: 1
+        val finalNote = if (isOnlineOrder) buildPipeNote() else note.trim()
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                if (initialTx != null) "Edit Transaction" else "Add Transaction",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
+        if (initialTx != null) {
+            val updated = initialTx.copy(
+                walletId = fromWalletId,
+                toWalletId = if (txType == TxType.TRANSFER) toWalletId else null,
+                categoryId = selectedCategoryId,
+                title = title.trim().ifBlank { initialTx.title },
+                note = finalNote,
+                amount = amtVal,
+                type = txType,
+                dateMillis = txDateMillis,
+                isPaid = isPaid,
+                isRecurring = isRecurring,
+                recurringDays = recDays
             )
+            if (txType != TxType.TRANSFER && onUpdateSmart != null) {
+                onUpdateSmart(updated, currentParentCategoryInput, currentSubCategoryInput)
+            } else {
+                onUpdateTx(updated)
+            }
+            onDismiss()
+            return
+        }
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val types = listOf(
-                    TxType.EXPENSE to "Expense",
-                    TxType.INCOME to "Income",
-                    TxType.TRANSFER to "Transfer",
-                    TxType.BORROWED to "Borrowed",
-                    TxType.LENT to "Lent"
+        val buildTxBatch: (Long) -> List<TransactionEntity> = { resolvedCatId ->
+            if (txType == TxType.EXPENSE && people > 1) {
+                val myShare = Money.sanitize(amtVal / people)
+                val baseTitle = title.trim().ifBlank { "Split Expense" }
+                val splitNote = if (finalNote.isBlank()) {
+                    "Split $people ways (Total: ${formatINR(amtVal, activeCurrencySymbol)})"
+                } else {
+                    "$finalNote | Split $people ways (Total: ${formatINR(amtVal, activeCurrencySymbol)})"
+                }
+                listOf(
+                    TransactionEntity(
+                        walletId = fromWalletId,
+                        categoryId = resolvedCatId,
+                        title = "$baseTitle (My 1/$people share)",
+                        note = splitNote,
+                        amount = myShare,
+                        type = TxType.EXPENSE,
+                        dateMillis = txDateMillis,
+                        isPaid = isPaid,
+                        isRecurring = isRecurring,
+                        recurringDays = recDays
+                    )
                 )
-                items(types) { (key, label) ->
-                    FilterChip(selected = txType == key, onClick = { txType = key }, label = { Text(label) })
-                }
-            }
-
-            val activeCurrencySymbol = state.wallets.firstOrNull { it.id == fromWalletId }?.currencySymbol ?: "₹"
-            OutlinedTextField(
-                value = amountText,
-                onValueChange = { amountText = it },
-                label = { Text("Amount ($activeCurrencySymbol)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // Title Typeahead Field — loads matching existing titles & prefills Category + Subcategory on selection
-            Box(modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { newTitle ->
-                        title = newTitle
-                        titleDropdownOpen = true
-                        if (newTitle.contains("online order", ignoreCase = true)) {
-                            isOnlineOrder = true
-                        }
-                        if (txType != TxType.TRANSFER) {
-                            val exact = titleHistory.firstOrNull { it.title.equals(newTitle.trim(), ignoreCase = true) }
-                            val fallbackCatId = exact?.categoryId
-                                ?: BackupAndCsvManager.suggestCategoryId(newTitle, state.categories, isInc)
-                            if (fallbackCatId != null) {
-                                applyCategoryById(fallbackCatId)
+            } else {
+                listOf(
+                    TransactionEntity(
+                        walletId = fromWalletId,
+                        toWalletId = if (txType == TxType.TRANSFER) toWalletId else null,
+                        categoryId = resolvedCatId,
+                        title = title.trim().ifBlank {
+                            if (txType == TxType.TRANSFER) "Wallet Transfer"
+                            else currentParentCategoryInput.trim().ifBlank {
+                                state.categories.firstOrNull { it.id == resolvedCatId }?.name ?: "Transaction"
                             }
+                        },
+                        note = finalNote,
+                        amount = amtVal,
+                        type = txType,
+                        dateMillis = txDateMillis,
+                        isPaid = isPaid,
+                        isRecurring = isRecurring,
+                        recurringDays = recDays
+                    )
+                )
+            }
+        }
+        if (txType != TxType.TRANSFER && onSaveSmart != null) {
+            onSaveSmart(currentParentCategoryInput, currentSubCategoryInput, selectedCategoryId, isInc, buildTxBatch)
+        } else {
+            onSaveBatch(buildTxBatch(selectedCategoryId))
+        }
+        onDismiss()
+    }
+
+    // Cashew-inspired dark palette
+    val bgDark = Color(0xFF0E1015)
+    val sheetDark = Color(0xFF232533)
+    val cardDark = Color(0xFF2C2F3E)
+    val fieldDark = Color(0xFF393D4E)
+    val pillAccent = Color(0xFFADB6E6)
+    val pillAccentText = Color(0xFF1A1E33)
+    val selCat = categoryById[selectedCategoryId]
+    val headerBannerColor = if (categorySelected && txType != TxType.TRANSFER) {
+        Color(selCat?.colorHex ?: 0xFF353B4E).copy(alpha = 0.28f)
+    } else {
+        Color(0xFF2B3040)
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(bgDark)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+        ) {
+            // =========================================================================
+            // BASE LAYER: CASHEW FULL-SCREEN ADD TRANSACTION PAGE
+            // =========================================================================
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Top App Bar
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(headerBannerColor)
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onDismiss) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Color.White
+                            )
                         }
-                    },
-                    label = {
                         Text(
-                            if (txType == TxType.TRANSFER) "Transfer Note (optional)"
-                            else "Title (type to search & prefill category)"
+                            if (initialTx != null) "Edit Transaction" else "Add Transaction",
+                            color = Color.White,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Bold
                         )
-                    },
-                    singleLine = true,
-                    trailingIcon = {
-                        if (matchingTitles.isNotEmpty()) {
-                            IconButton(onClick = { titleDropdownOpen = !titleDropdownOpen }) {
+                    }
+                    if (step == CashewAddStep.FULL_FORM && initialTx == null) {
+                        TextButton(onClick = { step = CashewAddStep.ENTER_TITLE }) {
+                            Text("Quick Flow", color = pillAccent, fontSize = 12.sp)
+                        }
+                    }
+                }
+
+                // Segmented Type Tabs: Expense | Income | Transfer (Cashew style)
+                val primaryType = when (txType) {
+                    TxType.INCOME -> TxType.INCOME
+                    TxType.TRANSFER -> TxType.TRANSFER
+                    else -> TxType.EXPENSE
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF151821))
+                ) {
+                    val tabs = listOf(
+                        Triple(TxType.EXPENSE, "Expense", Color(0xFFEF4444)),
+                        Triple(TxType.INCOME, "Income", Color(0xFF10B981)),
+                        Triple(TxType.TRANSFER, "Transfer", Color(0xFF60A5FA))
+                    )
+                    tabs.forEach { (typeKey, label, dotColor) ->
+                        val selected = primaryType == typeKey
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(if (selected) Color(0xFF1E222F) else Color.Transparent)
+                                .clickable {
+                                    txType = typeKey
+                                    if (typeKey == TxType.TRANSFER) categorySelected = true
+                                }
+                                .padding(vertical = 13.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
                                 Icon(
-                                    if (titleDropdownOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    contentDescription = "Saved titles"
+                                    imageVector = when (typeKey) {
+                                        TxType.EXPENSE -> Icons.Default.ArrowDropDown
+                                        TxType.INCOME -> Icons.Default.ArrowDropUp
+                                        else -> Icons.Default.SwapHoriz
+                                    },
+                                    contentDescription = null,
+                                    tint = if (selected) dotColor else Color(0xFF64748B),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    label,
+                                    color = if (selected) Color.White else Color(0xFF7B8499),
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    fontSize = 14.sp
                                 )
                             }
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                DropdownMenu(
-                    expanded = titleDropdownOpen && matchingTitles.isNotEmpty(),
-                    onDismissRequest = { titleDropdownOpen = false },
-                    modifier = Modifier.fillMaxWidth(0.88f)
-                ) {
-                    matchingTitles.forEach { sug ->
-                        val cat = state.categories.firstOrNull { it.id == sug.categoryId }
-                        val parent = cat?.parentCategoryId?.let { pid -> state.categories.firstOrNull { it.id == pid } }
-                        val em = CategoryEmojiHelper.emojiFor(cat?.name ?: sug.title, parent?.name, cat?.isIncome == true)
-                        val catSummary = if (parent != null) "${parent.name} › ${cat.name}" else (cat?.name ?: "Other")
-                        DropdownMenuItem(
-                            text = {
-                                Column {
-                                    Text(sug.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("$em $catSummary (${sug.count}×)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            },
-                            onClick = {
-                                title = sug.title
-                                applyCategoryById(sug.categoryId)
-                                titleDropdownOpen = false
-                            }
-                        )
                     }
                 }
-            }
 
-            if (txType == TxType.EXPENSE) {
+                // Category Icon + Large Amount Banner (tappable!)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(headerBannerColor)
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text("Online Order Template", fontWeight = FontWeight.SemiBold)
-                        Text("Auto-fills: Platform | Store | City | Items: ...", style = MaterialTheme.typography.labelSmall)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.clickable {
+                            if (txType != TxType.TRANSFER) step = CashewAddStep.SELECT_CATEGORY
+                        }
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(62.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    if (categorySelected) Color(selCat?.colorHex ?: 0xFF6366F1L).copy(alpha = 0.25f)
+                                    else Color(0xFF1E2028)
+                                )
+                        ) {
+                            Text(
+                                text = when {
+                                    txType == TxType.TRANSFER -> "🔁"
+                                    categorySelected -> CategoryEmojiHelper.emojiFor(selCat?.name ?: "Food")
+                                    else -> "🏷️"
+                                },
+                                fontSize = 26.sp
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = when {
+                                    txType == TxType.TRANSFER -> "Wallet Transfer"
+                                    categorySelected -> state.categoryDisplayName(selectedCategoryId)
+                                    else -> "Tap to pick"
+                                },
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (txType == TxType.TRANSFER) "Between accounts" else "Category",
+                                color = Color(0xFF94A3B8),
+                                fontSize = 11.sp
+                            )
+                        }
                     }
-                    Switch(checked = isOnlineOrder, onCheckedChange = { isOnlineOrder = it })
+
+                    Text(
+                        text = if (amtVal > 0.0) formatINR(amtVal, activeCurrencySymbol) else "${activeCurrencySymbol}0",
+                        color = Color.White,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { step = CashewAddStep.ENTER_AMOUNT }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
                 }
 
-                if (isOnlineOrder) {
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                // Scrollable Body
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // Date & Time Row (Cashew style: Calendar icon + Today | 3 : 55)
+                    val dateLabel = if (isSameDay(txDateMillis, System.currentTimeMillis())) "Today" else formatShortDate(txDateMillis)
+                    val hourFmt = remember { SimpleDateFormat("h", Locale.US) }
+                    val minFmt = remember { SimpleDateFormat("mm", Locale.US) }
+                    val amPmFmt = remember { SimpleDateFormat("a", Locale.US) }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Platform", style = MaterialTheme.typography.labelSmall)
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("Zomato", "Swiggy", "Zepto", "Blinkit", "Instamart", "Flipkart Min", "Amazon Now").forEach { p ->
-                                    item {
-                                        FilterChip(selected = orderPlatform == p, onClick = { orderPlatform = p }, label = { Text(p) })
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { openDatePicker() }
+                                .padding(end = 8.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(cardDark)
+                            ) {
+                                Icon(Icons.Default.CalendarMonth, contentDescription = "Pick Date", tint = pillAccent, modifier = Modifier.size(20.dp))
+                            }
+                            Text(dateLabel, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF1A1D27))
+                                .clickable { openTimePicker() }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(hourFmt.format(Date(txDateMillis)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(":", color = Color(0xFF94A3B8), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(minFmt.format(Date(txDateMillis)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Spacer(Modifier.width(2.dp))
+                            Text(amPmFmt.format(Date(txDateMillis)), color = pillAccent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        }
+                    }
+
+                    // Mode Chips: Default | Upcoming | Subscription
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item {
+                            CashewPillChip(
+                                label = "Default",
+                                selected = isPaid && !isRecurring,
+                                onClick = { isPaid = true; isRecurring = false }
+                            )
+                        }
+                        item {
+                            CashewPillChip(
+                                label = "Upcoming",
+                                selected = !isPaid,
+                                onClick = { isPaid = false; isRecurring = false }
+                            )
+                        }
+                        item {
+                            CashewPillChip(
+                                label = "Subscription",
+                                selected = isRecurring,
+                                onClick = { isRecurring = true; isPaid = true }
+                            )
+                        }
+                    }
+
+                    // Wallet Chips
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(state.wallets, key = { "fw_${it.id}" }) { w ->
+                            CashewPillChip(
+                                label = w.name,
+                                selected = fromWalletId == w.id,
+                                onClick = { fromWalletId = w.id }
+                            )
+                        }
+                    }
+
+                    if (txType == TxType.TRANSFER) {
+                        Text("To Account", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(state.wallets.filter { it.id != fromWalletId }, key = { "tw_${it.id}" }) { w ->
+                                CashewPillChip(
+                                    label = w.name,
+                                    selected = toWalletId == w.id,
+                                    onClick = { toWalletId = w.id }
+                                )
+                            }
+                        }
+                        if (transferInvalid) {
+                            Text(
+                                "Select two different accounts for a transfer.",
+                                color = Color(0xFFFF6B6B),
+                                fontSize = 12.sp
+                            )
+                        }
+                    } else {
+                        // Loan chips (No loan / Borrowed / Lent)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item {
+                                CashewPillChip(
+                                    label = "No loan",
+                                    selected = txType == TxType.EXPENSE || txType == TxType.INCOME,
+                                    onClick = {
+                                        if (txType == TxType.BORROWED || txType == TxType.LENT) txType = TxType.EXPENSE
                                     }
+                                )
+                            }
+                            item {
+                                CashewPillChip(
+                                    label = "Borrowed",
+                                    selected = txType == TxType.BORROWED,
+                                    onClick = { txType = TxType.BORROWED }
+                                )
+                            }
+                            item {
+                                CashewPillChip(
+                                    label = "Lent",
+                                    selected = txType == TxType.LENT,
+                                    onClick = { txType = TxType.LENT }
+                                )
+                            }
+                        }
+                    }
+
+                    // Title Field (NO DropdownMenu -> zero focus loss!)
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { newVal ->
+                            title = newVal
+                            applyTitleAutoCategory(newVal)
+                        },
+                        placeholder = { Text("Title", color = Color(0xFF94A3B8)) },
+                        singleLine = true,
+                        trailingIcon = {
+                            Text("T", color = Color(0xFFCBD5E1), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = fieldDark,
+                            unfocusedContainerColor = fieldDark,
+                            focusedBorderColor = pillAccent,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // Inline title suggestions when editing Title in Full Form
+                    if (title.isNotBlank() && filteredTitleSuggestions.isNotEmpty() && step == CashewAddStep.FULL_FORM) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(filteredTitleSuggestions.take(5), key = { "ff_${it.title}" }) { sug ->
+                                AssistChip(
+                                    onClick = {
+                                        title = sug.title
+                                        selectedCategoryId = sug.categoryId
+                                        categorySelected = true
+                                    },
+                                    label = { Text(sug.title, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                )
+                            }
+                        }
+                    }
+
+                    // Notes + Online Order Template Card (Cashew style)
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = fieldDark,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column {
+                            if (!isOnlineOrder) {
+                                OutlinedTextField(
+                                    value = note,
+                                    onValueChange = { note = it },
+                                    placeholder = { Text("Notes", color = Color(0xFF94A3B8)) },
+                                    minLines = 2,
+                                    trailingIcon = {
+                                        Icon(Icons.Default.Description, contentDescription = null, tint = Color(0xFFCBD5E1))
+                                    },
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = Color.Transparent,
+                                        unfocusedContainerColor = Color.Transparent,
+                                        focusedBorderColor = Color.Transparent,
+                                        unfocusedBorderColor = Color.Transparent,
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            } else {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        items(listOf("Swiggy", "Zomato", "Zepto", "Blinkit", "Instamart")) { p ->
+                                            CashewPillChip(
+                                                label = p,
+                                                selected = orderPlatform == p,
+                                                onClick = { orderPlatform = p }
+                                            )
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedTextField(
+                                            value = orderMerchant,
+                                            onValueChange = { orderMerchant = it },
+                                            label = { Text("Store") },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        OutlinedTextField(
+                                            value = orderLocation,
+                                            onValueChange = { orderLocation = it },
+                                            label = { Text("City") },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    OutlinedTextField(
+                                        value = orderItems,
+                                        onValueChange = { orderItems = it },
+                                        label = { Text("Items (e.g. Chicken Biryani x1)") },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
                                 }
                             }
-
-                            OutlinedTextField(
-                                value = orderMerchant,
-                                onValueChange = { orderMerchant = it },
-                                label = { Text("Restaurant / Store (e.g. Mani's Dum Biryani)") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                listOf("Chennai", "Karur").forEach { city ->
-                                    FilterChip(selected = orderLocation == city, onClick = { orderLocation = city }, label = { Text(city) })
+                            HorizontalDivider(color = Color(0xFF4B5063), thickness = 0.8.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { isOnlineOrder = !isOnlineOrder }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
+                                    Text(
+                                        if (isOnlineOrder) "Online Order Template (Active)" else "Online Order Template",
+                                        color = Color.White,
+                                        fontSize = 14.sp
+                                    )
                                 }
+                                Icon(
+                                    if (isOnlineOrder) Icons.Default.Check else Icons.Default.Add,
+                                    contentDescription = null,
+                                    tint = if (isOnlineOrder) Color(0xFF10B981) else Color(0xFFCBD5E1)
+                                )
+                            }
+                        }
+                    }
+
+                    // More Options Pill (Split Ways & Recurring interval)
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color(0xFF1E222E),
+                            modifier = Modifier.clickable { showMoreOptions = !showMoreOptions }
+                        ) {
+                            Text(
+                                if (showMoreOptions) "Hide More Options" else "More Options",
+                                color = Color(0xFF94A3B8),
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+
+                    if (showMoreOptions) {
+                        val people = (splitCount.toIntOrNull() ?: 1).coerceAtLeast(1)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = splitCount,
+                                onValueChange = { splitCount = it.filter { ch -> ch.isDigit() } },
+                                label = { Text("Split Ways") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (isRecurring) {
                                 OutlinedTextField(
-                                    value = orderLocation,
-                                    onValueChange = { orderLocation = it },
-                                    label = { Text("Location") },
+                                    value = recurringDaysText,
+                                    onValueChange = { recurringDaysText = it.filter { ch -> ch.isDigit() } },
+                                    label = { Text("Repeat Days") },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-
-                            OutlinedTextField(
-                                value = orderItems,
-                                onValueChange = { orderItems = it },
-                                label = { Text("Items (e.g. Chicken Biryani x1, Chicken 65 x1)") },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
+                        }
+                        if (txType == TxType.EXPENSE && people > 1 && amtVal > 0.0) {
                             Text(
-                                "Preview: ${buildPipeNote()}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
+                                "Your 1/$people share: ${formatINR(amtVal / people, activeCurrencySymbol)} (1 entry created)",
+                                color = pillAccent,
+                                fontSize = 12.sp
                             )
                         }
                     }
-                }
-            }
 
-            Text(if (txType == TxType.TRANSFER) "From Wallet" else "Wallet", style = MaterialTheme.typography.labelMedium)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.wallets) { w ->
-                    FilterChip(selected = fromWalletId == w.id, onClick = { fromWalletId = w.id }, label = { Text(w.name) })
+                    Spacer(Modifier.height(12.dp))
                 }
-            }
 
-            if (txType == TxType.TRANSFER) {
-                Text("To Wallet", style = MaterialTheme.typography.labelMedium)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(state.wallets.filter { it.id != fromWalletId }) { w ->
-                        FilterChip(selected = toWalletId == w.id, onClick = { toWalletId = w.id }, label = { Text(w.name) })
-                    }
+                // Bottom Full-Width CTA Bar (Cashew style)
+                val bottomCtaLabel = when {
+                    txType != TxType.TRANSFER && !categorySelected -> "Select Category"
+                    amtVal <= 0.0 -> "Enter Amount"
+                    initialTx != null -> "Update Transaction"
+                    else -> "Add Transaction"
                 }
-            } else {
-                // Typeahead Category Dropdown (select existing or create typed value)
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = categoryInput,
-                        onValueChange = {
-                            categoryInput = it
-                            categoryDropdownOpen = true
-                        },
-                        label = { Text("Category (type or select)") },
-                        singleLine = true,
-                        leadingIcon = {
-                            val em = CategoryEmojiHelper.emojiFor(categoryInput.ifBlank { "other" }, null, isInc)
-                            Text(em, style = MaterialTheme.typography.titleMedium)
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = { categoryDropdownOpen = !categoryDropdownOpen }) {
-                                Icon(
-                                    if (categoryDropdownOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    contentDescription = "Select category"
-                                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (transferInvalid) Color(0xFF333745) else Color(0xFFD5B7D6),
+                            RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+                        )
+                        .clickable(enabled = !transferInvalid) {
+                            when {
+                                txType != TxType.TRANSFER && !categorySelected -> step = CashewAddStep.SELECT_CATEGORY
+                                amtVal <= 0.0 -> step = CashewAddStep.ENTER_AMOUNT
+                                else -> commitTransaction()
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth()
+                        }
+                        .padding(vertical = 18.dp)
+                ) {
+                    Text(
+                        bottomCtaLabel,
+                        color = if (transferInvalid) Color(0xFF94A3B8) else Color(0xFF231829),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
                     )
-                    DropdownMenu(
-                        expanded = categoryDropdownOpen && (categorySuggestions.isNotEmpty() || categoryInput.isNotBlank()),
-                        onDismissRequest = { categoryDropdownOpen = false },
-                        modifier = Modifier.fillMaxWidth(0.88f)
+                }
+            }
+
+            // =========================================================================
+            // CASHEW STEP SHEETS OVERLAY (Enter Title -> Select Category -> Enter Amount)
+            // =========================================================================
+            if (step != CashewAddStep.FULL_FORM) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.58f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { step = CashewAddStep.FULL_FORM },
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+                        color = sheetDark,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {}
                     ) {
-                        categorySuggestions.take(8).forEach { cat ->
-                            val em = CategoryEmojiHelper.emojiFor(cat.name, null, cat.isIncome)
-                            DropdownMenuItem(
-                                text = { Text("$em  ${cat.name}") },
-                                onClick = {
-                                    categoryInput = cat.name
-                                    selectedParentId = cat.id
-                                    selectedCategoryId = cat.id
-                                    subInput = ""
-                                    categoryDropdownOpen = false
+                        when (step) {
+                            // ---------------------------------------------------------
+                            // STEP 1: ENTER TITLE (Screenshot 1)
+                            // ---------------------------------------------------------
+                            CashewAddStep.ENTER_TITLE -> {
+                                val focusRequester = remember { FocusRequester() }
+                                LaunchedEffect(Unit) {
+                                    runCatching { focusRequester.requestFocus() }
                                 }
-                            )
-                        }
-                        if (categoryInput.isNotBlank() && matchedParent == null) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        "➕ Use new category \"${categoryInput.trim()}\"",
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                },
-                                onClick = { categoryDropdownOpen = false }
-                            )
-                        }
-                    }
-                }
-
-                // Typeahead Subcategory Dropdown (select existing or create typed value)
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = subInput,
-                        onValueChange = {
-                            subInput = it
-                            subDropdownOpen = true
-                        },
-                        label = { Text("Subcategory (select or type new)") },
-                        singleLine = true,
-                        leadingIcon = {
-                            val em = CategoryEmojiHelper.emojiFor(subInput.ifBlank { "sub" }, matchedParent?.name, isInc)
-                            Text(if (subInput.isBlank()) "↳" else em, style = MaterialTheme.typography.titleMedium)
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = { subDropdownOpen = !subDropdownOpen }) {
-                                Icon(
-                                    if (subDropdownOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    contentDescription = "Select subcategory"
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    DropdownMenu(
-                        expanded = subDropdownOpen && (subSuggestions.isNotEmpty() || subInput.isNotBlank()),
-                        onDismissRequest = { subDropdownOpen = false },
-                        modifier = Modifier.fillMaxWidth(0.88f)
-                    ) {
-                        subSuggestions.take(8).forEach { sub ->
-                            val em = CategoryEmojiHelper.emojiFor(sub.name, matchedParent?.name, sub.isIncome)
-                            DropdownMenuItem(
-                                text = { Text("$em  ${sub.name}") },
-                                onClick = {
-                                    subInput = sub.name
-                                    selectedCategoryId = sub.id
-                                    if (sub.name.contains("delivery", true) || sub.name.contains("quick", true) || sub.name.contains("online", true)) {
-                                        isOnlineOrder = true
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp, vertical = 20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "Enter Title",
+                                            color = Color.White,
+                                            fontSize = 24.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                        IconButton(onClick = { openDatePicker() }) {
+                                            Icon(
+                                                Icons.Default.CalendarMonth,
+                                                contentDescription = "Pick Date",
+                                                tint = Color(0xFFCBD5E1)
+                                            )
+                                        }
                                     }
-                                    subDropdownOpen = false
-                                }
-                            )
-                        }
-                        val subExists = availableSubs.any { it.name.equals(subInput.trim(), ignoreCase = true) }
-                        if (subInput.isNotBlank() && !subExists) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        "➕ Create subcategory \"${subInput.trim()}\"",
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                },
-                                onClick = { subDropdownOpen = false }
-                            )
-                        }
-                    }
-                }
 
-                SideEffect {
-                    currentParentCategoryInput = categoryInput
-                    currentSubCategoryInput = subInput
-                }
-            }
-
-            if (txType == TxType.EXPENSE) {
-                OutlinedTextField(
-                    value = splitCount,
-                    onValueChange = { splitCount = it.filter { ch -> ch.isDigit() } },
-                    label = { Text("Split among people (1 = no split)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            OutlinedTextField(
-                value = note,
-                onValueChange = { note = it },
-                label = { Text("Note (Pipe template auto-populates here)") },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Date & Time", fontWeight = FontWeight.Medium)
-                OutlinedButton(onClick = {
-                    val cal = Calendar.getInstance().apply { timeInMillis = txDateMillis }
-                    DatePickerDialog(
-                        context,
-                        { _, y, m, d ->
-                            val updatedCal = Calendar.getInstance().apply {
-                                timeInMillis = txDateMillis
-                                set(Calendar.YEAR, y)
-                                set(Calendar.MONTH, m)
-                                set(Calendar.DAY_OF_MONTH, d)
-                            }
-                            txDateMillis = updatedCal.timeInMillis
-                            TimePickerDialog(
-                                context,
-                                { _, hr, min ->
-                                    updatedCal.set(Calendar.HOUR_OF_DAY, hr)
-                                    updatedCal.set(Calendar.MINUTE, min)
-                                    txDateMillis = updatedCal.timeInMillis
-                                },
-                                updatedCal.get(Calendar.HOUR_OF_DAY),
-                                updatedCal.get(Calendar.MINUTE),
-                                false
-                            ).show()
-                        },
-                        cal.get(Calendar.YEAR),
-                        cal.get(Calendar.MONTH),
-                        cal.get(Calendar.DAY_OF_MONTH)
-                    ).show()
-                }) {
-                    Text(formatShortDate(txDateMillis))
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Paid / Completed", fontWeight = FontWeight.Medium)
-                Switch(checked = isPaid, onCheckedChange = { isPaid = it })
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text("Recurring Transaction", fontWeight = FontWeight.Medium)
-                    if (isRecurring) {
-                        Text("Repeats every ${(recurringDaysText.toIntOrNull() ?: 30).coerceAtLeast(1)} days", style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-                Switch(checked = isRecurring, onCheckedChange = { isRecurring = it })
-            }
-            if (isRecurring) {
-                OutlinedTextField(
-                    value = recurringDaysText,
-                    onValueChange = { recurringDaysText = it.filter { ch -> ch.isDigit() } },
-                    label = { Text("Repeat interval (days, e.g. 30)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            val amt = amountText.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
-            val people = (splitCount.toIntOrNull() ?: 1).coerceAtLeast(1)
-            if (txType == TxType.EXPENSE && people > 1 && amt > 0.0) {
-                Text(
-                    "Your 1/$people share: ${formatINR(amt / people)} (1 entry created)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            val transferInvalid = txType == TxType.TRANSFER && (state.wallets.size < 2 || fromWalletId == toWalletId)
-            if (transferInvalid) {
-                Text(
-                    "Select two different wallets for a transfer.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-
-            Button(
-                enabled = amt > 0.0 && !transferInvalid,
-                onClick = {
-                    val recDays = (recurringDaysText.toIntOrNull() ?: 30).coerceAtLeast(1)
-                    if (amt > 0.0 && !transferInvalid) {
-                        if (initialTx != null) {
-                            val updated = initialTx.copy(
-                                walletId = fromWalletId,
-                                toWalletId = if (txType == TxType.TRANSFER) toWalletId else null,
-                                categoryId = selectedCategoryId,
-                                title = title.trim().ifBlank {
-                                    if (txType == TxType.TRANSFER) "Wallet Transfer"
-                                    else currentParentCategoryInput.trim().ifBlank {
-                                        state.categories.firstOrNull { it.id == selectedCategoryId }?.name ?: "Transaction"
-                                    }
-                                },
-                                note = note.trim(),
-                                amount = amt,
-                                type = txType,
-                                dateMillis = txDateMillis,
-                                isPaid = isPaid,
-                                isRecurring = isRecurring,
-                                recurringDays = recDays
-                            )
-                            if (txType != TxType.TRANSFER && onUpdateSmart != null) {
-                                onUpdateSmart(updated, currentParentCategoryInput, currentSubCategoryInput)
-                            } else {
-                                onUpdateTx(updated)
-                            }
-                            onDismiss()
-                            return@Button
-                        }
-
-                        val buildTxBatch: (Long) -> List<TransactionEntity> = { resolvedCatId ->
-                            if (txType == TxType.EXPENSE && people > 1) {
-                                val myShare = amt / people
-                                val baseTitle = title.trim().ifBlank { "Split Expense" }
-                                val splitNote = if (note.isBlank()) {
-                                    "Split $people ways (Total: ${formatINR(amt)})"
-                                } else {
-                                    "${note.trim()} | Split $people ways (Total: ${formatINR(amt)})"
-                                }
-                                listOf(
-                                    TransactionEntity(
-                                        walletId = fromWalletId,
-                                        categoryId = resolvedCatId,
-                                        title = "$baseTitle (My 1/$people share)",
-                                        note = splitNote,
-                                        amount = myShare,
-                                        type = TxType.EXPENSE,
-                                        dateMillis = txDateMillis,
-                                        isPaid = isPaid,
-                                        isRecurring = isRecurring,
-                                        recurringDays = recDays
-                                    )
-                                )
-                            } else {
-                                listOf(
-                                    TransactionEntity(
-                                        walletId = fromWalletId,
-                                        toWalletId = if (txType == TxType.TRANSFER) toWalletId else null,
-                                        categoryId = resolvedCatId,
-                                        title = title.trim().ifBlank {
-                                            if (txType == TxType.TRANSFER) "Wallet Transfer"
-                                            else currentParentCategoryInput.trim().ifBlank {
-                                                state.categories.firstOrNull { it.id == resolvedCatId }?.name ?: "Transaction"
+                                    OutlinedTextField(
+                                        value = title,
+                                        onValueChange = { newVal ->
+                                            title = newVal
+                                            applyTitleAutoCategory(newVal)
+                                        },
+                                        placeholder = { Text("Title", color = Color(0xFF94A3B8)) },
+                                        singleLine = true,
+                                        trailingIcon = {
+                                            if (title.isNotEmpty()) {
+                                                IconButton(onClick = { title = "" }) {
+                                                    Icon(Icons.Default.Close, contentDescription = "Clear", tint = Color(0xFFCBD5E1))
+                                                }
+                                            } else {
+                                                Text("T", color = Color(0xFFCBD5E1), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                             }
                                         },
-                                        note = note.trim(),
-                                        amount = amt,
-                                        type = txType,
-                                        dateMillis = txDateMillis,
-                                        isPaid = isPaid,
-                                        isRecurring = isRecurring,
-                                        recurringDays = recDays
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                        keyboardActions = KeyboardActions(
+                                            onNext = {
+                                                step = if (txType == TxType.TRANSFER || categorySelected) {
+                                                    CashewAddStep.ENTER_AMOUNT
+                                                } else {
+                                                    CashewAddStep.SELECT_CATEGORY
+                                                }
+                                            }
+                                        ),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedContainerColor = fieldDark,
+                                            unfocusedContainerColor = fieldDark,
+                                            focusedBorderColor = pillAccent,
+                                            unfocusedBorderColor = Color.Transparent,
+                                            focusedTextColor = Color.White,
+                                            unfocusedTextColor = Color.White
+                                        ),
+                                        shape = RoundedCornerShape(16.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .focusRequester(focusRequester)
                                     )
-                                )
-                            }
-                        }
-                        if (txType != TxType.TRANSFER && onSaveSmart != null) {
-                            onSaveSmart(currentParentCategoryInput, currentSubCategoryInput, selectedCategoryId, isInc, buildTxBatch)
-                        } else {
-                            onSaveBatch(buildTxBatch(selectedCategoryId))
-                        }
-                        onDismiss()
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().height(50.dp)
-            ) {
-                Text(if (initialTx != null) "Update Transaction" else "Save Transaction")
-            }
 
-            Spacer(Modifier.height(16.dp))
+                                    // Inline suggestion chips (never steals keyboard focus)
+                                    if (filteredTitleSuggestions.isNotEmpty()) {
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            items(filteredTitleSuggestions, key = { "s1_${it.title}" }) { sug ->
+                                                val catName = categoryById[sug.categoryId]?.name.orEmpty()
+                                                Surface(
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    color = cardDark,
+                                                    border = BorderStroke(1.dp, Color(0xFF454A60)),
+                                                    modifier = Modifier.clickable {
+                                                        title = sug.title
+                                                        selectedCategoryId = sug.categoryId
+                                                        categorySelected = true
+                                                        step = CashewAddStep.ENTER_AMOUNT
+                                                    }
+                                                ) {
+                                                    Text(
+                                                        text = if (catName.isNotBlank()) "${sug.title} • $catName" else sug.title,
+                                                        color = Color(0xFFE2E8F0),
+                                                        fontSize = 12.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Primary CTA button (Cashew style pill)
+                                    val nextLabel = when {
+                                        txType == TxType.TRANSFER -> "Enter Amount"
+                                        categorySelected -> "Next • ${state.categoryDisplayName(selectedCategoryId)}"
+                                        else -> "Select Category"
+                                    }
+                                    Button(
+                                        onClick = {
+                                            step = if (txType == TxType.TRANSFER || categorySelected) {
+                                                CashewAddStep.ENTER_AMOUNT
+                                            } else {
+                                                CashewAddStep.SELECT_CATEGORY
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = pillAccent,
+                                            contentColor = pillAccentText
+                                        ),
+                                        shape = RoundedCornerShape(26.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(52.dp)
+                                    ) {
+                                        Text(
+                                            nextLabel,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 15.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+
+                            // ---------------------------------------------------------
+                            // STEP 1B: SELECT CATEGORY SHEET
+                            // ---------------------------------------------------------
+                            CashewAddStep.SELECT_CATEGORY -> {
+                                val matchingParents = remember(parentCats, categorySearch) {
+                                    val q = categorySearch.trim().lowercase()
+                                    if (q.isBlank()) parentCats
+                                    else parentCats.filter { p ->
+                                        p.name.lowercase().contains(q) ||
+                                            filteredCats.any { it.parentCategoryId == p.id && it.name.lowercase().contains(q) }
+                                    }
+                                }
+                                val activeParentId = categoryById[selectedCategoryId]?.parentCategoryId ?: selectedCategoryId
+                                val subCats = remember(filteredCats, activeParentId) {
+                                    filteredCats.filter { it.parentCategoryId == activeParentId }
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 520.dp)
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("Select Category", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                                        TextButton(onClick = {
+                                            step = if (amtVal <= 0.0) CashewAddStep.ENTER_AMOUNT else CashewAddStep.FULL_FORM
+                                        }) {
+                                            Text("Done", color = pillAccent, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+
+                                    OutlinedTextField(
+                                        value = categorySearch,
+                                        onValueChange = { categorySearch = it },
+                                        placeholder = { Text("Search category", color = Color(0xFF94A3B8)) },
+                                        singleLine = true,
+                                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF94A3B8)) },
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedContainerColor = fieldDark,
+                                            unfocusedContainerColor = fieldDark,
+                                            focusedBorderColor = pillAccent,
+                                            unfocusedBorderColor = Color.Transparent,
+                                            focusedTextColor = Color.White,
+                                            unfocusedTextColor = Color.White
+                                        ),
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        matchingParents.forEach { p ->
+                                            val isSel = selectedCategoryId == p.id || categoryById[selectedCategoryId]?.parentCategoryId == p.id
+                                            val hasKids = filteredCats.any { it.parentCategoryId == p.id }
+                                            CashewPillChip(
+                                                label = "${CategoryEmojiHelper.emojiFor(p.name)} ${p.name}",
+                                                selected = isSel,
+                                                onClick = {
+                                                    selectedCategoryId = p.id
+                                                    categorySelected = true
+                                                    if (!hasKids) {
+                                                        step = if (amtVal <= 0.0) CashewAddStep.ENTER_AMOUNT else CashewAddStep.FULL_FORM
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+
+                                    if (subCats.isNotEmpty()) {
+                                        HorizontalDivider(color = Color(0xFF3A3F52))
+                                        Text("Subcategory", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            subCats.forEach { sc ->
+                                                CashewPillChip(
+                                                    label = sc.name,
+                                                    selected = selectedCategoryId == sc.id,
+                                                    onClick = {
+                                                        selectedCategoryId = sc.id
+                                                        categorySelected = true
+                                                        step = if (amtVal <= 0.0) CashewAddStep.ENTER_AMOUNT else CashewAddStep.FULL_FORM
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Button(
+                                        onClick = {
+                                            categorySelected = true
+                                            step = if (amtVal <= 0.0) CashewAddStep.ENTER_AMOUNT else CashewAddStep.FULL_FORM
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = pillAccent,
+                                            contentColor = pillAccentText
+                                        ),
+                                        shape = RoundedCornerShape(26.dp),
+                                        modifier = Modifier.fillMaxWidth().height(50.dp)
+                                    ) {
+                                        Text(
+                                            if (amtVal <= 0.0) "Next • Enter Amount" else "Confirm Category",
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+
+                            // ---------------------------------------------------------
+                            // STEP 2: ENTER AMOUNT WITH CALCULATOR KEYPAD (Screenshot 2)
+                            // ---------------------------------------------------------
+                            CashewAddStep.ENTER_AMOUNT -> {
+                                val evaluated = remember(amountText) { evaluateCalcExpression(amountText) }
+                                val displayAmount = when {
+                                    amountText.isBlank() -> "${activeCurrencySymbol}0"
+                                    evaluated != null && amountText.any { it in "+-×÷*/" } ->
+                                        "${activeCurrencySymbol}$amountText = ${formatINR(evaluated, activeCurrencySymbol)}"
+                                    else -> "${activeCurrencySymbol}$amountText"
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp, vertical = 20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "Enter Amount",
+                                            color = Color.White,
+                                            fontSize = 24.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                        TextButton(onClick = { step = CashewAddStep.ENTER_TITLE }) {
+                                            Text(
+                                                title.ifBlank { "Edit Title" },
+                                                color = pillAccent,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+
+                                    Text(
+                                        text = displayAmount,
+                                        color = Color.White,
+                                        fontSize = 32.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        textAlign = TextAlign.End,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+
+                                    // Wallet selector chips directly above keypad
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        items(state.wallets, key = { "kw_${it.id}" }) { w ->
+                                            CashewPillChip(
+                                                label = w.name,
+                                                selected = fromWalletId == w.id,
+                                                onClick = { fromWalletId = w.id }
+                                            )
+                                        }
+                                    }
+
+                                    // 4x4 Calculator Keypad (Cashew layout)
+                                    val rows = listOf(
+                                        listOf("1", "2", "3", "÷"),
+                                        listOf("4", "5", "6", "×"),
+                                        listOf("7", "8", "9", "-"),
+                                        listOf(".", "0", "⌫", "+")
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = Color(0xFF333747),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            rows.forEach { rowKeys ->
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    rowKeys.forEach { key ->
+                                                        Box(
+                                                            contentAlignment = Alignment.Center,
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .height(54.dp)
+                                                                .clip(RoundedCornerShape(14.dp))
+                                                                .clickable {
+                                                                    when (key) {
+                                                                        "⌫" -> if (amountText.isNotEmpty()) amountText = amountText.dropLast(1)
+                                                                        else -> amountText += key
+                                                                    }
+                                                                }
+                                                        ) {
+                                                            if (key == "⌫") {
+                                                                Icon(
+                                                                    Icons.AutoMirrored.Filled.Backspace,
+                                                                    contentDescription = "Backspace",
+                                                                    tint = Color.White,
+                                                                    modifier = Modifier.size(22.dp)
+                                                                )
+                                                            } else {
+                                                                Text(
+                                                                    key,
+                                                                    color = Color.White,
+                                                                    fontSize = 22.sp,
+                                                                    fontWeight = FontWeight.Medium
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Button(
+                                        onClick = {
+                                            val res = evaluateCalcExpression(amountText)
+                                            if (res != null && Money.isValidAmount(res)) {
+                                                val clean = Money.sanitize(res)
+                                                amountText = if (clean % 1.0 == 0.0) clean.toLong().toString()
+                                                else String.format(Locale.US, "%.2f", clean)
+                                            }
+                                            step = CashewAddStep.FULL_FORM
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = pillAccent,
+                                            contentColor = pillAccentText
+                                        ),
+                                        shape = RoundedCornerShape(26.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(52.dp)
+                                    ) {
+                                        Text("Set Amount", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                    }
+                                }
+                            }
+
+                            CashewAddStep.FULL_FORM -> Unit
+                        }
+                    }
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun CashewPillChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) Color(0xFF42475C) else Color(0xFF1A1D27),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (selected) Color(0xFFADB6E6) else Color(0xFF3A3F52)
+        ),
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Text(
+            text = label,
+            color = if (selected) Color.White else Color(0xFFCBD5E1),
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+        )
     }
 }
