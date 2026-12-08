@@ -645,19 +645,59 @@ object OrderVaultStore {
             val existing = byKey[canonId]
             byKey[canonId] = if (existing == null) normalized else mergeTwoOrders(existing, normalized)
         }
-        val all = byKey.values.toList()
-        val realOrders = all.filter { !it.id.contains("_DOM_", ignoreCase = true) }
-        val filtered = all.filter { o ->
-            if (!o.id.contains("_DOM_", ignoreCase = true)) return@filter true
-            val hasRealTwin = realOrders.any { r ->
-                r.platform.equals(o.platform, ignoreCase = true) &&
-                    r.hasValidDate && o.hasValidDate &&
-                    calendarDayDistance(r.dateMillis, o.dateMillis) == 0 &&
-                    (abs(r.amount - o.amount) <= 1.50 || abs((r.amount / 100.0) - o.amount) <= 1.50)
-            }
-            !hasRealTwin
+        fun isSameSemanticOrder(a: VaultOrder, b: VaultOrder): Boolean {
+            if (!a.platform.equals(b.platform, ignoreCase = true)) return false
+            if (!a.hasValidDate || !b.hasValidDate || a.dateMillis <= 0L || b.dateMillis <= 0L) return false
+            val isDomPair = a.id.contains("_DOM_", ignoreCase = true) != b.id.contains("_DOM_", ignoreCase = true)
+            val isZepto = a.platform.equals("Zepto", ignoreCase = true)
+            if (!isDomPair && !isZepto) return false
+            val sameDay = calendarDayDistance(a.dateMillis, b.dateMillis) == 0
+            val closeTime = abs(a.dateMillis - b.dateMillis) <= 180_000L
+            if (!sameDay) return false
+            if (!isDomPair && !closeTime) return false
+            val sameAmt = abs(a.amount - b.amount) <= 1.50
+            val paiseRatio = isZepto && (
+                abs((a.amount / 100.0) - b.amount) <= 1.50 ||
+                    abs((b.amount / 100.0) - a.amount) <= 1.50
+                )
+            return sameAmt || paiseRatio
         }
-        return filtered.sortedByDescending { it.dateMillis }
+
+        fun pickBetterId(a: VaultOrder, b: VaultOrder): VaultOrder {
+            val aDom = a.id.contains("_DOM_", ignoreCase = true)
+            val bDom = b.id.contains("_DOM_", ignoreCase = true)
+            val primary = when {
+                aDom && !bDom -> b
+                !aDom && bDom -> a
+                else -> a
+            }
+            val secondary = if (primary === a) b else a
+            val merged = mergeTwoOrders(primary, secondary)
+            // Always prefer the smaller (non-100x) rupee amount if one is 100x the other on Zepto
+            val fixedAmt = if (primary.platform.equals("Zepto", ignoreCase = true) &&
+                primary.amount > 0.0 && secondary.amount > 0.0
+            ) {
+                when {
+                    abs((primary.amount / 100.0) - secondary.amount) <= 1.50 -> secondary.amount
+                    abs((secondary.amount / 100.0) - primary.amount) <= 1.50 -> primary.amount
+                    else -> merged.amount
+                }
+            } else merged.amount
+            return merged.copy(id = primary.id, amount = fixedAmt)
+        }
+
+        val collapsed = mutableListOf<VaultOrder>()
+        // Process non-DOM orders first so real API IDs always win
+        val ordered = byKey.values.sortedBy { if (it.id.contains("_DOM_", ignoreCase = true)) 1 else 0 }
+        for (o in ordered) {
+            val dupIdx = collapsed.indexOfFirst { existing -> isSameSemanticOrder(existing, o) }
+            if (dupIdx >= 0) {
+                collapsed[dupIdx] = pickBetterId(collapsed[dupIdx], o)
+            } else {
+                collapsed.add(o)
+            }
+        }
+        return collapsed.sortedByDescending { it.dateMillis }
     }
 
     fun saveOrders(context: Context, orders: List<VaultOrder>) {
@@ -706,23 +746,19 @@ object OrderVaultStore {
                     if (toUpsert.isNotEmpty()) {
                         toUpsert.chunked(400).forEach { chunk -> appDao.upsertVaultOrders(chunk) }
                     }
-                    // Clean up stale DOM_* duplicates in Room whenever real API orders exist for same platform+day+amount
-                    val realIncoming = cleanIncoming.filter { !it.id.contains("_DOM_", ignoreCase = true) && it.hasValidDate }
-                    if (realIncoming.isNotEmpty()) {
-                        val staleDomIds = appDao.getVaultOrdersOnce()
-                            .map { it.toVaultOrder() }
-                            .filter { dom ->
-                                dom.id.contains("_DOM_", ignoreCase = true) && dom.hasValidDate &&
-                                    realIncoming.any { r ->
-                                        r.platform.equals(dom.platform, ignoreCase = true) &&
-                                            calendarDayDistance(r.dateMillis, dom.dateMillis) == 0 &&
-                                            (abs(r.amount - dom.amount) <= 1.50 || abs((r.amount / 100.0) - dom.amount) <= 1.50)
-                                    }
-                            }
-                            .map { it.id }
-                        if (staleDomIds.isNotEmpty()) {
-                            staleDomIds.chunked(400).forEach { chunk -> appDao.deleteVaultOrdersByIds(chunk) }
+                    // Full semantic dedup pass across Room so Zepto/DOM duplicates with different IDs never persist
+                    val allRows = appDao.getVaultOrdersOnce()
+                    val allOrdersNow = allRows.map { it.toVaultOrder() }
+                    val dedupedNow = deduplicateOrders(allOrdersNow)
+                    if (dedupedNow.size < allOrdersNow.size) {
+                        val keepIds = dedupedNow.map { it.id }.toSet()
+                        val dropIds = allOrdersNow.map { it.id }.filter { it !in keepIds }
+                        if (dropIds.isNotEmpty()) {
+                            dropIds.chunked(400).forEach { chunk -> appDao.deleteVaultOrdersByIds(chunk) }
                         }
+                        val capturedById = allRows.associate { it.canonicalId to it.capturedAtMillis }
+                        val healed = dedupedNow.map { it.toEntity(capturedAt = capturedById[it.id] ?: now) }
+                        healed.chunked(400).forEach { chunk -> appDao.upsertVaultOrders(chunk) }
                     }
                 }
             }
