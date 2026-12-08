@@ -1,16 +1,16 @@
 # LedgeKit — Personal & Business Expense Tracker for Android
 
-A brand-new, local-first Android expense tracker built with **Kotlin**, **Jetpack Compose (Material 3)**, and **Room SQLite**.
+A local-first Android expense tracker built with **Kotlin**, **Jetpack Compose (Material 3)**, and **Room SQLite**.
 
 ## Build Your `.apk` Without Android Studio (GitHub Actions)
-1. Create a new private repository on GitHub (e.g., `ledgekit-android`).
-2. Unzip `ledgekit-android.zip` and upload/push all files (including `.github/workflows/build-apk.yml`).
-3. Open the **Actions** tab → **Build Android APK** → wait ~2–3 minutes.
-4. Download the **`LedgeKit-v1-APK`** artifact, unzip `app-debug.apk`, and install on your Android phone.
+1. Push your repository to GitHub (including `.github/workflows/build-apk.yml`).
+2. Open the **Actions** tab → **Build Android APK** → wait ~2–3 minutes for unit tests, lint, and release builds to finish.
+3. Download the **`LedgeKit-Release-APK`** artifact (or **`LedgeKit-Release-AAB`** for Play Store) and install the APK on your Android phone.
 
 ## Key Features
-- **One-Tap Migration:** Import your existing Cashew `.sql` backup (wallets, nested categories, transactions, budgets, objectives, and associated auto-titles).
-- **Online Order Pipe Template:** Quick-entry builder for `Platform | Store | City | Items: ...` with Zomato, Swiggy, Zepto, Blinkit, Instamart, Flipkart Min & Amazon Now chips.
-- **Multi-Wallet & Transfers:** Separate Personal, Business, and Savings wallets with clean wallet-to-wallet transfers.
-- **Monthly Calendar View & Analytics:** Daily `+income / -expense` calendar grid and parent-category donut chart.
-- **Google Drive JSON Backup & OrderVault CSV Import.**
+- **Local-First Mode:** Runs completely on-device without requiring Google login, with optional Google Drive App Data JSON backup/restore (format v3, including OrderVault orders).
+- **OrderVault:** Capture and analyze Swiggy, Swiggy Instamart, Zomato, Zepto, and Blinkit orders with automatic filtering of payment-failed/cancelled orders and Cashew-style reconciliation.
+- **One-Tap Migration:** Import and export Cashew `.sql` backups (wallets, nested categories, transactions, budgets, goals, and associated auto-titles).
+- **Online Order Pipe Template:** Quick-entry builder for `Platform | Store | City | Items: ...`.
+- **Multi-Wallet & Transfers:** Separate Personal, Business, and Savings wallets with wallet-to-wallet transfers.
+- **Monthly Calendar View, Budgets & Analytics:** Daily `+income / -expense` calendar grid, parent-category charts, and biometric lock with `FLAG_SECURE`.

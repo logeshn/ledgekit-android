@@ -40,9 +40,6 @@ interface AppDao {
     suspend fun deleteCategoryById(id: Long)
 
     @Query("UPDATE transactions SET categoryId = :toCategoryId WHERE categoryId = :fromCategoryId")
-    suspend fun reassignCategory(fromCategoryId: Long, toCategoryId: Long)
-
-    @Query("UPDATE transactions SET categoryId = :toCategoryId WHERE categoryId = :fromCategoryId")
     suspend fun reassignTransactionsCategory(fromCategoryId: Long, toCategoryId: Long)
 
     @Query("UPDATE categories SET parentCategoryId = :toCategoryId WHERE parentCategoryId = :fromCategoryId")
