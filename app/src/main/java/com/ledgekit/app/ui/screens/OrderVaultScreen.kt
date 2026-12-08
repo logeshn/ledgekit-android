@@ -1271,6 +1271,11 @@ fun OrderVaultScreen(
                                 )
                             }
 
+                            // One-tap Repair & Clean Re-sync buttons for already synced ledger data
+                            val syncedInLedgerCount = remember(existingTransactions) {
+                                existingTransactions.count { OrderVaultStore.isOrderVaultSyncedTx(it) }
+                            }
+
                             // One-click insert for all unsynced OrderVault records from the last 2 years
                             val twoYearsCutoffMillis = remember {
                                 Calendar.getInstance().apply { add(Calendar.YEAR, -2) }.timeInMillis
@@ -1319,10 +1324,92 @@ fun OrderVaultScreen(
                                 )
                             }
 
-                            // One-tap Repair & Clean Re-sync buttons for already synced ledger data
-                            val syncedInLedgerCount = remember(existingTransactions) {
-                                existingTransactions.count { OrderVaultStore.isOrderVaultSyncedTx(it) }
+                            // One-click Fix & Insert for data OLDER than 2 years (< twoYearsCutoffMillis)
+                            val unsyncedOlderThan2Years = remember(filteredOrders, existingTransactions, twoYearsCutoffMillis) {
+                                filteredOrders.filter { o ->
+                                    !OrderVaultStore.isOrderCancelledOrFailed(o) &&
+                                        o.hasValidDate &&
+                                        o.dateMillis < twoYearsCutoffMillis &&
+                                        isOrderMissingFromLedger(o)
+                                }
                             }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        if (unsyncedOlderThan2Years.isNotEmpty()) {
+                                            onAutoReconcileOldRecords(unsyncedOlderThan2Years) { updated, remaining ->
+                                                syncedIds = OrderVaultStore.getSyncedOrderIds(context)
+                                                onRepairSyncedData()
+                                                Toast.makeText(
+                                                    context,
+                                                    "Fixed & matched $updated records older than 2 years. $remaining still unmatched.",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                        }
+                                    },
+                                    enabled = unsyncedOlderThan2Years.isNotEmpty(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = Color(0xFF1E293B),
+                                        contentColor = Color(0xFF38BDF8)
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.weight(1f).height(40.dp)
+                                ) {
+                                    Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        text = if (unsyncedOlderThan2Years.isNotEmpty()) {
+                                            "Fix 2+ Yr Old (${unsyncedOlderThan2Years.size})"
+                                        } else {
+                                            "2+ Yr Old Matched"
+                                        },
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                FilledTonalButton(
+                                    onClick = {
+                                        if (unsyncedOlderThan2Years.isNotEmpty()) {
+                                            selectedOrderIds = selectedOrderIds - unsyncedOlderThan2Years.map { it.id }.toSet()
+                                            onImportToLedger(
+                                                unsyncedOlderThan2Years,
+                                                syncWalletId,
+                                                if (smartCategoryEnabled) null else syncCategoryId,
+                                                false
+                                            )
+                                            syncedIds = OrderVaultStore.getSyncedOrderIds(context)
+                                        }
+                                    },
+                                    enabled = unsyncedOlderThan2Years.isNotEmpty(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.weight(1f).height(40.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (unsyncedOlderThan2Years.isEmpty()) Icons.Default.CheckCircle else Icons.Default.CloudDownload,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        text = if (unsyncedOlderThan2Years.isNotEmpty()) {
+                                            "Insert 2+ Yr Old (${unsyncedOlderThan2Years.size})"
+                                        } else {
+                                            "2+ Yr Old Synced"
+                                        },
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+
                             if (syncedInLedgerCount > 0) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilledTonalButton(
