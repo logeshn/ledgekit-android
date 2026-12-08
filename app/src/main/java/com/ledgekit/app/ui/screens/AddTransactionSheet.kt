@@ -64,7 +64,19 @@ private enum class CashewAddStep {
 
 /** Evaluates simple calculator expressions like "150+45", "300/2", "120×3". */
 private fun evaluateCalcExpression(expr: String): Double? {
-    val clean = expr.replace("×", "*").replace("÷", "/").replace(" ", "")
+    // Normalize: replace fancy operators, strip spaces AND thousands separators
+    // (users typing "1,500" or "₹1,500.00" should not silently parse as 0).
+    val clean = expr
+        .replace("×", "*")
+        .replace("÷", "/")
+        .replace(" ", "")
+        .replace(",", "")
+        .replace("₹", "")
+        .replace("$", "")
+        .replace("₩", "")
+        .replace("€", "")
+        .replace("£", "")
+        .replace("¥", "")
     if (clean.isBlank()) return null
     clean.toDoubleOrNull()?.takeIf { it.isFinite() }?.let { return it }
     return try {
@@ -159,7 +171,6 @@ fun AddTransactionSheet(
     var splitCount by remember { mutableStateOf("1") }
     var currentParentCategoryInput by remember { mutableStateOf("") }
     var currentSubCategoryInput by remember { mutableStateOf("") }
-    var categorySelected by remember(initialTx?.id) { mutableStateOf(initialTx != null) }
     var categorySearch by remember { mutableStateOf("") }
 
     // Online Order Pipe Template state (Platform | Store | City | Items: ...)
@@ -208,8 +219,26 @@ fun AddTransactionSheet(
     }
     val categoryById = remember(state.categories) { state.categories.associateBy { it.id } }
 
-    var selectedCategoryId by remember(initialTx, isInc) {
-        mutableLongStateOf(initialTx?.categoryId ?: filteredCats.firstOrNull()?.id ?: 1L)
+    // When switching tx types, reset the selected category to one valid for
+    // the new type. The key must include txType (not just isInc) because
+    // BORROWED/LENT share isInc=false with EXPENSE/TRANSFER but have a
+    // different filtered set expectation, and TRANSFER should never carry
+    // a stale income/expense category.
+    var selectedCategoryId by remember(initialTx?.id, txType) {
+        val initialCat = initialTx?.categoryId
+        val defaultForType = filteredCats.firstOrNull()?.id ?: 1L
+        mutableLongStateOf(
+            if (initialCat != null && categoryById[initialCat]?.isIncome == isInc) initialCat
+            else defaultForType
+        )
+    }
+
+    // When switching to TRANSFER, mark category as "selected" (UI hides the
+    // picker) but keep selectedCategoryId pointing at a valid expense category
+    // so the row is not dangling. The UI shows "Wallet Transfer" label
+    // regardless of the underlying category.
+    var categorySelected by remember(initialTx?.id, txType) {
+        mutableStateOf(initialTx != null || txType == TxType.TRANSFER)
     }
 
     LaunchedEffect(selectedCategoryId, state.categories) {
