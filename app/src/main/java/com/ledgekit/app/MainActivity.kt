@@ -158,13 +158,9 @@ class MainActivity : FragmentActivity() {
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
 
-            // Protect financial content from Android recents screenshots when biometric lock is enabled
-            LaunchedEffect(state.biometricLockEnabled) {
-                if (state.biometricLockEnabled) {
-                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                } else {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                }
+            // Allow taking screenshots across the app
+            LaunchedEffect(Unit) {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
 
             // Automatically trigger fingerprint prompt whenever locked & signed in

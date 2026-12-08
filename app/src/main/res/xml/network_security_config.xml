@@ -11,7 +11,10 @@
         <domain includeSubdomains="true">swiggy.com</domain>
         <domain includeSubdomains="true">zomato.com</domain>
         <domain includeSubdomains="true">zeptonow.com</domain>
+        <domain includeSubdomains="true">zepto.com</domain>
+        <domain includeSubdomains="true">zepto.co.in</domain>
         <domain includeSubdomains="true">blinkit.com</domain>
+        <domain includeSubdomains="true">instamart.in</domain>
         <domain includeSubdomains="true">instamart.com</domain>
         <domain includeSubdomains="true">flipkart.com</domain>
         <domain includeSubdomains="true">amazon.in</domain>

@@ -35,14 +35,14 @@ enum class VaultPlatform(
     ),
     INSTAMART(
         label = "Instamart",
-        ordersUrl = "https://www.swiggy.com/my-account/orders",
-        loginUrl = "https://www.swiggy.com/my-account",
+        ordersUrl = "https://instamart.in/",
+        loginUrl = "https://instamart.in/",
         accentHex = 0xFFFB923C
     ),
     ZEPTO(
         label = "Zepto",
-        ordersUrl = "https://www.zeptonow.com/account/orders",
-        loginUrl = "https://www.zeptonow.com/account",
+        ordersUrl = "https://www.zepto.com/account/orders",
+        loginUrl = "https://www.zepto.com/account",
         accentHex = 0xFF8B5CF6
     ),
     BLINKIT(
@@ -746,7 +746,10 @@ object OrderVaultStore {
         val trimmed = rawJson.trim()
         if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return emptyList()
 
-        val urlHintInstamart = sourceUrl.contains("instamart", ignoreCase = true) ||
+        val isDedicatedInstamartApi = sourceUrl.contains("instamart.in", ignoreCase = true) ||
+            sourceUrl.contains("/api/instamart/", ignoreCase = true)
+        val urlHintInstamart = isDedicatedInstamartApi ||
+            sourceUrl.contains("instamart", ignoreCase = true) ||
             sourceUrl.contains("order_type=DASH", ignoreCase = true) ||
             sourceUrl.contains("order_type=INSTAMART", ignoreCase = true) ||
             sourceUrl.contains("/dash/", ignoreCase = true) ||
@@ -754,7 +757,7 @@ object OrderVaultStore {
 
         runCatching {
             val root: Any = if (trimmed.startsWith("{")) JSONObject(trimmed) else JSONArray(trimmed)
-            walkJson(platform, root, urlHintInstamart, results, failedOut)
+            walkJson(platform, root, urlHintInstamart, isDedicatedInstamartApi, results, failedOut)
         }
         return deduplicateOrders(results)
     }
@@ -763,12 +766,13 @@ object OrderVaultStore {
         platform: VaultPlatform,
         node: Any?,
         urlHintInstamart: Boolean,
+        isDedicatedInstamartApi: Boolean,
         out: MutableList<VaultOrder>,
         failedOut: MutableSet<String>?
     ) {
         when (node) {
             is JSONObject -> {
-                when (val res = parseCandidateOrder(platform, node, urlHintInstamart)) {
+                when (val res = parseCandidateOrder(platform, node, urlHintInstamart, isDedicatedInstamartApi)) {
                     is CandidateParseResult.Accepted -> {
                         out.add(res.order)
                         // CRITICAL: Do NOT descend into children of an order object
@@ -785,7 +789,7 @@ object OrderVaultStore {
                             val k = keys.next()
                             val v = node.opt(k)
                             if (v is JSONObject || v is JSONArray) {
-                                walkJson(platform, v, urlHintInstamart, out, failedOut)
+                                walkJson(platform, v, urlHintInstamart, isDedicatedInstamartApi, out, failedOut)
                             }
                         }
                     }
@@ -795,7 +799,7 @@ object OrderVaultStore {
                 for (i in 0 until node.length()) {
                     val v = node.opt(i)
                     if (v is JSONObject || v is JSONArray) {
-                        walkJson(platform, v, urlHintInstamart, out, failedOut)
+                        walkJson(platform, v, urlHintInstamart, isDedicatedInstamartApi, out, failedOut)
                     }
                 }
             }
@@ -815,7 +819,8 @@ object OrderVaultStore {
     private fun parseCandidateOrder(
         platform: VaultPlatform,
         obj: JSONObject,
-        urlHintInstamart: Boolean
+        urlHintInstamart: Boolean,
+        isDedicatedInstamartApi: Boolean = false
     ): CandidateParseResult {
         val hasExplicitOrderKey = obj.has("order_id") || obj.has("orderId") ||
             obj.has("order_job_id") || obj.has("job_id") || obj.has("dash_order_id") ||
@@ -999,7 +1004,8 @@ object OrderVaultStore {
 
         val isSwiggyFamily = platform == VaultPlatform.SWIGGY || platform == VaultPlatform.INSTAMART
         val isInstamart = isSwiggyFamily && (
-            hasInstamartSignal ||
+            isDedicatedInstamartApi ||
+                hasInstamartSignal ||
                 (urlHintInstamart && !hasExplicitFoodSignal) ||
                 (platform == VaultPlatform.INSTAMART && !hasExplicitFoodSignal)
             )

@@ -88,7 +88,7 @@ private const val DESKTOP_CHROME_UA =
 /** Hosts allowed to feed the OrderVault JS bridge. Everything else is dropped. */
 private val TRUSTED_VAULT_HOSTS = listOf(
     "swiggy.com", "zomato.com", "zeptonow.com", "zepto.com", "zepto.co.in", "blinkit.com",
-    "instamart.com", "flipkart.com", "amazon.in", "amazon.com"
+    "instamart.in", "instamart.com", "flipkart.com", "amazon.in", "amazon.com"
 )
 
 private fun isTrustedVaultOrigin(url: String): Boolean {
@@ -112,8 +112,40 @@ private const val INTERCEPTOR_JS = """
       if (!window.__ovOrderApiUrls.includes(absUrl)) window.__ovOrderApiUrls.push(absUrl);
     }
   };
+  const toHeaderObj = h => {
+    const out = {};
+    if (!h) return out;
+    try {
+      if (typeof h.forEach === 'function') {
+        h.forEach((v, k) => { out[k] = v; });
+      } else if (Array.isArray(h)) {
+        h.forEach(pair => { if (pair && pair.length >= 2) out[pair[0]] = pair[1]; });
+      } else if (typeof h === 'object') {
+        Object.keys(h).forEach(k => { out[k] = h[k]; });
+      }
+    } catch (e) {}
+    return out;
+  };
+  const recordAuthReq = (url, method, headersObj) => {
+    try {
+      if (/bff-gateway\.zepto\.com\/api\/v\d+\/order/i.test(url)) {
+        window.__ovZeptoReq = { url, method: method || 'GET', headers: headersObj || {} };
+      } else if (/blinkit\.com\/v1\/layout\/order_history/i.test(url)) {
+        window.__ovBlinkitReq = { url, method: method || 'POST', headers: headersObj || {} };
+      }
+    } catch (e) {}
+  };
   const origFetch = window.fetch;
   window.fetch = async function(...args) {
+    try {
+      const req = args[0];
+      const init = args[1] || {};
+      const rawUrl = typeof req === 'string' ? req : (req && req.url) || '';
+      const absUrl = resolveUrl(rawUrl);
+      const reqHeaders = toHeaderObj(init.headers || (req && req.headers));
+      const reqMethod = init.method || (req && req.method) || 'GET';
+      recordAuthReq(absUrl, reqMethod, reqHeaders);
+    } catch (e) {}
     const resp = await origFetch.apply(this, args);
     try {
       const rawUrl = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
@@ -131,12 +163,25 @@ private const val INTERCEPTOR_JS = """
     return resp;
   };
   const origOpen = XMLHttpRequest.prototype.open;
+  const origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
   const origSend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function(method, url) {
+    this.__ovMethod = method || 'GET';
     this.__ovUrl = resolveUrl(url);
+    this.__ovHeaders = {};
     return origOpen.apply(this, arguments);
   };
+  XMLHttpRequest.prototype.setRequestHeader = function(k, v) {
+    try {
+      this.__ovHeaders = this.__ovHeaders || {};
+      this.__ovHeaders[k] = v;
+    } catch (e) {}
+    return origSetHeader.apply(this, arguments);
+  };
   XMLHttpRequest.prototype.send = function() {
+    try {
+      if (this.__ovUrl) recordAuthReq(this.__ovUrl, this.__ovMethod, this.__ovHeaders);
+    } catch (e) {}
     this.addEventListener('load', function() {
       try {
         const url = this.__ovUrl || '';
@@ -250,67 +295,79 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
   }
 
   try {
-    if (host.includes('swiggy.com')) {
-      const toAbs = u => { try { return new URL(u, location.origin).href; } catch (e) { return ''; } };
-      const stripCursor = u => u.replace(/([?&])(order_id|next_page_token|nextPageToken|next_cursor|cursor)=[^&]*&?/g, '$1').replace(/[?&]$/, '');
-      const buildImCandidates = () => {
-        const out = [];
-        const captured = (window.__ovOrderApiUrls || []).filter(u => /order_type=(dash|instamart)|\/dash\/|\/instamart\//i.test(u));
-        for (const u of captured.reverse()) {
-          const clean = toAbs(stripCursor(u));
-          if (clean && !out.includes(clean)) out.push(clean);
-        }
-        [
-          'https://www.swiggy.com/dapi/order/all?order_type=DASH',
-          'https://www.swiggy.com/mapi/order/all?order_type=DASH',
-          'https://www.swiggy.com/dapi/order/all?order_type=INSTAMART',
-          'https://www.swiggy.com/mapi/order/all?order_type=INSTAMART',
-          'https://www.swiggy.com/dapi/dash/order/all'
-        ].forEach(u => { if (!out.includes(u)) out.push(u); });
-        return out;
+    if (host.includes('instamart.in') || host.includes('instamart.com')) {
+      report('Fetching Instamart orders...');
+      const imHeaders = {
+        'Accept': 'application/json, text/plain, */*',
+        '__fetch_req__': 'true'
       };
-
-      const isImMode = '${platform.name}' === 'INSTAMART' || (location.pathname || '').toLowerCase().includes('instamart');
-      if (!isImMode) {
-        report('Fetching Swiggy Food orders...');
-        const foodRes = await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all', 'Swiggy Food', true);
-        if (!foodRes.ok && !window.__ovStop) {
-          await paginateSwiggyEndpoint('https://www.swiggy.com/mapi/order/all', 'Swiggy Food', true);
-        }
-        for (const base of buildImCandidates()) {
-          if (window.__ovStop) break;
-          try {
-            report('Fetching Swiggy Instamart orders...');
-            const imRes = await paginateSwiggyEndpoint(base, 'Swiggy Instamart', false);
-            if (imRes.hasInstamart) break;
-          } catch (e) {}
-        }
-      } else {
-        report('Opening Swiggy Instamart & more tab...');
-        const clickImTab = () => {
-          const els = Array.from(document.querySelectorAll('div, button, span, a, li'));
-          for (const el of els) {
-            const t = (el.innerText || '').trim().toLowerCase();
-            if (t === 'instamart & more' || t === 'instamart' || t.startsWith('instamart &')) {
-              const r = el.getBoundingClientRect();
-              if (r.width > 40 && r.height > 15 && r.height < 80) {
-                el.click();
-                return true;
-              }
-            }
+      const origin = location.origin || 'https://instamart.in';
+      const nowMs = Date.now();
+      const bulkUrl = origin + '/api/instamart/orders?order_type=DASH&count=10000&from_time=' + nowMs;
+      let gotBulk = false;
+      try {
+        const resp = await fetch(bulkUrl, { credentials: 'include', headers: imHeaders });
+        if (resp.ok) {
+          const txt = await resp.text();
+          sendBody(bulkUrl + '&ov=instamart', txt);
+          const data = JSON.parse(txt);
+          const root = (data && data.data) ? data.data : data;
+          const orders = Array.isArray(root && root.orders) ? root.orders
+            : Array.isArray(root && root.order_details) ? root.order_details
+            : Array.isArray(root && root.dash_orders) ? root.dash_orders
+            : Array.isArray(root && root.order_list) ? root.order_list
+            : Array.isArray(root && root.items) ? root.items
+            : (Array.isArray(root) ? root : []);
+          if (orders.length > 0) {
+            gotBulk = true;
+            apiSucceeded = true;
+            report('Instamart: captured ' + orders.length + ' orders');
           }
-          return false;
-        };
-        clickImTab();
-        await sleep(2500);
-        for (const base of buildImCandidates()) {
-          if (window.__ovStop) break;
-          try {
-            report('Fetching Swiggy Instamart orders...');
-            const imRes = await paginateSwiggyEndpoint(base, 'Swiggy Instamart', false);
-            if (imRes.hasInstamart) break;
-          } catch (e) {}
         }
+      } catch (e) {}
+
+      if (!gotBulk && !window.__ovStop) {
+        let fromTime = nowMs;
+        let total = 0;
+        const seenTimes = new Set();
+        for (let page = 1; page <= 100 && !window.__ovStop; page++) {
+          const url = origin + '/api/instamart/orders?order_type=DASH&count=50&from_time=' + fromTime;
+          const resp = await fetch(url, { credentials: 'include', headers: imHeaders });
+          if (!resp.ok) break;
+          const txt = await resp.text();
+          sendBody(url + '&ov=instamart', txt);
+          let data = null;
+          try { data = JSON.parse(txt); } catch (e) { break; }
+          const root = (data && data.data) ? data.data : data;
+          const orders = Array.isArray(root && root.orders) ? root.orders
+            : Array.isArray(root && root.order_details) ? root.order_details
+            : Array.isArray(root && root.dash_orders) ? root.dash_orders
+            : Array.isArray(root && root.order_list) ? root.order_list
+            : Array.isArray(root && root.items) ? root.items
+            : (Array.isArray(root) ? root : []);
+          if (!orders.length) break;
+          total += orders.length;
+          apiSucceeded = true;
+          report('Instamart: page ' + page + ' (' + total + ' orders)');
+          const last = orders[orders.length - 1] || {};
+          const rawTs = last.ordered_time_in_seconds || last.order_time || last.created_at || last.placed_at || last.timestamp;
+          let nextTime = 0;
+          if (typeof rawTs === 'number') nextTime = rawTs > 1e12 ? rawTs - 1 : rawTs * 1000 - 1;
+          else if (typeof rawTs === 'string') {
+            const parsed = Date.parse(rawTs);
+            if (!isNaN(parsed)) nextTime = parsed - 1;
+          }
+          if (!nextTime || nextTime >= fromTime || seenTimes.has(nextTime)) break;
+          seenTimes.add(nextTime);
+          fromTime = nextTime;
+          await sleep(500);
+        }
+      }
+    } else if (host.includes('swiggy.com')) {
+      report('Fetching Swiggy Food orders...');
+      const foodRes = await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all', 'Swiggy Food', true);
+      if (!foodRes.ok && !window.__ovStop) {
+        await paginateSwiggyEndpoint('https://www.swiggy.com/mapi/order/all', 'Swiggy Food', true);
       }
     } else if (host.includes('zomato.com')) {
       report('Fetching Zomato history...');
@@ -416,24 +473,60 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
         }
       }
     } else if (host.includes('zeptonow.com') || host.includes('zepto.com') || host.includes('zepto.co.in')) {
-      report('Extracting Zepto orders...');
+      report('Fetching Zepto orders...');
       try {
         const nextData = document.getElementById('__NEXT_DATA__');
         if (nextData && nextData.textContent && nextData.textContent.length > 40) {
           sendBody(location.href, nextData.textContent);
         }
       } catch (e) {}
-      const zeptoUrls = (window.__ovOrderApiUrls || []).filter(u => /zepto/i.test(u) && /order/i.test(u));
-      for (const zUrl of zeptoUrls) {
-        if (window.__ovStop) break;
+      const zReq = window.__ovZeptoReq;
+      const zBaseUrl = (zReq && zReq.url) ? zReq.url : 'https://bff-gateway.zepto.com/api/v2/order/';
+      const zHeaders = Object.assign({
+        'accept': 'application/json, text/plain, */*',
+        'app_sub_platform': 'WEB',
+        'auth_from_cookie': 'true',
+        'auth_revamp_flow': 'v2',
+        'platform': 'WEB',
+        'tenant': 'ZEPTO'
+      }, (zReq && zReq.headers) ? zReq.headers : {});
+      try {
+        const resp = await fetch(zBaseUrl, { credentials: 'include', headers: zHeaders });
+        if (resp.ok) {
+          const txt = await resp.text();
+          if (txt && txt.length > 40) {
+            sendBody(zBaseUrl, txt);
+            report('Zepto: captured API orders, loading older pages...');
+          }
+        }
+      } catch (e) {}
+      // Let auto-scroll & Load More run so Zepto's own JS signs subsequent pages for INTERCEPTOR_JS
+    } else if (host.includes('blinkit.com')) {
+      report('Fetching Blinkit orders...');
+      const bReq = window.__ovBlinkitReq;
+      if (bReq && bReq.url) {
         try {
-          const resp = await fetch(zUrl, { credentials: 'include', headers: { 'Accept': 'application/json, text/plain, */*' } });
-          if (resp.ok) {
+          let nextUrl = bReq.url;
+          const seenBlinkit = new Set();
+          for (let page = 1; page <= 40 && nextUrl && !seenBlinkit.has(nextUrl) && !window.__ovStop; page++) {
+            seenBlinkit.add(nextUrl);
+            const resp = await fetch(nextUrl, {
+              method: 'POST',
+              credentials: 'include',
+              headers: bReq.headers || { 'accept': '*/*', 'content-type': 'application/json' }
+            });
+            if (!resp.ok) break;
             const txt = await resp.text();
-            if (txt && txt.length > 40 && (txt.includes('grandTotalAmount') || txt.includes('orderNumber') || txt.includes('order_id'))) {
-              sendBody(zUrl, txt);
-              apiSucceeded = true;
-            }
+            sendBody(nextUrl, txt);
+            report('Blinkit: page ' + page);
+            let data = null;
+            try { data = JSON.parse(txt); } catch (e) { break; }
+            const pag = (data && data.response && data.response.pagination) || (data && data.pagination) || null;
+            const nUrl = pag && (pag.next_url || pag.nextUrl);
+            if (!nUrl) break;
+            nextUrl = nUrl.startsWith('http') ? nUrl : (location.origin + (nUrl.startsWith('/') ? '' : '/') + nUrl);
+            apiSucceeded = true;
+            await sleep(500);
           }
         } catch (e) {}
       }
@@ -472,7 +565,7 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
   }
 
   // DOM card fallback for Blinkit, Zepto & Instamart (only when API pagination did not succeed)
-  if (!apiSucceeded && (host.includes('blinkit.com') || host.includes('zeptonow.com') || host.includes('zepto.com') || host.includes('zepto.co.in') || (host.includes('swiggy.com') && ('${platform.name}' === 'INSTAMART' || (location.pathname || '').toLowerCase().includes('instamart')))) && !window.__ovStop) {
+  if (!apiSucceeded && (host.includes('blinkit.com') || host.includes('zeptonow.com') || host.includes('zepto.com') || host.includes('zepto.co.in') || host.includes('instamart.in') || host.includes('instamart.com') || (host.includes('swiggy.com') && ('${platform.name}' === 'INSTAMART' || (location.pathname || '').toLowerCase().includes('instamart')))) && !window.__ovStop) {
     try {
       const rawCards = Array.from(document.querySelectorAll('div, li, article, section, a, button'))
         .filter(el => {
@@ -2082,7 +2175,7 @@ private fun OrderVaultWebView(
                         fun onApiResponse(url: String, body: String) {
                             if (!isTrustedVaultOrigin(activeMainFrameUrl.get().orEmpty())) return
                             if (!isTrustedVaultOrigin(url)) return
-                            if (body.length > 2_000_000) return
+                            if (body.length > 20_000_000) return
                             val failedIds = mutableSetOf<String>()
                             val parsed = OrderVaultStore.extractOrdersFromJson(currentPlatform, body, url, failedIds)
                             if (failedIds.isNotEmpty()) {
