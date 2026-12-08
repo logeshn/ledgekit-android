@@ -91,4 +91,127 @@ class OrderVaultStoreTest {
         val matches = OrderVaultStore.findSameDayExpenseCandidates(order, listOf(manual), windowDays = 0)
         assertEquals(1, matches.size)
     }
+
+    @Test
+    fun sourceOrderIds_combineAndParseMultipleConsolidatedOrders() {
+        val combined = OrderVaultStore.combineSourceOrderIds("SWIGGY_101", listOf("ZOMATO_202", "INSTAMART_101"))
+        assertEquals("SWIGGY_101,ZOMATO_202", combined)
+        assertEquals(listOf("SWIGGY_101", "ZOMATO_202"), OrderVaultStore.parseSourceOrderIds(combined))
+
+        val day = Calendar.getInstance().apply { set(2025, Calendar.MARCH, 10, 20, 0, 0) }.timeInMillis
+        val tx = TransactionEntity(id = 10, walletId = 1, categoryId = 1, title = "Food", amount = 550.0, dateMillis = day, sourceOrderId = combined)
+        val matcher = OrderVaultStore.LedgerMatcher(listOf(tx))
+        val o1 = VaultOrder("SWIGGY_101", "Swiggy", "KFC", 250.0, day, "Wings x1", hasValidDate = true)
+        val o2 = VaultOrder("ZOMATO_202", "Zomato", "Dominos", 300.0, day, "Pizza x1", hasValidDate = true)
+        assertTrue(matcher.existsInLedger(o1))
+        assertTrue(matcher.existsInLedger(o2))
+    }
+
+    @Test
+    fun buildMergedLedgerNote_appendsSecondOrderWithoutOverwritingFirst() {
+        val day = Calendar.getInstance().apply { set(2025, Calendar.MARCH, 10, 20, 0, 0) }.timeInMillis
+        val o1 = VaultOrder("SWIGGY_101", "Swiggy", "KFC", 250.0, day, "Wings x1", hasValidDate = true)
+        val o2 = VaultOrder("ZOMATO_202", "Zomato", "Dominos", 300.0, day, "Pizza x1", hasValidDate = true)
+
+        val afterFirst = OrderVaultStore.buildMergedLedgerNote("Friday treat", listOf(o1))
+        assertTrue(afterFirst.contains("Swiggy | KFC"))
+        assertTrue(afterFirst.contains("(Friday treat)"))
+
+        val afterSecond = OrderVaultStore.buildMergedLedgerNote(afterFirst, listOf(o2))
+        assertTrue(afterSecond.contains("Swiggy | KFC"))
+        assertTrue(afterSecond.contains("Zomato | Dominos"))
+        assertTrue(afterSecond.contains(" ; "))
+
+        // Re-merging o2 is idempotent
+        val afterRepeat = OrderVaultStore.buildMergedLedgerNote(afterSecond, listOf(o2))
+        assertEquals(afterSecond, afterRepeat)
+    }
+
+    @Test
+    fun planAutoMatchReconciliation_matchesTwoConsolidatedOrdersIntoOneTx() {
+        val lunch = Calendar.getInstance().apply { set(2025, Calendar.MARCH, 10, 13, 0, 0) }.timeInMillis
+        val dinner = Calendar.getInstance().apply { set(2025, Calendar.MARCH, 10, 21, 0, 0) }.timeInMillis
+        val o1 = VaultOrder("SWIGGY_101", "Swiggy", "KFC", 250.0, lunch, "Wings x1", hasValidDate = true)
+        val o2 = VaultOrder("ZOMATO_202", "Zomato", "Dominos", 300.0, dinner, "Pizza x1", hasValidDate = true)
+        val consolidatedTx = TransactionEntity(id = 1, walletId = 1, categoryId = 1, title = "Food", amount = 550.0, dateMillis = dinner)
+
+        val plan = OrderVaultStore.planAutoMatchReconciliation(
+            unmatchedOrders = listOf(o1, o2),
+            allVaultOrders = listOf(o1, o2),
+            allTransactions = listOf(consolidatedTx)
+        )
+        assertEquals(1, plan.actions.size)
+        assertTrue(plan.actions[0].isConsolidated)
+        assertEquals(listOf("SWIGGY_101", "ZOMATO_202"), plan.actions[0].orders.map { it.id })
+        assertEquals(0, plan.unmatchedCount)
+    }
+
+    @Test
+    fun planAutoMatchReconciliation_completesPartiallyMergedConsolidatedTx() {
+        val lunch = Calendar.getInstance().apply { set(2025, Calendar.MARCH, 10, 13, 0, 0) }.timeInMillis
+        val dinner = Calendar.getInstance().apply { set(2025, Calendar.MARCH, 10, 21, 0, 0) }.timeInMillis
+        val o1 = VaultOrder("SWIGGY_101", "Swiggy", "KFC", 250.0, lunch, "Wings x1", hasValidDate = true)
+        val o2 = VaultOrder("ZOMATO_202", "Zomato", "Dominos", 300.0, dinner, "Pizza x1", hasValidDate = true)
+        val partialTx = TransactionEntity(
+            id = 2, walletId = 1, categoryId = 1, title = "Food", amount = 550.0,
+            dateMillis = dinner, sourceOrderId = "SWIGGY_101"
+        )
+
+        val plan = OrderVaultStore.planAutoMatchReconciliation(
+            unmatchedOrders = listOf(o2),
+            allVaultOrders = listOf(o1, o2),
+            allTransactions = listOf(partialTx)
+        )
+        assertEquals(1, plan.actions.size)
+        assertTrue(plan.actions[0].isConsolidated)
+        assertEquals(listOf("ZOMATO_202"), plan.actions[0].orders.map { it.id })
+        assertEquals(0, plan.unmatchedCount)
+    }
+
+    @Test
+    fun planAutoMatchReconciliation_skipsAmbiguousConsolidatedTargets() {
+        val day = Calendar.getInstance().apply { set(2025, Calendar.MARCH, 10, 20, 0, 0) }.timeInMillis
+        val o1 = VaultOrder("SWIGGY_101", "Swiggy", "KFC", 250.0, day, "Wings x1", hasValidDate = true)
+        val o2 = VaultOrder("ZOMATO_202", "Zomato", "Dominos", 300.0, day, "Pizza x1", hasValidDate = true)
+        val tx1 = TransactionEntity(id = 1, walletId = 1, categoryId = 1, title = "Food", amount = 550.0, dateMillis = day)
+        val tx2 = TransactionEntity(id = 2, walletId = 1, categoryId = 1, title = "Shopping", amount = 550.0, dateMillis = day)
+
+        val plan = OrderVaultStore.planAutoMatchReconciliation(
+            unmatchedOrders = listOf(o1, o2),
+            allVaultOrders = listOf(o1, o2),
+            allTransactions = listOf(tx1, tx2)
+        )
+        assertTrue(plan.actions.isEmpty())
+        assertEquals(2, plan.unmatchedCount)
+    }
+
+    @Test
+    fun findConsolidatedMatchesForOrder_suggestsPairAndPartialMatches() {
+        val day = Calendar.getInstance().apply { set(2025, Calendar.MARCH, 10, 20, 0, 0) }.timeInMillis
+        val o1 = VaultOrder("SWIGGY_101", "Swiggy", "KFC", 250.0, day, "Wings x1", hasValidDate = true)
+        val o2 = VaultOrder("ZOMATO_202", "Zomato", "Dominos", 300.0, day, "Pizza x1", hasValidDate = true)
+        val unmergedTx = TransactionEntity(id = 1, walletId = 1, categoryId = 1, title = "Food", amount = 550.0, dateMillis = day)
+
+        val pairMatches = OrderVaultStore.findConsolidatedMatchesForOrder(
+            order = o1,
+            peerUnmatchedOrders = listOf(o1, o2),
+            allVaultOrders = listOf(o1, o2),
+            existingTransactions = listOf(unmergedTx),
+            windowDays = 1
+        )
+        assertEquals(1, pairMatches.size)
+        assertEquals(2, pairMatches[0].orders.size)
+
+        val partialTx = unmergedTx.copy(sourceOrderId = "SWIGGY_101")
+        val partialMatches = OrderVaultStore.findConsolidatedMatchesForOrder(
+            order = o2,
+            peerUnmatchedOrders = listOf(o2),
+            allVaultOrders = listOf(o1, o2),
+            existingTransactions = listOf(partialTx),
+            windowDays = 1
+        )
+        assertEquals(1, partialMatches.size)
+        assertEquals(1, partialMatches[0].alreadyLinkedCount)
+        assertEquals(300.0, partialMatches[0].remainingAmount, 0.01)
+    }
 }

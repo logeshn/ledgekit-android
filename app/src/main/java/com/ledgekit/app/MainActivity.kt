@@ -545,6 +545,9 @@ class MainActivity : FragmentActivity() {
                         onMergeOrderIntoTx = { vo, tx, onDone ->
                                         vm.mergeOrderIntoExistingTx(vo, tx, updateTitle = false, onDone = onDone)
                                     },
+                                    onMergeOrdersIntoTx = { vos, tx, onDone ->
+                                        vm.mergeOrdersIntoExistingTx(vos, tx, updateTitle = false, onDone = onDone)
+                                    },
                                     onAutoReconcileOldRecords = { vaultOrders, onDone ->
                                         vm.autoMatchAndUpdateOldRecords(vaultOrders, onDone)
                                     },

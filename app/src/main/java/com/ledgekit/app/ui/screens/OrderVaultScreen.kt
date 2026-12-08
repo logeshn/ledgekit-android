@@ -493,6 +493,9 @@ fun OrderVaultScreen(
     onRepairSyncedData: () -> Unit = {},
     onRemoveAllSyncedData: () -> Unit = {},
     onMergeOrderIntoTx: (VaultOrder, TransactionEntity, (String) -> Unit) -> Unit = { _, _, _ -> },
+    onMergeOrdersIntoTx: (List<VaultOrder>, TransactionEntity, (String) -> Unit) -> Unit = { vos, tx, onDone ->
+        vos.firstOrNull()?.let { onMergeOrderIntoTx(it, tx, onDone) }
+    },
     onAutoReconcileOldRecords: (List<VaultOrder>, (Int, Int) -> Unit) -> Unit = { _, _ -> },
     onPurgeFailedOrderIds: (Set<String>) -> Unit = {}
 ) {
@@ -539,7 +542,7 @@ fun OrderVaultScreen(
     val startDateFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.US) }
     fun isOrderInSyncRange(o: VaultOrder): Boolean = o.hasValidDate && (includeAllOlder || o.dateMillis >= syncStartDateMillis)
     val ledgerSourceIdSet = remember(existingTransactions) {
-        existingTransactions.mapNotNull { it.sourceOrderId?.let(OrderVaultStore::canonicalOrderId) }.toSet()
+        existingTransactions.flatMap { OrderVaultStore.parseSourceOrderIds(it.sourceOrderId) }.toSet()
     }
     val ledgerMatcher = remember(existingTransactions) { OrderVaultStore.LedgerMatcher(existingTransactions) }
     fun isOrderMissingFromLedger(o: VaultOrder): Boolean {
@@ -1680,8 +1683,22 @@ fun OrderVaultScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(actionRequiredOrders, key = { "ar_${it.id}" }) { o ->
-                            val candidates = remember(o.id, existingTransactions) {
-                                OrderVaultStore.findSameDayExpenseCandidates(o, existingTransactions, windowDays = 1).take(4)
+                            val consolidatedMatches = remember(o.id, actionRequiredOrders, orders, existingTransactions) {
+                                OrderVaultStore.findConsolidatedMatchesForOrder(
+                                    order = o,
+                                    peerUnmatchedOrders = actionRequiredOrders,
+                                    allVaultOrders = orders,
+                                    existingTransactions = existingTransactions,
+                                    windowDays = 1
+                                ).take(2)
+                            }
+                            val consolidatedTxIds = remember(consolidatedMatches) {
+                                consolidatedMatches.map { it.transaction.id }.toSet()
+                            }
+                            val candidates = remember(o.id, existingTransactions, consolidatedTxIds) {
+                                OrderVaultStore.findSameDayExpenseCandidates(o, existingTransactions, windowDays = 1)
+                                    .filter { it.id !in consolidatedTxIds }
+                                    .take(4)
                             }
                             val targetCatId = OrderVaultStore.resolveSmartCategoryId(o, categories, syncCategoryId)
                             val targetCatName = categories.firstOrNull { it.id == targetCatId }?.name
@@ -1722,6 +1739,59 @@ fun OrderVaultScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
 
+                                    if (consolidatedMatches.isNotEmpty()) {
+                                        Text(
+                                            "Consolidated match (2+ orders in 1 expense):",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.tertiary
+                                        )
+                                        consolidatedMatches.forEach { cm ->
+                                            val tx = cm.transaction
+                                            val peerSummary = if (cm.alreadyLinkedCount > 0) {
+                                                "Matches remaining ₹${String.format(Locale.US, "%.2f", cm.remainingAmount)} (${cm.alreadyLinkedCount} already linked)"
+                                            } else {
+                                                val peers = cm.orders.drop(1).joinToString(" + ") { p ->
+                                                    "₹${String.format(Locale.US, "%.2f", p.amount)} (${p.platform})"
+                                                }
+                                                "Combines with $peers = ₹${String.format(Locale.US, "%.2f", tx.amount)}"
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(tx.title, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text(
+                                                            peerSummary,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.tertiary,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                    TextButton(onClick = {
+                                                        onMergeOrdersIntoTx(cm.orders, tx) { msg ->
+                                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    }) {
+                                                        Text(
+                                                            if (cm.orders.size > 1) "Merge ${cm.orders.size}" else "Merge Note",
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.Bold
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
                                     if (candidates.isNotEmpty()) {
                                         Text(
                                             "Existing expenses on same/adjacent day:",
@@ -1730,6 +1800,7 @@ fun OrderVaultScreen(
                                             color = MaterialTheme.colorScheme.primary
                                         )
                                         candidates.forEach { tx ->
+                                            val linkedCount = OrderVaultStore.parseSourceOrderIds(tx.sourceOrderId).size
                                             Surface(
                                                 shape = RoundedCornerShape(10.dp),
                                                 color = MaterialTheme.colorScheme.surface,
@@ -1743,7 +1814,9 @@ fun OrderVaultScreen(
                                                     Column(modifier = Modifier.weight(1f)) {
                                                         Text(tx.title, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                         Text(
-                                                            "₹${String.format(Locale.US, "%.2f", tx.amount)} • ${tx.note.ifBlank { "No note" }}",
+                                                            "₹${String.format(Locale.US, "%.2f", tx.amount)}" +
+                                                                (if (linkedCount > 0) " • $linkedCount linked" else "") +
+                                                                " • ${tx.note.ifBlank { "No note" }}",
                                                             style = MaterialTheme.typography.labelSmall,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
@@ -1754,12 +1827,12 @@ fun OrderVaultScreen(
                                                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                                         }
                                                     }) {
-                                                        Text("Merge Note", fontSize = 11.sp)
+                                                        Text(if (linkedCount > 0) "Append" else "Merge Note", fontSize = 11.sp)
                                                     }
                                                 }
                                             }
                                         }
-                                    } else {
+                                    } else if (consolidatedMatches.isEmpty()) {
                                         Text(
                                             "No existing expense found within ±1 day.",
                                             style = MaterialTheme.typography.labelSmall,

@@ -72,6 +72,24 @@ data class VaultMergeResult(
     val updatedCount: Int
 )
 
+data class ConsolidatedMatchCandidate(
+    val transaction: TransactionEntity,
+    val orders: List<VaultOrder>,
+    val remainingAmount: Double = 0.0,
+    val alreadyLinkedCount: Int = 0
+)
+
+data class AutoMatchAction(
+    val transaction: TransactionEntity,
+    val orders: List<VaultOrder>,
+    val isConsolidated: Boolean
+)
+
+data class AutoMatchPlan(
+    val actions: List<AutoMatchAction>,
+    val unmatchedCount: Int
+)
+
 private data class ParsedTimestampResult(
     val millis: Long,
     val hasTime: Boolean
@@ -427,9 +445,13 @@ object OrderVaultStore {
     ): TransactionEntity? = LedgerMatcher(ledgerTxs).findMatchingLedgerTx(order, excludedTxIds)
 
     class LedgerMatcher(ledgerTxs: List<TransactionEntity>) {
-        private val bySourceOrderId = ledgerTxs
-            .filter { !it.sourceOrderId.isNullOrBlank() }
-            .associateBy { canonicalOrderId(it.sourceOrderId.orEmpty()) }
+        private val bySourceOrderId: Map<String, TransactionEntity> = buildMap {
+            for (tx in ledgerTxs) {
+                for (id in parseSourceOrderIds(tx.sourceOrderId)) {
+                    putIfAbsent(id, tx)
+                }
+            }
+        }
         private val expensesByDay = ledgerTxs
             .asSequence()
             .filter { it.type == TxType.EXPENSE && it.dateMillis > 0L }
@@ -510,6 +532,34 @@ object OrderVaultStore {
             trimmed.startsWith("INSTAMART_", ignoreCase = true) -> "SWIGGY_" + trimmed.substring(10)
             else -> trimmed
         }
+    }
+
+    /**
+     * Parses a transaction's [TransactionEntity.sourceOrderId], supporting both single order IDs
+     * and comma-separated consolidated IDs (e.g. "SWIGGY_101,ZOMATO_202").
+     */
+    fun parseSourceOrderIds(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return raw.split(',', ';')
+            .map { canonicalOrderId(it) }
+            .filter { it.isNotBlank() }
+            .distinct()
+    }
+
+    /**
+     * Combines an existing [TransactionEntity.sourceOrderId] with one or more newly merged order IDs
+     * without dropping previously linked orders.
+     */
+    fun combineSourceOrderIds(existing: String?, newIds: Collection<String>): String? {
+        val combined = mutableListOf<String>()
+        for (id in parseSourceOrderIds(existing)) {
+            if (id !in combined) combined.add(id)
+        }
+        for (id in newIds) {
+            val canon = canonicalOrderId(id)
+            if (canon.isNotBlank() && canon !in combined) combined.add(canon)
+        }
+        return combined.takeIf { it.isNotEmpty() }?.joinToString(",")
     }
 
     private fun isGenericMerchant(restaurant: String, platform: String): Boolean {
@@ -1481,6 +1531,300 @@ object OrderVaultStore {
             parts.add("Items: ${order.itemsSummary}")
         }
         return parts.joinToString(" | ")
+    }
+
+    /**
+     * Merges one or more [VaultOrder] rich notes into an existing transaction note.
+     * Preserves any manual (non-pipe) note and appends additional order notes with " ; "
+     * instead of overwriting previously merged orders on a consolidated transaction.
+     */
+    fun buildMergedLedgerNote(existingNote: String, orders: List<VaultOrder>): String {
+        val newNotes = orders
+            .map { buildCleanLedgerNote(it).trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+        if (newNotes.isEmpty()) return existingNote.trim()
+
+        val trimmedExisting = existingNote.trim()
+        if (trimmedExisting.isBlank()) {
+            return newNotes.joinToString(" ; ")
+        }
+        if (!trimmedExisting.contains("|")) {
+            return "${newNotes.joinToString(" ; ")} ($trimmedExisting)"
+        }
+
+        val existingParts = trimmedExisting
+            .split(" ; ")
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .toMutableList()
+        for (note in newNotes) {
+            val alreadyPresent = existingParts.any { part ->
+                part.equals(note, ignoreCase = true) || part.startsWith("$note (", ignoreCase = true)
+            }
+            if (!alreadyPresent) {
+                existingParts.add(note)
+            }
+        }
+        return existingParts.joinToString(" ; ")
+    }
+
+    /**
+     * Finds consolidated-transaction match suggestions for [order] in the Action Required UI:
+     * 1) Partially-merged transactions whose remaining unmatched balance equals [order.amount].
+     * 2) Unmerged transactions whose amount equals [order.amount] + another unmatched peer order
+     *    on the same/adjacent day.
+     */
+    fun findConsolidatedMatchesForOrder(
+        order: VaultOrder,
+        peerUnmatchedOrders: List<VaultOrder>,
+        allVaultOrders: List<VaultOrder>,
+        existingTransactions: List<TransactionEntity>,
+        windowDays: Int = 1
+    ): List<ConsolidatedMatchCandidate> {
+        if (!order.hasValidDate || order.dateMillis <= 0L) return emptyList()
+        val maxDayDist = windowDays.coerceAtLeast(0)
+        val orderCanon = canonicalOrderId(order.id)
+        val vaultByCanon = allVaultOrders.associateBy { canonicalOrderId(it.id) }
+        val results = mutableListOf<ConsolidatedMatchCandidate>()
+        val seenTxIds = mutableSetOf<Long>()
+
+        val nearbyExpenses = existingTransactions.filter { tx ->
+            tx.type == TxType.EXPENSE &&
+                tx.dateMillis > 0L &&
+                calendarDayDistance(tx.dateMillis, order.dateMillis) <= maxDayDist
+        }
+
+        // 1. Check partially-merged transactions whose remaining amount matches this order
+        for (tx in nearbyExpenses) {
+            val linkedIds = parseSourceOrderIds(tx.sourceOrderId)
+            if (linkedIds.isEmpty() || (orderCanon.isNotBlank() && orderCanon in linkedIds)) continue
+            val linkedOrders = linkedIds.mapNotNull { vaultByCanon[it] }
+            if (linkedOrders.size != linkedIds.size) continue
+            val linkedSum = linkedOrders.sumOf { it.amount }
+            val remaining = tx.amount - linkedSum
+            val tol = 1.50 * (linkedIds.size + 1)
+            if (remaining > 1.50 && abs(order.amount - remaining) <= tol) {
+                seenTxIds.add(tx.id)
+                results.add(
+                    ConsolidatedMatchCandidate(
+                        transaction = tx,
+                        orders = listOf(order),
+                        remainingAmount = remaining,
+                        alreadyLinkedCount = linkedIds.size
+                    )
+                )
+            }
+        }
+
+        // 2. Check unmerged transactions whose amount matches order + a peer unmatched order
+        val validPeers = peerUnmatchedOrders.filter { peer ->
+            peer.hasValidDate &&
+                peer.dateMillis > 0L &&
+                !isOrderCancelledOrFailed(peer) &&
+                canonicalOrderId(peer.id) != orderCanon &&
+                calendarDayDistance(peer.dateMillis, order.dateMillis) <= maxDayDist
+        }
+        if (validPeers.isNotEmpty()) {
+            for (tx in nearbyExpenses) {
+                if (tx.id in seenTxIds || !tx.sourceOrderId.isNullOrBlank()) continue
+                if (tx.amount <= order.amount + 1.50) continue
+                val bestPeer = validPeers
+                    .filter { peer ->
+                        calendarDayDistance(tx.dateMillis, peer.dateMillis) <= maxDayDist &&
+                            abs((order.amount + peer.amount) - tx.amount) <= 3.00
+                    }
+                    .minByOrNull { peer -> abs((order.amount + peer.amount) - tx.amount) }
+                if (bestPeer != null) {
+                    seenTxIds.add(tx.id)
+                    results.add(
+                        ConsolidatedMatchCandidate(
+                            transaction = tx,
+                            orders = listOf(order, bestPeer),
+                            remainingAmount = 0.0,
+                            alreadyLinkedCount = 0
+                        )
+                    )
+                }
+            }
+        }
+
+        return results.sortedBy { cand ->
+            val targetAmt = if (cand.alreadyLinkedCount > 0) cand.remainingAmount else cand.transaction.amount
+            abs(cand.orders.sumOf { it.amount } - targetAmt)
+        }
+    }
+
+    /**
+     * Pure planner for Auto-Match reconciliation:
+     * - Pass 1: Exact 1-to-1 same-day match (within ₹1.50).
+     * - Pass 2: Complete partially-merged consolidated transactions whose remaining balance matches a same-day order.
+     * - Pass 3: Match unambiguous pairs (2 orders) or triples (3 orders) on the same calendar day whose sum
+     *           matches an unmerged same-day expense transaction.
+     */
+    fun planAutoMatchReconciliation(
+        unmatchedOrders: List<VaultOrder>,
+        allVaultOrders: List<VaultOrder>,
+        allTransactions: List<TransactionEntity>
+    ): AutoMatchPlan {
+        val existingSourceIds = allTransactions
+            .flatMap { parseSourceOrderIds(it.sourceOrderId) }
+            .toMutableSet()
+        val claimedTxIds = mutableSetOf<Long>()
+        val matchedOrderCanons = mutableSetOf<String>()
+        val actions = mutableListOf<AutoMatchAction>()
+
+        var invalidDateCount = 0
+        val candidates = mutableListOf<VaultOrder>()
+        val seenInputCanons = mutableSetOf<String>()
+        for (o in unmatchedOrders) {
+            if (isOrderCancelledOrFailed(o)) continue
+            val canonId = canonicalOrderId(o.id)
+            if (canonId.isNotBlank() && (canonId in existingSourceIds || !seenInputCanons.add(canonId))) continue
+            if (!o.hasValidDate || o.dateMillis <= 0L) {
+                invalidDateCount++
+                continue
+            }
+            candidates.add(o)
+        }
+
+        // Pass 1: Exact 1-to-1 same-day match
+        for (o in candidates) {
+            val canonId = canonicalOrderId(o.id)
+            val exactMatches = findSameDayExpenseCandidates(o, allTransactions, windowDays = 0)
+                .filter { tx ->
+                    tx.id !in claimedTxIds &&
+                        tx.sourceOrderId.isNullOrBlank() &&
+                        abs(tx.amount - o.amount) <= 1.50
+                }
+            if (exactMatches.size == 1) {
+                val target = exactMatches.first()
+                claimedTxIds.add(target.id)
+                if (canonId.isNotBlank()) {
+                    existingSourceIds.add(canonId)
+                    matchedOrderCanons.add(canonId)
+                }
+                actions.add(AutoMatchAction(transaction = target, orders = listOf(o), isConsolidated = false))
+            }
+        }
+
+        // Pass 2: Complete partially-merged consolidated transactions on the same day
+        val vaultByCanon = (allVaultOrders + candidates).associateBy { canonicalOrderId(it.id) }
+        val remainingAfterPass1 = candidates.filter { canonicalOrderId(it.id) !in matchedOrderCanons }
+        for (o in remainingAfterPass1) {
+            val canonId = canonicalOrderId(o.id)
+            val partialMatches = findSameDayExpenseCandidates(o, allTransactions, windowDays = 0)
+                .filter { tx ->
+                    if (tx.id in claimedTxIds) return@filter false
+                    val linkedIds = parseSourceOrderIds(tx.sourceOrderId)
+                    if (linkedIds.isEmpty() || (canonId.isNotBlank() && canonId in linkedIds)) return@filter false
+                    val linkedOrders = linkedIds.mapNotNull { vaultByCanon[it] }
+                    if (linkedOrders.size != linkedIds.size) return@filter false
+                    val remaining = tx.amount - linkedOrders.sumOf { it.amount }
+                    val tol = 1.50 * (linkedIds.size + 1)
+                    remaining > 1.50 && abs(o.amount - remaining) <= tol
+                }
+            if (partialMatches.size == 1) {
+                val target = partialMatches.first()
+                claimedTxIds.add(target.id)
+                if (canonId.isNotBlank()) {
+                    existingSourceIds.add(canonId)
+                    matchedOrderCanons.add(canonId)
+                }
+                actions.add(AutoMatchAction(transaction = target, orders = listOf(o), isConsolidated = true))
+            }
+        }
+
+        // Pass 3: Match unambiguous 2-order or 3-order same-day sums into an unmerged consolidated expense
+        val remainingByDay = candidates
+            .filter { canonicalOrderId(it.id) !in matchedOrderCanons }
+            .groupBy { dayIndex(it.dateMillis) }
+
+        val expensesByDay = allTransactions
+            .filter { it.type == TxType.EXPENSE && it.dateMillis > 0L && it.sourceOrderId.isNullOrBlank() }
+            .groupBy { dayIndex(it.dateMillis) }
+
+        for ((dayIdx, dayOrders) in remainingByDay) {
+            if (dayOrders.size < 2) continue
+            val dayTxs = expensesByDay[dayIdx].orEmpty().filter { it.id !in claimedTxIds }
+            if (dayTxs.isEmpty()) continue
+
+            val pool = dayOrders.toMutableList()
+            for (tx in dayTxs) {
+                if (tx.id in claimedTxIds || pool.size < 2) continue
+
+                // Try pairs first (2 orders -> 1 tx)
+                val pairTol = 3.00
+                val matchingPairs = mutableListOf<List<VaultOrder>>()
+                for (i in 0 until pool.size) {
+                    for (j in i + 1 until pool.size) {
+                        val a = pool[i]
+                        val b = pool[j]
+                        if (abs((a.amount + b.amount) - tx.amount) <= pairTol) {
+                            matchingPairs.add(listOf(a, b))
+                        }
+                    }
+                }
+                if (matchingPairs.size == 1) {
+                    val competingTxs = dayTxs.count { other ->
+                        other.id !in claimedTxIds && abs(other.amount - tx.amount) <= pairTol
+                    }
+                    if (competingTxs == 1) {
+                        val chosen = matchingPairs.first()
+                        claimedTxIds.add(tx.id)
+                        pool.removeAll(chosen)
+                        chosen.forEach { ord ->
+                            val c = canonicalOrderId(ord.id)
+                            if (c.isNotBlank()) {
+                                existingSourceIds.add(c)
+                                matchedOrderCanons.add(c)
+                            }
+                        }
+                        actions.add(AutoMatchAction(transaction = tx, orders = chosen, isConsolidated = true))
+                        continue
+                    }
+                }
+
+                // Fallback: try triples (3 orders -> 1 tx) if no pair matched
+                if (matchingPairs.isEmpty() && pool.size >= 3) {
+                    val tripleTol = 4.50
+                    val matchingTriples = mutableListOf<List<VaultOrder>>()
+                    for (i in 0 until pool.size) {
+                        for (j in i + 1 until pool.size) {
+                            for (k in j + 1 until pool.size) {
+                                val a = pool[i]
+                                val b = pool[j]
+                                val c = pool[k]
+                                if (abs((a.amount + b.amount + c.amount) - tx.amount) <= tripleTol) {
+                                    matchingTriples.add(listOf(a, b, c))
+                                }
+                            }
+                        }
+                    }
+                    if (matchingTriples.size == 1) {
+                        val competingTxs = dayTxs.count { other ->
+                            other.id !in claimedTxIds && abs(other.amount - tx.amount) <= tripleTol
+                        }
+                        if (competingTxs == 1) {
+                            val chosen = matchingTriples.first()
+                            claimedTxIds.add(tx.id)
+                            pool.removeAll(chosen)
+                            chosen.forEach { ord ->
+                                val c = canonicalOrderId(ord.id)
+                                if (c.isNotBlank()) {
+                                    existingSourceIds.add(c)
+                                    matchedOrderCanons.add(c)
+                                }
+                            }
+                            actions.add(AutoMatchAction(transaction = tx, orders = chosen, isConsolidated = true))
+                        }
+                    }
+                }
+            }
+        }
+
+        val remainingUnmatched = candidates.count { canonicalOrderId(it.id) !in matchedOrderCanons }
+        return AutoMatchPlan(actions = actions, unmatchedCount = invalidDateCount + remainingUnmatched)
     }
 
     fun isOrderVaultSyncedTx(tx: TransactionEntity): Boolean {

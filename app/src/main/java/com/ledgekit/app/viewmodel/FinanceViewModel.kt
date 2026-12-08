@@ -390,7 +390,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     ?: 1L
 
                 val existingSourceIds = existingTxs
-                    .mapNotNull { it.sourceOrderId?.let(OrderVaultStore::canonicalOrderId)?.takeIf(String::isNotBlank) }
+                    .flatMap { OrderVaultStore.parseSourceOrderIds(it.sourceOrderId) }
                     .toMutableSet()
                 val claimedManualIds = mutableSetOf<Long>()
                 val ledgerMatcher = OrderVaultStore.LedgerMatcher(existingTxs)
@@ -492,39 +492,67 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         existingTx: TransactionEntity,
         updateTitle: Boolean = false,
         onDone: (String) -> Unit = {}
+    ) = mergeOrdersIntoExistingTx(
+        orders = listOf(order),
+        existingTx = existingTx,
+        updateTitle = updateTitle,
+        onDone = onDone
+    )
+
+    fun mergeOrdersIntoExistingTx(
+        orders: List<VaultOrder>,
+        existingTx: TransactionEntity,
+        updateTitle: Boolean = false,
+        onDone: (String) -> Unit = {}
     ) = viewModelScope.launch {
+        if (orders.isEmpty()) {
+            onDone("No orders selected to merge.")
+            return@launch
+        }
         val msg = withContext(Dispatchers.IO) {
             orderVaultSyncMutex.withLock {
                 val cats = dao.getCategoriesOnce()
                 val allTxs = dao.getTransactionsOnce()
-                val catName = cats.firstOrNull { it.id == existingTx.categoryId }?.name
-                val richNote = OrderVaultStore.buildCleanLedgerNote(order)
-                val mergedNote = when {
-                    existingTx.note.isBlank() -> richNote
-                    existingTx.note.contains("|") -> richNote
-                    else -> "$richNote (${existingTx.note.trim()})"
-                }
-                val newTitle = if (updateTitle) {
-                    OrderVaultStore.buildCleanLedgerTitle(order, catName)
-                } else existingTx.title
+                val currentTx = allTxs.firstOrNull { it.id == existingTx.id } ?: existingTx
+                val catName = cats.firstOrNull { it.id == currentTx.categoryId }?.name
 
-                val canonId = OrderVaultStore.canonicalOrderId(order.id)
-                val sourceTakenByOther = canonId.isNotBlank() && allTxs.any {
-                    it.id != existingTx.id && OrderVaultStore.canonicalOrderId(it.sourceOrderId.orEmpty()) == canonId
+                val mergedNote = OrderVaultStore.buildMergedLedgerNote(currentTx.note, orders)
+                val otherLinkedIds = allTxs
+                    .asSequence()
+                    .filter { it.id != currentTx.id }
+                    .flatMap { OrderVaultStore.parseSourceOrderIds(it.sourceOrderId).asSequence() }
+                    .toSet()
+
+                val safeCanonIds = orders
+                    .map { OrderVaultStore.canonicalOrderId(it.id) }
+                    .filter { it.isNotBlank() && it !in otherLinkedIds }
+                    .distinct()
+                val safeSourceId = OrderVaultStore.combineSourceOrderIds(currentTx.sourceOrderId, safeCanonIds)
+                val isConsolidated = OrderVaultStore.parseSourceOrderIds(safeSourceId).size > 1 || orders.size > 1
+
+                val newTitle = if (updateTitle && !isConsolidated) {
+                    OrderVaultStore.buildCleanLedgerTitle(orders.first(), catName)
+                } else {
+                    currentTx.title
                 }
-                val safeSourceId = if (canonId.isNotBlank() && !sourceTakenByOther) canonId else existingTx.sourceOrderId
 
                 dao.updateTransaction(
-                    existingTx.copy(
+                    currentTx.copy(
                         title = Money.sanitizeText(newTitle),
                         note = Money.sanitizeText(mergedNote),
                         sourceOrderId = safeSourceId
                     )
                 )
-                if (canonId.isNotBlank()) {
-                    OrderVaultStore.markOrdersSynced(getApplication(), listOf(canonId))
+                if (safeCanonIds.isNotEmpty()) {
+                    OrderVaultStore.markOrdersSynced(getApplication(), safeCanonIds)
                 }
-                "Merged note into '${existingTx.title}'"
+                if (orders.size > 1) {
+                    "Merged ${orders.size} orders into '${currentTx.title}'"
+                } else if (OrderVaultStore.parseSourceOrderIds(currentTx.sourceOrderId).isNotEmpty()) {
+                    "Appended order note into '${currentTx.title}'"
+                } else {
+                    "Merged note into '${currentTx.title}'"
+                }
             }
         }
         onDone(msg)
@@ -538,61 +566,44 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             orderVaultSyncMutex.withLock {
                 val allTxs = dao.getTransactionsOnce()
                 val cats = dao.getCategoriesOnce()
-                val existingSourceIds = allTxs
-                    .mapNotNull { it.sourceOrderId?.let(OrderVaultStore::canonicalOrderId)?.takeIf(String::isNotBlank) }
-                    .toMutableSet()
-                val claimedIds = mutableSetOf<Long>()
+                val allVaultOrders = OrderVaultStore.loadOrders(getApplication())
+                val plan = OrderVaultStore.planAutoMatchReconciliation(
+                    unmatchedOrders = orders,
+                    allVaultOrders = allVaultOrders,
+                    allTransactions = allTxs
+                )
+
                 var updatedCount = 0
-                var actionReqCount = 0
-
-                for (o in orders) {
-                    if (OrderVaultStore.isOrderCancelledOrFailed(o)) continue
-                    val canonId = OrderVaultStore.canonicalOrderId(o.id)
-                    if (canonId.isNotBlank() && canonId in existingSourceIds) continue
-                    if (!o.hasValidDate || o.dateMillis <= 0L) {
-                        actionReqCount++
-                        continue
+                val syncedCanonIds = mutableListOf<String>()
+                for (action in plan.actions) {
+                    val target = action.transaction
+                    val newCanonIds = action.orders
+                        .map { OrderVaultStore.canonicalOrderId(it.id) }
+                        .filter { it.isNotBlank() }
+                        .distinct()
+                    val combinedSourceId = OrderVaultStore.combineSourceOrderIds(target.sourceOrderId, newCanonIds)
+                    val mergedNote = OrderVaultStore.buildMergedLedgerNote(target.note, action.orders)
+                    val catName = cats.firstOrNull { it.id == target.categoryId }?.name
+                    val cleanTitle = when {
+                        action.isConsolidated && target.title.isNotBlank() -> target.title
+                        target.title.contains("Online Order", ignoreCase = true) -> target.title
+                        else -> OrderVaultStore.buildCleanLedgerTitle(action.orders.first(), catName)
                     }
 
-                    val exactMatches = OrderVaultStore.findSameDayExpenseCandidates(o, allTxs, windowDays = 0)
-                        .filter { tx ->
-                            tx.id !in claimedIds &&
-                                tx.sourceOrderId.isNullOrBlank() &&
-                                kotlin.math.abs(tx.amount - o.amount) <= 1.50
-                        }
-                    if (exactMatches.size == 1) {
-                        val target = exactMatches.first()
-                        claimedIds.add(target.id)
-                        if (canonId.isNotBlank()) existingSourceIds.add(canonId)
-
-                        val richNote = OrderVaultStore.buildCleanLedgerNote(o)
-                        val mergedNote = when {
-                            target.note.isBlank() -> richNote
-                            target.note.contains("|") -> target.note
-                            else -> "$richNote (${target.note.trim()})"
-                        }
-                        val catName = cats.firstOrNull { it.id == target.categoryId }?.name
-                        val cleanTitle = if (target.title.contains("Online Order", ignoreCase = true)) {
-                            target.title
-                        } else {
-                            OrderVaultStore.buildCleanLedgerTitle(o, catName)
-                        }
-                        dao.updateTransaction(
-                            target.copy(
-                                title = Money.sanitizeText(cleanTitle),
-                                note = Money.sanitizeText(mergedNote),
-                                sourceOrderId = canonId.ifBlank { null }
-                            )
+                    dao.updateTransaction(
+                        target.copy(
+                            title = Money.sanitizeText(cleanTitle),
+                            note = Money.sanitizeText(mergedNote),
+                            sourceOrderId = combinedSourceId
                         )
-                        if (canonId.isNotBlank()) {
-                            OrderVaultStore.markOrdersSynced(getApplication(), listOf(canonId))
-                        }
-                        updatedCount++
-                    } else {
-                        actionReqCount++
-                    }
+                    )
+                    syncedCanonIds.addAll(newCanonIds)
+                    updatedCount += action.orders.size
                 }
-                updatedCount to actionReqCount
+                if (syncedCanonIds.isNotEmpty()) {
+                    OrderVaultStore.markOrdersSynced(getApplication(), syncedCanonIds)
+                }
+                updatedCount to plan.unmatchedCount
             }
         }
         onDone(updated, actionReq)
@@ -936,6 +947,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             val claimedManualIds = mutableSetOf<Long>()
 
             for (tx in ovTxs) {
+                val linkedSourceIds = OrderVaultStore.parseSourceOrderIds(tx.sourceOrderId)
+                if (linkedSourceIds.size > 1) {
+                    // Consolidated manual transaction linked to multiple orders: preserve its merged note & title.
+                    remainingVault.removeAll { OrderVaultStore.canonicalOrderId(it.id) in linkedSourceIds }
+                    continue
+                }
                 if (OrderVaultStore.isStatusCancelledOrFailed(tx.title) || OrderVaultStore.isStatusCancelledOrFailed(tx.note)) {
                     toDelete.add(tx.id)
                     removedFailed++
