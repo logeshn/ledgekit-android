@@ -2210,7 +2210,17 @@ private fun OrderVaultWebView(
                                 val mergeRes = OrderVaultStore.mergeOrdersDetailed(ctx.applicationContext, parsed)
                                 post { currentCallback(parsed, mergeRes) }
                             } else if (url.contains("instamart", ignoreCase = true) && url.contains("/orders", ignoreCase = true)) {
-                                post { currentStatus("Instamart API returned ${body.length}B but 0 orders matched parser (rejected=${failedIds.size})") }
+                                val sampleKeys = runCatching {
+                                    val root = org.json.JSONObject(body)
+                                    val d = root.optJSONObject("data") ?: root
+                                    val arr = d.optJSONArray("orders") ?: d.optJSONArray("order_details") ?: d.optJSONArray("dash_orders") ?: d.optJSONArray("items")
+                                    val first = arr?.optJSONObject(0) ?: d
+                                    val ks = mutableListOf<String>()
+                                    val it = first.keys()
+                                    while (it.hasNext() && ks.size < 8) ks.add(it.next())
+                                    ks.joinToString(",")
+                                }.getOrDefault("")
+                                post { currentStatus("Instamart 0 parsed (rej=${failedIds.size}, keys=$sampleKeys)") }
                             }
                         }
 

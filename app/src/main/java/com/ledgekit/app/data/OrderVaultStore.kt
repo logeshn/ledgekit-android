@@ -829,8 +829,120 @@ object OrderVaultStore {
         return when (v) {
             is Number -> v.toDouble()
             is String -> parseMoneyString(v)
+            is JSONObject -> {
+                val units = extractDoubleField(v, "units")
+                if (units > 0.0) {
+                    val nanos = extractDoubleField(v, "nanos").coerceAtLeast(0.0)
+                    units + (nanos / 1_000_000_000.0)
+                } else {
+                    firstPositiveDouble(
+                        extractDoubleField(v, "value"),
+                        extractDoubleField(v, "amount"),
+                        extractDoubleField(v, "total"),
+                        extractDoubleField(v, "final_price")
+                    ).takeIf { it > 0.0 } ?: -1.0
+                }
+            }
             else -> -1.0
         }
+    }
+
+    private fun extractNestedOrderAmount(obj: JSONObject): Double {
+        // 1. Check payment_info_v2.payment_transactions[*].amount (Swiggy/Instamart v2 schema)
+        val payV2 = obj.optJSONObject("payment_info_v2") ?: obj.optJSONObject("paymentInfoV2")
+        val payTxns = payV2?.optJSONArray("payment_transactions")
+            ?: obj.optJSONObject("payment_info")?.optJSONArray("payment_transactions")
+            ?: obj.optJSONArray("payment_transactions")
+        if (payTxns != null) {
+            for (i in 0 until payTxns.length()) {
+                val tx = payTxns.optJSONObject(i) ?: continue
+                val txAmt = firstPositiveDouble(
+                    extractDoubleField(tx, "amount"),
+                    extractDoubleField(tx, "total"),
+                    extractDoubleField(tx, "amount_paid")
+                )
+                if (txAmt > 0.0) return txAmt
+            }
+        }
+
+        // 2. Check rendering_details array (Swiggy/Instamart bill rows)
+        val renderArr = obj.optJSONArray("rendering_details")
+            ?: obj.optJSONObject("bill_details")?.optJSONArray("rendering_details")
+            ?: obj.optJSONObject("bill")?.optJSONArray("rendering_details")
+        if (renderArr != null) {
+            for (i in renderArr.length() - 1 downTo 0) {
+                val row = renderArr.optJSONObject(i) ?: continue
+                val k = "${row.optString("key")} ${row.optString("type")} ${row.optString("display_text")} ${row.optString("title")}".lowercase()
+                if (k.contains("order_total") || k.contains("grand_total") || k.contains("net_total") ||
+                    k.contains("bill_total") || k.contains("to_pay") || k.contains("paid") || k.contains("total")
+                ) {
+                    val v = firstPositiveDouble(
+                        extractDoubleField(row, "value"),
+                        extractDoubleField(row, "amount"),
+                        parseMoneyString(row.optString("value")),
+                        parseMoneyString(row.optString("display_value"))
+                    )
+                    if (v > 0.0) return v
+                }
+            }
+        }
+
+        // 3. Check order_details / order_jobs / meta nested objects
+        val nestedCandidates = listOfNotNull(
+            obj.optJSONObject("order_details"),
+            obj.optJSONObject("orderDetails"),
+            obj.optJSONObject("order_summary"),
+            obj.optJSONObject("orderSummary"),
+            obj.optJSONObject("meta"),
+            obj.optJSONObject("meta_info"),
+            obj.optJSONArray("order_jobs")?.optJSONObject(0)
+        )
+        val amountKeys = listOf(
+            "order_total", "order_total_with_tip", "net_total", "grand_total", "grandTotal",
+            "final_bill", "final_bill_amount", "total_bill", "total_bill_amount", "bill_total",
+            "bill_amount", "to_pay", "payable_amount", "paid_amount", "amount_paid",
+            "amount_collected", "total_amount", "totalAmount", "order_amount", "amount", "total"
+        )
+        for (nested in nestedCandidates) {
+            for (k in amountKeys) {
+                val v = extractDoubleField(nested, k)
+                if (v > 0.0) return v
+            }
+        }
+
+        // 4. Bounded deep scan (depth <= 4) for explicit total keys (skipping line-item arrays)
+        fun deepFindAmount(node: Any?, depth: Int): Double {
+            if (depth > 4 || node == null) return 0.0
+            if (node is JSONObject) {
+                for (k in listOf(
+                    "order_total", "order_total_with_tip", "net_total", "grand_total", "grandTotal",
+                    "final_bill", "final_bill_amount", "total_bill", "total_bill_amount", "bill_total",
+                    "to_pay", "payable_amount", "paid_amount", "amount_paid", "amount_collected",
+                    "total_amount", "totalAmount", "order_payment_amount"
+                )) {
+                    val v = extractDoubleField(node, k)
+                    if (v > 0.0) return v
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val kl = k.lowercase()
+                    if (kl.contains("item") || kl.contains("product") || kl.contains("sku") || kl.contains("dish") || kl.contains("coupon") || kl.contains("offer") || kl.contains("discount") || kl.contains("tip") || kl.contains("fee")) continue
+                    val child = node.opt(k)
+                    if (child is JSONObject || child is JSONArray) {
+                        val found = deepFindAmount(child, depth + 1)
+                        if (found > 0.0) return found
+                    }
+                }
+            } else if (node is JSONArray) {
+                for (i in 0 until minOf(node.length(), 10)) {
+                    val found = deepFindAmount(node.opt(i), depth + 1)
+                    if (found > 0.0) return found
+                }
+            }
+            return 0.0
+        }
+        return deepFindAmount(obj, 0)
     }
 
     private fun parseCandidateOrder(
@@ -840,21 +952,30 @@ object OrderVaultStore {
         isDedicatedInstamartApi: Boolean = false
     ): CandidateParseResult {
         val hasExplicitOrderKey = obj.has("order_id") || obj.has("orderId") ||
-            obj.has("order_job_id") || obj.has("job_id") || obj.has("dash_order_id") ||
+            obj.has("order_job_id") || obj.has("orderJobId") || obj.has("job_id") ||
+            obj.has("dash_order_id") || obj.has("dashOrderId") ||
+            obj.has("super_order_id") || obj.has("parent_order_id") ||
             obj.has("orderNumber") || obj.has("order_number") ||
             obj.has("orderCode") || obj.has("dom_order_id") || obj.has("hashId")
-        val hasOrderPayloadSignals = (
+        val hasInstamartIdSignal = isDedicatedInstamartApi && obj.has("id") && (
+            obj.has("order_status") || obj.has("orderStatus") || obj.has("status") || obj.has("delivery_status") ||
+                obj.has("order_items") || obj.has("items") || obj.has("order_lines") || obj.has("products") ||
+                obj.has("bill") || obj.has("bill_details") || obj.has("payment_info") || obj.has("payment_info_v2") ||
+                obj.has("rendering_details") || obj.has("order_details") || obj.has("store_info") || obj.has("order_type")
+            )
+        val hasOrderPayloadSignals = hasInstamartIdSignal || ((
             obj.has("grandTotalAmount") || obj.has("grandTotal") || obj.has("grand_total") ||
                 obj.has("order_total") || obj.has("net_total") ||
-                obj.has("bill_total") || obj.has("total_amount") || obj.has("totalAmount")
+                obj.has("bill_total") || obj.has("total_amount") || obj.has("totalAmount") ||
+                obj.has("paid_amount") || obj.has("to_pay") || obj.has("bill") || obj.has("payment_info_v2")
             ) && (
             obj.has("order_items") || obj.has("orderItems") || obj.has("items") || obj.has("cart_items") ||
-                obj.has("line_items") || obj.has("order_items_v2") || obj.has("item_list") || obj.has("products") ||
+                obj.has("line_items") || obj.has("order_lines") || obj.has("order_items_v2") || obj.has("item_list") || obj.has("products") ||
                 obj.has("restaurant_name") || obj.has("restaurantName") || obj.has("store_name") || obj.has("storeName") ||
                 obj.has("placedTime") || obj.has("placedAt") || obj.has("placed_at") ||
                 obj.has("createdAt") || obj.has("created_at") || obj.has("orderDate") || obj.has("order_date") ||
-                obj.has("order_time") || obj.has("orderTime")
-            )
+                obj.has("order_time") || obj.has("orderTime") || obj.has("ordered_time_in_seconds")
+            ))
 
         if (!hasExplicitOrderKey && !hasOrderPayloadSignals) return CandidateParseResult.NotAnOrder
 
@@ -862,8 +983,12 @@ object OrderVaultStore {
             obj.optString("order_id"),
             obj.optString("orderId"),
             obj.optString("order_job_id"),
+            obj.optString("orderJobId"),
             obj.optString("job_id"),
             obj.optString("dash_order_id"),
+            obj.optString("dashOrderId"),
+            obj.optString("super_order_id"),
+            obj.optString("parent_order_id"),
             obj.optString("orderNumber"),
             obj.optString("order_number"),
             obj.optString("orderCode"),
@@ -980,10 +1105,12 @@ object OrderVaultStore {
             parseMoneyString(obj.optString("formatted_amount")),
             parseMoneyString(obj.optString("formatted_total"))
         )
+        val nestedFallbackAmount = if (rawAmount > 0.0) rawAmount else extractNestedOrderAmount(obj)
+
         // If Zepto/other platform uses currencyUnit=PAISE on non-grandTotalAmount fallback fields
-        val amount = if (rawAmount > 0.0 && isPaiseUnit && zeptoAmt <= 0.0 && rawAmount >= 100.0 && rawAmount % 1.0 == 0.0) {
-            rawAmount / 100.0
-        } else rawAmount
+        val amount = if (nestedFallbackAmount > 0.0 && isPaiseUnit && zeptoAmt <= 0.0 && nestedFallbackAmount >= 100.0 && nestedFallbackAmount % 1.0 == 0.0) {
+            nestedFallbackAmount / 100.0
+        } else nestedFallbackAmount
 
         if (amount <= 0.0) return CandidateParseResult.NotAnOrder
 
@@ -1106,6 +1233,9 @@ object OrderVaultStore {
         val itemsArr = obj.optJSONArray("order_items")
             ?: obj.optJSONArray("orderItems")
             ?: obj.optJSONArray("order_items_v2")
+            ?: obj.optJSONArray("order_lines")
+            ?: obj.optJSONArray("ordered_items")
+            ?: obj.optJSONArray("item_details")
             ?: obj.optJSONArray("items")
             ?: obj.optJSONArray("item_list")
             ?: obj.optJSONArray("cart_items")
@@ -1116,6 +1246,8 @@ object OrderVaultStore {
             ?: obj.optJSONArray("dash_items")
             ?: obj.optJSONObject("cart")?.optJSONArray("items")
             ?: obj.optJSONObject("order_details")?.optJSONArray("items")
+            ?: obj.optJSONObject("order_details")?.optJSONArray("order_items")
+            ?: obj.optJSONArray("order_jobs")?.optJSONObject(0)?.optJSONArray("items")
         if (itemsArr != null) {
             for (i in 0 until itemsArr.length()) {
                 val rawEl = itemsArr.opt(i)
