@@ -45,6 +45,8 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -529,6 +531,8 @@ fun OrderVaultScreen(
     var includeAllOlder by remember { mutableStateOf(OrderVaultStore.isIncludeAllOlder(context)) }
     var showSyncControlsDialog by remember { mutableStateOf(false) }
     var showConfirmRemoveSynced by remember { mutableStateOf(false) }
+    var showConfirmClearVault by remember { mutableStateOf(false) }
+    val vaultScope = rememberCoroutineScope()
     var selectedOrderIds by remember { mutableStateOf(setOf<String>()) }
 
     val startDateFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.US) }
@@ -1180,10 +1184,7 @@ fun OrderVaultScreen(
                                     Text("JSON", fontSize = 12.sp)
                                 }
                                 OutlinedButton(
-                                    onClick = {
-                                        OrderVaultStore.clearOrders(context)
-                                        // Flow auto-refreshes to emptyList() after Room clears.
-                                    },
+                                    onClick = { showConfirmClearVault = true },
                                     enabled = orders.isNotEmpty(),
                                     contentPadding = PaddingValues(horizontal = 12.dp)
                                 ) {
@@ -1591,6 +1592,27 @@ fun OrderVaultScreen(
         )
     }
 
+    if (showConfirmClearVault) {
+        AlertDialog(
+            onDismissRequest = { showConfirmClearVault = false },
+            title = { Text("Clear Captured Orders?") },
+            text = { Text("This clears all captured orders stored in OrderVault on this device. Already-synced transactions in your ledger will not be affected.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showConfirmClearVault = false
+                        vaultScope.launch(Dispatchers.IO) {
+                            OrderVaultStore.clearOrders(context)
+                        }
+                    }
+                ) { Text("Clear All", color = Color(0xFFFF6B6B)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmClearVault = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     if (showActionRequiredSheet) {
         ModalBottomSheet(onDismissRequest = { showActionRequiredSheet = false }) {
             Column(
@@ -1803,10 +1825,12 @@ private fun OrderVaultWebView(
                 settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 settings.userAgentString = if (platform == VaultPlatform.ZOMATO) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
 
+                val activeMainFrameUrl = java.util.concurrent.atomic.AtomicReference(platform.ordersUrl)
                 addJavascriptInterface(
                     object {
                         @JavascriptInterface
                         fun onApiResponse(url: String, body: String) {
+                            if (!isTrustedVaultOrigin(activeMainFrameUrl.get().orEmpty())) return
                             if (!isTrustedVaultOrigin(url)) return
                             if (body.length > 2_000_000) return
                             val failedIds = mutableSetOf<String>()
@@ -1931,13 +1955,19 @@ private fun OrderVaultWebView(
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                         super.onPageStarted(view, url, favicon)
-                        view?.evaluateJavascript(INTERCEPTOR_JS, null)
+                        if (!url.isNullOrBlank()) activeMainFrameUrl.set(url)
+                        if (url != null && isTrustedVaultOrigin(url)) {
+                            view?.evaluateJavascript(INTERCEPTOR_JS, null)
+                        }
                     }
 
                     override fun onPageFinished(view: WebView?, url: String?) {
                         super.onPageFinished(view, url)
+                        if (!url.isNullOrBlank()) activeMainFrameUrl.set(url)
                         CookieManager.getInstance().flush()
-                        view?.evaluateJavascript(INTERCEPTOR_JS, null)
+                        if (url != null && isTrustedVaultOrigin(url)) {
+                            view?.evaluateJavascript(INTERCEPTOR_JS, null)
+                        }
                         if (url != null && url.contains("swiggy.com/my-account", ignoreCase = true) &&
                             currentPlatform == VaultPlatform.INSTAMART
                         ) {

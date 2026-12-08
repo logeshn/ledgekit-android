@@ -61,7 +61,7 @@ fun SignInScreen(
                 ) {
                     Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Text(
-                        "Private & Local-First: Your ledger stays in encrypted local storage, with optional backup to your private Google Drive App Data folder.",
+                        "Private & Local-First: Your ledger stays in private on-device local storage, with optional backup to your private Google Drive App Data folder.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }

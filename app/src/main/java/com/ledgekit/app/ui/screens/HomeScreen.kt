@@ -72,7 +72,7 @@ fun HomeScreen(
     val displayName = remember(state.userName, state.userEmail) {
         state.userName?.takeIf { it.isNotBlank() }
             ?: state.userEmail?.substringBefore("@")?.replace(".", " ")?.replaceFirstChar { it.uppercase() }
-            ?: "Logesh Natarajan"
+            ?: "LedgeKit User"
     }
 
     val calNow = remember { Calendar.getInstance() }
@@ -89,11 +89,15 @@ fun HomeScreen(
         monthStartFmt.format(c.time)
     }
 
-    val totalBudgetLimit = remember(state.budgets) {
-        if (state.budgets.isNotEmpty()) state.budgets.sumOf { it.limitAmount } else 30000.0
+    val overallBudgets = remember(state.budgets) { state.budgets.filter { it.categoryId == null } }
+    val activeSummaryBudgets = remember(state.budgets, overallBudgets) {
+        if (overallBudgets.isNotEmpty()) overallBudgets else state.budgets
     }
-    val totalBudgetSpent = remember(state.budgets, state.filteredTransactions) {
-        if (state.budgets.isNotEmpty()) state.budgets.sumOf { state.budgetSpent(it) }
+    val totalBudgetLimit = remember(activeSummaryBudgets) {
+        if (activeSummaryBudgets.isNotEmpty()) activeSummaryBudgets.sumOf { it.limitAmount } else 25000.0
+    }
+    val totalBudgetSpent = remember(activeSummaryBudgets, state.filteredTransactions) {
+        if (activeSummaryBudgets.isNotEmpty()) activeSummaryBudgets.sumOf { state.budgetSpent(it) }
         else state.monthExpense
     }
     val budgetPct = ((totalBudgetSpent / totalBudgetLimit.coerceAtLeast(1.0)) * 100.0).toInt().coerceIn(0, 999)

@@ -133,10 +133,9 @@ object OrderVaultStore {
                         runBlocking { dao(context).insertVaultOrders(entities) }
                     }
                 }
-            } catch (t: Throwable) {
-                AppLogger.warn("OrderVault migration failed; continuing with empty vault", t)
-            } finally {
                 p.edit().remove(KEY_ORDERS).putBoolean(KEY_ROOM_MIGRATION_DONE, true).apply()
+            } catch (t: Throwable) {
+                AppLogger.warn("OrderVault migration failed; preserving legacy data for next retry", t)
             }
         }
     }
@@ -370,9 +369,11 @@ object OrderVaultStore {
 
     fun getSyncWalletId(context: Context): Long? = prefs(context).getLong("sync_wallet_id", -1L).takeIf { it > 0L }
     fun setSyncWalletId(context: Context, walletId: Long) { prefs(context).edit().putLong("sync_wallet_id", walletId).apply() }
+    fun clearSyncWalletId(context: Context) { prefs(context).edit().remove("sync_wallet_id").apply() }
 
     fun getSyncCategoryId(context: Context): Long? = prefs(context).getLong("sync_category_id", -1L).takeIf { it > 0L }
     fun setSyncCategoryId(context: Context, categoryId: Long) { prefs(context).edit().putLong("sync_category_id", categoryId).apply() }
+    fun clearSyncCategoryId(context: Context) { prefs(context).edit().remove("sync_category_id").apply() }
 
     fun clearSyncedIds(context: Context) { prefs(context).edit().remove(KEY_SYNCED_IDS).apply() }
 

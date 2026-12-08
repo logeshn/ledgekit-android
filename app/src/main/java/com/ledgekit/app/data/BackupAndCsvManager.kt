@@ -10,7 +10,6 @@ import java.util.Date
 import java.util.Locale
 
 object BackupAndCsvManager {
-    private val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
 
     // Smart auto-categorization rules (subcategories checked first; word boundaries prevent false substring matches)
     fun suggestCategoryId(title: String, categories: List<CategoryEntity>, isIncome: Boolean): Long? {
@@ -142,7 +141,7 @@ object BackupAndCsvManager {
                     id = o.optLong("id", 0L),
                     name = o.getString("name"),
                     currencySymbol = o.optString("currencySymbol", "₹"),
-                    initialBalance = o.optDouble("initialBalance", 0.0),
+                    initialBalance = Money.sanitize(o.optDouble("initialBalance", 0.0)),
                     colorHex = o.optLong("colorHex", 0xFF6366F1L)
                 )
             )
@@ -176,7 +175,7 @@ object BackupAndCsvManager {
                     categoryId = o.getLong("categoryId"),
                     title = o.getString("title"),
                     note = o.optString("note", ""),
-                    amount = o.getDouble("amount"),
+                    amount = Money.sanitize(o.getDouble("amount")).coerceAtLeast(0.0),
                     type = o.optString("type", TxType.EXPENSE),
                     dateMillis = o.optLong("dateMillis", System.currentTimeMillis()),
                     isPaid = o.optBoolean("isPaid", true),
@@ -195,7 +194,7 @@ object BackupAndCsvManager {
                 BudgetEntity(
                     id = o.optLong("id", 0L),
                     name = o.getString("name"),
-                    limitAmount = o.getDouble("limitAmount"),
+                    limitAmount = Money.sanitize(o.getDouble("limitAmount")).coerceAtLeast(0.0),
                     categoryId = if (o.isNull("categoryId")) null else o.optLong("categoryId"),
                     colorHex = o.optLong("colorHex", 0xFF10B981L),
                     periodDays = o.optInt("periodDays", 30),
@@ -212,8 +211,8 @@ object BackupAndCsvManager {
                 GoalEntity(
                     id = o.optLong("id", 0L),
                     name = o.getString("name"),
-                    targetAmount = o.getDouble("targetAmount"),
-                    savedAmount = o.optDouble("savedAmount", 0.0),
+                    targetAmount = Money.sanitize(o.getDouble("targetAmount")).coerceAtLeast(0.0),
+                    savedAmount = Money.sanitize(o.optDouble("savedAmount", 0.0)).coerceAtLeast(0.0),
                     colorHex = o.optLong("colorHex", 0xFF3B82F6L)
                 )
             )
@@ -257,9 +256,10 @@ object BackupAndCsvManager {
     }
 
     private fun escape(s: String): String {
-        return if (s.contains(",") || s.contains("\"") || s.contains("\n") || s.contains("\r")) {
-            "\"" + s.replace("\"", "\"\"") + "\""
-        } else s
+        val safe = if (s.isNotEmpty() && s[0] in charArrayOf('=', '+', '-', '@', '\t', '\r')) "'$s" else s
+        return if (safe.contains(",") || safe.contains("\"") || safe.contains("\n") || safe.contains("\r")) {
+            "\"" + safe.replace("\"", "\"\"") + "\""
+        } else safe
     }
 
     fun exportTransactionsCsv(
@@ -270,7 +270,7 @@ object BackupAndCsvManager {
         val sb = StringBuilder()
         sb.append("Date,Type,Wallet,ToWallet,Category,Title,Amount,Paid,Note\n")
         for (tx in transactions) {
-            val dateStr = dateFmt.format(Date(tx.dateMillis))
+            val dateStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(tx.dateMillis))
             val walletName = wallets[tx.walletId]?.name ?: "Personal"
             val toWalletName = tx.toWalletId?.let { wallets[it]?.name } ?: ""
             val cat = categories[tx.categoryId]

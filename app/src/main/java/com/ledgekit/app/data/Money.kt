@@ -28,10 +28,9 @@ object Money {
 
     fun sanitize(raw: Double): Double {
         if (raw.isNaN() || raw.isInfinite()) return 0.0
-        val abs = kotlin.math.abs(raw)
-        if (abs > MAX_AMOUNT) return MAX_AMOUNT
-        // Round to paise (2dp) once, at the boundary.
-        return BigDecimal(raw).setScale(2, RoundingMode.HALF_UP).toDouble()
+        val clamped = raw.coerceIn(-MAX_AMOUNT, MAX_AMOUNT)
+        // Use BigDecimal.valueOf to avoid binary-float representation bias (e.g., 1.005 -> 1.01).
+        return BigDecimal.valueOf(clamped).setScale(2, RoundingMode.HALF_UP).toDouble()
     }
 
     fun isValidAmount(raw: Double): Boolean =

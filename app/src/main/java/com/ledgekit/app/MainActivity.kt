@@ -3,6 +3,7 @@ package com.ledgekit.app
 import android.app.Activity
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -157,6 +158,15 @@ class MainActivity : FragmentActivity() {
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
 
+            // Protect financial content from Android recents screenshots when biometric lock is enabled
+            LaunchedEffect(state.biometricLockEnabled) {
+                if (state.biometricLockEnabled) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
+
             // Automatically trigger fingerprint prompt whenever locked & signed in
             LaunchedEffect(isUnlocked, state.biometricLockEnabled, state.userEmail) {
                 if (state.biometricLockEnabled && !isUnlocked && !state.userEmail.isNullOrBlank()) {
@@ -294,12 +304,23 @@ class MainActivity : FragmentActivity() {
             ) { uri ->
                 suppressNextRelock = false
                 if (uri != null) {
-                    vm.exportCashewSqlBytes { bytes ->
-                        lifecycleScope.launch(Dispatchers.IO) {
-                            context.contentResolver.openOutputStream(uri)?.use { out -> out.write(bytes) }
-                            withContext(Dispatchers.Main) {
-                                Toast.makeText(context, "Exported Cashew-compatible .sql file!", Toast.LENGTH_SHORT).show()
+                    vm.exportCashewSqlBytes { res ->
+                        res.onSuccess { bytes ->
+                            lifecycleScope.launch(Dispatchers.IO) {
+                                val writeRes = runCatching {
+                                    context.contentResolver.openOutputStream(uri)?.use { out -> out.write(bytes) }
+                                        ?: error("Unable to open output stream")
+                                }
+                                withContext(Dispatchers.Main) {
+                                    writeRes.onSuccess {
+                                        Toast.makeText(context, "Exported Cashew-compatible .sql file!", Toast.LENGTH_SHORT).show()
+                                    }.onFailure { err ->
+                                        Toast.makeText(context, "Export failed: ${err.message}", Toast.LENGTH_LONG).show()
+                                    }
+                                }
                             }
+                        }.onFailure { err ->
+                            Toast.makeText(context, "Export failed: ${err.message}", Toast.LENGTH_LONG).show()
                         }
                     }
                 }
@@ -310,14 +331,24 @@ class MainActivity : FragmentActivity() {
             ) { uri ->
                 suppressNextRelock = false
                 if (uri != null) {
-                    vm.buildExportCsv { csvPayload ->
-                        lifecycleScope.launch(Dispatchers.IO) {
-                            context.contentResolver.openOutputStream(uri)?.use { out ->
-                                out.write(csvPayload.toByteArray(Charsets.UTF_8))
+                    vm.buildExportCsv { res ->
+                        res.onSuccess { csvPayload ->
+                            lifecycleScope.launch(Dispatchers.IO) {
+                                val writeRes = runCatching {
+                                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                                        out.write(csvPayload.toByteArray(Charsets.UTF_8))
+                                    } ?: error("Unable to open output stream")
+                                }
+                                withContext(Dispatchers.Main) {
+                                    writeRes.onSuccess {
+                                        Toast.makeText(context, "Exported CSV", Toast.LENGTH_SHORT).show()
+                                    }.onFailure { err ->
+                                        Toast.makeText(context, "CSV export failed: ${err.message}", Toast.LENGTH_LONG).show()
+                                    }
+                                }
                             }
-                            withContext(Dispatchers.Main) {
-                                Toast.makeText(context, "Exported CSV", Toast.LENGTH_SHORT).show()
-                            }
+                        }.onFailure { err ->
+                            Toast.makeText(context, "CSV export failed: ${err.message}", Toast.LENGTH_LONG).show()
                         }
                     }
                 }
@@ -330,11 +361,17 @@ class MainActivity : FragmentActivity() {
                 if (uri != null && pendingVaultCsv.isNotBlank()) {
                     val payload = pendingVaultCsv
                     lifecycleScope.launch(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { out ->
-                            out.write(payload.toByteArray(Charsets.UTF_8))
+                        val writeRes = runCatching {
+                            context.contentResolver.openOutputStream(uri)?.use { out ->
+                                out.write(payload.toByteArray(Charsets.UTF_8))
+                            } ?: error("Unable to open output stream")
                         }
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(context, "Saved OrderVault CSV!", Toast.LENGTH_SHORT).show()
+                            writeRes.onSuccess {
+                                Toast.makeText(context, "Saved OrderVault CSV!", Toast.LENGTH_SHORT).show()
+                            }.onFailure { err ->
+                                Toast.makeText(context, "Save failed: ${err.message}", Toast.LENGTH_LONG).show()
+                            }
                         }
                     }
                 }
@@ -347,11 +384,17 @@ class MainActivity : FragmentActivity() {
                 if (uri != null && pendingVaultJson.isNotBlank()) {
                     val payload = pendingVaultJson
                     lifecycleScope.launch(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { out ->
-                            out.write(payload.toByteArray(Charsets.UTF_8))
+                        val writeRes = runCatching {
+                            context.contentResolver.openOutputStream(uri)?.use { out ->
+                                out.write(payload.toByteArray(Charsets.UTF_8))
+                            } ?: error("Unable to open output stream")
                         }
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(context, "Saved OrderVault JSON!", Toast.LENGTH_SHORT).show()
+                            writeRes.onSuccess {
+                                Toast.makeText(context, "Saved OrderVault JSON!", Toast.LENGTH_SHORT).show()
+                            }.onFailure { err ->
+                                Toast.makeText(context, "Save failed: ${err.message}", Toast.LENGTH_LONG).show()
+                            }
                         }
                     }
                 }
@@ -362,14 +405,24 @@ class MainActivity : FragmentActivity() {
             ) { uri ->
                 suppressNextRelock = false
                 if (uri != null) {
-                    vm.exportDriveJson { jsonPayload ->
-                        lifecycleScope.launch(Dispatchers.IO) {
-                            context.contentResolver.openOutputStream(uri)?.use { out ->
-                                out.write(jsonPayload.toByteArray(Charsets.UTF_8))
+                    vm.exportDriveJson { res ->
+                        res.onSuccess { jsonPayload ->
+                            lifecycleScope.launch(Dispatchers.IO) {
+                                val writeRes = runCatching {
+                                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                                        out.write(jsonPayload.toByteArray(Charsets.UTF_8))
+                                    } ?: error("Unable to open output stream")
+                                }
+                                withContext(Dispatchers.Main) {
+                                    writeRes.onSuccess {
+                                        Toast.makeText(context, "Exported LedgeKit JSON backup!", Toast.LENGTH_SHORT).show()
+                                    }.onFailure { err ->
+                                        Toast.makeText(context, "Backup export failed: ${err.message}", Toast.LENGTH_LONG).show()
+                                    }
+                                }
                             }
-                            withContext(Dispatchers.Main) {
-                                Toast.makeText(context, "Exported LedgeKit JSON backup!", Toast.LENGTH_SHORT).show()
-                            }
+                        }.onFailure { err ->
+                            Toast.makeText(context, "Backup export failed: ${err.message}", Toast.LENGTH_LONG).show()
                         }
                     }
                 }
@@ -381,10 +434,21 @@ class MainActivity : FragmentActivity() {
                 suppressNextRelock = false
                 if (uri != null) {
                     lifecycleScope.launch(Dispatchers.IO) {
-                        val jsonText = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+                        val readRes = runCatching {
+                            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                                ?: error("Unable to read selected file")
+                        }
                         withContext(Dispatchers.Main) {
-                            vm.restoreDriveJson(jsonText) { count ->
-                                Toast.makeText(context, "Restored $count transactions from JSON backup!", Toast.LENGTH_LONG).show()
+                            readRes.onSuccess { jsonText ->
+                                vm.restoreDriveJson(jsonText) { res ->
+                                    res.onSuccess { count ->
+                                        Toast.makeText(context, "Restored $count transactions from JSON backup!", Toast.LENGTH_LONG).show()
+                                    }.onFailure { err ->
+                                        Toast.makeText(context, "Restore failed: ${err.message}", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }.onFailure { err ->
+                                Toast.makeText(context, "Could not read file: ${err.message}", Toast.LENGTH_LONG).show()
                             }
                         }
                     }
@@ -397,10 +461,21 @@ class MainActivity : FragmentActivity() {
                 suppressNextRelock = false
                 if (uri != null) {
                     lifecycleScope.launch(Dispatchers.IO) {
-                        val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+                        val readRes = runCatching {
+                            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                                ?: error("Unable to read selected CSV file")
+                        }
                         withContext(Dispatchers.Main) {
-                            vm.importCsv(text) { count ->
-                                Toast.makeText(context, "Imported $count transactions", Toast.LENGTH_SHORT).show()
+                            readRes.onSuccess { text ->
+                                vm.importCsv(text) { res ->
+                                    res.onSuccess { count ->
+                                        Toast.makeText(context, "Imported $count transactions", Toast.LENGTH_SHORT).show()
+                                    }.onFailure { err ->
+                                        Toast.makeText(context, "CSV import failed: ${err.message}", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }.onFailure { err ->
+                                Toast.makeText(context, "Could not read CSV: ${err.message}", Toast.LENGTH_LONG).show()
                             }
                         }
                     }

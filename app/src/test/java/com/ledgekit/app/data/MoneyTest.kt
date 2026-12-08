@@ -56,4 +56,13 @@ class MoneyTest {
         assertEquals("₹10.50", Money.format(10.5, "₹"))
         assertEquals("-₹500", Money.format(-500.0, "₹"))
     }
+
+    @Test
+    fun sanitize_preservesNegativeSignAndRoundsHalfUp() {
+        assertEquals(-Money.MAX_AMOUNT, Money.sanitize(-9_000_000_000_000.0), 0.0)
+        assertEquals(Money.MAX_AMOUNT, Money.sanitize(9_000_000_000_000.0), 0.0)
+        assertEquals(1.01, Money.sanitize(1.005), 0.0)
+        assertEquals(0.0, Money.sanitize(Double.POSITIVE_INFINITY), 0.0)
+        assertEquals(0.0, Money.sanitize(Double.NaN), 0.0)
+    }
 }

@@ -3,6 +3,7 @@ package com.ledgekit.app.viewmodel
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import androidx.room.withTransaction
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ledgekit.app.data.*
@@ -189,22 +190,32 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private fun nextRecurringDateMillis(fromMillis: Long, recurringDays: Int): Long {
+        if (recurringDays == 30) {
+            return Calendar.getInstance().apply {
+                timeInMillis = fromMillis
+                add(Calendar.MONTH, 1)
+            }.timeInMillis
+        }
+        return fromMillis + recurringDays.toLong() * 86_400_000L
+    }
+
     private suspend fun processDueRecurringTransactions() {
+        val db = AppDatabase.getInstance(getApplication())
         val now = System.currentTimeMillis()
         val allTxs = dao.getTransactionsOnce()
         val recurringTemplates = allTxs.filter { it.isRecurring && it.recurringDays > 0 }
         if (recurringTemplates.isEmpty()) return
 
         val newInstances = mutableListOf<TransactionEntity>()
-        val updatedTemplates = mutableListOf<TransactionEntity>()
+        val retiredTemplates = mutableListOf<TransactionEntity>()
 
         for (tpl in recurringTemplates) {
-            val stepMs = tpl.recurringDays.toLong() * 86_400_000L
-            var nextDue = tpl.dateMillis + stepMs
-            var advanced = false
+            var nextDue = nextRecurringDateMillis(tpl.dateMillis, tpl.recurringDays)
+            val generatedForTpl = mutableListOf<TransactionEntity>()
             var guard = 0
             while (nextDue <= now && guard < 36) {
-                newInstances.add(
+                generatedForTpl.add(
                     tpl.copy(
                         id = 0L,
                         dateMillis = nextDue,
@@ -212,19 +223,22 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                         sourceOrderId = null
                     )
                 )
-                nextDue += stepMs
-                advanced = true
+                nextDue = nextRecurringDateMillis(nextDue, tpl.recurringDays)
                 guard++
             }
-            if (advanced) {
-                updatedTemplates.add(tpl.copy(dateMillis = nextDue - stepMs))
+            if (generatedForTpl.isNotEmpty()) {
+                // Keep the original entry at its real date and move the recurring flag to the latest generated copy
+                val lastIdx = generatedForTpl.lastIndex
+                generatedForTpl[lastIdx] = generatedForTpl[lastIdx].copy(isRecurring = true)
+                newInstances.addAll(generatedForTpl)
+                retiredTemplates.add(tpl.copy(isRecurring = false))
             }
         }
-        if (newInstances.isNotEmpty()) {
-            dao.insertTransactions(newInstances)
-        }
-        if (updatedTemplates.isNotEmpty()) {
-            dao.updateTransactions(updatedTemplates)
+        if (newInstances.isNotEmpty() || retiredTemplates.isNotEmpty()) {
+            db.withTransaction {
+                if (newInstances.isNotEmpty()) dao.insertTransactions(newInstances)
+                if (retiredTemplates.isNotEmpty()) dao.updateTransactions(retiredTemplates)
+            }
         }
     }
 
@@ -658,7 +672,15 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         buildBatch: (Long) -> List<TransactionEntity>
     ) = viewModelScope.launch {
         val targetCatId = resolveTargetCategoryId(parentCategoryName, subCategoryName, fallbackCategoryId, isIncome)
-        dao.insertTransactions(buildBatch(targetCatId))
+        val clean = buildBatch(targetCatId).mapNotNull { tx ->
+            if (!Money.isValidAmount(tx.amount)) null
+            else tx.copy(
+                amount = Money.sanitize(tx.amount),
+                title = Money.sanitizeText(tx.title),
+                note = Money.sanitizeText(tx.note)
+            )
+        }
+        if (clean.isNotEmpty()) dao.insertTransactions(clean)
     }
 
     fun updateTransactionSmart(
@@ -666,8 +688,16 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         parentCategoryName: String,
         subCategoryName: String
     ) = viewModelScope.launch {
+        if (!Money.isValidAmount(tx.amount)) return@launch
         val targetCatId = resolveTargetCategoryId(parentCategoryName, subCategoryName, tx.categoryId, tx.type == TxType.INCOME)
-        dao.updateTransaction(tx.copy(categoryId = targetCatId))
+        dao.updateTransaction(
+            tx.copy(
+                categoryId = targetCatId,
+                amount = Money.sanitize(tx.amount),
+                title = Money.sanitizeText(tx.title),
+                note = Money.sanitizeText(tx.note)
+            )
+        )
     }
 
     fun mergeCategories(fromCategoryId: Long, toCategoryId: Long, onResult: (Boolean, String) -> Unit = { _, _ -> }) = viewModelScope.launch {
@@ -697,11 +727,22 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             cursor = allCats[cursor]?.parentCategoryId
             hops++
         }
-        dao.reassignTransactionsCategory(fromCategoryId, toCategoryId)
-        dao.reassignSubcategoriesParent(fromCategoryId, toCategoryId)
-        dao.reassignBudgetsCategory(fromCategoryId, toCategoryId)
-        dao.reassignAssociatedTitlesCategory(fromCategoryId, toCategoryId)
-        dao.deleteCategoryById(fromCategoryId)
+        val hasSubs = allCats.values.any { it.parentCategoryId == fromCategoryId }
+        if (hasSubs && toCat.parentCategoryId != null) {
+            onResult(false, "Cannot merge a parent category with subcategories into a subcategory.")
+            return@launch
+        }
+        val db = AppDatabase.getInstance(getApplication())
+        db.withTransaction {
+            dao.reassignTransactionsCategory(fromCategoryId, toCategoryId)
+            dao.reassignSubcategoriesParent(fromCategoryId, toCategoryId)
+            dao.reassignBudgetsCategory(fromCategoryId, toCategoryId)
+            dao.reassignAssociatedTitlesCategory(fromCategoryId, toCategoryId)
+            dao.deleteCategoryById(fromCategoryId)
+        }
+        if (OrderVaultStore.getSyncCategoryId(getApplication()) == fromCategoryId) {
+            OrderVaultStore.setSyncCategoryId(getApplication(), toCategoryId)
+        }
         onResult(true, "Categories merged")
     }
 
@@ -724,12 +765,20 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             return@launch
         }
         val txs = dao.getTransactionsOnce()
+        val budgets = dao.getBudgetsOnce()
         if (txs.any { it.walletId == walletId || it.toWalletId == walletId }) {
             onDone(false, "Account has transactions. Move or delete them first.")
             return@launch
         }
+        if (budgets.any { it.walletId == walletId }) {
+            onDone(false, "Account is linked to a budget. Delete or update that budget first.")
+            return@launch
+        }
         dao.deleteWalletById(walletId)
         if (selectedWalletId.value == walletId) selectedWalletId.value = null
+        if (OrderVaultStore.getSyncWalletId(getApplication()) == walletId) {
+            OrderVaultStore.clearSyncWalletId(getApplication())
+        }
         onDone(true, "Account deleted")
     }
 
@@ -741,11 +790,21 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun deleteCategorySafe(catId: Long, onDone: (Boolean, String) -> Unit) = viewModelScope.launch {
         val txs = dao.getTransactionsOnce()
         val cats = dao.getCategoriesOnce()
+        val budgets = dao.getBudgetsOnce()
+        val assocTitles = dao.getAssociatedTitlesOnce()
         if (txs.any { it.categoryId == catId } || cats.any { it.parentCategoryId == catId }) {
             onDone(false, "Category has transactions or subcategories. Merge or reassign them first.")
             return@launch
         }
+        if (budgets.any { it.categoryId == catId }) {
+            onDone(false, "Category is linked to a budget. Delete or update that budget first.")
+            return@launch
+        }
+        assocTitles.filter { it.categoryId == catId }.forEach { dao.deleteAssociatedTitleById(it.id) }
         dao.deleteCategoryById(catId)
+        if (OrderVaultStore.getSyncCategoryId(getApplication()) == catId) {
+            OrderVaultStore.clearSyncCategoryId(getApplication())
+        }
         onDone(true, "Category deleted")
     }
 
@@ -793,44 +852,56 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         onResult(result)
     }
 
-    fun exportCashewSqlBytes(onReady: (ByteArray) -> Unit) = viewModelScope.launch {
-        val bytes = withContext(Dispatchers.IO) {
-            CashewSqlExporter.buildCashewSqliteBytes(getApplication(), dao)
+    fun exportCashewSqlBytes(onReady: (Result<ByteArray>) -> Unit) = viewModelScope.launch {
+        val result = withContext(Dispatchers.IO) {
+            runCatching { CashewSqlExporter.buildCashewSqliteBytes(getApplication(), dao) }
         }
-        onReady(bytes)
+        onReady(result)
     }
 
-    fun buildExportCsv(onReady: (String) -> Unit) = viewModelScope.launch {
+    fun buildExportCsv(onReady: (Result<String>) -> Unit) = viewModelScope.launch {
         val state = uiState.value
-        val csv = withContext(Dispatchers.Default) {
-            BackupAndCsvManager.exportTransactionsCsv(
-                transactions = state.filteredTransactions,
-                wallets = state.wallets.associateBy { it.id },
-                categories = state.categories.associateBy { it.id }
-            )
+        val result = withContext(Dispatchers.Default) {
+            runCatching {
+                BackupAndCsvManager.exportTransactionsCsv(
+                    transactions = state.filteredTransactions,
+                    wallets = state.wallets.associateBy { it.id },
+                    categories = state.categories.associateBy { it.id }
+                )
+            }
         }
-        onReady(csv)
+        onReady(result)
     }
 
-    fun importCsv(csvText: String, onDone: (Int) -> Unit) = viewModelScope.launch {
+    fun importCsv(csvText: String, onDone: (Result<Int>) -> Unit) = viewModelScope.launch {
         val state = uiState.value
         val targetWalletId = state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L
-        val parsed = withContext(Dispatchers.Default) {
-            BackupAndCsvManager.parseCsvToTransactions(csvText, targetWalletId, state.categories, state.wallets, state.transactions)
+        val result = withContext(Dispatchers.Default) {
+            runCatching {
+                if (csvText.isBlank()) throw IllegalArgumentException("CSV file is empty.")
+                val parsed = BackupAndCsvManager.parseCsvToTransactions(csvText, targetWalletId, state.categories, state.wallets, state.transactions)
+                if (parsed.isNotEmpty()) dao.insertTransactions(parsed)
+                parsed.size
+            }
         }
-        if (parsed.isNotEmpty()) dao.insertTransactions(parsed)
-        onDone(parsed.size)
+        onDone(result)
     }
 
-    fun exportDriveJson(onReady: (String) -> Unit) = viewModelScope.launch {
-        onReady(withContext(Dispatchers.Default) { BackupAndCsvManager.exportFullBackupJson(dao) })
+    fun exportDriveJson(onReady: (Result<String>) -> Unit) = viewModelScope.launch {
+        val result = withContext(Dispatchers.Default) {
+            runCatching { BackupAndCsvManager.exportFullBackupJson(dao) }
+        }
+        onReady(result)
     }
 
-    fun restoreDriveJson(jsonStr: String, onDone: (Int) -> Unit) = viewModelScope.launch {
-        val count = withContext(Dispatchers.Default) {
-            BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, jsonStr)
+    fun restoreDriveJson(jsonStr: String, onDone: (Result<Int>) -> Unit) = viewModelScope.launch {
+        val result = withContext(Dispatchers.Default) {
+            runCatching {
+                if (jsonStr.isBlank()) throw IllegalArgumentException("Backup file is empty or unreadable.")
+                BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, jsonStr)
+            }
         }
-        onDone(count)
+        onDone(result)
     }
 
     fun repairAlreadySyncedOrderVaultData(onDone: (SyncedRepairSummary) -> Unit) = viewModelScope.launch {
@@ -841,7 +912,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             val vaultOrders = OrderVaultStore.loadOrders(app)
             val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
-            val (ovTxs, manualTxs) = allTxs.partition { OrderVaultStore.isOrderVaultSyncedTx(it) }
+            val (ovTxs, manualTxs) = allTxs.partition { !it.sourceOrderId.isNullOrBlank() }
 
             val seenOvKeys = mutableSetOf<String>()
             val toDelete = mutableListOf<Long>()
@@ -980,11 +1051,14 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
 
-            if (toDelete.isNotEmpty()) {
-                toDelete.chunked(400).forEach { chunk -> dao.deleteTransactionsByIds(chunk) }
-            }
-            if (toUpdate.isNotEmpty()) {
-                dao.updateTransactions(toUpdate)
+            val db = AppDatabase.getInstance(app)
+            db.withTransaction {
+                if (toDelete.isNotEmpty()) {
+                    toDelete.chunked(400).forEach { chunk -> dao.deleteTransactionsByIds(chunk) }
+                }
+                if (toUpdate.isNotEmpty()) {
+                    dao.updateTransactions(toUpdate)
+                }
             }
             OrderVaultStore.clearSyncedIds(app)
 
@@ -1003,7 +1077,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         val removedCount = withContext(Dispatchers.IO) {
             val app = getApplication<Application>()
             val ovIds = dao.getTransactionsOnce()
-                .filter { OrderVaultStore.isOrderVaultSyncedTx(it) }
+                .filter { !it.sourceOrderId.isNullOrBlank() }
                 .map { it.id }
             if (ovIds.isNotEmpty()) {
                 ovIds.chunked(400).forEach { chunk -> dao.deleteTransactionsByIds(chunk) }

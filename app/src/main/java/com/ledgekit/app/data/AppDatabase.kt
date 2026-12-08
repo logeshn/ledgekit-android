@@ -195,17 +195,17 @@ abstract class AppDatabase : RoomDatabase() {
                 var nextCatId = 1L
                 fun insertCat(name: String, parentId: Long?, color: Long, isIncome: Boolean): Long {
                     val id = nextCatId++
-                    db.execSQL(
-                        "INSERT OR IGNORE INTO categories (id, name, parentCategoryId, iconKey, colorHex, isIncome) VALUES (?, ?, ?, ?, ?, ?)",
-                        arrayOf<Any>(
-                            id,
-                            name,
-                            parentId as Any,
-                            if (parentId != null) "subdirectory_arrow_right" else "category",
-                            color,
-                            if (isIncome) 1 else 0
+                    if (parentId == null) {
+                        db.execSQL(
+                            "INSERT OR IGNORE INTO categories (id, name, parentCategoryId, iconKey, colorHex, isIncome) VALUES (?, ?, NULL, ?, ?, ?)",
+                            arrayOf<Any>(id, name, "category", color, if (isIncome) 1 else 0)
                         )
-                    )
+                    } else {
+                        db.execSQL(
+                            "INSERT OR IGNORE INTO categories (id, name, parentCategoryId, iconKey, colorHex, isIncome) VALUES (?, ?, ?, ?, ?, ?)",
+                            arrayOf<Any>(id, name, parentId, "subdirectory_arrow_right", color, if (isIncome) 1 else 0)
+                        )
+                    }
                     return id
                 }
 
