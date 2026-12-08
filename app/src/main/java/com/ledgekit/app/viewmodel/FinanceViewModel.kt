@@ -146,8 +146,9 @@ data class FinanceUiState(
 
         return scopedTxs
             .filter {
-                it.type == TxType.EXPENSE &&
-                    it.dateMillis >= windowStart &&
+                it.isPaid &&
+                    it.type == TxType.EXPENSE &&
+                    it.dateMillis in windowStart..now &&
                     (budget.categoryId == null || it.categoryId in childIds)
             }
             .sumOf { it.amount }
@@ -306,7 +307,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun signOutGoogle() {
+        val tokenToRevoke = cachedAccessToken
         cachedAccessToken = null
+        if (!tokenToRevoke.isNullOrBlank()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                GoogleDriveAuthManager.revokeToken(tokenToRevoke)
+            }
+        }
         GoogleDriveAuthManager.clearSession(getApplication())
         GoogleDriveAuthManager.saveSignedInUser(getApplication(), "offline@local", "Local User")
         userEmailFlow.value = "offline@local"

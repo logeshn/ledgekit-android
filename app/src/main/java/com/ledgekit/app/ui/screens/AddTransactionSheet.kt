@@ -283,10 +283,11 @@ fun AddTransactionSheet(
                 }
             }
 
+            val activeCurrencySymbol = state.wallets.firstOrNull { it.id == fromWalletId }?.currencySymbol ?: "₹"
             OutlinedTextField(
                 value = amountText,
                 onValueChange = { amountText = it },
-                label = { Text("Amount (₹)") },
+                label = { Text("Amount ($activeCurrencySymbol)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -647,11 +648,11 @@ fun AddTransactionSheet(
                 )
             }
 
-            val amt = amountText.toDoubleOrNull() ?: 0.0
+            val amt = amountText.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
             val people = (splitCount.toIntOrNull() ?: 1).coerceAtLeast(1)
             if (txType == TxType.EXPENSE && people > 1 && amt > 0.0) {
                 Text(
-                    "Each person's share: ${formatINR(amt / people)} (${people} entries created)",
+                    "Your 1/$people share: ${formatINR(amt / people)} (1 entry created)",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )

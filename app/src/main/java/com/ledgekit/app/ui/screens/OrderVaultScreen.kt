@@ -532,6 +532,7 @@ fun OrderVaultScreen(
     var showSyncControlsDialog by remember { mutableStateOf(false) }
     var showConfirmRemoveSynced by remember { mutableStateOf(false) }
     var showConfirmClearVault by remember { mutableStateOf(false) }
+    var showConfirmRepairSynced by remember { mutableStateOf(false) }
     val vaultScope = rememberCoroutineScope()
     var selectedOrderIds by remember { mutableStateOf(setOf<String>()) }
 
@@ -1106,7 +1107,7 @@ fun OrderVaultScreen(
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilledTonalButton(
                                         onClick = {
-                                            onRepairSyncedData()
+                                            showConfirmRepairSynced = true
                                             syncedIds = emptySet()
                                         },
                                         shape = RoundedCornerShape(10.dp),
@@ -1609,6 +1610,28 @@ fun OrderVaultScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showConfirmClearVault = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showConfirmRepairSynced) {
+        val syncedCount = existingTransactions.count { !it.sourceOrderId.isNullOrBlank() }
+        AlertDialog(
+            onDismissRequest = { showConfirmRepairSynced = false },
+            title = { Text("Repair Synced Orders?") },
+            text = {
+                Text("This will check $syncedCount OrderVault-synced transactions to fix categories/dates and remove failed or duplicate synced entries. Manual entries are not affected.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showConfirmRepairSynced = false
+                        onRepairSyncedData()
+                    }
+                ) { Text("Run Repair") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmRepairSynced = false }) { Text("Cancel") }
             }
         )
     }

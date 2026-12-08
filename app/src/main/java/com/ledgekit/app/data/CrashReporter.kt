@@ -32,9 +32,17 @@ object CrashReporter {
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             runCatching {
                 val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-                val trace = android.util.Log.getStackTraceString(throwable)
-                    .take(MAX_CHARS)
-                val content = "[$stamp] ${throwable.javaClass.name}: ${throwable.message}\n$trace\n"
+                val sb = StringBuilder("[$stamp] ")
+                var cur: Throwable? = throwable
+                var depth = 0
+                while (cur != null && depth < 5) {
+                    if (depth > 0) sb.append("Caused by: ")
+                    sb.appendLine(cur.javaClass.name)
+                    cur.stackTrace.take(30).forEach { frame -> sb.append("  at ").appendLine(frame.toString()) }
+                    cur = cur.cause
+                    depth++
+                }
+                val content = sb.toString().take(MAX_CHARS)
                 File(appContext.filesDir, FILE_NAME).writeText(content)
             }
             previous?.uncaughtException(thread, throwable)

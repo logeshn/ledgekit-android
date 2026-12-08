@@ -187,8 +187,38 @@ object GoogleDriveAuthManager {
         body
     }
 
+    private const val MAX_RESPONSE_BYTES = 20 * 1024 * 1024 // 20 MB cap
+
+    suspend fun revokeToken(accessToken: String) = withContext(Dispatchers.IO) {
+        runCatching {
+            val url = URL("https://oauth2.googleapis.com/revoke?token=${java.net.URLEncoder.encode(accessToken, "UTF-8")}")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                connectTimeout = 10000
+                readTimeout = 10000
+            }
+            conn.responseCode
+            conn.disconnect()
+        }
+    }
+
     private fun readResponse(conn: HttpURLConnection, ok: Boolean): String {
         val stream = if (ok) conn.inputStream else (conn.errorStream ?: return "")
-        return BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
+        return BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { reader ->
+            val sb = StringBuilder()
+            val buf = CharArray(8192)
+            var total = 0
+            while (true) {
+                val n = reader.read(buf)
+                if (n <= 0) break
+                total += n
+                if (total > MAX_RESPONSE_BYTES) {
+                    throw IllegalStateException("Drive response exceeded 20 MB safety limit.")
+                }
+                sb.append(buf, 0, n)
+            }
+            sb.toString()
+        }
     }
 }
