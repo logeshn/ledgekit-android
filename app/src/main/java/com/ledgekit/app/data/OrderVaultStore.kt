@@ -325,6 +325,23 @@ object OrderVaultStore {
             }
         }
 
+        // If top-level order/delivery status is explicitly Delivered/Completed (and steps 1-4 passed
+        // with no payment failure or cancel reason), do not let nested item-level partial refunds
+        // or doorstep delivery notes false-reject the whole order.
+        val topStatus = normalizeStatusText(
+            firstNonBlank(
+                obj.optString("order_status"),
+                obj.optString("orderStatus"),
+                obj.optString("order_delivery_status"),
+                obj.optString("delivery_status"),
+                obj.optString("deliveryStatus"),
+                obj.optString("status")
+            )
+        )
+        if (topStatus == "delivered" || topStatus == "completed" || topStatus == "order delivered") {
+            return false
+        }
+
         // 5. Deep scan for nested Zomato/Swiggy/Blinkit/Zepto status labels
         return deepHasFailedSignal(obj, 0, parentKeyIsStatus = false)
     }
@@ -886,13 +903,25 @@ object OrderVaultStore {
 
         val paymentObj = obj.optJSONObject("payment_info")
             ?: obj.optJSONObject("paymentInfo")
+            ?: obj.optJSONObject("payment_info_v2")
+            ?: obj.optJSONObject("paymentInfoV2")
             ?: obj.optJSONObject("payment_details")
             ?: obj.optJSONObject("order_payment_details")
+            ?: obj.optJSONObject("order_payment_info")
             ?: obj.optJSONObject("payment")
         val billObj = obj.optJSONObject("bill_details")
             ?: obj.optJSONObject("bill")
+            ?: obj.optJSONObject("order_bill")
             ?: obj.optJSONObject("pricing_details")
             ?: obj.optJSONObject("fare_details")
+        val amountCollectedObj = paymentObj?.optJSONObject("amount_collected")
+            ?: obj.optJSONObject("amount_collected")
+            ?: billObj?.optJSONObject("amount_collected")
+        val amountCollectedUnits = if (amountCollectedObj != null) {
+            val units = extractDoubleField(amountCollectedObj, "units")
+            val nanos = extractDoubleField(amountCollectedObj, "nanos").coerceAtLeast(0.0)
+            if (units > 0.0) units + (nanos / 1_000_000_000.0) else -1.0
+        } else -1.0
 
         val currencyUnit = firstNonBlank(
             obj.optString("currencyUnit"),
@@ -929,13 +958,22 @@ object OrderVaultStore {
             extractDoubleField(obj, "cart_total"),
             extractDoubleField(obj, "amount"),
             extractDoubleField(billObj, "grand_total"),
+            extractDoubleField(billObj, "final_bill"),
+            extractDoubleField(billObj, "total_bill"),
+            extractDoubleField(billObj, "to_pay"),
             extractDoubleField(billObj, "total"),
             extractDoubleField(billObj, "net_total"),
             extractDoubleField(billObj, "payable_amount"),
+            extractDoubleField(billObj, "amount_paid"),
+            amountCollectedUnits,
             extractDoubleField(paymentObj, "total"),
             extractDoubleField(paymentObj, "order_total"),
             extractDoubleField(paymentObj, "amount_paid"),
+            extractDoubleField(paymentObj, "amount_collected"),
             extractDoubleField(paymentObj, "amount"),
+            extractDoubleField(obj, "to_pay"),
+            extractDoubleField(obj, "amount_paid"),
+            extractDoubleField(obj, "final_price"),
             parseMoneyString(obj.optString("totalCost")),
             parseMoneyString(obj.optString("displayTotal")),
             parseMoneyString(obj.optString("display_amount")),

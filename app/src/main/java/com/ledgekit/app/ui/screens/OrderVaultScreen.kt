@@ -132,6 +132,10 @@ private const val INTERCEPTOR_JS = """
         window.__ovZeptoReq = { url, method: method || 'GET', headers: headersObj || {} };
       } else if (/blinkit\.com\/v1\/layout\/order_history/i.test(url)) {
         window.__ovBlinkitReq = { url, method: method || 'POST', headers: headersObj || {} };
+      } else if (/instamart\.(in|com)\/api\/instamart\//i.test(url)) {
+        if (!window.__ovInstamartReq || /\/orders/i.test(url)) {
+          window.__ovInstamartReq = { url, method: method || 'GET', headers: headersObj || {} };
+        }
       }
     } catch (e) {}
   };
@@ -297,55 +301,72 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
   try {
     if (host.includes('instamart.in') || host.includes('instamart.com')) {
       report('Fetching Instamart orders...');
-      const imHeaders = {
+      const imReq = window.__ovInstamartReq;
+      const imHeaders = Object.assign({
         'Accept': 'application/json, text/plain, */*',
         '__fetch_req__': 'true'
-      };
+      }, (imReq && imReq.headers) ? imReq.headers : {});
       const origin = location.origin || 'https://instamart.in';
       const nowMs = Date.now();
+      const extractImOrders = data => {
+        if (!data || typeof data !== 'object') return [];
+        const root = (data.data && typeof data.data === 'object') ? data.data : data;
+        for (const k of ['orders', 'order_details', 'dash_orders', 'order_list', 'items', 'results']) {
+          if (Array.isArray(root[k])) return root[k];
+        }
+        if (Array.isArray(root)) return root;
+        return [];
+      };
       const bulkUrl = origin + '/api/instamart/orders?order_type=DASH&count=10000&from_time=' + nowMs;
       let gotBulk = false;
+      let lastStatus = '';
       try {
         const resp = await fetch(bulkUrl, { credentials: 'include', headers: imHeaders });
+        lastStatus = 'HTTP ' + resp.status;
         if (resp.ok) {
           const txt = await resp.text();
           sendBody(bulkUrl + '&ov=instamart', txt);
           const data = JSON.parse(txt);
-          const root = (data && data.data) ? data.data : data;
-          const orders = Array.isArray(root && root.orders) ? root.orders
-            : Array.isArray(root && root.order_details) ? root.order_details
-            : Array.isArray(root && root.dash_orders) ? root.dash_orders
-            : Array.isArray(root && root.order_list) ? root.order_list
-            : Array.isArray(root && root.items) ? root.items
-            : (Array.isArray(root) ? root : []);
+          const orders = extractImOrders(data);
           if (orders.length > 0) {
             gotBulk = true;
             apiSucceeded = true;
             report('Instamart: captured ' + orders.length + ' orders');
+          } else {
+            lastStatus = 'HTTP 200 (0 orders, keys: ' + Object.keys((data && data.data) || data || {}).slice(0, 4).join(',') + ')';
           }
         }
-      } catch (e) {}
+      } catch (e) {
+        lastStatus = 'Err: ' + (e && e.message ? e.message : 'fetch failed');
+      }
 
       if (!gotBulk && !window.__ovStop) {
         let fromTime = nowMs;
         let total = 0;
         const seenTimes = new Set();
         for (let page = 1; page <= 100 && !window.__ovStop; page++) {
-          const url = origin + '/api/instamart/orders?order_type=DASH&count=50&from_time=' + fromTime;
-          const resp = await fetch(url, { credentials: 'include', headers: imHeaders });
-          if (!resp.ok) break;
+          const url = origin + '/api/instamart/orders?order_type=DASH&count=10&from_time=' + fromTime;
+          let resp = null;
+          try {
+            resp = await fetch(url, { credentials: 'include', headers: imHeaders });
+          } catch (e) {
+            lastStatus = 'Err: ' + (e && e.message ? e.message : 'fetch failed');
+            break;
+          }
+          lastStatus = 'HTTP ' + resp.status;
+          if (!resp.ok) {
+            report('Instamart API failed (' + lastStatus + ') - try opening Orders page first');
+            break;
+          }
           const txt = await resp.text();
           sendBody(url + '&ov=instamart', txt);
           let data = null;
           try { data = JSON.parse(txt); } catch (e) { break; }
-          const root = (data && data.data) ? data.data : data;
-          const orders = Array.isArray(root && root.orders) ? root.orders
-            : Array.isArray(root && root.order_details) ? root.order_details
-            : Array.isArray(root && root.dash_orders) ? root.dash_orders
-            : Array.isArray(root && root.order_list) ? root.order_list
-            : Array.isArray(root && root.items) ? root.items
-            : (Array.isArray(root) ? root : []);
-          if (!orders.length) break;
+          const orders = extractImOrders(data);
+          if (!orders.length) {
+            if (page === 1) report('Instamart API: ' + lastStatus + ' (0 orders)');
+            break;
+          }
           total += orders.length;
           apiSucceeded = true;
           report('Instamart: page ' + page + ' (' + total + ' orders)');
@@ -360,8 +381,11 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
           if (!nextTime || nextTime >= fromTime || seenTimes.has(nextTime)) break;
           seenTimes.add(nextTime);
           fromTime = nextTime;
-          await sleep(500);
+          await sleep(450);
         }
+      }
+      if (!apiSucceeded && lastStatus) {
+        report('Instamart API failed (' + lastStatus + ') • scrolling page...');
       }
     } else if (host.includes('swiggy.com')) {
       report('Fetching Swiggy Food orders...');
@@ -2185,6 +2209,8 @@ private fun OrderVaultWebView(
                             if (parsed.isNotEmpty()) {
                                 val mergeRes = OrderVaultStore.mergeOrdersDetailed(ctx.applicationContext, parsed)
                                 post { currentCallback(parsed, mergeRes) }
+                            } else if (url.contains("instamart", ignoreCase = true) && url.contains("/orders", ignoreCase = true)) {
+                                post { currentStatus("Instamart API returned ${body.length}B but 0 orders matched parser (rejected=${failedIds.size})") }
                             }
                         }
 
