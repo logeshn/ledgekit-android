@@ -515,16 +515,19 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
         'platform': 'WEB',
         'tenant': 'ZEPTO'
       }, (zReq && zReq.headers) ? zReq.headers : {});
+      let zeptoApiGotOrders = false;
       try {
         const resp = await fetch(zBaseUrl, { credentials: 'include', headers: zHeaders });
         if (resp.ok) {
           const txt = await resp.text();
           if (txt && txt.length > 40) {
             sendBody(zBaseUrl, txt);
+            zeptoApiGotOrders = true;
             report('Zepto: captured API orders, loading older pages...');
           }
         }
       } catch (e) {}
+      window.__ovZeptoApiOk = zeptoApiGotOrders || Boolean(window.__ovZeptoReq);
       // Let auto-scroll & Load More run so Zepto's own JS signs subsequent pages for INTERCEPTOR_JS
     } else if (host.includes('blinkit.com')) {
       report('Fetching Blinkit orders...');
@@ -590,7 +593,8 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
   }
 
   // DOM card fallback for Blinkit, Zepto & Instamart (only when API pagination did not succeed)
-  if (!apiSucceeded && (host.includes('blinkit.com') || host.includes('zeptonow.com') || host.includes('zepto.com') || host.includes('zepto.co.in') || host.includes('instamart.in') || host.includes('instamart.com') || (host.includes('swiggy.com') && ('${platform.name}' === 'INSTAMART' || (location.pathname || '').toLowerCase().includes('instamart')))) && !window.__ovStop) {
+  const skipZeptoDom = (host.includes('zepto.com') || host.includes('zeptonow.com') || host.includes('zepto.co.in')) && Boolean(window.__ovZeptoApiOk);
+  if (!apiSucceeded && !skipZeptoDom && (host.includes('blinkit.com') || host.includes('zeptonow.com') || host.includes('zepto.com') || host.includes('zepto.co.in') || host.includes('instamart.in') || host.includes('instamart.com') || (host.includes('swiggy.com') && ('${platform.name}' === 'INSTAMART' || (location.pathname || '').toLowerCase().includes('instamart')))) && !window.__ovStop) {
     try {
       const rawCards = Array.from(document.querySelectorAll('div, li, article, section, a, button'))
         .filter(el => {

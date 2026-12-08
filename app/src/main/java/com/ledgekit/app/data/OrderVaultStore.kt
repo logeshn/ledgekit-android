@@ -615,7 +615,14 @@ object OrderVaultStore {
         val bestDistrict = if (existing.district.isBlank() && incoming.district.isNotBlank()) {
             incoming.district
         } else existing.district
-        val bestAmount = if (existing.amount <= 0.0 && incoming.amount > 0.0) incoming.amount else existing.amount
+        val isPaiseHeal = incoming.amount > 0.0 && existing.amount > 0.0 &&
+            abs((existing.amount / 100.0) - incoming.amount) <= 0.05 &&
+            existing.platform.equals("Zepto", ignoreCase = true)
+        val bestAmount = when {
+            existing.amount <= 0.0 && incoming.amount > 0.0 -> incoming.amount
+            isPaiseHeal -> incoming.amount
+            else -> existing.amount
+        }
         return existing.copy(
             platform = bestPlatform,
             restaurant = bestRestaurant,
@@ -638,7 +645,19 @@ object OrderVaultStore {
             val existing = byKey[canonId]
             byKey[canonId] = if (existing == null) normalized else mergeTwoOrders(existing, normalized)
         }
-        return byKey.values.sortedByDescending { it.dateMillis }
+        val all = byKey.values.toList()
+        val realOrders = all.filter { !it.id.contains("_DOM_", ignoreCase = true) }
+        val filtered = all.filter { o ->
+            if (!o.id.contains("_DOM_", ignoreCase = true)) return@filter true
+            val hasRealTwin = realOrders.any { r ->
+                r.platform.equals(o.platform, ignoreCase = true) &&
+                    r.hasValidDate && o.hasValidDate &&
+                    calendarDayDistance(r.dateMillis, o.dateMillis) == 0 &&
+                    (abs(r.amount - o.amount) <= 1.50 || abs((r.amount / 100.0) - o.amount) <= 1.50)
+            }
+            !hasRealTwin
+        }
+        return filtered.sortedByDescending { it.dateMillis }
     }
 
     fun saveOrders(context: Context, orders: List<VaultOrder>) {
@@ -686,6 +705,24 @@ object OrderVaultStore {
                     }
                     if (toUpsert.isNotEmpty()) {
                         toUpsert.chunked(400).forEach { chunk -> appDao.upsertVaultOrders(chunk) }
+                    }
+                    // Clean up stale DOM_* duplicates in Room whenever real API orders exist for same platform+day+amount
+                    val realIncoming = cleanIncoming.filter { !it.id.contains("_DOM_", ignoreCase = true) && it.hasValidDate }
+                    if (realIncoming.isNotEmpty()) {
+                        val staleDomIds = appDao.getVaultOrdersOnce()
+                            .map { it.toVaultOrder() }
+                            .filter { dom ->
+                                dom.id.contains("_DOM_", ignoreCase = true) && dom.hasValidDate &&
+                                    realIncoming.any { r ->
+                                        r.platform.equals(dom.platform, ignoreCase = true) &&
+                                            calendarDayDistance(r.dateMillis, dom.dateMillis) == 0 &&
+                                            (abs(r.amount - dom.amount) <= 1.50 || abs((r.amount / 100.0) - dom.amount) <= 1.50)
+                                    }
+                            }
+                            .map { it.id }
+                        if (staleDomIds.isNotEmpty()) {
+                            staleDomIds.chunked(400).forEach { chunk -> appDao.deleteVaultOrdersByIds(chunk) }
+                        }
                     }
                 }
             }
@@ -1054,11 +1091,12 @@ object OrderVaultStore {
             paymentObj?.optString("currencyUnit"),
             billObj?.optString("currencyUnit")
         ).uppercase()
-        val isPaiseUnit = currencyUnit == "PAISE"
+        val isZeptoApiOrder = platform == VaultPlatform.ZEPTO && !id.startsWith("DOM_", ignoreCase = true)
+        val isPaiseUnit = currencyUnit == "PAISE" || isZeptoApiOrder
 
         val zeptoGrandRaw = extractDoubleField(obj, "grandTotalAmount")
         val zeptoAmt = if (zeptoGrandRaw > 0.0) {
-            if (isPaiseUnit) zeptoGrandRaw / 100.0 else zeptoGrandRaw
+            if (isPaiseUnit && zeptoGrandRaw >= 100.0 && zeptoGrandRaw % 1.0 == 0.0) zeptoGrandRaw / 100.0 else zeptoGrandRaw
         } else -1.0
 
         val rawAmount = firstPositiveDouble(
