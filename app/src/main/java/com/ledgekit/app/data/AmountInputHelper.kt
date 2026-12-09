@@ -1,7 +1,5 @@
 package com.ledgekit.app.data
 
-import java.text.NumberFormat
-import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -170,14 +168,25 @@ object AmountInputHelper {
         return current
     }
 
+    private fun groupDigits(digits: String, indianGrouping: Boolean): String {
+        if (digits.length <= 3) return digits
+        return if (indianGrouping) {
+            val lastThree = digits.takeLast(3)
+            val rest = digits.dropLast(3)
+            val groupedRest = rest.reversed().chunked(2).joinToString(",").reversed()
+            "$groupedRest,$lastThree"
+        } else {
+            digits.reversed().chunked(3).joinToString(",").reversed()
+        }
+    }
+
     /**
      * Formats an expression with grouped operands and spaced operators, e.g.:
      * `"2265+150"` -> `"2,265 + 150"`, `"123456.78×2"` -> `"1,23,456.78 × 2"`.
      */
     fun formatGroupedExpression(raw: String, symbol: String = "₹"): String {
         if (raw.isBlank()) return ""
-        val formatLocale = if (symbol == "₹") Locale("en", "IN") else Locale.US
-        val nf = NumberFormat.getIntegerInstance(formatLocale)
+        val indianGrouping = symbol == "₹"
 
         val out = StringBuilder()
         var i = 0
@@ -191,7 +200,9 @@ object AmountInputHelper {
                     val dotPos = token.indexOf('.')
                     val intPart = if (dotPos >= 0) token.substring(0, dotPos) else token
                     val fracPart = if (dotPos >= 0) token.substring(dotPos) else ""
-                    val groupedInt = intPart.toLongOrNull()?.let { nf.format(it) } ?: intPart
+                    val groupedInt = if (intPart.isNotEmpty() && intPart.all { it.isDigit() }) {
+                        groupDigits(intPart, indianGrouping)
+                    } else intPart
                     out.append(groupedInt).append(fracPart)
                 }
                 ch in OPERATORS -> {
