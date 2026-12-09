@@ -32,6 +32,27 @@ fun formatShortDate(millis: Long): String {
     return SimpleDateFormat("dd MMM, hh:mm a", Locale.US).format(Date(millis))
 }
 
+fun formatDateOnly(millis: Long, nowMillis: Long = System.currentTimeMillis()): String {
+    val target = Calendar.getInstance().apply { timeInMillis = millis }
+    val today = Calendar.getInstance().apply { timeInMillis = nowMillis }
+    val yesterday = Calendar.getInstance().apply {
+        timeInMillis = nowMillis
+        add(Calendar.DAY_OF_YEAR, -1)
+    }
+    val sameDay = { a: Calendar, b: Calendar ->
+        a.get(Calendar.YEAR) == b.get(Calendar.YEAR) &&
+            a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
+    }
+    return when {
+        sameDay(target, today) -> "Today"
+        sameDay(target, yesterday) -> "Yesterday"
+        target.get(Calendar.YEAR) == today.get(Calendar.YEAR) ->
+            SimpleDateFormat("d MMM", Locale.US).format(Date(millis))
+        else ->
+            SimpleDateFormat("d MMM yyyy", Locale.US).format(Date(millis))
+    }
+}
+
 data class DonutSlice(val label: String, val value: Double, val color: Color)
 
 @Composable

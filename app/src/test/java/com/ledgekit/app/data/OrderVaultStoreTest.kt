@@ -390,4 +390,66 @@ class OrderVaultStoreTest {
             OrderVaultStore.findRepairVaultOrderIndex(txNoId, "Zomato", "A2B", listOf(earlierFuzzyOrder))
         )
     }
+
+    @Test
+    fun foodMealAt1645_resolvesToFoodNotSnacks_andZeptoChipsResolvesToSnacks() {
+        val cats = listOf(
+            CategoryEntity(id = 1, name = "Food", isIncome = false),
+            CategoryEntity(id = 2, name = "Breakfast", parentCategoryId = 1, isIncome = false),
+            CategoryEntity(id = 3, name = "Lunch", parentCategoryId = 1, isIncome = false),
+            CategoryEntity(id = 4, name = "Dinner", parentCategoryId = 1, isIncome = false),
+            CategoryEntity(id = 5, name = "Snacks", isIncome = false),
+            CategoryEntity(id = 9, name = "Street Food & Quick Bites", parentCategoryId = 5, isIncome = false)
+        )
+        val at1645 = Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, 8, 16, 45, 0) }.timeInMillis
+        val at1615 = Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, 8, 16, 15, 0) }.timeInMillis
+
+        val biryaniEvening = VaultOrder(
+            id = "SWIGGY_BIRYANI_1",
+            platform = "Swiggy",
+            restaurant = "SS Hyderabad Biryani",
+            amount = 380.0,
+            dateMillis = at1645,
+            itemsSummary = "Chicken Biryani x1",
+            district = "Karur",
+            hasValidDate = true
+        )
+        val biryaniCatId = OrderVaultStore.resolveSmartCategoryId(biryaniEvening, cats, 1L)
+        assertEquals(4L, biryaniCatId) // Dinner under Food, never Snacks (5 or 9)
+        assertNotEquals(5L, biryaniCatId)
+        assertNotEquals(9L, biryaniCatId)
+
+        val biryaniAfternoon = biryaniEvening.copy(id = "SWIGGY_BIRYANI_2", dateMillis = at1615)
+        assertEquals(3L, OrderVaultStore.resolveSmartCategoryId(biryaniAfternoon, cats, 1L)) // Lunch
+
+        val dinnerTitle = OrderVaultStore.buildCleanLedgerTitle(biryaniEvening, "Dinner", "Food - Dinner")
+        val parentFoodTitle = OrderVaultStore.buildCleanLedgerTitle(biryaniEvening, "Food", "Food")
+        assertFalse(dinnerTitle.startsWith("Snacks -"))
+        assertFalse(parentFoodTitle.startsWith("Snacks -"))
+
+        val zeptoChips = VaultOrder(
+            id = "ZEPTO_CHIPS_1",
+            platform = "Zepto",
+            restaurant = "Zepto",
+            amount = 60.0,
+            dateMillis = at1645,
+            itemsSummary = "Lays Classic Salted Chips x2",
+            district = "Karur",
+            hasValidDate = true
+        )
+        val chipsCatId = OrderVaultStore.resolveSmartCategoryId(zeptoChips, cats, 1L)
+        assertTrue(chipsCatId == 5L || chipsCatId == 9L)
+    }
+
+    @Test
+    fun suggestCategoryId_swiggyOrder_returnsFoodNeverStreetFood() {
+        val cats = listOf(
+            CategoryEntity(id = 1, name = "Food", isIncome = false),
+            CategoryEntity(id = 5, name = "Snacks", isIncome = false),
+            CategoryEntity(id = 9, name = "Street Food & Quick Bites", parentCategoryId = 5, isIncome = false)
+        )
+        val suggested = BackupAndCsvManager.suggestCategoryId("swiggy order", cats, isIncome = false)
+        assertEquals(1L, suggested)
+        assertNotEquals(9L, suggested)
+    }
 }

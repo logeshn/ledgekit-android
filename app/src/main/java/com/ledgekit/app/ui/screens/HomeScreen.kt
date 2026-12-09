@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,6 +39,7 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.components.formatDateOnly
 import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.text.SimpleDateFormat
@@ -52,7 +54,8 @@ fun HomeScreen(
     onDeleteTx: (TransactionEntity) -> Unit,
     onImportCashewSql: () -> Unit,
     onViewAllTransactions: () -> Unit = {},
-    onOpenExplore: () -> Unit = {}
+    onOpenExplore: () -> Unit = {},
+    onFabVisibleChange: (Boolean) -> Unit = {}
 ) {
     var dialPage by remember { mutableIntStateOf(0) }
     var selectedCategoryFilterId by remember { mutableStateOf<Long?>(null) }
@@ -147,11 +150,27 @@ fun HomeScreen(
         }
     }
 
-    val groupedByDay = remember(filteredList, sortNewestFirst) {
+    val endOfTodayMillis = remember {
+        Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59)
+            set(Calendar.MILLISECOND, 999)
+        }.timeInMillis
+    }
+
+    val upcomingList = remember(filteredList, endOfTodayMillis) {
+        filteredList
+            .filter { !it.isPaid || it.dateMillis > endOfTodayMillis }
+            .sortedBy { it.dateMillis }
+    }
+
+    val groupedByDay = remember(filteredList, sortNewestFirst, endOfTodayMillis) {
+        val settled = filteredList.filter { it.isPaid && it.dateMillis <= endOfTodayMillis }
         val ordered = if (sortNewestFirst) {
-            filteredList.sortedByDescending { it.dateMillis }
+            settled.sortedByDescending { it.dateMillis }
         } else {
-            filteredList.sortedBy { it.dateMillis }
+            settled.sortedBy { it.dateMillis }
         }
         val map = linkedMapOf<String, MutableList<TransactionEntity>>()
         for (tx in ordered) {
@@ -161,11 +180,32 @@ fun HomeScreen(
         map.entries.toList()
     }
 
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState) {
+        var prevIndex = listState.firstVisibleItemIndex
+        var prevOffset = listState.firstVisibleItemScrollOffset
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collect { (idx, offset) ->
+                val atTop = idx == 0 && offset < 24
+                if (atTop) {
+                    onFabVisibleChange(true)
+                } else {
+                    val scrollingDown = idx > prevIndex || (idx == prevIndex && offset > prevOffset + 8)
+                    val scrollingUp = idx < prevIndex || (idx == prevIndex && offset < prevOffset - 8)
+                    if (scrollingDown) onFabVisibleChange(false)
+                    else if (scrollingUp) onFabVisibleChange(true)
+                }
+                prevIndex = idx
+                prevOffset = offset
+            }
+    }
+
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF0B0D12)),
-        contentPadding = PaddingValues(bottom = 84.dp),
+        contentPadding = PaddingValues(bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Top Header + Greeting + Account Cards + Budget + Lent/Borrowed + Balance Curve
@@ -668,6 +708,54 @@ fun HomeScreen(
             }
         }
 
+        if (upcomingList.isNotEmpty()) {
+            val upcomingNet = upcomingList.sumOf { tx ->
+                when (tx.type) {
+                    TxType.INCOME, TxType.BORROWED -> tx.amount
+                    TxType.EXPENSE, TxType.LENT -> -tx.amount
+                    else -> 0.0
+                }
+            }
+            val upcomingNetFmt = if (upcomingNet < 0) "-${formatINR(kotlin.math.abs(upcomingNet), state.totalBalanceCurrencySymbol)}" else formatINR(upcomingNet, state.totalBalanceCurrencySymbol)
+            item(key = "hdr_upcoming") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Upcoming (${upcomingList.size})",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = upcomingNetFmt,
+                        color = Color(0xFF64748B),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+            items(upcomingList.size, key = { idx -> "up_${upcomingList[idx].id}" }) { idx ->
+                val tx = upcomingList[idx]
+                val cat = state.categories.firstOrNull { it.id == tx.categoryId }
+                val pillName = cat?.name ?: "Other"
+                val pillEmoji = state.categoryEmoji(tx.categoryId)
+                val sym = state.wallets.firstOrNull { it.id == tx.walletId }?.currencySymbol ?: "₹"
+                DayGroupedTransactionRow(
+                    tx = tx,
+                    emoji = pillEmoji,
+                    pillLabel = "$pillName • ${formatDateOnly(tx.dateMillis)}",
+                    currencySymbol = sym,
+                    isMuted = true,
+                    onClick = { onEditTx(tx) }
+                )
+            }
+        }
+
         if (groupedByDay.isNotEmpty()) {
             item {
                 Row(
@@ -694,7 +782,7 @@ fun HomeScreen(
             }
         }
 
-        if (groupedByDay.isEmpty()) {
+        if (groupedByDay.isEmpty() && upcomingList.isEmpty()) {
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
@@ -724,7 +812,7 @@ fun HomeScreen(
                         else -> 0.0
                     }
                 }
-                val netFormatted = if (dayNet < 0) "-${formatINR(kotlin.math.abs(dayNet))}" else formatINR(dayNet)
+                val netFormatted = if (dayNet < 0) "-${formatINR(kotlin.math.abs(dayNet), state.totalBalanceCurrencySymbol)}" else formatINR(dayNet, state.totalBalanceCurrencySymbol)
 
                 item(key = "hdr_$dayKey") {
                     Row(
@@ -752,9 +840,8 @@ fun HomeScreen(
                 items(dayTxs.size, key = { idx -> "tx_${dayTxs[idx].id}" }) { idx ->
                     val tx = dayTxs[idx]
                     val cat = state.categories.firstOrNull { it.id == tx.categoryId }
-                    val parent = cat?.parentCategoryId?.let { pid -> state.categories.firstOrNull { it.id == pid } }
                     val pillName = cat?.name ?: "Other"
-                    val pillEmoji = CategoryEmojiHelper.emojiFor(pillName, parent?.name, cat?.isIncome == true)
+                    val pillEmoji = state.categoryEmoji(tx.categoryId)
 
                     DayGroupedTransactionRow(
                         tx = tx,
@@ -775,10 +862,12 @@ private fun DayGroupedTransactionRow(
     emoji: String,
     pillLabel: String,
     currencySymbol: String,
+    isMuted: Boolean = false,
     onClick: () -> Unit
 ) {
     val isExpense = tx.type == TxType.EXPENSE || tx.type == TxType.LENT
-    val amountColor = if (isExpense) Color(0xFFFF5A5F) else Color(0xFF22C55E)
+    val baseAmountColor = if (isExpense) Color(0xFFFF5A5F) else Color(0xFF22C55E)
+    val amountColor = if (isMuted) baseAmountColor.copy(alpha = 0.55f) else baseAmountColor
     val prefix = if (isExpense) "▾ " else "▴ "
 
     Row(
@@ -805,7 +894,7 @@ private fun DayGroupedTransactionRow(
         ) {
             Text(
                 text = tx.title.ifBlank { pillLabel },
-                color = Color(0xFFF1F5F9),
+                color = if (isMuted) Color(0xFF94A3B8) else Color(0xFFF1F5F9),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,

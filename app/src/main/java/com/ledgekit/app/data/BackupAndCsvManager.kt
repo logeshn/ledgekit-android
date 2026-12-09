@@ -14,18 +14,10 @@ object BackupAndCsvManager {
     // Smart auto-categorization rules (subcategories checked first; word boundaries prevent false substring matches)
     fun suggestCategoryId(title: String, categories: List<CategoryEntity>, isIncome: Boolean): Long? {
         val t = title.lowercase()
-        // Sort subcategories (parentCategoryId != null) before top-level parents so specific categories always win
-        val pool = categories
-            .filter { it.isIncome == isIncome }
-            .sortedBy { if (it.parentCategoryId != null) 0 else 1 }
+        val pool = categories.filter { it.isIncome == isIncome }
 
-        fun find(vararg keywords: String): Long? {
-            for (kw in keywords) {
-                val match = pool.firstOrNull { cat -> cat.name.contains(kw, ignoreCase = true) }
-                if (match != null) return match.id
-            }
-            return null
-        }
+        fun find(vararg keywords: String): Long? =
+            CategoryMatcher.findFirst(keywords, pool)?.id
 
         fun hasWord(vararg words: String): Boolean {
             return words.any { w -> Regex("\\b" + Regex.escape(w) + "\\b").containsMatchIn(t) }

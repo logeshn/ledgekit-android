@@ -1,34 +1,97 @@
 package com.ledgekit.app.data
 
+/**
+ * Maps category names to emojis using whole-word tokenization and explicit prefixes.
+ * Always evaluates the subcategory name first, falling back to the parent name only
+ * when the subcategory has no match.
+ */
 object CategoryEmojiHelper {
-    private val keywordRules: List<Pair<List<String>, String>> = listOf(
-        listOf("food", "meal", "lunch", "dinner", "breakfast", "biryani", "briyani", "restaurant", "dine", "mess", "hotel", "parotta", "dosa", "shawarma") to "🍽️",
-        listOf("snack", "fried chicken", "kfc", "popcorn", "burger", "pizza", "ice cream", "juice", "sweet", "kulfi", "vada", "bun", "karam", "cool drinks", "water bottle", "chocolate") to "🍿",
-        listOf("tea", "coffee", "chai", "cafe", "latte", "espresso") to "☕",
-        listOf("grocer", "vegetable", "fruit", "supermarket", "dmart", "zepto", "blinkit", "instamart", "home", "furniture", "monitor", "appliance") to "🛒",
-        listOf("transport", "train", "bus", "omnibus", "redbus", "metro", "mtc", "rapido", "auto", "taxi", "cab", "uber", "ola", "commute") to "🚆",
-        listOf("vehicle", "petrol", "fuel", "diesel", "bike", "car", "service", "tyre", "battery", "helmet", "parking", "wash") to "⛽",
-        listOf("rent", "housing", "house rent", "lease") to "🏠",
-        listOf("bill", "utilit", "electricity", "eb", "recharge", "mobile", "wifi", "fiber", "airfiber", "dth", "sundirect", "tax", "repair") to "⚡",
-        listOf("shop", "dress", "cloth", "accessori", "slipper", "shoe", "watch", "emi", "cracker") to "🛍️",
-        listOf("entertain", "movie", "cinema", "game", "fun", "outing") to "🎬",
-        listOf("medical", "health", "medicine", "hospital", "doctor", "pharmacy", "clinic") to "🏥",
-        listOf("hair", "skin", "psg", "prp", "minoxidil", "shampoo", "derma", "personal care", "haircut", "hair cut", "moisturizer", "sunscreen", "toothpaste") to "✨",
-        listOf("trip", "travel", "ooty", "coorg", "pondy", "pondicherry", "tada", "vacation", "tour") to "🧳",
-        listOf("gift", "bday", "birthday", "anniversary", "present") to "🎁",
-        listOf("devotional", "temple", "sabarimala", "palani", "prasadam", "irumudi", "pooja") to "🛕",
-        listOf("business", "kulfi business", "franchise", "qr", "stock", "wholesale") to "🍨",
-        listOf("invest", "mutual fund", "sip", "stock", "fd", "saving") to "📈",
-        listOf("transfer", "family", "amma", "ammachi", "thatha", "father", "mother") to "💸",
-        listOf("salary", "income", "profit", "freelance", "bonus", "interest") to "💰"
-    )
+    private val TOKEN_SPLIT = Regex("[^a-z0-9]+")
+
+    private fun matchLabel(label: String): String? {
+        val tokens = label.lowercase().split(TOKEN_SPLIT).filter { it.isNotEmpty() }
+        if (tokens.isEmpty()) return null
+        val tokenSet = tokens.toSet()
+        val normalized = tokens.joinToString(" ")
+
+        fun hasWord(vararg words: String): Boolean = words.any { it in tokenSet }
+        fun hasPhrase(vararg phrases: String): Boolean = phrases.any { p ->
+            normalized == p || normalized.contains(" $p ") || normalized.startsWith("$p ") || normalized.endsWith(" $p")
+        }
+        fun hasPrefix(vararg prefixes: String): Boolean = prefixes.any { pref ->
+            tokens.any { it.startsWith(pref) }
+        }
+
+        return when {
+            // Snacks, street food, sweets & beverages checked BEFORE generic food
+            hasPhrase("street food", "quick bites", "fast food") ||
+                hasWord("snack", "snacks", "chips", "samosa", "chat", "chaat", "popcorn", "namkeen") -> "🍿"
+            hasPhrase("ice cream") ||
+                hasWord("sweet", "sweets", "mithai", "cake", "pastry", "dessert", "desserts", "kulfi", "chocolate", "chocolates", "bakery", "brownie") -> "🍨"
+            hasWord("tea", "chai", "coffee", "cafe", "starbucks", "espresso", "latte") -> "☕"
+            hasPhrase("cool drink", "cool drinks", "soft drink", "drinking water") ||
+                hasWord("juice", "juices", "beverage", "beverages", "drink", "drinks", "cola", "coke", "pepsi", "soda", "milkshake", "lassi", "water") -> "🥤"
+            hasWord("chicken", "kfc", "shawarma", "meat", "mutton", "fish", "seafood") ||
+                hasPhrase("non veg") -> "🍗"
+
+            // Generic meals & food
+            hasWord("food", "dining", "lunch", "dinner", "breakfast", "meal", "meals", "tiffin", "mess", "swiggy", "zomato", "hotel", "canteen") ||
+                hasPrefix("biryan", "briyan", "restaur") -> "🍽️"
+
+            // Personal care & grooming (before vehicle so "care" never hits "car")
+            hasPhrase("personal care", "self care", "skin care", "hair care") ||
+                hasWord("grooming", "salon", "haircut", "barber", "cosmetics", "shampoo", "soap", "skincare", "spa", "hygiene") -> "🧴"
+
+            // Vehicle, fuel & transit
+            hasWord("fuel", "petrol", "diesel", "gas", "mileage") -> "⛽"
+            hasWord("bike", "scooter", "motorcycle", "two", "wheeler") && hasWord("bike", "scooter", "motorcycle", "service", "repair") -> "🏍️"
+            hasWord("car", "auto", "cab", "uber", "ola", "rapido", "taxi", "transport", "transit", "commute", "vehicle", "parking", "toll", "fastag") -> "🚗"
+            hasWord("train", "rail", "irctc", "metro") -> "🚆"
+            hasWord("flight", "airline", "airport", "indigo", "air") && hasWord("flight", "airline", "airport", "indigo") -> "✈️"
+            hasWord("bus", "travel", "trip", "tour", "vacation") -> "🚌"
+
+            // Groceries & household
+            hasWord("grocery", "groceries", "supermarket", "provisions", "vegetables", "fruits", "milk", "kirana", "zepto", "blinkit", "instamart", "essentials") ||
+                hasPrefix("grocer") -> "🛒"
+
+            // Housing, rent & utilities
+            hasWord("rent", "house", "housing", "home", "pg", "hostel", "apartment", "flat", "maintenance") -> "🏠"
+            hasWord("bill", "bills", "electricity", "eb", "tneb", "power", "utility", "utilities", "broadband", "wifi", "internet", "fiber", "recharge", "mobile", "postpaid", "prepaid", "dth") ||
+                hasPrefix("electr") -> "💡"
+
+            // Shopping & fashion
+            hasWord("shopping", "shop", "clothes", "clothing", "fashion", "apparel", "shoes", "footwear", "amazon", "flipkart", "myntra", "accessories") -> "🛍️"
+            hasWord("electronics", "gadget", "gadgets", "laptop", "phone", "computer", "tech", "software", "hardware") -> "💻"
+
+            // Health & medical
+            hasWord("health", "healthcare", "medical", "medicine", "medicines", "doctor", "hospital", "clinic", "dental", "lab", "checkup", "gym", "fitness") ||
+                hasPrefix("pharm") -> "🏥"
+
+            // Entertainment & subscriptions
+            hasWord("entertainment", "movie", "movies", "cinema", "netflix", "spotify", "prime", "hotstar", "youtube", "game", "games", "gaming", "fun", "ott") ||
+                hasPrefix("subscrip") -> "🎬"
+
+            // Education
+            hasWord("education", "course", "courses", "book", "books", "tuition", "college", "school", "exam", "study", "udemy", "coursera") -> "📚"
+
+            // Family, gifts & donations
+            hasWord("family", "parents", "mom", "dad", "kids", "children", "baby") -> "👨‍👩‍👧"
+            hasWord("gift", "gifts", "donation", "charity", "temple", "wedding", "birthday") -> "🎁"
+
+            // Finance, salary, business & investments
+            hasWord("salary", "payroll", "stipend", "wages", "bonus", "income") -> "💼"
+            hasWord("business", "shop", "sales", "revenue", "client", "freelance", "profit", "inventory", "stock", "wholesale", "kulfi") -> "🏪"
+            hasWord("investment", "investments", "sip", "mutual", "fund", "funds", "stocks", "equity", "fd", "rd", "ppf", "nps", "gold", "crypto", "savings", "saving") -> "📈"
+            hasWord("emi", "loan", "debt", "credit", "card", "bank", "fee", "fees", "tax", "taxes", "insurance", "interest", "fine", "penalty") -> "🏦"
+            hasWord("transfer", "wallet", "atm", "cash", "withdrawal") -> "🔄"
+            else -> null
+        }
+    }
 
     fun emojiFor(name: String, parentName: String? = null, isIncome: Boolean = false): String {
-        val combined = "${name.lowercase()} ${(parentName ?: "").lowercase()}".trim()
-        for ((keywords, emoji) in keywordRules) {
-            if (keywords.any { kw -> combined.contains(kw) }) {
-                return emoji
-            }
+        matchLabel(name)?.let { return it }
+        if (!parentName.isNullOrBlank()) {
+            matchLabel(parentName)?.let { return it }
         }
         return if (isIncome) "💰" else "🏷️"
     }

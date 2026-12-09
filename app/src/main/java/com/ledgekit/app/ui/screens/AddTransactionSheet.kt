@@ -4,7 +4,9 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -27,6 +29,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -35,13 +38,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.ledgekit.app.data.AmountInputHelper
 import com.ledgekit.app.data.BackupAndCsvManager
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatINR
-import com.ledgekit.app.ui.components.formatShortDate
+import com.ledgekit.app.ui.components.formatDateOnly
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -62,73 +66,9 @@ private enum class CashewAddStep {
     FULL_FORM
 }
 
-/** Evaluates simple calculator expressions like "150+45", "300/2", "120×3". */
-private fun evaluateCalcExpression(expr: String): Double? {
-    // Normalize: replace fancy operators, strip spaces AND thousands separators
-    // (users typing "1,500" or "₹1,500.00" should not silently parse as 0).
-    val clean = expr
-        .replace("×", "*")
-        .replace("÷", "/")
-        .replace(" ", "")
-        .replace(",", "")
-        .replace("₹", "")
-        .replace("$", "")
-        .replace("₩", "")
-        .replace("€", "")
-        .replace("£", "")
-        .replace("¥", "")
-    if (clean.isBlank()) return null
-    clean.toDoubleOrNull()?.takeIf { it.isFinite() }?.let { return it }
-    return try {
-        val tokens = mutableListOf<String>()
-        val num = StringBuilder()
-        for (i in clean.indices) {
-            val c = clean[i]
-            if (c.isDigit() || c == '.' || (c == '-' && (i == 0 || clean[i - 1] in "+-*/"))) {
-                num.append(c)
-            } else if (c in "+-*/") {
-                if (num.isNotEmpty()) {
-                    tokens.add(num.toString())
-                    num.clear()
-                }
-                tokens.add(c.toString())
-            }
-        }
-        if (num.isNotEmpty()) tokens.add(num.toString())
-        if (tokens.isEmpty()) return null
-
-        val pass1 = mutableListOf<String>()
-        var idx = 0
-        while (idx < tokens.size) {
-            val t = tokens[idx]
-            if ((t == "*" || t == "/") && pass1.isNotEmpty() && idx + 1 < tokens.size) {
-                val left = pass1.removeAt(pass1.lastIndex).toDoubleOrNull() ?: return null
-                val right = tokens[idx + 1].toDoubleOrNull() ?: return null
-                val res = if (t == "*") left * right else if (right != 0.0) left / right else return null
-                pass1.add(res.toString())
-                idx += 2
-            } else {
-                pass1.add(t)
-                idx++
-            }
-        }
-        var acc = pass1.firstOrNull()?.toDoubleOrNull() ?: return null
-        idx = 1
-        while (idx + 1 < pass1.size) {
-            val op = pass1[idx]
-            val rhs = pass1[idx + 1].toDoubleOrNull() ?: return null
-            acc = when (op) {
-                "+" -> acc + rhs
-                "-" -> acc - rhs
-                else -> acc
-            }
-            idx += 2
-        }
-        acc.takeIf { it.isFinite() }
-    } catch (_: Exception) {
-        null
-    }
-}
+/** Strict calculator expression evaluator delegated to [AmountInputHelper]. */
+internal fun evaluateCalcExpression(expr: String): Double? =
+    AmountInputHelper.evaluateCalcExpression(expr)
 
 private fun isSameDay(aMillis: Long, bMillis: Long): Boolean {
     val ca = Calendar.getInstance().apply { timeInMillis = aMillis }
@@ -137,7 +77,7 @@ private fun isSameDay(aMillis: Long, bMillis: Long): Boolean {
         ca.get(Calendar.DAY_OF_YEAR) == cb.get(Calendar.DAY_OF_YEAR)
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun AddTransactionSheet(
     state: FinanceUiState,
@@ -219,12 +159,14 @@ fun AddTransactionSheet(
     }
     val categoryById = remember(state.categories) { state.categories.associateBy { it.id } }
 
-    // When switching tx types, reset the selected category to one valid for
-    // the new type. The key must include txType (not just isInc) because
-    // BORROWED/LENT share isInc=false with EXPENSE/TRANSFER but have a
-    // different filtered set expectation, and TRANSFER should never carry
-    // a stale income/expense category.
-    var selectedCategoryId by remember(initialTx?.id, txType) {
+    var categoryManuallyChosen by remember(initialTx?.id) {
+        mutableStateOf(initialTx != null)
+    }
+
+    // Preserve the chosen category when toggling Borrowed/Lent/No loan (all share isInc=false,
+    // txType != TRANSFER). Only reset if the existing selection is invalid for the new type.
+    val isTransfer = txType == TxType.TRANSFER
+    var selectedCategoryId by remember(initialTx?.id) {
         val initialCat = initialTx?.categoryId
         val defaultForType = filteredCats.firstOrNull()?.id ?: 1L
         mutableLongStateOf(
@@ -232,13 +174,19 @@ fun AddTransactionSheet(
             else defaultForType
         )
     }
-
-    // When switching to TRANSFER, mark category as "selected" (UI hides the
-    // picker) but keep selectedCategoryId pointing at a valid expense category
-    // so the row is not dangling. The UI shows "Wallet Transfer" label
-    // regardless of the underlying category.
-    var categorySelected by remember(initialTx?.id, txType) {
-        mutableStateOf(initialTx != null || txType == TxType.TRANSFER)
+    var categorySelected by remember(initialTx?.id) {
+        mutableStateOf(initialTx != null || isTransfer)
+    }
+    LaunchedEffect(initialTx?.id, isInc, isTransfer) {
+        if (isTransfer) {
+            categorySelected = true
+        } else {
+            val currentValid = filteredCats.any { it.id == selectedCategoryId }
+            if (!currentValid) {
+                selectedCategoryId = filteredCats.firstOrNull()?.id ?: 1L
+                if (initialTx == null) categorySelected = false
+            }
+        }
     }
 
     LaunchedEffect(selectedCategoryId, state.categories) {
@@ -290,8 +238,8 @@ fun AddTransactionSheet(
             val normQ = q.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
             allTitleSuggestions
                 .filter { sug ->
-                    val catName = categoryById[sug.categoryId]?.name.orEmpty()
-                    Money.relaxedSearchMatches(q, sug.title, catName, sug.sampleNote)
+                    !sug.title.equals(q, ignoreCase = true) &&
+                        Money.relaxedSearchMatches(q, sug.title, categoryById[sug.categoryId]?.name.orEmpty(), sug.sampleNote)
                 }
                 .sortedWith(
                     compareByDescending<TitleSuggestion> { sug ->
@@ -309,7 +257,7 @@ fun AddTransactionSheet(
     }
 
     fun applyTitleAutoCategory(newTitle: String) {
-        if (txType == TxType.TRANSFER) return
+        if (txType == TxType.TRANSFER || initialTx != null || categoryManuallyChosen) return
         val exact = allTitleSuggestions.firstOrNull { it.title.equals(newTitle.trim(), ignoreCase = true) }
         if (exact != null) {
             selectedCategoryId = exact.categoryId
@@ -392,7 +340,8 @@ fun AddTransactionSheet(
                 recurringDays = recDays,
                 recurringAnchorDay = if (resetAnchor) null else initialTx.recurringAnchorDay
             )
-            if (txType != TxType.TRANSFER && onUpdateSmart != null) {
+            val hasExistingCat = categoryById.containsKey(selectedCategoryId)
+            if (txType != TxType.TRANSFER && !hasExistingCat && onUpdateSmart != null) {
                 onUpdateSmart(updated, currentParentCategoryInput, currentSubCategoryInput)
             } else {
                 onUpdateTx(updated)
@@ -447,7 +396,8 @@ fun AddTransactionSheet(
                 )
             }
         }
-        if (txType != TxType.TRANSFER && onSaveSmart != null) {
+        val hasExistingCat = categoryById.containsKey(selectedCategoryId)
+        if (txType != TxType.TRANSFER && !hasExistingCat && onSaveSmart != null) {
             onSaveSmart(currentParentCategoryInput, currentSubCategoryInput, selectedCategoryId, isInc, buildTxBatch)
         } else {
             onSaveBatch(buildTxBatch(selectedCategoryId))
@@ -574,25 +524,33 @@ fun AddTransactionSheet(
                 }
 
                 // Category Icon + Large Amount Banner (tappable!)
+                val bannerAmountText = if (amtVal > 0.0) formatINR(amtVal, activeCurrencySymbol) else "${activeCurrencySymbol}0"
+                val bannerAmountFontSize = when {
+                    bannerAmountText.length <= 7 -> 30.sp
+                    bannerAmountText.length <= 10 -> 26.sp
+                    else -> 22.sp
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(headerBannerColor)
                         .padding(horizontal = 20.dp, vertical = 18.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.clickable {
-                            if (txType != TxType.TRANSFER) step = CashewAddStep.SELECT_CATEGORY
-                        }
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .clickable {
+                                if (txType != TxType.TRANSFER) step = CashewAddStep.SELECT_CATEGORY
+                            }
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(62.dp)
+                                .size(56.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(
                                     if (categorySelected) Color(selCat?.colorHex ?: 0xFF6366F1L).copy(alpha = 0.25f)
@@ -602,13 +560,13 @@ fun AddTransactionSheet(
                             Text(
                                 text = when {
                                     txType == TxType.TRANSFER -> "🔁"
-                                    categorySelected -> CategoryEmojiHelper.emojiFor(selCat?.name ?: "Food")
+                                    categorySelected -> state.categoryEmoji(selectedCategoryId)
                                     else -> "🏷️"
                                 },
-                                fontSize = 26.sp
+                                fontSize = 24.sp
                             )
                         }
-                        Column {
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
                             Text(
                                 text = when {
                                     txType == TxType.TRANSFER -> "Wallet Transfer"
@@ -622,18 +580,26 @@ fun AddTransactionSheet(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if (txType == TxType.TRANSFER) "Between accounts" else "Category",
+                                text = if (txType == TxType.TRANSFER) "Between accounts" else "Tap to pick category",
                                 color = Color(0xFF94A3B8),
-                                fontSize = 11.sp
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
+                    Spacer(Modifier.weight(0.001f))
+
                     Text(
-                        text = if (amtVal > 0.0) formatINR(amtVal, activeCurrencySymbol) else "${activeCurrencySymbol}0",
+                        text = bannerAmountText,
                         color = Color.White,
-                        fontSize = 30.sp,
+                        fontSize = bannerAmountFontSize,
                         fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .clickable { step = CashewAddStep.ENTER_AMOUNT }
@@ -650,7 +616,7 @@ fun AddTransactionSheet(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     // Date & Time Row (Cashew style: Calendar icon + Today | 3 : 55)
-                    val dateLabel = if (isSameDay(txDateMillis, System.currentTimeMillis())) "Today" else formatShortDate(txDateMillis)
+                    val dateLabel = formatDateOnly(txDateMillis)
                     val hourFmt = remember { SimpleDateFormat("h", Locale.US) }
                     val minFmt = remember { SimpleDateFormat("mm", Locale.US) }
                     val amPmFmt = remember { SimpleDateFormat("a", Locale.US) }
@@ -694,6 +660,56 @@ fun AddTransactionSheet(
                             Text(minFmt.format(Date(txDateMillis)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Spacer(Modifier.width(2.dp))
                             Text(amPmFmt.format(Date(txDateMillis)), color = pillAccent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        }
+                    }
+
+                    // Inline Category & Subcategory Rows (hidden for Transfer)
+                    if (txType != TxType.TRANSFER && parentCats.isNotEmpty()) {
+                        val activeParentId = categoryById[selectedCategoryId]?.parentCategoryId ?: selectedCategoryId
+                        val subCatsForParent = remember(filteredCats, activeParentId) {
+                            filteredCats.filter { it.parentCategoryId == activeParentId }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Category", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(parentCats, key = { "fp_${it.id}" }) { p ->
+                                    CashewPillChip(
+                                        label = "${CategoryEmojiHelper.emojiFor(p.name, isIncome = p.isIncome)} ${p.name}",
+                                        selected = activeParentId == p.id && categorySelected,
+                                        onClick = {
+                                            selectedCategoryId = p.id
+                                            categorySelected = true
+                                            categoryManuallyChosen = true
+                                        }
+                                    )
+                                }
+                            }
+                            if (subCatsForParent.isNotEmpty()) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    item(key = "fs_parent_only_$activeParentId") {
+                                        CashewPillChip(
+                                            label = "Parent only",
+                                            selected = selectedCategoryId == activeParentId && categorySelected,
+                                            onClick = {
+                                                selectedCategoryId = activeParentId
+                                                categorySelected = true
+                                                categoryManuallyChosen = true
+                                            }
+                                        )
+                                    }
+                                    items(subCatsForParent, key = { "fs_${it.id}" }) { sc ->
+                                        CashewPillChip(
+                                            label = "${state.categoryEmoji(sc.id)} ${sc.name}",
+                                            selected = selectedCategoryId == sc.id && categorySelected,
+                                            onClick = {
+                                                selectedCategoryId = sc.id
+                                                categorySelected = true
+                                                categoryManuallyChosen = true
+                                            }
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -805,14 +821,19 @@ fun AddTransactionSheet(
                     )
 
                     // Inline title suggestions when editing Title in Full Form
-                    if (title.isNotBlank() && filteredTitleSuggestions.isNotEmpty() && step == CashewAddStep.FULL_FORM) {
+                    val fullFormSuggestions = remember(filteredTitleSuggestions, title) {
+                        val trimmed = title.trim()
+                        filteredTitleSuggestions.filterNot { it.title.equals(trimmed, ignoreCase = true) }.take(5)
+                    }
+                    if (title.isNotBlank() && fullFormSuggestions.isNotEmpty() && step == CashewAddStep.FULL_FORM) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(filteredTitleSuggestions.take(5), key = { "ff_${it.title}" }) { sug ->
+                            items(fullFormSuggestions, key = { "ff_${it.title}" }) { sug ->
                                 AssistChip(
                                     onClick = {
                                         title = sug.title
                                         selectedCategoryId = sug.categoryId
                                         categorySelected = true
+                                        categoryManuallyChosen = true
                                     },
                                     label = { Text(sug.title, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                 )
@@ -1107,6 +1128,7 @@ fun AddTransactionSheet(
                                                         title = sug.title
                                                         selectedCategoryId = sug.categoryId
                                                         categorySelected = true
+                                                        categoryManuallyChosen = true
                                                         step = CashewAddStep.ENTER_AMOUNT
                                                     }
                                                 ) {
@@ -1161,15 +1183,23 @@ fun AddTransactionSheet(
                             // STEP 1B: SELECT CATEGORY SHEET
                             // ---------------------------------------------------------
                             CashewAddStep.SELECT_CATEGORY -> {
-                                val matchingParents = remember(parentCats, categorySearch) {
-                                    val q = categorySearch.trim().lowercase()
-                                    if (q.isBlank()) parentCats
+                                val searchQ = categorySearch.trim()
+                                val matchingParents = remember(parentCats, filteredCats, searchQ) {
+                                    if (searchQ.isBlank()) parentCats
                                     else parentCats.filter { p ->
-                                        Money.relaxedSearchMatches(q, p.name) ||
-                                            filteredCats.any { it.parentCategoryId == p.id && Money.relaxedSearchMatches(q, p.name, it.name) }
+                                        Money.relaxedSearchMatches(searchQ, p.name) ||
+                                            filteredCats.any { it.parentCategoryId == p.id && Money.relaxedSearchMatches(searchQ, p.name, it.name) }
+                                    }
+                                }
+                                val matchingSubs = remember(filteredCats, categoryById, searchQ) {
+                                    if (searchQ.isBlank()) emptyList()
+                                    else filteredCats.filter { sc ->
+                                        val pName = sc.parentCategoryId?.let { categoryById[it]?.name }.orEmpty()
+                                        sc.parentCategoryId != null && Money.relaxedSearchMatches(searchQ, pName, sc.name)
                                     }
                                 }
                                 val activeParentId = categoryById[selectedCategoryId]?.parentCategoryId ?: selectedCategoryId
+                                val activeParentName = categoryById[activeParentId]?.name.orEmpty()
                                 val subCats = remember(filteredCats, activeParentId) {
                                     filteredCats.filter { it.parentCategoryId == activeParentId }
                                 }
@@ -1198,7 +1228,7 @@ fun AddTransactionSheet(
                                     OutlinedTextField(
                                         value = categorySearch,
                                         onValueChange = { categorySearch = it },
-                                        placeholder = { Text("Search category", color = Color(0xFF94A3B8)) },
+                                        placeholder = { Text("Search category or subcategory", color = Color(0xFF94A3B8)) },
                                         singleLine = true,
                                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF94A3B8)) },
                                         colors = OutlinedTextFieldDefaults.colors(
@@ -1213,6 +1243,30 @@ fun AddTransactionSheet(
                                         modifier = Modifier.fillMaxWidth()
                                     )
 
+                                    if (searchQ.isNotBlank() && matchingSubs.isNotEmpty()) {
+                                        Text("Matching Subcategories", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            matchingSubs.forEach { sc ->
+                                                val pName = sc.parentCategoryId?.let { categoryById[it]?.name }.orEmpty()
+                                                val label = if (pName.isNotBlank()) "${state.categoryEmoji(sc.id)} $pName › ${sc.name}" else "${state.categoryEmoji(sc.id)} ${sc.name}"
+                                                CashewPillChip(
+                                                    label = label,
+                                                    selected = selectedCategoryId == sc.id,
+                                                    onClick = {
+                                                        selectedCategoryId = sc.id
+                                                        categorySelected = true
+                                                        categoryManuallyChosen = true
+                                                        step = if (amtVal <= 0.0) CashewAddStep.ENTER_AMOUNT else CashewAddStep.FULL_FORM
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+
                                     FlowRow(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1222,11 +1276,12 @@ fun AddTransactionSheet(
                                             val isSel = selectedCategoryId == p.id || categoryById[selectedCategoryId]?.parentCategoryId == p.id
                                             val hasKids = filteredCats.any { it.parentCategoryId == p.id }
                                             CashewPillChip(
-                                                label = "${CategoryEmojiHelper.emojiFor(p.name)} ${p.name}",
+                                                label = "${CategoryEmojiHelper.emojiFor(p.name, isIncome = p.isIncome)} ${p.name}",
                                                 selected = isSel,
                                                 onClick = {
                                                     selectedCategoryId = p.id
                                                     categorySelected = true
+                                                    categoryManuallyChosen = true
                                                     if (!hasKids) {
                                                         step = if (amtVal <= 0.0) CashewAddStep.ENTER_AMOUNT else CashewAddStep.FULL_FORM
                                                     }
@@ -1237,19 +1292,35 @@ fun AddTransactionSheet(
 
                                     if (subCats.isNotEmpty()) {
                                         HorizontalDivider(color = Color(0xFF3A3F52))
-                                        Text("Subcategory", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            text = if (activeParentName.isNotBlank()) "Subcategory of $activeParentName" else "Subcategory",
+                                            color = Color(0xFF94A3B8),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
                                         FlowRow(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalArrangement = Arrangement.spacedBy(8.dp),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
+                                            CashewPillChip(
+                                                label = "Parent only",
+                                                selected = selectedCategoryId == activeParentId,
+                                                onClick = {
+                                                    selectedCategoryId = activeParentId
+                                                    categorySelected = true
+                                                    categoryManuallyChosen = true
+                                                    step = if (amtVal <= 0.0) CashewAddStep.ENTER_AMOUNT else CashewAddStep.FULL_FORM
+                                                }
+                                            )
                                             subCats.forEach { sc ->
                                                 CashewPillChip(
-                                                    label = sc.name,
+                                                    label = "${state.categoryEmoji(sc.id)} ${sc.name}",
                                                     selected = selectedCategoryId == sc.id,
                                                     onClick = {
                                                         selectedCategoryId = sc.id
                                                         categorySelected = true
+                                                        categoryManuallyChosen = true
                                                         step = if (amtVal <= 0.0) CashewAddStep.ENTER_AMOUNT else CashewAddStep.FULL_FORM
                                                     }
                                                 )
@@ -1281,19 +1352,30 @@ fun AddTransactionSheet(
                             // STEP 2: ENTER AMOUNT WITH CALCULATOR KEYPAD (Screenshot 2)
                             // ---------------------------------------------------------
                             CashewAddStep.ENTER_AMOUNT -> {
-                                val evaluated = remember(amountText) { evaluateCalcExpression(amountText) }
-                                val displayAmount = when {
+                                var amountError by remember { mutableStateOf<String?>(null) }
+                                val groupedExpr = remember(amountText, activeCurrencySymbol) {
+                                    AmountInputHelper.formatGroupedExpression(amountText, activeCurrencySymbol)
+                                }
+                                val evaluated = remember(amountText) {
+                                    val stripped = AmountInputHelper.stripTrailingOperator(amountText)
+                                    if (stripped.isBlank()) null else evaluateCalcExpression(stripped)
+                                }
+                                val liveResultText = when {
                                     amountText.isBlank() -> "${activeCurrencySymbol}0"
-                                    evaluated != null && amountText.any { it in "+-×÷*/" } ->
-                                        "${activeCurrencySymbol}$amountText = ${formatINR(evaluated, activeCurrencySymbol)}"
-                                    else -> "${activeCurrencySymbol}$amountText"
+                                    evaluated != null && evaluated.isFinite() -> formatINR(evaluated, activeCurrencySymbol)
+                                    else -> "—"
+                                }
+                                val resultFontSize = when {
+                                    liveResultText.length <= 7 -> 34.sp
+                                    liveResultText.length <= 10 -> 28.sp
+                                    else -> 24.sp
                                 }
 
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 20.dp, vertical = 20.dp),
-                                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -1316,16 +1398,46 @@ fun AddTransactionSheet(
                                         }
                                     }
 
-                                    Text(
-                                        text = displayAmount,
-                                        color = Color.White,
-                                        fontSize = 32.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        textAlign = TextAlign.End,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
+                                    // Two right-aligned lines: grouped expression (top) + live result (bottom)
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = groupedExpr.ifBlank { " " },
+                                            color = Color(0xFF94A3B8),
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            textAlign = TextAlign.End,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = TextStyle(fontFeatureSettings = "tnum"),
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        Text(
+                                            text = liveResultText,
+                                            color = if (liveResultText == "—") Color(0xFFF87171) else Color.White,
+                                            fontSize = resultFontSize,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            textAlign = TextAlign.End,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = TextStyle(fontFeatureSettings = "tnum"),
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        if (amountError != null) {
+                                            Text(
+                                                text = amountError!!,
+                                                color = Color(0xFFFF6B6B),
+                                                fontSize = 12.sp,
+                                                textAlign = TextAlign.End,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
+                                    }
 
                                     // Wallet selector chips directly above keypad
                                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1366,17 +1478,23 @@ fun AddTransactionSheet(
                                                                 .weight(1f)
                                                                 .height(54.dp)
                                                                 .clip(RoundedCornerShape(14.dp))
-                                                                .clickable {
-                                                                    when (key) {
-                                                                        "⌫" -> if (amountText.isNotEmpty()) amountText = amountText.dropLast(1)
-                                                                        else -> amountText += key
-                                                                    }
-                                                                }
+                                                                .combinedClickable(
+                                                                    onClick = {
+                                                                        amountError = null
+                                                                        amountText = AmountInputHelper.appendKey(amountText, key)
+                                                                    },
+                                                                    onLongClick = if (key == "⌫") {
+                                                                        {
+                                                                            amountError = null
+                                                                            amountText = ""
+                                                                        }
+                                                                    } else null
+                                                                )
                                                         ) {
                                                             if (key == "⌫") {
                                                                 Icon(
                                                                     Icons.AutoMirrored.Filled.Backspace,
-                                                                    contentDescription = "Backspace",
+                                                                    contentDescription = "Backspace (hold to clear)",
                                                                     tint = Color.White,
                                                                     modifier = Modifier.size(22.dp)
                                                                 )
@@ -1397,13 +1515,21 @@ fun AddTransactionSheet(
 
                                     Button(
                                         onClick = {
-                                            val res = evaluateCalcExpression(amountText)
+                                            val cleaned = AmountInputHelper.stripTrailingOperator(amountText)
+                                            val res = evaluateCalcExpression(cleaned)
                                             if (res != null && Money.isValidAmount(res)) {
                                                 val clean = Money.sanitize(res)
                                                 amountText = if (clean % 1.0 == 0.0) clean.toLong().toString()
                                                 else String.format(Locale.US, "%.2f", clean)
+                                                amountError = null
+                                                step = CashewAddStep.FULL_FORM
+                                            } else {
+                                                amountError = if (cleaned.contains("/") || cleaned.contains("÷")) {
+                                                    "Invalid expression or division by zero"
+                                                } else {
+                                                    "Enter a valid amount greater than 0"
+                                                }
                                             }
-                                            step = CashewAddStep.FULL_FORM
                                         },
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = pillAccent,

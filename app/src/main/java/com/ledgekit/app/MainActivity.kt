@@ -11,6 +11,11 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -558,22 +563,30 @@ class MainActivity : FragmentActivity() {
                         }
                     )
                         } else {
+                    var homeFabVisible by remember { mutableStateOf(true) }
+                    LaunchedEffect(tab) { if (tab != 0) homeFabVisible = true }
                     Scaffold(
                         floatingActionButton = {
-                            FloatingActionButton(onClick = {
-                                editingTx = null
-                                showAddSheet = true
-                            }) {
-                                Icon(Icons.Default.Add, contentDescription = "Add Transaction")
+                            AnimatedVisibility(
+                                visible = tab != 0 || homeFabVisible,
+                                enter = fadeIn() + scaleIn(),
+                                exit = fadeOut() + scaleOut()
+                            ) {
+                                FloatingActionButton(onClick = {
+                                    editingTx = null
+                                    showAddSheet = true
+                                }) {
+                                    Icon(Icons.Default.Add, contentDescription = "Add Transaction")
+                                }
                             }
                         },
                         bottomBar = {
                             NavigationBar(containerColor = Color(0xFF141821)) {
-                                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Home") })
-                                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.ReceiptLong, null) }, label = { Text("Transactions") })
-                                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.PieChart, null) }, label = { Text("Budgets") })
-                                NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.Analytics, null) }, label = { Text("Insights") })
-                                NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.MoreHoriz, null) }, label = { Text("More") })
+                                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Home", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.ReceiptLong, null) }, label = { Text("Activity", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.PieChart, null) }, label = { Text("Budgets", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                                NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.Analytics, null) }, label = { Text("Insights", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                                NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.MoreHoriz, null) }, label = { Text("More", maxLines = 1, softWrap = false, fontSize = 11.sp) })
                             }
                         }
                     ) { padding ->
@@ -593,7 +606,8 @@ class MainActivity : FragmentActivity() {
                                         cashewSqlLauncher.launch(arrayOf("*/*"))
                                     },
                                     onViewAllTransactions = { tab = 1 },
-                                    onOpenExplore = { showExploreVault = true }
+                                    onOpenExplore = { showExploreVault = true },
+                                    onFabVisibleChange = { homeFabVisible = it }
                                 )
                                 1 -> CalendarScreen(
                                     state = state,

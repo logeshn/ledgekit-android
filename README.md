@@ -14,3 +14,6 @@ A local-first Android expense tracker built with **Kotlin**, **Jetpack Compose (
 - **Online Order Pipe Template:** Quick-entry builder for `Platform | Store | City | Items: ...`.
 - **Multi-Wallet & Transfers:** Separate Personal, Business, and Savings wallets with wallet-to-wallet transfers.
 - **Monthly Calendar View, Budgets & Analytics:** Daily `+income / -expense` calendar grid, parent-category charts, and biometric lock with `FLAG_SECURE`.
+
+## Recent Changes
+- **v3.5.21:** Inline parent/subcategory chips on Add/Edit Transaction, strict calculator keypad & single-line tabular amount banner, `CategoryMatcher` & meal-first OrderVault categorization, whole-word category emoji matching, Upcoming section on Home, single-line nav labels, and scroll-aware FAB.

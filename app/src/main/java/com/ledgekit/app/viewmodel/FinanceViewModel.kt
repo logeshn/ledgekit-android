@@ -42,10 +42,21 @@ data class FinanceUiState(
         categories.associateBy { it.id }
     }
 
+    private fun endOfTodayMillis(): Long = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 23)
+        set(Calendar.MINUTE, 59)
+        set(Calendar.SECOND, 59)
+        set(Calendar.MILLISECOND, 999)
+    }.timeInMillis
+
+    fun isUpcoming(tx: TransactionEntity, cutoffMillis: Long = endOfTodayMillis()): Boolean =
+        !tx.isPaid || tx.dateMillis > cutoffMillis
+
     private val walletBalances: Map<Long, Double> by lazy {
+        val cutoff = endOfTodayMillis()
         val balances = wallets.associate { it.id to it.initialBalance }.toMutableMap()
         for (tx in transactions) {
-            if (!tx.isPaid) continue
+            if (isUpcoming(tx, cutoff)) continue
             when (tx.type) {
                 TxType.INCOME -> balances[tx.walletId] = (balances[tx.walletId] ?: 0.0) + tx.amount
                 TxType.EXPENSE -> balances[tx.walletId] = (balances[tx.walletId] ?: 0.0) - tx.amount
@@ -108,14 +119,20 @@ data class FinanceUiState(
     }
 
     val monthIncome: Double
-        get() = analyticsTransactions
-            .filter { it.isPaid && it.type == TxType.INCOME && isCurrentMonth(it.dateMillis) }
-            .sumOf { it.amount }
+        get() {
+            val cutoff = endOfTodayMillis()
+            return analyticsTransactions
+                .filter { !isUpcoming(it, cutoff) && it.type == TxType.INCOME && isCurrentMonth(it.dateMillis) }
+                .sumOf { it.amount }
+        }
 
     val monthExpense: Double
-        get() = analyticsTransactions
-            .filter { it.isPaid && it.type == TxType.EXPENSE && isCurrentMonth(it.dateMillis) }
-            .sumOf { it.amount }
+        get() {
+            val cutoff = endOfTodayMillis()
+            return analyticsTransactions
+                .filter { !isUpcoming(it, cutoff) && it.type == TxType.EXPENSE && isCurrentMonth(it.dateMillis) }
+                .sumOf { it.amount }
+        }
 
     fun budgetSpent(budget: BudgetEntity): Double {
         val childIds = if (budget.categoryId != null) {
@@ -155,9 +172,10 @@ data class FinanceUiState(
             transactions.filter { it.walletId in walletIds }
         }
 
+        val cutoff = endOfTodayMillis()
         return scopedTxs
             .filter {
-                it.isPaid &&
+                !isUpcoming(it, cutoff) &&
                     it.type == TxType.EXPENSE &&
                     it.dateMillis in windowStart..now &&
                     (budget.categoryId == null || it.categoryId in childIds)
@@ -1090,7 +1108,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 val dateChanged = targetDate != tx.dateMillis
                 val titleChanged = cleanTitle != tx.title
                 val noteChanged = cleanNote != tx.note
-                if (catChanged) updatedCats++
+                if (catChanged) {
+                    updatedCats++
+                    val oldCatPath = OrderVaultStore.formatCategoryPath(tx.categoryId, allCats)
+                    AppLogger.vault("Re-categorized tx #${tx.id} '${tx.title}': '$oldCatPath' -> '$catPath'")
+                }
                 if (catChanged || dateChanged || titleChanged || noteChanged) {
                     toUpdate.add(
                         tx.copy(

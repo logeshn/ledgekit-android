@@ -1694,6 +1694,15 @@ object OrderVaultStore {
         prefs(context).edit().putBoolean("sync_smart_category", enabled).apply()
     }
 
+    const val SNACK_MAX_AMOUNT = 250.0
+    const val AFTERNOON_DINNER_CUTOFF_MINUTES = 16 * 60 + 30
+
+    private fun isMainMealText(hay: String): Boolean =
+        hay.contains("biryani") || hay.contains("briyani") || hay.contains("meals") ||
+            hay.contains("parotta") || hay.contains("dosa") || hay.contains("idli") ||
+            hay.contains("fried rice") || hay.contains("noodles") || hay.contains("thali") ||
+            hay.contains("chapati") || hay.contains("naan")
+
     fun resolveSmartCategoryId(
         order: VaultOrder,
         categories: List<CategoryEntity>,
@@ -1702,21 +1711,8 @@ object OrderVaultStore {
         val expenseCats = categories.filter { !it.isIncome }
         if (expenseCats.isEmpty()) return fallbackCategoryId ?: 1L
 
-        val catMap = expenseCats.associateBy { it.id }
-        fun findByName(vararg keywords: String, parentName: String? = null): Long? {
-            for (kw in keywords) {
-                val match = expenseCats.firstOrNull { c ->
-                    val nameOk = c.name.equals(kw, ignoreCase = true) || c.name.contains(kw, ignoreCase = true)
-                    val parentOk = if (parentName == null) true else {
-                        val p = c.parentCategoryId?.let { catMap[it] }
-                        p != null && p.name.contains(parentName, ignoreCase = true)
-                    }
-                    nameOk && parentOk
-                }
-                if (match != null) return match.id
-            }
-            return null
-        }
+        fun findByName(vararg keywords: String, parentName: String? = null): Long? =
+            CategoryMatcher.findFirst(keywords, expenseCats, parentHint = parentName)?.id
 
         val hay = "${order.restaurant} ${order.itemsSummary}".lowercase()
         val plat = order.platform.lowercase()
@@ -1727,6 +1723,25 @@ object OrderVaultStore {
             findByName(parentName)?.let { return it }
             if (fallbackNames.isNotEmpty()) findByName(*fallbackNames)?.let { return it }
             return null
+        }
+
+        fun resolveMealByTime(): Long? {
+            if (!order.hasTimeComponent || !order.hasValidDate) {
+                return findByName("Food Delivery", "Food")
+            }
+            val cal = Calendar.getInstance().apply { timeInMillis = order.dateMillis }
+            val hour = cal.get(Calendar.HOUR_OF_DAY)
+            val totalMinutes = hour * 60 + cal.get(Calendar.MINUTE)
+            return when (hour) {
+                in 5..10 -> findByName("Breakfast", parentName = "Food") ?: findByName("Breakfast")
+                in 11..15 -> findByName("Lunch", parentName = "Food") ?: findByName("Lunch")
+                in 16..17 -> if (totalMinutes < AFTERNOON_DINNER_CUTOFF_MINUTES) {
+                    findByName("Lunch", parentName = "Food") ?: findByName("Lunch")
+                } else {
+                    findByName("Dinner", parentName = "Food") ?: findByName("Dinner")
+                }
+                else -> findByName("Dinner", parentName = "Food") ?: findByName("Dinner")
+            } ?: findByName("Food Delivery", "Food")
         }
 
         if (plat.contains("zepto") || plat.contains("blinkit") || plat.contains("instamart")) {
@@ -1765,6 +1780,13 @@ object OrderVaultStore {
             findSubOrParent(arrayOf("Daily Essentials"), "Home & Groceries", "Quick Commerce", "Groceries")?.let { return it }
         }
 
+        // Meal detection comes FIRST so main meals are never misfiled under Snacks or sub-items.
+        val isMainMealItem = isMainMealText(hay)
+        if (isMainMealItem) {
+            resolveMealByTime()?.let { return it }
+            return findByName("Food Delivery", "Food") ?: fallbackCategoryId ?: expenseCats.first().id
+        }
+
         if (hay.contains("coffee") || hay.contains("starbucks") || hay.contains("cafe coffee")) {
             findSubOrParent(arrayOf("Coffee"), "Tea & Coffee")?.let { return it }
         }
@@ -1788,15 +1810,9 @@ object OrderVaultStore {
             findSubOrParent(arrayOf("Juices & Beverages"), "Snacks")?.let { return it }
         }
 
-        val isMainMealItem = hay.contains("biryani") || hay.contains("briyani") || hay.contains("meals") ||
-            hay.contains("parotta") || hay.contains("dosa") || hay.contains("idli") ||
-            hay.contains("fried rice") || hay.contains("noodles") || hay.contains("thali") ||
-            hay.contains("chapati") || hay.contains("naan")
-        if (!isMainMealItem && (
-                hay.contains("kfc") || hay.contains("fried chicken") || hay.contains("popcorn chicken") ||
-                    hay.contains("chicken wings") || hay.contains("hot wings") || hay.contains("nuggets") ||
-                    hay.contains("chicken strips") || hay.contains("shawarma")
-                )
+        if (hay.contains("kfc") || hay.contains("fried chicken") || hay.contains("popcorn chicken") ||
+            hay.contains("chicken wings") || hay.contains("hot wings") || hay.contains("nuggets") ||
+            hay.contains("chicken strips") || hay.contains("shawarma")
         ) {
             findSubOrParent(arrayOf("Chicken & Non-Veg"), "Snacks")?.let { return it }
         }
@@ -1805,11 +1821,16 @@ object OrderVaultStore {
             return findByName("Food Delivery", "Food") ?: fallbackCategoryId ?: expenseCats.first().id
         }
 
-        val hour = Calendar.getInstance().apply { timeInMillis = order.dateMillis }.get(Calendar.HOUR_OF_DAY)
+        val cal = Calendar.getInstance().apply { timeInMillis = order.dateMillis }
+        val hour = cal.get(Calendar.HOUR_OF_DAY)
         val mealSub = when (hour) {
             in 5..10 -> findByName("Breakfast", parentName = "Food") ?: findByName("Breakfast")
             in 11..15 -> findByName("Lunch", parentName = "Food") ?: findByName("Lunch")
-            in 16..17 -> findSubOrParent(arrayOf("Street Food & Quick Bites"), "Snacks") ?: findByName("Lunch", parentName = "Food")
+            in 16..17 -> if (order.amount < SNACK_MAX_AMOUNT) {
+                findSubOrParent(arrayOf("Street Food & Quick Bites"), "Snacks") ?: resolveMealByTime()
+            } else {
+                resolveMealByTime()
+            }
             else -> findByName("Dinner", parentName = "Food") ?: findByName("Dinner")
         }
         if (mealSub != null) return mealSub
@@ -1868,14 +1889,17 @@ object OrderVaultStore {
         val lower = rawSub.lowercase()
         val hay = "${order.restaurant} ${order.itemsSummary}".lowercase()
 
-        // If only parent "Food" was passed, infer meal name from timestamp so titles match "Dinner - Chennai Online Order"
+        // Derive prefix from the resolved category; if only parent "Food" / "Food Delivery" was passed,
+        // infer Breakfast/Lunch/Dinner using the meal cutoff (never "Snacks" for Food).
         val effectiveLabel = if (lower == "food" || lower == "food delivery") {
             if (order.hasTimeComponent && order.hasValidDate) {
-                val hour = Calendar.getInstance().apply { timeInMillis = order.dateMillis }.get(Calendar.HOUR_OF_DAY)
+                val cal = Calendar.getInstance().apply { timeInMillis = order.dateMillis }
+                val hour = cal.get(Calendar.HOUR_OF_DAY)
+                val totalMin = hour * 60 + cal.get(Calendar.MINUTE)
                 when (hour) {
                     in 5..10 -> "Breakfast"
                     in 11..15 -> "Lunch"
-                    in 16..17 -> "Snacks"
+                    in 16..17 -> if (totalMin < AFTERNOON_DINNER_CUTOFF_MINUTES) "Lunch" else "Dinner"
                     else -> "Dinner"
                 }
             } else "Dinner"
