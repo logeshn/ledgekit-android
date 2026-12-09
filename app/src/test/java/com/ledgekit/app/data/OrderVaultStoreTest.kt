@@ -367,11 +367,11 @@ class OrderVaultStoreTest {
         val day5 = day1 + 4 * 86_400_000L
         val earlierFuzzyOrder = VaultOrder(
             id = "ZOMATO_OTHER", platform = "Zomato", restaurant = "A2B",
-            amount = 250.0, dateMillis = day1, hasValidDate = true
+            amount = 250.0, dateMillis = day1, itemsSummary = "", hasValidDate = true
         )
         val exactIdOrder = VaultOrder(
             id = "ZOMATO_EXACT", platform = "Zomato", restaurant = "A2B",
-            amount = 250.0, dateMillis = day5, hasValidDate = true
+            amount = 250.0, dateMillis = day5, itemsSummary = "", hasValidDate = true
         )
         val tx = TransactionEntity(
             id = 10L, walletId = 1L, categoryId = 1L,
