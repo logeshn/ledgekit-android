@@ -54,7 +54,22 @@ fun BudgetsGoalsScreen(
             Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(b.name, fontWeight = FontWeight.Bold)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(b.name, fontWeight = FontWeight.Bold)
+                            if (b.categoryId == null) {
+                                Text(
+                                    text = "All Categories (unscoped)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (spent > b.limitAmount) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                Text(
+                                    text = state.categoryDisplayName(b.categoryId),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                         IconButton(onClick = { onDeleteBudget(b) }, modifier = Modifier.size(24.dp)) {
                             Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", modifier = Modifier.size(18.dp))
                         }

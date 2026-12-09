@@ -375,6 +375,9 @@ fun AddTransactionSheet(
         val finalNote = if (isOnlineOrder) buildPipeNote() else note.trim()
 
         if (initialTx != null) {
+            val resetAnchor = !isRecurring ||
+                txDateMillis != initialTx.dateMillis ||
+                recDays != initialTx.recurringDays
             val updated = initialTx.copy(
                 walletId = fromWalletId,
                 toWalletId = if (txType == TxType.TRANSFER) toWalletId else null,
@@ -386,7 +389,8 @@ fun AddTransactionSheet(
                 dateMillis = txDateMillis,
                 isPaid = isPaid,
                 isRecurring = isRecurring,
-                recurringDays = recDays
+                recurringDays = recDays,
+                recurringAnchorDay = if (resetAnchor) null else initialTx.recurringAnchorDay
             )
             if (txType != TxType.TRANSFER && onUpdateSmart != null) {
                 onUpdateSmart(updated, currentParentCategoryInput, currentSubCategoryInput)

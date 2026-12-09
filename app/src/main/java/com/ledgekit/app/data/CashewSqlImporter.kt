@@ -14,10 +14,24 @@ data class CashewImportSummary(
     val transactions: Int,
     val budgets: Int,
     val goals: Int,
-    val associatedTitles: Int
+    val associatedTitles: Int,
+    val partialCategoryBudgets: Int = 0
 )
 
 object CashewSqlImporter {
+
+    internal fun isLedgeKitOpeningBalance(name: String, note: String): Boolean {
+        return name.trim().equals("Opening Balance", ignoreCase = true) &&
+            note.trim().equals("LedgeKit Opening Balance", ignoreCase = true)
+    }
+
+    internal fun computeSignedOpeningBalance(rawAmount: Double, incomeFlag: Int): Double {
+        return if (rawAmount < 0 || incomeFlag == 0) {
+            -Money.sanitize(abs(rawAmount))
+        } else {
+            Money.sanitize(abs(rawAmount))
+        }
+    }
 
     private fun parseCashewColor(raw: String?, fallback: Long): Long {
         if (raw.isNullOrBlank()) return fallback
@@ -79,27 +93,43 @@ object CashewSqlImporter {
             val sqlDb = SQLiteDatabase.openDatabase(tempFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
             try {
                 // 1. Parse Wallets into memory
-                data class RawWallet(val pk: String, val name: String, val col: Long, val curr: String, val idx: Int)
+                data class RawWallet(val pk: String, val name: String, val col: Long, val curr: String, val initialBalance: Double, val idx: Int)
                 val defaultPalette = listOf(0xFF6366F1L, 0xFF10B981L, 0xFF0EA5E9L, 0xFFF59E0BL, 0xFFEC4899L)
                 val rawWallets = mutableListOf<RawWallet>()
                 val wCols = getTableColumns(sqlDb, "wallets")
                 if (wCols.isNotEmpty()) {
                     val colSel = if ("colour" in wCols) "colour" else "'#6366F1'"
                     val currSel = if ("currency" in wCols) "currency" else "'inr'"
+                    val initBalSel = if ("initial_balance" in wCols) "initial_balance" else "0.0"
                     val orderClause = if ("order" in wCols) "ORDER BY \"order\" ASC" else ""
-                    sqlDb.rawQuery("SELECT wallet_pk, name, $colSel, $currSel FROM wallets $orderClause", null).use { c ->
+                    sqlDb.rawQuery("SELECT wallet_pk, name, $colSel, $currSel, $initBalSel FROM wallets $orderClause", null).use { c ->
                         while (c.moveToNext()) {
                             val pk = c.getString(0)?.takeIf { it.isNotBlank() } ?: continue
                             val name = c.getString(1)?.takeIf { it.isNotBlank() } ?: "Wallet"
                             val col = parseCashewColor(c.getString(2), defaultPalette[rawWallets.size % defaultPalette.size])
-                            val curr = when ((c.getString(3) ?: "inr").lowercase()) {
-                                "inr" -> "₹"
+                            val rawCurr = (c.getString(3) ?: "inr").trim().lowercase()
+                            val curr = when (rawCurr) {
+                                "", "inr" -> "₹"
                                 "usd" -> "$"
                                 "eur" -> "€"
                                 "gbp" -> "£"
-                                else -> "₹"
+                                "jpy" -> "¥"
+                                "cny" -> "CN¥"
+                                "cad" -> "CA$"
+                                "aud" -> "A$"
+                                "sgd" -> "S$"
+                                "krw" -> "₩"
+                                "brl" -> "R$"
+                                "mxn" -> "MX$"
+                                "rub" -> "₽"
+                                "myr" -> "RM"
+                                "thb" -> "฿"
+                                "php" -> "₱"
+                                "idr" -> "Rp"
+                                else -> rawCurr.uppercase()
                             }
-                            rawWallets.add(RawWallet(pk, name, col, curr, rawWallets.size))
+                            val initBal = if (c.isNull(4)) 0.0 else Money.sanitize(c.getDouble(4))
+                            rawWallets.add(RawWallet(pk, name, col, curr, initBal, rawWallets.size))
                         }
                     }
                 }
@@ -169,7 +199,16 @@ object CashewSqlImporter {
                 }
 
                 // 4. Parse Budgets into memory
-                data class RawBudget(val name: String, val amount: Double, val colour: String?, val catFksJson: String?, val periodDays: Int, val walletFk: String?)
+                data class RawBudget(
+                    val name: String,
+                    val amount: Double,
+                    val colour: String?,
+                    val catFksJson: String?,
+                    val periodDays: Int,
+                    val walletFk: String?,
+                    val walletFksJson: String?,
+                    val hasWalletFksColumn: Boolean
+                )
                 val rawBudgets = mutableListOf<RawBudget>()
                 val bCols = getTableColumns(sqlDb, "budgets")
                 if (bCols.isNotEmpty()) {
@@ -178,12 +217,14 @@ object CashewSqlImporter {
                     val periodSel = if ("period_length" in bCols) "period_length" else "1"
                     val reoccSel = if ("reoccurrence" in bCols) "reoccurrence" else "3"
                     val walletSel = if ("wallet_fk" in bCols) "wallet_fk" else "NULL"
+                    val hasWalletFksCol = "wallet_fks" in bCols
+                    val walletFksSel = if (hasWalletFksCol) "wallet_fks" else "NULL"
                     val whereClause = if ("archived" in bCols) "WHERE archived = 0" else ""
-                    sqlDb.rawQuery("SELECT name, amount, $colSel, $catFksSel, $periodSel, $walletSel, $reoccSel FROM budgets $whereClause", null).use { c ->
+                    sqlDb.rawQuery("SELECT name, amount, $colSel, $catFksSel, $periodSel, $walletSel, $reoccSel, $walletFksSel FROM budgets $whereClause", null).use { c ->
                         while (c.moveToNext()) {
                             val bName = c.getString(0)?.takeIf { it.isNotBlank() } ?: "Budget"
-                            val bAmt = abs(c.getDouble(1))
-                            if (bAmt > 0) {
+                            val bAmt = Money.sanitize(abs(c.getDouble(1)))
+                            if (Money.isValidAmount(bAmt)) {
                                 val pLen = c.getInt(4).coerceAtLeast(1)
                                 val reocc = if (c.isNull(6)) 3 else c.getInt(6)
                                 val periodDays = when (reocc) {
@@ -192,7 +233,18 @@ object CashewSqlImporter {
                                     4 -> pLen * 365
                                     else -> pLen * 30
                                 }.coerceIn(1, 3650)
-                                rawBudgets.add(RawBudget(bName, bAmt, c.getString(2), c.getString(3), periodDays, c.getString(5)))
+                                rawBudgets.add(
+                                    RawBudget(
+                                        name = bName,
+                                        amount = bAmt,
+                                        colour = c.getString(2),
+                                        catFksJson = c.getString(3),
+                                        periodDays = periodDays,
+                                        walletFk = c.getString(5),
+                                        walletFksJson = c.getString(7),
+                                        hasWalletFksColumn = hasWalletFksCol
+                                    )
+                                )
                             }
                         }
                     }
@@ -207,8 +259,8 @@ object CashewSqlImporter {
                     val whereClause = if ("archived" in gCols) "WHERE archived = 0" else ""
                     sqlDb.rawQuery("SELECT objective_pk, name, amount, $colSel FROM objectives $whereClause", null).use { c ->
                         while (c.moveToNext()) {
-                            val gAmt = abs(c.getDouble(2))
-                            if (gAmt > 0) {
+                            val gAmt = Money.sanitize(abs(c.getDouble(2)))
+                            if (Money.isValidAmount(gAmt)) {
                                 rawGoals.add(RawGoal(c.getString(0).orEmpty(), c.getString(1)?.takeIf { it.isNotBlank() } ?: "Goal", gAmt, c.getString(3)))
                             }
                         }
@@ -238,7 +290,7 @@ object CashewSqlImporter {
                 for (rw in rawWallets) {
                     val id = nextWalletId++
                     walletPkToId[rw.pk] = id
-                    finalWallets.add(WalletEntity(id = id, name = rw.name, currencySymbol = rw.curr, initialBalance = 0.0, colorHex = rw.col))
+                    finalWallets.add(WalletEntity(id = id, name = rw.name, currencySymbol = rw.curr, initialBalance = rw.initialBalance, colorHex = rw.col))
                 }
                 val fallbackWalletId = finalWallets.firstOrNull()?.id ?: run {
                     val id = nextWalletId++
@@ -286,6 +338,7 @@ object CashewSqlImporter {
                 val consumedPks = mutableSetOf<String>()
                 val finalTxs = mutableListOf<TransactionEntity>()
                 val savedByGoalPk = mutableMapOf<String, Double>()
+                val openingBalanceCatIds = mutableSetOf<Long>()
 
                 for (st in stagedTxs) {
                     if (st.pk.isNotBlank() && st.pk in consumedPks) continue
@@ -307,23 +360,41 @@ object CashewSqlImporter {
                         if (inRow.pk.isNotBlank()) consumedPks.add(inRow.pk)
                         if (st.pk.isNotBlank()) consumedPks.add(st.pk)
 
-                        finalTxs.add(
-                            TransactionEntity(
-                                walletId = walletPkToId[outRow.walletFk] ?: fallbackWalletId,
-                                toWalletId = walletPkToId[inRow.walletFk] ?: fallbackWalletId,
-                                categoryId = mappedCatId,
-                                title = outRow.name.ifBlank { "Wallet Transfer" },
-                                note = outRow.note.ifBlank { inRow.note },
-                                amount = abs(outRow.rawAmount),
-                                type = TxType.TRANSFER,
-                                dateMillis = outRow.dateMillis,
-                                isPaid = outRow.paidFlag
+                        val transferAmt = Money.sanitize(abs(outRow.rawAmount))
+                        if (Money.isValidAmount(transferAmt)) {
+                            finalTxs.add(
+                                TransactionEntity(
+                                    walletId = walletPkToId[outRow.walletFk] ?: fallbackWalletId,
+                                    toWalletId = walletPkToId[inRow.walletFk] ?: fallbackWalletId,
+                                    categoryId = mappedCatId,
+                                    title = Money.sanitizeText(outRow.name.ifBlank { "Wallet Transfer" }),
+                                    note = Money.sanitizeText(outRow.note.ifBlank { inRow.note }),
+                                    amount = transferAmt,
+                                    type = TxType.TRANSFER,
+                                    dateMillis = outRow.dateMillis,
+                                    isPaid = outRow.paidFlag
+                                )
                             )
-                        )
+                        }
                         continue
                     }
 
                     if (st.pk.isNotBlank()) consumedPks.add(st.pk)
+
+                    // Fold LedgeKit-exported Opening Balance transaction back into wallet.initialBalance
+                    if (isLedgeKitOpeningBalance(st.name, st.note)) {
+                        openingBalanceCatIds.add(mappedCatId)
+                        val signedOpening = computeSignedOpeningBalance(st.rawAmount, st.incomeFlag)
+                        val wIdx = finalWallets.indexOfFirst { it.id == mappedWalletId }
+                        if (wIdx >= 0) {
+                            val cur = finalWallets[wIdx]
+                            finalWallets[wIdx] = cur.copy(initialBalance = Money.sanitize(cur.initialBalance + signedOpening))
+                        }
+                        continue
+                    }
+
+                    val sanitizedAmt = Money.sanitize(abs(st.rawAmount))
+                    if (!Money.isValidAmount(sanitizedAmt)) continue
 
                     // Cashew TransactionSpecialType: 3=credit (lent), 4=debt (borrowed).
                     val txType = when (st.cashewType) {
@@ -336,9 +407,9 @@ object CashewSqlImporter {
                         TransactionEntity(
                             walletId = mappedWalletId,
                             categoryId = mappedCatId,
-                            title = st.name.ifBlank { "Transaction" },
-                            note = st.note,
-                            amount = abs(st.rawAmount),
+                            title = Money.sanitizeText(st.name.ifBlank { "Transaction" }),
+                            note = Money.sanitizeText(st.note),
+                            amount = sanitizedAmt,
                             type = txType,
                             dateMillis = st.dateMillis,
                             isPaid = st.paidFlag
@@ -346,19 +417,68 @@ object CashewSqlImporter {
                     )
                 }
 
+                val usedCatIds = finalTxs.map { it.categoryId }.toSet()
+                if (finalCats.size > 1 && openingBalanceCatIds.isNotEmpty()) {
+                    val toRemoveIds = finalCats
+                        .filter { c ->
+                            c.id in openingBalanceCatIds &&
+                                c.name.equals("Opening Balance", ignoreCase = true) &&
+                                c.id !in usedCatIds
+                        }
+                        .map { it.id }
+                        .toSet()
+                    if (toRemoveIds.isNotEmpty() && finalCats.size - toRemoveIds.size >= 1) {
+                        finalCats.removeAll { it.id in toRemoveIds }
+                        catPkToId.entries.removeAll { it.value in toRemoveIds }
+                    }
+                }
+                val catById = finalCats.associateBy { it.id }
+                var partialCategoryBudgetCount = 0
                 val finalBudgets = rawBudgets.map { rb ->
-                    var mappedCat: Long? = null
+                    val mappedCats = mutableListOf<Long>()
                     if (!rb.catFksJson.isNullOrBlank()) {
                         runCatching {
                             val arr = JSONArray(rb.catFksJson)
                             for (k in 0 until arr.length()) {
                                 val fk = arr.optString(k)
-                                if (catPkToId.containsKey(fk)) {
-                                    mappedCat = catPkToId[fk]
-                                    break
-                                }
+                                catPkToId[fk]?.let { mappedCats.add(it) }
                             }
                         }
+                    }
+                    val mappedCat: Long? = when {
+                        mappedCats.isEmpty() -> null
+                        mappedCats.size == 1 -> mappedCats.first()
+                        else -> {
+                            // Only widen to a common parent if every child of that parent is included;
+                            // otherwise import as unscoped (all categories) and warn in the summary.
+                            val parents = mappedCats.map { cid -> catById[cid]?.parentCategoryId ?: cid }.distinct()
+                            val singleParent = parents.singleOrNull()
+                            val allChildrenOfParent = if (singleParent != null) {
+                                finalCats.filter { it.parentCategoryId == singleParent }.map { it.id }.toSet()
+                            } else emptySet()
+                            if (singleParent != null && allChildrenOfParent.isNotEmpty() && mappedCats.toSet().containsAll(allChildrenOfParent)) {
+                                singleParent
+                            } else {
+                                partialCategoryBudgetCount++
+                                null
+                            }
+                        }
+                    }
+                    val mappedWalletId: Long? = if (rb.hasWalletFksColumn) {
+                        if (rb.walletFksJson.isNullOrBlank()) {
+                            null
+                        } else {
+                            var found: Long? = null
+                            runCatching {
+                                val arr = JSONArray(rb.walletFksJson)
+                                if (arr.length() == 1) {
+                                    found = walletPkToId[arr.optString(0)]
+                                }
+                            }
+                            found
+                        }
+                    } else {
+                        rb.walletFk?.let { walletPkToId[it] }
                     }
                     BudgetEntity(
                         name = rb.name,
@@ -366,7 +486,7 @@ object CashewSqlImporter {
                         categoryId = mappedCat,
                         colorHex = parseCashewColor(rb.colour, 0xFF6366F1L),
                         periodDays = rb.periodDays,
-                        walletId = rb.walletFk?.let { walletPkToId[it] }
+                        walletId = mappedWalletId
                     )
                 }
 
@@ -408,7 +528,8 @@ object CashewSqlImporter {
                     transactions = finalTxs.size,
                     budgets = finalBudgets.size,
                     goals = finalGoals.size,
-                    associatedTitles = finalAssoc.size
+                    associatedTitles = finalAssoc.size,
+                    partialCategoryBudgets = partialCategoryBudgetCount
                 )
             } finally {
                 sqlDb.close()

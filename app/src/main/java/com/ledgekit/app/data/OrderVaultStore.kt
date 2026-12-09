@@ -171,36 +171,24 @@ object OrderVaultStore {
 
     private fun normalizeStatusText(raw: String?): String {
         if (raw.isNullOrBlank()) return ""
-        return raw.replace('_', ' ').replace('-', ' ').replace(Regex("\\s+"), " ").trim().lowercase()
+        return raw
+            .replace(Regex("([a-z0-9])([A-Z])"), "$1 $2")
+            .replace(Regex("([A-Z]+)([A-Z][a-z])"), "$1 $2")
+            .replace('_', ' ')
+            .replace('-', ' ')
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .lowercase()
     }
+
+    private val CANCELLED_OR_FAILED_REGEX = Regex(
+        "\\b(?:(?:order|payment|txn|tx)?(?:cancel\\w*|fail\\w*|reject\\w*|refund\\w*|abort\\w*|declin\\w*)|unpaid|unsuccessful|incomplete|not delivered|undelivered|not placed|not completed|payment pending|awaiting payment|user dropped|dropped|expired|reversed|chargeback|timed out|timeout|abandoned|void|voided)\\b"
+    )
 
     fun isStatusCancelledOrFailed(rawStatus: String?): Boolean {
         val st = normalizeStatusText(rawStatus)
         if (st.isBlank() || st == "null") return false
-        return st.contains("cancel") ||
-            st.contains("fail") ||
-            st.contains("reject") ||
-            st.contains("refund") ||
-            st.contains("abort") ||
-            st.contains("declin") ||
-            st.contains("unpaid") ||
-            st.contains("unsuccessful") ||
-            st.contains("incomplete") ||
-            st.contains("not delivered") ||
-            st.contains("undelivered") ||
-            st.contains("not placed") ||
-            st.contains("not completed") ||
-            st.contains("payment pending") ||
-            st.contains("awaiting payment") ||
-            st.contains("user dropped") ||
-            st.contains("dropped") ||
-            st.contains("expired") ||
-            st.contains("reversed") ||
-            st.contains("chargeback") ||
-            st.contains("timed out") ||
-            st.contains("timeout") ||
-            st.contains("abandoned") ||
-            st.contains("void")
+        return CANCELLED_OR_FAILED_REGEX.containsMatchIn(st)
     }
 
     private fun isPaymentStatusUnsuccessful(rawStatus: String?): Boolean {
@@ -560,9 +548,55 @@ object OrderVaultStore {
      * Parses a transaction's [TransactionEntity.sourceOrderId], supporting both single order IDs
      * and comma-separated consolidated IDs (e.g. "SWIGGY_101,ZOMATO_202").
      */
+    const val MERGED_MANUAL_PREFIX = "MERGED:"
+
+    fun isMergedManualTransaction(sourceOrderId: String?): Boolean {
+        return sourceOrderId?.startsWith(MERGED_MANUAL_PREFIX) == true
+    }
+
+    /**
+     * Two-pass OrderVault repair matching:
+     * 1. Exact canonical sourceOrderId always wins.
+     * 2. Fuzzy fallback only matches same platform + merchant + amount within ₹1.50 AND date within ±1 day.
+     */
+    fun findRepairVaultOrderIndex(
+        tx: TransactionEntity,
+        plat: String,
+        merchant: String,
+        remainingVault: List<VaultOrder>
+    ): Int {
+        val txCanonId = parseSourceOrderIds(tx.sourceOrderId).firstOrNull().orEmpty()
+        if (txCanonId.isNotBlank()) {
+            val exactIdx = remainingVault.indexOfFirst { vo ->
+                canonicalOrderId(vo.id) == txCanonId
+            }
+            if (exactIdx >= 0) return exactIdx
+        }
+        return remainingVault.indexOfFirst { vo ->
+            vo.platform.equals(plat, ignoreCase = true) &&
+                vo.restaurant.equals(merchant, ignoreCase = true) &&
+                kotlin.math.abs(vo.amount - tx.amount) <= 1.50 &&
+                (!vo.hasValidDate || kotlin.math.abs(vo.dateMillis - tx.dateMillis) <= 86_400_000L)
+        }
+    }
+
+    /**
+     * Duplicate key for OrderVault repair: keys on canonical sourceOrderId when present
+     * so two distinct same-day, same-amount orders from the same merchant are never collapsed.
+     */
+    fun repairDedupKey(tx: TransactionEntity, dayStr: String, txAmtRounded: Long): String {
+        val txCanonId = parseSourceOrderIds(tx.sourceOrderId).firstOrNull().orEmpty()
+        return if (txCanonId.isNotBlank()) {
+            "ID:$txCanonId"
+        } else {
+            "$dayStr|$txAmtRounded|${tx.title.trim().lowercase()}"
+        }
+    }
+
     fun parseSourceOrderIds(raw: String?): List<String> {
         if (raw.isNullOrBlank()) return emptyList()
-        return raw.split(',', ';')
+        return raw.removePrefix(MERGED_MANUAL_PREFIX)
+            .split(',', ';')
             .map { canonicalOrderId(it) }
             .filter { it.isNotBlank() }
             .distinct()
@@ -572,7 +606,11 @@ object OrderVaultStore {
      * Combines an existing [TransactionEntity.sourceOrderId] with one or more newly merged order IDs
      * without dropping previously linked orders.
      */
-    fun combineSourceOrderIds(existing: String?, newIds: Collection<String>): String? {
+    fun combineSourceOrderIds(
+        existing: String?,
+        newIds: Collection<String>,
+        markAsMergedManual: Boolean = false
+    ): String? {
         val combined = mutableListOf<String>()
         for (id in parseSourceOrderIds(existing)) {
             if (id !in combined) combined.add(id)
@@ -581,7 +619,12 @@ object OrderVaultStore {
             val canon = canonicalOrderId(id)
             if (canon.isNotBlank() && canon !in combined) combined.add(canon)
         }
-        return combined.takeIf { it.isNotEmpty() }?.joinToString(",")
+        val joined = combined.takeIf { it.isNotEmpty() }?.joinToString(",") ?: return null
+        return if (markAsMergedManual || isMergedManualTransaction(existing)) {
+            "$MERGED_MANUAL_PREFIX$joined"
+        } else {
+            joined
+        }
     }
 
     private fun isGenericMerchant(restaurant: String, platform: String): Boolean {

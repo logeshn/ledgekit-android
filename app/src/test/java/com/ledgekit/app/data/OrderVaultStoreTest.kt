@@ -311,4 +311,83 @@ class OrderVaultStoreTest {
         assertEquals(2, plan.actions.size)
         assertEquals(0, plan.unmatchedCount)
     }
+
+    @Test
+    fun isStatusCancelledOrFailed_handlesCamelCaseAndAvoidsFalsePositives() {
+        assertTrue(OrderVaultStore.isStatusCancelledOrFailed("paymentFailed"))
+        assertTrue(OrderVaultStore.isStatusCancelledOrFailed("orderCancelled"))
+        assertTrue(OrderVaultStore.isStatusCancelledOrFailed("ORDERCANCELLED"))
+        assertTrue(OrderVaultStore.isStatusCancelledOrFailed("PAYMENTFAILED"))
+        assertTrue(OrderVaultStore.isStatusCancelledOrFailed("USER_DROPPED"))
+        assertTrue(OrderVaultStore.isStatusCancelledOrFailed("order voided"))
+        assertFalse(OrderVaultStore.isStatusCancelledOrFailed("Avoid late fee"))
+        assertFalse(OrderVaultStore.isStatusCancelledOrFailed("Delivered"))
+    }
+
+    @Test
+    fun mergedManualSourceOrderId_roundTripsAndIdentifiesManualOrigin() {
+        val merged = OrderVaultStore.combineSourceOrderIds(
+            existing = null,
+            newIds = listOf("SWIGGY_12345"),
+            markAsMergedManual = true
+        )
+        assertTrue(OrderVaultStore.isMergedManualTransaction(merged))
+        assertEquals(listOf("SWIGGY_12345"), OrderVaultStore.parseSourceOrderIds(merged))
+
+        val appended = OrderVaultStore.combineSourceOrderIds(
+            existing = merged,
+            newIds = listOf("SWIGGY_67890")
+        )
+        assertTrue(OrderVaultStore.isMergedManualTransaction(appended))
+        assertEquals(listOf("SWIGGY_12345", "SWIGGY_67890"), OrderVaultStore.parseSourceOrderIds(appended))
+    }
+
+    @Test
+    fun repairDedupKey_keepsSameDaySameAmountDistinctOrderIdsSeparate() {
+        val day = "2026-12-08"
+        val tx1 = TransactionEntity(
+            id = 1L, walletId = 1L, categoryId = 1L,
+            title = "Groceries - Zepto", amount = 49.0, dateMillis = 1730000000000L,
+            sourceOrderId = "ZEPTO_ORD_101"
+        )
+        val tx2 = TransactionEntity(
+            id = 2L, walletId = 1L, categoryId = 1L,
+            title = "Groceries - Zepto", amount = 49.0, dateMillis = 1730000005000L,
+            sourceOrderId = "ZEPTO_ORD_102"
+        )
+        assertNotEquals(
+            OrderVaultStore.repairDedupKey(tx1, day, 49L),
+            OrderVaultStore.repairDedupKey(tx2, day, 49L)
+        )
+    }
+
+    @Test
+    fun findRepairVaultOrderIndex_prefersExactIdAndBlocksCrossDayFuzzySwap() {
+        val day1 = 1730000000000L
+        val day5 = day1 + 4 * 86_400_000L
+        val earlierFuzzyOrder = VaultOrder(
+            id = "ZOMATO_OTHER", platform = "Zomato", restaurant = "A2B",
+            amount = 250.0, dateMillis = day1, hasValidDate = true
+        )
+        val exactIdOrder = VaultOrder(
+            id = "ZOMATO_EXACT", platform = "Zomato", restaurant = "A2B",
+            amount = 250.0, dateMillis = day5, hasValidDate = true
+        )
+        val tx = TransactionEntity(
+            id = 10L, walletId = 1L, categoryId = 1L,
+            title = "A2B", amount = 250.0, dateMillis = day5,
+            sourceOrderId = "ZOMATO_EXACT"
+        )
+        // Exact ID at index 1 must beat earlier fuzzy match at index 0
+        assertEquals(
+            1,
+            OrderVaultStore.findRepairVaultOrderIndex(tx, "Zomato", "A2B", listOf(earlierFuzzyOrder, exactIdOrder))
+        )
+        // Without exact ID, a fuzzy candidate 4 days away must NOT match (prevents date swap)
+        val txNoId = tx.copy(sourceOrderId = null)
+        assertEquals(
+            -1,
+            OrderVaultStore.findRepairVaultOrderIndex(txNoId, "Zomato", "A2B", listOf(earlierFuzzyOrder))
+        )
+    }
 }

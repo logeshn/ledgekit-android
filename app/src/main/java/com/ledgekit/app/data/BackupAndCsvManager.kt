@@ -56,6 +56,18 @@ object BackupAndCsvManager {
         }
     }
 
+    internal fun resolveRestoreCategories(
+        hasCategoriesKey: Boolean,
+        parsedWallets: List<WalletEntity>,
+        parsedCats: List<CategoryEntity>,
+        existingCats: List<CategoryEntity>
+    ): List<CategoryEntity> {
+        if (parsedWallets.isEmpty() || (hasCategoriesKey && parsedCats.isEmpty())) {
+            throw IllegalArgumentException("Backup is missing wallets or categories; restore aborted to protect existing data.")
+        }
+        return if (!hasCategoriesKey && parsedCats.isEmpty()) existingCats else parsedCats
+    }
+
     // Full JSON Snapshot (ideal for Google Drive Backup via Android's native Drive picker)
     suspend fun exportFullBackupJson(dao: AppDao): String {
         val root = JSONObject()
@@ -89,6 +101,7 @@ object BackupAndCsvManager {
                 put("amount", t.amount); put("type", t.type); put("dateMillis", t.dateMillis)
                 put("isPaid", t.isPaid); put("isRecurring", t.isRecurring); put("recurringDays", t.recurringDays)
                 put("sourceOrderId", t.sourceOrderId ?: JSONObject.NULL)
+                put("recurringAnchorDay", t.recurringAnchorDay ?: JSONObject.NULL)
             })
         }
         root.put("transactions", tArr)
@@ -204,7 +217,8 @@ object BackupAndCsvManager {
                     isPaid = o.optBoolean("isPaid", true),
                     isRecurring = o.optBoolean("isRecurring", false),
                     recurringDays = o.optInt("recurringDays", 30),
-                    sourceOrderId = if (o.isNull("sourceOrderId")) null else o.optString("sourceOrderId").takeIf { it.isNotBlank() }
+                    sourceOrderId = if (o.isNull("sourceOrderId")) null else o.optString("sourceOrderId").takeIf { it.isNotBlank() },
+                    recurringAnchorDay = if (o.isNull("recurringAnchorDay")) null else o.optInt("recurringAnchorDay", -1).takeIf { it in 1..31 }
                 )
             )
         }
@@ -241,7 +255,11 @@ object BackupAndCsvManager {
             )
         }
 
-        val validCatIds = parsedCats.map { it.id }.toSet()
+        val hasCategoriesKey = root.has("categories")
+        val existingCats = if (!hasCategoriesKey && parsedCats.isEmpty()) dao.getCategoriesOnce() else emptyList()
+        val effectiveCats = resolveRestoreCategories(hasCategoriesKey, parsedWallets, parsedCats, existingCats)
+
+        val validCatIds = effectiveCats.map { it.id }.toSet()
         val aArr = root.optJSONArray("associatedTitles") ?: JSONArray()
         val parsedAssoc = mutableListOf<AssociatedTitleEntity>()
         for (i in 0 until aArr.length()) {
@@ -262,7 +280,7 @@ object BackupAndCsvManager {
 
         val validWalletIds = parsedWallets.map { it.id }.toSet()
         val fallbackWalletId = parsedWallets.firstOrNull()?.id ?: 1L
-        val fallbackCatId = parsedCats.firstOrNull()?.id ?: 1L
+        val fallbackCatId = effectiveCats.firstOrNull()?.id ?: 1L
 
         val validatedTxs = parsedTxs.map { tx ->
             tx.copy(
@@ -308,11 +326,15 @@ object BackupAndCsvManager {
             dao.clearTransactions()
             dao.clearBudgets()
             dao.clearGoals()
-            dao.clearCategories()
+            if (hasCategoriesKey || parsedCats.isNotEmpty()) {
+                dao.clearCategories()
+            }
             dao.clearWallets()
 
             parsedWallets.forEach { dao.insertWallet(it) }
-            parsedCats.forEach { dao.insertCategory(it) }
+            if (hasCategoriesKey || parsedCats.isNotEmpty()) {
+                effectiveCats.forEach { dao.insertCategory(it) }
+            }
             if (validatedTxs.isNotEmpty()) validatedTxs.chunked(500).forEach { dao.insertTransactions(it) }
             validatedBudgets.forEach { dao.insertBudget(it) }
             parsedGoals.forEach { dao.insertGoal(it) }
@@ -334,6 +356,13 @@ object BackupAndCsvManager {
         } else safe
     }
 
+    private fun unescapeFormula(raw: String?): String {
+        val s = raw.orEmpty()
+        return if (s.length >= 2 && s[0] == '\'' && s[1] in charArrayOf('=', '+', '-', '@', '\t', '\r')) {
+            s.substring(1)
+        } else s
+    }
+
     fun exportTransactionsCsv(
         transactions: List<TransactionEntity>,
         wallets: Map<Long, WalletEntity>,
@@ -348,8 +377,9 @@ object BackupAndCsvManager {
             val cat = categories[tx.categoryId]
             val parentName = cat?.parentCategoryId?.let { categories[it]?.name }
             val catLabel = if (parentName != null) "$parentName > ${cat.name}" else (cat?.name ?: "Other")
+            val formattedAmt = String.format(Locale.US, "%.2f", Money.sanitize(tx.amount))
             sb.append(
-                listOf(dateStr, tx.type, walletName, toWalletName, catLabel, tx.title, tx.amount.toString(), tx.isPaid.toString(), tx.note)
+                listOf(dateStr, tx.type, walletName, toWalletName, catLabel, tx.title, formattedAmt, tx.isPaid.toString(), tx.note)
                     .joinToString(",") { escape(it) }
             ).append("\n")
         }
@@ -381,7 +411,7 @@ object BackupAndCsvManager {
         val defaultIncCatId = categories.firstOrNull { it.isIncome }?.id ?: defaultExpCatId
 
         val existingFingerprints = existingTransactions.map { tx ->
-            "${tx.dateMillis}|${tx.type}|${tx.walletId}|${tx.toWalletId ?: -1L}|${kotlin.math.round(tx.amount * 100).toLong()}|${tx.title.trim().lowercase()}"
+            "${tx.dateMillis / 1000L}|${tx.type}|${tx.walletId}|${tx.toWalletId ?: -1L}|${kotlin.math.round(tx.amount * 100).toLong()}|${tx.title.trim().lowercase()}"
         }.toMutableSet()
 
         val out = mutableListOf<TransactionEntity>()
@@ -412,22 +442,24 @@ object BackupAndCsvManager {
 
                 val parsedDate = parseStrictDateOrNull(cols.getOrNull(dateIdx)) ?: continue
                 val platform = cols.getOrNull(pIdx)?.trim()?.lowercase().orEmpty()
-                val merchant = cols.getOrNull(merchIdx).orEmpty().ifBlank { platform.replaceFirstChar { it.uppercase() } }
-                val note = cols.getOrNull(itemsIdx).orEmpty()
+                val merchant = unescapeFormula(cols.getOrNull(merchIdx)).ifBlank { platform.replaceFirstChar { it.uppercase() } }
+                val note = unescapeFormula(cols.getOrNull(itemsIdx))
                 val isQCom = platform in listOf("zepto", "blinkit", "instamart", "flipkart_minutes", "amazon_now")
+                val cleanAmt = Money.sanitize(amount)
+                if (!Money.isValidAmount(cleanAmt)) continue
 
                 val candidate = TransactionEntity(
                     walletId = resolvedDefaultWalletId,
                     categoryId = if (isQCom) qcomCatId else foodCatId,
                     title = merchant,
                     note = if (note.isNotBlank()) "[$platform] $note" else "Imported from $platform",
-                    amount = amount,
+                    amount = cleanAmt,
                     type = TxType.EXPENSE,
                     dateMillis = parsedDate,
                     isPaid = true,
                     sourceOrderId = "CSV_$orderId"
                 )
-                val fp = "${candidate.dateMillis}|${candidate.type}|${candidate.walletId}|-1|${kotlin.math.round(candidate.amount * 100).toLong()}|${candidate.title.trim().lowercase()}"
+                val fp = "${candidate.dateMillis / 1000L}|${candidate.type}|${candidate.walletId}|-1|${kotlin.math.round(candidate.amount * 100).toLong()}|${candidate.title.trim().lowercase()}"
                 if (fp in existingFingerprints) continue
                 existingFingerprints.add(fp)
                 out.add(candidate)
@@ -442,24 +474,29 @@ object BackupAndCsvManager {
                 val paidIdx = header.indexOfFirst { it == "paid" || it == "ispaid" || it == "status" }.takeIf { it >= 0 } ?: -1
                 val noteIdx = header.indexOfFirst { it.contains("note") }.takeIf { it >= 0 } ?: 8
 
-                val rawAmt = cols.getOrNull(amtIdx)?.replace(Regex("[^0-9.-]"), "")?.trim()?.toDoubleOrNull() ?: continue
+                val rawAmtStr = unescapeFormula(cols.getOrNull(amtIdx)).trim()
+                val rawAmt = rawAmtStr.toDoubleOrNull()
+                    ?: rawAmtStr.replace(Regex("[^0-9.eE+-]"), "").toDoubleOrNull()
+                    ?: continue
+                val cleanAmt = Money.sanitize(kotlin.math.abs(rawAmt))
+                if (!Money.isValidAmount(cleanAmt)) continue
                 val parsedDate = parseStrictDateOrNull(cols.getOrNull(dateIdx)) ?: continue
                 val type = cols.getOrNull(typeIdx)?.trim()?.uppercase()?.takeIf {
                     it in listOf(TxType.EXPENSE, TxType.INCOME, TxType.TRANSFER, TxType.BORROWED, TxType.LENT)
                 } ?: if (rawAmt < 0) TxType.EXPENSE else TxType.INCOME
 
-                val rowWalletId = cols.getOrNull(walletIdx)?.trim()?.lowercase()?.let { wName ->
+                val rowWalletId = unescapeFormula(cols.getOrNull(walletIdx)).trim().lowercase().let { wName ->
                     walletByName[wName]?.id
                 } ?: resolvedDefaultWalletId
 
                 val rowToWalletId: Long? = if (type == TxType.TRANSFER) {
-                    val namedDest = cols.getOrNull(toWalletIdx)?.trim()?.lowercase()?.let { wName ->
+                    val namedDest = unescapeFormula(cols.getOrNull(toWalletIdx)).trim().lowercase().let { wName ->
                         walletByName[wName]?.id
                     }
                     namedDest ?: wallets.firstOrNull { it.id != rowWalletId }?.id
                 } else null
 
-                val catName = cols.getOrNull(catIdx).orEmpty().substringAfter(">").trim()
+                val catName = unescapeFormula(cols.getOrNull(catIdx)).substringAfter(">").trim()
                 val matchedCat = categories.firstOrNull { it.name.equals(catName, ignoreCase = true) }?.id
                     ?: if (type == TxType.INCOME) defaultIncCatId else defaultExpCatId
 
@@ -468,7 +505,7 @@ object BackupAndCsvManager {
                     pStr == "true" || pStr == "1" || pStr == "yes" || pStr == "paid"
                 } else true
 
-                val cleanTitle = cols.getOrNull(titleIdx).orEmpty().ifBlank {
+                val cleanTitle = unescapeFormula(cols.getOrNull(titleIdx)).ifBlank {
                     if (type == TxType.TRANSFER) "Wallet Transfer" else "Imported Transaction"
                 }
 
@@ -477,13 +514,13 @@ object BackupAndCsvManager {
                     toWalletId = rowToWalletId,
                     categoryId = matchedCat,
                     title = cleanTitle,
-                    note = cols.getOrNull(noteIdx).orEmpty(),
-                    amount = kotlin.math.abs(rawAmt),
+                    note = unescapeFormula(cols.getOrNull(noteIdx)),
+                    amount = cleanAmt,
                     type = type,
                     dateMillis = parsedDate,
                     isPaid = paidVal
                 )
-                val fp = "${candidate.dateMillis}|${candidate.type}|${candidate.walletId}|${candidate.toWalletId ?: -1L}|${kotlin.math.round(candidate.amount * 100).toLong()}|${candidate.title.trim().lowercase()}"
+                val fp = "${candidate.dateMillis / 1000L}|${candidate.type}|${candidate.walletId}|${candidate.toWalletId ?: -1L}|${kotlin.math.round(candidate.amount * 100).toLong()}|${candidate.title.trim().lowercase()}"
                 if (fp in existingFingerprints) continue
                 existingFingerprints.add(fp)
                 out.add(candidate)

@@ -491,13 +491,23 @@ fun HomeScreen(
                     color = Color(0xFF151922),
                     modifier = Modifier.fillMaxWidth().height(110.dp)
                 ) {
-                    val points = remember(state.filteredTransactions) {
-                        val recent = state.filteredTransactions.take(16).reversed()
+                    val points = remember(state.filteredTransactions, state.selectedWalletId) {
+                        val recent = state.filteredTransactions.filter { it.isPaid }.take(16).reversed()
                         if (recent.size < 2) listOf(100.0, 80.0, 65.0, 40.0, 20.0)
                         else {
                             var running = 0.0
                             recent.map { tx ->
-                                running += if (tx.type == TxType.INCOME || tx.type == TxType.BORROWED) tx.amount else -tx.amount
+                                running += when (tx.type) {
+                                    TxType.INCOME, TxType.BORROWED -> tx.amount
+                                    TxType.EXPENSE, TxType.LENT -> -tx.amount
+                                    TxType.TRANSFER -> when {
+                                        state.selectedWalletId == null -> 0.0
+                                        tx.walletId == state.selectedWalletId -> -tx.amount
+                                        tx.toWalletId == state.selectedWalletId -> tx.amount
+                                        else -> 0.0
+                                    }
+                                    else -> 0.0
+                                }
                                 running
                             }
                         }

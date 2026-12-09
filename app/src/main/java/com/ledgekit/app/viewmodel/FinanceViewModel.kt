@@ -108,18 +108,29 @@ data class FinanceUiState(
     }
 
     val monthIncome: Double
-        get() = filteredTransactions
+        get() = analyticsTransactions
             .filter { it.isPaid && it.type == TxType.INCOME && isCurrentMonth(it.dateMillis) }
             .sumOf { it.amount }
 
     val monthExpense: Double
-        get() = filteredTransactions
+        get() = analyticsTransactions
             .filter { it.isPaid && it.type == TxType.EXPENSE && isCurrentMonth(it.dateMillis) }
             .sumOf { it.amount }
 
     fun budgetSpent(budget: BudgetEntity): Double {
         val childIds = if (budget.categoryId != null) {
-            categories.filter { it.parentCategoryId == budget.categoryId }.map { it.id }.toSet() + budget.categoryId
+            val result = mutableSetOf(budget.categoryId)
+            val queue = ArrayDeque<Long>()
+            queue.add(budget.categoryId)
+            while (queue.isNotEmpty()) {
+                val curr = queue.removeFirst()
+                for (cat in categories) {
+                    if (cat.parentCategoryId == curr && result.add(cat.id)) {
+                        queue.add(cat.id)
+                    }
+                }
+            }
+            result
         } else emptySet()
 
         val now = System.currentTimeMillis()
@@ -184,6 +195,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     private val userNameFlow = MutableStateFlow(initialName)
     private val lastSyncFlow = MutableStateFlow(initialLastSync)
     private var cachedAccessToken: String? = null
+    private val recurringMutex = Mutex()
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -191,48 +203,49 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun nextRecurringDateMillis(fromMillis: Long, recurringDays: Int): Long {
-        if (recurringDays == 30) {
-            return Calendar.getInstance().apply {
-                timeInMillis = fromMillis
-                add(Calendar.MONTH, 1)
-            }.timeInMillis
+    fun refreshRecurringTransactions() {
+        viewModelScope.launch(Dispatchers.IO) {
+            processDueRecurringTransactions()
         }
-        return fromMillis + recurringDays.toLong() * 86_400_000L
     }
 
-    private suspend fun processDueRecurringTransactions() {
+    private suspend fun processDueRecurringTransactions() = recurringMutex.withLock {
         val db = AppDatabase.getInstance(getApplication())
         val now = System.currentTimeMillis()
         val allTxs = dao.getTransactionsOnce()
         val recurringTemplates = allTxs.filter { it.isRecurring && it.recurringDays > 0 }
-        if (recurringTemplates.isEmpty()) return
+        if (recurringTemplates.isEmpty()) return@withLock
 
         val newInstances = mutableListOf<TransactionEntity>()
         val retiredTemplates = mutableListOf<TransactionEntity>()
 
         for (tpl in recurringTemplates) {
-            var nextDue = nextRecurringDateMillis(tpl.dateMillis, tpl.recurringDays)
+            val anchorDay = tpl.recurringAnchorDay?.takeIf { it in 1..31 }
+                ?: Calendar.getInstance().apply { timeInMillis = tpl.dateMillis }.get(Calendar.DAY_OF_MONTH)
+            var step = 1
+            var nextDue = nextRecurringDateMillis(tpl.dateMillis, tpl.recurringDays, step, anchorDay)
             val generatedForTpl = mutableListOf<TransactionEntity>()
-            var guard = 0
-            while (nextDue <= now && guard < 36) {
+            while (nextDue <= now && step <= 365) {
                 generatedForTpl.add(
                     tpl.copy(
                         id = 0L,
                         dateMillis = nextDue,
                         isRecurring = false,
-                        sourceOrderId = null
+                        sourceOrderId = null,
+                        recurringAnchorDay = null
                     )
                 )
-                nextDue = nextRecurringDateMillis(nextDue, tpl.recurringDays)
-                guard++
+                step++
+                nextDue = nextRecurringDateMillis(tpl.dateMillis, tpl.recurringDays, step, anchorDay)
             }
             if (generatedForTpl.isNotEmpty()) {
-                // Keep the original entry at its real date and move the recurring flag to the latest generated copy
                 val lastIdx = generatedForTpl.lastIndex
-                generatedForTpl[lastIdx] = generatedForTpl[lastIdx].copy(isRecurring = true)
+                generatedForTpl[lastIdx] = generatedForTpl[lastIdx].copy(
+                    isRecurring = true,
+                    recurringAnchorDay = anchorDay
+                )
                 newInstances.addAll(generatedForTpl)
-                retiredTemplates.add(tpl.copy(isRecurring = false))
+                retiredTemplates.add(tpl.copy(isRecurring = false, recurringAnchorDay = null))
             }
         }
         if (newInstances.isNotEmpty() || retiredTemplates.isNotEmpty()) {
@@ -242,6 +255,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             }
         }
     }
+
 
     private val coreFlow = combine(
         dao.observeWallets(),
@@ -332,12 +346,22 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         onDone(result)
     }
 
+    private fun resetOrderVaultPrefsAfterRestore() {
+        val app = getApplication<Application>()
+        OrderVaultStore.clearSyncWalletId(app)
+        OrderVaultStore.clearSyncCategoryId(app)
+        OrderVaultStore.clearSyncedIds(app)
+        selectedWalletId.value = null
+    }
+
     fun restoreFromSignedInDrive(accessToken: String, onDone: (Result<Int>) -> Unit) = viewModelScope.launch {
         val result = runCatching {
             val json = GoogleDriveAuthManager.downloadBackupFromDrive(accessToken)
-            withContext(Dispatchers.Default) {
+            val count = withContext(Dispatchers.Default) {
                 BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, json)
             }
+            resetOrderVaultPrefsAfterRestore()
+            count
         }
         onDone(result)
     }
@@ -527,7 +551,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     .map { OrderVaultStore.canonicalOrderId(it.id) }
                     .filter { it.isNotBlank() && it !in otherLinkedIds }
                     .distinct()
-                val safeSourceId = OrderVaultStore.combineSourceOrderIds(currentTx.sourceOrderId, safeCanonIds)
+                val isManualOrigin = currentTx.sourceOrderId.isNullOrBlank() ||
+                    OrderVaultStore.isMergedManualTransaction(currentTx.sourceOrderId)
+                val safeSourceId = OrderVaultStore.combineSourceOrderIds(
+                    existing = currentTx.sourceOrderId,
+                    newIds = safeCanonIds,
+                    markAsMergedManual = isManualOrigin
+                )
                 val isConsolidated = OrderVaultStore.parseSourceOrderIds(safeSourceId).size > 1 || orders.size > 1
 
                 val newTitle = if (updateTitle && !isConsolidated) {
@@ -581,7 +611,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                         .map { OrderVaultStore.canonicalOrderId(it.id) }
                         .filter { it.isNotBlank() }
                         .distinct()
-                    val combinedSourceId = OrderVaultStore.combineSourceOrderIds(target.sourceOrderId, newCanonIds)
+                    val isManualOrigin = target.sourceOrderId.isNullOrBlank() ||
+                        OrderVaultStore.isMergedManualTransaction(target.sourceOrderId)
+                    val combinedSourceId = OrderVaultStore.combineSourceOrderIds(
+                        existing = target.sourceOrderId,
+                        newIds = newCanonIds,
+                        markAsMergedManual = isManualOrigin
+                    )
                     val mergedNote = OrderVaultStore.buildMergedLedgerNote(target.note, action.orders)
                     val catName = cats.firstOrNull { it.id == target.categoryId }?.name
                     val cleanTitle = when {
@@ -864,7 +900,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun importCashewSql(uri: Uri, onResult: (Result<CashewImportSummary>) -> Unit) = viewModelScope.launch {
         val result = withContext(Dispatchers.IO) {
             runCatching {
-                CashewSqlImporter.importFromUri(getApplication(), AppDatabase.getInstance(getApplication()), uri)
+                val summary = CashewSqlImporter.importFromUri(getApplication(), AppDatabase.getInstance(getApplication()), uri)
+                resetOrderVaultPrefsAfterRestore()
+                summary
             }
         }
         onResult(result)
@@ -898,8 +936,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             runCatching {
                 if (csvText.isBlank()) throw IllegalArgumentException("CSV file is empty.")
                 val parsed = BackupAndCsvManager.parseCsvToTransactions(csvText, targetWalletId, state.categories, state.wallets, state.transactions)
-                if (parsed.isNotEmpty()) dao.insertTransactions(parsed)
-                parsed.size
+                if (parsed.isNotEmpty()) {
+                    dao.insertTransactions(parsed).count { it != -1L }
+                } else 0
             }
         }
         onDone(result)
@@ -916,7 +955,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         val result = withContext(Dispatchers.Default) {
             runCatching {
                 if (jsonStr.isBlank()) throw IllegalArgumentException("Backup file is empty or unreadable.")
-                BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, jsonStr)
+                val count = BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, jsonStr)
+                resetOrderVaultPrefsAfterRestore()
+                count
             }
         }
         onDone(result)
@@ -948,8 +989,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
             for (tx in ovTxs) {
                 val linkedSourceIds = OrderVaultStore.parseSourceOrderIds(tx.sourceOrderId)
-                if (linkedSourceIds.size > 1) {
-                    // Consolidated manual transaction linked to multiple orders: preserve its merged note & title.
+                if (OrderVaultStore.isMergedManualTransaction(tx.sourceOrderId) || linkedSourceIds.size > 1) {
+                    // User's manual transaction merged with OrderVault orders: preserve intact.
                     remainingVault.removeAll { OrderVaultStore.canonicalOrderId(it.id) in linkedSourceIds }
                     continue
                 }
@@ -960,14 +1001,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 }
                 val (plat, merchant) = OrderVaultStore.extractPlatformAndMerchant(tx)
                 val txAmtRounded = round(tx.amount).toLong()
-
-                val matchedIdx = remainingVault.indexOfFirst { vo ->
-                    (!tx.sourceOrderId.isNullOrBlank() &&
-                        OrderVaultStore.canonicalOrderId(vo.id) == OrderVaultStore.canonicalOrderId(tx.sourceOrderId!!)) ||
-                        (vo.platform.equals(plat, ignoreCase = true) &&
-                            vo.restaurant.equals(merchant, ignoreCase = true) &&
-                            kotlin.math.abs(vo.amount - tx.amount) <= 1.50)
-                }
+                val matchedIdx = OrderVaultStore.findRepairVaultOrderIndex(tx, plat, merchant, remainingVault)
                 val matchedVo = if (matchedIdx >= 0) remainingVault.removeAt(matchedIdx) else null
                 if (matchedVo != null && OrderVaultStore.isOrderCancelledOrFailed(matchedVo)) {
                     toDelete.add(tx.id)
@@ -982,16 +1016,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 if (freeTextDate != null && dayFmt.format(Date(freeTextDate)) != dayFmt.format(Date(tx.dateMillis))) {
                     targetDate = freeTextDate
                     fixedDates++
-                } else if (matchedVo != null) {
-                    if (!matchedVo.hasValidDate && freeTextDate == null) {
-                        toDelete.add(tx.id)
-                        removedInvalid++
-                        continue
-                    }
-                    if (matchedVo.hasValidDate && dayFmt.format(Date(matchedVo.dateMillis)) != dayFmt.format(Date(tx.dateMillis))) {
-                        targetDate = matchedVo.dateMillis
-                        fixedDates++
-                    }
+                } else if (matchedVo != null && matchedVo.hasValidDate &&
+                    dayFmt.format(Date(matchedVo.dateMillis)) != dayFmt.format(Date(tx.dateMillis))
+                ) {
+                    targetDate = matchedVo.dateMillis
+                    fixedDates++
                 }
 
                 val probeForMatch = (matchedVo ?: VaultOrder(
@@ -1005,8 +1034,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 )).copy(dateMillis = targetDate)
 
                 val existingManual = OrderVaultStore.findMatchingLedgerTx(probeForMatch, manualTxs, allCats, claimedManualIds)
-                val dayKey = "${dayFmt.format(Date(targetDate))}|$txAmtRounded"
-                val ovKey = "$dayKey|${tx.title.trim().lowercase()}"
+                val ovKey = OrderVaultStore.repairDedupKey(tx, dayFmt.format(Date(targetDate)), txAmtRounded)
 
                 if (existingManual != null) claimedManualIds.add(existingManual.id)
                 if (existingManual != null || ovKey in seenOvKeys) {
@@ -1100,14 +1128,24 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun removeAllOrderVaultSyncedTransactions(onDone: (Int) -> Unit) = viewModelScope.launch {
         val removedCount = withContext(Dispatchers.IO) {
             val app = getApplication<Application>()
-            val ovIds = dao.getTransactionsOnce()
-                .filter { !it.sourceOrderId.isNullOrBlank() }
-                .map { it.id }
-            if (ovIds.isNotEmpty()) {
-                ovIds.chunked(400).forEach { chunk -> dao.deleteTransactionsByIds(chunk) }
+            val linkedTxs = dao.getTransactionsOnce().filter { !it.sourceOrderId.isNullOrBlank() }
+            val (mergedManualTxs, appCreatedOvTxs) = linkedTxs.partition { tx ->
+                OrderVaultStore.isMergedManualTransaction(tx.sourceOrderId) ||
+                    OrderVaultStore.parseSourceOrderIds(tx.sourceOrderId).size > 1
+            }
+            val db = AppDatabase.getInstance(app)
+            db.withTransaction {
+                if (mergedManualTxs.isNotEmpty()) {
+                    // Unlink manual transactions instead of deleting the user's own entries.
+                    dao.updateTransactions(mergedManualTxs.map { it.copy(sourceOrderId = null) })
+                }
+                val ovIds = appCreatedOvTxs.map { it.id }
+                if (ovIds.isNotEmpty()) {
+                    ovIds.chunked(400).forEach { chunk -> dao.deleteTransactionsByIds(chunk) }
+                }
             }
             OrderVaultStore.clearSyncedIds(app)
-            ovIds.size
+            appCreatedOvTxs.size
         }
         onDone(removedCount)
     }

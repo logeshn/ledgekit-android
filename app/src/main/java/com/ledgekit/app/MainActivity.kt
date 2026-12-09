@@ -139,6 +139,7 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                         Lifecycle.Event.ON_START -> {
+                            vm.refreshRecurringTransactions()
                             if (suppressNextRelock) {
                                 suppressNextRelock = false
                                 backgroundedAtMillis = 0L
@@ -283,9 +284,12 @@ class MainActivity : FragmentActivity() {
                     Toast.makeText(context, "Importing Cashew database...", Toast.LENGTH_SHORT).show()
                     vm.importCashewSql(uri) { res ->
                         res.onSuccess { s ->
+                            val budgetNote = if (s.partialCategoryBudgets > 0) {
+                                " (${s.partialCategoryBudgets} multi-category budget(s) set to All Categories)"
+                            } else ""
                             Toast.makeText(
                                 context,
-                                "Imported ${s.transactions} txns, ${s.categories} categories, ${s.wallets} wallets!",
+                                "Imported ${s.transactions} txns, ${s.categories} categories, ${s.wallets} wallets!$budgetNote",
                                 Toast.LENGTH_LONG
                             ).show()
                         }.onFailure { err ->

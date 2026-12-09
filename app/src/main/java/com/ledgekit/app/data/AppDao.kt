@@ -60,11 +60,11 @@ interface AppDao {
     @Query("SELECT * FROM transactions ORDER BY dateMillis DESC")
     suspend fun getTransactionsOnce(): List<TransactionEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTransaction(tx: TransactionEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertTransactions(txs: List<TransactionEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTransactions(txs: List<TransactionEntity>): List<Long>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTransactionsIgnoreConflicts(txs: List<TransactionEntity>)

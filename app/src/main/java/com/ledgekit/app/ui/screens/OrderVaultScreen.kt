@@ -686,18 +686,37 @@ fun OrderVaultScreen(
     var syncedIds by remember { mutableStateOf(OrderVaultStore.getSyncedOrderIds(context)) }
     val expenseCategories = remember(categories) { categories.filter { !it.isIncome } }
     var syncWalletId by remember(wallets, defaultWalletId) {
+        val validIds = wallets.map { it.id }.toSet()
+        val stored = OrderVaultStore.getSyncWalletId(context)?.takeIf { it in validIds }
         mutableStateOf(
-            OrderVaultStore.getSyncWalletId(context)
-                ?: defaultWalletId
+            stored
+                ?: defaultWalletId?.takeIf { it in validIds }
                 ?: wallets.firstOrNull()?.id
         )
     }
     var syncCategoryId by remember(expenseCategories) {
+        val validCatIds = expenseCategories.map { it.id }.toSet()
+        val stored = OrderVaultStore.getSyncCategoryId(context)?.takeIf { it in validCatIds }
         mutableStateOf(
-            OrderVaultStore.getSyncCategoryId(context)
+            stored
                 ?: expenseCategories.firstOrNull { it.name.equals("Food", ignoreCase = true) }?.id
                 ?: expenseCategories.firstOrNull()?.id
         )
+    }
+    LaunchedEffect(wallets, expenseCategories, existingTransactions) {
+        syncedIds = OrderVaultStore.getSyncedOrderIds(context)
+        val validWalletIds = wallets.map { it.id }.toSet()
+        if (syncWalletId !in validWalletIds) {
+            syncWalletId = OrderVaultStore.getSyncWalletId(context)?.takeIf { it in validWalletIds }
+                ?: defaultWalletId?.takeIf { it in validWalletIds }
+                ?: wallets.firstOrNull()?.id
+        }
+        val validCatIds = expenseCategories.map { it.id }.toSet()
+        if (syncCategoryId !in validCatIds) {
+            syncCategoryId = OrderVaultStore.getSyncCategoryId(context)?.takeIf { it in validCatIds }
+                ?: expenseCategories.firstOrNull { it.name.equals("Food", ignoreCase = true) }?.id
+                ?: expenseCategories.firstOrNull()?.id
+        }
     }
     var smartCategoryEnabled by remember { mutableStateOf(OrderVaultStore.isSmartCategoryEnabled(context)) }
     var syncStartDateMillis by remember { mutableLongStateOf(OrderVaultStore.getSyncStartDateMillis(context)) }
@@ -1880,7 +1899,7 @@ fun OrderVaultScreen(
             title = { Text("Remove Synced OrderVault Entries?", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "This removes only transactions synced from OrderVault (ending in Zomato/Swiggy/Zepto/Blinkit). Your Cashew & manual transactions stay untouched, and you can re-sync cleanly using your Start Date & Smart Auto-Category.",
+                    "This removes transactions created by OrderVault sync and unlinks manual entries merged in v3.5.15+. Note: manual entries merged in versions prior to v3.5.15 cannot be distinguished from app-created synced rows and will also be removed — back up first if you merged older manual transactions.",
                     fontSize = 13.sp
                 )
             },

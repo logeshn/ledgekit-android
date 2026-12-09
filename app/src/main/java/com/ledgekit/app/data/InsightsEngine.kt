@@ -180,9 +180,10 @@ object InsightsEngine {
             }
             .filter { e ->
                 if (!excludeFixed) true
-                else !e.parentCategory.contains("rent", true) &&
-                    !e.parentCategory.contains("business", true) &&
-                    !e.subCategory.contains("rent", true)
+                else {
+                    val fixedRe = Regex("\\b(?:rent|business)\\b", RegexOption.IGNORE_CASE)
+                    !fixedRe.containsMatchIn(e.parentCategory) && !fixedRe.containsMatchIn(e.subCategory)
+                }
             }
 
         val totalSpend = enriched.sumOf { it.tx.amount }
@@ -250,7 +251,7 @@ object InsightsEngine {
             val minT = onlineRows.minOf { it.tx.dateMillis }
             val maxT = onlineRows.maxOf { it.tx.dateMillis }
             val spanDays = ((maxT - minT) / 86_400_000.0).coerceAtLeast(1.0)
-            val every = spanDays / onlineRows.size
+            val every = spanDays / (onlineRows.size - 1).coerceAtLeast(1)
             val avgO = onlineRows.sumOf { it.tx.amount } / onlineRows.size
             "1 order / ${String.format(Locale.US, "%.1f", every)}d · ₹${avgO.toInt()} avg"
         } else if (onlineRows.size == 1) {

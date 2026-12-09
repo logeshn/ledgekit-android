@@ -61,7 +61,8 @@ data class TransactionEntity(
     val isPaid: Boolean = true,
     val isRecurring: Boolean = false,
     val recurringDays: Int = 30,
-    val sourceOrderId: String? = null
+    val sourceOrderId: String? = null,
+    val recurringAnchorDay: Int? = null
 )
 
 @Entity(

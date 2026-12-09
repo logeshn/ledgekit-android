@@ -91,14 +91,18 @@ fun AnalyticsScreen(state: FinanceUiState) {
     val catMap = remember(state.categories) { state.categories.associateBy { it.id } }
 
     // Filtered expense transactions matching current range + excludeFixed for inline drill-downs
+    val fixedCategoryRegex = remember { Regex("\\b(?:rent|business)\\b", RegexOption.IGNORE_CASE) }
     val rangeExpenseTxs = remember(state.analyticsTransactions, selectedRange, excludeFixed, catMap) {
         val cutoff = selectedRange.days?.let { System.currentTimeMillis() - it.toLong() * 86_400_000L } ?: 0L
         state.analyticsTransactions.filter { tx ->
             if (!tx.isPaid || tx.type != TxType.EXPENSE || tx.dateMillis < cutoff) return@filter false
             if (excludeFixed) {
                 val c = catMap[tx.categoryId]
-                val pName = (c?.parentCategoryId?.let { catMap[it]?.name } ?: c?.name ?: "").lowercase()
-                if (pName.contains("rent") || pName.contains("business")) return@filter false
+                val cName = c?.name.orEmpty()
+                val pName = c?.parentCategoryId?.let { catMap[it]?.name } ?: cName
+                if (fixedCategoryRegex.containsMatchIn(pName) || fixedCategoryRegex.containsMatchIn(cName)) {
+                    return@filter false
+                }
             }
             true
         }

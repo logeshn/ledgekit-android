@@ -157,11 +157,25 @@ object CashewSqlExporter {
                     wallets.forEachIndexed { idx, w ->
                         val pk = if (idx == 0) "0" else UUID.randomUUID().toString()
                         walletIdToPk[w.id] = pk
-                        val currCode = when (w.currencySymbol) {
+                        val currCode = when (w.currencySymbol.trim()) {
+                            "₹" -> "inr"
                             "$" -> "usd"
                             "€" -> "eur"
                             "£" -> "gbp"
-                            else -> "inr"
+                            "¥" -> "jpy"
+                            "CN¥" -> "cny"
+                            "CA$" -> "cad"
+                            "A$" -> "aud"
+                            "S$" -> "sgd"
+                            "₩" -> "krw"
+                            "R$" -> "brl"
+                            "MX$" -> "mxn"
+                            "₽" -> "rub"
+                            "RM" -> "myr"
+                            "฿" -> "thb"
+                            "₱" -> "php"
+                            "Rp" -> "idr"
+                            else -> w.currencySymbol.trim().lowercase().ifBlank { "inr" }
                         }
                         db.execSQL(
                             "INSERT INTO wallets (wallet_pk, name, colour, icon_name, date_created, date_time_modified, \"order\", currency, currency_format, decimals, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 2, 0)",
@@ -189,6 +203,39 @@ object CashewSqlExporter {
                         )
                     }
                     val defaultCatPk = catIdToPk.values.firstOrNull() ?: "uncategorized"
+                    val walletsWithOpening = wallets.mapNotNull { w ->
+                        val initBal = Money.sanitize(w.initialBalance)
+                        if (kotlin.math.abs(initBal) >= 0.01) w to initBal else null
+                    }
+                    if (walletsWithOpening.isNotEmpty()) {
+                        var obIncomeCatPk: String? = null
+                        var obExpenseCatPk: String? = null
+                        if (walletsWithOpening.any { it.second > 0.0 }) {
+                            obIncomeCatPk = UUID.randomUUID().toString()
+                            db.execSQL(
+                                "INSERT INTO categories (category_pk, name, colour, icon_name, date_created, date_time_modified, \"order\", income, main_category_pk, archived) VALUES (?, ?, ?, ?, ?, ?, ?, 1, NULL, 0)",
+                                arrayOf(obIncomeCatPk, "Opening Balance", hexToCashewColour(0xFF64748BL), "account_balance", nowSec, nowSec, categories.size + 1)
+                            )
+                        }
+                        if (walletsWithOpening.any { it.second < 0.0 }) {
+                            obExpenseCatPk = UUID.randomUUID().toString()
+                            db.execSQL(
+                                "INSERT INTO categories (category_pk, name, colour, icon_name, date_created, date_time_modified, \"order\", income, main_category_pk, archived) VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, 0)",
+                                arrayOf(obExpenseCatPk, "Opening Balance", hexToCashewColour(0xFF64748BL), "account_balance", nowSec, nowSec, categories.size + 2)
+                            )
+                        }
+                        val earliestSec = (transactions.minOfOrNull { it.dateMillis / 1000L } ?: nowSec) - 1L
+                        for ((w, initBal) in walletsWithOpening) {
+                            val wPk = walletIdToPk[w.id] ?: defaultWalletPk
+                            val obPk = UUID.randomUUID().toString()
+                            val isPos = initBal >= 0.0
+                            val obCatPk = (if (isPos) obIncomeCatPk else obExpenseCatPk) ?: defaultCatPk
+                            db.execSQL(
+                                "INSERT INTO transactions (transaction_pk, name, amount, note, category_fk, sub_category_fk, wallet_fk, date_created, date_time_modified, income, type, paid) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL, 1)",
+                                arrayOf(obPk, "Opening Balance", initBal, "LedgeKit Opening Balance", obCatPk, wPk, earliestSec, nowSec, if (isPos) 1 else 0)
+                            )
+                        }
+                    }
 
                     val catMap = categories.associateBy { it.id }
                     for (tx in transactions) {
@@ -238,11 +285,19 @@ object CashewSqlExporter {
                         val bPk = UUID.randomUUID().toString()
                         val categoryFks = b.categoryId?.let { catIdToPk[it] }
                             ?.let { org.json.JSONArray().put(it).toString() }
+                        val walletFks = b.walletId?.let { walletIdToPk[it] }
+                            ?.let { org.json.JSONArray().put(it).toString() }
                         val budgetWalletPk = b.walletId?.let { walletIdToPk[it] } ?: defaultWalletPk
-                        val periodLength = ((b.periodDays.coerceAtLeast(1) + 29) / 30).coerceAtLeast(1)
+                        val days = b.periodDays.coerceAtLeast(1)
+                        val (periodLength, reoccurrence) = when {
+                            days % 365 == 0 -> (days / 365).coerceAtLeast(1) to 4
+                            days % 30 == 0 -> (days / 30).coerceAtLeast(1) to 3
+                            days % 7 == 0 -> (days / 7).coerceAtLeast(1) to 2
+                            else -> days to 1
+                        }
                         db.execSQL(
-                            "INSERT INTO budgets (budget_pk, name, amount, colour, start_date, end_date, category_fks, income, archived, period_length, date_created, date_time_modified, pinned, \"order\", wallet_fk) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, 1, ?, ?)",
-                            arrayOf(bPk, b.name, b.limitAmount, hexToCashewColour(b.colorHex), nowSec, nowSec + b.periodDays.coerceAtLeast(1) * 86_400L, categoryFks, periodLength, nowSec, nowSec, idx, budgetWalletPk)
+                            "INSERT INTO budgets (budget_pk, name, amount, colour, start_date, end_date, wallet_fks, category_fks, income, archived, period_length, reoccurrence, date_created, date_time_modified, pinned, \"order\", wallet_fk) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, 1, ?, ?)",
+                            arrayOf(bPk, b.name, b.limitAmount, hexToCashewColour(b.colorHex), nowSec, nowSec + days * 86_400L, walletFks, categoryFks, periodLength, reoccurrence, nowSec, nowSec, idx, budgetWalletPk)
                         )
                     }
 
