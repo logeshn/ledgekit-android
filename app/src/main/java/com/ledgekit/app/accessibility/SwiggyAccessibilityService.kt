@@ -191,7 +191,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
 
         captureLoopJob = serviceScope.launch {
             while (isActive) {
-                delay(1300L)
+                delay(700L)
                 val st = SwiggyCaptureController.state.value
                 if (!st.isCapturing) break
 
@@ -263,11 +263,12 @@ class SwiggyAccessibilityService : AccessibilityService() {
                         }
                     }
 
-                    // 2. Scroll forward: try ACTION_SCROLL_FORWARD, fall back to real swipe gesture
+                    // 2. Small controlled swipe (~34% viewport, slow drag with no fling) so no card is ever
+                    // jumped over between bottom-clipped and top-clipped frames; fall back to ACTION_SCROLL_FORWARD.
                     val scrollable = findLargestScrollable(root)
-                    var moved = scrollable?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
-                    if (!moved) {
-                        moved = performSwipeUpGesture()
+                    var moved = performSwipeUpGesture()
+                    if (!moved && scrollable != null) {
+                        moved = scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
                     }
                     if (moved) {
                         scrollCount++
@@ -279,9 +280,9 @@ class SwiggyAccessibilityService : AccessibilityService() {
                     val afterLines = if (afterRoot != null) collectTexts(afterRoot, maxNodes = 2000) else emptyList()
                     val afterSig = afterLines.take(40).joinToString("|")
 
-                    // If ACTION_SCROLL_FORWARD reported true but screen didn't move, retry with a real swipe gesture
+                    // If the gesture didn't advance the list, fall back to ACTION_SCROLL_FORWARD once
                     if (moved && afterSig == sig && scrollable != null) {
-                        if (performSwipeUpGesture()) {
+                        if (scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
                             delay(850L)
                         }
                     }
@@ -331,13 +332,13 @@ class SwiggyAccessibilityService : AccessibilityService() {
         return try {
             val dm = resources.displayMetrics
             val x = dm.widthPixels * 0.5f
-            val startY = dm.heightPixels * 0.78f
-            val endY = dm.heightPixels * 0.28f
+            val startY = dm.heightPixels * 0.70f
+            val endY = dm.heightPixels * 0.36f
             val path = Path().apply {
                 moveTo(x, startY)
                 lineTo(x, endY)
             }
-            val stroke = GestureDescription.StrokeDescription(path, 0L, 420L)
+            val stroke = GestureDescription.StrokeDescription(path, 0L, 550L)
             val gesture = GestureDescription.Builder().addStroke(stroke).build()
             dispatchGesture(gesture, null, null)
         } catch (t: Throwable) {
@@ -525,6 +526,6 @@ class SwiggyAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val MAX_STAGNANT_SCROLLS = 5
-        private const val MAX_SCROLL_STEPS = 400
+        private const val MAX_SCROLL_STEPS = 800
     }
 }
