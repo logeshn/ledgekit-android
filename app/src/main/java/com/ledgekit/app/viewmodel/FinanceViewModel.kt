@@ -32,7 +32,8 @@ data class FinanceUiState(
     val userEmail: String? = null,
     val userName: String? = null,
     val lastDriveSyncMillis: Long = 0L,
-    val biometricLockEnabled: Boolean = false
+    val biometricLockEnabled: Boolean = false,
+    val onboardingCompleted: Boolean = true
 ) {
     // Cached lookups: built once per state emission instead of per row.
     // Previously categoryEmoji()/categoryDisplayName() rebuilt
@@ -201,6 +202,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     private val initialName = GoogleDriveAuthManager.getSavedName(application) ?: "Local User"
     private val initialLastSync = GoogleDriveAuthManager.getLastSyncTime(application)
     private val initialBiometricLock = appPrefs.getBoolean("biometric_lock_enabled", false)
+    private val initialOnboardingCompleted = appPrefs.getBoolean("onboarding_completed", false)
 
     private val initialDarkTheme = appPrefs.getBoolean("dark_theme", true)
     private val initialAccentHex = appPrefs.getLong("accent_hex", 0xFF6366F1L)
@@ -209,6 +211,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     private val darkTheme = MutableStateFlow(initialDarkTheme)
     private val accentHex = MutableStateFlow(initialAccentHex)
     private val biometricLockFlow = MutableStateFlow(initialBiometricLock)
+    private val onboardingCompletedFlow = MutableStateFlow(initialOnboardingCompleted)
     private val userEmailFlow = MutableStateFlow(initialEmail)
     private val userNameFlow = MutableStateFlow(initialName)
     private val lastSyncFlow = MutableStateFlow(initialLastSync)
@@ -284,8 +287,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     ) { w, c, t, b, g -> arrayOf(w, c, t, b, g) }
 
     private val authFlow = combine(userEmailFlow, userNameFlow, lastSyncFlow) { e, n, s -> Triple(e, n, s) }
-    private val prefsFlow = combine(selectedWalletId, darkTheme, accentHex, biometricLockFlow) { w, d, a, bio ->
-        arrayOf(w, d, a, bio)
+    private val prefsFlow = combine(selectedWalletId, darkTheme, accentHex, biometricLockFlow, onboardingCompletedFlow) { w, d, a, bio, onb ->
+        arrayOf(w, d, a, bio, onb)
     }
 
     val uiState: StateFlow<FinanceUiState> = combine(
@@ -308,7 +311,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             userEmail = auth.first,
             userName = auth.second,
             lastDriveSyncMillis = auth.third,
-            biometricLockEnabled = prefs[3] as Boolean
+            biometricLockEnabled = prefs[3] as Boolean,
+            onboardingCompleted = prefs[4] as Boolean
         )
     }.stateIn(
         viewModelScope,
@@ -317,13 +321,39 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             userEmail = initialEmail,
             userName = initialName,
             lastDriveSyncMillis = initialLastSync,
-            biometricLockEnabled = initialBiometricLock
+            biometricLockEnabled = initialBiometricLock,
+            onboardingCompleted = initialOnboardingCompleted
         )
     )
 
     fun setBiometricLockEnabled(enabled: Boolean) {
         appPrefs.edit().putBoolean("biometric_lock_enabled", enabled).apply()
         biometricLockFlow.value = enabled
+    }
+
+    fun updateDisplayName(rawName: String) {
+        val clean = rawName.trim().take(40)
+        if (clean.isEmpty()) return
+        val email = userEmailFlow.value.ifBlank { "offline@local" }
+        GoogleDriveAuthManager.saveSignedInUser(getApplication(), email, clean)
+        userNameFlow.value = clean
+    }
+
+    fun completeOnboarding(displayName: String?) {
+        val clean = displayName?.trim()?.take(40).orEmpty()
+        if (clean.isNotEmpty()) {
+            val email = userEmailFlow.value.ifBlank { "offline@local" }
+            GoogleDriveAuthManager.saveSignedInUser(getApplication(), email, clean)
+            userNameFlow.value = clean
+        } else if (userNameFlow.value.isBlank()) {
+            userNameFlow.value = "Friend"
+        }
+        appPrefs.edit().putBoolean("onboarding_completed", true).apply()
+        onboardingCompletedFlow.value = true
+    }
+
+    fun replayOnboarding() {
+        onboardingCompletedFlow.value = false
     }
 
     fun completeGoogleSignIn(accessToken: String, onDone: (Result<String>) -> Unit) = viewModelScope.launch {

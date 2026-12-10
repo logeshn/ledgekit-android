@@ -93,7 +93,9 @@ fun SettingsScreen(
     onRestoreDriveJson: () -> Unit,
     onSignOut: () -> Unit,
     onExportCsv: () -> Unit,
-    onImportCsv: () -> Unit
+    onImportCsv: () -> Unit,
+    onUpdateDisplayName: (String) -> Unit = {},
+    onReplayWalkthrough: () -> Unit = {}
 ) {
     var showEditDataSheet by remember { mutableStateOf(false) }
     var activeEditSection by remember { mutableStateOf(EditDataSection.NONE) }
@@ -103,6 +105,7 @@ fun SettingsScreen(
     var showConfirmRestoreLocalJson by remember { mutableStateOf(false) }
     var versionTapCount by remember { mutableIntStateOf(0) }
     var showDevTerminal by remember { mutableStateOf(false) }
+    var showEditNameDialog by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val appVersionLabel = remember(ctx) {
         runCatching {
@@ -260,7 +263,15 @@ fun SettingsScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             val isLocal = state.userEmail == "offline@local" || state.userEmail.isNullOrBlank()
-                            Text(if (isLocal) "Local-First Mode (On-Device)" else (state.userName ?: "Google Account"), fontWeight = FontWeight.Bold)
+                            val shownName = state.userName?.takeIf { it.isNotBlank() && !it.equals("Local User", ignoreCase = true) }
+                            Text(
+                                text = when {
+                                    isLocal && shownName != null -> "$shownName • Local-First Mode"
+                                    isLocal -> "Local-First Mode (On-Device)"
+                                    else -> state.userName ?: "Google Account"
+                                },
+                                fontWeight = FontWeight.Bold
+                            )
                             Text(if (isLocal) "All data stays on your phone • Google Drive optional" else state.userEmail.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                         }
                         TextButton(onClick = onSignOut) {
@@ -270,6 +281,14 @@ fun SettingsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(onClick = onBackupDriveJson, modifier = Modifier.weight(1f)) { Text("Sync to Drive") }
                         FilledTonalButton(onClick = { showConfirmRestoreDrive = true }, modifier = Modifier.weight(1f)) { Text("Restore Drive") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = { showEditNameDialog = true }, modifier = Modifier.weight(1f)) {
+                            Text("Edit Name", fontSize = 12.sp)
+                        }
+                        OutlinedButton(onClick = onReplayWalkthrough, modifier = Modifier.weight(1f)) {
+                            Text("App Walkthrough", fontSize = 12.sp)
+                        }
                     }
                 }
             }
@@ -447,6 +466,40 @@ fun SettingsScreen(
         }
     }
 
+
+
+    if (showEditNameDialog) {
+        var draftName by remember {
+            mutableStateOf(
+                state.userName?.takeIf { !it.equals("Local User", ignoreCase = true) }.orEmpty()
+            )
+        }
+        AlertDialog(
+            onDismissRequest = { showEditNameDialog = false },
+            title = { Text("Your Display Name", fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = draftName,
+                    onValueChange = { if (it.length <= 40) draftName = it },
+                    singleLine = true,
+                    placeholder = { Text("Enter your name") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = draftName.trim().isNotEmpty(),
+                    onClick = {
+                        onUpdateDisplayName(draftName.trim())
+                        showEditNameDialog = false
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditNameDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
 
     if (showDevTerminal) {
         DeveloperTerminalDialog(onDismiss = { showDevTerminal = false })

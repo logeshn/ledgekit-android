@@ -495,6 +495,11 @@ class MainActivity : FragmentActivity() {
                         onSignInClick = { requestGoogleAuth(DriveAction.SIGN_IN) },
                         onContinueOfflineClick = { vm.continueOfflineLocal() }
                     )
+                } else if (!state.onboardingCompleted) {
+                    OnboardingScreen(
+                        initialName = state.userName.orEmpty(),
+                        onFinish = { name -> vm.completeOnboarding(name) }
+                    )
                 } else {
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (showExploreVault) {
@@ -629,6 +634,8 @@ class MainActivity : FragmentActivity() {
                                 4 -> SettingsScreen(
                                     state = state,
                                     onToggleDark = vm::toggleDarkTheme,
+                                    onUpdateDisplayName = vm::updateDisplayName,
+                                    onReplayWalkthrough = vm::replayOnboarding,
                                     onToggleBiometricLock = { enable ->
                                         if (enable) {
                                             if (!canUseBiometricAuth()) {
