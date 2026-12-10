@@ -30,8 +30,8 @@ import kotlinx.coroutines.withContext
  * Optional, opt-in AccessibilityService scoped strictly to `in.swiggy.android`.
  *
  * - Performs zero work unless [SwiggyCaptureController.state] has `isCapturing == true`.
- * - Scans visible nodes across all active Swiggy windows (skipping hidden ViewPager tabs).
- * - Resilient against mid-transition stale-node exceptions so the capture loop never dies.
+ * - Uses DFS preorder traversal so card headers, items, and footers stay in visual reading order.
+ * - Resilient against mid-transition stale-node exceptions and Android 14+ sensitive-view flags.
  * - Uses `ACTION_SCROLL_FORWARD` first and falls back to real touch-gesture swiping
  *   (`dispatchGesture`) when Swiggy's Compose/Litho views ignore scroll actions.
  */
@@ -44,6 +44,11 @@ class SwiggyAccessibilityService : AccessibilityService() {
     private var scanJob: Job? = null
     private var captureLoopJob: Job? = null
     private var lastLoggedSig: String = ""
+    private var lastDiagLog: String = ""
+    private var lastDiagAtMs: Long = 0L
+    @Volatile private var lastEventPkg: String? = null
+    @Volatile private var lastEventClass: String? = null
+    @Volatile private var lastEventRoot: AccessibilityNodeInfo? = null
     private var stagnantScrolls: Int = 0
     private var scrollCount: Int = 0
     private var yearTracker: SwiggyYearTracker = SwiggyYearTracker()
@@ -73,7 +78,16 @@ class SwiggyAccessibilityService : AccessibilityService() {
         if (!SwiggyCaptureController.state.value.isCapturing) return
 
         val pkg = event?.packageName?.toString()
+        if (pkg != null) lastEventPkg = pkg
+        event?.className?.toString()?.let { cls ->
+            if (cls.isNotBlank()) lastEventClass = cls
+        }
         if (pkg != null && pkg != SwiggyCaptureController.SWIGGY_PACKAGE) return
+
+        // Capture event source root as a fallback if rootInActiveWindow is null on this Activity
+        runCatching { event?.source }.getOrNull()?.let { src ->
+            lastEventRoot = climbToRoot(src)
+        }
 
         // Debounced immediate scan on scroll/content change
         scanJob?.cancel()
@@ -108,6 +122,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
         stateWatchJob?.cancel()
         scanJob?.cancel()
         stopCaptureLoop()
+        lastEventRoot = null
         SwiggyCaptureController.setServiceConnected(false)
     }
 
@@ -116,9 +131,20 @@ class SwiggyAccessibilityService : AccessibilityService() {
         captureLoopJob = null
     }
 
+    private fun climbToRoot(node: AccessibilityNodeInfo): AccessibilityNodeInfo {
+        var cur = node
+        var hops = 0
+        while (hops < 40) {
+            val parent = runCatching { cur.parent }.getOrNull() ?: break
+            cur = parent
+            hops++
+        }
+        return cur
+    }
+
     /**
-     * Returns the best active Swiggy window root by checking `rootInActiveWindow` and all
-     * interactive `windows` (picking the Swiggy window with the most visible text nodes).
+     * Returns the best active Swiggy window root by checking `rootInActiveWindow`, all
+     * interactive `windows`, and the latest Swiggy `event.source` root fallback.
      */
     private fun findActiveSwiggyRoot(): AccessibilityNodeInfo? {
         val candidates = mutableListOf<AccessibilityNodeInfo>()
@@ -133,9 +159,24 @@ class SwiggyAccessibilityService : AccessibilityService() {
                 if (candidates.none { it == r }) candidates.add(r)
             }
         }
+        lastEventRoot?.let { r ->
+            val pkg = runCatching { r.packageName?.toString() }.getOrNull()
+            if (pkg == SwiggyCaptureController.SWIGGY_PACKAGE && candidates.none { it == r }) {
+                candidates.add(r)
+            }
+        }
         if (candidates.isEmpty()) return null
         if (candidates.size == 1) return candidates[0]
-        return candidates.maxByOrNull { collectTexts(it, maxNodes = 250).size } ?: candidates[0]
+        return candidates.maxByOrNull { collectTexts(it, maxNodes = 400).size } ?: candidates[0]
+    }
+
+    private fun logDiagThrottled(msg: String) {
+        val now = System.currentTimeMillis()
+        if (msg != lastDiagLog || (now - lastDiagAtMs) >= 6000L) {
+            lastDiagLog = msg
+            lastDiagAtMs = now
+            AppLogger.vault(msg)
+        }
     }
 
     private fun startCaptureLoop() {
@@ -143,6 +184,9 @@ class SwiggyAccessibilityService : AccessibilityService() {
         stagnantScrolls = 0
         scrollCount = 0
         lastLoggedSig = ""
+        lastDiagLog = ""
+        lastDiagAtMs = 0L
+        lastEventRoot = null
         yearTracker = SwiggyYearTracker()
 
         captureLoopJob = serviceScope.launch {
@@ -152,9 +196,26 @@ class SwiggyAccessibilityService : AccessibilityService() {
                 if (!st.isCapturing) break
 
                 try {
-                    val root = findActiveSwiggyRoot() ?: continue
-                    val allLines = collectTexts(root, maxNodes = 900)
-                    if (allLines.isEmpty()) continue
+                    val root = findActiveSwiggyRoot()
+                    if (root == null) {
+                        val activePkg = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull() ?: "null"
+                        val winSummary = runCatching {
+                            windows.mapNotNull { w ->
+                                val p = runCatching { w.root?.packageName?.toString() }.getOrNull()
+                                if (p != null) "$p(t=${w.type})" else null
+                            }.distinct().take(4).joinToString(",")
+                        }.getOrDefault("err")
+                        logDiagThrottled("A11y waiting for Swiggy window (active=$activePkg, wins=[$winSummary], lastEvt=${lastEventPkg ?: "none"}/${lastEventClass?.substringAfterLast('.') ?: "none"})")
+                        continue
+                    }
+
+                    val allLines = collectTexts(root, maxNodes = 2000)
+                    if (allLines.isEmpty()) {
+                        val childCount = runCatching { root.childCount }.getOrDefault(-1)
+                        val cls = runCatching { root.className?.toString()?.substringAfterLast('.') }.getOrNull() ?: "?"
+                        logDiagThrottled("A11y Swiggy root found but 0 texts (cls=$cls, children=$childCount, lastEvt=${lastEventClass?.substringAfterLast('.') ?: "none"})")
+                        continue
+                    }
 
                     val sig = allLines.take(40).joinToString("|")
                     val onOrdersScreen = SwiggyOrderParser.isOrdersScreen(allLines)
@@ -214,7 +275,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
 
                     delay(650L)
                     val afterRoot = findActiveSwiggyRoot()
-                    val afterLines = if (afterRoot != null) collectTexts(afterRoot, maxNodes = 900) else emptyList()
+                    val afterLines = if (afterRoot != null) collectTexts(afterRoot, maxNodes = 2000) else emptyList()
                     val afterSig = afterLines.take(40).joinToString("|")
 
                     // If ACTION_SCROLL_FORWARD reported true but screen didn't move, retry with a real swipe gesture
@@ -225,7 +286,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
                     }
 
                     val finalRoot = findActiveSwiggyRoot()
-                    val finalLines = if (finalRoot != null) collectTexts(finalRoot, maxNodes = 900) else emptyList()
+                    val finalLines = if (finalRoot != null) collectTexts(finalRoot, maxNodes = 2000) else emptyList()
                     val finalSig = finalLines.take(40).joinToString("|")
                     val afterCount = SwiggyCaptureController.state.value.capturedThisSession
 
@@ -276,7 +337,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
 
     private suspend fun scanActiveSwiggyWindow() {
         val root = findActiveSwiggyRoot() ?: return
-        val allLines = collectTexts(root, maxNodes = 900)
+        val allLines = collectTexts(root, maxNodes = 2000)
         if (!SwiggyOrderParser.isOrdersScreen(allLines)) return
 
         val orders = extractOrdersFromTree(root, allLines)
@@ -306,7 +367,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
         var visited = 0
-        while (queue.isNotEmpty() && visited < 200) {
+        while (queue.isNotEmpty() && visited < 300) {
             val node = queue.removeFirst()
             visited++
             val label = runCatching { node.text?.toString() ?: node.contentDescription?.toString() }.getOrNull()?.trim()
@@ -332,7 +393,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
         if (scrollable != null) {
             for (i in 0 until scrollable.childCount) {
                 val child = runCatching { scrollable.getChild(i) }.getOrNull() ?: continue
-                val cardLines = collectTexts(child, maxNodes = 120)
+                val cardLines = collectTexts(child, maxNodes = 250)
                 val order = SwiggyOrderParser.parseCardNodes(cardLines, now, defaultPlatform, yearTracker)
                 if (order != null) {
                     found[order.id] = order
@@ -350,22 +411,26 @@ class SwiggyAccessibilityService : AccessibilityService() {
     }
 
     private fun collectTexts(root: AccessibilityNodeInfo, maxNodes: Int): List<String> {
-        val visibleOnly = collectTextsInternal(root, maxNodes, requireVisible = true)
+        val visibleOnly = collectTextsDfs(root, maxNodes, requireVisible = true)
         if (visibleOnly.isNotEmpty()) return visibleOnly
-        return collectTextsInternal(root, maxNodes, requireVisible = false)
+        return collectTextsDfs(root, maxNodes, requireVisible = false)
     }
 
-    private fun collectTextsInternal(
+    /**
+     * Iterative DFS preorder traversal so leaf texts appear in exact top-to-bottom visual reading
+     * order (keeping each order card's restaurant, items, and footer grouped together).
+     */
+    private fun collectTextsDfs(
         root: AccessibilityNodeInfo,
         maxNodes: Int,
         requireVisible: Boolean
     ): List<String> {
         val out = mutableListOf<String>()
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.add(root)
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.addLast(root)
         var visited = 0
-        while (queue.isNotEmpty() && visited < maxNodes) {
-            val node = queue.removeFirst()
+        while (stack.isNotEmpty() && visited < maxNodes) {
+            val node = stack.removeLast()
             visited++
             val visible = !requireVisible || runCatching { node.isVisibleToUser }.getOrDefault(true)
             if (visible) {
@@ -375,11 +440,11 @@ class SwiggyAccessibilityService : AccessibilityService() {
                 if (!desc.isNullOrEmpty() && desc != txt) out.add(desc)
             }
 
-            // Always enqueue children: container ViewGroups may report isVisibleToUser=false while leaf TextViews are visible
+            // Push children in reverse so index 0 is popped first (preorder)
             val childCount = runCatching { node.childCount }.getOrDefault(0)
-            for (i in 0 until childCount) {
+            for (i in childCount - 1 downTo 0) {
                 val child = runCatching { node.getChild(i) }.getOrNull()
-                if (child != null) queue.add(child)
+                if (child != null) stack.addLast(child)
             }
         }
         return out
@@ -392,7 +457,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
         var visited = 0
-        while (queue.isNotEmpty() && visited < 400) {
+        while (queue.isNotEmpty() && visited < 500) {
             val node = queue.removeFirst()
             visited++
             if (runCatching { node.isScrollable }.getOrDefault(false)) {
@@ -419,7 +484,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
         var visited = 0
-        while (queue.isNotEmpty() && visited < 500) {
+        while (queue.isNotEmpty() && visited < 600) {
             val node = queue.removeFirst()
             visited++
             val label = runCatching { node.text?.toString() ?: node.contentDescription?.toString() }.getOrNull()
