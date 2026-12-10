@@ -98,7 +98,7 @@ object SwiggyOrderParser {
         "track order", "download invoice", "invoice", "bill details", "bill total", "total bill",
         "view more orders", "show more orders", "load more", "load more orders", "show more",
         "past orders", "my orders", "my account", "browse past orders", "orders",
-        "food", "instamart", "swiggy",
+        "food", "instamart", "swiggy", "food tab", "instamart tab", "selected",
         "delivered", "order delivered", "completed", "on time", "delivered on time",
         "go back", "open menu",
         ">", "›", "•", "|", "-", "—", "..."
@@ -510,7 +510,7 @@ object SwiggyOrderParser {
         if (lower.startsWith("rated ") || lower.startsWith("you rated")) return true
         if (lower.startsWith("reorder") || lower.startsWith("rate ")) return true
         if (lower.startsWith("your food rating") || lower.startsWith("delivery rating")) return true
-        if (lower.endsWith("double tap to open.")) return true
+        if (lower.endsWith("double tap to open.") || lower.contains("double tap to select")) return true
         return false
     }
 
