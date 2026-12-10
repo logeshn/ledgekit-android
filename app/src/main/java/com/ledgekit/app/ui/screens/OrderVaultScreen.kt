@@ -85,6 +85,7 @@ import com.ledgekit.app.data.VaultMergeResult
 import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.components.formatDateWithYear
 import com.ledgekit.app.ui.components.formatShortDate
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -1848,7 +1849,7 @@ fun OrderVaultScreen(
                                             )
                                         }
                                         Text(
-                                            text = "${o.platform} • " + (if (o.hasValidDate) formatShortDate(o.dateMillis) else "Date unknown") + if (isSynced) " • Synced" else "",
+                                            text = "${o.platform} • " + (if (o.hasValidDate) formatDateWithYear(o.dateMillis) else "Date unknown") + if (isSynced) " • Synced" else "",
                                             color = Color(0xFF94A3B8),
                                             fontSize = 11.sp
                                         )
@@ -3029,12 +3030,12 @@ private fun OrderVaultGuideOverlay(
                     )
                     VaultGuideStepRow(
                         step = "2",
-                        title = "Tap "Fetch All Orders"",
+                        title = "Tap 'Fetch All Orders'",
                         body = "LedgeKit automatically scrolls and saves your orders privately on your device (no cloud upload)."
                     )
                     VaultGuideStepRow(
                         step = "3",
-                        title = "Tap "Analyze" at top-right ↑",
+                        title = "Tap 'Analyze' at top-right ↑",
                         body = "Once fetching finishes, switch to Analyze for Yearly Spend, Top Shops, Districts, Dish Tree, and Ledger Sync."
                     )
 

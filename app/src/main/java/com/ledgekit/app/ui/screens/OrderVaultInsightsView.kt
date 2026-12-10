@@ -32,7 +32,7 @@ import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
-import com.ledgekit.app.ui.components.formatShortDate
+import com.ledgekit.app.ui.components.formatDateWithYear
 import java.text.SimpleDateFormat
 import java.util.*
 import org.json.JSONArray
@@ -1346,7 +1346,7 @@ private fun YearlyStatsDrillDownCard(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            "${o.platform} • ${formatShortDate(o.dateMillis)}",
+                            "${o.platform} • " + if (o.hasValidDate) formatDateWithYear(o.dateMillis) else "Date unknown",
                             color = Color(0xFF94A3B8),
                             fontSize = 10.sp
                         )

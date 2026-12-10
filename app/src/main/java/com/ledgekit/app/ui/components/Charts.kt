@@ -32,6 +32,10 @@ fun formatShortDate(millis: Long): String {
     return SimpleDateFormat("dd MMM, hh:mm a", Locale.US).format(Date(millis))
 }
 
+fun formatDateWithYear(millis: Long): String {
+    return SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US).format(Date(millis))
+}
+
 fun formatDateOnly(millis: Long, nowMillis: Long = System.currentTimeMillis()): String {
     val target = Calendar.getInstance().apply { timeInMillis = millis }
     val today = Calendar.getInstance().apply { timeInMillis = nowMillis }
