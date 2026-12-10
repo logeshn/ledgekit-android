@@ -143,6 +143,11 @@ class SwiggyOrderParserTest {
     fun isOrdersScreen_detectsPastOrdersAndBlocksCheckoutOtp() {
         assertTrue(SwiggyOrderParser.isOrdersScreen(listOf("PAST ORDERS", "Mani's Dum Biryani", "REORDER")))
         assertFalse(SwiggyOrderParser.isOrdersScreen(listOf("What's on your mind?", "Biryani", "Pizza")))
+        assertFalse(
+            SwiggyOrderParser.isOrdersScreen(
+                listOf("Trichy Sethuram Mess, serving South Indian, will be delivered in 30-40 min, costs ₹150 for two")
+            )
+        )
         assertFalse(SwiggyOrderParser.isOrdersScreen(listOf("PAST ORDERS", "Enter OTP", "Proceed to Pay")))
         assertTrue(SwiggyOrderParser.isLoadMoreLabel("VIEW MORE ORDERS"))
         assertFalse(SwiggyOrderParser.isLoadMoreLabel("REORDER"))

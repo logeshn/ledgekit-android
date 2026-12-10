@@ -136,9 +136,12 @@ object SwiggyOrderParser {
         if (screenLines.isEmpty()) return false
         val joined = screenLines.joinToString(" | ").lowercase()
         if (NON_ORDERS_BLOCKERS.any { joined.contains(it) }) return false
-        if (ORDERS_SCREEN_MARKERS.any { joined.contains(it) }) return true
-        // Also recognize order history screens that show "Delivered" alongside a rupee amount
-        return joined.contains("delivered") && (joined.contains("₹") || joined.contains("rs."))
+        // Reject Swiggy Home / Restaurant listing cards ("will be delivered in 30-40 min, costs ₹150 for two")
+        if (joined.contains("will be delivered in") || joined.contains("for two")) {
+            return joined.contains("past orders") || joined.contains("my orders") ||
+                joined.contains("reorder") || joined.contains("rate order")
+        }
+        return ORDERS_SCREEN_MARKERS.any { joined.contains(it) }
     }
 
     /** Returns true if a clickable button label represents "View More Orders" / pagination. */
