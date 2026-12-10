@@ -13,6 +13,7 @@ import android.widget.Toast
 import com.ledgekit.app.data.AppLogger
 import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.VaultOrder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,9 +30,10 @@ import kotlinx.coroutines.withContext
  * Optional, opt-in AccessibilityService scoped strictly to `in.swiggy.android`.
  *
  * - Performs zero work unless [SwiggyCaptureController.state] has `isCapturing == true`.
- * - Reactively starts scanning & auto-scrolling the moment capture begins.
+ * - Scans visible nodes across all active Swiggy windows (skipping hidden ViewPager tabs).
+ * - Resilient against mid-transition stale-node exceptions so the capture loop never dies.
  * - Uses `ACTION_SCROLL_FORWARD` first and falls back to real touch-gesture swiping
- *   (`dispatchGesture`) when Swiggy's custom Compose/Litho views ignore scroll actions.
+ *   (`dispatchGesture`) when Swiggy's Compose/Litho views ignore scroll actions.
  */
 class SwiggyAccessibilityService : AccessibilityService() {
 
@@ -69,15 +71,20 @@ class SwiggyAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!SwiggyCaptureController.state.value.isCapturing) return
 
-        val activePkg = rootInActiveWindow?.packageName?.toString()
-            ?: event?.packageName?.toString()
-        if (activePkg != SwiggyCaptureController.SWIGGY_PACKAGE) return
+        val pkg = event?.packageName?.toString()
+        if (pkg != null && pkg != SwiggyCaptureController.SWIGGY_PACKAGE) return
 
-        // Debounced immediate scan on scroll/content change (especially helpful in manual scroll mode)
+        // Debounced immediate scan on scroll/content change
         scanJob?.cancel()
         scanJob = serviceScope.launch {
             delay(280L)
-            scanActiveSwiggyWindow()
+            try {
+                scanActiveSwiggyWindow()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                AppLogger.warn("A11y event scan error", t)
+            }
         }
     }
 
@@ -108,6 +115,28 @@ class SwiggyAccessibilityService : AccessibilityService() {
         captureLoopJob = null
     }
 
+    /**
+     * Returns the best active Swiggy window root by checking `rootInActiveWindow` and all
+     * interactive `windows` (picking the Swiggy window with the most visible text nodes).
+     */
+    private fun findActiveSwiggyRoot(): AccessibilityNodeInfo? {
+        val candidates = mutableListOf<AccessibilityNodeInfo>()
+        runCatching { rootInActiveWindow }.getOrNull()?.let { r ->
+            if (r.packageName?.toString() == SwiggyCaptureController.SWIGGY_PACKAGE) {
+                candidates.add(r)
+            }
+        }
+        runCatching { windows }.getOrNull()?.forEach { w ->
+            val r = runCatching { w.root }.getOrNull()
+            if (r != null && r.packageName?.toString() == SwiggyCaptureController.SWIGGY_PACKAGE) {
+                if (candidates.none { it == r }) candidates.add(r)
+            }
+        }
+        if (candidates.isEmpty()) return null
+        if (candidates.size == 1) return candidates[0]
+        return candidates.maxByOrNull { collectTexts(it, maxNodes = 250).size } ?: candidates[0]
+    }
+
     private fun startCaptureLoop() {
         if (captureLoopJob?.isActive == true) return
         stagnantScrolls = 0
@@ -120,106 +149,105 @@ class SwiggyAccessibilityService : AccessibilityService() {
                 val st = SwiggyCaptureController.state.value
                 if (!st.isCapturing) break
 
-                val root = rootInActiveWindow ?: continue
-                val pkg = root.packageName?.toString()
-                if (pkg != SwiggyCaptureController.SWIGGY_PACKAGE) {
-                    continue
-                }
+                try {
+                    val root = findActiveSwiggyRoot() ?: continue
+                    val allLines = collectTexts(root, maxNodes = 900)
+                    if (allLines.isEmpty()) continue
 
-                val allLines = collectTexts(root, maxNodes = 450)
-                if (allLines.isEmpty()) continue
+                    val sig = allLines.take(40).joinToString("|")
+                    val onOrdersScreen = SwiggyOrderParser.isOrdersScreen(allLines)
 
-                val sig = allLines.take(35).joinToString("|")
-                val onOrdersScreen = SwiggyOrderParser.isOrdersScreen(allLines)
+                    if (sig != lastLoggedSig) {
+                        lastLoggedSig = sig
+                        val sample = allLines.take(12).joinToString(" | ").take(260)
+                        AppLogger.vault("A11y Swiggy screen (orders=$onOrdersScreen, nodes=${allLines.size}): $sample")
+                    }
 
-                if (sig != lastLoggedSig) {
-                    lastLoggedSig = sig
-                    val sample = allLines.take(10).joinToString(" | ").take(220)
-                    AppLogger.vault("A11y Swiggy screen (orders=$onOrdersScreen, nodes=${allLines.size}): $sample")
-                }
-
-                if (!onOrdersScreen) {
-                    SwiggyCaptureController.updateStatus("In Swiggy — open Account → Past Orders to start capturing...")
-                    continue
-                }
-
-                // Always parse visible orders first
-                val parsedNow = extractOrdersFromTree(root, allLines)
-                if (parsedNow.isNotEmpty()) {
-                    persistOrders(parsedNow)
-                }
-
-                if (!SwiggyCaptureController.state.value.autoScrollEnabled) {
-                    continue
-                }
-
-                val beforeCount = SwiggyCaptureController.state.value.capturedThisSession
-
-                // 1. Tap "View More Orders" / "Load More" if visible
-                val loadMoreNode = findClickableLoadMore(root)
-                if (loadMoreNode != null) {
-                    val clicked = loadMoreNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                    if (clicked) {
-                        scrollCount++
-                        stagnantScrolls = 0
-                        SwiggyCaptureController.recordScrollStep(
-                            scrollCount,
-                            "Tapped 'View More Orders' • ${SwiggyCaptureController.state.value.capturedThisSession} seen"
-                        )
-                        AppLogger.vault("A11y tapped View More Orders (step $scrollCount)")
-                        delay(1100L)
+                    if (!onOrdersScreen) {
+                        SwiggyCaptureController.updateStatus("In Swiggy — open Account → Past Orders to start capturing...")
                         continue
                     }
-                }
 
-                // 2. Scroll forward: try ACTION_SCROLL_FORWARD, fall back to real swipe gesture
-                val scrollable = findLargestScrollable(root)
-                var moved = scrollable?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
-                if (!moved) {
-                    moved = performSwipeUpGesture()
-                }
-                if (moved) {
-                    scrollCount++
-                    SwiggyCaptureController.recordScrollStep(scrollCount)
-                }
-
-                delay(650L)
-                val afterRoot = rootInActiveWindow
-                val afterLines = if (afterRoot != null && afterRoot.packageName?.toString() == SwiggyCaptureController.SWIGGY_PACKAGE) {
-                    collectTexts(afterRoot, maxNodes = 450)
-                } else emptyList()
-                val afterSig = afterLines.take(35).joinToString("|")
-
-                // If ACTION_SCROLL_FORWARD reported true but screen didn't move at all, retry with a real swipe gesture!
-                if (moved && afterSig == sig && scrollable != null) {
-                    if (performSwipeUpGesture()) {
-                        delay(650L)
+                    // Always parse visible orders first
+                    val parsedNow = extractOrdersFromTree(root, allLines)
+                    if (parsedNow.isNotEmpty()) {
+                        persistOrders(parsedNow)
+                    } else if (scrollCount == 0) {
+                        AppLogger.vault("A11y on orders screen but 0 cards parsed yet; sample=${allLines.take(18).joinToString(" | ").take(320)}")
                     }
-                }
 
-                val finalRoot = rootInActiveWindow
-                val finalLines = if (finalRoot != null && finalRoot.packageName?.toString() == SwiggyCaptureController.SWIGGY_PACKAGE) {
-                    collectTexts(finalRoot, maxNodes = 450)
-                } else emptyList()
-                val finalSig = finalLines.take(35).joinToString("|")
-                val afterCount = SwiggyCaptureController.state.value.capturedThisSession
+                    if (!SwiggyCaptureController.state.value.autoScrollEnabled) {
+                        continue
+                    }
 
-                if (finalSig == sig && afterCount == beforeCount) {
-                    stagnantScrolls++
-                } else {
-                    stagnantScrolls = 0
-                }
+                    val beforeCount = SwiggyCaptureController.state.value.capturedThisSession
 
-                if (stagnantScrolls >= MAX_STAGNANT_SCROLLS || scrollCount >= MAX_SCROLL_STEPS) {
-                    val finalState = SwiggyCaptureController.state.value
-                    SwiggyCaptureController.stopCapture("Swiggy App capture complete")
-                    AppLogger.vault(
-                        "A11y capture finished: ${finalState.capturedThisSession} seen, +${finalState.newlyAddedThisSession} new in $scrollCount scrolls"
-                    )
-                    showToast(
-                        "LedgeKit: Captured ${finalState.capturedThisSession} Swiggy orders (+${finalState.newlyAddedThisSession} new)"
-                    )
-                    break
+                    // 1. Tap "View More Orders" / "Load More" if visible
+                    val loadMoreNode = findClickableLoadMore(root)
+                    if (loadMoreNode != null) {
+                        val clicked = loadMoreNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                        if (clicked) {
+                            scrollCount++
+                            stagnantScrolls = 0
+                            SwiggyCaptureController.recordScrollStep(
+                                scrollCount,
+                                "Tapped 'View More Orders' • ${SwiggyCaptureController.state.value.capturedThisSession} seen"
+                            )
+                            AppLogger.vault("A11y tapped View More Orders (step $scrollCount)")
+                            delay(1100L)
+                            continue
+                        }
+                    }
+
+                    // 2. Scroll forward: try ACTION_SCROLL_FORWARD, fall back to real swipe gesture
+                    val scrollable = findLargestScrollable(root)
+                    var moved = scrollable?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+                    if (!moved) {
+                        moved = performSwipeUpGesture()
+                    }
+                    if (moved) {
+                        scrollCount++
+                        SwiggyCaptureController.recordScrollStep(scrollCount)
+                    }
+
+                    delay(650L)
+                    val afterRoot = findActiveSwiggyRoot()
+                    val afterLines = if (afterRoot != null) collectTexts(afterRoot, maxNodes = 900) else emptyList()
+                    val afterSig = afterLines.take(40).joinToString("|")
+
+                    // If ACTION_SCROLL_FORWARD reported true but screen didn't move, retry with a real swipe gesture
+                    if (moved && afterSig == sig && scrollable != null) {
+                        if (performSwipeUpGesture()) {
+                            delay(650L)
+                        }
+                    }
+
+                    val finalRoot = findActiveSwiggyRoot()
+                    val finalLines = if (finalRoot != null) collectTexts(finalRoot, maxNodes = 900) else emptyList()
+                    val finalSig = finalLines.take(40).joinToString("|")
+                    val afterCount = SwiggyCaptureController.state.value.capturedThisSession
+
+                    if (finalSig == sig && afterCount == beforeCount) {
+                        stagnantScrolls++
+                    } else {
+                        stagnantScrolls = 0
+                    }
+
+                    if (stagnantScrolls >= MAX_STAGNANT_SCROLLS || scrollCount >= MAX_SCROLL_STEPS) {
+                        val finalState = SwiggyCaptureController.state.value
+                        SwiggyCaptureController.stopCapture("Swiggy App capture complete")
+                        AppLogger.vault(
+                            "A11y capture finished: ${finalState.capturedThisSession} seen, +${finalState.newlyAddedThisSession} new in $scrollCount scrolls"
+                        )
+                        showToast(
+                            "LedgeKit: Captured ${finalState.capturedThisSession} Swiggy orders (+${finalState.newlyAddedThisSession} new)"
+                        )
+                        break
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    AppLogger.warn("A11y loop tick recovered from error", t)
                 }
             }
         }
@@ -245,10 +273,8 @@ class SwiggyAccessibilityService : AccessibilityService() {
     }
 
     private suspend fun scanActiveSwiggyWindow() {
-        val root = rootInActiveWindow ?: return
-        if (root.packageName?.toString() != SwiggyCaptureController.SWIGGY_PACKAGE) return
-
-        val allLines = collectTexts(root, maxNodes = 450)
+        val root = findActiveSwiggyRoot() ?: return
+        val allLines = collectTexts(root, maxNodes = 900)
         if (!SwiggyOrderParser.isOrdersScreen(allLines)) return
 
         val orders = extractOrdersFromTree(root, allLines)
@@ -282,8 +308,9 @@ class SwiggyAccessibilityService : AccessibilityService() {
         val scrollable = findLargestScrollable(root)
         if (scrollable != null) {
             for (i in 0 until scrollable.childCount) {
-                val child = scrollable.getChild(i) ?: continue
-                val cardLines = collectTexts(child, maxNodes = 80)
+                val child = runCatching { scrollable.getChild(i) }.getOrNull() ?: continue
+                if (!child.isVisibleToUser) continue
+                val cardLines = collectTexts(child, maxNodes = 100)
                 val order = SwiggyOrderParser.parseCardNodes(cardLines, now)
                 if (order != null) {
                     found[order.id] = order
@@ -301,6 +328,16 @@ class SwiggyAccessibilityService : AccessibilityService() {
     }
 
     private fun collectTexts(root: AccessibilityNodeInfo, maxNodes: Int): List<String> {
+        val visibleOnly = collectTextsInternal(root, maxNodes, requireVisible = true)
+        if (visibleOnly.isNotEmpty()) return visibleOnly
+        return collectTextsInternal(root, maxNodes, requireVisible = false)
+    }
+
+    private fun collectTextsInternal(
+        root: AccessibilityNodeInfo,
+        maxNodes: Int,
+        requireVisible: Boolean
+    ): List<String> {
         val out = mutableListOf<String>()
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
@@ -308,12 +345,17 @@ class SwiggyAccessibilityService : AccessibilityService() {
         while (queue.isNotEmpty() && visited < maxNodes) {
             val node = queue.removeFirst()
             visited++
-            val txt = node.text?.toString()?.trim()
+            val visible = visited == 1 || !requireVisible || runCatching { node.isVisibleToUser }.getOrDefault(true)
+            if (!visible) continue
+
+            val txt = runCatching { node.text?.toString()?.trim() }.getOrNull()
             if (!txt.isNullOrEmpty()) out.add(txt)
-            val desc = node.contentDescription?.toString()?.trim()
+            val desc = runCatching { node.contentDescription?.toString()?.trim() }.getOrNull()
             if (!desc.isNullOrEmpty() && desc != txt) out.add(desc)
-            for (i in 0 until node.childCount) {
-                val child = node.getChild(i)
+
+            val childCount = runCatching { node.childCount }.getOrDefault(0)
+            for (i in 0 until childCount) {
+                val child = runCatching { node.getChild(i) }.getOrNull()
                 if (child != null) queue.add(child)
             }
         }
@@ -327,14 +369,14 @@ class SwiggyAccessibilityService : AccessibilityService() {
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
         var visited = 0
-        while (queue.isNotEmpty() && visited < 300) {
+        while (queue.isNotEmpty() && visited < 400) {
             val node = queue.removeFirst()
             visited++
-            if (node.isScrollable) {
+            if (visited > 1 && !runCatching { node.isVisibleToUser }.getOrDefault(true)) continue
+            if (runCatching { node.isScrollable }.getOrDefault(false)) {
                 node.getBoundsInScreen(rect)
                 val height = rect.height().coerceAtLeast(0)
                 val width = rect.width().coerceAtLeast(0)
-                // Strongly prefer vertical full-screen lists over horizontal carousels
                 val verticalBonus = if (height >= width) 10_000 else 0
                 val score = verticalBonus + height + node.childCount * 10
                 if (score > bestScore) {
@@ -342,8 +384,9 @@ class SwiggyAccessibilityService : AccessibilityService() {
                     bestScore = score
                 }
             }
-            for (i in 0 until node.childCount) {
-                val child = node.getChild(i)
+            val childCount = runCatching { node.childCount }.getOrDefault(0)
+            for (i in 0 until childCount) {
+                val child = runCatching { node.getChild(i) }.getOrNull()
                 if (child != null) queue.add(child)
             }
         }
@@ -354,21 +397,23 @@ class SwiggyAccessibilityService : AccessibilityService() {
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
         var visited = 0
-        while (queue.isNotEmpty() && visited < 350) {
+        while (queue.isNotEmpty() && visited < 500) {
             val node = queue.removeFirst()
             visited++
-            val label = node.text?.toString() ?: node.contentDescription?.toString()
+            if (visited > 1 && !runCatching { node.isVisibleToUser }.getOrDefault(true)) continue
+            val label = runCatching { node.text?.toString() ?: node.contentDescription?.toString() }.getOrNull()
             if (SwiggyOrderParser.isLoadMoreLabel(label)) {
                 var target: AccessibilityNodeInfo? = node
                 var depth = 0
                 while (target != null && !target.isClickable && depth < 4) {
-                    target = target.parent
+                    target = runCatching { target.parent }.getOrNull()
                     depth++
                 }
                 if (target != null && target.isClickable) return target
             }
-            for (i in 0 until node.childCount) {
-                val child = node.getChild(i)
+            val childCount = runCatching { node.childCount }.getOrDefault(0)
+            for (i in 0 until childCount) {
+                val child = runCatching { node.getChild(i) }.getOrNull()
                 if (child != null) queue.add(child)
             }
         }
