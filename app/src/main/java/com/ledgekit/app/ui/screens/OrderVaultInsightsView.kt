@@ -100,15 +100,15 @@ private val LEADING_QTY_REGEX = Regex("""^(\d+)\s*[xX×]\s+(.+)$""")
 private val BARE_TIME_REGEX = Regex("""^\d{1,2}:\d{2}\s*(?:am|pm)?$""", RegexOption.IGNORE_CASE)
 
 private val BRACKETED_PORTION_REGEX = Regex(
-    """\s*[\[(]\s*(?:serves?\s*\d+|[\d./]+\s*(?:ml|l|g|gm|gms|grams?|kg|kgs|pc|pcs|pieces?|nos?|stick|sticks?|pack|packs?|bowl|cup|cups?|bottle|can|glass|slice|slices?)|regular|medium|large|mini|small|quarter|half|full|single|double|boneless\s*-\s*\d+\s*pcs?)\s*[\])]""",
+    """\s*[\[(]\s*(?:serves?\s*\d+|[\d./]+\s*(?:ml|l|g|gm|gms|grms|grams?|kg|kgs|pc|pcs|pieces?|nos?|stick|sticks?|pack|packs?|bowl|cup|cups?|bottle|can|glass|slice|slices?)|regular|medium|large|mini|small|quarter|half|full|single|double|boneless\s*-\s*\d+\s*pcs?)\s*[\])]""",
     RegexOption.IGNORE_CASE
 )
 private val TRAILING_DASH_WEIGHT_REGEX = Regex(
-    """\s*[-–]\s*[\d./]+\s*(?:ml|g|gm|gms|grams?|kg|pcs?|pieces?)\s*$""",
+    """\s*[-–]\s*[\d./]+\s*(?:ml|g|gm|gms|grms|grams?|kg|pcs?|pieces?)\s*$""",
     RegexOption.IGNORE_CASE
 )
 private val TRAILING_SPACE_WEIGHT_REGEX = Regex(
-    """\s+[\d./]+\s*(?:ml|gm|gms|grams?|kg|pcs?|pieces?|nos?)\b\s*$""",
+    """\s+[\d./]+\s*(?:ml|gm|gms|grms|grams?|kg|pcs?|pieces?|nos?)\b\s*$""",
     RegexOption.IGNORE_CASE
 )
 private val TRAILING_SIZE_WORD_REGEX = Regex(
@@ -131,7 +131,12 @@ private val DISH_SPELLING_RULES: List<Pair<Regex, String>> = listOf(
     Regex("""\bsukka\b""") to "chukka",
     Regex("""\bcinthamani\b""") to "chinthamani",
     Regex("""\bavacado\b""") to "avocado",
-    Regex("""\btandoor\b""") to "tandoori"
+    Regex("""\btandoor\b""") to "tandoori",
+    Regex("""\bnoodlles\b""") to "noodles",
+    Regex("""\btometo\b""") to "tomato",
+    Regex("""\bbuttter\b""") to "butter",
+    Regex("""\bkushka\b""") to "kuska",
+    Regex("""\bputting cake\b""") to "pudding cake"
 )
 
 private val DISH_CANONICAL_ALIASES: Map<String, String> = mapOf(
@@ -211,78 +216,103 @@ private fun normalizeShopKey(rawShop: String): String {
     return low.replace(Regex("""\s+"""), " ").trim()
 }
 
+private fun hasWholeWord(text: String, words: List<String>): Boolean =
+    words.any { w -> Regex("""\b${Regex.escape(w)}\b""").containsMatchIn(text) }
+
 private fun classifyDishGroup(itemName: String): Triple<String, String, Color> {
     val l = itemName.lowercase(Locale.US)
-    val isVegPrefix = listOf("paneer", "gobi", "mushroom", "egg", "veg", "baby corn", "cauliflower")
-        .any { l.contains(it) }
 
     return when {
-        // 1. Biryani (highest signal)
-        l.contains("biryani") || l.contains("biriyani") || l.contains("briyani") || l.contains("kuska") ->
-            Triple("Biryani", "🍛", Color(0xFFF59E0B))
+        // 1. Biryani & Mandhi (includes Karur/Kongu kuska/kushka & mandhi)
+        listOf("biryani", "biriyani", "briyani", "kuska", "kushka", "mandhi", "kabsa").any { l.contains(it) } ||
+            hasWholeWord(l, listOf("mandi")) ->
+            Triple("Biryani & Mandhi", "🍛", Color(0xFFF59E0B))
 
-        // 2. Drinks & Shakes (checked before Sweets so "Sweet Lemon Soda" lands here)
-        listOf(
-            "juice", "shake", "milkshake", "soda", "coffee", "tea", "coke", "pepsi",
-            "sprite", "7up", "fanta", "lassi", "falooda", "mojito", "lime", "lemonade",
-            "cooler", "badam milk", "rose milk", "jigarthanda", "water"
-        ).any { l.contains(it) } ->
+        // 2. Drinks & Shakes (whole-word for short tokens so "classic" != "lassi" and "tea cake" != "tea")
+        !l.contains("tea cake") && (
+            listOf(
+                "juice", "milkshake", "thickshake", "smoothie", "smoodie", "coffee",
+                "cappuccino", "latte", "espresso", "sulaimani", "falooda", "mojito",
+                "lemonade", "cooler", "badam milk", "rose milk", "jigarthanda",
+                "nannari", "sarbath", "buttermilk", "neer mor", "elaneer", "tender coconut"
+            ).any { l.contains(it) } ||
+                hasWholeWord(l, listOf("shake", "soda", "tea", "chai", "coke", "pepsi", "sprite", "7up", "fanta", "limca", "lassi", "lime", "water"))
+            ) ->
             Triple("Drinks & Shakes", "🥤", Color(0xFF38BDF8))
 
-        // 3. Sweets & Desserts (checked before roast/roll so "Roasted Almond Kulfi" & "Roll Cake" land here)
+        // 3. Sweets & Desserts (Karur bakeries/ice cream chains + traditional sweets)
         listOf(
-            "kulfi", "ice cream", "cornetto", "katli", "kathli", "cake", "brownie", "tiramisu",
-            "rasgulla", "churro", "halwa", "jamun", "pastry", "dessert", "payasam", "palkova",
-            "mysore pak", "laddu", "ladoo", "barfi", "burfi", "peda", "jalebi", "sweet",
-            "rasmalai", "sundae", "waffle", "donut", "doughnut", "mousse", "pudding",
-            "kaju biscuit", "cookie"
+            "kulfi", "ice cream", "ibaco", "cornetto", "sundae", "gelato", "katli", "kathli",
+            "cake", "pastry", "brownie", "tiramisu", "kunafa", "tres leches", "cheesecake",
+            "churro", "waffle", "pancake", "donut", "doughnut", "mousse", "pudding",
+            "cupcake", "muffin", "halwa", "jamun", "rasgulla", "rasmalai", "payasam",
+            "palkova", "mysore pak", "laddu", "ladoo", "jangiri", "jalebi", "badusha",
+            "barfi", "burfi", "peda", "soan papdi", "sweet", "dessert",
+            "kaju biscuit", "cookie", "mango duet"
         ).any { l.contains(it) } ->
             Triple("Sweets & Desserts", "🍨", Color(0xFFA855F7))
 
-        // 4. Shawarma & Rolls
-        listOf("shawarma", "roll", "wrap", "kathi", "frankie").any { l.contains(it) } ->
+        // 4. Fried Chicken & Buckets (KFC, Meat & Eat, Al Habibi, Mingles, Popcorn, Wings, Strips, Nuggets)
+        listOf("burger", "atho", "shawarma", "parotta").none { l.contains(it) } &&
+            listOf(
+                "mingles", "bucket", "popcorn", "fried chicken", "crispy chicken", "broasted",
+                "nuggets", "wings", "strips", "chicken pops", "crave box", "kfc",
+                "hot & crispy", "hot and crispy", "chicken tenders", "poppers", "drumstick", "chizza"
+            ).any { l.contains(it) } ->
+            Triple("Fried Chicken & Buckets", "🍗", Color(0xFFEF4444))
+
+        // 5. Shawarma & Rolls (Zwarma, Arabic/Peri Peri Shawarma, Kathi/Wraps)
+        listOf("shawarma", "zwarma", "kathi", "frankie", "wrap").any { l.contains(it) } ||
+            hasWholeWord(l, listOf("roll", "rolls")) ->
             Triple("Shawarma & Rolls", "🌯", Color(0xFFEC4899))
 
-        // 5. Burgers, Pizza & Snacks
+        // 6. Rice, Noodles & Breads (checked before Snacks/Starters so Bun Parotta, Tandoori Roti, Egg Fried Rice land here)
         listOf(
-            "burger", "sandwich", "fries", "french fries", "pizza", "garlic bread",
-            "pav bhaji", "samosa", "puff", "pakoda", "pakora", "bajji", "murukku",
-            "mixture", "boondhi", "bun", "momos", "momo", "milk bread"
-        ).any { l.contains(it) } ->
-            Triple("Burgers, Pizza & Snacks", "🍔", Color(0xFFF97316))
-
-        // 6. Rice, Noodles & Breads (checked before tandoori so "Tandoori Roti" lands here)
-        listOf(
-            "fried rice", "noodles", "parotta", "parota", "kothu", "nasi goreng", "atho",
-            "pasta", "maggi", "naan", "roti", "chapati", "pulka", "phulka", "kulcha", "white rice"
+            "fried rice", "noodles", "hakka", "chowmein", "parotta", "parota", "veechu",
+            "kothu", "nasi goreng", "atho", "bejo", "mohinga", "pasta", "maggi",
+            "naan", "roti", "chapati", "pulka", "phulka", "kulcha", "rumali",
+            "white rice", "schezwan rice", "paneer rice", "chicken rice", "egg rice"
         ).any { l.contains(it) } ->
             Triple("Rice, Noodles & Breads", "🍜", Color(0xFF0EA5E9))
 
-        // 7. Chicken & Non-Veg (excluding Paneer/Gobi/Mushroom/Egg starters)
-        !isVegPrefix && listOf(
-            "chicken", "wings", "popcorn", "kfc", "mingles", "bucket", "strips", "nuggets",
-            "lollipop", "varuval", "chukka", "sukka", "grilled", "tandoori", "alfaham",
-            "al faham", "bbq", "tikka", "kebab", "kabab", "mutton", "fish", "prawn",
-            "prawns", "crab", "pepper fry", "chinthamani", "pallipalayam", "boneless chilli", "65"
-        ).any { l.contains(it) } ->
-            Triple("Chicken & Non-Veg", "🍗", Color(0xFFEF4444))
-
-        // 8. Eggs, Paneer & Veg Starters
+        // 7. Burgers, Pizza & Snacks (Karur chaat, bakery snacks, burgers, pizza, momos)
         listOf(
-            "egg", "muttai", "omelette", "omlette", "kalaki", "kalakki", "half boil",
-            "paneer", "gobi", "mushroom", "baby corn", "veg manchurian", "chilli gobi",
-            "dal", "chana", "rajma", "aloo"
-        ).any { l.contains(it) } ->
-            Triple("Eggs, Paneer & Veg", "🥚", Color(0xFF22C55E))
+            "burger", "zinger", "sandwich", "fries", "french fries", "pizza", "garlic bread",
+            "calzone", "pav bhaji", "pani puri", "bhel", "chaat", "samosa", "puff",
+            "pakoda", "pakora", "bajji", "bonda", "murukku", "mixture", "boondhi",
+            "bun butter", "milk bread", "momos", "momo", "cutlet", "vada pav", "dabeli",
+            "nachos", "taco"
+        ).any { l.contains(it) } ||
+            hasWholeWord(l, listOf("bun", "sub", "chat")) ->
+            Triple("Burgers, Pizza & Snacks", "🍔", Color(0xFFEAB308))
 
-        // 9. South Indian & Tiffin
+        // 8. South Indian & Tiffin (checked before Starters so Egg Dosa, Egg Paniyaram, Meals & Satti Soru land here)
         listOf(
             "dosa", "roast", "idli", "idly", "pongal", "vada", "vadai", "uttapam", "uthappam",
-            "meal", "meals", "curd rice", "ghee rice", "poori", "puri", "tiffin", "sambar",
-            "chutney", "upma", "kichadi", "appam", "idiyappam", "paniyaram", "rasam",
-            "rava", "lemon rice", "tamarind rice", "tomato rice", "pulao", "pulav"
-        ).any { l.contains(it) } ->
+            "meals", "thali", "virunthu", "curd rice", "ghee rice", "sambar rice", "lemon rice",
+            "tamarind rice", "tomato rice", "arisi paruppu", "pazhayasoru", "pulao", "pulav",
+            "khichdi", "poori", "puri", "tiffin", "sambar", "chutney", "upma", "kichadi",
+            "appam", "idiyappam", "puttu", "sevai", "adai", "pesarattu", "paniyaram",
+            "rasam", "rava", "satti soru"
+        ).any { l.contains(it) } ||
+            hasWholeWord(l, listOf("meal")) ->
             Triple("South Indian & Tiffin", "🥞", Color(0xFF10B981))
+
+        // 9. Starters, Grill & Curries (ALL non-veg, veg & egg starters + Kongu/Chettinad dry, grill/tandoori/BBQ & curries)
+        listOf(
+            "chicken", "mutton", "fish", "prawn", "prawns", "crab", "squid", "nattu kozhi",
+            "katla", "paarai", "65", "lollipop", "varuval", "chukka", "sukka", "pepper fry",
+            "pallipalayam", "chinthamani", "monica", "dragon", "manchurian", "uppu kari",
+            "kola urundai", "kudal", "brain", "nalli", "pichipotta", "japan chicken",
+            "dynamite", "karuvadu", "boneless", "leg piece",
+            "grilled", "grill", "tandoori", "alfaham", "al faham", "shawai", "bbq", "barbeque",
+            "tikka", "kebab", "kabab", "tangdi", "kalmi", "seekh",
+            "paneer", "gobi", "mushroom", "baby corn", "cauliflower", "kalan", "masala kadalai",
+            "egg", "muttai", "omelette", "omlette", "kalaki", "kalakki", "half boil", "full boil",
+            "gravy", "masala", "chettinad", "kadai", "kurma", "salna", "kosha",
+            "dal", "chana", "rajma", "paya", "soup"
+        ).any { l.contains(it) } ->
+            Triple("Starters, Grill & Curries", "🔥", Color(0xFFF97316))
 
         else ->
             Triple("Other Items", "🍽️", Color(0xFF6366F1))
