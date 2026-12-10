@@ -17,8 +17,38 @@ data class ParsedUiDate(
 )
 
 /**
+ * Tracks reverse-chronological year rollovers across a Swiggy Past Orders scroll session.
+ * When Swiggy omits the year (e.g. `"December 10, 7:36 PM"`), scrolling past January into
+ * December automatically rolls the inferred year back (2026 → 2025 → 2024 → ...), while
+ * caching already-seen cards so overlapping scroll frames never re-date an earlier card.
+ */
+class SwiggyYearTracker(private val initialAnchorMillis: Long = System.currentTimeMillis()) {
+    private val oldestByPlatform = mutableMapOf<String, Long>()
+    private val cachedCardDate = mutableMapOf<String, Long>()
+
+    fun anchorFor(platform: String): Long =
+        oldestByPlatform[platform] ?: initialAnchorMillis
+
+    fun lookupCached(cacheKey: String): Long? = cachedCardDate[cacheKey]
+
+    fun recordResolved(platform: String, cacheKey: String, resolvedMillis: Long) {
+        cachedCardDate[cacheKey] = resolvedMillis
+        val cur = oldestByPlatform[platform] ?: initialAnchorMillis
+        if (resolvedMillis < cur) {
+            oldestByPlatform[platform] = resolvedMillis
+        }
+    }
+
+    fun reset() {
+        oldestByPlatform.clear()
+        cachedCardDate.clear()
+    }
+}
+
+/**
  * Pure-Kotlin parser for native Swiggy Android app (`in.swiggy.android`) accessibility nodes.
- * Zero Android dependencies so every edge case is verified by JVM unit tests.
+ * Supports both Swiggy's classic cards and the 2026 My Account → Past Orders layout
+ * (`Ordered: December 10, 7:36 PM • Bill Total: ₹111`).
  */
 object SwiggyOrderParser {
 
@@ -27,50 +57,54 @@ object SwiggyOrderParser {
         RegexOption.IGNORE_CASE
     )
     private val PROMO_PRICE_PREFIX = Regex(
-        "(?:save|saved|off|flat|extra|get|upto|up\\s+to|cashback|discount|coupon|above|min(?:imum)?|free\\s+delivery)\\s*$",
+        "(?:save|saved|off|flat|extra|get|upto|up\\s+to|cashback|discount|coupon|above|min(?:imum)?|free\\s+delivery|items\\s+at|costs)\\s*$",
         RegexOption.IGNORE_CASE
     )
     private val PROMO_PRICE_SUFFIX = Regex(
-        "^\\s*(?:off|cashback|saved|discount|extra)",
+        "^\\s*(?:off|cashback|saved|discount|extra|for\\s+two)",
         RegexOption.IGNORE_CASE
     )
     private val ITEM_QTY_REGEX = Regex(
         "(?:\\(\\s*\\d+\\s*\\)|\\bx\\s*\\d+\\b|\\b\\d+\\s*[x×]\\b|\\b\\d+\\s+items?\\b)",
         RegexOption.IGNORE_CASE
     )
+    private val STANDALONE_QTY_REGEX = Regex("^(\\d+)\\s*[x×]$", RegexOption.IGNORE_CASE)
     private val STATUS_PREFIX_REGEX = Regex(
-        "^(?:order\\s+)?(?:delivered|ordered|placed|completed)(?:\\s+on)?(?:\\s*[•|\\-:,]\\s*|\\s+)?",
+        "^(?:order\\s+)?(?:delivered|ordered|placed|completed)(?:\\s+on)?(?:\\s*[:•|\\-,]\\s*|\\s+)",
         RegexOption.IGNORE_CASE
     )
     private val ORDINAL_REGEX = Regex("(\\d{1,2})(?:st|nd|rd|th)\\b", RegexOption.IGNORE_CASE)
 
     private val UI_NOISE_EXACT = setOf(
-        "reorder", "re-order", "order again", "repeat order",
+        "reorder", "re-order", "reorder >", "reorder ›", "order again", "repeat order",
         "rate order", "rate food", "rate delivery", "rate your order", "rate meal", "rate",
+        "your food rating", "delivery rating", "your rating", "food rating",
         "view details", "view order", "more details", "order details",
         "help", "get help", "need help", "support",
-        "track order", "download invoice", "invoice", "bill details",
+        "track order", "download invoice", "invoice", "bill details", "bill total",
         "view more orders", "show more orders", "load more", "load more orders", "show more",
-        "past orders", "my orders", "orders", "food", "instamart", "swiggy",
+        "past orders", "my orders", "my account", "browse past orders", "orders",
+        "food", "instamart", "swiggy",
         "delivered", "order delivered", "completed", "on time", "delivered on time",
         ">", "›", "•", "|", "-", "—", "..."
     )
 
     private val CARD_BOUNDARY_BUTTONS = setOf(
-        "reorder", "re-order", "order again", "repeat order",
+        "reorder", "re-order", "reorder >", "reorder ›", "order again", "repeat order",
         "rate order", "rate food", "rate delivery", "rate your order",
         "view details", "view order", "get help"
     )
 
     private val ORDERS_SCREEN_MARKERS = listOf(
-        "past orders", "my orders", "reorder", "re-order", "order again", "repeat order",
-        "rate order", "rate food", "rate delivery", "rate your order", "view more orders",
+        "past orders", "my orders", "ordered:", "bill total:",
+        "your food rating", "delivery rating", "view more orders",
         "delivered on", "order delivered", "instamart orders", "food orders"
     )
 
     private val NON_ORDERS_BLOCKERS = listOf(
         "proceed to pay", "pay using", "enter upi", "enter otp", "verify otp",
-        "add payment method", "credit/debit card", "cvv"
+        "add payment method", "credit/debit card", "cvv",
+        "search by restaurant or dish", "will be delivered in", "for two"
     )
 
     private val FULL_DATE_FORMATS = listOf(
@@ -112,11 +146,14 @@ object SwiggyOrderParser {
         "MMM d, h:mm a",
         "MMM d h:mm a",
         "MMMM d, h:mm a",
+        "MMMM d h:mm a",
         "d MMM, h:mm a",
         "d MMM h:mm a",
         "d MMMM, h:mm a",
+        "d MMMM h:mm a",
         "d MMM, HH:mm",
-        "MMM d, HH:mm"
+        "MMM d, HH:mm",
+        "MMMM d, HH:mm"
     )
 
     private val YEARLESS_DATE_ONLY_FORMATS = listOf(
@@ -129,18 +166,13 @@ object SwiggyOrderParser {
     )
 
     /**
-     * Returns true when the visible Swiggy screen looks like Past Orders / Order History
-     * and NOT a checkout, OTP, or payment screen.
+     * Returns true when the visible Swiggy screen is the Past Orders / Order History list
+     * and NOT Home, Reorder menu, Cart, or OTP/Payment.
      */
     fun isOrdersScreen(screenLines: List<String>): Boolean {
         if (screenLines.isEmpty()) return false
         val joined = screenLines.joinToString(" | ").lowercase()
         if (NON_ORDERS_BLOCKERS.any { joined.contains(it) }) return false
-        // Reject Swiggy Home / Restaurant listing cards ("will be delivered in 30-40 min, costs ₹150 for two")
-        if (joined.contains("will be delivered in") || joined.contains("for two")) {
-            return joined.contains("past orders") || joined.contains("my orders") ||
-                joined.contains("reorder") || joined.contains("rate order")
-        }
         return ORDERS_SCREEN_MARKERS.any { joined.contains(it) }
     }
 
@@ -155,16 +187,44 @@ object SwiggyOrderParser {
     }
 
     /**
-     * Parses a single Swiggy order card's ordered accessibility text lines into a [VaultOrder].
-     * Requires BOTH a valid non-promotional amount AND a valid order date to avoid false positives
-     * from restaurant menus, banners, or home feed cards.
+     * Merges standalone quantity prefixes (`"1 X"` followed by `"Chicken Biryani"`) into `"1x Chicken Biryani"`.
      */
-    fun parseCardNodes(rawLines: List<String>, nowMillis: Long = System.currentTimeMillis()): VaultOrder? {
-        val lines = rawLines
+    private fun normalizeAndCombineLines(rawLines: List<String>): List<String> {
+        val flat = rawLines
             .flatMap { it.split('\n') }
             .map { it.trim().replace(Regex("\\s+"), " ") }
             .filter { it.isNotEmpty() }
-            .distinct()
+
+        val merged = mutableListOf<String>()
+        var i = 0
+        while (i < flat.size) {
+            val cur = flat[i]
+            val qtyMatch = STANDALONE_QTY_REGEX.matchEntire(cur)
+            if (qtyMatch != null && i + 1 < flat.size) {
+                val next = flat[i + 1]
+                if (!isNoiseLine(next.lowercase()) && extractOrderAmount(next) == null) {
+                    merged.add("${qtyMatch.groupValues[1]}x $next")
+                    i += 2
+                    continue
+                }
+            }
+            merged.add(cur)
+            i++
+        }
+        return merged.distinct()
+    }
+
+    /**
+     * Parses a single Swiggy order card's ordered accessibility text lines into a [VaultOrder].
+     * Requires BOTH a valid non-promotional amount AND a valid order date to avoid false positives.
+     */
+    fun parseCardNodes(
+        rawLines: List<String>,
+        nowMillis: Long = System.currentTimeMillis(),
+        defaultPlatform: String = "Swiggy",
+        yearTracker: SwiggyYearTracker? = null
+    ): VaultOrder? {
+        val lines = normalizeAndCombineLines(rawLines)
         if (lines.size < 2) return null
 
         // Reject cancelled / payment-failed / refunded orders immediately
@@ -172,7 +232,7 @@ object SwiggyOrderParser {
             if (OrderVaultStore.isStatusCancelledOrFailed(line)) return null
         }
 
-        // Extract valid non-promotional amount
+        // Extract valid non-promotional amount (also handles "Ordered: Dec 10, 7:36 PM • Bill Total: ₹111")
         var amount: Double? = null
         var amountLineIdx = -1
         for (i in lines.indices) {
@@ -185,25 +245,29 @@ object SwiggyOrderParser {
         }
         val finalAmount = amount ?: return null
 
-        // Extract valid order date/timestamp
+        // Determine platform first so year rollover tracking is scoped per tab (Food vs Instamart)
+        val joinedLower = lines.joinToString(" ").lowercase()
+        val isInstamart = defaultPlatform.contains("instamart", ignoreCase = true) ||
+            joinedLower.contains("instamart") ||
+            joinedLower.contains("swiggy genie")
+        val platform = if (isInstamart) "Swiggy Instamart" else "Swiggy"
+
+        val anchorMillis = yearTracker?.anchorFor(platform) ?: nowMillis
+
+        // Extract valid order date/timestamp (supports combined "Ordered: ... • Bill Total: ₹..." lines)
         var parsedDate: ParsedUiDate? = null
         var dateLineIdx = -1
+        var rawDateLine = ""
         for (i in lines.indices) {
-            val d = parseSwiggyUiDate(lines[i], nowMillis)
+            val d = parseSwiggyUiDate(lines[i], nowMillis, anchorMillis)
             if (d != null) {
                 parsedDate = d
                 dateLineIdx = i
+                rawDateLine = lines[i]
                 break
             }
         }
-        val finalDate = parsedDate ?: return null
-
-        // Determine platform: Swiggy Instamart vs Swiggy Food
-        val joinedLower = lines.joinToString(" ").lowercase()
-        val isInstamart = joinedLower.contains("instamart") ||
-            joinedLower.contains("swiggy genie") ||
-            lines.any { it.equals("Instamart", ignoreCase = true) || it.startsWith("Swiggy Instamart", ignoreCase = true) }
-        val platform = if (isInstamart) "Swiggy Instamart" else "Swiggy"
+        var finalDate = parsedDate ?: return null
 
         // Classify remaining lines into restaurant, district, and items
         var restaurant = ""
@@ -231,7 +295,6 @@ object SwiggyOrderParser {
                 itemLines.add(cleanedLine)
             } else if (
                 district.isEmpty() &&
-                i < (if (dateLineIdx >= 0) dateLineIdx else lines.size) &&
                 cleanedLine.length in 2..40 &&
                 !cleanedLine.any { it.isDigit() } &&
                 !cleanedLine.contains("₹") &&
@@ -245,6 +308,18 @@ object SwiggyOrderParser {
 
         if (restaurant.isBlank()) {
             restaurant = if (isInstamart) "Swiggy Instamart" else "Swiggy Order"
+        }
+
+        if (yearTracker != null) {
+            val paise = (Money.sanitize(finalAmount) * 100.0).roundToLong()
+            val normRest = restaurant.lowercase().replace(Regex("[^a-z0-9]+"), "").take(24)
+            val cacheKey = "$platform|$normRest|$paise|${rawDateLine.lowercase()}"
+            val cachedMillis = yearTracker.lookupCached(cacheKey)
+            if (cachedMillis != null) {
+                finalDate = finalDate.copy(millis = cachedMillis)
+            } else {
+                yearTracker.recordResolved(platform, cacheKey, finalDate.millis)
+            }
         }
 
         val itemsSummary = itemLines.distinct().joinToString(", ").take(300)
@@ -272,20 +347,50 @@ object SwiggyOrderParser {
 
     /**
      * Fallback parser for flattened Compose / Accessibility trees where cards aren't isolated
-     * into separate ViewGroups. Splits on card action buttons (`REORDER`, `RATE ORDER`, etc.)
-     * and parses each chunk with [parseCardNodes].
+     * into separate ViewGroups. Handles BOTH layouts:
+     * - 2026 Swiggy layout where `"Ordered: ... • Bill Total: ₹..."` is the **footer** of each card
+     * - Classic layout where `"REORDER"` / `"RATE ORDER"` separates cards
      */
-    fun parseFlatScreenLines(rawLines: List<String>, nowMillis: Long = System.currentTimeMillis()): List<VaultOrder> {
+    fun parseFlatScreenLines(
+        rawLines: List<String>,
+        nowMillis: Long = System.currentTimeMillis(),
+        defaultPlatform: String = "Swiggy",
+        yearTracker: SwiggyYearTracker? = null
+    ): List<VaultOrder> {
         val cleaned = rawLines
             .flatMap { it.split('\n') }
             .map { it.trim().replace(Regex("\\s+"), " ") }
             .filter { it.isNotEmpty() }
         if (cleaned.isEmpty()) return emptyList()
 
+        val results = mutableListOf<VaultOrder>()
+        val seenIds = mutableSetOf<String>()
+
+        // Pass 1: Footer-anchored chunking (e.g. "Ordered: December 10, 7:36 PM • Bill Total: ₹111")
+        val hasFooterLine = cleaned.any { l ->
+            val low = l.lowercase()
+            low.startsWith("ordered:") && (low.contains("₹") || low.contains("bill total"))
+        }
+        if (hasFooterLine) {
+            var current = mutableListOf<String>()
+            for (line in cleaned) {
+                current.add(line)
+                val low = line.lowercase()
+                if (low.startsWith("ordered:") && (low.contains("₹") || low.contains("bill total"))) {
+                    val order = parseCardNodes(current, nowMillis, defaultPlatform, yearTracker)
+                    if (order != null && seenIds.add(order.id)) {
+                        results.add(order)
+                    }
+                    current = mutableListOf()
+                }
+            }
+            if (results.isNotEmpty()) return results
+        }
+
+        // Pass 2: Button-boundary chunking ("REORDER", "RATE ORDER", etc.)
         val chunks = mutableListOf<MutableList<String>>()
         var current = mutableListOf<String>()
         var sawBoundaryInCurrent = false
-
         for (line in cleaned) {
             val lower = line.lowercase()
             if (lower in CARD_BOUNDARY_BUTTONS) {
@@ -301,10 +406,8 @@ object SwiggyOrderParser {
         }
         if (current.isNotEmpty()) chunks.add(current)
 
-        val results = mutableListOf<VaultOrder>()
-        val seenIds = mutableSetOf<String>()
         for (chunk in chunks) {
-            val order = parseCardNodes(chunk, nowMillis)
+            val order = parseCardNodes(chunk, nowMillis, defaultPlatform, yearTracker)
             if (order != null && seenIds.add(order.id)) {
                 results.add(order)
             }
@@ -332,7 +435,7 @@ object SwiggyOrderParser {
             .replace("›", "")
             .replace("•", "")
             .replace("|", "")
-            .replace(Regex("\\b(?:total|paid|bill|amount)\\b", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\b(?:total|paid|bill|amount)\\b:?", RegexOption.IGNORE_CASE), "")
             .trim()
     }
 
@@ -341,20 +444,34 @@ object SwiggyOrderParser {
         if (lower.startsWith("delivered on") && lower.length <= 16) return true
         if (lower.startsWith("rated ") || lower.startsWith("you rated")) return true
         if (lower.startsWith("reorder") || lower.startsWith("rate ")) return true
+        if (lower.startsWith("your food rating") || lower.startsWith("delivery rating")) return true
         return false
     }
 
-    internal fun parseSwiggyUiDate(rawLine: String, nowMillis: Long = System.currentTimeMillis()): ParsedUiDate? {
-        val stripped = rawLine
+    internal fun parseSwiggyUiDate(
+        rawLine: String,
+        nowMillis: Long = System.currentTimeMillis(),
+        anchorMillis: Long = nowMillis
+    ): ParsedUiDate? {
+        // Split combined lines like "Ordered: December 10, 7:36 PM • Bill Total: ₹111" into candidate segments
+        val segments = rawLine.split('•', '|').map { it.trim() }.filter { it.isNotEmpty() }
+        val candidates = if (segments.size > 1) segments + rawLine else listOf(rawLine)
+
+        for (cand in candidates) {
+            parseSingleDateSegment(cand, nowMillis, anchorMillis)?.let { return it }
+        }
+        return null
+    }
+
+    private fun parseSingleDateSegment(segment: String, nowMillis: Long, anchorMillis: Long): ParsedUiDate? {
+        val stripped = segment
             .trim()
             .replace(STATUS_PREFIX_REGEX, "")
             .replace(" at ", ", ", ignoreCase = true)
-            .replace("•", ",")
-            .replace("|", ",")
             .replace(ORDINAL_REGEX, "$1")
             .replace(Regex("\\s+"), " ")
             .trim()
-            .trim(',', '-', ' ')
+            .trim(',', '-', ':', ' ')
         if (stripped.length < 5) return null
 
         // Relative "Today" / "Yesterday"
@@ -400,12 +517,12 @@ object SwiggyOrderParser {
             }
         }
 
-        // Yearless date + time (infer current year; roll back 1 year if > 2 days in future)
-        val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
-        val currentYear = nowCal.get(Calendar.YEAR)
+        // Yearless date + time (roll back year monotonically against reverse-chronological anchor)
+        val anchorCal = Calendar.getInstance().apply { timeInMillis = anchorMillis }
+        val anchorYear = anchorCal.get(Calendar.YEAR)
         for (pattern in YEARLESS_TIME_FORMATS) {
             tryParseFormat(stripped, pattern)?.let { rawMillis ->
-                val adjusted = applyInferredYear(rawMillis, currentYear, nowMillis)
+                val adjusted = applyInferredYear(rawMillis, anchorYear, anchorMillis)
                 return ParsedUiDate(adjusted, hasTime = true)
             }
         }
@@ -413,7 +530,7 @@ object SwiggyOrderParser {
         // Yearless date-only
         for (pattern in YEARLESS_DATE_ONLY_FORMATS) {
             tryParseFormat(stripped, pattern)?.let { rawMillis ->
-                val adjusted = applyInferredYear(rawMillis, currentYear, nowMillis)
+                val adjusted = applyInferredYear(rawMillis, anchorYear, anchorMillis)
                 return ParsedUiDate(adjusted, hasTime = false)
             }
         }
@@ -443,14 +560,15 @@ object SwiggyOrderParser {
         return date.time
     }
 
-    private fun applyInferredYear(rawMillis: Long, currentYear: Int, nowMillis: Long): Long {
+    private fun applyInferredYear(rawMillis: Long, anchorYear: Int, anchorMillis: Long): Long {
         val cal = Calendar.getInstance().apply {
             timeInMillis = rawMillis
-            set(Calendar.YEAR, currentYear)
+            set(Calendar.YEAR, anchorYear)
         }
-        // If inferred date is more than 2 days in the future, it belongs to the previous year.
-        if (cal.timeInMillis > nowMillis + 2L * 86_400_000L) {
+        var guard = 0
+        while (cal.timeInMillis > anchorMillis + 2L * 86_400_000L && guard < 15) {
             cal.add(Calendar.YEAR, -1)
+            guard++
         }
         return cal.timeInMillis
     }

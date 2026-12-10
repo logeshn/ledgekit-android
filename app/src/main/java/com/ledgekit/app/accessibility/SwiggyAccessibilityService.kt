@@ -46,6 +46,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
     private var lastLoggedSig: String = ""
     private var stagnantScrolls: Int = 0
     private var scrollCount: Int = 0
+    private var yearTracker: SwiggyYearTracker = SwiggyYearTracker()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -142,6 +143,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
         stagnantScrolls = 0
         scrollCount = 0
         lastLoggedSig = ""
+        yearTracker = SwiggyYearTracker()
 
         captureLoopJob = serviceScope.launch {
             while (isActive) {
@@ -300,8 +302,29 @@ class SwiggyAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun isInstamartTabSelected(root: AccessibilityNodeInfo): Boolean {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < 200) {
+            val node = queue.removeFirst()
+            visited++
+            val label = runCatching { node.text?.toString() ?: node.contentDescription?.toString() }.getOrNull()?.trim()
+            if (label.equals("Instamart", ignoreCase = true) && runCatching { node.isSelected }.getOrDefault(false)) {
+                return true
+            }
+            val childCount = runCatching { node.childCount }.getOrDefault(0)
+            for (i in 0 until childCount) {
+                val child = runCatching { node.getChild(i) }.getOrNull()
+                if (child != null) queue.add(child)
+            }
+        }
+        return false
+    }
+
     private fun extractOrdersFromTree(root: AccessibilityNodeInfo, allLines: List<String>): List<VaultOrder> {
         val now = System.currentTimeMillis()
+        val defaultPlatform = if (isInstamartTabSelected(root)) "Swiggy Instamart" else "Swiggy"
         val found = linkedMapOf<String, VaultOrder>()
 
         // Strategy A: parse each direct child of the primary scrollable container as an individual order card
@@ -309,17 +332,16 @@ class SwiggyAccessibilityService : AccessibilityService() {
         if (scrollable != null) {
             for (i in 0 until scrollable.childCount) {
                 val child = runCatching { scrollable.getChild(i) }.getOrNull() ?: continue
-                if (!child.isVisibleToUser) continue
-                val cardLines = collectTexts(child, maxNodes = 100)
-                val order = SwiggyOrderParser.parseCardNodes(cardLines, now)
+                val cardLines = collectTexts(child, maxNodes = 120)
+                val order = SwiggyOrderParser.parseCardNodes(cardLines, now, defaultPlatform, yearTracker)
                 if (order != null) {
                     found[order.id] = order
                 }
             }
         }
 
-        // Strategy B: flat-tree fallback if Compose/Litho semantics flattened cards
-        val flatOrders = SwiggyOrderParser.parseFlatScreenLines(allLines, now)
+        // Strategy B: flat-tree fallback (also handles 2026 "Ordered: ... • Bill Total: ₹..." footer layout)
+        val flatOrders = SwiggyOrderParser.parseFlatScreenLines(allLines, now, defaultPlatform, yearTracker)
         for (o in flatOrders) {
             found.putIfAbsent(o.id, o)
         }
@@ -345,14 +367,15 @@ class SwiggyAccessibilityService : AccessibilityService() {
         while (queue.isNotEmpty() && visited < maxNodes) {
             val node = queue.removeFirst()
             visited++
-            val visible = visited == 1 || !requireVisible || runCatching { node.isVisibleToUser }.getOrDefault(true)
-            if (!visible) continue
+            val visible = !requireVisible || runCatching { node.isVisibleToUser }.getOrDefault(true)
+            if (visible) {
+                val txt = runCatching { node.text?.toString()?.trim() }.getOrNull()
+                if (!txt.isNullOrEmpty()) out.add(txt)
+                val desc = runCatching { node.contentDescription?.toString()?.trim() }.getOrNull()
+                if (!desc.isNullOrEmpty() && desc != txt) out.add(desc)
+            }
 
-            val txt = runCatching { node.text?.toString()?.trim() }.getOrNull()
-            if (!txt.isNullOrEmpty()) out.add(txt)
-            val desc = runCatching { node.contentDescription?.toString()?.trim() }.getOrNull()
-            if (!desc.isNullOrEmpty() && desc != txt) out.add(desc)
-
+            // Always enqueue children: container ViewGroups may report isVisibleToUser=false while leaf TextViews are visible
             val childCount = runCatching { node.childCount }.getOrDefault(0)
             for (i in 0 until childCount) {
                 val child = runCatching { node.getChild(i) }.getOrNull()
@@ -372,7 +395,6 @@ class SwiggyAccessibilityService : AccessibilityService() {
         while (queue.isNotEmpty() && visited < 400) {
             val node = queue.removeFirst()
             visited++
-            if (visited > 1 && !runCatching { node.isVisibleToUser }.getOrDefault(true)) continue
             if (runCatching { node.isScrollable }.getOrDefault(false)) {
                 node.getBoundsInScreen(rect)
                 val height = rect.height().coerceAtLeast(0)
@@ -400,7 +422,6 @@ class SwiggyAccessibilityService : AccessibilityService() {
         while (queue.isNotEmpty() && visited < 500) {
             val node = queue.removeFirst()
             visited++
-            if (visited > 1 && !runCatching { node.isVisibleToUser }.getOrDefault(true)) continue
             val label = runCatching { node.text?.toString() ?: node.contentDescription?.toString() }.getOrNull()
             if (SwiggyOrderParser.isLoadMoreLabel(label)) {
                 var target: AccessibilityNodeInfo? = node

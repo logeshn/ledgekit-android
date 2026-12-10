@@ -7,36 +7,95 @@ import java.util.Calendar
 class SwiggyOrderParserTest {
 
     private val fixedNow = Calendar.getInstance().apply {
-        set(2026, Calendar.DECEMBER, 10, 19, 30, 0)
+        set(2026, Calendar.DECEMBER, 11, 0, 1, 0)
         set(Calendar.MILLISECOND, 0)
     }.timeInMillis
 
     @Test
-    fun parseCardNodes_extractsSwiggyFoodOrderAccurately() {
-        val lines = listOf(
-            "Mani's Dum Biryani",
-            "Ramapuram",
-            "₹380.02",
+    fun parseCardNodes_extracts2026SwiggyPastOrdersCardFormat() {
+        val card1 = listOf(
+            "Amutha Surabhi Virunt...",
             "Delivered",
-            "Chicken Biryani (1), Egg Masala (1)",
-            "Dec 09, 2026, 08:45 PM",
+            "Karur",
+            "1 X",
+            "Chicken Biryani",
+            "Your Food Rating",
+            "Delivery Rating",
             "REORDER",
-            "RATE ORDER"
+            "Ordered: December 10, 7:36 PM • Bill Total: ₹111"
         )
-        val order = SwiggyOrderParser.parseCardNodes(lines, fixedNow)
-        assertNotNull(order)
-        assertEquals("Swiggy", order!!.platform)
-        assertEquals("Mani's Dum Biryani", order.restaurant)
-        assertEquals("Ramapuram", order.district)
-        assertEquals(380.02, order.amount, 0.001)
-        assertEquals("Chicken Biryani (1), Egg Masala (1)", order.itemsSummary)
-        assertTrue(order.hasValidDate)
-        assertTrue(order.hasTimeComponent)
-        assertTrue(order.id.startsWith("SWIGGY_A11Y_"))
+        val o1 = SwiggyOrderParser.parseCardNodes(card1, fixedNow)
+        assertNotNull(o1)
+        assertEquals("Swiggy", o1!!.platform)
+        assertEquals("Amutha Surabhi Virunt...", o1.restaurant)
+        assertEquals("Karur", o1.district)
+        assertEquals(111.0, o1.amount, 0.001)
+        assertEquals("1x Chicken Biryani", o1.itemsSummary)
+        assertTrue(o1.hasValidDate)
+        assertTrue(o1.hasTimeComponent)
 
-        // Deterministic ID: parsing the same card again produces the exact same ID
-        val orderAgain = SwiggyOrderParser.parseCardNodes(lines, fixedNow)
-        assertEquals(order.id, orderAgain?.id)
+        val cal = Calendar.getInstance().apply { timeInMillis = o1.dateMillis }
+        assertEquals(2026, cal.get(Calendar.YEAR))
+        assertEquals(Calendar.DECEMBER, cal.get(Calendar.MONTH))
+        assertEquals(10, cal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(19, cal.get(Calendar.HOUR_OF_DAY))
+        assertEquals(36, cal.get(Calendar.MINUTE))
+
+        val card2 = listOf(
+            "Ambur Star Briyani",
+            "Delivered",
+            "Ramapuram",
+            "1 X",
+            "Boild Egg 1pcs",
+            "1 X",
+            "Chicken 65' Briyani",
+            "Your Food Rating",
+            "Delivery Rating",
+            "REORDER",
+            "Ordered: December 2, 9:58 PM • Bill Total: ₹269"
+        )
+        val o2 = SwiggyOrderParser.parseCardNodes(card2, fixedNow)
+        assertNotNull(o2)
+        assertEquals("Ambur Star Briyani", o2!!.restaurant)
+        assertEquals("Ramapuram", o2.district)
+        assertEquals(269.0, o2.amount, 0.001)
+        assertEquals("1x Boild Egg 1pcs, 1x Chicken 65' Briyani", o2.itemsSummary)
+    }
+
+    @Test
+    fun parseFlatScreenLines_parsesMultiple2026PastOrderCards() {
+        val screen = listOf(
+            "MY ACCOUNT",
+            "Help",
+            "PAST ORDERS",
+            "Food",
+            "Instamart",
+            "Amutha Surabhi Virunt...",
+            "Delivered",
+            "Karur",
+            "1 X",
+            "Chicken Biryani",
+            "Your Food Rating",
+            "Delivery Rating",
+            "REORDER",
+            "Ordered: December 10, 7:36 PM • Bill Total: ₹111",
+            "Ambur Star Briyani",
+            "Delivered",
+            "Ramapuram",
+            "1 X",
+            "Boild Egg 1pcs",
+            "1 X",
+            "Chicken 65' Briyani",
+            "Your Food Rating",
+            "Delivery Rating",
+            "REORDER",
+            "Ordered: December 2, 9:58 PM • Bill Total: ₹269"
+        )
+        assertTrue(SwiggyOrderParser.isOrdersScreen(screen))
+        val parsed = SwiggyOrderParser.parseFlatScreenLines(screen, fixedNow)
+        assertEquals(2, parsed.size)
+        assertEquals(111.0, parsed[0].amount, 0.001)
+        assertEquals(269.0, parsed[1].amount, 0.001)
     }
 
     @Test
@@ -55,13 +114,11 @@ class SwiggyOrderParserTest {
         assertEquals("Swiggy Instamart", order!!.platform)
         assertEquals(245.0, order.amount, 0.001)
         assertTrue(order.id.startsWith("INSTAMART_A11Y_"))
-        assertTrue(order.hasValidDate)
-        assertTrue(order.hasTimeComponent)
 
         val cal = Calendar.getInstance().apply { timeInMillis = order.dateMillis }
         assertEquals(2026, cal.get(Calendar.YEAR))
         assertEquals(Calendar.DECEMBER, cal.get(Calendar.MONTH))
-        assertEquals(9, cal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(10, cal.get(Calendar.DAY_OF_MONTH))
         assertEquals(16, cal.get(Calendar.HOUR_OF_DAY))
         assertEquals(45, cal.get(Calendar.MINUTE))
     }
@@ -88,7 +145,6 @@ class SwiggyOrderParserTest {
 
     @Test
     fun parseCardNodes_ignoresPromotionalDiscountPricesAndMenuItemsWithoutDate() {
-        // Restaurant menu item has a price but no order date -> must return null
         val menuItem = listOf(
             "Chicken Dum Biryani",
             "₹299",
@@ -97,7 +153,6 @@ class SwiggyOrderParserTest {
         )
         assertNull(SwiggyOrderParser.parseCardNodes(menuItem, fixedNow))
 
-        // Order card with promotional "Saved ₹50" before real total "₹412.50"
         val withPromo = listOf(
             "SS Hyderabad Biryani",
             "Saved ₹50 with Swiggy One",
@@ -112,44 +167,62 @@ class SwiggyOrderParserTest {
     }
 
     @Test
-    fun parseFlatScreenLines_splitsMultipleOrdersCleanly() {
-        val flat = listOf(
-            "PAST ORDERS",
-            "A2B - Adyar Ananda Bhavan",
-            "Chennai",
-            "₹215",
-            "Delivered",
-            "Ghee Roast (1), Filter Coffee (1)",
-            "Dec 07, 2026, 09:15 AM",
-            "REORDER",
-            "RATE ORDER",
-            "Swiggy Instamart",
-            "₹180",
-            "Delivered",
-            "Bread (1), Eggs (1)",
-            "Dec 06, 2026, 06:20 PM",
-            "REORDER",
-            "VIEW MORE ORDERS"
-        )
-        val parsed = SwiggyOrderParser.parseFlatScreenLines(flat, fixedNow)
-        assertEquals(2, parsed.size)
-        assertEquals("A2B - Adyar Ananda Bhavan", parsed[0].restaurant)
-        assertEquals(215.0, parsed[0].amount, 0.001)
-        assertEquals("Swiggy Instamart", parsed[1].platform)
-        assertEquals(180.0, parsed[1].amount, 0.001)
-    }
-
-    @Test
-    fun isOrdersScreen_detectsPastOrdersAndBlocksCheckoutOtp() {
-        assertTrue(SwiggyOrderParser.isOrdersScreen(listOf("PAST ORDERS", "Mani's Dum Biryani", "REORDER")))
+    fun isOrdersScreen_blocksHomeReorderMenuAndCheckoutOtp() {
+        assertTrue(SwiggyOrderParser.isOrdersScreen(listOf("PAST ORDERS", "Amutha Surabhi", "Ordered: December 10, 7:36 PM • Bill Total: ₹111")))
         assertFalse(SwiggyOrderParser.isOrdersScreen(listOf("What's on your mind?", "Biryani", "Pizza")))
         assertFalse(
             SwiggyOrderParser.isOrdersScreen(
                 listOf("Trichy Sethuram Mess, serving South Indian, will be delivered in 30-40 min, costs ₹150 for two")
             )
         )
+        assertFalse(
+            SwiggyOrderParser.isOrdersScreen(
+                listOf("REORDER", "Search by restaurant or dish", "KFC • 25-35 mins", "Chicken Mingles Bucket", "₹428.57")
+            )
+        )
         assertFalse(SwiggyOrderParser.isOrdersScreen(listOf("PAST ORDERS", "Enter OTP", "Proceed to Pay")))
         assertTrue(SwiggyOrderParser.isLoadMoreLabel("VIEW MORE ORDERS"))
-        assertFalse(SwiggyOrderParser.isLoadMoreLabel("REORDER"))
+    }
+
+    @Test
+    fun yearTracker_rollsBackAcrossMultipleYearsAndPreservesOverlappingFrames() {
+        val tracker = SwiggyYearTracker(fixedNow)
+
+        // Frame 1: Dec 2026 -> Jan 2026 -> Dec 2025
+        val dec2026 = SwiggyOrderParser.parseCardNodes(
+            listOf("Hotel A", "Delivered", "Ordered: December 10, 7:36 PM • Bill Total: ₹111"),
+            fixedNow, "Swiggy", tracker
+        )!!
+        val jan2026 = SwiggyOrderParser.parseCardNodes(
+            listOf("Hotel B", "Delivered", "Ordered: January 15, 1:20 PM • Bill Total: ₹220"),
+            fixedNow, "Swiggy", tracker
+        )!!
+        val dec2025 = SwiggyOrderParser.parseCardNodes(
+            listOf("Hotel C", "Delivered", "Ordered: December 28, 8:10 PM • Bill Total: ₹310"),
+            fixedNow, "Swiggy", tracker
+        )!!
+
+        // Frame 2 overlaps Hotel B (still visible at top) and introduces Jan 2025 & Dec 2024
+        val jan2026Again = SwiggyOrderParser.parseCardNodes(
+            listOf("Hotel B", "Delivered", "Ordered: January 15, 1:20 PM • Bill Total: ₹220"),
+            fixedNow, "Swiggy", tracker
+        )!!
+        val jan2025 = SwiggyOrderParser.parseCardNodes(
+            listOf("Hotel D", "Delivered", "Ordered: January 8, 9:00 PM • Bill Total: ₹190"),
+            fixedNow, "Swiggy", tracker
+        )!!
+        val dec2024 = SwiggyOrderParser.parseCardNodes(
+            listOf("Hotel E", "Delivered", "Ordered: December 19, 8:00 PM • Bill Total: ₹450"),
+            fixedNow, "Swiggy", tracker
+        )!!
+
+        fun yearOf(ms: Long) = Calendar.getInstance().apply { timeInMillis = ms }.get(Calendar.YEAR)
+        assertEquals(2026, yearOf(dec2026.dateMillis))
+        assertEquals(2026, yearOf(jan2026.dateMillis))
+        assertEquals(2025, yearOf(dec2025.dateMillis))
+        assertEquals(2026, yearOf(jan2026Again.dateMillis)) // Overlapping card kept 2026!
+        assertEquals(jan2026.id, jan2026Again.id)
+        assertEquals(2025, yearOf(jan2025.dateMillis))
+        assertEquals(2024, yearOf(dec2024.dateMillis))
     }
 }

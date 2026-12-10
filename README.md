@@ -16,6 +16,8 @@ A local-first Android expense tracker built with **Kotlin**, **Jetpack Compose (
 - **Monthly Calendar View, Budgets & Analytics:** Daily `+income / -expense` calendar grid, parent-category charts, and biometric lock with `FLAG_SECURE`.
 
 ## Recent Changes
+- **v3.5.27:** Added `SwiggyYearTracker` to roll inferred years back accurately across multiple years (2026 → 2025 → 2024...) when Swiggy omits the year on Past Orders, while caching overlapping scroll frames.
+- **v3.5.26:** Matched Swiggy's 2026 Past Orders card format (`Ordered: December 10, 7:36 PM • Bill Total: ₹111` + `1 X` item rows), fixed container visibility traversal, added Food/Instamart tab detection, and blocked Reorder menu false positives.
 - **v3.5.25:** Hardened Swiggy Accessibility Capture to scan visible nodes across all active Swiggy windows (skipping hidden background ViewPager tabs) and recover cleanly from mid-transition stale-node exceptions.
 - **v3.5.24:** Prevented Swiggy Accessibility Capture from false-triggering on Swiggy Home restaurant cards (`will be delivered in ... / costs ₹... for two`); waits cleanly until Past Orders is open.
 - **v3.5.23:** Upgraded Swiggy App Accessibility Capture with reactive session loop, `dispatchGesture` swipe-up fallback for Compose/Litho lists, broader Past Orders screen detection, and Developer Terminal diagnostics.
