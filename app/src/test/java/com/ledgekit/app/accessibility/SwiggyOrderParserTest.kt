@@ -286,4 +286,42 @@ class SwiggyOrderParserTest {
         assertEquals(101.0, orders[1].amount, 0.001)
         assertEquals("1x Plate Shawarma", orders[1].itemsSummary)
     }
+
+    @Test
+    fun deduplicateOrders_mergesSwiggyWebViewAndA11yDuplicatesKeepingRealApiId() {
+        val ts = Calendar.getInstance().apply {
+            set(2026, Calendar.DECEMBER, 2, 21, 58, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val webOrder = VaultOrder(
+            id = "SWIGGY_192837465001",
+            platform = "Swiggy",
+            restaurant = "Ambur Star Briyani",
+            amount = 269.0,
+            dateMillis = ts + 25_000L, // API timestamp includes seconds
+            itemsSummary = "Boild Egg 1pcs x1 (₹15), Chicken 65' Briyani x1 (₹195)",
+            status = "Delivered",
+            district = "Ramapuram",
+            hasValidDate = true,
+            hasTimeComponent = true
+        )
+        val a11yOrder = VaultOrder(
+            id = "SWIGGY_A11Y_ABCDEF123456",
+            platform = "Swiggy",
+            restaurant = "Ambur Star Briyani",
+            amount = 269.0,
+            dateMillis = ts,
+            itemsSummary = "1x Boild Egg 1pcs, 1x Chicken 65' Briyani",
+            status = "Delivered",
+            district = "Ramapuram",
+            hasValidDate = true,
+            hasTimeComponent = true
+        )
+
+        val deduped = OrderVaultStore.deduplicateOrders(listOf(a11yOrder, webOrder))
+        assertEquals(1, deduped.size)
+        assertEquals("SWIGGY_192837465001", deduped[0].id)
+        assertTrue(deduped[0].itemsSummary.contains("₹195"))
+    }
 }

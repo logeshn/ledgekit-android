@@ -257,7 +257,8 @@ class SwiggyAccessibilityService : AccessibilityService() {
                                 "Tapped 'View More Orders' • ${SwiggyCaptureController.state.value.capturedThisSession} seen"
                             )
                             AppLogger.vault("A11y tapped View More Orders (step $scrollCount)")
-                            delay(1100L)
+                            // Give Swiggy a few seconds to fetch & render the next batch of orders
+                            delay(2400L)
                             continue
                         }
                     }
@@ -273,7 +274,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
                         SwiggyCaptureController.recordScrollStep(scrollCount)
                     }
 
-                    delay(650L)
+                    delay(850L)
                     val afterRoot = findActiveSwiggyRoot()
                     val afterLines = if (afterRoot != null) collectTexts(afterRoot, maxNodes = 2000) else emptyList()
                     val afterSig = afterLines.take(40).joinToString("|")
@@ -281,17 +282,27 @@ class SwiggyAccessibilityService : AccessibilityService() {
                     // If ACTION_SCROLL_FORWARD reported true but screen didn't move, retry with a real swipe gesture
                     if (moved && afterSig == sig && scrollable != null) {
                         if (performSwipeUpGesture()) {
-                            delay(650L)
+                            delay(850L)
                         }
                     }
 
                     val finalRoot = findActiveSwiggyRoot()
                     val finalLines = if (finalRoot != null) collectTexts(finalRoot, maxNodes = 2000) else emptyList()
-                    val finalSig = finalLines.take(40).joinToString("|")
+                    if (finalRoot != null && finalLines.isNotEmpty() && SwiggyOrderParser.isOrdersScreen(finalLines)) {
+                        val parsedAfter = extractOrdersFromTree(finalRoot, finalLines)
+                        if (parsedAfter.isNotEmpty()) {
+                            persistOrders(parsedAfter)
+                        }
+                    }
+                    val hasLoadMoreAfter = finalRoot != null && findClickableLoadMore(finalRoot) != null
                     val afterCount = SwiggyCaptureController.state.value.capturedThisSession
 
-                    if (finalSig == sig && afterCount == beforeCount) {
+                    if (afterCount == beforeCount && !hasLoadMoreAfter) {
                         stagnantScrolls++
+                        if (stagnantScrolls in 2 until MAX_STAGNANT_SCROLLS) {
+                            // Extra pause in case Swiggy is still loading more orders at the bottom
+                            delay(2000L)
+                        }
                     } else {
                         stagnantScrolls = 0
                     }
@@ -513,7 +524,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
     }
 
     companion object {
-        private const val MAX_STAGNANT_SCROLLS = 6
+        private const val MAX_STAGNANT_SCROLLS = 5
         private const val MAX_SCROLL_STEPS = 400
     }
 }

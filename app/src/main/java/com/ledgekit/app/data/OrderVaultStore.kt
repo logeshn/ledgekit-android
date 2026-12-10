@@ -530,8 +530,26 @@ object OrderVaultStore {
 
     fun loadOrders(context: Context): List<VaultOrder> {
         ensureMigratedToRoom(context)
+        val database = db(context)
+        val appDao = database.dao()
         return runBlocking {
-            dao(context).getVaultOrdersOnce().map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) }
+            val rawRows = appDao.getVaultOrdersOnce()
+            val rawOrders = rawRows.map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) }
+            val deduped = deduplicateOrders(rawOrders)
+            if (deduped.size < rawRows.size) {
+                val now = System.currentTimeMillis()
+                val keepIds = deduped.map { it.id }.toSet()
+                val dropIds = rawRows.map { it.canonicalId }.filter { it !in keepIds }
+                val capturedById = rawRows.associate { it.canonicalId to it.capturedAtMillis }
+                database.withTransaction {
+                    if (dropIds.isNotEmpty()) {
+                        dropIds.chunked(400).forEach { chunk -> appDao.deleteVaultOrdersByIds(chunk) }
+                    }
+                    val healed = deduped.map { it.toEntity(capturedAt = capturedById[it.id] ?: now) }
+                    healed.chunked(400).forEach { chunk -> appDao.upsertVaultOrders(chunk) }
+                }
+            }
+            deduped
         }
     }
 
@@ -688,30 +706,63 @@ object OrderVaultStore {
             val existing = byKey[canonId]
             byKey[canonId] = if (existing == null) normalized else mergeTwoOrders(existing, normalized)
         }
+        fun isSyntheticId(id: String): Boolean =
+            id.contains("_DOM_", ignoreCase = true) || id.contains("_A11Y_", ignoreCase = true)
+
+        fun normMerchantKey(name: String): String =
+            name.lowercase().replace(Regex("[^a-z0-9]+"), "")
+
+        fun merchantsMatchLoosely(a: String, b: String): Boolean {
+            val na = normMerchantKey(a)
+            val nb = normMerchantKey(b)
+            if (na.isEmpty() || nb.isEmpty()) return true
+            if (na == nb) return true
+            val minLen = minOf(na.length, nb.length)
+            if (minLen >= 6 && (na.startsWith(nb) || nb.startsWith(na))) return true
+            return na.contains(nb) || nb.contains(na)
+        }
+
         fun isSameSemanticOrder(a: VaultOrder, b: VaultOrder): Boolean {
             if (!a.platform.equals(b.platform, ignoreCase = true)) return false
             if (!a.hasValidDate || !b.hasValidDate || a.dateMillis <= 0L || b.dateMillis <= 0L) return false
-            val isDomPair = a.id.contains("_DOM_", ignoreCase = true) != b.id.contains("_DOM_", ignoreCase = true)
+            val aSyn = isSyntheticId(a.id)
+            val bSyn = isSyntheticId(b.id)
+            val isSyntheticPair = aSyn != bSyn
+            val isBothA11y = a.id.contains("_A11Y_", ignoreCase = true) && b.id.contains("_A11Y_", ignoreCase = true)
             val isZepto = a.platform.equals("Zepto", ignoreCase = true)
-            if (!isDomPair && !isZepto) return false
+            if (!isSyntheticPair && !isBothA11y && !isZepto) return false
+
             val sameDay = calendarDayDistance(a.dateMillis, b.dateMillis) == 0
-            val closeTime = abs(a.dateMillis - b.dateMillis) <= 180_000L
             if (!sameDay) return false
-            if (!isDomPair && !closeTime) return false
+
             val sameAmt = abs(a.amount - b.amount) <= 1.50
             val paiseRatio = isZepto && (
                 abs((a.amount / 100.0) - b.amount) <= 1.50 ||
                     abs((b.amount / 100.0) - a.amount) <= 1.50
                 )
-            return sameAmt || paiseRatio
+            if (!sameAmt && !paiseRatio) return false
+
+            val timeDiffMs = abs(a.dateMillis - b.dateMillis)
+            if (isSyntheticPair) {
+                // WebView API order vs Accessibility/DOM order: match within ±10 min (or same day if one lacks time)
+                val timeOk = if (a.hasTimeComponent && b.hasTimeComponent) timeDiffMs <= 600_000L else true
+                return timeOk && (merchantsMatchLoosely(a.restaurant, b.restaurant) || timeDiffMs <= 180_000L)
+            }
+            if (isBothA11y) {
+                // Two A11y captures of the same order (e.g. truncated vs full restaurant name)
+                return timeDiffMs <= 180_000L && abs(a.amount - b.amount) <= 0.05 &&
+                    merchantsMatchLoosely(a.restaurant, b.restaurant)
+            }
+            return timeDiffMs <= 180_000L
         }
 
         fun pickBetterId(a: VaultOrder, b: VaultOrder): VaultOrder {
-            val aDom = a.id.contains("_DOM_", ignoreCase = true)
-            val bDom = b.id.contains("_DOM_", ignoreCase = true)
+            val aSyn = isSyntheticId(a.id)
+            val bSyn = isSyntheticId(b.id)
             val primary = when {
-                aDom && !bDom -> b
-                !aDom && bDom -> a
+                aSyn && !bSyn -> b
+                !aSyn && bSyn -> a
+                b.restaurant.length > a.restaurant.length -> b
                 else -> a
             }
             val secondary = if (primary === a) b else a
@@ -730,8 +781,8 @@ object OrderVaultStore {
         }
 
         val collapsed = mutableListOf<VaultOrder>()
-        // Process non-DOM orders first so real API IDs always win
-        val ordered = byKey.values.sortedBy { if (it.id.contains("_DOM_", ignoreCase = true)) 1 else 0 }
+        // Process real API IDs first so WebView numeric IDs always win over DOM/A11Y synthetic IDs
+        val ordered = byKey.values.sortedBy { if (isSyntheticId(it.id)) 1 else 0 }
         for (o in ordered) {
             val dupIdx = collapsed.indexOfFirst { existing -> isSameSemanticOrder(existing, o) }
             if (dupIdx >= 0) {
@@ -766,6 +817,7 @@ object OrderVaultStore {
         val allAfter = runBlocking {
             if (cleanIncoming.isNotEmpty()) {
                 database.withTransaction {
+                    val beforeRowCount = appDao.getVaultOrdersOnce().size
                     val ids = cleanIncoming.map { it.id }
                     val existingMap = ids.chunked(400)
                         .flatMap { chunk -> appDao.getVaultOrdersByIds(chunk) }
@@ -803,6 +855,7 @@ object OrderVaultStore {
                         val healed = dedupedNow.map { it.toEntity(capturedAt = capturedById[it.id] ?: now) }
                         healed.chunked(400).forEach { chunk -> appDao.upsertVaultOrders(chunk) }
                     }
+                    newCount = (dedupedNow.size - beforeRowCount).coerceAtLeast(0)
                 }
             }
             appDao.getVaultOrdersOnce().map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) }
