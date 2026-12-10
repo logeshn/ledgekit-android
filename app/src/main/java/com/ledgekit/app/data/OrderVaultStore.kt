@@ -23,14 +23,14 @@ enum class VaultPlatform(
 ) {
     ZOMATO(
         label = "Zomato",
-        ordersUrl = "https://www.zomato.com/users/orders",
-        loginUrl = "https://www.zomato.com/login",
+        ordersUrl = "https://www.zomato.com/",
+        loginUrl = "https://www.zomato.com/",
         accentHex = 0xFFE23744
     ),
     SWIGGY(
         label = "Swiggy",
-        ordersUrl = "https://www.swiggy.com/my-account/orders",
-        loginUrl = "https://www.swiggy.com/my-account",
+        ordersUrl = "https://www.swiggy.com/my-account",
+        loginUrl = "https://www.swiggy.com/",
         accentHex = 0xFFFC8019
     ),
     INSTAMART(

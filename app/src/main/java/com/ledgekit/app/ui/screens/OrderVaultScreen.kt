@@ -116,6 +116,26 @@ private fun isTrustedVaultOrigin(url: String): Boolean {
     return TRUSTED_VAULT_HOSTS.any { trusted -> host == trusted || host.endsWith(".$trusted") }
 }
 
+private fun shouldUseDesktopUa(platform: VaultPlatform): Boolean =
+    platform == VaultPlatform.ZOMATO || platform == VaultPlatform.SWIGGY
+
+private fun initialVaultUrl(platform: VaultPlatform): String {
+    return when (platform) {
+        VaultPlatform.ZOMATO -> "https://www.zomato.com/"
+        VaultPlatform.SWIGGY -> {
+            val cookies = runCatching {
+                CookieManager.getInstance().getCookie("https://www.swiggy.com").orEmpty()
+            }.getOrDefault("")
+            if (cookies.contains("_is_logged_in=1") || cookies.contains("user_id=")) {
+                "https://www.swiggy.com/my-account"
+            } else {
+                "https://www.swiggy.com/"
+            }
+        }
+        else -> platform.ordersUrl
+    }
+}
+
 private const val INTERCEPTOR_JS = """
 (function() {
   if (window.__orderVaultHooked) return;
@@ -825,7 +845,7 @@ fun OrderVaultScreen(
         cm.removeAllCookies {
             cm.flush()
             wv?.postDelayed({
-                val useDesktop = (selectedPlatform == VaultPlatform.ZOMATO)
+                val useDesktop = shouldUseDesktopUa(selectedPlatform)
                 desktopMode = useDesktop
                 wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
                 wv.settings.cacheMode = WebSettings.LOAD_NO_CACHE
@@ -859,8 +879,16 @@ fun OrderVaultScreen(
                         }
                     },
                     title = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("OrderVault", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "OrderVault",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Surface(
                                 shape = RoundedCornerShape(99.dp),
                                 color = if (isFetchingAll) Color(0xFF10B981).copy(alpha = 0.25f) else Color(0xFF6366F1).copy(alpha = 0.22f)
@@ -868,9 +896,11 @@ fun OrderVaultScreen(
                                 Text(
                                     text = if (sessionCapturedNew > 0 && isFetchingAll) "${orders.size} (+$sessionCapturedNew)" else "${orders.size}",
                                     color = if (isFetchingAll) Color(0xFF34D399) else Color(0xFFA5B4FC),
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                         }
@@ -878,13 +908,13 @@ fun OrderVaultScreen(
                     actions = {
                         IconButton(
                             onClick = { showVaultGuideOverlay = !showVaultGuideOverlay },
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(30.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Info,
                                 contentDescription = "How OrderVault works",
                                 tint = if (showVaultGuideOverlay) Color(0xFF34D399) else Color(0xFF94A3B8),
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                         Surface(
@@ -923,7 +953,9 @@ fun OrderVaultScreen(
                                             color = if (isSel || isAnalyzeSpotlight) Color.White else Color(0xFF94A3B8),
                                             fontSize = 11.sp,
                                             fontWeight = if (isSel || isAnalyzeSpotlight) FontWeight.Bold else FontWeight.SemiBold,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                                         )
                                     }
                                 }
@@ -973,12 +1005,12 @@ fun OrderVaultScreen(
                             modifier = Modifier.clickable {
                                 isFetchingAll = false
                                 selectedPlatformName = platform.name
-                                val useDesktop = (platform == VaultPlatform.ZOMATO)
+                                val useDesktop = shouldUseDesktopUa(platform)
                                 desktopMode = useDesktop
                                 webViewRef?.let { wv ->
                                     wv.evaluateJavascript("window.__ovStop = true;", null)
                                     wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
-                                    wv.loadUrl(platform.ordersUrl)
+                                    wv.loadUrl(initialVaultUrl(platform))
                                 }
                             }
                         ) {
@@ -1159,8 +1191,13 @@ fun OrderVaultScreen(
                                 // Quick Login Page button (opens https://www.zomato.com/login for Zomato)
                                 IconButton(
                                     onClick = {
-                                        webViewRef?.loadUrl(selectedPlatform.loginUrl)
-                                        lastCapturedMsg = "Opened ${selectedPlatform.label} login page"
+                                        webViewRef?.let { wv ->
+                                            val useDesktop = shouldUseDesktopUa(selectedPlatform)
+                                            desktopMode = useDesktop
+                                            wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
+                                            wv.loadUrl(selectedPlatform.loginUrl)
+                                        }
+                                        lastCapturedMsg = "Opened ${selectedPlatform.label} sign-in page"
                                     },
                                     modifier = Modifier.size(34.dp)
                                 ) {
@@ -2672,7 +2709,7 @@ private fun OrderVaultWebView(
                 settings.builtInZoomControls = true
                 settings.displayZoomControls = false
                 settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                settings.userAgentString = if (platform == VaultPlatform.ZOMATO) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
+                settings.userAgentString = if (shouldUseDesktopUa(platform)) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
 
                 val activeMainFrameUrl = java.util.concurrent.atomic.AtomicReference(platform.ordersUrl)
                 addJavascriptInterface(
@@ -2873,27 +2910,63 @@ private fun OrderVaultWebView(
                                 )
                             }, 900L)
                         }
-                        if (url != null && url.contains("zomato.com", ignoreCase = true) &&
-                            !url.contains("/login", ignoreCase = true) &&
-                            !url.contains("/orders", ignoreCase = true)
-                        ) {
+                        // Zomato: avoid dead /users/orders & /login 404s and auto-open Sign-In modal when logged out
+                        if (url != null && url.contains("zomato.com", ignoreCase = true)) {
                             val cookies = CookieManager.getInstance().getCookie(url).orEmpty()
-                            if (cookies.contains("zat=") || cookies.contains("zhli=")) {
+                            val isZomatoLoggedIn = cookies.contains("zat=") || cookies.contains("zhli=")
+                            if (url.contains("/users/orders", ignoreCase = true) || url.contains("/login", ignoreCase = true)) {
                                 val lastRedirect = (view?.tag as? Long) ?: 0L
                                 val now = System.currentTimeMillis()
-                                if (now - lastRedirect > 8000L) {
+                                if (now - lastRedirect > 6000L) {
                                     view?.tag = now
-                                    post { currentStatus("Zomato logged in! Opening Orders page...") }
-                                    view?.post { view.loadUrl(VaultPlatform.ZOMATO.ordersUrl) }
-                                } else {
-                                    post { currentStatus("Zomato logged in! Tap 'Fetch All' to pull all orders.") }
+                                    view?.post { view.loadUrl("https://www.zomato.com/") }
                                 }
+                            } else if (isZomatoLoggedIn) {
+                                post { currentStatus("Zomato signed in! Tap 'Fetch All Orders' below.") }
+                            } else {
+                                post { currentStatus("Opening Zomato Sign-In…") }
+                                view?.postDelayed({
+                                    view.evaluateJavascript(
+                                        "(function(){ try { const body = (document.body && document.body.innerText || '').toLowerCase(); if (body.includes('this is a 404 page')) { location.href = 'https://www.zomato.com/'; return; } if (document.querySelector('input[type="tel"], input[placeholder*="Phone" i], input[placeholder*="Email" i]')) return; const els = Array.from(document.querySelectorAll('a,button,span,li')); for (const el of els) { const t = (el.innerText || '').trim().toLowerCase(); if (t === 'log in' || t === 'login' || t === 'sign in') { el.click(); break; } } } catch(e) {} })();",
+                                        null
+                                    )
+                                }, 950L)
                             }
+                        }
+
+                        // Swiggy: recover automatically from mobile-web "We'll be back shortly / temporary glitch" screen
+                        if (url != null && url.contains("swiggy.com", ignoreCase = true)) {
+                            val cookies = CookieManager.getInstance().getCookie(url).orEmpty()
+                            val isSwiggyLoggedIn = cookies.contains("_is_logged_in=1") || cookies.contains("user_id=")
+                            view?.postDelayed({
+                                view.evaluateJavascript(
+                                    "(function(){ try { const t = (document.body && document.body.innerText || '').toLowerCase(); if (t.includes('temporary glitch') || t.includes('be back shortly')) return 'GLITCH'; return 'OK'; } catch(e) { return 'OK'; } })();"
+                                ) { res ->
+                                    val clean = res?.trim('"') ?: "OK"
+                                    if (clean == "GLITCH") {
+                                        val lastRetry = (view.tag as? Long) ?: 0L
+                                        val now = System.currentTimeMillis()
+                                        if (now - lastRetry > 8000L) {
+                                            view.tag = now
+                                            view.settings.userAgentString = DESKTOP_CHROME_UA
+                                            post { currentStatus("Bypassing Swiggy web glitch… (or tap Swiggy App above)") }
+                                            view.loadUrl("https://www.swiggy.com/")
+                                        } else {
+                                            post { currentStatus("Swiggy web glitched • Tap 'Swiggy App' above for reliable capture") }
+                                        }
+                                    } else if (!isSwiggyLoggedIn && (url.equals("https://www.swiggy.com/", ignoreCase = true) || url.equals("https://www.swiggy.com", ignoreCase = true))) {
+                                        view.evaluateJavascript(
+                                            "(function(){ try { const els = Array.from(document.querySelectorAll('a,button,span,div')); for (const el of els) { const t = (el.innerText || '').trim().toLowerCase(); if (t === 'sign in' || t === 'login') { el.click(); break; } } } catch(e) {} })();",
+                                            null
+                                        )
+                                    }
+                                }
+                            }, 1000L)
                         }
                     }
                 }
 
-                loadUrl(platform.ordersUrl)
+                loadUrl(initialVaultUrl(platform))
                 onWebViewCreated(this)
             }
         },
