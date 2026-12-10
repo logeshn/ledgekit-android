@@ -63,9 +63,9 @@ object SwiggyOrderParser {
     )
 
     private val ORDERS_SCREEN_MARKERS = listOf(
-        "past orders", "my orders", "reorder", "re-order",
-        "rate order", "rate food", "rate delivery", "view more orders",
-        "delivered on", "order delivered"
+        "past orders", "my orders", "reorder", "re-order", "order again", "repeat order",
+        "rate order", "rate food", "rate delivery", "rate your order", "view more orders",
+        "delivered on", "order delivered", "instamart orders", "food orders"
     )
 
     private val NON_ORDERS_BLOCKERS = listOf(
@@ -136,7 +136,9 @@ object SwiggyOrderParser {
         if (screenLines.isEmpty()) return false
         val joined = screenLines.joinToString(" | ").lowercase()
         if (NON_ORDERS_BLOCKERS.any { joined.contains(it) }) return false
-        return ORDERS_SCREEN_MARKERS.any { joined.contains(it) }
+        if (ORDERS_SCREEN_MARKERS.any { joined.contains(it) }) return true
+        // Also recognize order history screens that show "Delivered" alongside a rupee amount
+        return joined.contains("delivered") && (joined.contains("₹") || joined.contains("rs."))
     }
 
     /** Returns true if a clickable button label represents "View More Orders" / pagination. */

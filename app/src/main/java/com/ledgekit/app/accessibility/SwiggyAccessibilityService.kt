@@ -1,7 +1,9 @@
 package com.ledgekit.app.accessibility
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.content.Intent
+import android.graphics.Path
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
@@ -17,6 +19,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -25,18 +29,19 @@ import kotlinx.coroutines.withContext
  * Optional, opt-in AccessibilityService scoped strictly to `in.swiggy.android`.
  *
  * - Performs zero work unless [SwiggyCaptureController.state] has `isCapturing == true`.
- * - Extracts past Swiggy & Swiggy Instamart order cards on-device and merges them into
- *   [OrderVaultStore] (Room), where deduplication and failed/cancelled filtering apply.
- * - Optionally auto-scrolls the Past Orders list and taps "View More Orders" until the end.
+ * - Reactively starts scanning & auto-scrolling the moment capture begins.
+ * - Uses `ACTION_SCROLL_FORWARD` first and falls back to real touch-gesture swiping
+ *   (`dispatchGesture`) when Swiggy's custom Compose/Litho views ignore scroll actions.
  */
 class SwiggyAccessibilityService : AccessibilityService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    private var stateWatchJob: Job? = null
     private var scanJob: Job? = null
-    private var autoScrollJob: Job? = null
-    private var lastScreenSignature: String = ""
+    private var captureLoopJob: Job? = null
+    private var lastLoggedSig: String = ""
     private var stagnantScrolls: Int = 0
     private var scrollCount: Int = 0
 
@@ -44,39 +49,40 @@ class SwiggyAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         SwiggyCaptureController.setServiceConnected(true)
         AppLogger.vault("SwiggyAccessibilityService connected")
+
+        stateWatchJob?.cancel()
+        stateWatchJob = serviceScope.launch {
+            SwiggyCaptureController.state
+                .map { it.isCapturing }
+                .distinctUntilChanged()
+                .collect { capturing ->
+                    if (capturing) {
+                        AppLogger.vault("A11y capture session started (autoScroll=${SwiggyCaptureController.state.value.autoScrollEnabled})")
+                        startCaptureLoop()
+                    } else {
+                        stopCaptureLoop()
+                    }
+                }
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val state = SwiggyCaptureController.state.value
-        if (!state.isCapturing) {
-            stopAutoScrollLoop()
-            return
-        }
+        if (!SwiggyCaptureController.state.value.isCapturing) return
 
-        val pkg = event?.packageName?.toString()
-        if (pkg != SwiggyCaptureController.SWIGGY_PACKAGE) {
-            // User switched away from Swiggy: pause auto-scroll without touching other apps
-            stopAutoScrollLoop()
-            return
-        }
+        val activePkg = rootInActiveWindow?.packageName?.toString()
+            ?: event?.packageName?.toString()
+        if (activePkg != SwiggyCaptureController.SWIGGY_PACKAGE) return
 
-        // Debounce rapid content/scroll events so we never saturate CPU
+        // Debounced immediate scan on scroll/content change (especially helpful in manual scroll mode)
         scanJob?.cancel()
         scanJob = serviceScope.launch {
-            delay(320L)
+            delay(280L)
             scanActiveSwiggyWindow()
-            if (SwiggyCaptureController.state.value.isCapturing &&
-                SwiggyCaptureController.state.value.autoScrollEnabled
-            ) {
-                ensureAutoScrollLoop()
-            } else {
-                stopAutoScrollLoop()
-            }
         }
     }
 
     override fun onInterrupt() {
-        stopAutoScrollLoop()
+        stopCaptureLoop()
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
@@ -91,46 +97,62 @@ class SwiggyAccessibilityService : AccessibilityService() {
     }
 
     private fun cleanup() {
+        stateWatchJob?.cancel()
         scanJob?.cancel()
-        stopAutoScrollLoop()
+        stopCaptureLoop()
         SwiggyCaptureController.setServiceConnected(false)
     }
 
-    private fun stopAutoScrollLoop() {
-        autoScrollJob?.cancel()
-        autoScrollJob = null
+    private fun stopCaptureLoop() {
+        captureLoopJob?.cancel()
+        captureLoopJob = null
     }
 
-    private fun ensureAutoScrollLoop() {
-        if (autoScrollJob?.isActive == true) return
+    private fun startCaptureLoop() {
+        if (captureLoopJob?.isActive == true) return
         stagnantScrolls = 0
         scrollCount = 0
-        lastScreenSignature = ""
+        lastLoggedSig = ""
 
-        autoScrollJob = serviceScope.launch {
+        captureLoopJob = serviceScope.launch {
             while (isActive) {
-                delay(1450L)
+                delay(1300L)
                 val st = SwiggyCaptureController.state.value
-                if (!st.isCapturing || !st.autoScrollEnabled) break
+                if (!st.isCapturing) break
 
                 val root = rootInActiveWindow ?: continue
-                if (root.packageName?.toString() != SwiggyCaptureController.SWIGGY_PACKAGE) {
+                val pkg = root.packageName?.toString()
+                if (pkg != SwiggyCaptureController.SWIGGY_PACKAGE) {
                     continue
                 }
 
-                val allLines = collectTexts(root, maxNodes = 400)
-                if (!SwiggyOrderParser.isOrdersScreen(allLines)) {
-                    SwiggyCaptureController.updateStatus("Navigate to Swiggy → Account → Past Orders...")
+                val allLines = collectTexts(root, maxNodes = 450)
+                if (allLines.isEmpty()) continue
+
+                val sig = allLines.take(35).joinToString("|")
+                val onOrdersScreen = SwiggyOrderParser.isOrdersScreen(allLines)
+
+                if (sig != lastLoggedSig) {
+                    lastLoggedSig = sig
+                    val sample = allLines.take(10).joinToString(" | ").take(220)
+                    AppLogger.vault("A11y Swiggy screen (orders=$onOrdersScreen, nodes=${allLines.size}): $sample")
+                }
+
+                if (!onOrdersScreen) {
+                    SwiggyCaptureController.updateStatus("In Swiggy — open Account → Past Orders to start capturing...")
                     continue
                 }
 
-                // Parse visible orders before advancing
+                // Always parse visible orders first
                 val parsedNow = extractOrdersFromTree(root, allLines)
                 if (parsedNow.isNotEmpty()) {
                     persistOrders(parsedNow)
                 }
 
-                val sig = allLines.take(40).joinToString("|")
+                if (!SwiggyCaptureController.state.value.autoScrollEnabled) {
+                    continue
+                }
+
                 val beforeCount = SwiggyCaptureController.state.value.capturedThisSession
 
                 // 1. Tap "View More Orders" / "Load More" if visible
@@ -150,28 +172,43 @@ class SwiggyAccessibilityService : AccessibilityService() {
                     }
                 }
 
-                // 2. Otherwise scroll the primary scrollable container forward
+                // 2. Scroll forward: try ACTION_SCROLL_FORWARD, fall back to real swipe gesture
                 val scrollable = findLargestScrollable(root)
-                val scrolled = scrollable?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
-                if (scrolled) {
+                var moved = scrollable?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+                if (!moved) {
+                    moved = performSwipeUpGesture()
+                }
+                if (moved) {
                     scrollCount++
                     SwiggyCaptureController.recordScrollStep(scrollCount)
                 }
 
-                delay(450L)
+                delay(650L)
                 val afterRoot = rootInActiveWindow
                 val afterLines = if (afterRoot != null && afterRoot.packageName?.toString() == SwiggyCaptureController.SWIGGY_PACKAGE) {
-                    collectTexts(afterRoot, maxNodes = 400)
+                    collectTexts(afterRoot, maxNodes = 450)
                 } else emptyList()
-                val afterSig = afterLines.take(40).joinToString("|")
+                val afterSig = afterLines.take(35).joinToString("|")
+
+                // If ACTION_SCROLL_FORWARD reported true but screen didn't move at all, retry with a real swipe gesture!
+                if (moved && afterSig == sig && scrollable != null) {
+                    if (performSwipeUpGesture()) {
+                        delay(650L)
+                    }
+                }
+
+                val finalRoot = rootInActiveWindow
+                val finalLines = if (finalRoot != null && finalRoot.packageName?.toString() == SwiggyCaptureController.SWIGGY_PACKAGE) {
+                    collectTexts(finalRoot, maxNodes = 450)
+                } else emptyList()
+                val finalSig = finalLines.take(35).joinToString("|")
                 val afterCount = SwiggyCaptureController.state.value.capturedThisSession
 
-                if (!scrolled || (afterSig == sig && afterCount == beforeCount)) {
+                if (finalSig == sig && afterCount == beforeCount) {
                     stagnantScrolls++
                 } else {
                     stagnantScrolls = 0
                 }
-                lastScreenSignature = afterSig
 
                 if (stagnantScrolls >= MAX_STAGNANT_SCROLLS || scrollCount >= MAX_SCROLL_STEPS) {
                     val finalState = SwiggyCaptureController.state.value
@@ -185,6 +222,25 @@ class SwiggyAccessibilityService : AccessibilityService() {
                     break
                 }
             }
+        }
+    }
+
+    private fun performSwipeUpGesture(): Boolean {
+        return try {
+            val dm = resources.displayMetrics
+            val x = dm.widthPixels * 0.5f
+            val startY = dm.heightPixels * 0.78f
+            val endY = dm.heightPixels * 0.28f
+            val path = Path().apply {
+                moveTo(x, startY)
+                lineTo(x, endY)
+            }
+            val stroke = GestureDescription.StrokeDescription(path, 0L, 420L)
+            val gesture = GestureDescription.Builder().addStroke(stroke).build()
+            dispatchGesture(gesture, null, null)
+        } catch (t: Throwable) {
+            AppLogger.warn("A11y swipe gesture failed", t)
+            false
         }
     }
 
@@ -235,12 +291,10 @@ class SwiggyAccessibilityService : AccessibilityService() {
             }
         }
 
-        // Strategy B: flat-tree fallback if Compose semantics flattened cards
-        if (found.isEmpty()) {
-            val flatOrders = SwiggyOrderParser.parseFlatScreenLines(allLines, now)
-            for (o in flatOrders) {
-                found[o.id] = o
-            }
+        // Strategy B: flat-tree fallback if Compose/Litho semantics flattened cards
+        val flatOrders = SwiggyOrderParser.parseFlatScreenLines(allLines, now)
+        for (o in flatOrders) {
+            found.putIfAbsent(o.id, o)
         }
 
         return found.values.toList()
