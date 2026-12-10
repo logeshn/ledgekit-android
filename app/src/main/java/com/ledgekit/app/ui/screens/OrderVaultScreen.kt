@@ -3,6 +3,7 @@ package com.ledgekit.app.ui.screens
 import android.annotation.SuppressLint
 import android.app.DatePickerDialog
 import android.app.Dialog
+import android.content.Context
 import android.graphics.Bitmap
 import android.os.Message
 import android.view.ViewGroup
@@ -17,7 +18,13 @@ import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -29,6 +36,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
@@ -53,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -758,6 +769,31 @@ fun OrderVaultScreen(
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var showSwiggyAppCaptureDialog by remember { mutableStateOf(false) }
     val swiggyCaptureState by SwiggyCaptureController.state.collectAsState()
+    val vaultPrefs = remember(context) { context.getSharedPreferences("order_vault_prefs", Context.MODE_PRIVATE) }
+    var showVaultGuideOverlay by remember { mutableStateOf(!vaultPrefs.getBoolean("seen_vault_guide", false)) }
+    var showFetchDoneAnalyzeHint by remember { mutableStateOf(false) }
+    var wasSwiggyCapturing by remember { mutableStateOf(false) }
+    LaunchedEffect(swiggyCaptureState.isCapturing, swiggyCaptureState.capturedThisSession) {
+        if (wasSwiggyCapturing && !swiggyCaptureState.isCapturing && swiggyCaptureState.capturedThisSession > 0 && subTab == 0) {
+            showFetchDoneAnalyzeHint = true
+        }
+        wasSwiggyCapturing = swiggyCaptureState.isCapturing
+    }
+    val highlightAnalyze = showVaultGuideOverlay || (showFetchDoneAnalyzeHint && subTab == 0)
+    val guidePulseTransition = rememberInfiniteTransition(label = "analyzeGuidePulse")
+    val analyzeGlowAlpha by guidePulseTransition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 750),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "analyzeGlowAlpha"
+    )
+    fun dismissVaultGuide() {
+        showVaultGuideOverlay = false
+        vaultPrefs.edit().putBoolean("seen_vault_guide", true).apply()
+    }
 
     // Analyze tab filters + sort
     var analyzeMode by rememberSaveable { mutableIntStateOf(1) } // 0 = Orders & Sync, 1 = Rich Insights
@@ -839,25 +875,53 @@ fun OrderVaultScreen(
                         }
                     },
                     actions = {
+                        IconButton(
+                            onClick = { showVaultGuideOverlay = !showVaultGuideOverlay },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = "How OrderVault works",
+                                tint = if (showVaultGuideOverlay) Color(0xFF34D399) else Color(0xFF94A3B8),
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = Color(0xFF0B0D12),
-                            border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                            border = BorderStroke(
+                                width = if (highlightAnalyze) 1.4.dp else 0.8.dp,
+                                color = if (highlightAnalyze) Color(0xFF34D399).copy(alpha = analyzeGlowAlpha) else Color(0xFF23293A)
+                            ),
                             modifier = Modifier.padding(end = 8.dp)
                         ) {
                             Row(modifier = Modifier.padding(2.dp)) {
                                 listOf("Capture" to 0, "Analyze" to 1).forEach { (lbl, idx) ->
                                     val isSel = subTab == idx
+                                    val isAnalyzeSpotlight = idx == 1 && highlightAnalyze && !isSel
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (isSel) Color(0xFF6366F1) else Color.Transparent,
-                                        modifier = Modifier.clickable { subTab = idx }
+                                        color = when {
+                                            isSel -> Color(0xFF6366F1)
+                                            isAnalyzeSpotlight -> Color(0xFF10B981).copy(alpha = 0.25f + 0.35f * analyzeGlowAlpha)
+                                            else -> Color.Transparent
+                                        },
+                                        border = if (isAnalyzeSpotlight) {
+                                            BorderStroke(1.2.dp, Color(0xFF34D399).copy(alpha = analyzeGlowAlpha))
+                                        } else null,
+                                        modifier = Modifier.clickable {
+                                            subTab = idx
+                                            if (idx == 1) {
+                                                showFetchDoneAnalyzeHint = false
+                                                dismissVaultGuide()
+                                            }
+                                        }
                                     ) {
                                         Text(
                                             text = lbl,
-                                            color = if (isSel) Color.White else Color(0xFF94A3B8),
+                                            color = if (isSel || isAnalyzeSpotlight) Color.White else Color(0xFF94A3B8),
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
+                                            fontWeight = if (isSel || isAnalyzeSpotlight) FontWeight.Bold else FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                         )
                                     }
@@ -1029,6 +1093,9 @@ fun OrderVaultScreen(
                         onSyncFinished = { msg ->
                             isFetchingAll = false
                             lastCapturedMsg = "$msg • ${orders.size} total"
+                            if (subTab == 0 && (orders.isNotEmpty() || sessionCapturedNew > 0)) {
+                                showFetchDoneAnalyzeHint = true
+                            }
                         }
                     )
                 }
@@ -1160,6 +1227,29 @@ fun OrderVaultScreen(
                         }
                     }
                 }
+            }
+
+            // ================= GUIDED OVERLAY & ANALYZE POINTER COACHMARK =================
+            if (showVaultGuideOverlay) {
+                OrderVaultGuideOverlay(
+                    orderCount = orders.size,
+                    onDismiss = { dismissVaultGuide() },
+                    onOpenAnalyze = {
+                        dismissVaultGuide()
+                        showFetchDoneAnalyzeHint = false
+                        subTab = 1
+                    }
+                )
+            } else if (showFetchDoneAnalyzeHint && subTab == 0) {
+                AnalyzeReadyCoachmark(
+                    orderCount = orders.size,
+                    newCount = sessionCapturedNew.coerceAtLeast(swiggyCaptureState.capturedThisSession),
+                    onDismiss = { showFetchDoneAnalyzeHint = false },
+                    onOpenAnalyze = {
+                        showFetchDoneAnalyzeHint = false
+                        subTab = 1
+                    }
+                )
             }
 
             // ================= LAYER 2: ANALYZE & DOWNLOAD =================
@@ -2814,4 +2904,294 @@ private fun OrderVaultWebView(
             }
         }
     )
+}
+
+@Composable
+private fun UpwardPointerTriangle(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.size(width = 22.dp, height = 11.dp)) {
+        val path = Path().apply {
+            moveTo(size.width / 2f, 0f)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+        drawPath(path = path, color = color)
+    }
+}
+
+@Composable
+private fun OrderVaultGuideOverlay(
+    orderCount: Int,
+    onDismiss: () -> Unit,
+    onOpenAnalyze: () -> Unit
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "guideArrowBounce")
+    val arrowOffset by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 650),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "guideArrowOffset"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(10f)
+            .background(Color.Black.copy(alpha = 0.72f))
+            .clickable { onDismiss() }
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .fillMaxWidth()
+                .clickable(enabled = false) {},
+            horizontalAlignment = Alignment.End
+        ) {
+            // Animated pointer aimed directly at the "Analyze" button in the TopAppBar
+            Row(
+                modifier = Modifier
+                    .padding(end = 18.dp, top = arrowOffset.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(99.dp),
+                    color = Color(0xFF10B981)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ArrowUpward,
+                            contentDescription = null,
+                            tint = Color(0xFF052E16),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "Analyze button is right here",
+                            color = Color(0xFF052E16),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+
+            UpwardPointerTriangle(
+                color = Color(0xFF34D399),
+                modifier = Modifier.padding(end = 26.dp, top = 2.dp)
+            )
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF151925),
+                border = BorderStroke(1.3.dp, Color(0xFF34D399)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "How OrderVault Works",
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(26.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close",
+                                tint = Color(0xFF94A3B8),
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                    }
+
+                    VaultGuideStepRow(
+                        step = "1",
+                        title = "Sign in to a delivery app",
+                        body = "Pick Zomato, Swiggy, Zepto, or Blinkit below — or use Swiggy App for full native history."
+                    )
+                    VaultGuideStepRow(
+                        step = "2",
+                        title = "Tap "Fetch All Orders"",
+                        body = "LedgeKit automatically scrolls and saves your orders privately on your device (no cloud upload)."
+                    )
+                    VaultGuideStepRow(
+                        step = "3",
+                        title = "Tap "Analyze" at top-right ↑",
+                        body = "Once fetching finishes, switch to Analyze for Yearly Spend, Top Shops, Districts, Dish Tree, and Ledger Sync."
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f),
+                            border = BorderStroke(1.dp, Color(0xFF334155))
+                        ) {
+                            Text("Got it", color = Color(0xFFE2E8F0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (orderCount > 0) {
+                            Button(
+                                onClick = onOpenAnalyze,
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                            ) {
+                                Text("Open Analyze →", color = Color(0xFF052E16), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VaultGuideStepRow(step: String, title: String, body: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = Color(0xFF6366F1).copy(alpha = 0.25f),
+            border = BorderStroke(1.dp, Color(0xFF818CF8)),
+            modifier = Modifier.size(24.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(step, color = Color(0xFFA5B4FC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(body, color = Color(0xFF94A3B8), fontSize = 11.sp, lineHeight = 15.sp)
+        }
+    }
+}
+
+@Composable
+private fun AnalyzeReadyCoachmark(
+    orderCount: Int,
+    newCount: Int,
+    onDismiss: () -> Unit,
+    onOpenAnalyze: () -> Unit
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "fetchDoneBounce")
+    val bounceDp by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 600),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "fetchDoneBounceDp"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(10f)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .widthIn(max = 310.dp)
+                .padding(top = bounceDp.dp),
+            horizontalAlignment = Alignment.End
+        ) {
+            UpwardPointerTriangle(
+                color = Color(0xFF34D399),
+                modifier = Modifier.padding(end = 26.dp)
+            )
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF13221F),
+                border = BorderStroke(1.3.dp, Color(0xFF34D399)),
+                shadowElevation = 10.dp
+            ) {
+                Column(
+                    modifier = Modifier.padding(13.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = Color(0xFF34D399),
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = if (newCount > 0) "Fetch Complete! (+$newCount new)" else "Fetch Complete!",
+                                color = Color(0xFF6EE7B7),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(22.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Dismiss",
+                                tint = Color(0xFF94A3B8),
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = "$orderCount orders are ready. Tap Analyze right above ↑ to explore Yearly Spend, Top Shops, Districts & Dish Tree.",
+                        color = Color(0xFFE2E8F0),
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TextButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Later", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                        }
+                        Button(
+                            onClick = onOpenAnalyze,
+                            modifier = Modifier.weight(1.3f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("Open Analyze →", color = Color(0xFF052E16), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
