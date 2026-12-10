@@ -47,8 +47,11 @@ class SwiggyYearTracker(private val initialAnchorMillis: Long = System.currentTi
 
 /**
  * Pure-Kotlin parser for native Swiggy Android app (`in.swiggy.android`) accessibility nodes.
- * Supports both Swiggy's classic cards and the 2026 My Account → Past Orders layout
- * (`Ordered: December 10, 7:36 PM • Bill Total: ₹111`).
+ * Supports:
+ * - Swiggy's TalkBack accessibility descriptions (`"Restaurant: ..."`, `"Restaurant address: ..."`,
+ *   `"Ordered on December 10, 7:36 PM. Total bill: ₹111 rupees."`, `"Dish, quantity 1"`)
+ * - Swiggy's visual Past Orders text (`"Ordered: December 10, 7:36 PM • Bill Total: ₹111"`)
+ * - Classic Swiggy order history cards
  */
 object SwiggyOrderParser {
 
@@ -69,23 +72,35 @@ object SwiggyOrderParser {
         RegexOption.IGNORE_CASE
     )
     private val STANDALONE_QTY_REGEX = Regex("^(\\d+)\\s*[x×]$", RegexOption.IGNORE_CASE)
+    private val TALKBACK_ITEM_QTY_REGEX = Regex("^(.+?)\\s*,\\s*quantity\\s+(\\d+)$", RegexOption.IGNORE_CASE)
+    private val MORE_ITEMS_REGEX = Regex("^&\\s*\\d+\\s+more$", RegexOption.IGNORE_CASE)
     private val STATUS_PREFIX_REGEX = Regex(
         "^(?:order\\s+)?(?:delivered|ordered|placed|completed)(?:\\s+on)?(?:\\s*[:•|\\-,]\\s*|\\s+)",
         RegexOption.IGNORE_CASE
     )
+    private val FOOTER_BILL_SPLIT_REGEX = Regex(
+        "\\.\\s*(?=(?:total\\s+bill|bill\\s+total)\\b)",
+        RegexOption.IGNORE_CASE
+    )
     private val ORDINAL_REGEX = Regex("(\\d{1,2})(?:st|nd|rd|th)\\b", RegexOption.IGNORE_CASE)
+
+    private val RESTAURANT_PREFIX = "restaurant:"
+    private val RESTAURANT_IMAGE_PREFIX = "restaurant image of "
+    private val RESTAURANT_ADDRESS_PREFIX = "restaurant address:"
+    private val ORDER_STATUS_PREFIX = "order status:"
 
     private val UI_NOISE_EXACT = setOf(
         "reorder", "re-order", "reorder >", "reorder ›", "order again", "repeat order",
         "rate order", "rate food", "rate delivery", "rate your order", "rate meal", "rate",
         "your food rating", "delivery rating", "your rating", "food rating",
-        "view details", "view order", "more details", "order details",
+        "view details", "view order", "more details", "order details", "refund details",
         "help", "get help", "need help", "support",
-        "track order", "download invoice", "invoice", "bill details", "bill total",
+        "track order", "download invoice", "invoice", "bill details", "bill total", "total bill",
         "view more orders", "show more orders", "load more", "load more orders", "show more",
         "past orders", "my orders", "my account", "browse past orders", "orders",
         "food", "instamart", "swiggy",
         "delivered", "order delivered", "completed", "on time", "delivered on time",
+        "go back", "open menu",
         ">", "›", "•", "|", "-", "—", "..."
     )
 
@@ -96,9 +111,9 @@ object SwiggyOrderParser {
     )
 
     private val ORDERS_SCREEN_MARKERS = listOf(
-        "past orders", "my orders", "ordered:", "bill total:",
+        "past orders", "my orders", "ordered:", "ordered on ", "bill total:", "total bill:",
         "your food rating", "delivery rating", "view more orders",
-        "delivered on", "order delivered", "instamart orders", "food orders"
+        "delivered on", "order delivered", "order status:", "instamart orders", "food orders"
     )
 
     private val NON_ORDERS_BLOCKERS = listOf(
@@ -186,8 +201,15 @@ object SwiggyOrderParser {
             norm == "view more"
     }
 
+    private fun isOrderFooterLine(line: String): Boolean {
+        val low = line.lowercase()
+        return (low.startsWith("ordered:") || low.startsWith("ordered on ")) &&
+            (low.contains("₹") || low.contains("bill total") || low.contains("total bill"))
+    }
+
     /**
-     * Merges standalone quantity prefixes (`"1 X"` followed by `"Chicken Biryani"`) into `"1x Chicken Biryani"`.
+     * Normalizes both TalkBack item rows (`"Boild Egg 1pcs, quantity 1"`) and visual rows
+     * (`"1 X"` followed by `"Boild Egg 1pcs"`) into `"1x Boild Egg 1pcs"`, then deduplicates.
      */
     private fun normalizeAndCombineLines(rawLines: List<String>): List<String> {
         val flat = rawLines
@@ -208,15 +230,27 @@ object SwiggyOrderParser {
                     continue
                 }
             }
+            val tbMatch = TALKBACK_ITEM_QTY_REGEX.matchEntire(cur)
+            if (tbMatch != null) {
+                val dish = tbMatch.groupValues[1].trim()
+                val qty = tbMatch.groupValues[2].trim()
+                if (dish.isNotEmpty()) {
+                    merged.add("${qty}x $dish")
+                    i++
+                    continue
+                }
+            }
             merged.add(cur)
             i++
         }
-        return merged.distinct()
+        val seenLower = mutableSetOf<String>()
+        return merged.filter { seenLower.add(it.lowercase()) }
     }
 
     /**
      * Parses a single Swiggy order card's ordered accessibility text lines into a [VaultOrder].
-     * Requires BOTH a valid non-promotional amount AND a valid order date to avoid false positives.
+     * Requires a valid non-promotional amount, a valid order date, AND a real restaurant name
+     * (rejecting partial top-of-screen footer fragments).
      */
     fun parseCardNodes(
         rawLines: List<String>,
@@ -227,12 +261,14 @@ object SwiggyOrderParser {
         val lines = normalizeAndCombineLines(rawLines)
         if (lines.size < 2) return null
 
-        // Reject cancelled / payment-failed / refunded orders immediately
+        // Reject cancelled / payment-failed / fully-refunded orders (ignore "Refund Details" button on delivered orders)
         for (line in lines) {
+            val low = line.lowercase()
+            if (low == "refund details") continue
             if (OrderVaultStore.isStatusCancelledOrFailed(line)) return null
         }
 
-        // Extract valid non-promotional amount (also handles "Ordered: Dec 10, 7:36 PM • Bill Total: ₹111")
+        // Extract valid non-promotional amount (handles "Ordered on Dec 10, 7:36 PM. Total bill: ₹111 rupees." and "Ordered: ... • Bill Total: ₹111")
         var amount: Double? = null
         var amountLineIdx = -1
         for (i in lines.indices) {
@@ -254,7 +290,7 @@ object SwiggyOrderParser {
 
         val anchorMillis = yearTracker?.anchorFor(platform) ?: nowMillis
 
-        // Extract valid order date/timestamp (supports combined "Ordered: ... • Bill Total: ₹..." lines)
+        // Extract valid order date/timestamp
         var parsedDate: ParsedUiDate? = null
         var dateLineIdx = -1
         var rawDateLine = ""
@@ -269,9 +305,28 @@ object SwiggyOrderParser {
         }
         var finalDate = parsedDate ?: return null
 
-        // Classify remaining lines into restaurant, district, and items
+        // Pre-scan structured TalkBack labels ("Restaurant: ...", "Restaurant image of ...", "Restaurant address: ...")
         var restaurant = ""
         var district = ""
+        for (line in lines) {
+            val low = line.lowercase()
+            when {
+                low.startsWith(RESTAURANT_PREFIX) -> {
+                    val v = line.substring(RESTAURANT_PREFIX.length).trim()
+                    if (v.isNotEmpty()) restaurant = v.take(80)
+                }
+                low.startsWith(RESTAURANT_IMAGE_PREFIX) && restaurant.isEmpty() -> {
+                    val v = line.substring(RESTAURANT_IMAGE_PREFIX.length).trim()
+                    if (v.isNotEmpty()) restaurant = v.take(80)
+                }
+                low.startsWith(RESTAURANT_ADDRESS_PREFIX) -> {
+                    val v = line.substring(RESTAURANT_ADDRESS_PREFIX.length).trim()
+                    if (v.isNotEmpty()) district = v.take(60)
+                }
+            }
+        }
+
+        // Classify remaining lines into restaurant (fallback), district (fallback), and items
         val itemLines = mutableListOf<String>()
 
         for (i in lines.indices) {
@@ -279,10 +334,18 @@ object SwiggyOrderParser {
             val lower = line.lowercase()
             if (i == dateLineIdx) continue
             if (isNoiseLine(lower)) continue
+            if (lower.startsWith(RESTAURANT_PREFIX) ||
+                lower.startsWith(RESTAURANT_IMAGE_PREFIX) ||
+                lower.startsWith(RESTAURANT_ADDRESS_PREFIX) ||
+                lower.startsWith(ORDER_STATUS_PREFIX)
+            ) continue
             if (i == amountLineIdx && stripAmountToken(line).isBlank()) continue
 
             val cleanedLine = if (i == amountLineIdx) stripAmountToken(line) else line
             if (cleanedLine.isBlank() || isNoiseLine(cleanedLine.lowercase())) continue
+
+            if (restaurant.isNotEmpty() && cleanedLine.equals(restaurant, ignoreCase = true)) continue
+            if (district.isNotEmpty() && cleanedLine.equals(district, ignoreCase = true)) continue
 
             if (restaurant.isEmpty()) {
                 if (!ITEM_QTY_REGEX.containsMatchIn(cleanedLine)) {
@@ -306,8 +369,13 @@ object SwiggyOrderParser {
             }
         }
 
+        // Reject partial top-of-screen footer fragments that have no restaurant name
         if (restaurant.isBlank()) {
-            restaurant = if (isInstamart) "Swiggy Instamart" else "Swiggy Order"
+            if (isInstamart && itemLines.isNotEmpty()) {
+                restaurant = "Swiggy Instamart"
+            } else {
+                return null
+            }
         }
 
         if (yearTracker != null) {
@@ -348,7 +416,7 @@ object SwiggyOrderParser {
     /**
      * Fallback parser for flattened Compose / Accessibility trees where cards aren't isolated
      * into separate ViewGroups. Handles BOTH layouts:
-     * - 2026 Swiggy layout where `"Ordered: ... • Bill Total: ₹..."` is the **footer** of each card
+     * - 2026 Swiggy layout where `"Ordered on ... Total bill: ₹..."` or `"Ordered: ... • Bill Total: ₹..."` is the **footer** of each card
      * - Classic layout where `"REORDER"` / `"RATE ORDER"` separates cards
      */
     fun parseFlatScreenLines(
@@ -366,17 +434,13 @@ object SwiggyOrderParser {
         val results = mutableListOf<VaultOrder>()
         val seenIds = mutableSetOf<String>()
 
-        // Pass 1: Footer-anchored chunking (e.g. "Ordered: December 10, 7:36 PM • Bill Total: ₹111")
-        val hasFooterLine = cleaned.any { l ->
-            val low = l.lowercase()
-            low.startsWith("ordered:") && (low.contains("₹") || low.contains("bill total"))
-        }
+        // Pass 1: Footer-anchored chunking ("Ordered on Dec 10, 7:36 PM. Total bill: ₹111 rupees." or "Ordered: ... • Bill Total: ₹...")
+        val hasFooterLine = cleaned.any { isOrderFooterLine(it) }
         if (hasFooterLine) {
             var current = mutableListOf<String>()
             for (line in cleaned) {
                 current.add(line)
-                val low = line.lowercase()
-                if (low.startsWith("ordered:") && (low.contains("₹") || low.contains("bill total"))) {
+                if (isOrderFooterLine(line)) {
                     val order = parseCardNodes(current, nowMillis, defaultPlatform, yearTracker)
                     if (order != null && seenIds.add(order.id)) {
                         results.add(order)
@@ -435,16 +499,18 @@ object SwiggyOrderParser {
             .replace("›", "")
             .replace("•", "")
             .replace("|", "")
-            .replace(Regex("\\b(?:total|paid|bill|amount)\\b:?", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\b(?:total|paid|bill|amount|rupees?)\\b:?", RegexOption.IGNORE_CASE), "")
             .trim()
     }
 
     private fun isNoiseLine(lower: String): Boolean {
         if (lower in UI_NOISE_EXACT) return true
+        if (MORE_ITEMS_REGEX.matches(lower)) return true
         if (lower.startsWith("delivered on") && lower.length <= 16) return true
         if (lower.startsWith("rated ") || lower.startsWith("you rated")) return true
         if (lower.startsWith("reorder") || lower.startsWith("rate ")) return true
         if (lower.startsWith("your food rating") || lower.startsWith("delivery rating")) return true
+        if (lower.endsWith("double tap to open.")) return true
         return false
     }
 
@@ -453,8 +519,14 @@ object SwiggyOrderParser {
         nowMillis: Long = System.currentTimeMillis(),
         anchorMillis: Long = nowMillis
     ): ParsedUiDate? {
-        // Split combined lines like "Ordered: December 10, 7:36 PM • Bill Total: ₹111" into candidate segments
-        val segments = rawLine.split('•', '|').map { it.trim() }.filter { it.isNotEmpty() }
+        // Split combined footers:
+        // - "Ordered on December 10, 7:36 PM. Total bill: ₹111 rupees."
+        // - "Ordered: December 10, 7:36 PM • Bill Total: ₹111"
+        val segments = rawLine
+            .split('•', '|')
+            .flatMap { it.split(FOOTER_BILL_SPLIT_REGEX) }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
         val candidates = if (segments.size > 1) segments + rawLine else listOf(rawLine)
 
         for (cand in candidates) {
@@ -471,7 +543,7 @@ object SwiggyOrderParser {
             .replace(ORDINAL_REGEX, "$1")
             .replace(Regex("\\s+"), " ")
             .trim()
-            .trim(',', '-', ':', ' ')
+            .trim(',', '-', ':', '.', ' ')
         if (stripped.length < 5) return null
 
         // Relative "Today" / "Yesterday"

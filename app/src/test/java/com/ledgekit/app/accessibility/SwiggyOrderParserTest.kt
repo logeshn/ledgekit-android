@@ -225,4 +225,65 @@ class SwiggyOrderParserTest {
         assertEquals(2025, yearOf(jan2025.dateMillis))
         assertEquals(2024, yearOf(dec2024.dateMillis))
     }
+
+    @Test
+    fun parseFlatScreenLines_parsesTalkBackAccessibilityLayoutAndSkipsPartialTopFooter() {
+        val screenLines = listOf(
+            // Partial top-of-screen footer from card scrolled off top — must be ignored
+            "REORDER",
+            "Ordered on December 10, 7:36 PM. Total bill: ₹111 rupees.",
+            // Complete card 1 (Delivered + TalkBack labels + duplicate item rows)
+            "Restaurant image of Ambur Star Briyani",
+            "Ambur Star Briyani",
+            "Restaurant: Ambur Star Briyani",
+            "Ramapuram",
+            "Restaurant address: Ramapuram",
+            "Order status: Delivered",
+            "Boild Egg 1pcs, quantity 1",
+            "1 X",
+            "Boild Egg 1pcs",
+            "Chicken 65' Briyani, quantity 1",
+            "1 X",
+            "Chicken 65' Briyani",
+            "Your Food Rating",
+            "Your Food Rating Star 1",
+            "Delivery Rating, 5 out of 5",
+            "REORDER",
+            "Ordered on December 2, 9:58 PM. Total bill: ₹269 rupees.",
+            // Complete card 2 (Cancelled — must be skipped)
+            "Restaurant image of Kongu Mess",
+            "Kongu Mess",
+            "Restaurant: Kongu Mess",
+            "Karur Locality",
+            "Restaurant address: Karur Locality",
+            "Order status: Cancelled",
+            "Paneer Pepper Fry, quantity 1",
+            "1 X",
+            "Paneer Pepper Fry",
+            "REORDER",
+            "Ordered on October 1, 4:06 PM. Total bill: ₹180 rupees.",
+            // Complete card 3 (Delivered with partial Refund Details button — must be kept)
+            "Restaurant image of Hot Wings",
+            "Karur",
+            "Restaurant address: Karur",
+            "Plate Shawarma, quantity 1",
+            "1 X",
+            "Plate Shawarma",
+            "Refund Details",
+            "Ordered on November 24, 8:22 PM. Total bill: ₹101 rupees."
+        )
+
+        val orders = SwiggyOrderParser.parseFlatScreenLines(screenLines, fixedNow)
+        assertEquals(2, orders.size)
+
+        assertEquals("Ambur Star Briyani", orders[0].restaurant)
+        assertEquals("Ramapuram", orders[0].district)
+        assertEquals(269.0, orders[0].amount, 0.001)
+        assertEquals("1x Boild Egg 1pcs, 1x Chicken 65' Briyani", orders[0].itemsSummary)
+
+        assertEquals("Hot Wings", orders[1].restaurant)
+        assertEquals("Karur", orders[1].district)
+        assertEquals(101.0, orders[1].amount, 0.001)
+        assertEquals("1x Plate Shawarma", orders[1].itemsSummary)
+    }
 }

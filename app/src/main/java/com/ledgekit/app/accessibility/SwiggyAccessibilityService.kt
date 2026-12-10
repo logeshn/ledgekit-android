@@ -514,6 +514,6 @@ class SwiggyAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val MAX_STAGNANT_SCROLLS = 6
-        private const val MAX_SCROLL_STEPS = 160
+        private const val MAX_SCROLL_STEPS = 400
     }
 }
