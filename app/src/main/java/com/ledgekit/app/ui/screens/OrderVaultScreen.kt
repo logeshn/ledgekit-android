@@ -1229,7 +1229,9 @@ fun OrderVaultScreen(
                     if (analyzeMode == 1) {
                         OrderVaultInsightsView(
                             orders = orders,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            onExportCsv = onDownloadCsv,
+                            onExportJson = onDownloadJson
                         )
                     } else {
                 val filteredOrders = remember(orders, filterPlatform, searchQuery, sortMode) {

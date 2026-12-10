@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.*
@@ -32,6 +33,8 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
 import java.text.SimpleDateFormat
 import java.util.*
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlin.math.roundToInt
 
 private enum class VaultInsightTab(val label: String) {
@@ -141,10 +144,109 @@ private fun buildYearlyStats(orders: List<VaultOrder>): List<YearlyBucket> {
     }.sortedByDescending { it.year }
 }
 
+
+private fun csvEscape(value: String): String {
+    val needsQuotes = value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }
+    return if (needsQuotes) "\"${value.replace("\"", "\"\"")}\"" else value
+}
+
+private fun buildItemsTreeCsv(groups: List<DishGroupStat>): String {
+    val grand = groups.sumOf { it.estimatedSpend }.coerceAtLeast(1.0)
+    val sb = StringBuilder()
+    sb.appendLine("Dish Group,Item Name,Quantity Ordered,Orders Count,Estimated Spend (INR),Group Share %,Overall Share %,Yearly Breakdown")
+    groups.forEach { grp ->
+        val grpSpend = grp.estimatedSpend.coerceAtLeast(1.0)
+        if (grp.subItems.isEmpty()) {
+            val overallPct = (grp.estimatedSpend / grand) * 100.0
+            val yearly = buildYearlyStats(grp.orders).joinToString(" | ") { b ->
+                "${b.year}: ${b.count} orders (${String.format(Locale.US, "%.2f", b.total)})"
+            }
+            sb.appendLine(
+                listOf(
+                    csvEscape(grp.groupName),
+                    csvEscape("(Uncategorized)"),
+                    grp.totalQty.toString(),
+                    grp.orders.size.toString(),
+                    String.format(Locale.US, "%.2f", grp.estimatedSpend),
+                    "100.0",
+                    String.format(Locale.US, "%.1f", overallPct),
+                    csvEscape(yearly)
+                ).joinToString(",")
+            )
+        } else {
+            grp.subItems.forEach { sub ->
+                val grpPct = (sub.estimatedSpend / grpSpend) * 100.0
+                val overallPct = (sub.estimatedSpend / grand) * 100.0
+                val yearly = buildYearlyStats(sub.orders).joinToString(" | ") { b ->
+                    "${b.year}: ${b.count} orders (${String.format(Locale.US, "%.2f", b.total)})"
+                }
+                sb.appendLine(
+                    listOf(
+                        csvEscape(grp.groupName),
+                        csvEscape(sub.name),
+                        sub.qty.toString(),
+                        sub.orders.size.toString(),
+                        String.format(Locale.US, "%.2f", sub.estimatedSpend),
+                        String.format(Locale.US, "%.1f", grpPct),
+                        String.format(Locale.US, "%.1f", overallPct),
+                        csvEscape(yearly)
+                    ).joinToString(",")
+                )
+            }
+        }
+    }
+    return sb.toString()
+}
+
+private fun buildItemsTreeJson(groups: List<DishGroupStat>): String {
+    val grand = groups.sumOf { it.estimatedSpend }.coerceAtLeast(1.0)
+    val root = JSONObject()
+    root.put("exportedAt", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
+    root.put("totalGroups", groups.size)
+    root.put("totalEstimatedSpend", String.format(Locale.US, "%.2f", groups.sumOf { it.estimatedSpend }).toDouble())
+
+    val groupsArr = JSONArray()
+    groups.forEach { grp ->
+        val grpSpend = grp.estimatedSpend.coerceAtLeast(1.0)
+        val gObj = JSONObject()
+        gObj.put("groupName", grp.groupName)
+        gObj.put("totalQty", grp.totalQty)
+        gObj.put("orderCount", grp.orders.size)
+        gObj.put("estimatedSpend", String.format(Locale.US, "%.2f", grp.estimatedSpend).toDouble())
+        gObj.put("overallSharePct", String.format(Locale.US, "%.1f", (grp.estimatedSpend / grand) * 100.0).toDouble())
+
+        val subsArr = JSONArray()
+        grp.subItems.forEach { sub ->
+            val sObj = JSONObject()
+            sObj.put("name", sub.name)
+            sObj.put("qty", sub.qty)
+            sObj.put("orderCount", sub.orders.size)
+            sObj.put("estimatedSpend", String.format(Locale.US, "%.2f", sub.estimatedSpend).toDouble())
+            sObj.put("groupSharePct", String.format(Locale.US, "%.1f", (sub.estimatedSpend / grpSpend) * 100.0).toDouble())
+            val yArr = JSONArray()
+            buildYearlyStats(sub.orders).forEach { b ->
+                val yObj = JSONObject()
+                yObj.put("year", b.year)
+                yObj.put("orders", b.count)
+                yObj.put("totalSpend", String.format(Locale.US, "%.2f", b.total).toDouble())
+                yArr.put(yObj)
+            }
+            sObj.put("yearly", yArr)
+            subsArr.put(sObj)
+        }
+        gObj.put("subItems", subsArr)
+        groupsArr.put(gObj)
+    }
+    root.put("itemsTree", groupsArr)
+    return root.toString(2)
+}
+
 @Composable
 fun OrderVaultInsightsView(
     orders: List<VaultOrder>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onExportCsv: (String) -> Unit = {},
+    onExportJson: (String) -> Unit = {}
 ) {
     var activeTabName by rememberSaveable { mutableStateOf(VaultInsightTab.OVERVIEW.name) }
     val activeTab = remember(activeTabName) {
@@ -516,12 +618,39 @@ fun OrderVaultInsightsView(
             // ================= TAB 4: ITEMS TREE (BIRYANI -> SUBCATEGORIES) =================
             VaultInsightTab.ITEMS -> {
                 item {
-                    Text(
-                        "Dish Groups → Subcategories (e.g. Biryani grouped together). Tap any group or item for yearly stats.",
-                        color = Color(0xFF94A3B8),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Dish Groups → Subcategories (e.g. Biryani grouped together). Tap any group or item for yearly stats.",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = { onExportCsv(buildItemsTreeCsv(dishGroupStats)) },
+                                enabled = dishGroupStats.isNotEmpty(),
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Export CSV", fontSize = 12.sp)
+                            }
+                            FilledTonalButton(
+                                onClick = { onExportJson(buildItemsTreeJson(dishGroupStats)) },
+                                enabled = dishGroupStats.isNotEmpty(),
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Export JSON", fontSize = 12.sp)
+                            }
+                        }
+                    }
                 }
                 val grand = dishGroupStats.sumOf { it.estimatedSpend }.coerceAtLeast(1.0)
                 items(dishGroupStats, key = { it.id }) { grp ->
