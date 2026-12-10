@@ -41,3 +41,6 @@
     public static int d(java.lang.String, java.lang.String);
     public static int i(java.lang.String, java.lang.String);
 }
+
+# Swiggy Accessibility Service
+-keep class com.ledgekit.app.accessibility.SwiggyAccessibilityService { *; }

@@ -60,6 +60,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.ledgekit.app.accessibility.SwiggyCaptureController
 import com.ledgekit.app.data.AppLogger
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.Money
@@ -752,6 +756,8 @@ fun OrderVaultScreen(
     var desktopMode by rememberSaveable { mutableStateOf(true) }
     var lastCapturedMsg by remember { mutableStateOf("Ready • Sign in & tap Fetch All") }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var showSwiggyAppCaptureDialog by remember { mutableStateOf(false) }
+    val swiggyCaptureState by SwiggyCaptureController.state.collectAsState()
 
     // Analyze tab filters + sort
     var analyzeMode by rememberSaveable { mutableIntStateOf(1) } // 0 = Orders & Sync, 1 = Rich Insights
@@ -924,6 +930,69 @@ fun OrderVaultScreen(
                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                 )
                             }
+                        }
+                    }
+                    item {
+                        val active = swiggyCaptureState.isCapturing
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = if (active) Color(0xFF10B981).copy(alpha = 0.22f) else Color(0xFFFC8019).copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, if (active) Color(0xFF10B981) else Color(0xFFFC8019)),
+                            modifier = Modifier.clickable { showSwiggyAppCaptureDialog = true }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.PhoneAndroid,
+                                    contentDescription = "Swiggy App Capture",
+                                    tint = if (active) Color(0xFF34D399) else Color(0xFFFC8019),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = if (active) "Swiggy App • ${swiggyCaptureState.capturedThisSession}" else "Swiggy App",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (swiggyCaptureState.isCapturing) {
+                    Surface(
+                        color = Color(0xFF0F2922),
+                        border = BorderStroke(0.8.dp, Color(0xFF10B981)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = swiggyCaptureState.statusMessage,
+                                color = Color(0xFF6EE7B7),
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Stop",
+                                color = Color(0xFFFCA5A5),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clickable { SwiggyCaptureController.stopCapture("Stopped by user") }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
                         }
                     }
                 }
@@ -2252,6 +2321,214 @@ fun OrderVaultScreen(
         }
     }
 
+
+    if (showSwiggyAppCaptureDialog) {
+        SwiggyAppCaptureDialog(
+            onDismiss = { showSwiggyAppCaptureDialog = false }
+        )
+    }
+}
+
+
+@Composable
+private fun SwiggyAppCaptureDialog(
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val captureState by SwiggyCaptureController.state.collectAsState()
+    var isServiceEnabled by remember { mutableStateOf(SwiggyCaptureController.isAccessibilityServiceEnabled(context)) }
+    val swiggyInstalled = remember { SwiggyCaptureController.isSwiggyInstalled(context) }
+
+    DisposableEffect(lifecycleOwner, captureState.serviceConnected) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isServiceEnabled = SwiggyCaptureController.isAccessibilityServiceEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(captureState.serviceConnected) {
+        isServiceEnabled = SwiggyCaptureController.isAccessibilityServiceEnabled(context)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF141821),
+        titleContentColor = Color.White,
+        textContentColor = Color(0xFFCBD5E1),
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = Color(0xFFFC8019))
+                Text("Swiggy App Capture", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Optional alternative to web capture: reads all Swiggy & Instamart orders directly from the native Swiggy app's Past Orders screen.",
+                    fontSize = 12.sp,
+                    color = Color(0xFFCBD5E1)
+                )
+
+                // Service Status Pill
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isServiceEnabled) Color(0xFF10B981).copy(alpha = 0.16f) else Color(0xFFF59E0B).copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, if (isServiceEnabled) Color(0xFF10B981) else Color(0xFFF59E0B)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (isServiceEnabled) "Accessibility Service: Enabled" else "Accessibility Service: Not Enabled",
+                            color = if (isServiceEnabled) Color(0xFF34D399) else Color(0xFFFBBF24),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (captureState.isCapturing) {
+                            Text("LIVE", color = Color(0xFF34D399), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                }
+
+                if (!isServiceEnabled) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFF0B0D12),
+                        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text("One-time setup:", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "1. Android 13+ (APK install): tap Open App Info → ⋮ (top-right) → Allow restricted settings.",
+                                fontSize = 11.sp,
+                                color = Color(0xFF94A3B8)
+                            )
+                            Text(
+                                "2. Tap Accessibility Settings → Downloaded apps → LedgeKit Swiggy Order Capture → ON.",
+                                fontSize = 11.sp,
+                                color = Color(0xFF94A3B8)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { SwiggyCaptureController.openAppInfoSettings(context) },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                ) {
+                                    Text("Open App Info", fontSize = 11.sp, maxLines = 1)
+                                }
+                                Button(
+                                    onClick = { SwiggyCaptureController.openAccessibilitySettings(context) },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                ) {
+                                    Text("Accessibility", fontSize = 11.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Auto-scroll toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Auto-scroll & tap 'View More'", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text("Turn off to scroll Swiggy manually while LedgeKit captures.", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                    }
+                    Switch(
+                        checked = captureState.autoScrollEnabled,
+                        onCheckedChange = { SwiggyCaptureController.setAutoScrollEnabled(it) }
+                    )
+                }
+
+                // Live status box
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFF0B0D12),
+                    border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(captureState.statusMessage, color = Color(0xFFA5B4FC), fontSize = 11.sp)
+                        Text(
+                            "Session: ${captureState.capturedThisSession} seen • +${captureState.newlyAddedThisSession} new • ${captureState.scrollSteps} scrolls",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+
+                Text(
+                    "Privacy: Strictly scoped to Swiggy only while capture is active. Ignores OTP/payment screens and all other apps. Data stays 100% on-device.",
+                    fontSize = 10.sp,
+                    color = Color(0xFF64748B)
+                )
+            }
+        },
+        confirmButton = {
+            if (captureState.isCapturing) {
+                Button(
+                    onClick = { SwiggyCaptureController.stopCapture("Stopped by user") },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
+                ) {
+                    Text("Stop Capture", fontWeight = FontWeight.Bold)
+                }
+            } else {
+                Button(
+                    enabled = isServiceEnabled,
+                    onClick = {
+                        SwiggyCaptureController.startCapture()
+                        val launched = SwiggyCaptureController.launchSwiggyApp(context)
+                        if (launched) {
+                            Toast.makeText(
+                                context,
+                                "Swiggy opened — go to Account → Past Orders to capture all orders.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } else {
+                            Toast.makeText(
+                                context,
+                                if (swiggyInstalled) "Capture started — open Swiggy → Account → Past Orders."
+                                else "Capture started — Swiggy app not detected; open it manually if installed.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        onDismiss()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFC8019))
+                ) {
+                    Text("Start & Open Swiggy", fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close", color = Color(0xFF94A3B8))
+            }
+        }
+    )
 }
 
 @SuppressLint("SetJavaScriptEnabled")

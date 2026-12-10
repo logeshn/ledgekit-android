@@ -16,4 +16,5 @@ A local-first Android expense tracker built with **Kotlin**, **Jetpack Compose (
 - **Monthly Calendar View, Budgets & Analytics:** Daily `+income / -expense` calendar grid, parent-category charts, and biometric lock with `FLAG_SECURE`.
 
 ## Recent Changes
+- **v3.5.22:** Optional **Swiggy App Capture (Accessibility)** in OrderVault to extract all Swiggy & Swiggy Instamart orders directly from the native Swiggy Android app with smart auto-scroll, 'View More Orders' pagination, Android 13+ setup guide, and unit tests.
 - **v3.5.21:** Inline parent/subcategory chips on Add/Edit Transaction, strict calculator keypad & single-line tabular amount banner, `CategoryMatcher` & meal-first OrderVault categorization, whole-word category emoji matching, Upcoming section on Home, single-line nav labels, and scroll-aware FAB.

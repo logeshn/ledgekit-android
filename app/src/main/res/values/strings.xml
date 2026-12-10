@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">LedgeKit</string>
+    <string name="swiggy_accessibility_label">LedgeKit Swiggy Order Capture</string>
+    <string name="swiggy_accessibility_description">Optional helper that reads your past Swiggy and Swiggy Instamart order cards only while you actively start a capture session in OrderVault. All order data stays 100% on-device.</string>
 </resources>
