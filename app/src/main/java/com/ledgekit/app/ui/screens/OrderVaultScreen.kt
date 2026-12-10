@@ -2927,7 +2927,7 @@ private fun OrderVaultWebView(
                                 post { currentStatus("Opening Zomato Sign-In…") }
                                 view?.postDelayed({
                                     view.evaluateJavascript(
-                                        "(function(){ try { const body = (document.body && document.body.innerText || '').toLowerCase(); if (body.includes('this is a 404 page')) { location.href = 'https://www.zomato.com/'; return; } if (document.querySelector('input[type="tel"], input[placeholder*="Phone" i], input[placeholder*="Email" i]')) return; const els = Array.from(document.querySelectorAll('a,button,span,li')); for (const el of els) { const t = (el.innerText || '').trim().toLowerCase(); if (t === 'log in' || t === 'login' || t === 'sign in') { el.click(); break; } } } catch(e) {} })();",
+                                        """(function(){ try { const body = (document.body && document.body.innerText || '').toLowerCase(); if (body.includes('this is a 404 page')) { location.href = 'https://www.zomato.com/'; return; } if (document.querySelector('input[type="tel"], input[placeholder*="Phone" i], input[placeholder*="Email" i]')) return; const els = Array.from(document.querySelectorAll('a,button,span,li')); for (const el of els) { const t = (el.innerText || '').trim().toLowerCase(); if (t === 'log in' || t === 'login' || t === 'sign in') { el.click(); break; } } } catch(e) {} })();""",
                                         null
                                     )
                                 }, 950L)
