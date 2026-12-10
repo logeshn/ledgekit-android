@@ -1,5 +1,7 @@
 package com.ledgekit.app.accessibility
 
+import com.ledgekit.app.data.OrderVaultStore
+import com.ledgekit.app.data.VaultOrder
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.Calendar
