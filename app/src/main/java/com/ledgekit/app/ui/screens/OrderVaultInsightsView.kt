@@ -1186,8 +1186,7 @@ fun OrderVaultInsightsView(
                         if (!o.hasValidDate || o.dateMillis <= 0L) continue
                         val shopKey = normalizeShopKey(o.restaurant)
                         if (shopKey.isBlank()) continue
-                        val rawItems = o.itemsSummary.split(",", ";", "|", "
-").map { it.trim() }.filter { it.isNotBlank() }
+                        val rawItems = o.itemsSummary.split(",", ";", "|", "\n").map { it.trim() }.filter { it.isNotBlank() }
                         for (seg in rawItems) {
                             val m = ITEM_WITH_PRICE_REGEX.matchEntire(seg) ?: continue
                             val rawDish = m.groupValues[1].trim()
@@ -1465,8 +1464,7 @@ fun OrderVaultInsightsView(
                 val topDishPair = remember(wrappedOrders) {
                     val counts = linkedMapOf<String, Int>()
                     for (o in wrappedOrders) {
-                        o.itemsSummary.split(",", ";", "|", "
-").forEach { raw ->
+                        o.itemsSummary.split(",", ";", "|", "\n").forEach { raw ->
                             val clean = normalizeDishName(
                                 TRAILING_QTY_PRICE_REGEX.replace(raw.trim(), "$1")
                                     .let { TRAILING_QTY_REGEX.replace(it, "$1") }
