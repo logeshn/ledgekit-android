@@ -621,6 +621,106 @@ fun OrderVaultInsightsView(
         }.sortedByDescending { it.estimatedSpend }
     }
 
+    val inflationStats = remember(orders) {
+        val grouped = linkedMapOf<String, MutableList<Triple<String, String, DishPricePoint>>>()
+        for (o in orders) {
+            if (!o.hasValidDate || o.dateMillis <= 0L) continue
+            val shopKey = normalizeShopKey(o.restaurant)
+            if (shopKey.isBlank()) continue
+            val rawItems = o.itemsSummary.split(",", ";", "|", "\n").map { it.trim() }.filter { it.isNotBlank() }
+            for (seg in rawItems) {
+                val m = ITEM_WITH_PRICE_REGEX.matchEntire(seg) ?: continue
+                val rawDish = m.groupValues[1].trim()
+                if (isJunkDishSegment(rawDish)) continue
+                val qty = m.groupValues[2].toIntOrNull()?.coerceAtLeast(1) ?: 1
+                val totalP = m.groupValues[3].replace(",", "").toDoubleOrNull() ?: continue
+                if (totalP <= 0.0) continue
+                val unitPrice = totalP / qty.toDouble()
+                val cleanDish = normalizeDishName(rawDish)
+                if (cleanDish.length < 3) continue
+                val k = "${cleanDish.lowercase(Locale.US)}||$shopKey"
+                grouped.getOrPut(k) { mutableListOf() }.add(
+                    Triple(cleanDish, o.restaurant.trim(), DishPricePoint(o.dateMillis, unitPrice, qty))
+                )
+            }
+        }
+        grouped.mapNotNull { (k, list) ->
+            val sorted = list.sortedBy { it.third.dateMillis }
+            val byDay = sorted.groupBy { it.third.dateMillis / 86_400_000L }
+                .values.map { dayEntries -> dayEntries.last().third }
+                .sortedBy { it.dateMillis }
+            if (byDay.size < 2) return@mapNotNull null
+            val first = byDay.first()
+            val latest = byDay.last()
+            if (first.unitPrice <= 0.0) return@mapNotNull null
+            val delta = latest.unitPrice - first.unitPrice
+            val pct = (delta / first.unitPrice) * 100.0
+            DishInflationStat(
+                key = "inf_$k",
+                dishName = sorted.last().first,
+                shopName = sorted.last().second,
+                firstPrice = first.unitPrice,
+                latestPrice = latest.unitPrice,
+                firstDateMillis = first.dateMillis,
+                latestDateMillis = latest.dateMillis,
+                pctChange = pct,
+                deltaRupees = delta,
+                points = byDay
+            )
+        }.sortedWith(
+            compareByDescending<DishInflationStat> { kotlin.math.abs(it.pctChange) }
+                .thenByDescending { it.points.size }
+        )
+    }
+
+    val availableWrappedYears = remember(yearlyAll) { yearlyAll.map { it.year } }
+    val wrappedOrders = remember(orders, wrappedYear) {
+        if (wrappedYear == 0) orders
+        else orders.filter { o ->
+            o.hasValidDate && o.dateMillis > 0L &&
+                Calendar.getInstance().apply { timeInMillis = o.dateMillis }.get(Calendar.YEAR) == wrappedYear
+        }
+    }
+    val wrappedTotal = remember(wrappedOrders) { wrappedOrders.sumOf { it.amount } }
+    val wrappedAvg = if (wrappedOrders.isNotEmpty()) wrappedTotal / wrappedOrders.size else 0.0
+    val topShopEntry = remember(wrappedOrders) {
+        wrappedOrders.filter { it.restaurant.isNotBlank() }
+            .groupBy { normalizeShopKey(it.restaurant) }
+            .values
+            .maxByOrNull { it.size }
+    }
+    val topDishPair = remember(wrappedOrders) {
+        val counts = linkedMapOf<String, Int>()
+        for (o in wrappedOrders) {
+            o.itemsSummary.split(",", ";", "|", "\n").forEach { raw ->
+                val clean = normalizeDishName(
+                    TRAILING_QTY_PRICE_REGEX.replace(raw.trim(), "$1")
+                        .let { TRAILING_QTY_REGEX.replace(it, "$1") }
+                        .let { LEADING_QTY_REGEX.replace(it, "$2") }
+                )
+                if (clean.length >= 3 && !isJunkDishSegment(clean)) {
+                    counts[clean] = (counts[clean] ?: 0) + 1
+                }
+            }
+        }
+        counts.maxByOrNull { it.value }
+    }
+    val peakHour = remember(wrappedOrders) {
+        wrappedOrders.filter { it.hasValidDate && it.hasTimeComponent && it.dateMillis > 0L }
+            .groupBy { Calendar.getInstance().apply { timeInMillis = it.dateMillis }.get(Calendar.HOUR_OF_DAY) }
+            .maxByOrNull { it.value.size }?.key
+    }
+    val topCity = remember(wrappedOrders) {
+        wrappedOrders.mapNotNull { it.district.trim().takeIf { d -> d.isNotBlank() && !BARE_TIME_REGEX.matches(d) } }
+            .groupingBy { it }
+            .eachCount()
+            .maxByOrNull { it.value }?.key ?: "—"
+    }
+    val topPlatform = remember(wrappedOrders) {
+        wrappedOrders.groupingBy { it.platform }.eachCount().maxByOrNull { it.value }
+    }
+    val biggestOrder = remember(wrappedOrders) { wrappedOrders.maxByOrNull { it.amount } }
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -1180,59 +1280,6 @@ fun OrderVaultInsightsView(
 
             // ================= TAB 5: DISH PRICE INFLATION TRACKER =================
             VaultInsightTab.PRICES -> {
-                val inflationStats = remember(orders) {
-                    val grouped = linkedMapOf<String, MutableList<Triple<String, String, DishPricePoint>>>()
-                    for (o in orders) {
-                        if (!o.hasValidDate || o.dateMillis <= 0L) continue
-                        val shopKey = normalizeShopKey(o.restaurant)
-                        if (shopKey.isBlank()) continue
-                        val rawItems = o.itemsSummary.split(",", ";", "|", "\n").map { it.trim() }.filter { it.isNotBlank() }
-                        for (seg in rawItems) {
-                            val m = ITEM_WITH_PRICE_REGEX.matchEntire(seg) ?: continue
-                            val rawDish = m.groupValues[1].trim()
-                            if (isJunkDishSegment(rawDish)) continue
-                            val qty = m.groupValues[2].toIntOrNull()?.coerceAtLeast(1) ?: 1
-                            val totalP = m.groupValues[3].replace(",", "").toDoubleOrNull() ?: continue
-                            if (totalP <= 0.0) continue
-                            val unitPrice = totalP / qty.toDouble()
-                            val cleanDish = normalizeDishName(rawDish)
-                            if (cleanDish.length < 3) continue
-                            val k = "${cleanDish.lowercase(Locale.US)}||$shopKey"
-                            grouped.getOrPut(k) { mutableListOf() }.add(
-                                Triple(cleanDish, o.restaurant.trim(), DishPricePoint(o.dateMillis, unitPrice, qty))
-                            )
-                        }
-                    }
-                    grouped.mapNotNull { (k, list) ->
-                        val sorted = list.sortedBy { it.third.dateMillis }
-                        // Deduplicate same-day points to avoid multi-row noise
-                        val byDay = sorted.groupBy { it.third.dateMillis / 86_400_000L }
-                            .values.map { dayEntries -> dayEntries.last().third }
-                            .sortedBy { it.dateMillis }
-                        if (byDay.size < 2) return@mapNotNull null
-                        val first = byDay.first()
-                        val latest = byDay.last()
-                        if (first.unitPrice <= 0.0) return@mapNotNull null
-                        val delta = latest.unitPrice - first.unitPrice
-                        val pct = (delta / first.unitPrice) * 100.0
-                        DishInflationStat(
-                            key = "inf_$k",
-                            dishName = sorted.last().first,
-                            shopName = sorted.last().second,
-                            firstPrice = first.unitPrice,
-                            latestPrice = latest.unitPrice,
-                            firstDateMillis = first.dateMillis,
-                            latestDateMillis = latest.dateMillis,
-                            pctChange = pct,
-                            deltaRupees = delta,
-                            points = byDay
-                        )
-                    }.sortedWith(
-                        compareByDescending<DishInflationStat> { kotlin.math.abs(it.pctChange) }
-                            .thenByDescending { it.points.size }
-                    )
-                }
-
                 val qPrice = priceSearchQuery.trim().lowercase(Locale.US)
                 val filteredInf = if (qPrice.isBlank()) inflationStats else inflationStats.filter {
                     it.dishName.lowercase(Locale.US).contains(qPrice) || it.shopName.lowercase(Locale.US).contains(qPrice)
@@ -1441,50 +1488,12 @@ fun OrderVaultInsightsView(
 
             // ================= TAB 6: ORDERVAULT WRAPPED =================
             VaultInsightTab.WRAPPED -> {
-                val availableYears = remember(yearlyAll) { yearlyAll.map { it.year } }
-                val wrappedOrders = remember(orders, wrappedYear) {
-                    if (wrappedYear == 0) orders
-                    else orders.filter { o ->
-                        o.hasValidDate && o.dateMillis > 0L &&
-                            Calendar.getInstance().apply { timeInMillis = o.dateMillis }.get(Calendar.YEAR) == wrappedYear
-                    }
-                }
-                val wrappedTotal = remember(wrappedOrders) { wrappedOrders.sumOf { it.amount } }
-                val wrappedAvg = if (wrappedOrders.isNotEmpty()) wrappedTotal / wrappedOrders.size else 0.0
-                val topShopEntry = remember(wrappedOrders) {
-                    wrappedOrders.filter { it.restaurant.isNotBlank() }
-                        .groupBy { normalizeShopKey(it.restaurant) }
-                        .values
-                        .maxByOrNull { it.size }
-                }
+                val availableYears = availableWrappedYears
                 val topShopName = topShopEntry?.firstOrNull()?.restaurant ?: "—"
                 val topShopCount = topShopEntry?.size ?: 0
                 val topShopSpend = topShopEntry?.sumOf { it.amount } ?: 0.0
-
-                val topDishPair = remember(wrappedOrders) {
-                    val counts = linkedMapOf<String, Int>()
-                    for (o in wrappedOrders) {
-                        o.itemsSummary.split(",", ";", "|", "\n").forEach { raw ->
-                            val clean = normalizeDishName(
-                                TRAILING_QTY_PRICE_REGEX.replace(raw.trim(), "$1")
-                                    .let { TRAILING_QTY_REGEX.replace(it, "$1") }
-                                    .let { LEADING_QTY_REGEX.replace(it, "$2") }
-                            )
-                            if (clean.length >= 3 && !isJunkDishSegment(clean)) {
-                                counts[clean] = (counts[clean] ?: 0) + 1
-                            }
-                        }
-                    }
-                    counts.maxByOrNull { it.value }
-                }
                 val topDishName = topDishPair?.key ?: "—"
                 val topDishCount = topDishPair?.value ?: 0
-
-                val peakHour = remember(wrappedOrders) {
-                    wrappedOrders.filter { it.hasValidDate && it.hasTimeComponent && it.dateMillis > 0L }
-                        .groupBy { Calendar.getInstance().apply { timeInMillis = it.dateMillis }.get(Calendar.HOUR_OF_DAY) }
-                        .maxByOrNull { it.value.size }?.key
-                }
                 val peakHourLabel = when {
                     peakHour == null -> "Anytime Foodie"
                     peakHour == 0 -> "12 AM – 1 AM"
@@ -1500,16 +1509,6 @@ fun OrderVaultInsightsView(
                     peakHour in 6..11 -> "Breakfast Champ"
                     else -> "Evening Snacker"
                 }
-                val topCity = remember(wrappedOrders) {
-                    wrappedOrders.mapNotNull { it.district.trim().takeIf { d -> d.isNotBlank() && !BARE_TIME_REGEX.matches(d) } }
-                        .groupingBy { it }
-                        .eachCount()
-                        .maxByOrNull { it.value }?.key ?: "—"
-                }
-                val topPlatform = remember(wrappedOrders) {
-                    wrappedOrders.groupingBy { it.platform }.eachCount().maxByOrNull { it.value }
-                }
-                val biggestOrder = remember(wrappedOrders) { wrappedOrders.maxByOrNull { it.amount } }
                 val periodLabel = if (wrappedYear == 0) "All-Time Wrapped" else "$wrappedYear Wrapped"
 
                 item {

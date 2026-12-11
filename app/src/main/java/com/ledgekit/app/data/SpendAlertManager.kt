@@ -133,7 +133,7 @@ object SpendAlertManager {
         val deliveryTxs = paidExpenses.filter { tx ->
             val catName = catMap[tx.categoryId]?.name.orEmpty().lowercase(Locale.US)
             val parentName = catMap[tx.categoryId]?.parentCategoryId?.let { catMap[it]?.name }.orEmpty().lowercase(Locale.US)
-            val blob = "${tx.title} ${tx.notes} $catName $parentName".lowercase(Locale.US)
+            val blob = "${tx.title} ${tx.note} $catName $parentName".lowercase(Locale.US)
             DELIVERY_KEYWORDS.any { blob.contains(it) }
         }
         val thisWeekDelivery = deliveryTxs.filter { it.dateMillis in last7Cutoff..now }.sumOf { it.amount }

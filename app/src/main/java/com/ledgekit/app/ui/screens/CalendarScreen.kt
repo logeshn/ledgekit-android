@@ -308,7 +308,7 @@ fun CalendarScreen(
             val qOk = q.isEmpty() || Money.relaxedSearchMatches(
                 q,
                 tx.title,
-                tx.notes,
+                tx.note,
                 state.categoryDisplayName(tx.categoryId),
                 walletMapForFilter[tx.walletId]?.name.orEmpty()
             )
