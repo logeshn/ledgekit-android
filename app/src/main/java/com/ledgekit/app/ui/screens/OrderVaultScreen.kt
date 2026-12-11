@@ -642,7 +642,7 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
       const seen = new Set();
       const domOrders = [];
       const extractDateStr = s => {
-        const m = s.match(/(\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:[,'\s]+\d{2,4})?(?:[,\s]+(?:at\s+)?\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)?)/i)
+        const m = s.match(/(\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:[,'\s]+(?:20\d{2}|'\d{2})(?!:))?(?:[,\s]+(?:at\s+)?\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)?)/i)
           || s.match(/((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?:,\s*\d{4})?(?:[,\s]+(?:at\s+)?\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)?)/i)
           || s.match(/((?:today|yesterday)(?:[,\s]+(?:at\s+)?\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)?)/i)
           || s.match(/(\d{1,2}[\/\-]\d{1,2}[\/\-]20\d{2}(?:[,\s]+\d{1,2}:\d{2}(?:\s*(?:AM|PM|am|pm))?)?)/i)
@@ -663,12 +663,19 @@ private fun buildFetchAllJs(platform: VaultPlatform): String = """
         if (seen.has(key)) continue;
         seen.add(key);
         const isZeptoHost = host.includes('zeptonow.com') || host.includes('zepto.com') || host.includes('zepto.co.in');
+        const cleanedDish = txt
+          .replace(/(?:arrived|delivered)\s+in\s+\d+\s+(?:min|mins|minute|minutes|hr|hrs|hour|hours)/gi, '')
+          .replace(/(?:₹|Rs\.?)\s*[\d,]+(?:\.\d{1,2})?/gi, '')
+          .replace(dateStr || '', '')
+          .replace(/[•|]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
         domOrders.push({
           dom_order_id: 'DOM_' + Math.abs(key.split('').reduce((a, b) => ((a << 5) - a + b.charCodeAt(0)) | 0, 0)),
           amount: amt,
           order_date: dateStr,
           restaurant_name: host.includes('blinkit.com') ? 'Blinkit' : (isZeptoHost ? 'Zepto' : 'Swiggy Instamart'),
-          dishString: txt.slice(0, 140),
+          dishString: cleanedDish.slice(0, 140),
           order_status: isFailed ? 'Cancelled/Failed' : 'Delivered'
         });
       }
@@ -2254,11 +2261,12 @@ fun OrderVaultScreen(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text("${o.platform} • ${o.restaurant}", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text(
-                                                "${SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US).format(Date(o.dateMillis))} • $previewTitle",
+                                                (if (o.hasValidDate) SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US).format(Date(o.dateMillis)) else "Date unknown") + " • $previewTitle",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
+                                        Spacer(Modifier.width(10.dp))
                                         Text(
                                             "₹${String.format(Locale.US, "%.2f", o.amount)}",
                                             fontWeight = FontWeight.ExtraBold,

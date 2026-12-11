@@ -161,7 +161,7 @@ object OrderVaultStore {
     fun observeOrders(context: Context): Flow<List<VaultOrder>> {
         val appCtx = context.applicationContext
         return dao(appCtx).observeVaultOrders()
-            .map { list -> list.map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) } }
+            .map { list -> deduplicateOrders(list.map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) }) }
             .onStart {
                 if (!prefs(appCtx).getBoolean(KEY_ROOM_MIGRATION_DONE, false)) {
                     withContext(Dispatchers.IO) { ensureMigratedToRoom(appCtx) }
@@ -696,9 +696,66 @@ object OrderVaultStore {
         )
     }
 
+
+    private val BARE_TIME_ONLY_REGEX = Regex("""^\d{1,2}:\d{2}\s*(?:am|pm)?$""", RegexOption.IGNORE_CASE)
+    private val EMBEDDED_BLINKIT_DATE_REGEX = Regex(
+        """(\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:[,'\s]+(?:20\d{2}|'\d{2})(?!:))?(?:[,\s]+(?:at\s+)?\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)?)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val DELIVERY_BANNER_JUNK_REGEX = Regex(
+        """^(?:arrived|delivered)\s+in\s+\d+\s+(?:min|mins|minute|minutes|hr|hrs|hour|hours).*$""",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * Auto-heals legacy Blinkit/Zepto DOM orders saved with dateMillis=0 (01 Jan 1970),
+     * time-only fake districts ("11:05 pm"), or raw "Arrived in 16 minutes ₹124 • ..." banners.
+     */
+    private fun healLegacyOrder(o: VaultOrder): VaultOrder {
+        var dateMillis = o.dateMillis
+        var hasValidDate = o.hasValidDate
+        var hasTime = o.hasTimeComponent
+        var district = o.district
+        var itemsSummary = o.itemsSummary
+
+        if (!hasValidDate || dateMillis < 1_420_070_400_000L) {
+            val m = EMBEDDED_BLINKIT_DATE_REGEX.find(itemsSummary)
+            if (m != null) {
+                val parsed = parseTimestampDetailed(m.groupValues[1])
+                if (parsed != null && parsed.millis >= 1_420_070_400_000L) {
+                    dateMillis = parsed.millis
+                    hasValidDate = true
+                    hasTime = parsed.hasTime
+                }
+            }
+        }
+
+        if (BARE_TIME_ONLY_REGEX.matches(district.trim())) {
+            district = ""
+        }
+
+        if (DELIVERY_BANNER_JUNK_REGEX.matches(itemsSummary.trim())) {
+            itemsSummary = ""
+        }
+
+        if (dateMillis == o.dateMillis && hasValidDate == o.hasValidDate &&
+            hasTime == o.hasTimeComponent && district == o.district && itemsSummary == o.itemsSummary
+        ) {
+            return o
+        }
+        return o.copy(
+            dateMillis = dateMillis,
+            hasValidDate = hasValidDate,
+            hasTimeComponent = hasTime,
+            district = district,
+            itemsSummary = itemsSummary
+        )
+    }
+
     fun deduplicateOrders(orders: List<VaultOrder>): List<VaultOrder> {
         val byKey = linkedMapOf<String, VaultOrder>()
-        for (o in orders) {
+        for (rawOrder in orders) {
+            val o = healLegacyOrder(rawOrder)
             if (isOrderCancelledOrFailed(o)) continue
             val canonId = canonicalOrderId(o.id)
             if (canonId.isBlank()) continue
@@ -1687,6 +1744,7 @@ object OrderVaultStore {
     fun normalizeDistrict(raw: String?): String {
         val s = raw?.trim().orEmpty()
         if (s.isBlank() || s.equals("null", ignoreCase = true)) return ""
+        if (Regex("""^\d{1,2}:\d{2}\s*(?:am|pm)?$""", RegexOption.IGNORE_CASE).matches(s)) return ""
         val low = s.lowercase()
         val mapping = listOf(
             "chennai" to "Chennai",
