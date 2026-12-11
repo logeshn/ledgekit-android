@@ -50,6 +50,24 @@ enum class VaultPlatform(
         ordersUrl = "https://blinkit.com/account/orders",
         loginUrl = "https://blinkit.com/account",
         accentHex = 0xFFF8CB46
+    ),
+    AMAZON(
+        label = "Amazon",
+        ordersUrl = "https://www.amazon.in/gp/css/order-history",
+        loginUrl = "https://www.amazon.in/ap/signin",
+        accentHex = 0xFFFF9900
+    ),
+    FLIPKART(
+        label = "Flipkart",
+        ordersUrl = "https://www.flipkart.com/account/orders",
+        loginUrl = "https://www.flipkart.com/account/login",
+        accentHex = 0xFF2874F0
+    ),
+    BIGBASKET(
+        label = "BigBasket",
+        ordersUrl = "https://www.bigbasket.com/member/order/",
+        loginUrl = "https://www.bigbasket.com/auth/login/",
+        accentHex = 0xFF84C225
     )
 }
 

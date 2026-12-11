@@ -114,6 +114,35 @@ class MainActivity : FragmentActivity() {
             val vm: FinanceViewModel = viewModel()
             val state by vm.uiState.collectAsState()
             val context = LocalContext.current
+
+            // Daily Smart Spend Alerts check (budget 80%/100% + delivery spend spike)
+            LaunchedEffect(state.transactions.size, state.budgets.size) {
+                if (state.transactions.isNotEmpty() && com.ledgekit.app.data.SpendAlertManager.isAlertsEnabled(context)) {
+                    val alerts = com.ledgekit.app.data.SpendAlertManager.evaluateAlerts(
+                        state.transactions,
+                        state.budgets,
+                        state.categories
+                    )
+                    com.ledgekit.app.data.SpendAlertManager.maybePostDailyNotification(context, alerts, force = false)
+                }
+            }
+
+            // Silent Auto-Scheduled Google Drive Backup (Daily / Weekly) when already signed in
+            LaunchedEffect(state.userEmail) {
+                if (com.ledgekit.app.data.SpendAlertManager.isAutoBackupDue(context)) {
+                    runCatching {
+                        val req = com.ledgekit.app.data.GoogleDriveAuthManager.buildAuthorizationRequest()
+                        com.ledgekit.app.data.GoogleDriveAuthManager.getAuthorizationClient(context)
+                            .authorize(req)
+                            .addOnSuccessListener { authResult ->
+                                val token = authResult.accessToken
+                                if (!authResult.hasResolution() && !token.isNullOrBlank()) {
+                                    vm.backupToSignedInDrive(token) {}
+                                }
+                            }
+                    }
+                }
+            }
             val lifecycleOwner = LocalLifecycleOwner.current
 
             var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -620,7 +649,10 @@ class MainActivity : FragmentActivity() {
                                         editingTx = tx
                                         showAddSheet = true
                                     },
-                                    onDeleteTx = vm::deleteTransaction
+                                    onDeleteTx = vm::deleteTransaction,
+                                    onRestoreTx = vm::restoreTransaction,
+                                    onBulkDeleteTx = vm::bulkDeleteTransactions,
+                                    onBulkUpdateCategory = vm::bulkUpdateCategory
                                 )
                                 2 -> BudgetsGoalsScreen(
                                     state = state,

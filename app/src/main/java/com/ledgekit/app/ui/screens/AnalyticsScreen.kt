@@ -84,17 +84,35 @@ fun AnalyticsScreen(state: FinanceUiState) {
     var cutSnacksPct by remember { mutableFloatStateOf(20f) }
     var cutShopPct by remember { mutableFloatStateOf(15f) }
 
-    val intel = remember(state.analyticsTransactions, state.categories, selectedRange, excludeFixed) {
-        InsightsEngine.compute(state.analyticsTransactions, state.categories, selectedRange.days, excludeFixed)
+    // Wallet-Scoped P&L Mode (null = All Wallets, or specific wallet like Kulfi Business / Expense Tracker)
+    var insightsWalletId by remember(state.selectedWalletId) { mutableStateOf(state.selectedWalletId) }
+    val scopedTransactions = remember(state.transactions, insightsWalletId) {
+        if (insightsWalletId == null) state.transactions
+        else state.transactions.filter { it.walletId == insightsWalletId }
+    }
+
+    val intel = remember(scopedTransactions, state.categories, selectedRange, excludeFixed) {
+        InsightsEngine.compute(scopedTransactions, state.categories, selectedRange.days, excludeFixed)
     }
 
     val catMap = remember(state.categories) { state.categories.associateBy { it.id } }
 
+    // Wallet-scoped P&L metrics for selected range
+    val pnlSummary = remember(scopedTransactions, selectedRange) {
+        val cutoff = selectedRange.days?.let { System.currentTimeMillis() - it.toLong() * 86_400_000L } ?: 0L
+        val paidInRange = scopedTransactions.filter { it.isPaid && it.dateMillis >= cutoff }
+        val income = paidInRange.filter { it.type == TxType.INCOME }.sumOf { it.amount }
+        val expense = paidInRange.filter { it.type == TxType.EXPENSE }.sumOf { it.amount }
+        val net = income - expense
+        val marginPct = if (income > 0.0) ((net / income) * 100.0).roundToInt() else null
+        Triple(income, expense, Pair(net, marginPct))
+    }
+
     // Filtered expense transactions matching current range + excludeFixed for inline drill-downs
     val fixedCategoryRegex = remember { Regex("\\b(?:rent|business)\\b", RegexOption.IGNORE_CASE) }
-    val rangeExpenseTxs = remember(state.analyticsTransactions, selectedRange, excludeFixed, catMap) {
+    val rangeExpenseTxs = remember(scopedTransactions, selectedRange, excludeFixed, catMap) {
         val cutoff = selectedRange.days?.let { System.currentTimeMillis() - it.toLong() * 86_400_000L } ?: 0L
-        state.analyticsTransactions.filter { tx ->
+        scopedTransactions.filter { tx ->
             if (!tx.isPaid || tx.type != TxType.EXPENSE || tx.dateMillis < cutoff) return@filter false
             if (excludeFixed) {
                 val c = catMap[tx.categoryId]
@@ -156,8 +174,8 @@ fun AnalyticsScreen(state: FinanceUiState) {
         }.sortedByDescending { it.amount }
     }
 
-    val activeWalletName = remember(state.selectedWalletId, state.wallets) {
-        state.wallets.firstOrNull { it.id == state.selectedWalletId }?.name ?: "Expense Intelligence"
+    val activeWalletName = remember(insightsWalletId, state.wallets) {
+        state.wallets.firstOrNull { it.id == insightsWalletId }?.name ?: "All Wallets • Intelligence"
     }
 
     LazyColumn(
@@ -193,6 +211,33 @@ fun AnalyticsScreen(state: FinanceUiState) {
                         onClick = { excludeFixed = !excludeFixed },
                         label = { Text("Excl. Rent/Biz", fontSize = 11.sp) }
                     )
+                }
+
+                // Wallet Scope Switcher (Personal vs Business P&L Mode)
+                if (state.wallets.size > 1) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item {
+                            FilterChip(
+                                selected = insightsWalletId == null,
+                                onClick = {
+                                    insightsWalletId = null
+                                    expandedTileId = null
+                                },
+                                label = { Text("All Wallets", fontSize = 11.sp, fontWeight = if (insightsWalletId == null) FontWeight.Bold else FontWeight.Normal) }
+                            )
+                        }
+                        items(state.wallets, key = { "iw_${it.id}" }) { w ->
+                            val isSel = insightsWalletId == w.id
+                            FilterChip(
+                                selected = isSel,
+                                onClick = {
+                                    insightsWalletId = w.id
+                                    expandedTileId = null
+                                },
+                                label = { Text(w.name, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal) }
+                            )
+                        }
+                    }
                 }
 
                 // Date Range Filter Pills
@@ -239,6 +284,74 @@ fun AnalyticsScreen(state: FinanceUiState) {
         when (activeTab) {
             // ================= TAB 0: OVERVIEW =================
             0 -> {
+                // Wallet-Scoped P&L / Cashflow Summary Card
+                item {
+                    val pnlIncome = pnlSummary.first
+                    val pnlExpense = pnlSummary.second
+                    val pnlNet = pnlSummary.third.first
+                    val pnlMargin = pnlSummary.third.second
+                    val isBizWallet = activeWalletName.contains("business", ignoreCase = true) ||
+                        activeWalletName.contains("kulfi", ignoreCase = true) ||
+                        activeWalletName.contains("shop", ignoreCase = true)
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFF151922),
+                        border = BorderStroke(1.dp, if (pnlNet >= 0.0) Color(0xFF10B981).copy(alpha = 0.45f) else Color(0xFFEF4444).copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isBizWallet) "$activeWalletName • P&L" else "$activeWalletName • Cashflow",
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (pnlMargin != null) {
+                                    Surface(
+                                        shape = RoundedCornerShape(99.dp),
+                                        color = (if (pnlMargin >= 0) Color(0xFF10B981) else Color(0xFFEF4444)).copy(alpha = 0.2f)
+                                    ) {
+                                        Text(
+                                            text = if (isBizWallet) "Margin $pnlMargin%" else "Saved $pnlMargin%",
+                                            color = if (pnlMargin >= 0) Color(0xFF6EE7B7) else Color(0xFFFCA5A5),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(if (isBizWallet) "Revenue" else "Income", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                    Text(formatINR(pnlIncome), color = Color(0xFF34D399), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(if (isBizWallet) "Costs" else "Expenses", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                    Text(formatINR(pnlExpense), color = Color(0xFFF87171), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(if (isBizWallet) "Net Profit" else "Net", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                    val prefix = if (pnlNet > 0.0) "+" else if (pnlNet < 0.0) "-" else ""
+                                    Text(
+                                        "$prefix${formatINR(abs(pnlNet))}",
+                                        color = if (pnlNet >= 0.0) Color(0xFF6EE7B7) else Color(0xFFFCA5A5),
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Smart Insights Strip
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

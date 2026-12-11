@@ -441,6 +441,16 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         if (clean.isNotEmpty()) dao.insertTransactionsIgnoreConflicts(clean)
     }
     fun deleteTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.deleteTransaction(tx) }
+    fun restoreTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.insertTransaction(tx) }
+    fun bulkDeleteTransactions(txs: List<TransactionEntity>) = viewModelScope.launch {
+        val ids = txs.map { it.id }
+        if (ids.isNotEmpty()) dao.deleteTransactionsByIds(ids)
+    }
+    fun bulkUpdateCategory(txs: List<TransactionEntity>, categoryId: Long) = viewModelScope.launch {
+        if (txs.isNotEmpty()) {
+            dao.updateTransactions(txs.map { it.copy(categoryId = categoryId) })
+        }
+    }
 
     private val orderVaultSyncMutex = Mutex()
 

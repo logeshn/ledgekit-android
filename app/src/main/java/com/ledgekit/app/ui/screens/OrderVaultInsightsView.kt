@@ -22,7 +22,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import android.content.ContentValues
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.widget.Toast
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import java.io.File
+import java.io.FileOutputStream
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,8 +60,34 @@ private enum class VaultInsightTab(val label: String) {
     OVERVIEW("Yearly & Platforms"),
     DISTRICTS("Districts"),
     SHOPS("Shops"),
-    ITEMS("Items Tree")
+    ITEMS("Items Tree"),
+    PRICES("Price Inflation"),
+    WRAPPED("Wrapped")
 }
+
+private data class DishPricePoint(
+    val dateMillis: Long,
+    val unitPrice: Double,
+    val qty: Int
+)
+
+private data class DishInflationStat(
+    val key: String,
+    val dishName: String,
+    val shopName: String,
+    val firstPrice: Double,
+    val latestPrice: Double,
+    val firstDateMillis: Long,
+    val latestDateMillis: Long,
+    val pctChange: Double,
+    val deltaRupees: Double,
+    val points: List<DishPricePoint>
+)
+
+private val ITEM_WITH_PRICE_REGEX = Regex(
+    """^(.+?)(?:\s*[xX×]\s*(\d+))?\s*\(\s*(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d+)?)\s*\)\s*$"""
+)
+
 
 private data class YearlyBucket(
     val year: Int,
@@ -464,7 +507,10 @@ fun OrderVaultInsightsView(
     var expandedKey by remember { mutableStateOf<String?>(null) }
     var expandedDishGroupId by remember { mutableStateOf<String?>(null) }
     var expandedAllVarietiesGroupId by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     var shopSearchQuery by rememberSaveable { mutableStateOf("") }
+    var priceSearchQuery by rememberSaveable { mutableStateOf("") }
+    var wrappedYear by rememberSaveable { mutableIntStateOf(0) } // 0 = All Time
     var itemSearchQuery by rememberSaveable { mutableStateOf("") }
     var showAllShops by remember { mutableStateOf(false) }
 
@@ -1131,6 +1177,477 @@ fun OrderVaultInsightsView(
                     }
                 }
             }
+
+            // ================= TAB 5: DISH PRICE INFLATION TRACKER =================
+            VaultInsightTab.PRICES -> {
+                val inflationStats = remember(orders) {
+                    val grouped = linkedMapOf<String, MutableList<Triple<String, String, DishPricePoint>>>()
+                    for (o in orders) {
+                        if (!o.hasValidDate || o.dateMillis <= 0L) continue
+                        val shopKey = normalizeShopKey(o.restaurant)
+                        if (shopKey.isBlank()) continue
+                        val rawItems = o.itemsSummary.split(",", ";", "|", "
+").map { it.trim() }.filter { it.isNotBlank() }
+                        for (seg in rawItems) {
+                            val m = ITEM_WITH_PRICE_REGEX.matchEntire(seg) ?: continue
+                            val rawDish = m.groupValues[1].trim()
+                            if (isJunkDishSegment(rawDish)) continue
+                            val qty = m.groupValues[2].toIntOrNull()?.coerceAtLeast(1) ?: 1
+                            val totalP = m.groupValues[3].replace(",", "").toDoubleOrNull() ?: continue
+                            if (totalP <= 0.0) continue
+                            val unitPrice = totalP / qty.toDouble()
+                            val cleanDish = normalizeDishName(rawDish)
+                            if (cleanDish.length < 3) continue
+                            val k = "${cleanDish.lowercase(Locale.US)}||$shopKey"
+                            grouped.getOrPut(k) { mutableListOf() }.add(
+                                Triple(cleanDish, o.restaurant.trim(), DishPricePoint(o.dateMillis, unitPrice, qty))
+                            )
+                        }
+                    }
+                    grouped.mapNotNull { (k, list) ->
+                        val sorted = list.sortedBy { it.third.dateMillis }
+                        // Deduplicate same-day points to avoid multi-row noise
+                        val byDay = sorted.groupBy { it.third.dateMillis / 86_400_000L }
+                            .values.map { dayEntries -> dayEntries.last().third }
+                            .sortedBy { it.dateMillis }
+                        if (byDay.size < 2) return@mapNotNull null
+                        val first = byDay.first()
+                        val latest = byDay.last()
+                        if (first.unitPrice <= 0.0) return@mapNotNull null
+                        val delta = latest.unitPrice - first.unitPrice
+                        val pct = (delta / first.unitPrice) * 100.0
+                        DishInflationStat(
+                            key = "inf_$k",
+                            dishName = sorted.last().first,
+                            shopName = sorted.last().second,
+                            firstPrice = first.unitPrice,
+                            latestPrice = latest.unitPrice,
+                            firstDateMillis = first.dateMillis,
+                            latestDateMillis = latest.dateMillis,
+                            pctChange = pct,
+                            deltaRupees = delta,
+                            points = byDay
+                        )
+                    }.sortedWith(
+                        compareByDescending<DishInflationStat> { kotlin.math.abs(it.pctChange) }
+                            .thenByDescending { it.points.size }
+                    )
+                }
+
+                val qPrice = priceSearchQuery.trim().lowercase(Locale.US)
+                val filteredInf = if (qPrice.isBlank()) inflationStats else inflationStats.filter {
+                    it.dishName.lowercase(Locale.US).contains(qPrice) || it.shopName.lowercase(Locale.US).contains(qPrice)
+                }
+                val avgPct = if (inflationStats.isNotEmpty()) inflationStats.map { it.pctChange }.average() else 0.0
+                val topHike = inflationStats.maxByOrNull { it.pctChange }
+
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Dish Price Inflation Tracker (earliest vs latest unit price at the same restaurant)",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFF151922),
+                                border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(Modifier.padding(11.dp)) {
+                                    Text("Tracked Dishes", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                                    Text("${inflationStats.size}", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFF151922),
+                                border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(Modifier.padding(11.dp)) {
+                                    Text("Avg Change", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                                    val sign = if (avgPct > 0.1) "+" else ""
+                                    Text(
+                                        "$sign${avgPct.roundToInt()}%",
+                                        color = if (avgPct > 1.0) Color(0xFFF87171) else if (avgPct < -1.0) Color(0xFF34D399) else Color(0xFFE2E8F0),
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
+                            }
+                            if (topHike != null && topHike.pctChange > 0.5) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFF151922),
+                                    border = BorderStroke(0.8.dp, Color(0xFFEF4444).copy(alpha = 0.45f)),
+                                    modifier = Modifier.weight(1.2f)
+                                ) {
+                                    Column(Modifier.padding(11.dp)) {
+                                        Text("Biggest Hike", color = Color(0xFFFCA5A5), fontSize = 10.sp)
+                                        Text(
+                                            "+${topHike.pctChange.roundToInt()}%",
+                                            color = Color(0xFFF87171),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                        Text(
+                                            topHike.dishName,
+                                            color = Color(0xFFCBD5E1),
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        InsightsSearchBar(
+                            query = priceSearchQuery,
+                            placeholder = "Search dish or restaurant price history...",
+                            onQueryChange = { priceSearchQuery = it }
+                        )
+                    }
+                }
+
+                if (filteredInf.isEmpty()) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFF151922),
+                            border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = if (inflationStats.isEmpty()) {
+                                    "Need at least 2 dated orders with itemized prices (e.g., Dish x1 (₹120)) from the same restaurant to track price changes."
+                                } else {
+                                    "No tracked dishes match '$priceSearchQuery'."
+                                },
+                                color = Color(0xFF94A3B8),
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(14.dp)
+                            )
+                        }
+                    }
+                } else {
+                    items(filteredInf, key = { it.key }) { stat ->
+                        val isOpen = expandedKey == stat.key
+                        val badgeColor = when {
+                            stat.pctChange >= 1.0 -> Color(0xFFEF4444)
+                            stat.pctChange <= -1.0 -> Color(0xFF10B981)
+                            else -> Color(0xFF64748B)
+                        }
+                        val pctText = when {
+                            stat.pctChange >= 1.0 -> "+${stat.pctChange.roundToInt()}%"
+                            stat.pctChange <= -1.0 -> "${stat.pctChange.roundToInt()}%"
+                            else -> "0%"
+                        }
+                        val monthYrFmt = remember { SimpleDateFormat("MMM yyyy", Locale.US) }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFF151922),
+                            border = BorderStroke(if (isOpen) 1.dp else 0.7.dp, if (isOpen) badgeColor else Color(0xFF23293A)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { expandedKey = if (isOpen) null else stat.key }
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = stat.dishName,
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${stat.shopName} • ${stat.points.size} orders",
+                                            color = Color(0xFF94A3B8),
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(99.dp),
+                                        color = badgeColor.copy(alpha = 0.2f),
+                                        border = BorderStroke(0.8.dp, badgeColor.copy(alpha = 0.6f))
+                                    ) {
+                                        Text(
+                                            text = pctText,
+                                            color = if (stat.pctChange >= 1.0) Color(0xFFFCA5A5) else if (stat.pctChange <= -1.0) Color(0xFF6EE7B7) else Color(0xFFCBD5E1),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${formatINR(stat.firstPrice)} (${monthYrFmt.format(Date(stat.firstDateMillis))})  →  ${formatINR(stat.latestPrice)} (${monthYrFmt.format(Date(stat.latestDateMillis))})",
+                                        color = Color(0xFFE2E8F0),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    val deltaSign = if (stat.deltaRupees > 0.5) "+" else if (stat.deltaRupees < -0.5) "-" else ""
+                                    Text(
+                                        text = "$deltaSign${formatINR(kotlin.math.abs(stat.deltaRupees))}",
+                                        color = badgeColor,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                if (isOpen) {
+                                    HorizontalDivider(color = Color(0xFF23293A), thickness = 0.7.dp)
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        stat.points.reversed().forEach { pt ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = formatDateWithYear(pt.dateMillis),
+                                                    color = Color(0xFF94A3B8),
+                                                    fontSize = 11.sp
+                                                )
+                                                Text(
+                                                    text = "${formatINR(pt.unitPrice)} / unit",
+                                                    color = Color.White,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ================= TAB 6: ORDERVAULT WRAPPED =================
+            VaultInsightTab.WRAPPED -> {
+                val availableYears = remember(yearlyAll) { yearlyAll.map { it.year } }
+                val wrappedOrders = remember(orders, wrappedYear) {
+                    if (wrappedYear == 0) orders
+                    else orders.filter { o ->
+                        o.hasValidDate && o.dateMillis > 0L &&
+                            Calendar.getInstance().apply { timeInMillis = o.dateMillis }.get(Calendar.YEAR) == wrappedYear
+                    }
+                }
+                val wrappedTotal = remember(wrappedOrders) { wrappedOrders.sumOf { it.amount } }
+                val wrappedAvg = if (wrappedOrders.isNotEmpty()) wrappedTotal / wrappedOrders.size else 0.0
+                val topShopEntry = remember(wrappedOrders) {
+                    wrappedOrders.filter { it.restaurant.isNotBlank() }
+                        .groupBy { normalizeShopKey(it.restaurant) }
+                        .values
+                        .maxByOrNull { it.size }
+                }
+                val topShopName = topShopEntry?.firstOrNull()?.restaurant ?: "—"
+                val topShopCount = topShopEntry?.size ?: 0
+                val topShopSpend = topShopEntry?.sumOf { it.amount } ?: 0.0
+
+                val topDishPair = remember(wrappedOrders) {
+                    val counts = linkedMapOf<String, Int>()
+                    for (o in wrappedOrders) {
+                        o.itemsSummary.split(",", ";", "|", "
+").forEach { raw ->
+                            val clean = normalizeDishName(
+                                TRAILING_QTY_PRICE_REGEX.replace(raw.trim(), "$1")
+                                    .let { TRAILING_QTY_REGEX.replace(it, "$1") }
+                                    .let { LEADING_QTY_REGEX.replace(it, "$2") }
+                            )
+                            if (clean.length >= 3 && !isJunkDishSegment(clean)) {
+                                counts[clean] = (counts[clean] ?: 0) + 1
+                            }
+                        }
+                    }
+                    counts.maxByOrNull { it.value }
+                }
+                val topDishName = topDishPair?.key ?: "—"
+                val topDishCount = topDishPair?.value ?: 0
+
+                val peakHour = remember(wrappedOrders) {
+                    wrappedOrders.filter { it.hasValidDate && it.hasTimeComponent && it.dateMillis > 0L }
+                        .groupBy { Calendar.getInstance().apply { timeInMillis = it.dateMillis }.get(Calendar.HOUR_OF_DAY) }
+                        .maxByOrNull { it.value.size }?.key
+                }
+                val peakHourLabel = when {
+                    peakHour == null -> "Anytime Foodie"
+                    peakHour == 0 -> "12 AM – 1 AM"
+                    peakHour < 12 -> "$peakHour AM – ${peakHour + 1} AM"
+                    peakHour == 12 -> "12 PM – 1 PM"
+                    else -> "${peakHour - 12} PM – ${peakHour - 11} PM"
+                }
+                val foodiePersona = when {
+                    peakHour == null -> "All-Day Explorer"
+                    peakHour >= 22 || peakHour <= 3 -> "Late-Night Owl"
+                    peakHour in 18..21 -> "Dinner Devotee"
+                    peakHour in 12..15 -> "Lunch Regular"
+                    peakHour in 6..11 -> "Breakfast Champ"
+                    else -> "Evening Snacker"
+                }
+                val topCity = remember(wrappedOrders) {
+                    wrappedOrders.mapNotNull { it.district.trim().takeIf { d -> d.isNotBlank() && !BARE_TIME_REGEX.matches(d) } }
+                        .groupingBy { it }
+                        .eachCount()
+                        .maxByOrNull { it.value }?.key ?: "—"
+                }
+                val topPlatform = remember(wrappedOrders) {
+                    wrappedOrders.groupingBy { it.platform }.eachCount().maxByOrNull { it.value }
+                }
+                val biggestOrder = remember(wrappedOrders) { wrappedOrders.maxByOrNull { it.amount } }
+                val periodLabel = if (wrappedYear == 0) "All-Time Wrapped" else "$wrappedYear Wrapped"
+
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            item {
+                                FilterChip(
+                                    selected = wrappedYear == 0,
+                                    onClick = { wrappedYear = 0 },
+                                    label = { Text("All Time", fontSize = 12.sp) }
+                                )
+                            }
+                            items(availableYears) { yr ->
+                                FilterChip(
+                                    selected = wrappedYear == yr,
+                                    onClick = { wrappedYear = yr },
+                                    label = { Text("$yr", fontSize = 12.sp) }
+                                )
+                            }
+                        }
+
+                        // Visual Shareable Wrapped Card
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(Color(0xFF1E1B4B), Color(0xFF0F172A), Color(0xFF064E3B))
+                                    )
+                                )
+                                .padding(18.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column {
+                                        Text(
+                                            text = "LEDGEKIT ORDERVAULT",
+                                            color = Color(0xFF6EE7B7),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            letterSpacing = 1.4.sp
+                                        )
+                                        Text(
+                                            text = periodLabel,
+                                            color = Color.White,
+                                            fontSize = 22.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(99.dp),
+                                        color = Color(0xFF10B981).copy(alpha = 0.22f),
+                                        border = BorderStroke(1.dp, Color(0xFF34D399))
+                                    ) {
+                                        Text(
+                                            text = foodiePersona,
+                                            color = Color(0xFF6EE7B7),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+
+                                // Hero spend + orders row
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = Color.White.copy(alpha = 0.08f),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Column(Modifier.padding(12.dp)) {
+                                            Text("TOTAL SPENT", color = Color(0xFFA5B4FC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text(formatINR(wrappedTotal), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                            Text("Avg ${formatINR(wrappedAvg)} / order", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                                        }
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = Color.White.copy(alpha = 0.08f),
+                                        modifier = Modifier.weight(0.75f)
+                                    ) {
+                                        Column(Modifier.padding(12.dp)) {
+                                            Text("ORDERS", color = Color(0xFF6EE7B7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("${wrappedOrders.size}", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                            Text(topPlatform?.let { "${it.key} #1" } ?: "—", color = Color(0xFFCBD5E1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                }
+
+                                WrappedStatRow("🏆 #1 Restaurant", topShopName, if (topShopCount > 0) "$topShopCount orders • ${formatINR(topShopSpend)}" else "")
+                                WrappedStatRow("🍽️ Most Ordered Dish", topDishName, if (topDishCount > 0) "Ordered $topDishCount times" else "")
+                                WrappedStatRow("⏰ Peak Ordering Hour", peakHourLabel, foodiePersona)
+                                WrappedStatRow("📍 Top City", topCity, biggestOrder?.let { "Biggest order: ${formatINR(it.amount)} at ${it.restaurant}" } ?: "")
+
+                                Button(
+                                    onClick = {
+                                        val ok = saveWrappedCardPng(
+                                            context = context,
+                                            periodLabel = periodLabel,
+                                            persona = foodiePersona,
+                                            totalSpend = formatINR(wrappedTotal),
+                                            orderCount = wrappedOrders.size,
+                                            avgOrder = formatINR(wrappedAvg),
+                                            topShop = topShopName,
+                                            topShopSub = if (topShopCount > 0) "$topShopCount orders • ${formatINR(topShopSpend)}" else "",
+                                            topDish = topDishName,
+                                            topDishSub = if (topDishCount > 0) "Ordered $topDishCount times" else "",
+                                            peakHour = peakHourLabel,
+                                            topCity = topCity,
+                                            topPlatform = topPlatform?.let { "${it.key} (${it.value} orders)" } ?: "—"
+                                        )
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) "Saved $periodLabel PNG to Pictures/LedgeKit!" else "Could not save Wrapped PNG",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth().height(44.dp)
+                                ) {
+                                    Icon(Icons.Default.Download, contentDescription = null, tint = Color(0xFF052E16), modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Save Wrapped PNG to Gallery", color = Color(0xFF052E16), fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         item { Spacer(Modifier.height(36.dp)) }
@@ -1400,4 +1917,131 @@ private fun StatMiniPill(label: String, value: String, modifier: Modifier = Modi
             Text(value, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
+}
+
+
+@Composable
+private fun WrappedStatRow(label: String, value: String, subtitle: String) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White.copy(alpha = 0.06f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(value, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle.isNotBlank()) {
+                Text(subtitle, color = Color(0xFFCBD5E1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+private fun saveWrappedCardPng(
+    context: Context,
+    periodLabel: String,
+    persona: String,
+    totalSpend: String,
+    orderCount: Int,
+    avgOrder: String,
+    topShop: String,
+    topShopSub: String,
+    topDish: String,
+    topDishSub: String,
+    peakHour: String,
+    topCity: String,
+    topPlatform: String
+): Boolean {
+    return runCatching {
+        val w = 1080
+        val h = 1350
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = AndroidCanvas(bmp)
+
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, w.toFloat(), h.toFloat(),
+                intArrayOf(0xFF1E1B4B.toInt(), 0xFF0F172A.toInt(), 0xFF064E3B.toInt()),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bgPaint)
+
+        val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x1AFFFFFF
+        }
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt()
+            textSize = 64f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val tagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF6EE7B7.toInt()
+            textSize = 30f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF94A3B8.toInt()
+            textSize = 28f
+        }
+        val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt()
+            textSize = 42f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFCBD5E1.toInt()
+            textSize = 28f
+        }
+
+        c.drawText("LEDGEKIT ORDERVAULT", 72f, 110f, tagPaint)
+        c.drawText(periodLabel, 72f, 185f, titlePaint)
+        c.drawText("Persona: $persona", 72f, 238f, subPaint)
+
+        // Total Spend & Orders side-by-side cards
+        c.drawRoundRect(RectF(72f, 285f, 610f, 475f), 28f, 28f, cardPaint)
+        c.drawText("TOTAL SPENT", 104f, 340f, labelPaint)
+        c.drawText(totalSpend, 104f, 405f, valPaint)
+        c.drawText("Avg $avgOrder / order", 104f, 448f, subPaint)
+
+        c.drawRoundRect(RectF(640f, 285f, 1008f, 475f), 28f, 28f, cardPaint)
+        c.drawText("ORDERS", 672f, 340f, labelPaint)
+        c.drawText("$orderCount", 672f, 405f, valPaint)
+        c.drawText(topPlatform.take(20), 672f, 448f, subPaint)
+
+        fun drawStatCard(topY: Float, label: String, value: String, sub: String) {
+            c.drawRoundRect(RectF(72f, topY, 1008f, topY + 155f), 26f, 26f, cardPaint)
+            c.drawText(label, 104f, topY + 48f, labelPaint)
+            c.drawText(value.take(32), 104f, topY + 100f, valPaint)
+            if (sub.isNotBlank()) c.drawText(sub.take(44), 104f, topY + 136f, subPaint)
+        }
+
+        drawStatCard(515f, "#1 RESTAURANT", topShop, topShopSub)
+        drawStatCard(695f, "MOST ORDERED DISH", topDish, topDishSub)
+        drawStatCard(875f, "PEAK ORDERING HOUR", peakHour, persona)
+        drawStatCard(1055f, "TOP CITY", topCity, "Generated privately on-device by LedgeKit")
+
+        val fileName = "LedgeKit_${periodLabel.replace(" ", "_")}_${System.currentTimeMillis()}.png"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/LedgeKit")
+            }
+            val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return@runCatching false
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+        } else {
+            val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "LedgeKit")
+            dir.mkdirs()
+            FileOutputStream(File(dir, fileName)).use { out ->
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+        }
+        bmp.recycle()
+        true
+    }.getOrDefault(false)
 }

@@ -839,6 +839,7 @@ fun OrderVaultScreen(
         }
     }
     var filterPlatform by rememberSaveable { mutableStateOf("ALL") }
+    var syncStatusFilter by rememberSaveable { mutableStateOf("ALL") } // ALL, UNSYNCED, SYNCED
     var sortModeName by rememberSaveable { mutableStateOf(VaultSortMode.DATE_DESC.name) }
     val sortMode = remember(sortModeName) {
         VaultSortMode.entries.firstOrNull { it.name == sortModeName } ?: VaultSortMode.DATE_DESC
@@ -1394,7 +1395,7 @@ fun OrderVaultScreen(
                             onExportJson = onDownloadJson
                         )
                     } else {
-                val filteredOrders = remember(orders, filterPlatform, searchQuery, sortMode) {
+                val filteredOrders = remember(orders, filterPlatform, syncStatusFilter, searchQuery, sortMode, existingTransactions, syncedIds) {
                     val q = searchQuery.trim().lowercase()
                     val filtered = orders.filter { o ->
                         val pOk = when (filterPlatform) {
@@ -1403,8 +1404,13 @@ fun OrderVaultScreen(
                             "Swiggy" -> o.platform.equals("Swiggy", ignoreCase = true)
                             else -> o.platform.startsWith(filterPlatform, ignoreCase = true)
                         }
+                        val sOk = when (syncStatusFilter) {
+                            "UNSYNCED" -> isOrderMissingFromLedger(o)
+                            "SYNCED" -> !isOrderMissingFromLedger(o)
+                            else -> true
+                        }
                         val qOk = q.isEmpty() || Money.relaxedSearchMatches(q, o.platform, o.restaurant, o.itemsSummary, o.district)
-                        pOk && qOk
+                        pOk && sOk && qOk
                     }
                     when (sortMode) {
                         VaultSortMode.DATE_DESC -> filtered.sortedByDescending { it.dateMillis }
@@ -1839,8 +1845,37 @@ fun OrderVaultScreen(
                     // Platform Filter Chips + Sort by Ordered Date Chips + Search Bar
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // Sync Status Filter Pills: All | Unsynced | Synced
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val opts = listOf("ALL", "Zomato", "Swiggy", "Instamart", "Zepto", "Blinkit")
+                                val unsyncedTotal = orders.count { isOrderMissingFromLedger(it) }
+                                val syncedTotal = orders.size - unsyncedTotal
+                                val syncOpts = listOf(
+                                    Triple("ALL", "All (${orders.size})", Color(0xFF6366F1)),
+                                    Triple("UNSYNCED", "Unsynced ($unsyncedTotal)", Color(0xFFF59E0B)),
+                                    Triple("SYNCED", "Synced ($syncedTotal)", Color(0xFF10B981))
+                                )
+                                items(syncOpts) { (key, label, accent) ->
+                                    val isSel = syncStatusFilter == key
+                                    FilterChip(
+                                        selected = isSel,
+                                        onClick = { syncStatusFilter = key },
+                                        label = {
+                                            Text(
+                                                label,
+                                                fontSize = 11.sp,
+                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = accent.copy(alpha = 0.24f),
+                                            selectedLabelColor = Color.White
+                                        )
+                                    )
+                                }
+                            }
+
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val opts = listOf("ALL", "Zomato", "Swiggy", "Instamart", "Zepto", "Blinkit", "Amazon", "Flipkart", "BigBasket")
                                 items(opts) { opt ->
                                     FilterChip(
                                         selected = filterPlatform == opt,

@@ -15,6 +15,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DriveFileMove
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatCompactINR
@@ -95,11 +103,15 @@ private fun formatDayGroupHeader(dayStartMillis: Long, todayStartMillis: Long, c
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarScreen(
     state: FinanceUiState,
     onEditTx: (TransactionEntity) -> Unit = {},
-    onDeleteTx: (TransactionEntity) -> Unit
+    onDeleteTx: (TransactionEntity) -> Unit,
+    onRestoreTx: (TransactionEntity) -> Unit = {},
+    onBulkDeleteTx: (List<TransactionEntity>) -> Unit = {},
+    onBulkUpdateCategory: (List<TransactionEntity>, Long) -> Unit = { _, _ -> }
 ) {
     val nowCal = remember { Calendar.getInstance() }
     val currentYear = remember { nowCal.get(Calendar.YEAR) }
@@ -115,6 +127,19 @@ fun CalendarScreen(
     var month by rememberSaveable { mutableIntStateOf(currentMonth) }
     var selectedDay by rememberSaveable { mutableIntStateOf(nowCal.get(Calendar.DAY_OF_MONTH)) }
     var selectedWeekStart by rememberSaveable { mutableLongStateOf(currentWeekStart) }
+
+    // Global Search, Wallet & Category Filters, Bulk Multi-Select, and Swipe-Delete Undo
+    var showSearchBar by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var filterWalletId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var filterCategoryId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showCategoryFilterDialog by remember { mutableStateOf(false) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedTxIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var showBulkCategoryDialog by remember { mutableStateOf(false) }
+    var showBulkDeleteConfirm by remember { mutableStateOf(false) }
+    var recentlyDeletedTx by remember { mutableStateOf<TransactionEntity?>(null) }
+    val catMap = remember(state.categories) { state.categories.associateBy { it.id } }
 
     val cal = remember(year, month) {
         Calendar.getInstance().apply {
@@ -256,8 +281,12 @@ fun CalendarScreen(
         }
     }
 
-    val displayedTxs = remember(state.filteredTransactions, rangeMode, year, month, selectedDay, selectedWeekStart, txsInMonth, txsInYear) {
-        val raw = when (rangeMode) {
+    val walletMapForFilter = remember(state.wallets) { state.wallets.associateBy { it.id } }
+    val displayedTxs = remember(
+        state.filteredTransactions, rangeMode, year, month, selectedDay, selectedWeekStart,
+        txsInMonth, txsInYear, searchQuery, filterWalletId, filterCategoryId, catMap, walletMapForFilter
+    ) {
+        val base = when (rangeMode) {
             LedgerRangeMode.DAILY -> {
                 txsInMonth.filter { tx ->
                     Calendar.getInstance().apply { timeInMillis = tx.dateMillis }.get(Calendar.DAY_OF_MONTH) == selectedDay
@@ -271,7 +300,20 @@ fun CalendarScreen(
             LedgerRangeMode.YEARLY -> txsInYear
             LedgerRangeMode.ALL -> state.filteredTransactions
         }
-        raw.sortedByDescending { it.dateMillis }
+        val q = searchQuery.trim().lowercase(Locale.US)
+        base.filter { tx ->
+            val wOk = filterWalletId == null || tx.walletId == filterWalletId || tx.toWalletId == filterWalletId
+            val cOk = filterCategoryId == null || tx.categoryId == filterCategoryId ||
+                catMap[tx.categoryId]?.parentCategoryId == filterCategoryId
+            val qOk = q.isEmpty() || Money.relaxedSearchMatches(
+                q,
+                tx.title,
+                tx.notes,
+                state.categoryDisplayName(tx.categoryId),
+                walletMapForFilter[tx.walletId]?.name.orEmpty()
+            )
+            wOk && cOk && qOk
+        }.sortedByDescending { it.dateMillis }
     }
 
     // Group displayed transactions by calendar day (just like Cashew!)
@@ -359,29 +401,110 @@ fun CalendarScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Activity",
+                    text = if (selectionMode) "${selectedTxIds.size} Selected" else "Activity",
                     color = Color.White,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
-                if (!isViewingCurrent) {
-                    Surface(
-                        shape = RoundedCornerShape(99.dp),
-                        color = Color(0xFF6366F1).copy(alpha = 0.2f),
-                        border = BorderStroke(0.9.dp, Color(0xFF818CF8)),
-                        modifier = Modifier.clickable {
-                            year = currentYear
-                            month = currentMonth
-                            selectedDay = nowCal.get(Calendar.DAY_OF_MONTH)
-                            selectedWeekStart = currentWeekStart
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!isViewingCurrent && !selectionMode) {
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = Color(0xFF6366F1).copy(alpha = 0.2f),
+                            border = BorderStroke(0.9.dp, Color(0xFF818CF8)),
+                            modifier = Modifier.clickable {
+                                year = currentYear
+                                month = currentMonth
+                                selectedDay = nowCal.get(Calendar.DAY_OF_MONTH)
+                                selectedWeekStart = currentWeekStart
+                            }
+                        ) {
+                            Text(
+                                text = "Today",
+                                color = Color(0xFFA5B4FC),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
                         }
+                    }
+                    IconButton(
+                        onClick = {
+                            showSearchBar = !showSearchBar
+                            if (!showSearchBar) searchQuery = ""
+                        },
+                        modifier = Modifier.size(34.dp)
                     ) {
-                        Text(
-                            text = "Today",
-                            color = Color(0xFFA5B4FC),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        Icon(
+                            imageVector = if (showSearchBar) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = "Search Activity",
+                            tint = if (showSearchBar || searchQuery.isNotBlank()) Color(0xFF818CF8) else Color(0xFF94A3B8),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            selectionMode = !selectionMode
+                            if (!selectionMode) selectedTxIds = emptySet()
+                        },
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Checklist,
+                            contentDescription = "Bulk Select",
+                            tint = if (selectionMode) Color(0xFF34D399) else Color(0xFF94A3B8),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+
+            if (showSearchBar) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search title, notes, category, wallet...", fontSize = 13.sp, color = Color(0xFF64748B)) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp)) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear", tint = Color(0xFF94A3B8), modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            // Wallet & Category Quick Filter Chips
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                item {
+                    val catLabel = filterCategoryId?.let { state.categoryDisplayName(it) } ?: "Category"
+                    FilterChip(
+                        selected = filterCategoryId != null,
+                        onClick = { showCategoryFilterDialog = true },
+                        leadingIcon = { Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                        label = { Text(catLabel, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    )
+                }
+                if (state.wallets.size > 1) {
+                    item {
+                        FilterChip(
+                            selected = filterWalletId == null,
+                            onClick = { filterWalletId = null },
+                            label = { Text("All Wallets", fontSize = 11.sp) }
+                        )
+                    }
+                    items(state.wallets, key = { "wf_${it.id}" }) { w ->
+                        FilterChip(
+                            selected = filterWalletId == w.id,
+                            onClick = { filterWalletId = if (filterWalletId == w.id) null else w.id },
+                            label = { Text(w.name, fontSize = 11.sp, maxLines = 1) }
                         )
                     }
                 }
@@ -729,19 +852,289 @@ fun CalendarScreen(
                         }
                     }
                     items(group.txs, key = { it.id }) { tx ->
-                        TransactionRow(
-                            tx = tx,
-                            categoryLabel = if (tx.type == TxType.TRANSFER) {
-                                "${walletMap[tx.walletId]?.name ?: "Wallet"} → ${walletMap[tx.toWalletId]?.name ?: "Wallet"}"
-                            } else state.categoryDisplayName(tx.categoryId),
-                            categoryColor = Color(state.categories.firstOrNull { it.id == tx.categoryId }?.colorHex ?: 0xFF3B82F6),
-                            onEdit = { onEditTx(tx) },
-                            onDelete = { onDeleteTx(tx) }
-                        )
+                        val catLabel = if (tx.type == TxType.TRANSFER) {
+                            "${walletMap[tx.walletId]?.name ?: "Wallet"} → ${walletMap[tx.toWalletId]?.name ?: "Wallet"}"
+                        } else state.categoryDisplayName(tx.categoryId)
+                        val catColor = Color(state.categories.firstOrNull { it.id == tx.categoryId }?.colorHex ?: 0xFF3B82F6)
+
+                        if (selectionMode) {
+                            val isSel = tx.id in selectedTxIds
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        selectedTxIds = if (isSel) selectedTxIds - tx.id else selectedTxIds + tx.id
+                                    },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = isSel,
+                                    onCheckedChange = { checked ->
+                                        selectedTxIds = if (checked) selectedTxIds + tx.id else selectedTxIds - tx.id
+                                    }
+                                )
+                                Box(modifier = Modifier.weight(1f)) {
+                                    TransactionRow(
+                                        tx = tx,
+                                        categoryLabel = catLabel,
+                                        categoryColor = catColor,
+                                        onEdit = {
+                                            selectedTxIds = if (isSel) selectedTxIds - tx.id else selectedTxIds + tx.id
+                                        },
+                                        onDelete = {
+                                            recentlyDeletedTx = tx
+                                            onDeleteTx(tx)
+                                        }
+                                    )
+                                }
+                            }
+                        } else {
+                            val dismissState = rememberSwipeToDismissBoxState(
+                                confirmValueChange = { value ->
+                                    when (value) {
+                                        SwipeToDismissBoxValue.StartToEnd -> {
+                                            onEditTx(tx)
+                                            false
+                                        }
+                                        SwipeToDismissBoxValue.EndToStart -> {
+                                            recentlyDeletedTx = tx
+                                            onDeleteTx(tx)
+                                            true
+                                        }
+                                        SwipeToDismissBoxValue.Settled -> false
+                                    }
+                                }
+                            )
+                            SwipeToDismissBox(
+                                state = dismissState,
+                                backgroundContent = {
+                                    val dir = dismissState.dismissDirection
+                                    val bg = when (dir) {
+                                        SwipeToDismissBoxValue.StartToEnd -> Color(0xFF4F46E5).copy(alpha = 0.35f)
+                                        SwipeToDismissBoxValue.EndToStart -> Color(0xFFDC2626).copy(alpha = 0.35f)
+                                        else -> Color.Transparent
+                                    }
+                                    val align = if (dir == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(bg)
+                                            .padding(horizontal = 18.dp),
+                                        contentAlignment = align
+                                    ) {
+                                        if (dir == SwipeToDismissBoxValue.StartToEnd) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Icon(Icons.Default.Edit, contentDescription = "Edit", tint = Color(0xFFA5B4FC), modifier = Modifier.size(18.dp))
+                                                Text("Edit", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        } else if (dir == SwipeToDismissBoxValue.EndToStart) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Text("Delete", color = Color(0xFFFCA5A5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFF87171), modifier = Modifier.size(18.dp))
+                                            }
+                                        }
+                                    }
+                                },
+                                content = {
+                                    TransactionRow(
+                                        tx = tx,
+                                        categoryLabel = catLabel,
+                                        categoryColor = catColor,
+                                        onEdit = { onEditTx(tx) },
+                                        onDelete = {
+                                            recentlyDeletedTx = tx
+                                            onDeleteTx(tx)
+                                        }
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
             }
         }
+
+        // Bulk Multi-Select Action Bar
+        if (selectionMode) {
+            val selectedList = remember(displayedTxs, selectedTxIds) {
+                displayedTxs.filter { it.id in selectedTxIds }
+            }
+            Surface(
+                color = Color(0xFF151B2B),
+                border = BorderStroke(1.dp, Color(0xFF334155)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = {
+                            selectedTxIds = if (selectedTxIds.size == displayedTxs.size) emptySet()
+                            else displayedTxs.map { it.id }.toSet()
+                        },
+                        contentPadding = PaddingValues(horizontal = 6.dp)
+                    ) {
+                        Text(
+                            if (selectedTxIds.size == displayedTxs.size && displayedTxs.isNotEmpty()) "Clear" else "All (${displayedTxs.size})",
+                            fontSize = 12.sp
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(
+                            onClick = { showBulkCategoryDialog = true },
+                            enabled = selectedList.isNotEmpty(),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.height(34.dp)
+                        ) {
+                            Icon(Icons.Default.DriveFileMove, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Category", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = { showBulkDeleteConfirm = true },
+                            enabled = selectedList.isNotEmpty(),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.6f)),
+                            modifier = Modifier.height(34.dp)
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFF87171), modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Delete", fontSize = 11.sp, color = Color(0xFFF87171), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Swipe-Delete Undo Bar
+        recentlyDeletedTx?.let { deleted ->
+            Surface(
+                color = Color(0xFF1E293B),
+                border = BorderStroke(1.dp, Color(0xFF475569)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Deleted '${deleted.title.ifBlank { "Transaction" }}' (${formatINR(deleted.amount)})",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = {
+                            onRestoreTx(deleted)
+                            recentlyDeletedTx = null
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    ) {
+                        Text("UNDO", color = Color(0xFF34D399), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                    }
+                    IconButton(onClick = { recentlyDeletedTx = null }, modifier = Modifier.size(24.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = Color(0xFF94A3B8), modifier = Modifier.size(15.dp))
+                    }
+                }
+            }
+        }
+    }
+
+    // Category Filter Picker Dialog
+    if (showCategoryFilterDialog) {
+        AlertDialog(
+            onDismissRequest = { showCategoryFilterDialog = false },
+            title = { Text("Filter by Category") },
+            text = {
+                LazyColumn(modifier = Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    item {
+                        ListItem(
+                            headlineContent = { Text("All Categories", fontWeight = FontWeight.Bold) },
+                            modifier = Modifier.clickable {
+                                filterCategoryId = null
+                                showCategoryFilterDialog = false
+                            }
+                        )
+                    }
+                    items(state.categories.sortedBy { state.categoryDisplayName(it.id) }, key = { "cf_${it.id}" }) { cat ->
+                        ListItem(
+                            headlineContent = { Text(state.categoryDisplayName(cat.id), fontSize = 13.sp) },
+                            modifier = Modifier.clickable {
+                                filterCategoryId = cat.id
+                                showCategoryFilterDialog = false
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCategoryFilterDialog = false }) { Text("Close") }
+            }
+        )
+    }
+
+    // Bulk Move Category Dialog
+    if (showBulkCategoryDialog) {
+        val chosen = displayedTxs.filter { it.id in selectedTxIds }
+        AlertDialog(
+            onDismissRequest = { showBulkCategoryDialog = false },
+            title = { Text("Move ${chosen.size} Transactions") },
+            text = {
+                LazyColumn(modifier = Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(state.categories.sortedBy { state.categoryDisplayName(it.id) }, key = { "bc_${it.id}" }) { cat ->
+                        ListItem(
+                            headlineContent = { Text(state.categoryDisplayName(cat.id), fontSize = 13.sp) },
+                            modifier = Modifier.clickable {
+                                onBulkUpdateCategory(chosen, cat.id)
+                                showBulkCategoryDialog = false
+                                selectionMode = false
+                                selectedTxIds = emptySet()
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showBulkCategoryDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Bulk Delete Confirm Dialog
+    if (showBulkDeleteConfirm) {
+        val chosen = displayedTxs.filter { it.id in selectedTxIds }
+        AlertDialog(
+            onDismissRequest = { showBulkDeleteConfirm = false },
+            title = { Text("Delete ${chosen.size} Transactions?") },
+            text = { Text("This will permanently remove the ${chosen.size} selected transactions from your ledger.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onBulkDeleteTx(chosen)
+                        showBulkDeleteConfirm = false
+                        selectionMode = false
+                        selectedTxIds = emptySet()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
+                ) {
+                    Text("Delete All")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBulkDeleteConfirm = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 

@@ -26,7 +26,11 @@ import androidx.compose.ui.unit.sp
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.Manifest
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -107,6 +111,17 @@ fun SettingsScreen(
     var showDevTerminal by remember { mutableStateOf(false) }
     var showEditNameDialog by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
+    var autoBackupFreq by remember { mutableStateOf(SpendAlertManager.getAutoBackupFrequency(ctx)) }
+    var spendAlertsEnabled by remember { mutableStateOf(SpendAlertManager.isAlertsEnabled(ctx)) }
+    val activeAlerts = remember(state.transactions, state.budgets, state.categories) {
+        SpendAlertManager.evaluateAlerts(state.transactions, state.budgets, state.categories)
+    }
+    val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            SpendAlertManager.maybePostDailyNotification(ctx, activeAlerts, force = true)
+            Toast.makeText(ctx, "Spend alert notifications enabled", Toast.LENGTH_SHORT).show()
+        }
+    }
     val appVersionLabel = remember(ctx) {
         runCatching {
             val pInfo = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
@@ -288,6 +303,116 @@ fun SettingsScreen(
                         }
                         OutlinedButton(onClick = onReplayWalkthrough, modifier = Modifier.weight(1f)) {
                             Text("App Walkthrough", fontSize = 12.sp)
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    val lastSyncMs = remember(ctx, state.lastDriveSyncMillis) {
+                        maxOf(state.lastDriveSyncMillis, GoogleDriveAuthManager.getLastSyncTime(ctx))
+                    }
+                    val lastSyncStr = remember(lastSyncMs) {
+                        if (lastSyncMs > 0L) SimpleDateFormat("dd MMM, hh:mm a", Locale.US).format(Date(lastSyncMs))
+                        else "Never"
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Auto Drive Backup", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            Text("Last: $lastSyncStr", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AutoBackupFrequency.entries.forEach { freq ->
+                                FilterChip(
+                                    selected = autoBackupFreq == freq,
+                                    onClick = {
+                                        autoBackupFreq = freq
+                                        SpendAlertManager.setAutoBackupFrequency(ctx, freq)
+                                        Toast.makeText(ctx, "Auto Drive backup: ${freq.label}", Toast.LENGTH_SHORT).show()
+                                    },
+                                    label = { Text(freq.label, fontSize = 12.sp) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Smart Budget & Delivery Spend Alerts
+        item {
+            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Budget & Delivery Spend Alerts", fontWeight = FontWeight.Bold)
+                            Text(
+                                "Notify at 80%/100% of monthly budgets or weekly delivery spend spikes.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = spendAlertsEnabled,
+                            onCheckedChange = { enabled ->
+                                spendAlertsEnabled = enabled
+                                SpendAlertManager.setAlertsEnabled(ctx, enabled)
+                                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !SpendAlertManager.hasNotificationPermission(ctx)) {
+                                    notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }
+                        )
+                    }
+                    if (activeAlerts.isEmpty()) {
+                        Text(
+                            "All monthly budgets & weekly delivery spend look healthy ✓",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF10B981),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            activeAlerts.forEach { alert ->
+                                val tint = when (alert.severity) {
+                                    SpendAlertSeverity.CRITICAL -> Color(0xFFEF4444)
+                                    SpendAlertSeverity.WARNING -> Color(0xFFF59E0B)
+                                    SpendAlertSeverity.INFO -> Color(0xFF38BDF8)
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = tint.copy(alpha = 0.14f),
+                                    border = BorderStroke(0.8.dp, tint.copy(alpha = 0.45f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(alert.title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tint)
+                                        Text(alert.message, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
+                                    }
+                                }
+                            }
+                            FilledTonalButton(
+                                onClick = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !SpendAlertManager.hasNotificationPermission(ctx)) {
+                                        notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        val posted = SpendAlertManager.maybePostDailyNotification(ctx, activeAlerts, force = true)
+                                        Toast.makeText(
+                                            ctx,
+                                            if (posted) "Alert notification sent!" else "Enable notifications in Android Settings",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Send Alert Notification Now", fontSize = 12.sp)
+                            }
                         }
                     }
                 }
