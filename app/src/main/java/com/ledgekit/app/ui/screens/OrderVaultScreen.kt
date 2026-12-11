@@ -27,6 +27,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -64,6 +66,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -825,6 +828,16 @@ fun OrderVaultScreen(
 
     // Analyze tab filters + sort
     var analyzeMode by rememberSaveable { mutableIntStateOf(1) } // 0 = Orders & Sync, 1 = Rich Insights
+    var showOrdersSyncWalkthrough by remember { mutableStateOf(false) }
+    fun dismissOrdersSyncWalkthrough() {
+        showOrdersSyncWalkthrough = false
+        vaultPrefs.edit().putBoolean("seen_orders_sync_walkthrough", true).apply()
+    }
+    LaunchedEffect(subTab, analyzeMode) {
+        if (subTab == 1 && analyzeMode == 0 && !vaultPrefs.getBoolean("seen_orders_sync_walkthrough", false)) {
+            showOrdersSyncWalkthrough = true
+        }
+    }
     var filterPlatform by rememberSaveable { mutableStateOf("ALL") }
     var sortModeName by rememberSaveable { mutableStateOf(VaultSortMode.DATE_DESC.name) }
     val sortMode = remember(sortModeName) {
@@ -914,13 +927,20 @@ fun OrderVaultScreen(
                     },
                     actions = {
                         IconButton(
-                            onClick = { showVaultGuideOverlay = !showVaultGuideOverlay },
+                            onClick = {
+                                if (subTab == 1 && analyzeMode == 0) {
+                                    showOrdersSyncWalkthrough = !showOrdersSyncWalkthrough
+                                } else {
+                                    showVaultGuideOverlay = !showVaultGuideOverlay
+                                }
+                            },
                             modifier = Modifier.size(30.dp)
                         ) {
+                            val isGuideActive = if (subTab == 1 && analyzeMode == 0) showOrdersSyncWalkthrough else showVaultGuideOverlay
                             Icon(
                                 imageVector = Icons.Default.Info,
-                                contentDescription = "How OrderVault works",
-                                tint = if (showVaultGuideOverlay) Color(0xFF34D399) else Color(0xFF94A3B8),
+                                contentDescription = if (subTab == 1 && analyzeMode == 0) "Orders & Sync walkthrough" else "How OrderVault works",
+                                tint = if (isGuideActive) Color(0xFF34D399) else Color(0xFF94A3B8),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -1296,6 +1316,11 @@ fun OrderVaultScreen(
                     }
                 )
             }
+            if (showOrdersSyncWalkthrough && subTab == 1 && analyzeMode == 0) {
+                OrdersSyncWalkthroughOverlay(
+                    onDismiss = { dismissOrdersSyncWalkthrough() }
+                )
+            }
 
             // ================= LAYER 2: ANALYZE & DOWNLOAD =================
             if (subTab == 1) {
@@ -1446,14 +1471,34 @@ fun OrderVaultScreen(
                                             fontSize = 11.sp
                                         )
                                     }
-                                    FilledTonalButton(
-                                        onClick = { showSyncControlsDialog = true },
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                        modifier = Modifier.height(32.dp)
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(Icons.Default.Tune, contentDescription = "Sync Controls", modifier = Modifier.size(14.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Controls", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        OutlinedButton(
+                                            onClick = { showOrdersSyncWalkthrough = true },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                            border = BorderStroke(0.9.dp, Color(0xFF34D399).copy(alpha = 0.6f)),
+                                            modifier = Modifier.height(32.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Info,
+                                                contentDescription = "Button Guide",
+                                                tint = Color(0xFF34D399),
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Guide", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6EE7B7))
+                                        }
+                                        FilledTonalButton(
+                                            onClick = { showSyncControlsDialog = true },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                            modifier = Modifier.height(32.dp)
+                                        ) {
+                                            Icon(Icons.Default.Tune, contentDescription = "Sync Controls", modifier = Modifier.size(14.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Controls", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
                                     }
                                 }
                             }
@@ -3271,6 +3316,360 @@ private fun AnalyzeReadyCoachmark(
                         ) {
                             Text("Open Analyze →", color = Color(0xFF052E16), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+private data class SyncWalkthroughStep(
+    val title: String,
+    val badgeLabel: String,
+    val accent: Color,
+    val icon: ImageVector,
+    val whatItDoes: String,
+    val tip: String
+)
+
+@Composable
+private fun OrdersSyncWalkthroughOverlay(
+    onDismiss: () -> Unit
+) {
+    val steps = remember {
+        listOf(
+            SyncWalkthroughStep(
+                title = "Action Required Banner",
+                badgeLabel = "Action Required • Review →",
+                accent = Color(0xFFEF4444),
+                icon = Icons.Default.Info,
+                whatItDoes = "Appears when OrderVault finds orders that aren't linked to your ledger yet. Tap Review to Auto-Match them against existing expenses, Add New, or Dismiss.",
+                tip = "Use Auto-Match first so old bank/UPI entries get rich item notes without creating duplicates."
+            ),
+            SyncWalkthroughStep(
+                title = "Sync Controls",
+                badgeLabel = "Controls",
+                accent = Color(0xFF818CF8),
+                icon = Icons.Default.Tune,
+                whatItDoes = "Configure where and how orders sync: pick your target Wallet, choose Smart Auto-Category or a fixed category, set a Sync Start Date (or include all older orders), and toggle Auto-Sync.",
+                tip = "Smart Auto-Category automatically routes food to Food & Dining and Instamart/Zepto/Blinkit to Home & Groceries."
+            ),
+            SyncWalkthroughStep(
+                title = "Primary Sync Button",
+                badgeLabel = "Sync New / Sync Selected",
+                accent = Color(0xFF10B981),
+                icon = Icons.Default.Sync,
+                whatItDoes = "The main green button pushes orders into your ledger. If you ticked specific checkboxes below, it syncs only those (Sync Selected); otherwise it syncs all unsynced orders in your current filter and date range.",
+                tip = "Already-synced or cancelled orders are skipped automatically."
+            ),
+            SyncWalkthroughStep(
+                title = "Insert Last 2 Years",
+                badgeLabel = "Insert Last 2 Years",
+                accent = Color(0xFF38BDF8),
+                icon = Icons.Default.CloudDownload,
+                whatItDoes = "One-tap shortcut to add every unsynced order from the past 2 years straight into your chosen wallet, even if your Sync Start Date in Controls is newer.",
+                tip = "Great right after your first big Swiggy or Zomato history fetch."
+            ),
+            SyncWalkthroughStep(
+                title = "2+ Yr Old Buttons",
+                badgeLabel = "Fix 2+ Yr Old  •  Insert 2+ Yr Old",
+                accent = Color(0xFF38BDF8),
+                icon = Icons.Default.Build,
+                whatItDoes = "Handles historical orders older than 2 years. 'Fix 2+ Yr Old' matches them to existing old ledger transactions and updates their notes; 'Insert 2+ Yr Old' adds remaining unmatched old orders as new transactions.",
+                tip = "Run 'Fix 2+ Yr Old' before 'Insert 2+ Yr Old' if you already imported old Cashew history."
+            ),
+            SyncWalkthroughStep(
+                title = "Fix Synced & Undo Synced",
+                badgeLabel = "Fix Synced  •  Undo Synced",
+                accent = Color(0xFFF59E0B),
+                icon = Icons.Default.Build,
+                whatItDoes = "Shown once you have synced orders in your ledger. 'Fix Synced' repairs titles, notes, and smart categories on existing OrderVault transactions. 'Undo Synced' removes OrderVault-synced transactions from your ledger so you can re-sync cleanly.",
+                tip = "Undo Synced only removes OrderVault-created ledger entries—your captured vault orders stay safe."
+            ),
+            SyncWalkthroughStep(
+                title = "Checkboxes, Select All & Clear",
+                badgeLabel = "☐ Unsynced  vs  • Synced",
+                accent = Color(0xFFA78BFA),
+                icon = Icons.Default.CheckCircle,
+                whatItDoes = "Checkboxes appear ONLY on unsynced orders. Rows marked '• Synced' have no checkbox because they're already in your ledger (locked to prevent duplicates). Tap any unsynced row or 'Select All' to pick orders, or 'Clear' to deselect.",
+                tip = "Filter by a single platform first, then tap Select All to bulk-sync just that app."
+            ),
+            SyncWalkthroughStep(
+                title = "CSV, JSON & Clear Vault",
+                badgeLabel = "CSV  •  JSON  •  Trash",
+                accent = Color(0xFF60A5FA),
+                icon = Icons.Default.Download,
+                whatItDoes = "Export the currently filtered orders to a CSV spreadsheet or JSON backup file. The red Trash icon clears saved OrderVault cache only (it does not delete transactions already in your ledger).",
+                tip = "Exports respect your active platform filter and search query."
+            ),
+            SyncWalkthroughStep(
+                title = "Platform Filters, Sort & Search",
+                badgeLabel = "Filter  •  Sort  •  Search",
+                accent = Color(0xFF34D399),
+                icon = Icons.Default.Search,
+                whatItDoes = "Filter orders by All, Zomato, Swiggy, Instamart, Zepto, or Blinkit; sort by Date (Newest/Oldest) or Amount (High/Low); and search by restaurant, dish name, or city.",
+                tip = "The Total Spend, Avg Order, and primary Sync button all adapt to your active filter."
+            )
+        )
+    }
+    var stepIndex by remember { mutableIntStateOf(0) }
+    var showAllMode by remember { mutableStateOf(false) }
+    val current = steps[stepIndex]
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(12f)
+            .background(Color.Black.copy(alpha = 0.78f))
+            .clickable { onDismiss() }
+            .padding(horizontal = 14.dp, vertical = 18.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = Color(0xFF141824),
+            border = BorderStroke(1.2.dp, Color(0xFF34D399).copy(alpha = 0.75f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 620.dp)
+                .clickable(enabled = false) {}
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Orders & Sync Walkthrough",
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = if (showAllMode) "All ${steps.size} buttons & controls" else "Step ${stepIndex + 1} of ${steps.size}",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.sp
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = Color(0xFF1E2436),
+                            border = BorderStroke(0.8.dp, Color(0xFF334155)),
+                            modifier = Modifier.clickable { showAllMode = !showAllMode }
+                        ) {
+                            Text(
+                                text = if (showAllMode) "Tour View" else "View All",
+                                color = Color(0xFF6EE7B7),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(26.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close",
+                                tint = Color(0xFF94A3B8),
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (!showAllMode) {
+                    // Progress bar segments
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        steps.indices.forEach { idx ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(
+                                        when {
+                                            idx == stepIndex -> Color(0xFF34D399)
+                                            idx < stepIndex -> Color(0xFF34D399).copy(alpha = 0.45f)
+                                            else -> Color(0xFF262D40)
+                                        }
+                                    )
+                                    .clickable { stepIndex = idx }
+                            )
+                        }
+                    }
+
+                    // Active Step Card
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFF1B2132),
+                        border = BorderStroke(1.dp, current.accent.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            // Visual button badge preview
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = current.accent.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, current.accent.copy(alpha = 0.65f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = current.icon,
+                                        contentDescription = null,
+                                        tint = current.accent,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = current.badgeLabel,
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = current.title,
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = current.whatItDoes,
+                                color = Color(0xFFCBD5E1),
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.sp
+                            )
+
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFF111827),
+                                border = BorderStroke(0.7.dp, Color(0xFF263044)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Tip: ${current.tip}",
+                                    color = Color(0xFF93C5FD),
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 16.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Footer navigation
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                if (stepIndex > 0) stepIndex-- else onDismiss()
+                            },
+                            modifier = Modifier.weight(1f),
+                            border = BorderStroke(1.dp, Color(0xFF334155))
+                        ) {
+                            Text(
+                                text = if (stepIndex > 0) "← Back" else "Skip",
+                                color = Color(0xFFE2E8F0),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                if (stepIndex < steps.lastIndex) stepIndex++ else onDismiss()
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                        ) {
+                            Text(
+                                text = if (stepIndex < steps.lastIndex) "Next →" else "Got it ✓",
+                                color = Color(0xFF052E16),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+                } else {
+                    // Scrollable cheat-sheet of all 9 buttons
+                    Column(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        steps.forEachIndexed { idx, step ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFF1B2132),
+                                border = BorderStroke(0.8.dp, step.accent.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        stepIndex = idx
+                                        showAllMode = false
+                                    }
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(11.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = step.icon,
+                                            contentDescription = null,
+                                            tint = step.accent,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "${idx + 1}. ${step.badgeLabel}",
+                                            color = Color.White,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    Text(
+                                        text = step.whatItDoes,
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 16.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                    ) {
+                        Text("Got it ✓", color = Color(0xFF052E16), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
