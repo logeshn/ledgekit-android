@@ -281,11 +281,29 @@ object SwiggyOrderParser {
         }
         val finalAmount = amount ?: return null
 
-        // Determine platform first so year rollover tracking is scoped per tab (Food vs Instamart)
-        val joinedLower = lines.joinToString(" ").lowercase()
-        val isInstamart = defaultPlatform.contains("instamart", ignoreCase = true) ||
-            joinedLower.contains("instamart") ||
-            joinedLower.contains("swiggy genie")
+        // Determine platform first so year rollover tracking is scoped per tab (Food vs Instamart).
+        // Ignore tab-bar/menu chrome ("Instamart tab. Double tap to select.", "My Instamart Wishlist")
+        // and never misclassify a Food restaurant card ("Restaurant: ...") as Instamart.
+        val hasFoodRestaurantMarker = lines.any { l ->
+            val low = l.lowercase()
+            low.startsWith(RESTAURANT_PREFIX) || low.startsWith(RESTAURANT_IMAGE_PREFIX)
+        }
+        val nonNoiseJoinedLower = lines
+            .map { it.lowercase() }
+            .filterNot { low ->
+                isNoiseLine(low) ||
+                    low.contains("instamart tab") ||
+                    low.contains("instamart wishlist") ||
+                    low.contains("food tab")
+            }
+            .joinToString(" ")
+        val isInstamart = !hasFoodRestaurantMarker && (
+            defaultPlatform.contains("instamart", ignoreCase = true) ||
+                nonNoiseJoinedLower.contains("swiggy instamart") ||
+                nonNoiseJoinedLower.contains("instamart order") ||
+                nonNoiseJoinedLower.contains("swiggy genie") ||
+                nonNoiseJoinedLower.contains("instamart")
+            )
         val platform = if (isInstamart) "Swiggy Instamart" else "Swiggy"
 
         val anchorMillis = yearTracker?.anchorFor(platform) ?: nowMillis

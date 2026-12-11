@@ -715,8 +715,33 @@ object OrderVaultStore {
         var dateMillis = o.dateMillis
         var hasValidDate = o.hasValidDate
         var hasTime = o.hasTimeComponent
+        var platform = o.platform
         var district = o.district
         var itemsSummary = o.itemsSummary
+
+        // Heal Food orders that were misclassified as "Swiggy Instamart" due to Swiggy's tab bar ("Food tab, selected" / "Instamart tab")
+        val rawItemsLower = itemsSummary.lowercase()
+        val hadFoodTabNoise = rawItemsLower.contains("food tab") || rawItemsLower.contains("instamart tab")
+        if (hadFoodTabNoise) {
+            itemsSummary = itemsSummary.split(",")
+                .map { it.trim() }
+                .filterNot { seg ->
+                    val low = seg.lowercase()
+                    low == "food tab" || low == "selected" || low == "instamart tab" ||
+                        low.contains("double tap to select") || low.contains("double tap to open")
+                }
+                .joinToString(", ")
+        }
+        if (platform.equals("Swiggy Instamart", ignoreCase = true)) {
+            val restLow = o.restaurant.lowercase()
+            val looksLikeFoodRestaurant = restLow.isNotBlank() &&
+                !restLow.contains("instamart") &&
+                !restLow.contains("genie") &&
+                !restLow.contains("swiggy")
+            if (hadFoodTabNoise || (o.id.contains("_A11Y_", ignoreCase = true) && looksLikeFoodRestaurant)) {
+                platform = "Swiggy"
+            }
+        }
 
         if (!hasValidDate || dateMillis < 1_420_070_400_000L) {
             val m = EMBEDDED_BLINKIT_DATE_REGEX.find(itemsSummary)
@@ -738,12 +763,13 @@ object OrderVaultStore {
             itemsSummary = ""
         }
 
-        if (dateMillis == o.dateMillis && hasValidDate == o.hasValidDate &&
+        if (platform == o.platform && dateMillis == o.dateMillis && hasValidDate == o.hasValidDate &&
             hasTime == o.hasTimeComponent && district == o.district && itemsSummary == o.itemsSummary
         ) {
             return o
         }
         return o.copy(
+            platform = platform,
             dateMillis = dateMillis,
             hasValidDate = hasValidDate,
             hasTimeComponent = hasTime,
@@ -780,7 +806,9 @@ object OrderVaultStore {
         }
 
         fun isSameSemanticOrder(a: VaultOrder, b: VaultOrder): Boolean {
-            if (!a.platform.equals(b.platform, ignoreCase = true)) return false
+            val samePlat = a.platform.equals(b.platform, ignoreCase = true) ||
+                (a.platform.startsWith("Swiggy", ignoreCase = true) && b.platform.startsWith("Swiggy", ignoreCase = true) && (isSyntheticId(a.id) || isSyntheticId(b.id)))
+            if (!samePlat) return false
             if (!a.hasValidDate || !b.hasValidDate || a.dateMillis <= 0L || b.dateMillis <= 0L) return false
             val aSyn = isSyntheticId(a.id)
             val bSyn = isSyntheticId(b.id)
