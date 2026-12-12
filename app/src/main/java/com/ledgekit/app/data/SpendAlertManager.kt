@@ -159,7 +159,7 @@ object SpendAlertManager {
                     tx.dateMillis in windowStart..nowMillis &&
                     (budget.categoryId == null || tx.categoryId in childIds)
             }
-            .sumOf { it.amount }
+            .let { list -> Money.sumExact(list.map { it.amount }) }
     }
 
     fun evaluateAlerts(

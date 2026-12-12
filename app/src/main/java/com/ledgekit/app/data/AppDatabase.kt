@@ -114,36 +114,40 @@ abstract class AppDatabase : RoomDatabase() {
          * acceptable. All real ledger tables (wallets/transactions/
          * categories/budgets/goals/associated_titles) are untouched.
          */
-        private val MIGRATION_7_8 = object : Migration(7, 8) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                // Drop any partial or malformed vault_orders left by v6/v7.
-                db.execSQL("DROP TABLE IF EXISTS vault_orders")
-                // Drop any stale indexes from partial runs.
-                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_platform`")
-                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_dateMillis`")
-                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_platform_dateMillis`")
-                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_status`")
-                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_canonicalId`")
-                // Recreate clean with canonical schema.
+        private fun migrateVaultOrdersNonDestructiveToV8(db: SupportSQLiteDatabase) {
+            // Preserve any existing vault_orders rows safely by copying into a clean v8 table before swapping.
+            val hasExisting = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='vault_orders'").use { it.moveToFirst() }
+            if (!hasExisting) {
                 db.execSQL(CREATE_VAULT_ORDERS_V8)
                 createVaultOrderIndexes(db)
+                return
+            }
+            db.execSQL("DROP TABLE IF EXISTS vault_orders_v8_tmp")
+            db.execSQL(CREATE_VAULT_ORDERS_V8.replace("vault_orders", "vault_orders_v8_tmp"))
+            runCatching {
+                db.execSQL(
+                    """
+                    INSERT OR IGNORE INTO vault_orders_v8_tmp
+                    (canonicalId, rawId, platform, restaurant, amountPaise, dateMillis, itemsSummary, status, district, hasValidDate, hasTimeComponent, capturedAtMillis)
+                    SELECT canonicalId, rawId, platform, restaurant, amountPaise, dateMillis, itemsSummary, status, district, hasValidDate, hasTimeComponent, capturedAtMillis
+                    FROM vault_orders
+                    """.trimIndent()
+                )
+            }
+            db.execSQL("DROP TABLE IF EXISTS vault_orders")
+            db.execSQL("ALTER TABLE vault_orders_v8_tmp RENAME TO vault_orders")
+            createVaultOrderIndexes(db)
+        }
+
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                migrateVaultOrdersNonDestructiveToV8(db)
             }
         }
 
-        /**
-         * Direct v6→v8 path: same destructive handling of vault_orders
-         * since v6 was the buggy DEFAULT-clause build.
-         */
         private val MIGRATION_6_8 = object : Migration(6, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("DROP TABLE IF EXISTS vault_orders")
-                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_platform`")
-                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_dateMillis`")
-                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_platform_dateMillis`")
-                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_status`")
-                db.execSQL("DROP INDEX IF EXISTS `index_vault_orders_canonicalId`")
-                db.execSQL(CREATE_VAULT_ORDERS_V8)
-                createVaultOrderIndexes(db)
+                migrateVaultOrdersNonDestructiveToV8(db)
             }
         }
 

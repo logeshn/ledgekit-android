@@ -519,8 +519,8 @@ fun SettingsScreen(
 
         // Security, Fingerprint Lock & Optional FLAG_SECURE Screen Privacy
         item {
-            var screenPrivacyEnabled by remember { mutableStateOf(SpendAlertManager.isScreenPrivacyEnabled(context)) }
-            val lastBgRun = remember { SpendAlertManager.getLastBackgroundRunMillis(context) }
+            var screenPrivacyEnabled by remember { mutableStateOf(SpendAlertManager.isScreenPrivacyEnabled(ctx)) }
+            val lastBgRun = remember { SpendAlertManager.getLastBackgroundRunMillis(ctx) }
             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
@@ -548,8 +548,8 @@ fun SettingsScreen(
                             checked = screenPrivacyEnabled,
                             onCheckedChange = { enabled ->
                                 screenPrivacyEnabled = enabled
-                                SpendAlertManager.setScreenPrivacyEnabled(context, enabled)
-                                val act = context as? Activity
+                                SpendAlertManager.setScreenPrivacyEnabled(ctx, enabled)
+                                val act = ctx as? Activity
                                 if (enabled) {
                                     act?.window?.setFlags(
                                         WindowManager.LayoutParams.FLAG_SECURE,

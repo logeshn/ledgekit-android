@@ -40,6 +40,15 @@ object Money {
 
     fun fromPaise(paise: Long): Double = paise / 100.0
 
+    /** Exact minor-unit (paise) summation to eliminate binary floating-point drift across ledger totals. */
+    fun sumExact(values: Iterable<Double>): Double {
+        var totalPaise = 0L
+        for (v in values) {
+            totalPaise += toPaise(v)
+        }
+        return fromPaise(totalPaise)
+    }
+
     fun sanitizeText(raw: String): String =
         raw.trim().take(MAX_TEXT_LENGTH)
 

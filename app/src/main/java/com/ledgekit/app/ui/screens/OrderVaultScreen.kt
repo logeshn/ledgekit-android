@@ -2556,6 +2556,7 @@ private fun SwiggyAppCaptureDialog(
     val lifecycleOwner = LocalLifecycleOwner.current
     val captureState by SwiggyCaptureController.state.collectAsState()
     var isServiceEnabled by remember { mutableStateOf(SwiggyCaptureController.isAccessibilityServiceEnabled(context)) }
+    var showAccessibilityDisclosure by remember { mutableStateOf(false) }
     val swiggyInstalled = remember { SwiggyCaptureController.isSwiggyInstalled(context) }
 
     DisposableEffect(lifecycleOwner, captureState.serviceConnected) {
@@ -2651,7 +2652,7 @@ private fun SwiggyAppCaptureDialog(
                                     Text("Open App Info", fontSize = 11.sp, maxLines = 1)
                                 }
                                 Button(
-                                    onClick = { SwiggyCaptureController.openAccessibilitySettings(context) },
+                                    onClick = { showAccessibilityDisclosure = true },
                                     modifier = Modifier.weight(1f),
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                                 ) {
@@ -2660,6 +2661,54 @@ private fun SwiggyAppCaptureDialog(
                             }
                         }
                     }
+                }
+
+                if (showAccessibilityDisclosure) {
+                    AlertDialog(
+                        onDismissRequest = { showAccessibilityDisclosure = false },
+                        containerColor = Color(0xFF151922),
+                        titleContentColor = Color.White,
+                        textContentColor = Color(0xFFE2E8F0),
+                        title = { Text("Accessibility Service Disclosure", fontWeight = FontWeight.Bold) },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "LedgeKit uses Android's AccessibilityService API solely when you explicitly start a Swiggy Order Capture session.",
+                                    fontSize = 13.sp
+                                )
+                                Text(
+                                    "• Data read: Only visible Swiggy Past Orders cards (restaurant/store name, order total, date, and item titles) while you are inside the Swiggy app.",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFFCBD5E1)
+                                )
+                                Text(
+                                    "• Purpose: Automatically import your food & grocery order history into your local OrderVault ledger.",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFFCBD5E1)
+                                )
+                                Text(
+                                    "• Privacy & Sharing: All captured data stays 100% on your device (and your own optional Google Drive backup). Nothing is ever sent to third-party servers.",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF34D399)
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    showAccessibilityDisclosure = false
+                                    SwiggyCaptureController.openAccessibilitySettings(context)
+                                }
+                            ) {
+                                Text("I Understand & Agree")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showAccessibilityDisclosure = false }) {
+                                Text("Decline")
+                            }
+                        }
+                    )
                 }
 
                 // Auto-scroll toggle
