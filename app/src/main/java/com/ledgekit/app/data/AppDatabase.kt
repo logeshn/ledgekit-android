@@ -211,6 +211,45 @@ abstract class AppDatabase : RoomDatabase() {
             ).use { it.moveToFirst() }
         }
 
+        private fun indexExists(db: SQLiteDatabase, indexName: String): Boolean {
+            return db.rawQuery(
+                "SELECT 1 FROM sqlite_master WHERE type='index' AND name=?",
+                indexName
+            ).use { it.moveToFirst() }
+        }
+
+        private val V5_REQUIRED_INDEXES = listOf(
+            "index_categories_parentCategoryId",
+            "index_categories_isIncome",
+            "index_transactions_walletId",
+            "index_transactions_toWalletId",
+            "index_transactions_categoryId",
+            "index_transactions_dateMillis",
+            "index_transactions_type",
+            "index_transactions_walletId_dateMillis",
+            "index_transactions_categoryId_dateMillis",
+            "index_transactions_type_dateMillis",
+            "index_budgets_categoryId",
+            "index_budgets_walletId",
+            "index_associated_titles_categoryId",
+            "index_associated_titles_title"
+        )
+
+        internal fun inferSchemaVersionFromFingerprint(
+            hasInitialBalancePaise: Boolean,
+            hasRecurringAnchorDay: Boolean,
+            hasVaultOrdersTable: Boolean,
+            hasV5ScaleIndexes: Boolean,
+            hasSourceOrderId: Boolean
+        ): Int = when {
+            hasInitialBalancePaise -> 10
+            hasRecurringAnchorDay -> 9
+            hasVaultOrdersTable -> 8
+            hasV5ScaleIndexes -> 5
+            hasSourceOrderId -> 4
+            else -> 3
+        }
+
         private fun columnExists(db: SQLiteDatabase, tableName: String, columnName: String): Boolean {
             return db.rawQuery("PRAGMA table_info($tableName)", null).use { c ->
                 val nameIdx = c.getColumnIndex("name")
@@ -243,13 +282,14 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 try {
                     if (encDb.version == 0 && tableExists(encDb, "wallets")) {
-                        val inferredVersion = when {
-                            columnExists(encDb, "wallets", "initialBalancePaise") -> 10
-                            columnExists(encDb, "transactions", "recurringAnchorDay") -> 9
-                            tableExists(encDb, "vault_orders") -> 8
-                            columnExists(encDb, "transactions", "sourceOrderId") -> 5
-                            else -> 3
-                        }
+                        val hasV5Indexes = V5_REQUIRED_INDEXES.all { idx -> indexExists(encDb, idx) }
+                        val inferredVersion = inferSchemaVersionFromFingerprint(
+                            hasInitialBalancePaise = columnExists(encDb, "wallets", "initialBalancePaise"),
+                            hasRecurringAnchorDay = columnExists(encDb, "transactions", "recurringAnchorDay"),
+                            hasVaultOrdersTable = tableExists(encDb, "vault_orders"),
+                            hasV5ScaleIndexes = hasV5Indexes,
+                            hasSourceOrderId = columnExists(encDb, "transactions", "sourceOrderId")
+                        )
                         encDb.version = inferredVersion
                         AppLogger.info("Repaired encrypted database user_version from 0 to $inferredVersion.")
                     }
@@ -280,11 +320,33 @@ abstract class AppDatabase : RoomDatabase() {
             val tmpEncrypted = File(parent, "$DB_NAME.sqlcipher_tmp")
 
             runCatching {
-                dbFile.copyTo(backupFile, overwrite = true)
                 if (tmpEncrypted.exists()) tmpEncrypted.delete()
                 deleteSidecarFiles(parent, tmpEncrypted.name)
 
+                // Step 1: Checkpoint WAL and close source DB FIRST so dbFile is completely
+                // self-contained on disk BEFORE creating the pre-encrypt safety backup copy.
                 val originalVersion: Int
+                val checkpointDb = SQLiteDatabase.openDatabase(
+                    dbFile.absolutePath,
+                    "",
+                    null,
+                    SQLiteDatabase.OPEN_READWRITE,
+                    null,
+                    null
+                )
+                try {
+                    runCatching {
+                        checkpointDb.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
+                    }
+                    originalVersion = checkpointDb.version
+                } finally {
+                    checkpointDb.close()
+                }
+
+                // Step 2: Copy the now-checkpointed, consistent plaintext DB as safety backup.
+                dbFile.copyTo(backupFile, overwrite = true)
+
+                // Step 3: Export plaintext DB into temporary SQLCipher-encrypted DB.
                 val plainDb = SQLiteDatabase.openDatabase(
                     dbFile.absolutePath,
                     "",
@@ -294,11 +356,6 @@ abstract class AppDatabase : RoomDatabase() {
                     null
                 )
                 try {
-                    // Flush any pending WAL frames into the main DB before exporting
-                    runCatching {
-                        plainDb.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
-                    }
-                    originalVersion = plainDb.version
                     val escapedTmp = tmpEncrypted.absolutePath.replace("'", "''")
                     val escapedKey = passphrase.replace("'", "''")
                     plainDb.execSQL("ATTACH DATABASE '$escapedTmp' AS encrypted KEY '$escapedKey';")
