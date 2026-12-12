@@ -37,7 +37,15 @@ object CrashReporter {
                 var depth = 0
                 while (cur != null && depth < 5) {
                     if (depth > 0) sb.append("Caused by: ")
-                    sb.appendLine(cur.javaClass.name)
+                    val safeMsg = cur.message
+                        ?.replace(Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+"), "<email>")
+                        ?.take(180)
+                        ?.trim()
+                    if (!safeMsg.isNullOrBlank()) {
+                        sb.append(cur.javaClass.name).append(": ").appendLine(safeMsg)
+                    } else {
+                        sb.appendLine(cur.javaClass.name)
+                    }
                     cur.stackTrace.take(30).forEach { frame -> sb.append("  at ").appendLine(frame.toString()) }
                     cur = cur.cause
                     depth++

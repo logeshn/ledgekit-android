@@ -1088,7 +1088,8 @@ private fun EditDataDetailContent(
 private fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val allLogs by AppLogger.logs.collectAsState()
-    var levelFilter by remember { mutableStateOf("ALL") }
+    var lastCrash by remember { mutableStateOf(CrashReporter.readLastCrash(ctx)) }
+    var levelFilter by remember { mutableStateOf(if (!lastCrash.isNullOrBlank()) "CRASH" else "ALL") }
     var search by remember { mutableStateOf("") }
     val timeFmt = remember { SimpleDateFormat("HH:mm:ss.SSS", Locale.US) }
 
@@ -1144,14 +1145,28 @@ private fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = {
-                            val text = AppLogger.exportText().ifBlank { "(no logs yet)" }
                             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cm?.setPrimaryClip(ClipData.newPlainText("LedgeKit Logs", text))
-                            Toast.makeText(ctx, "Copied ${allLogs.size} log lines", Toast.LENGTH_SHORT).show()
+                            if (levelFilter == "CRASH") {
+                                val crashText = lastCrash?.ifBlank { null } ?: "(no saved crash)"
+                                cm?.setPrimaryClip(ClipData.newPlainText("LedgeKit Last Crash", crashText))
+                                Toast.makeText(ctx, "Copied last crash trace", Toast.LENGTH_SHORT).show()
+                            } else {
+                                val text = AppLogger.exportText().ifBlank { "(no logs yet)" }
+                                cm?.setPrimaryClip(ClipData.newPlainText("LedgeKit Logs", text))
+                                Toast.makeText(ctx, "Copied ${allLogs.size} log lines", Toast.LENGTH_SHORT).show()
+                            }
                         }) {
                             Text("Copy", color = Color(0xFF38BDF8), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                         }
-                        TextButton(onClick = { AppLogger.clear() }) {
+                        TextButton(onClick = {
+                            if (levelFilter == "CRASH") {
+                                CrashReporter.clearLastCrash(ctx)
+                                lastCrash = null
+                                Toast.makeText(ctx, "Cleared saved crash", Toast.LENGTH_SHORT).show()
+                            } else {
+                                AppLogger.clear()
+                            }
+                        }) {
                             Text("Clear", color = Color(0xFFF59E0B), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                         }
                         IconButton(onClick = onDismiss) {
@@ -1181,15 +1196,20 @@ private fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                 )
 
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(listOf("ALL", "VAULT", "WARN/ERR", "INFO")) { f ->
+                    items(listOf("ALL", "CRASH", "VAULT", "WARN/ERR", "INFO")) { f ->
+                        val chipLabel = if (f == "CRASH" && !lastCrash.isNullOrBlank()) "CRASH •" else f
                         FilterChip(
                             selected = levelFilter == f,
-                            onClick = { levelFilter = f },
+                            onClick = {
+                                if (f == "CRASH") lastCrash = CrashReporter.readLastCrash(ctx)
+                                levelFilter = f
+                            },
                             label = {
                                 Text(
-                                    f,
+                                    chipLabel,
                                     fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.sp
+                                    fontSize = 11.sp,
+                                    color = if (f == "CRASH" && !lastCrash.isNullOrBlank()) Color(0xFFEF4444) else Color.Unspecified
                                 )
                             }
                         )
@@ -1198,7 +1218,39 @@ private fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
 
                 HorizontalDivider(color = Color(0xFF1E293B))
 
-                if (filtered.isEmpty()) {
+                if (levelFilter == "CRASH") {
+                    val crashBody = lastCrash
+                    if (crashBody.isNullOrBlank()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                "No unhandled crash recorded since last clear.",
+                                color = Color(0xFF64748B),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(24.dp)
+                            )
+                        }
+                    } else {
+                        SelectionContainer(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                item {
+                                    Text(
+                                        text = crashBody,
+                                        color = Color(0xFFFCA5A5),
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.sp,
+                                        lineHeight = 16.sp,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Color(0xFF1A1116), RoundedCornerShape(8.dp))
+                                            .padding(10.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else if (filtered.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
                             "No logs captured yet. Run OrderVault Fetch All or browse to see live logs here.",
