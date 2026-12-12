@@ -127,6 +127,7 @@ object OrderVaultStore {
     private const val KEY_AUTO_SYNC = "auto_sync_enabled"
     private const val KEY_ROOM_MIGRATION_DONE = "room_migration_v1_done"
     private const val KEY_DISMISSED_ORDERS = "order_vault_dismissed_ids"
+    private val ORDER_LOCK = Any()
     private val migrationMutex = Mutex()
 
     private fun prefs(context: Context): SharedPreferences =
