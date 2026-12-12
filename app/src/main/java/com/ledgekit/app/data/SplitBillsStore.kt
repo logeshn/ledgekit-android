@@ -71,14 +71,19 @@ object SplitBillsStore {
     private const val PREFS_NAME = "ledgekit_split_bills_v1"
     private const val KEY_GROUPS = "split_groups_json"
     private const val KEY_VIEWER_BASE_URL = "split_viewer_base_url"
-    const val DEFAULT_VIEWER_BASE_URL = "https://ledgekit.github.io/Ledgekit-gitrepo/split.html"
+    const val DEFAULT_VIEWER_BASE_URL = "https://logeshn.github.io/ledgekit-android/split.html"
+    private const val LEGACY_PLACEHOLDER_VIEWER_URL = "https://ledgekit.github.io/ledgekit-gitrepo/split.html"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun getViewerBaseUrl(context: Context): String =
-        prefs(context).getString(KEY_VIEWER_BASE_URL, DEFAULT_VIEWER_BASE_URL)
-            ?.takeIf { it.isNotBlank() } ?: DEFAULT_VIEWER_BASE_URL
+    fun getViewerBaseUrl(context: Context): String {
+        val saved = prefs(context).getString(KEY_VIEWER_BASE_URL, null)?.trim()
+        if (saved.isNullOrBlank() || saved.equals(LEGACY_PLACEHOLDER_VIEWER_URL, ignoreCase = true)) {
+            return DEFAULT_VIEWER_BASE_URL
+        }
+        return saved
+    }
 
     fun setViewerBaseUrl(context: Context, url: String) {
         prefs(context).edit().putString(KEY_VIEWER_BASE_URL, url.trim()).apply()

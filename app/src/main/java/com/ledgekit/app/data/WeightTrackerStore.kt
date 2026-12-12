@@ -333,7 +333,7 @@ object WeightTrackerStore {
     private fun parseProfilesJson(raw: String): List<WeightPersonProfile>? {
         return runCatching {
             val arr = JSONArray(raw)
-            buildList {
+            buildList<WeightPersonProfile> {
                 for (i in 0 until arr.length()) {
                     val o = arr.optJSONObject(i) ?: continue
                     val name = o.optString("name").trim()
@@ -356,7 +356,7 @@ object WeightTrackerStore {
     private fun parsePersonsJson(raw: String): List<String>? {
         return runCatching {
             val arr = JSONArray(raw)
-            buildList {
+            buildList<String> {
                 for (i in 0 until arr.length()) {
                     val p = arr.optString(i).trim()
                     if (p.isNotBlank() && none { it.equals(p, ignoreCase = true) }) add(p)

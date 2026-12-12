@@ -97,7 +97,7 @@ object MileageStore {
         if (!rawProfiles.isNullOrBlank()) {
             val parsed = runCatching {
                 val arr = JSONArray(rawProfiles)
-                buildList {
+                buildList<VehicleProfile> {
                     for (i in 0 until arr.length()) {
                         val o = arr.optJSONObject(i) ?: continue
                         val name = o.optString("name").trim()
@@ -121,7 +121,7 @@ object MileageStore {
         if (!legacyRaw.isNullOrBlank()) {
             val migrated = runCatching {
                 val arr = JSONArray(legacyRaw)
-                buildList {
+                buildList<VehicleProfile> {
                     for (i in 0 until arr.length()) {
                         val name = arr.optString(i).trim()
                         if (name.isNotBlank() && none { it.name.equals(name, ignoreCase = true) }) {
