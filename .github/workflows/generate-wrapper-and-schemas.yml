@@ -1,0 +1,48 @@
+name: Generate Gradle Wrapper & Room Schemas
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.7'
+
+      - name: Generate Gradle Wrapper (8.7)
+        run: |
+          gradle wrapper --gradle-version 8.7 --distribution-type bin --no-daemon
+          chmod +x gradlew
+
+      - name: Export Room v10 Schema JSON & Verify AndroidTest Compilation
+        run: |
+          ./gradlew :app:kspDebugKotlin :app:compileDebugAndroidTestKotlin --no-daemon
+
+      - name: Commit and push generated wrapper & schemas
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradlew gradlew.bat gradle/wrapper/ app/schemas/
+          if git diff --cached --quiet; then
+            echo "No changes to commit (wrapper and schemas are already up to date)."
+            exit 0
+          fi
+          git commit -m "chore: commit Gradle 8.7 wrapper and exported Room v10 schema JSON"
+          git push origin HEAD:${{ github.ref_name }}
