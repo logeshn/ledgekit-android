@@ -13,8 +13,8 @@ android {
         applicationId = "com.ledgekit.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 144
-        versionName = "4.0.10"
+        versionCode = 145
+        versionName = "4.0.11"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }

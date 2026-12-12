@@ -1679,6 +1679,11 @@ private fun OdometerScanResultDialog(
         SpeedometerMode.DIGITAL -> false
     }
     val resolvedKm = activeCandidate.resolvedKm(meterMode, manualDropOverride)
+    var editableKmText by remember(result, selectedIdx, meterMode, manualDropOverride) {
+        mutableStateOf(resolvedKm.toString())
+    }
+    val parsedKm = editableKmText.trim().toLongOrNull()?.takeIf { it > 0L }
+    val isManuallyEdited = parsedKm != null && parsedKm != resolvedKm
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1713,13 +1718,15 @@ private fun OdometerScanResultDialog(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "$resolvedKm km",
+                            text = "${parsedKm ?: resolvedKm} km",
                             color = Color.White,
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                         Text(
-                            text = if (effectiveDrop && activeCandidate.droppedLastDigitKm != null) {
+                            text = if (isManuallyEdited) {
+                                "Edited from scanned ${activeCandidate.rawToken}"
+                            } else if (effectiveDrop && activeCandidate.droppedLastDigitKm != null) {
                                 "Raw ${activeCandidate.rawToken} → ignored last 1/10th digit"
                             } else if (activeCandidate.hadDecimalTenth) {
                                 "Raw ${activeCandidate.rawToken} → stripped decimal tenth"
@@ -1731,6 +1738,20 @@ private fun OdometerScanResultDialog(
                         )
                     }
                 }
+
+                // Direct manual edit field so misread digits can be corrected in place
+                OutlinedTextField(
+                    value = editableKmText,
+                    onValueChange = { raw ->
+                        val digitsOnly = raw.filter { it.isDigit() }.take(7)
+                        editableKmText = digitsOnly
+                    },
+                    label = { Text("Edit scanned reading (km)") },
+                    suffix = { Text("km", color = Color(0xFF94A3B8), fontSize = 12.sp) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 // Meter Type Presets: Auto | Analog (Drop Last) | Digital (Full km)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1794,10 +1815,15 @@ private fun OdometerScanResultDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onPickKm(resolvedKm) },
+                onClick = { parsedKm?.let { onPickKm(it) } },
+                enabled = parsedKm != null,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
             ) {
-                Text("Use $resolvedKm km", color = Color(0xFF052E16), fontWeight = FontWeight.ExtraBold)
+                Text(
+                    text = if (parsedKm != null) "Use $parsedKm km" else "Enter valid km",
+                    color = Color(0xFF052E16),
+                    fontWeight = FontWeight.ExtraBold
+                )
             }
         },
         dismissButton = {
