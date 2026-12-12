@@ -339,9 +339,17 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            // Allow taking screenshots across the app
+            // Schedule persistent WorkManager periodic alerts, widget refresh & auto-backup
             LaunchedEffect(Unit) {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                com.ledgekit.app.worker.LedgeKitBackgroundWorker.schedulePeriodic(context)
+                if (com.ledgekit.app.data.SpendAlertManager.isScreenPrivacyEnabled(context)) {
+                    window.setFlags(
+                        WindowManager.LayoutParams.FLAG_SECURE,
+                        WindowManager.LayoutParams.FLAG_SECURE
+                    )
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
             }
 
             // Automatically trigger fingerprint prompt whenever locked & signed in

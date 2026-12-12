@@ -13,7 +13,7 @@ A local-first Android expense tracker built with **Kotlin**, **Jetpack Compose (
 - **One-Tap Migration:** Import and export Cashew `.sql` backups (wallets, nested categories, transactions, budgets, goals, and associated auto-titles).
 - **Online Order Pipe Template:** Quick-entry builder for `Platform | Store | City | Items: ...`.
 - **Multi-Wallet & Transfers:** Separate Personal, Business, and Savings wallets with wallet-to-wallet transfers.
-- **Monthly Calendar View, Budgets & Analytics:** Daily `+income / -expense` calendar grid, parent-category charts, and optional in-app biometric screen lock (screenshots remain enabled by default; local SQLite storage is not yet encrypted with SQLCipher).
+- **Monthly Calendar View, Budgets & Analytics:** Daily `+income / -expense` calendar grid, parent-category charts, and optional in-app biometric screen lock, configurable `FLAG_SECURE` screenshot-blocking toggle in Settings, and WorkManager background scheduling for daily alerts, widget refresh, and Drive auto-backup (local SQLite storage is not yet SQLCipher-encrypted).
 
 ## Recent Changes
 - **v3.5.43:** Fixed Zomato 404 (`/users/orders` & `/login`) by loading `https://www.zomato.com/` directly and auto-opening the Zomato Sign-In modal when logged out; fixed Swiggy's mobile-web `We'll be back shortly / temporary glitch` screen by defaulting Swiggy to Desktop Chrome UA, loading `https://www.swiggy.com/` when logged out with auto Sign-In, and adding automatic glitch recovery.

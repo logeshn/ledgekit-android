@@ -25,7 +25,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.app.Activity
 import android.content.Context
+import android.view.WindowManager
 import android.Manifest
 import android.os.Build
 import android.widget.Toast
@@ -515,19 +517,58 @@ fun SettingsScreen(
             }
         }
 
-        // Security & Fingerprint Lock
+        // Security, Fingerprint Lock & Optional FLAG_SECURE Screen Privacy
         item {
+            var screenPrivacyEnabled by remember { mutableStateOf(SpendAlertManager.isScreenPrivacyEnabled(context)) }
+            val lastBgRun = remember { SpendAlertManager.getLastBackgroundRunMillis(context) }
             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Biometric / Fingerprint Lock", fontWeight = FontWeight.Bold)
-                        Text("Require fingerprint or screen lock when opening LedgeKit.", style = MaterialTheme.typography.bodySmall)
+                Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Biometric / Fingerprint Lock", fontWeight = FontWeight.Bold)
+                            Text("Require fingerprint or screen lock when opening LedgeKit.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(checked = state.biometricLockEnabled, onCheckedChange = onToggleBiometricLock)
                     }
-                    Switch(checked = state.biometricLockEnabled, onCheckedChange = onToggleBiometricLock)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Block Screenshots (FLAG_SECURE)", fontWeight = FontWeight.Bold)
+                            Text("Hide LedgeKit from screenshots and the recent-apps switcher.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(
+                            checked = screenPrivacyEnabled,
+                            onCheckedChange = { enabled ->
+                                screenPrivacyEnabled = enabled
+                                SpendAlertManager.setScreenPrivacyEnabled(context, enabled)
+                                val act = context as? Activity
+                                if (enabled) {
+                                    act?.window?.setFlags(
+                                        WindowManager.LayoutParams.FLAG_SECURE,
+                                        WindowManager.LayoutParams.FLAG_SECURE
+                                    )
+                                } else {
+                                    act?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                                }
+                            }
+                        )
+                    }
+                    if (lastBgRun > 0L) {
+                        val fmt = java.text.SimpleDateFormat("dd MMM, hh:mm a", java.util.Locale.getDefault())
+                        Text(
+                            text = "Last background check (WorkManager): ${fmt.format(java.util.Date(lastBgRun))}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }

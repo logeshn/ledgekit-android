@@ -41,6 +41,8 @@ object SpendAlertManager {
     private const val KEY_ALERTS_ENABLED = "spend_alerts_enabled"
     private const val KEY_LAST_ALERT_DAY = "spend_alerts_last_day"
     private const val KEY_AUTO_BACKUP_FREQ = "auto_drive_backup_freq"
+    private const val KEY_LAST_BG_RUN = "last_background_worker_run_millis"
+    private const val KEY_SCREEN_PRIVACY = "screen_privacy_flag_secure"
     private const val CHANNEL_ID = "ledgekit_spend_alerts"
 
     private val DELIVERY_KEYWORDS = listOf(
@@ -65,6 +67,20 @@ object SpendAlertManager {
 
     fun setAutoBackupFrequency(context: Context, freq: AutoBackupFrequency) {
         prefs(context).edit().putString(KEY_AUTO_BACKUP_FREQ, freq.name).apply()
+    }
+
+    fun recordBackgroundRun(context: Context, nowMillis: Long = System.currentTimeMillis()) {
+        prefs(context).edit().putLong(KEY_LAST_BG_RUN, nowMillis).apply()
+    }
+
+    fun getLastBackgroundRunMillis(context: Context): Long =
+        prefs(context).getLong(KEY_LAST_BG_RUN, 0L)
+
+    fun isScreenPrivacyEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SCREEN_PRIVACY, false)
+
+    fun setScreenPrivacyEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SCREEN_PRIVACY, enabled).apply()
     }
 
     fun isAutoBackupDue(context: Context): Boolean {
