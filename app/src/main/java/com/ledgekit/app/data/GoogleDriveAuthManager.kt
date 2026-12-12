@@ -1,6 +1,7 @@
 package com.ledgekit.app.data
 
 import android.content.Context
+import com.ledgekit.app.security.SecurePrefsHelper
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
@@ -42,18 +43,17 @@ object GoogleDriveAuthManager {
     fun getAuthorizationClient(context: Context) = Identity.getAuthorizationClient(context)
 
     fun saveSignedInUser(context: Context, email: String, name: String) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_EMAIL, email)
-            .putString(KEY_NAME, name)
-            .apply()
+        SecurePrefsHelper.putStrings(
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+            mapOf(KEY_EMAIL to email, KEY_NAME to name)
+        )
     }
 
     fun getSavedEmail(context: Context): String? =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_EMAIL, null)
+        SecurePrefsHelper.getString(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE), KEY_EMAIL, null)
 
     fun getSavedName(context: Context): String? =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_NAME, null)
+        SecurePrefsHelper.getString(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE), KEY_NAME, null)
 
     fun saveLastSyncTime(context: Context, millis: Long) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

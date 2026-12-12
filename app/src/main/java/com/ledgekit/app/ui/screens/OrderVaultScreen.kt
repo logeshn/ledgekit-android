@@ -2216,7 +2216,7 @@ fun OrderVaultScreen(
                     onClick = {
                         showConfirmClearVault = false
                         vaultScope.launch(Dispatchers.IO) {
-                            OrderVaultStore.clearOrders(context)
+                            OrderVaultStore.clearOrdersSuspend(context)
                         }
                     }
                 ) { Text("Clear All", color = Color(0xFFFF6B6B)) }
@@ -2815,6 +2815,7 @@ private fun OrderVaultWebView(
     val currentStatus by rememberUpdatedState(onSyncStatus)
     val currentFinished by rememberUpdatedState(onSyncFinished)
     val currentProgress by rememberUpdatedState(onProgressChanged)
+    val bridgeScope = rememberCoroutineScope()
 
     AndroidView(
         modifier = Modifier.fillMaxSize(),
@@ -2869,13 +2870,21 @@ private fun OrderVaultWebView(
                             val failedIds = mutableSetOf<String>()
                             val parsed = OrderVaultStore.extractOrdersFromJson(currentPlatform, body, url, failedIds)
                             if (failedIds.isNotEmpty()) {
-                                OrderVaultStore.purgeOrders(ctx.applicationContext, failedIds)
-                                post { currentPurgeFailed(failedIds) }
+                                val failedSnapshot = failedIds.toSet()
+                                bridgeScope.launch(Dispatchers.IO) {
+                                    OrderVaultStore.purgeOrdersSuspend(ctx.applicationContext, failedSnapshot)
+                                }
+                                post { currentPurgeFailed(failedSnapshot) }
                             }
                             if (parsed.isNotEmpty()) {
-                                val mergeRes = OrderVaultStore.mergeOrdersDetailed(ctx.applicationContext, parsed)
-                                AppLogger.vault("[${currentPlatform.label}] OK ${body.length}B -> parsed=${parsed.size}, new=${mergeRes.newlyAddedCount}, upd=${mergeRes.updatedCount}, rej=${failedIds.size} | $url")
-                                post { currentCallback(parsed, mergeRes) }
+                                val platformLabel = currentPlatform.label
+                                val bodyLen = body.length
+                                val rejCount = failedIds.size
+                                bridgeScope.launch(Dispatchers.IO) {
+                                    val mergeRes = OrderVaultStore.mergeOrdersDetailedSuspend(ctx.applicationContext, parsed)
+                                    AppLogger.vault("[$platformLabel] OK ${bodyLen}B -> parsed=${parsed.size}, new=${mergeRes.newlyAddedCount}, upd=${mergeRes.updatedCount}, rej=$rejCount | $url")
+                                    post { currentCallback(parsed, mergeRes) }
+                                }
                             } else {
                                 val isOrderEndpoint = url.contains("/order", ignoreCase = true) ||
                                     url.contains("order_history", ignoreCase = true) ||

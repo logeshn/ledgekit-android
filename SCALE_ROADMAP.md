@@ -109,7 +109,7 @@ branch. Items marked **TODO** still need work.
     **HTTPS only** (was previously allowing `http://`).
   - Added origin allow-list (`isTrustedVaultOrigin`) on the
     `OrderVaultBridge.onApiResponse` JS interface — bodies from
-    non-trusted origins, or bodies > 2 MB, are dropped. This
+    non-trusted origins, or bodies > 20 MB (`20_000_000` chars), are dropped. This
     prevents ad-iframe XSS from feeding fake orders into the bridge.
   - Popup WebView: also disables multiple windows / auto-popup to
     block popup-chain attacks.

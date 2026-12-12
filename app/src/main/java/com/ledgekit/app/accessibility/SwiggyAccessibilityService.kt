@@ -360,7 +360,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
 
     private suspend fun persistOrders(orders: List<VaultOrder>) = withContext(Dispatchers.IO) {
         try {
-            val mergeRes = OrderVaultStore.mergeOrdersDetailed(applicationContext, orders)
+            val mergeRes = OrderVaultStore.mergeOrdersDetailedSuspend(applicationContext, orders)
             SwiggyCaptureController.recordBatch(
                 orderIds = orders.map { it.id },
                 newlyAdded = mergeRes.newlyAddedCount

@@ -1,6 +1,7 @@
 package com.ledgekit.app.data
 
 import android.content.Context
+import com.ledgekit.app.security.SecurePrefsHelper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -65,12 +66,12 @@ object RecurringBillsStore {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun loadBills(context: Context): List<RecurringBill> {
-        val raw = prefs(context).getString(KEY_BILLS, null) ?: return emptyList()
+        val raw = SecurePrefsHelper.getString(prefs(context), KEY_BILLS, null) ?: return emptyList()
         return parseBillsJson(raw)
     }
 
     fun saveBills(context: Context, bills: List<RecurringBill>) {
-        prefs(context).edit().putString(KEY_BILLS, serializeBillsJson(bills)).apply()
+        SecurePrefsHelper.putString(prefs(context), KEY_BILLS, serializeBillsJson(bills))
     }
 
     fun upsertBill(context: Context, bill: RecurringBill): List<RecurringBill> {

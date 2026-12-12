@@ -20,20 +20,66 @@ class FinanceRepository(
     fun observeBudgets(): Flow<List<BudgetEntity>> = dao.observeBudgets()
     fun observeGoals(): Flow<List<GoalEntity>> = dao.observeGoals()
 
-    suspend fun insertTransactionSynced(tx: TransactionEntity): Long {
-        val synced = LedgerInvariants.synchronizeTransactionAmounts(tx)
-        return dao.insertTransaction(synced)
+    suspend fun insertTransactionSynced(tx: TransactionEntity): Long =
+        dao.insertTransaction(LedgerInvariants.syncTransactionFromMajor(tx))
+
+    suspend fun insertTransactionsSynced(txs: List<TransactionEntity>): List<Long> =
+        if (txs.isEmpty()) emptyList()
+        else dao.insertTransactions(txs.map { LedgerInvariants.syncTransactionFromMajor(it) })
+
+    suspend fun insertTransactionsIgnoreConflictsSynced(txs: List<TransactionEntity>) {
+        if (txs.isNotEmpty()) {
+            dao.insertTransactionsIgnoreConflicts(txs.map { LedgerInvariants.syncTransactionFromMajor(it) })
+        }
     }
 
     suspend fun updateTransactionSynced(tx: TransactionEntity) {
-        val synced = LedgerInvariants.synchronizeTransactionAmounts(tx)
-        dao.updateTransaction(synced)
+        dao.updateTransaction(LedgerInvariants.syncTransactionFromMajor(tx))
     }
 
     suspend fun deleteTransactionAtomic(tx: TransactionEntity) {
         db.withTransaction {
             dao.deleteTransaction(tx)
         }
+    }
+
+    suspend fun insertWalletSynced(wallet: WalletEntity): Long =
+        dao.insertWallet(LedgerInvariants.syncWalletFromMajor(wallet))
+
+    suspend fun updateWalletSynced(wallet: WalletEntity) {
+        dao.updateWallet(LedgerInvariants.syncWalletFromMajor(wallet))
+    }
+
+    suspend fun insertBudgetSynced(budget: BudgetEntity): Long =
+        dao.insertBudget(LedgerInvariants.syncBudgetFromMajor(budget))
+
+    suspend fun updateBudgetSynced(budget: BudgetEntity) {
+        dao.updateBudget(LedgerInvariants.syncBudgetFromMajor(budget))
+    }
+
+    suspend fun insertGoalSynced(goal: GoalEntity): Long =
+        dao.insertGoal(LedgerInvariants.syncGoalFromMajor(goal))
+
+    suspend fun updateGoalSynced(goal: GoalEntity) {
+        dao.updateGoal(LedgerInvariants.syncGoalFromMajor(goal))
+    }
+
+    suspend fun loadSqlPeriodTotals(
+        fromMillis: Long,
+        toMillis: Long,
+        walletId: Long? = null
+    ): Pair<Double, Double> {
+        val inc = if (walletId != null) {
+            dao.sumAmountByTypeForWalletInRange(TxType.INCOME, walletId, fromMillis, toMillis)
+        } else {
+            dao.sumAmountByTypeInRange(TxType.INCOME, fromMillis, toMillis)
+        }
+        val exp = if (walletId != null) {
+            dao.sumAmountByTypeForWalletInRange(TxType.EXPENSE, walletId, fromMillis, toMillis)
+        } else {
+            dao.sumAmountByTypeInRange(TxType.EXPENSE, fromMillis, toMillis)
+        }
+        return inc to exp
     }
 
     /**

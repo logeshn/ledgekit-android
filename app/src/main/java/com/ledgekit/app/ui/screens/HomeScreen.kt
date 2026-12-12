@@ -47,13 +47,17 @@ import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateOnly
 import com.ledgekit.app.ui.components.formatShortDate
+import androidx.paging.PagingData
+import androidx.paging.compose.collectAsLazyPagingItems
 import com.ledgekit.app.viewmodel.FinanceUiState
+import kotlinx.coroutines.flow.Flow
 import java.text.SimpleDateFormat
 import java.util.*
 
 @Composable
 fun HomeScreen(
     state: FinanceUiState,
+    pagedTransactions: Flow<PagingData<TransactionEntity>>? = null,
     onSelectWallet: (Long?) -> Unit,
     onMarkPaid: (TransactionEntity) -> Unit,
     onEditTx: (TransactionEntity) -> Unit,
@@ -72,6 +76,8 @@ fun HomeScreen(
     var searchVisible by remember { mutableStateOf(false) }
     var quickSearch by remember { mutableStateOf("") }
     var sortNewestFirst by remember { mutableStateOf(true) }
+    val pagedItems = pagedTransactions?.collectAsLazyPagingItems()
+    val usePagedFeed = pagedItems != null && selectedCategoryFilterId == null && quickSearch.isBlank() && sortNewestFirst
 
     val dayHeaderFmt = remember { SimpleDateFormat("EEEE, d MMMM", Locale.US) }
     val dayKeyFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
@@ -952,6 +958,69 @@ fun HomeScreen(
                         }
                     }
                 }
+            }
+        } else if (usePagedFeed && pagedItems != null && pagedItems.itemCount > 0) {
+            val dayTotalsByKey = groupedByDay.associate { (k, txs) ->
+                k to txs.sumOf { tx ->
+                    when (tx.type) {
+                        TxType.INCOME, TxType.BORROWED -> tx.amount
+                        TxType.EXPENSE, TxType.LENT -> -tx.amount
+                        else -> 0.0
+                    }
+                }
+            }
+            items(
+                count = pagedItems.itemCount,
+                key = { idx -> pagedItems.peek(idx)?.let { "ptx_${it.id}" } ?: "ptx_ph_$idx" }
+            ) { idx ->
+                val tx = pagedItems[idx] ?: return@items
+                if (!tx.isPaid || tx.dateMillis > endOfTodayMillis) return@items
+                val curDayKey = dayKeyFmt.format(Date(tx.dateMillis))
+                var prevDayKey: String? = null
+                var p = idx - 1
+                while (p >= 0) {
+                    val prevTx = pagedItems.peek(p)
+                    if (prevTx != null && prevTx.isPaid && prevTx.dateMillis <= endOfTodayMillis) {
+                        prevDayKey = dayKeyFmt.format(Date(prevTx.dateMillis))
+                        break
+                    }
+                    p--
+                }
+                if (prevDayKey != curDayKey) {
+                    val headerDate = dayHeaderFmt.format(Date(tx.dateMillis))
+                    val dayNet = dayTotalsByKey[curDayKey] ?: 0.0
+                    val netFormatted = if (dayNet < 0) "-${formatINR(kotlin.math.abs(dayNet), state.totalBalanceCurrencySymbol)}" else formatINR(dayNet, state.totalBalanceCurrencySymbol)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = headerDate,
+                            color = Color(0xFF94A3B8),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = netFormatted,
+                            color = Color(0xFF94A3B8),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+                val cat = state.categories.firstOrNull { it.id == tx.categoryId }
+                val pillName = cat?.name ?: "Other"
+                val pillEmoji = state.categoryEmoji(tx.categoryId)
+                DayGroupedTransactionRow(
+                    tx = tx,
+                    emoji = pillEmoji,
+                    pillLabel = pillName,
+                    currencySymbol = state.wallets.firstOrNull { it.id == tx.walletId }?.currencySymbol ?: "₹",
+                    onClick = { onEditTx(tx) }
+                )
             }
         } else {
             groupedByDay.forEach { (dayKey, dayTxs) ->

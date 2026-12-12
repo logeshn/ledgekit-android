@@ -1,6 +1,7 @@
 package com.ledgekit.app.data
 
 import android.content.Context
+import com.ledgekit.app.security.SecurePrefsHelper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -93,7 +94,7 @@ object MileageStore {
     }
 
     fun loadVehicleProfiles(context: Context): List<VehicleProfile> {
-        val rawProfiles = prefs(context).getString(KEY_VEHICLE_PROFILES, null)
+        val rawProfiles = SecurePrefsHelper.getString(prefs(context), KEY_VEHICLE_PROFILES, null)
         if (!rawProfiles.isNullOrBlank()) {
             val parsed = runCatching {
                 val arr = JSONArray(rawProfiles)
@@ -117,7 +118,7 @@ object MileageStore {
         }
 
         // Migrate from legacy string list if present
-        val legacyRaw = prefs(context).getString(KEY_VEHICLES, null)
+        val legacyRaw = SecurePrefsHelper.getString(prefs(context), KEY_VEHICLES, null)
         if (!legacyRaw.isNullOrBlank()) {
             val migrated = runCatching {
                 val arr = JSONArray(legacyRaw)
@@ -158,10 +159,13 @@ object MileageStore {
             )
             legacyArr.put(p.name)
         }
-        prefs(context).edit()
-            .putString(KEY_VEHICLE_PROFILES, arr.toString())
-            .putString(KEY_VEHICLES, legacyArr.toString())
-            .apply()
+        SecurePrefsHelper.putStrings(
+            prefs(context),
+            mapOf(
+                KEY_VEHICLE_PROFILES to arr.toString(),
+                KEY_VEHICLES to legacyArr.toString()
+            )
+        )
     }
 
     fun loadVehicles(context: Context): List<String> =
@@ -245,7 +249,7 @@ object MileageStore {
     }
 
     fun loadEntries(context: Context): List<FuelFillEntry> {
-        val raw = prefs(context).getString(KEY_ENTRIES, null) ?: return emptyList()
+        val raw = SecurePrefsHelper.getString(prefs(context), KEY_ENTRIES, null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
             val out = mutableListOf<FuelFillEntry>()
@@ -296,7 +300,7 @@ object MileageStore {
                 }
             )
         }
-        prefs(context).edit().putString(KEY_ENTRIES, arr.toString()).apply()
+        SecurePrefsHelper.putString(prefs(context), KEY_ENTRIES, arr.toString())
     }
 
     fun addEntry(context: Context, entry: FuelFillEntry): List<FuelFillEntry> {

@@ -1,6 +1,7 @@
 package com.ledgekit.app.data
 
 import android.content.Context
+import com.ledgekit.app.security.SecurePrefsHelper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -90,12 +91,12 @@ object SplitBillsStore {
     }
 
     fun loadGroups(context: Context): List<SplitGroup> {
-        val raw = prefs(context).getString(KEY_GROUPS, null) ?: return emptyList()
+        val raw = SecurePrefsHelper.getString(prefs(context), KEY_GROUPS, null) ?: return emptyList()
         return parseGroupsJson(raw)
     }
 
     fun saveGroups(context: Context, groups: List<SplitGroup>) {
-        prefs(context).edit().putString(KEY_GROUPS, serializeGroupsJson(groups)).apply()
+        SecurePrefsHelper.putString(prefs(context), KEY_GROUPS, serializeGroupsJson(groups))
     }
 
     fun upsertGroup(context: Context, group: SplitGroup): List<SplitGroup> {

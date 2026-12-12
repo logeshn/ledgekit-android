@@ -180,7 +180,9 @@ data class SyncedRepairSummary(
 )
 
 class FinanceViewModel(application: Application) : AndroidViewModel(application) {
-    private val dao = AppDatabase.getInstance(application).dao()
+    private val db = AppDatabase.getInstance(application)
+    private val dao = db.dao()
+    private val repository = FinanceRepository(db, dao)
 
     private val appPrefs = application.getSharedPreferences("ledgekit_prefs", Context.MODE_PRIVATE)
     private val initialEmail = GoogleDriveAuthManager.getSavedEmail(application) ?: "offline@local"
@@ -425,17 +427,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         toMillis: Long,
         walletId: Long? = null
     ): Pair<Double, Double> = withContext(Dispatchers.IO) {
-        val inc = if (walletId != null) {
-            dao.sumAmountByTypeForWalletInRange(TxType.INCOME, walletId, fromMillis, toMillis)
-        } else {
-            dao.sumAmountByTypeInRange(TxType.INCOME, fromMillis, toMillis)
-        }
-        val exp = if (walletId != null) {
-            dao.sumAmountByTypeForWalletInRange(TxType.EXPENSE, walletId, fromMillis, toMillis)
-        } else {
-            dao.sumAmountByTypeInRange(TxType.EXPENSE, fromMillis, toMillis)
-        }
-        inc to exp
+        repository.loadSqlPeriodTotals(fromMillis, toMillis, walletId)
     }
     fun toggleDarkTheme() {
         val next = !darkTheme.value
@@ -454,10 +446,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun addTransactions(txs: List<TransactionEntity>) = viewModelScope.launch {
         // Validate raw amounts BEFORE sanitizing so oversized values are rejected rather than silently clamped
-        val clean = txs
-            .filter { Money.isValidAmount(it.amount) }
-            .map { LedgerInvariants.syncTransactionFromMajor(it) }
-        if (clean.isNotEmpty()) dao.insertTransactions(clean)
+        val valid = txs.filter { Money.isValidAmount(it.amount) }
+        if (valid.isNotEmpty()) repository.insertTransactionsSynced(valid)
     }
 
     /**
@@ -483,14 +473,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
 
     fun addOrderVaultTransactions(txs: List<TransactionEntity>) = viewModelScope.launch {
-        val clean = txs
-            .filter { Money.isValidAmount(it.amount) }
-            .map { LedgerInvariants.syncTransactionFromMajor(it) }
-        if (clean.isNotEmpty()) dao.insertTransactionsIgnoreConflicts(clean)
+        val valid = txs.filter { Money.isValidAmount(it.amount) }
+        if (valid.isNotEmpty()) repository.insertTransactionsIgnoreConflictsSynced(valid)
     }
-    fun deleteTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.deleteTransaction(tx) }
+    fun deleteTransaction(tx: TransactionEntity) = viewModelScope.launch { repository.deleteTransactionAtomic(tx) }
     fun restoreTransaction(tx: TransactionEntity) = viewModelScope.launch {
-        dao.insertTransaction(LedgerInvariants.syncTransactionFromMajor(tx))
+        repository.insertTransactionSynced(tx)
     }
     fun bulkDeleteTransactions(txs: List<TransactionEntity>) = viewModelScope.launch {
         val ids = txs.map { it.id }
@@ -705,7 +693,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             orderVaultSyncMutex.withLock {
                 val allTxs = dao.getTransactionsOnce()
                 val cats = dao.getCategoriesOnce()
-                val allVaultOrders = OrderVaultStore.loadOrders(getApplication())
+                val allVaultOrders = OrderVaultStore.loadOrdersSuspend(getApplication())
                 val plan = OrderVaultStore.planAutoMatchReconciliation(
                     unmatchedOrders = orders,
                     allVaultOrders = allVaultOrders,
@@ -756,17 +744,15 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateTransaction(tx: TransactionEntity) = viewModelScope.launch {
         if (!Money.isValidAmount(tx.amount)) return@launch
-        dao.updateTransaction(LedgerInvariants.syncTransactionFromMajor(tx))
+        repository.updateTransactionSynced(tx)
     }
-    fun markTransactionPaid(tx: TransactionEntity) = viewModelScope.launch { dao.updateTransaction(tx.copy(isPaid = true)) }
+    fun markTransactionPaid(tx: TransactionEntity) = viewModelScope.launch { repository.updateTransactionSynced(tx.copy(isPaid = true)) }
 
     fun addWallet(name: String, initialBalance: Double, colorHex: Long) = viewModelScope.launch {
         val cleanName = Money.sanitizeText(name)
         if (cleanName.isBlank()) return@launch
-        dao.insertWallet(
-            LedgerInvariants.syncWalletFromMajor(
-                WalletEntity(name = cleanName, initialBalance = Money.sanitize(initialBalance), colorHex = colorHex)
-            )
+        repository.insertWalletSynced(
+            WalletEntity(name = cleanName, initialBalance = Money.sanitize(initialBalance), colorHex = colorHex)
         )
     }
 
@@ -839,11 +825,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         buildBatch: (Long) -> List<TransactionEntity>
     ) = viewModelScope.launch {
         val targetCatId = resolveTargetCategoryId(parentCategoryName, subCategoryName, fallbackCategoryId, isIncome)
-        val clean = buildBatch(targetCatId).mapNotNull { tx ->
-            if (!Money.isValidAmount(tx.amount)) null
-            else LedgerInvariants.syncTransactionFromMajor(tx)
-        }
-        if (clean.isNotEmpty()) dao.insertTransactions(clean)
+        val valid = buildBatch(targetCatId).filter { Money.isValidAmount(it.amount) }
+        if (valid.isNotEmpty()) repository.insertTransactionsSynced(valid)
     }
 
     fun updateTransactionSmart(
@@ -853,9 +836,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     ) = viewModelScope.launch {
         if (!Money.isValidAmount(tx.amount)) return@launch
         val targetCatId = resolveTargetCategoryId(parentCategoryName, subCategoryName, tx.categoryId, tx.type == TxType.INCOME)
-        dao.updateTransaction(
-            LedgerInvariants.syncTransactionFromMajor(tx.copy(categoryId = targetCatId))
-        )
+        repository.updateTransactionSynced(tx.copy(categoryId = targetCatId))
     }
 
     fun mergeCategories(fromCategoryId: Long, toCategoryId: Long, onResult: (Boolean, String) -> Unit = { _, _ -> }) = viewModelScope.launch {
@@ -907,10 +888,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun addBudget(name: String, limit: Double, categoryId: Long?, colorHex: Long = 0xFF10B981L) = viewModelScope.launch {
         val cleanName = Money.sanitizeText(name)
         if (cleanName.isBlank() || !Money.isValidAmount(limit)) return@launch
-        dao.insertBudget(
-            LedgerInvariants.syncBudgetFromMajor(
-                BudgetEntity(name = cleanName, limitAmount = Money.sanitize(limit), categoryId = categoryId, colorHex = colorHex)
-            )
+        repository.insertBudgetSynced(
+            BudgetEntity(name = cleanName, limitAmount = Money.sanitize(limit), categoryId = categoryId, colorHex = colorHex)
         )
     }
     fun deleteBudget(b: BudgetEntity) = viewModelScope.launch { dao.deleteBudget(b) }
@@ -918,7 +897,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun updateWallet(wallet: WalletEntity) = viewModelScope.launch {
         val cleanName = Money.sanitizeText(wallet.name)
         if (cleanName.isBlank()) return@launch
-        dao.updateWallet(LedgerInvariants.syncWalletFromMajor(wallet.copy(name = cleanName)))
+        repository.updateWalletSynced(wallet.copy(name = cleanName))
     }
     fun deleteWalletSafe(walletId: Long, onDone: (Boolean, String) -> Unit) = viewModelScope.launch {
         val allWallets = dao.getWalletsOnce()
@@ -981,30 +960,26 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun updateBudget(budget: BudgetEntity) = viewModelScope.launch {
         val cleanName = Money.sanitizeText(budget.name)
         if (cleanName.isBlank()) return@launch
-        dao.updateBudget(LedgerInvariants.syncBudgetFromMajor(budget.copy(name = cleanName)))
+        repository.updateBudgetSynced(budget.copy(name = cleanName))
     }
     fun updateGoal(goal: GoalEntity) = viewModelScope.launch {
         val cleanName = Money.sanitizeText(goal.name)
         if (cleanName.isBlank()) return@launch
-        dao.updateGoal(LedgerInvariants.syncGoalFromMajor(goal.copy(name = cleanName)))
+        repository.updateGoalSynced(goal.copy(name = cleanName))
     }
 
 
     fun addGoal(name: String, target: Double, saved: Double, colorHex: Long = 0xFF3B82F6L) = viewModelScope.launch {
         val cleanName = Money.sanitizeText(name)
         if (cleanName.isBlank() || !Money.isValidAmount(target)) return@launch
-        dao.insertGoal(
-            LedgerInvariants.syncGoalFromMajor(
-                GoalEntity(name = cleanName, targetAmount = Money.sanitize(target), savedAmount = Money.sanitize(saved.coerceAtLeast(0.0)), colorHex = colorHex)
-            )
+        repository.insertGoalSynced(
+            GoalEntity(name = cleanName, targetAmount = Money.sanitize(target), savedAmount = Money.sanitize(saved.coerceAtLeast(0.0)), colorHex = colorHex)
         )
     }
     fun contributeToGoal(goal: GoalEntity, amount: Double) = viewModelScope.launch {
         if (!Money.isValidAmount(amount)) return@launch
-        dao.updateGoal(
-            LedgerInvariants.syncGoalFromMajor(
-                goal.copy(savedAmount = Money.sanitize((goal.savedAmount + amount).coerceAtLeast(0.0)))
-            )
+        repository.updateGoalSynced(
+            goal.copy(savedAmount = Money.sanitize((goal.savedAmount + amount).coerceAtLeast(0.0)))
         )
     }
     fun deleteGoal(g: GoalEntity) = viewModelScope.launch { dao.deleteGoal(g) }
@@ -1080,7 +1055,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             val app = getApplication<Application>()
             val allTxs = dao.getTransactionsOnce()
             val allCats = dao.getCategoriesOnce()
-            val vaultOrders = OrderVaultStore.loadOrders(app)
+            val vaultOrders = OrderVaultStore.loadOrdersSuspend(app)
             val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
             val (ovTxs, manualTxs) = allTxs.partition { !it.sourceOrderId.isNullOrBlank() }

@@ -1,6 +1,7 @@
 package com.ledgekit.app.data
 
 import android.content.Context
+import com.ledgekit.app.security.SecurePrefsHelper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -93,9 +94,10 @@ object WeightTrackerStore {
     }
 
     fun loadSnapshot(context: Context): WeightTrackerSnapshot {
-        val rawEntries = prefs(context).getString(KEY_ENTRIES, null)
-        val rawPersons = prefs(context).getString(KEY_PERSONS, null)
-        val rawProfiles = prefs(context).getString(KEY_PROFILES, null)
+        val p = prefs(context)
+        val rawEntries = SecurePrefsHelper.getString(p, KEY_ENTRIES, null)
+        val rawPersons = SecurePrefsHelper.getString(p, KEY_PERSONS, null)
+        val rawProfiles = SecurePrefsHelper.getString(p, KEY_PROFILES, null)
 
         val parsedEntries = rawEntries?.let { parseEntriesJson(it) }
         val parsedProfiles = rawProfiles?.let { parseProfilesJson(it) }
@@ -136,11 +138,14 @@ object WeightTrackerStore {
     }
 
     private fun persistPrimaryOnly(context: Context, snapshot: WeightTrackerSnapshot) {
-        prefs(context).edit()
-            .putString(KEY_PERSONS, JSONArray(snapshot.persons).toString())
-            .putString(KEY_PROFILES, serializeProfilesJson(snapshot.profiles))
-            .putString(KEY_ENTRIES, serializeEntriesJson(snapshot.entries))
-            .apply()
+        SecurePrefsHelper.putStrings(
+            prefs(context),
+            mapOf(
+                KEY_PERSONS to JSONArray(snapshot.persons).toString(),
+                KEY_PROFILES to serializeProfilesJson(snapshot.profiles),
+                KEY_ENTRIES to serializeEntriesJson(snapshot.entries)
+            )
+        )
     }
 
     private fun saveAndMirror(context: Context, snapshot: WeightTrackerSnapshot): WeightTrackerSnapshot {

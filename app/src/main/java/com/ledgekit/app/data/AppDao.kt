@@ -108,7 +108,7 @@ interface AppDao {
     ): PagingSource<Int, TransactionEntity>
 
     @Query(
-        "SELECT * FROM transactions WHERE walletId = :walletId " +
+        "SELECT * FROM transactions WHERE walletId = :walletId OR toWalletId = :walletId " +
             "ORDER BY dateMillis DESC, id DESC"
     )
     fun pagingTransactionsForWallet(walletId: Long): PagingSource<Int, TransactionEntity>

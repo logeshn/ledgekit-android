@@ -7,7 +7,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -126,7 +127,7 @@ object OrderVaultStore {
     private const val KEY_AUTO_SYNC = "auto_sync_enabled"
     private const val KEY_ROOM_MIGRATION_DONE = "room_migration_v1_done"
     private const val KEY_DISMISSED_ORDERS = "order_vault_dismissed_ids"
-    private val ORDER_LOCK = Any()
+    private val migrationMutex = Mutex()
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -136,10 +137,10 @@ object OrderVaultStore {
 
     private fun dao(context: Context): AppDao = db(context).dao()
 
-    private fun ensureMigratedToRoom(context: Context) {
+    private suspend fun ensureMigratedToRoomSuspend(context: Context) {
         val p = prefs(context)
         if (p.getBoolean(KEY_ROOM_MIGRATION_DONE, false)) return
-        synchronized(ORDER_LOCK) {
+        migrationMutex.withLock {
             if (p.getBoolean(KEY_ROOM_MIGRATION_DONE, false)) return
             try {
                 val raw = p.getString(KEY_ORDERS, null)
@@ -166,7 +167,7 @@ object OrderVaultStore {
                         }
                     }
                     if (entities.isNotEmpty()) {
-                        runBlocking { dao(context).insertVaultOrders(entities) }
+                        dao(context).insertVaultOrders(entities)
                     }
                 }
                 p.edit().remove(KEY_ORDERS).putBoolean(KEY_ROOM_MIGRATION_DONE, true).apply()
@@ -182,7 +183,7 @@ object OrderVaultStore {
             .map { list -> deduplicateOrders(list.map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) }) }
             .onStart {
                 if (!prefs(appCtx).getBoolean(KEY_ROOM_MIGRATION_DONE, false)) {
-                    withContext(Dispatchers.IO) { ensureMigratedToRoom(appCtx) }
+                    withContext(Dispatchers.IO) { ensureMigratedToRoomSuspend(appCtx) }
                 }
             }
     }
@@ -547,7 +548,7 @@ object OrderVaultStore {
     }
 
     suspend fun loadOrdersSuspend(context: Context): List<VaultOrder> = withContext(Dispatchers.IO) {
-        ensureMigratedToRoom(context)
+        ensureMigratedToRoomSuspend(context)
         val database = db(context)
         val appDao = database.dao()
         val rawRows = appDao.getVaultOrdersOnce()
@@ -567,10 +568,6 @@ object OrderVaultStore {
             }
         }
         deduped
-    }
-
-    fun loadOrders(context: Context): List<VaultOrder> = runBlocking {
-        loadOrdersSuspend(context)
     }
 
     fun canonicalOrderId(rawId: String): String {
@@ -932,13 +929,9 @@ object OrderVaultStore {
     }
 
     suspend fun saveOrdersSuspend(context: Context, orders: List<VaultOrder>) = withContext(Dispatchers.IO) {
-        ensureMigratedToRoom(context)
+        ensureMigratedToRoomSuspend(context)
         val clean = deduplicateOrders(orders).map { it.toEntity() }
         dao(context).replaceAllVaultOrders(clean)
-    }
-
-    fun saveOrders(context: Context, orders: List<VaultOrder>) = runBlocking {
-        saveOrdersSuspend(context, orders)
     }
 
     /**
@@ -946,7 +939,7 @@ object OrderVaultStore {
      * AND upgrades existing rows when incoming data has better fields.
      */
     suspend fun mergeOrdersDetailedSuspend(context: Context, incoming: List<VaultOrder>): VaultMergeResult = withContext(Dispatchers.IO) {
-        ensureMigratedToRoom(context)
+        ensureMigratedToRoomSuspend(context)
         val cleanIncoming = deduplicateOrders(incoming)
         val now = System.currentTimeMillis()
         val database = db(context)
@@ -1001,32 +994,17 @@ object OrderVaultStore {
         VaultMergeResult(allOrders = allAfter, newlyAddedCount = newCount, updatedCount = updatedCount)
     }
 
-    fun mergeOrdersDetailed(context: Context, incoming: List<VaultOrder>): VaultMergeResult = runBlocking {
-        mergeOrdersDetailedSuspend(context, incoming)
-    }
-
-    fun mergeOrders(context: Context, incoming: List<VaultOrder>): List<VaultOrder> =
-        mergeOrdersDetailed(context, incoming).allOrders
-
     suspend fun purgeOrdersSuspend(context: Context, canonicalIds: Collection<String>) = withContext(Dispatchers.IO) {
         if (canonicalIds.isEmpty()) return@withContext
-        ensureMigratedToRoom(context)
+        ensureMigratedToRoomSuspend(context)
         val normalized = canonicalIds.map { canonicalOrderId(it) }.filter { it.isNotBlank() }.distinct()
         if (normalized.isEmpty()) return@withContext
         normalized.chunked(400).forEach { chunk -> dao(context).deleteVaultOrdersByIds(chunk) }
     }
 
-    fun purgeOrders(context: Context, canonicalIds: Collection<String>) = runBlocking {
-        purgeOrdersSuspend(context, canonicalIds)
-    }
-
     suspend fun clearOrdersSuspend(context: Context) = withContext(Dispatchers.IO) {
-        ensureMigratedToRoom(context)
+        ensureMigratedToRoomSuspend(context)
         dao(context).clearVaultOrders()
-    }
-
-    fun clearOrders(context: Context) = runBlocking {
-        clearOrdersSuspend(context)
     }
 
     fun exportCsv(orders: List<VaultOrder>): String {

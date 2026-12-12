@@ -118,6 +118,33 @@ object LedgeKitKeystoreManager {
     }
 
     /**
+     * Encrypts a short/medium string (such as a SharedPreferences JSON payload or email)
+     * into a compact `lk_enc_v1:<iv_b64>:<ct_b64>` envelope backed by Android Keystore.
+     */
+    fun encryptStringCompact(plain: String): String {
+        val (iv, ct) = wrapBytes(plain.toByteArray(Charsets.UTF_8))
+        return SecurePrefsHelper.formatEnvelope(
+            Base64.encodeToString(iv, Base64.NO_WRAP),
+            Base64.encodeToString(ct, Base64.NO_WRAP)
+        )
+    }
+
+    /**
+     * Decrypts a compact `lk_enc_v1:<iv_b64>:<ct_b64>` envelope, or returns [raw]
+     * unchanged if it is legacy plaintext.
+     */
+    fun decryptStringCompactIfEncrypted(raw: String): String {
+        if (!SecurePrefsHelper.isEncryptedEnvelope(raw)) return raw
+        val (ivB64, ctB64) = SecurePrefsHelper.parseEnvelopeParts(raw)
+            ?: throw IllegalArgumentException("Malformed encrypted preference envelope.")
+        val plainBytes = unwrapBytes(
+            Base64.decode(ivB64, Base64.NO_WRAP),
+            Base64.decode(ctB64, Base64.NO_WRAP)
+        )
+        return String(plainBytes, Charsets.UTF_8)
+    }
+
+    /**
      * Creates an initialized AES-256-GCM Cipher backed by Android Keystore for
      * BiometricPrompt.CryptoObject, or returns null if unavailable on this device.
      */

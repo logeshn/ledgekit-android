@@ -70,7 +70,10 @@ private data class CategoryTreeNode(
 )
 
 @Composable
-fun AnalyticsScreen(state: FinanceUiState) {
+fun AnalyticsScreen(
+    state: FinanceUiState,
+    loadSqlPeriodTotals: (suspend (Long, Long, Long?) -> Pair<Double, Double>)? = null
+) {
     fun formatINR(amount: Double): String =
         com.ledgekit.app.ui.components.formatINR(amount, state.totalBalanceCurrencySymbol)
 
@@ -97,12 +100,28 @@ fun AnalyticsScreen(state: FinanceUiState) {
 
     val catMap = remember(state.categories) { state.categories.associateBy { it.id } }
 
-    // Wallet-scoped P&L metrics for selected range
-    val pnlSummary = remember(scopedTransactions, selectedRange) {
-        val cutoff = selectedRange.days?.let { System.currentTimeMillis() - it.toLong() * 86_400_000L } ?: 0L
-        val paidInRange = scopedTransactions.filter { it.isPaid && it.dateMillis >= cutoff }
-        val income = paidInRange.filter { it.type == TxType.INCOME }.sumOf { it.amount }
-        val expense = paidInRange.filter { it.type == TxType.EXPENSE }.sumOf { it.amount }
+    // Direct Room SQL SUM aggregates for selected period + wallet (avoids scanning full ledger in memory)
+    var sqlPeriodTotals by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    LaunchedEffect(selectedRange, insightsWalletId, state.transactions.size, loadSqlPeriodTotals) {
+        if (loadSqlPeriodTotals != null) {
+            val cutoff = selectedRange.days?.let { System.currentTimeMillis() - it.toLong() * 86_400_000L } ?: 0L
+            sqlPeriodTotals = runCatching {
+                loadSqlPeriodTotals(cutoff, Long.MAX_VALUE, insightsWalletId)
+            }.getOrNull()
+        } else {
+            sqlPeriodTotals = null
+        }
+    }
+
+    // Wallet-scoped P&L metrics for selected range (backed by SQL aggregates when available)
+    val pnlSummary = remember(scopedTransactions, selectedRange, sqlPeriodTotals) {
+        val (income, expense) = sqlPeriodTotals ?: run {
+            val cutoff = selectedRange.days?.let { System.currentTimeMillis() - it.toLong() * 86_400_000L } ?: 0L
+            val paidInRange = scopedTransactions.filter { it.isPaid && it.dateMillis >= cutoff }
+            val inc = paidInRange.filter { it.type == TxType.INCOME }.sumOf { it.amount }
+            val exp = paidInRange.filter { it.type == TxType.EXPENSE }.sumOf { it.amount }
+            inc to exp
+        }
         val net = income - expense
         val marginPct = if (income > 0.0) ((net / income) * 100.0).roundToInt() else null
         Triple(income, expense, Pair(net, marginPct))

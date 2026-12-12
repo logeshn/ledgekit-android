@@ -897,6 +897,7 @@ class MainActivity : FragmentActivity() {
                             when (tab) {
                                 0 -> HomeScreen(
                                     state = state,
+                                    pagedTransactions = vm.pagedTransactions,
                                     onSelectWallet = vm::selectWallet,
                                     onMarkPaid = vm::markTransactionPaid,
                                     onEditTx = { tx ->
@@ -935,7 +936,7 @@ class MainActivity : FragmentActivity() {
                                     onContributeGoal = vm::contributeToGoal,
                                     onDeleteGoal = vm::deleteGoal
                                 )
-                                3 -> AnalyticsScreen(state = state)
+                                3 -> AnalyticsScreen(state = state, loadSqlPeriodTotals = vm::loadSqlPeriodTotals)
                                 4 -> SettingsScreen(
                                     state = state,
                                     onToggleDark = vm::toggleDarkTheme,
