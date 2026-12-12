@@ -6,7 +6,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -49,7 +51,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun WeightTrackerScreen(
     isDriveConnected: Boolean = false,
@@ -153,35 +155,68 @@ fun WeightTrackerScreen(
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Multi-Person Switcher Strip
+            // Multi-Person Switcher Strip (single-tap to switch, double-tap to edit profile & height)
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    snapshot.profiles.forEach { profile ->
-                        val sel = profile.name.equals(selectedPerson, ignoreCase = true)
-                        FilterChip(
-                            selected = sel,
-                            onClick = { selectedPerson = profile.name },
-                            leadingIcon = {
-                                Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(15.dp))
-                            },
-                            label = { Text(profile.name, fontSize = 12.sp) }
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        snapshot.profiles.forEach { profile ->
+                            val sel = profile.name.equals(selectedPerson, ignoreCase = true)
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (sel) Color(0xFF312E59) else Color(0xFF151922),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (sel) Color(0xFFA78BFA) else Color(0xFF2B344D)
+                                ),
+                                modifier = Modifier.combinedClickable(
+                                    onClick = { selectedPerson = profile.name },
+                                    onDoubleClick = {
+                                        selectedPerson = profile.name
+                                        showEditPersonDialog = true
+                                    },
+                                    onLongClick = {
+                                        selectedPerson = profile.name
+                                        showEditPersonDialog = true
+                                    }
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Person,
+                                        contentDescription = null,
+                                        tint = if (sel) Color(0xFFDDD6FE) else Color(0xFF94A3B8),
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = profile.name,
+                                        color = if (sel) Color.White else Color(0xFFCBD5E1),
+                                        fontSize = 12.sp,
+                                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+                        AssistChip(
+                            onClick = { showAddPersonDialog = true },
+                            leadingIcon = { Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                            label = { Text("Add Person", fontSize = 12.sp) }
                         )
                     }
-                    AssistChip(
-                        onClick = { showEditPersonDialog = true },
-                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(14.dp)) },
-                        label = { Text("Profile & Height", fontSize = 12.sp) }
-                    )
-                    AssistChip(
-                        onClick = { showAddPersonDialog = true },
-                        leadingIcon = { Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(14.dp)) },
-                        label = { Text("Add Person", fontSize = 12.sp) }
+                    Text(
+                        text = "Double-tap a person's name to edit height, goal & profile",
+                        color = Color(0xFF64748B),
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(horizontal = 2.dp)
                     )
                 }
             }

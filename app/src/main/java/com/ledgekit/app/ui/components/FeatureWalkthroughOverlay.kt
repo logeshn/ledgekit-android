@@ -7,8 +7,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.HelpOutline
@@ -16,6 +20,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -23,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
 
 data class WalkthroughStep(
     val title: String,
@@ -56,7 +62,8 @@ fun FeatureWalkthroughDialog(
     onDismiss: () -> Unit
 ) {
     var viewAllMode by remember { mutableStateOf(false) }
-    var currentStep by remember { mutableIntStateOf(0) }
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { steps.size.coerceAtLeast(1) })
+    val scope = rememberCoroutineScope()
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -68,7 +75,7 @@ fun FeatureWalkthroughDialog(
             border = BorderStroke(1.dp, Color(0xFF2B344D)),
             modifier = Modifier
                 .fillMaxWidth(0.94f)
-                .fillMaxHeight(0.82f)
+                .fillMaxHeight(0.84f)
         ) {
             Column(
                 modifier = Modifier
@@ -109,7 +116,7 @@ fun FeatureWalkthroughDialog(
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text(
-                                text = "Every button & action explained",
+                                text = "Swipe cards or tap Next to explore",
                                 color = Color(0xFF94A3B8),
                                 fontSize = 11.sp
                             )
@@ -164,22 +171,33 @@ fun FeatureWalkthroughDialog(
                 }
 
                 if (!viewAllMode && steps.isNotEmpty()) {
-                    val step = steps[currentStep.coerceIn(0, steps.lastIndex)]
+                    val currentIdx = pagerState.currentPage.coerceIn(0, steps.lastIndex)
+                    val activeStep = steps[currentIdx]
+
                     // Progress bar
                     LinearProgressIndicator(
-                        progress = { (currentStep + 1).toFloat() / steps.size.toFloat() },
-                        color = step.accent,
+                        progress = { (currentIdx + 1).toFloat() / steps.size.toFloat() },
+                        color = activeStep.accent,
                         trackColor = Color(0xFF1E2433),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(5.dp)
                     )
 
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        item {
+                    // Swipeable Horizontal Pager for walkthrough banners
+                    HorizontalPager(
+                        state = pagerState,
+                        pageSpacing = 12.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) { pageIndex ->
+                        val step = steps[pageIndex.coerceIn(0, steps.lastIndex)]
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                        ) {
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = Color(0xFF171C2A),
@@ -205,7 +223,7 @@ fun FeatureWalkthroughDialog(
                                         }
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = "STEP ${currentStep + 1} OF ${steps.size} • ${step.badge.uppercase()}",
+                                                text = "STEP ${pageIndex + 1} OF ${steps.size} • ${step.badge.uppercase()}",
                                                 color = step.accent,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.ExtraBold
@@ -242,26 +260,56 @@ fun FeatureWalkthroughDialog(
                         }
                     }
 
-                    // Bottom Tour Navigation
+                    // Tappable Dot Indicator
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        steps.indices.forEach { idx ->
+                            val isSel = idx == currentIdx
+                            Box(
+                                modifier = Modifier
+                                    .padding(horizontal = 4.dp)
+                                    .height(7.dp)
+                                    .width(if (isSel) 20.dp else 7.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isSel) activeStep.accent else Color(0xFF334155))
+                                    .clickable {
+                                        scope.launch { pagerState.animateScrollToPage(idx) }
+                                    }
+                            )
+                        }
+                    }
+
+                    // Bottom Tour Navigation (works alongside horizontal swipe)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedButton(
-                            onClick = { if (currentStep > 0) currentStep-- },
-                            enabled = currentStep > 0
+                            onClick = {
+                                if (currentIdx > 0) {
+                                    scope.launch { pagerState.animateScrollToPage(currentIdx - 1) }
+                                }
+                            },
+                            enabled = currentIdx > 0
                         ) {
                             Text("Previous")
                         }
                         Button(
                             onClick = {
-                                if (currentStep < steps.lastIndex) currentStep++ else onDismiss()
+                                if (currentIdx < steps.lastIndex) {
+                                    scope.launch { pagerState.animateScrollToPage(currentIdx + 1) }
+                                } else {
+                                    onDismiss()
+                                }
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = step.accent)
+                            colors = ButtonDefaults.buttonColors(containerColor = activeStep.accent)
                         ) {
                             Text(
-                                text = if (currentStep < steps.lastIndex) "Next →" else "Got It!",
+                                text = if (currentIdx < steps.lastIndex) "Next →" else "Got It!",
                                 color = Color(0xFF05131A),
                                 fontWeight = FontWeight.ExtraBold
                             )

@@ -67,6 +67,7 @@ fun SplitBillsScreen(
     }
     var showCreateGroupDialog by remember { mutableStateOf(false) }
     var showAddExpenseDialog by remember { mutableStateOf(false) }
+    var showAddPersonDialog by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
     var settlingTransfer by remember { mutableStateOf<SuggestedTransfer?>(null) }
     var showImportLinkDialog by remember { mutableStateOf(false) }
@@ -257,11 +258,9 @@ fun SplitBillsScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(selectedGroup.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                                     Text(
-                                        "${selectedGroup.members.joinToString(", ")}",
+                                        "${selectedGroup.members.size} people",
                                         color = Color(0xFF94A3B8),
-                                        fontSize = 12.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        fontSize = 12.sp
                                     )
                                 }
                                 Text(
@@ -270,6 +269,46 @@ fun SplitBillsScreen(
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
+                            }
+                            // Members chips + Add Person button
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                selectedGroup.members.forEach { member ->
+                                    Surface(
+                                        shape = RoundedCornerShape(99.dp),
+                                        color = Color(0xFF1E2436),
+                                        border = BorderStroke(0.8.dp, Color(0xFF2F3852))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(Icons.Default.Person, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(13.dp))
+                                            Text(member, color = Color(0xFFE2E8F0), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                        }
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(99.dp),
+                                    color = Color(0xFF6366F1).copy(alpha = 0.2f),
+                                    border = BorderStroke(1.dp, Color(0xFF818CF8)),
+                                    modifier = Modifier.clickable { showAddPersonDialog = true }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(Icons.Default.PersonAdd, contentDescription = null, tint = Color(0xFFC7D2FE), modifier = Modifier.size(13.dp))
+                                        Text("Add Person", color = Color(0xFFC7D2FE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -506,6 +545,22 @@ fun SplitBillsScreen(
         )
     }
 
+    // Add Person to Current Group Dialog
+    if (showAddPersonDialog && selectedGroup != null) {
+        AddPersonToGroupDialog(
+            existingMembers = selectedGroup.members,
+            onDismiss = { showAddPersonDialog = false },
+            onAddPerson = { personName ->
+                val updated = selectedGroup.copy(
+                    members = (selectedGroup.members + personName).distinctBy { it.lowercase() }
+                )
+                groups = SplitBillsStore.upsertGroup(context, updated)
+                showAddPersonDialog = false
+                Toast.makeText(context, "Added $personName to ${selectedGroup.name}", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+
     // Import from Share Link Dialog
     if (showImportLinkDialog) {
         ImportSplitLinkDialog(
@@ -527,7 +582,7 @@ fun SplitBillsScreen(
                     title = "+ New Group & UPI ID",
                     badge = "Setup",
                     whyItExists = "Organizes shared expenses by trip or occasion (e.g., Ooty Trip, Dinner) and optionally attaches your UPI ID so friends get a 1-tap Pay button.",
-                    howToUse = "Tap '+ New Group', enter the group name, comma-separated member names (keep 'You' included), and your optional UPI ID.",
+                    howToUse = "Tap '+ New Group', enter the group name, add each person one by one with the '+ Add' button, and optionally add your UPI ID. You can also tap '+ Add Person' anytime inside a group.",
                     icon = Icons.Default.Groups,
                     accent = Color(0xFF38BDF8)
                 ),
@@ -535,7 +590,7 @@ fun SplitBillsScreen(
                     title = "+ Add Split",
                     badge = "Log",
                     whyItExists = "Records who paid for an item and who shared it (all members or a chosen subset).",
-                    howToUse = "Tap '+ Add Split', enter the item & ₹ amount, pick who paid, and toggle the members sharing that cost.",
+                    howToUse = "Tap '+ Add Split', enter the item & ₹ amount, pick who paid, then choose Equal (select/skip people), Exact ₹ (manual amounts), or Percent % to split it any way you like.",
                     icon = Icons.Default.Add,
                     accent = Color(0xFF6366F1)
                 ),
@@ -587,8 +642,20 @@ private fun CreateSplitGroupDialog(
 ) {
     val context = LocalContext.current
     var name by remember { mutableStateOf("") }
-    var membersText by remember { mutableStateOf("You, ") }
+    var members by remember { mutableStateOf(listOf("You")) }
+    var newPersonName by remember { mutableStateOf("") }
     var upiId by remember { mutableStateOf("") }
+
+    fun addPersonNow() {
+        val clean = newPersonName.trim()
+        if (clean.isBlank()) return
+        if (members.any { it.equals(clean, ignoreCase = true) }) {
+            Toast.makeText(context, "$clean is already added", Toast.LENGTH_SHORT).show()
+            return
+        }
+        members = members + clean
+        newPersonName = ""
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -610,13 +677,69 @@ private fun CreateSplitGroupDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = membersText,
-                    onValueChange = { membersText = it },
-                    label = { Text("Members (comma-separated)") },
-                    placeholder = { Text("You, Karthik, Arun") },
-                    modifier = Modifier.fillMaxWidth()
-                )
+
+                Text("People in Group (${members.size})", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+
+                // Added people chips with remove button
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    members.forEach { person ->
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = Color(0xFF1E2436),
+                            border = BorderStroke(1.dp, Color(0xFF334155))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(person, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                if (members.size > 1) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Remove $person",
+                                        tint = Color(0xFF94A3B8),
+                                        modifier = Modifier
+                                            .size(15.dp)
+                                            .clickable { members = members.filterNot { it == person } }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Add Person input + button (no comma-separated typing needed)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = newPersonName,
+                        onValueChange = { newPersonName = it },
+                        label = { Text("Person name") },
+                        placeholder = { Text("e.g., Dhileep") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = { addPersonNow() },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6366F1))
+                    ) {
+                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Add", fontWeight = FontWeight.Bold)
+                    }
+                }
+
                 OutlinedTextField(
                     value = upiId,
                     onValueChange = { upiId = it },
@@ -630,18 +753,19 @@ private fun CreateSplitGroupDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val members = membersText.split(",")
-                        .map { it.trim() }
-                        .filter { it.isNotBlank() }
-                        .distinct()
-                    if (name.isBlank() || members.size < 2) {
-                        Toast.makeText(context, "Enter a name and at least 2 members", Toast.LENGTH_SHORT).show()
+                    val finalMembers = if (newPersonName.trim().isNotBlank() && members.none { it.equals(newPersonName.trim(), ignoreCase = true) }) {
+                        members + newPersonName.trim()
+                    } else {
+                        members
+                    }
+                    if (name.isBlank() || finalMembers.size < 2) {
+                        Toast.makeText(context, "Enter a group name and add at least 2 people", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
                     onCreate(
                         SplitGroup(
                             name = name.trim(),
-                            members = members,
+                            members = finalMembers,
                             upiId = upiId.trim()
                         )
                     )
@@ -657,6 +781,61 @@ private fun CreateSplitGroupDialog(
 }
 
 @Composable
+private fun AddPersonToGroupDialog(
+    existingMembers: List<String>,
+    onDismiss: () -> Unit,
+    onAddPerson: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var personName by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF151922),
+        titleContentColor = Color.White,
+        textContentColor = Color(0xFFE2E8F0),
+        title = { Text("Add Person", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Add someone new to split expenses with in this group.", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                OutlinedTextField(
+                    value = personName,
+                    onValueChange = { personName = it },
+                    label = { Text("Name") },
+                    placeholder = { Text("e.g., Karthik") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val clean = personName.trim()
+                    when {
+                        clean.isBlank() -> Toast.makeText(context, "Enter a person's name", Toast.LENGTH_SHORT).show()
+                        existingMembers.any { it.equals(clean, ignoreCase = true) } ->
+                            Toast.makeText(context, "$clean is already in this group", Toast.LENGTH_SHORT).show()
+                        else -> onAddPerson(clean)
+                    }
+                }
+            ) {
+                Text("Add Person")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+private enum class SplitMode(val label: String) {
+    EQUAL("Equal"),
+    EXACT("Exact ₹"),
+    PERCENT("Percent %")
+}
+
+@Composable
 private fun AddSplitExpenseDialog(
     group: SplitGroup,
     onDismiss: () -> Unit,
@@ -666,7 +845,17 @@ private fun AddSplitExpenseDialog(
     var title by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
     var paidBy by remember { mutableStateOf(group.members.firstOrNull() ?: "You") }
+    var splitMode by remember { mutableStateOf(SplitMode.EQUAL) }
     var selectedMembers by remember { mutableStateOf(group.members.toSet()) }
+    var exactInputs by remember(group.members) {
+        mutableStateOf(group.members.associateWith { "" })
+    }
+    var percentInputs by remember(group.members) {
+        val equalPct = if (group.members.isNotEmpty()) 100.0 / group.members.size else 100.0
+        mutableStateOf(group.members.associateWith { String.format(Locale.US, "%.1f", equalPct) })
+    }
+
+    val totalAmount = amountText.toDoubleOrNull() ?: 0.0
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -691,12 +880,13 @@ private fun AddSplitExpenseDialog(
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    label = { Text("Amount (₹)") },
+                    label = { Text("Total Amount (₹)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text("Paid By", color = Color(0xFF94A3B8), fontSize = 12.sp)
+
+                Text("Paid By", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -718,31 +908,210 @@ private fun AddSplitExpenseDialog(
                         }
                     }
                 }
-                Text("Split Equally Among", color = Color(0xFF94A3B8), fontSize = 12.sp)
+
+                // Split Method Tabs: Equal | Exact ₹ | Percent %
+                Text("How to Split", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    group.members.forEach { m ->
-                        val sel = m in selectedMembers
+                    SplitMode.entries.forEach { mode ->
+                        val sel = splitMode == mode
                         Surface(
-                            shape = RoundedCornerShape(99.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = if (sel) Color(0xFF10B981) else Color(0xFF1E2433),
-                            modifier = Modifier.clickable {
-                                selectedMembers = if (sel && selectedMembers.size > 1) {
-                                    selectedMembers - m
-                                } else {
-                                    selectedMembers + m
-                                }
+                            border = BorderStroke(1.dp, if (sel) Color(0xFF34D399) else Color(0xFF2B344D)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { splitMode = mode }
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = mode.label,
+                                    color = if (sel) Color(0xFF052E16) else Color(0xFFCBD5E1),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
+                        }
+                    }
+                }
+
+                when (splitMode) {
+                    SplitMode.EQUAL -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (sel) "✓ $m" else m,
-                                color = if (sel) Color(0xFF052E16) else Color(0xFFCBD5E1),
-                                fontSize = 12.sp,
-                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                text = if (totalAmount > 0.0 && selectedMembers.isNotEmpty()) {
+                                    "₹${String.format(Locale.US, "%.2f", totalAmount / selectedMembers.size)} / person"
+                                } else {
+                                    "Select people to include"
+                                },
+                                color = Color(0xFF34D399),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
+                            Text(
+                                text = if (selectedMembers.size == group.members.size) "All selected" else "Select All",
+                                color = Color(0xFF818CF8),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable { selectedMembers = group.members.toSet() }
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            group.members.forEach { m ->
+                                val sel = m in selectedMembers
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (sel) Color(0xFF10B981).copy(alpha = 0.14f) else Color(0xFF1A1F2E),
+                                    border = BorderStroke(1.dp, if (sel) Color(0xFF10B981) else Color(0xFF262D40)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedMembers = if (sel && selectedMembers.size > 1) {
+                                                selectedMembers - m
+                                            } else {
+                                                selectedMembers + m
+                                            }
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (sel) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                                contentDescription = null,
+                                                tint = if (sel) Color(0xFF34D399) else Color(0xFF64748B),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(m, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                        }
+                                        val share = if (sel && totalAmount > 0.0 && selectedMembers.isNotEmpty()) {
+                                            totalAmount / selectedMembers.size
+                                        } else 0.0
+                                        Text(
+                                            text = if (sel) "₹${String.format(Locale.US, "%.0f", share)}" else "Skipped",
+                                            color = if (sel) Color(0xFF34D399) else Color(0xFF64748B),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    SplitMode.EXACT -> {
+                        val assigned = group.members.sumOf { (exactInputs[it]?.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0) }
+                        val remaining = totalAmount - assigned
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Assigned ₹${String.format(Locale.US, "%.0f", assigned)} / ₹${String.format(Locale.US, "%.0f", totalAmount)}",
+                                color = if (abs(remaining) <= 0.5 && totalAmount > 0.0) Color(0xFF34D399) else Color(0xFFFBBF24),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (abs(remaining) <= 0.5) "✓ Balanced" else "Left: ₹${String.format(Locale.US, "%.0f", remaining)}",
+                                color = if (abs(remaining) <= 0.5) Color(0xFF34D399) else Color(0xFFFB7185),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            group.members.forEach { m ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(m, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                    OutlinedTextField(
+                                        value = exactInputs[m] ?: "",
+                                        onValueChange = { v ->
+                                            exactInputs = exactInputs + (m to v.filter { ch -> ch.isDigit() || ch == '.' })
+                                        },
+                                        placeholder = { Text("0") },
+                                        prefix = { Text("₹") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        modifier = Modifier.width(120.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    SplitMode.PERCENT -> {
+                        val totalPct = group.members.sumOf { (percentInputs[it]?.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0) }
+                        val remPct = 100.0 - totalPct
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Total: ${String.format(Locale.US, "%.1f", totalPct)}%",
+                                color = if (abs(remPct) <= 0.5) Color(0xFF34D399) else Color(0xFFFBBF24),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (abs(remPct) <= 0.5) "✓ 100% matched" else "${String.format(Locale.US, "%.1f", remPct)}% left",
+                                color = if (abs(remPct) <= 0.5) Color(0xFF34D399) else Color(0xFFFB7185),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            group.members.forEach { m ->
+                                val pct = (percentInputs[m]?.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                                val rupeePreview = totalAmount * pct / 100.0
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(m, color = Color.White, fontSize = 13.sp)
+                                        if (totalAmount > 0.0) {
+                                            Text(
+                                                text = "₹${String.format(Locale.US, "%.0f", rupeePreview)}",
+                                                color = Color(0xFF94A3B8),
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                    }
+                                    OutlinedTextField(
+                                        value = percentInputs[m] ?: "",
+                                        onValueChange = { v ->
+                                            percentInputs = percentInputs + (m to v.filter { ch -> ch.isDigit() || ch == '.' })
+                                        },
+                                        placeholder = { Text("0") },
+                                        suffix = { Text("%") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        modifier = Modifier.width(110.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -756,14 +1125,69 @@ private fun AddSplitExpenseDialog(
                         Toast.makeText(context, "Enter description and valid amount", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
-                    onSave(
-                        SplitExpenseItem(
-                            title = title.trim(),
-                            amount = amt,
-                            paidBy = paidBy,
-                            splitAmong = selectedMembers.toList()
-                        )
-                    )
+                    when (splitMode) {
+                        SplitMode.EQUAL -> {
+                            if (selectedMembers.isEmpty()) {
+                                Toast.makeText(context, "Select at least 1 person", Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
+                            onSave(
+                                SplitExpenseItem(
+                                    title = title.trim(),
+                                    amount = amt,
+                                    paidBy = paidBy,
+                                    splitAmong = selectedMembers.toList()
+                                )
+                            )
+                        }
+                        SplitMode.EXACT -> {
+                            val shares = group.members.associateWith {
+                                (exactInputs[it]?.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                            }.filterValues { it > 0.0 }
+                            val sum = shares.values.sum()
+                            if (shares.isEmpty() || abs(sum - amt) > 1.0) {
+                                Toast.makeText(
+                                    context,
+                                    "Exact amounts (₹${String.format(Locale.US, "%.0f", sum)}) must match total (₹${String.format(Locale.US, "%.0f", amt)})",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                return@Button
+                            }
+                            onSave(
+                                SplitExpenseItem(
+                                    title = title.trim(),
+                                    amount = amt,
+                                    paidBy = paidBy,
+                                    splitAmong = shares.keys.toList(),
+                                    customShares = shares
+                                )
+                            )
+                        }
+                        SplitMode.PERCENT -> {
+                            val pcts = group.members.associateWith {
+                                (percentInputs[it]?.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                            }.filterValues { it > 0.0 }
+                            val pctSum = pcts.values.sum()
+                            if (pcts.isEmpty() || abs(pctSum - 100.0) > 0.5) {
+                                Toast.makeText(
+                                    context,
+                                    "Percentages (${String.format(Locale.US, "%.1f", pctSum)}%) must add up to 100%",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                return@Button
+                            }
+                            val shares = pcts.mapValues { (_, p) -> amt * (p / 100.0) }
+                            onSave(
+                                SplitExpenseItem(
+                                    title = title.trim(),
+                                    amount = amt,
+                                    paidBy = paidBy,
+                                    splitAmong = shares.keys.toList(),
+                                    customShares = shares
+                                )
+                            )
+                        }
+                    }
                 }
             ) {
                 Text("Add")

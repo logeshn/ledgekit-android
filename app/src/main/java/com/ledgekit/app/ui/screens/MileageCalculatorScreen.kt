@@ -7,7 +7,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -55,7 +57,7 @@ private enum class OdoScanTarget {
     LOG_FILL_ODO
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun MileageCalculatorScreen(
     wallets: List<WalletEntity>,
@@ -640,26 +642,53 @@ fun MileageCalculatorScreen(
                     contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 92.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Vehicle Selector Strip + Rename / Tank & Reserve Capacity Bar
+                    // Vehicle Selector Strip (single-tap to select, double-tap to rename / edit tank)
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 items(vehicles) { v ->
-                                    FilterChip(
-                                        selected = selectedVehicle.equals(v, ignoreCase = true),
-                                        onClick = { selectedVehicle = v },
-                                        leadingIcon = {
-                                            Icon(Icons.Default.DirectionsCar, contentDescription = null, modifier = Modifier.size(15.dp))
-                                        },
-                                        label = { Text(v, fontSize = 12.sp) }
-                                    )
-                                }
-                                item {
-                                    AssistChip(
-                                        onClick = { showEditVehicleDialog = true },
-                                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                                        label = { Text("Rename / Tank", fontSize = 12.sp) }
-                                    )
+                                    val isSel = selectedVehicle.equals(v, ignoreCase = true)
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isSel) Color(0xFF312E59) else Color(0xFF151922),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isSel) Color(0xFF818CF8) else Color(0xFF2B344D)
+                                        ),
+                                        modifier = Modifier.combinedClickable(
+                                            onClick = { selectedVehicle = v },
+                                            onDoubleClick = {
+                                                selectedVehicle = v
+                                                showEditVehicleDialog = true
+                                            },
+                                            onLongClick = {
+                                                selectedVehicle = v
+                                                showEditVehicleDialog = true
+                                            }
+                                        )
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.DirectionsCar,
+                                                contentDescription = null,
+                                                tint = if (isSel) Color(0xFFC7D2FE) else Color(0xFF94A3B8),
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Text(
+                                                text = v,
+                                                color = if (isSel) Color.White else Color(0xFFCBD5E1),
+                                                fontSize = 12.sp,
+                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                            )
+                                        }
+                                    }
                                 }
                                 item {
                                     AssistChip(
@@ -669,34 +698,23 @@ fun MileageCalculatorScreen(
                                     )
                                 }
                             }
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF141925),
-                                border = BorderStroke(0.8.dp, Color(0xFF232B3E)),
+                            Text(
+                                text = String.format(
+                                    Locale.US,
+                                    "Tank %.1f L (Reserve %.1f L • Usable %.1f L) • Double-tap vehicle name to edit",
+                                    selectedProfile.tankCapacityLiters,
+                                    selectedProfile.reserveCapacityLiters,
+                                    selectedProfile.usableCapacityLiters
+                                ),
+                                color = Color(0xFF64748B),
+                                fontSize = 11.sp,
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { showEditVehicleDialog = true }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = String.format(
-                                            Locale.US,
-                                            "%s • Tank %.1f L (Reserve %.1f L • Usable %.1f L)",
-                                            selectedProfile.name,
-                                            selectedProfile.tankCapacityLiters,
-                                            selectedProfile.reserveCapacityLiters,
-                                            selectedProfile.usableCapacityLiters
-                                        ),
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 11.sp
+                                    .padding(horizontal = 2.dp)
+                                    .combinedClickable(
+                                        onClick = {},
+                                        onDoubleClick = { showEditVehicleDialog = true }
                                     )
-                                    Text("Edit", color = Color(0xFF818CF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
+                            )
                         }
                     }
 
