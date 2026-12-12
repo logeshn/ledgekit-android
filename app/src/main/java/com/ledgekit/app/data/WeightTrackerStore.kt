@@ -5,6 +5,22 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
+data class WeightPersonProfile(
+    val name: String,
+    val heightCm: Double = 0.0,
+    val goalWeightKg: Double = 0.0,
+    val age: Int = 0,
+    val gender: String = ""
+)
+
+data class BmiResult(
+    val bmi: Double,
+    val category: String,
+    val healthyMinKg: Double,
+    val healthyMaxKg: Double,
+    val deltaToHealthyKg: Double // 0 if already in healthy range; negative = lose X kg, positive = gain X kg
+)
+
 data class WeightEntry(
     val id: String = UUID.randomUUID().toString(),
     val personName: String = "Me",
@@ -22,11 +38,13 @@ data class WeightAnalytics(
     val highestWeightKg: Double?,
     val averageWeightKg: Double?,
     val totalChangeKg: Double?,
+    val bmiResult: BmiResult?,
     val entriesAsc: List<WeightEntry>
 )
 
 data class WeightTrackerSnapshot(
     val persons: List<String>,
+    val profiles: List<WeightPersonProfile> = persons.map { WeightPersonProfile(it) },
     val entries: List<WeightEntry>
 )
 
@@ -34,21 +52,55 @@ object WeightTrackerStore {
     private const val PREFS_NAME = "ledgekit_weight_tracker_v1"
     private const val KEY_ENTRIES = "weight_entries_json"
     private const val KEY_PERSONS = "weight_persons_json"
+    private const val KEY_PROFILES = "weight_profiles_json"
     private const val SHADOW_KEY = "weight_tracker"
 
-    private val DEFAULT_PERSONS = listOf("Me")
+    private val DEFAULT_PROFILES = listOf(WeightPersonProfile(name = "Me"))
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    fun computeBmi(weightKg: Double?, heightCm: Double): BmiResult? {
+        if (weightKg == null || weightKg <= 0.0 || heightCm < 50.0 || heightCm > 260.0) return null
+        val hMeters = heightCm / 100.0
+        val hSq = hMeters * hMeters
+        val bmi = weightKg / hSq
+        val category = when {
+            bmi < 18.5 -> "Underweight"
+            bmi < 25.0 -> "Normal"
+            bmi < 30.0 -> "Overweight"
+            else -> "Obese"
+        }
+        val minKg = 18.5 * hSq
+        val maxKg = 24.9 * hSq
+        val delta = when {
+            weightKg < minKg -> minKg - weightKg
+            weightKg > maxKg -> maxKg - weightKg
+            else -> 0.0
+        }
+        return BmiResult(
+            bmi = bmi,
+            category = category,
+            healthyMinKg = minKg,
+            healthyMaxKg = maxKg,
+            deltaToHealthyKg = delta
+        )
+    }
+
+    fun feetInchesToCm(feet: Int, inches: Double): Double {
+        val totalInches = (feet.coerceAtLeast(0) * 12.0) + inches.coerceIn(0.0, 11.9)
+        return totalInches * 2.54
+    }
+
     fun loadSnapshot(context: Context): WeightTrackerSnapshot {
         val rawEntries = prefs(context).getString(KEY_ENTRIES, null)
         val rawPersons = prefs(context).getString(KEY_PERSONS, null)
+        val rawProfiles = prefs(context).getString(KEY_PROFILES, null)
 
         val parsedEntries = rawEntries?.let { parseEntriesJson(it) }
+        val parsedProfiles = rawProfiles?.let { parseProfilesJson(it) }
         val parsedPersons = rawPersons?.let { parsePersonsJson(it) }
 
-        // Auto-recover from AtomicShadowBackup if primary SharedPreferences is missing or corrupted
         if (parsedEntries == null || (parsedEntries.isEmpty() && rawEntries != null && rawEntries.length > 4)) {
             val shadow = AtomicShadowBackup.readHealthyJson(context, SHADOW_KEY)
             if (shadow != null) {
@@ -61,38 +113,44 @@ object WeightTrackerStore {
         }
 
         val entries = parsedEntries ?: emptyList()
-        val persons = buildList {
-            (parsedPersons ?: DEFAULT_PERSONS).forEach { p ->
-                if (p.isNotBlank() && none { it.equals(p, ignoreCase = true) }) add(p)
-            }
-            entries.forEach { e ->
-                if (e.personName.isNotBlank() && none { it.equals(e.personName, ignoreCase = true) }) {
-                    add(e.personName)
-                }
-            }
-            if (isEmpty()) add("Me")
+        val profileMap = linkedMapOf<String, WeightPersonProfile>()
+        (parsedProfiles ?: emptyList()).forEach { p ->
+            if (p.name.isNotBlank()) profileMap[p.name.lowercase()] = p
         }
-        return WeightTrackerSnapshot(persons = persons, entries = entries.sortedByDescending { it.dateMillis })
+        (parsedPersons ?: listOf("Me")).forEach { name ->
+            if (name.isNotBlank() && !profileMap.containsKey(name.lowercase())) {
+                profileMap[name.lowercase()] = WeightPersonProfile(name = name)
+            }
+        }
+        entries.forEach { e ->
+            if (e.personName.isNotBlank() && !profileMap.containsKey(e.personName.lowercase())) {
+                profileMap[e.personName.lowercase()] = WeightPersonProfile(name = e.personName)
+            }
+        }
+        val profiles = profileMap.values.toList().ifEmpty { DEFAULT_PROFILES }
+        return WeightTrackerSnapshot(
+            persons = profiles.map { it.name },
+            profiles = profiles,
+            entries = entries.sortedByDescending { it.dateMillis }
+        )
     }
-
-    fun loadPersons(context: Context): List<String> = loadSnapshot(context).persons
-
-    fun loadEntries(context: Context): List<WeightEntry> = loadSnapshot(context).entries
 
     private fun persistPrimaryOnly(context: Context, snapshot: WeightTrackerSnapshot) {
         prefs(context).edit()
             .putString(KEY_PERSONS, JSONArray(snapshot.persons).toString())
+            .putString(KEY_PROFILES, serializeProfilesJson(snapshot.profiles))
             .putString(KEY_ENTRIES, serializeEntriesJson(snapshot.entries))
             .apply()
     }
 
     private fun saveAndMirror(context: Context, snapshot: WeightTrackerSnapshot): WeightTrackerSnapshot {
-        val clean = snapshot.copy(
-            persons = snapshot.persons.ifEmpty { DEFAULT_PERSONS },
+        val cleanProfiles = snapshot.profiles.ifEmpty { DEFAULT_PROFILES }
+        val clean = WeightTrackerSnapshot(
+            persons = cleanProfiles.map { it.name },
+            profiles = cleanProfiles,
             entries = snapshot.entries.sortedByDescending { it.dateMillis }
         )
         persistPrimaryOnly(context, clean)
-        // Atomic shadow mirror on every save (auto-rotates latest -> prev & cleans up old files)
         AtomicShadowBackup.writeAtomic(context, SHADOW_KEY, serializeSnapshotJson(clean))
         return clean
     }
@@ -102,10 +160,17 @@ object WeightTrackerStore {
         val updatedEntries = cur.entries.toMutableList()
         val idx = updatedEntries.indexOfFirst { it.id == entry.id }
         if (idx >= 0) updatedEntries[idx] = entry else updatedEntries.add(entry)
-        val updatedPersons = if (cur.persons.none { it.equals(entry.personName, ignoreCase = true) }) {
-            cur.persons + entry.personName
-        } else cur.persons
-        return saveAndMirror(context, WeightTrackerSnapshot(updatedPersons, updatedEntries))
+        val updatedProfiles = if (cur.profiles.none { it.name.equals(entry.personName, ignoreCase = true) }) {
+            cur.profiles + WeightPersonProfile(name = entry.personName)
+        } else cur.profiles
+        return saveAndMirror(
+            context,
+            WeightTrackerSnapshot(
+                persons = updatedProfiles.map { it.name },
+                profiles = updatedProfiles,
+                entries = updatedEntries
+            )
+        )
     }
 
     fun deleteEntry(context: Context, id: String): WeightTrackerSnapshot {
@@ -113,30 +178,56 @@ object WeightTrackerStore {
         return saveAndMirror(context, cur.copy(entries = cur.entries.filterNot { it.id == id }))
     }
 
-    fun addPerson(context: Context, rawName: String): WeightTrackerSnapshot {
-        val name = rawName.trim()
+    fun addPersonProfile(context: Context, profile: WeightPersonProfile): WeightTrackerSnapshot {
+        val name = profile.name.trim()
         val cur = loadSnapshot(context)
-        if (name.isBlank() || cur.persons.any { it.equals(name, ignoreCase = true) }) return cur
-        return saveAndMirror(context, cur.copy(persons = cur.persons + name))
+        if (name.isBlank() || cur.profiles.any { it.name.equals(name, ignoreCase = true) }) return cur
+        val updatedProfiles = cur.profiles + profile.copy(name = name)
+        return saveAndMirror(
+            context,
+            cur.copy(persons = updatedProfiles.map { it.name }, profiles = updatedProfiles)
+        )
     }
 
-    fun renamePerson(context: Context, oldName: String, rawNewName: String): WeightTrackerSnapshot {
-        val newName = rawNewName.trim()
+    fun updatePersonProfile(
+        context: Context,
+        oldName: String,
+        updated: WeightPersonProfile
+    ): WeightTrackerSnapshot {
+        val newName = updated.name.trim().ifBlank { oldName }
         val cur = loadSnapshot(context)
-        if (newName.isBlank()) return cur
-        val updatedPersons = cur.persons.map { if (it.equals(oldName, ignoreCase = true)) newName else it }.distinct()
-        val updatedEntries = cur.entries.map { e ->
-            if (e.personName.equals(oldName, ignoreCase = true)) e.copy(personName = newName) else e
+        val cleanProfile = updated.copy(name = newName)
+        val updatedProfiles = cur.profiles.map { p ->
+            if (p.name.equals(oldName, ignoreCase = true)) cleanProfile else p
         }
-        return saveAndMirror(context, WeightTrackerSnapshot(updatedPersons, updatedEntries))
+        val updatedEntries = if (!oldName.equals(newName, ignoreCase = true)) {
+            cur.entries.map { e ->
+                if (e.personName.equals(oldName, ignoreCase = true)) e.copy(personName = newName) else e
+            }
+        } else cur.entries
+        return saveAndMirror(
+            context,
+            WeightTrackerSnapshot(
+                persons = updatedProfiles.map { it.name },
+                profiles = updatedProfiles,
+                entries = updatedEntries
+            )
+        )
     }
 
     fun deletePerson(context: Context, name: String): WeightTrackerSnapshot {
         val cur = loadSnapshot(context)
-        if (cur.persons.size <= 1) return cur
-        val updatedPersons = cur.persons.filterNot { it.equals(name, ignoreCase = true) }
+        if (cur.profiles.size <= 1) return cur
+        val updatedProfiles = cur.profiles.filterNot { it.name.equals(name, ignoreCase = true) }
         val updatedEntries = cur.entries.filterNot { it.personName.equals(name, ignoreCase = true) }
-        return saveAndMirror(context, WeightTrackerSnapshot(updatedPersons, updatedEntries))
+        return saveAndMirror(
+            context,
+            WeightTrackerSnapshot(
+                persons = updatedProfiles.map { it.name },
+                profiles = updatedProfiles,
+                entries = updatedEntries
+            )
+        )
     }
 
     fun exportSnapshotJson(context: Context): String =
@@ -150,7 +241,11 @@ object WeightTrackerStore {
     fun lastShadowBackupMillis(context: Context): Long =
         AtomicShadowBackup.lastBackupMillis(context, SHADOW_KEY)
 
-    fun computeAnalytics(personName: String, entries: List<WeightEntry>): WeightAnalytics {
+    fun computeAnalytics(
+        personName: String,
+        entries: List<WeightEntry>,
+        heightCm: Double = 0.0
+    ): WeightAnalytics {
         val asc = entries
             .filter { it.weightKg > 0.0 && it.personName.equals(personName, ignoreCase = true) }
             .sortedBy { it.dateMillis }
@@ -164,6 +259,7 @@ object WeightTrackerStore {
                 highestWeightKg = null,
                 averageWeightKg = null,
                 totalChangeKg = null,
+                bmiResult = null,
                 entriesAsc = emptyList()
             )
         }
@@ -183,15 +279,17 @@ object WeightTrackerStore {
             highestWeightKg = maxW,
             averageWeightKg = avgW,
             totalChangeKg = change,
+            bmiResult = computeBmi(latest, heightCm),
             entriesAsc = asc
         )
     }
 
     internal fun serializeSnapshotJson(snapshot: WeightTrackerSnapshot): String {
         return JSONObject().apply {
-            put("version", 1)
+            put("version", 2)
             put("updatedAt", System.currentTimeMillis())
             put("persons", JSONArray(snapshot.persons))
+            put("profiles", JSONArray(serializeProfilesJson(snapshot.profiles)))
             put("entries", JSONArray(serializeEntriesJson(snapshot.entries)))
         }.toString()
     }
@@ -199,12 +297,59 @@ object WeightTrackerStore {
     internal fun parseSnapshotJson(raw: String): WeightTrackerSnapshot? {
         return runCatching {
             val root = JSONObject(raw)
-            val persons = parsePersonsJson(root.optJSONArray("persons")?.toString() ?: "[]") ?: DEFAULT_PERSONS
-            val entries = parseEntriesJson(root.optJSONArray("entries")?.toString() ?: "[]") ?: emptyList()
+            val profiles = root.optJSONArray("profiles")?.let { parseProfilesJson(it.toString()) }
+            val persons = root.optJSONArray("persons")?.let { parsePersonsJson(it.toString()) } ?: listOf("Me")
+            val entries = root.optJSONArray("entries")?.let { parseEntriesJson(it.toString()) } ?: emptyList()
+
+            val resolvedProfiles = if (!profiles.isNullOrEmpty()) {
+                profiles
+            } else {
+                persons.ifEmpty { listOf("Me") }.map { WeightPersonProfile(name = it) }
+            }
             WeightTrackerSnapshot(
-                persons = persons.ifEmpty { DEFAULT_PERSONS },
+                persons = resolvedProfiles.map { it.name },
+                profiles = resolvedProfiles,
                 entries = entries.sortedByDescending { it.dateMillis }
             )
+        }.getOrNull()
+    }
+
+    private fun serializeProfilesJson(profiles: List<WeightPersonProfile>): String {
+        val arr = JSONArray()
+        profiles.forEach { p ->
+            arr.put(
+                JSONObject().apply {
+                    put("name", p.name)
+                    put("heightCm", p.heightCm)
+                    put("goalWeightKg", p.goalWeightKg)
+                    put("age", p.age)
+                    put("gender", p.gender)
+                }
+            )
+        }
+        return arr.toString()
+    }
+
+    private fun parseProfilesJson(raw: String): List<WeightPersonProfile>? {
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val name = o.optString("name").trim()
+                    if (name.isNotBlank() && none { it.name.equals(name, ignoreCase = true) }) {
+                        add(
+                            WeightPersonProfile(
+                                name = name,
+                                heightCm = o.optDouble("heightCm", 0.0).coerceAtLeast(0.0),
+                                goalWeightKg = o.optDouble("goalWeightKg", 0.0).coerceAtLeast(0.0),
+                                age = o.optInt("age", 0).coerceAtLeast(0),
+                                gender = o.optString("gender", "")
+                            )
+                        )
+                    }
+                }
+            }
         }.getOrNull()
     }
 

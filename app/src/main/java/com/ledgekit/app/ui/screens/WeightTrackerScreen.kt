@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.AutoBackupFrequency
 import com.ledgekit.app.data.SpendAlertManager
 import com.ledgekit.app.data.WeightEntry
+import com.ledgekit.app.data.WeightPersonProfile
 import com.ledgekit.app.data.WeightTrackerStore
 import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
 import com.ledgekit.app.ui.components.WalkthroughPrefs
@@ -44,6 +47,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,7 +60,7 @@ fun WeightTrackerScreen(
     val context = LocalContext.current
     var snapshot by remember { mutableStateOf(WeightTrackerStore.loadSnapshot(context)) }
     var selectedPerson by rememberSaveable { mutableStateOf(snapshot.persons.firstOrNull() ?: "Me") }
-    var rangeDays by remember { mutableIntStateOf(0) } // 0=All, 30, 90, 365
+    var rangeDays by remember { mutableIntStateOf(0) }
     var showLogDialog by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<WeightEntry?>(null) }
     var showAddPersonDialog by remember { mutableStateOf(false) }
@@ -65,6 +69,11 @@ fun WeightTrackerScreen(
     var shadowSavedAt by remember { mutableLongStateOf(WeightTrackerStore.lastShadowBackupMillis(context)) }
     var dailyDriveEnabled by remember {
         mutableStateOf(SpendAlertManager.getAutoBackupFrequency(context) == AutoBackupFrequency.DAILY)
+    }
+
+    val selectedProfile = remember(snapshot.profiles, selectedPerson) {
+        snapshot.profiles.firstOrNull { it.name.equals(selectedPerson, ignoreCase = true) }
+            ?: WeightPersonProfile(name = selectedPerson)
     }
 
     val dateFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
@@ -79,8 +88,8 @@ fun WeightTrackerScreen(
             forPerson.filter { it.dateMillis >= cutoff }
         }
     }
-    val analytics = remember(filteredEntries, selectedPerson) {
-        WeightTrackerStore.computeAnalytics(selectedPerson, filteredEntries)
+    val analytics = remember(filteredEntries, selectedPerson, selectedProfile.heightCm) {
+        WeightTrackerStore.computeAnalytics(selectedPerson, filteredEntries, selectedProfile.heightCm)
     }
     val entriesDesc = remember(analytics) { analytics.entriesAsc.reversed() }
 
@@ -100,7 +109,7 @@ fun WeightTrackerScreen(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "Weight Tracker",
+                            text = "Weight & BMI Tracker",
                             color = Color.White,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -153,27 +162,244 @@ fun WeightTrackerScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    snapshot.persons.forEach { person ->
-                        val sel = person.equals(selectedPerson, ignoreCase = true)
+                    snapshot.profiles.forEach { profile ->
+                        val sel = profile.name.equals(selectedPerson, ignoreCase = true)
                         FilterChip(
                             selected = sel,
-                            onClick = { selectedPerson = person },
+                            onClick = { selectedPerson = profile.name },
                             leadingIcon = {
                                 Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(15.dp))
                             },
-                            label = { Text(person, fontSize = 12.sp) }
+                            label = { Text(profile.name, fontSize = 12.sp) }
                         )
                     }
                     AssistChip(
                         onClick = { showEditPersonDialog = true },
                         leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(14.dp)) },
-                        label = { Text("Rename", fontSize = 12.sp) }
+                        label = { Text("Profile & Height", fontSize = 12.sp) }
                     )
                     AssistChip(
                         onClick = { showAddPersonDialog = true },
                         leadingIcon = { Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(14.dp)) },
                         label = { Text("Add Person", fontSize = 12.sp) }
                     )
+                }
+            }
+
+            // Current Weight + Change Hero Card
+            item {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xFF151922),
+                    border = BorderStroke(1.dp, Color(0xFF262D40)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("${selectedPerson.uppercase()} • CURRENT WEIGHT", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = analytics.currentWeightKg?.let { String.format(Locale.US, "%.1f kg", it) } ?: "— kg",
+                                    color = Color.White,
+                                    fontSize = 32.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                if (selectedProfile.goalWeightKg > 0.0 && analytics.currentWeightKg != null) {
+                                    val toGoal = analytics.currentWeightKg - selectedProfile.goalWeightKg
+                                    val goalText = when {
+                                        abs(toGoal) < 0.2 -> "🎯 Goal reached (${String.format(Locale.US, "%.1f", selectedProfile.goalWeightKg)} kg)"
+                                        toGoal > 0.0 -> "🎯 ${String.format(Locale.US, "%.1f", toGoal)} kg to goal (${String.format(Locale.US, "%.1f", selectedProfile.goalWeightKg)} kg)"
+                                        else -> "🎯 ${String.format(Locale.US, "%.1f", abs(toGoal))} kg below goal (${String.format(Locale.US, "%.1f", selectedProfile.goalWeightKg)} kg)"
+                                    }
+                                    Text(goalText, color = Color(0xFFA78BFA), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            analytics.totalChangeKg?.let { chg ->
+                                if (analytics.entryCount >= 2) {
+                                    val sign = if (chg > 0.0) "+" else ""
+                                    val badgeColor = when {
+                                        chg < -0.05 -> Color(0xFF34D399)
+                                        chg > 0.05 -> Color(0xFFFBBF24)
+                                        else -> Color(0xFF94A3B8)
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(99.dp),
+                                        color = badgeColor.copy(alpha = 0.16f)
+                                    ) {
+                                        Text(
+                                            text = String.format(Locale.US, "%s%.1f kg overall", sign, chg),
+                                            color = badgeColor,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            WeightStatChip("Start", analytics.startWeightKg, Modifier.weight(1f))
+                            WeightStatChip("Lowest", analytics.lowestWeightKg, Modifier.weight(1f))
+                            WeightStatChip("Highest", analytics.highestWeightKg, Modifier.weight(1f))
+                            WeightStatChip("Avg", analytics.averageWeightKg, Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            // BMI Analytics Card
+            item {
+                val bmi = analytics.bmiResult
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xFF151922),
+                    border = BorderStroke(1.dp, Color(0xFF262D40)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showEditPersonDialog = true }
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("BMI & HEALTHY RANGE", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(
+                                text = if (selectedProfile.heightCm > 0.0) {
+                                    String.format(Locale.US, "Height: %.0f cm • Edit", selectedProfile.heightCm)
+                                } else {
+                                    "Set Height →"
+                                },
+                                color = Color(0xFF818CF8),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        if (selectedProfile.heightCm < 50.0) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Add $selectedPerson's height (cm or ft/in) to calculate BMI and healthy weight range.",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Button(
+                                    onClick = { showEditPersonDialog = true },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                    modifier = Modifier.height(32.dp)
+                                ) {
+                                    Text("Add Height", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        } else if (bmi == null) {
+                            Text(
+                                text = "Log your first weight entry to see your live BMI score.",
+                                color = Color(0xFF94A3B8),
+                                fontSize = 12.sp
+                            )
+                        } else {
+                            val bmiColor = when (bmi.category) {
+                                "Underweight" -> Color(0xFF38BDF8)
+                                "Normal" -> Color(0xFF34D399)
+                                "Overweight" -> Color(0xFFFBBF24)
+                                else -> Color(0xFFFB7185)
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.Bottom,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = String.format(Locale.US, "%.1f", bmi.bmi),
+                                        color = Color.White,
+                                        fontSize = 28.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(99.dp),
+                                        color = bmiColor.copy(alpha = 0.16f)
+                                    ) {
+                                        Text(
+                                            text = bmi.category,
+                                            color = bmiColor,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("Healthy range", color = Color(0xFF64748B), fontSize = 10.sp)
+                                    Text(
+                                        text = String.format(Locale.US, "%.1f – %.1f kg", bmi.healthyMinKg, bmi.healthyMaxKg),
+                                        color = Color(0xFFE2E8F0),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
+                            // 4-Zone Visual BMI Bar (14.0 to 36.0 scale)
+                            val clampedFrac = ((bmi.bmi - 14.0) / (36.0 - 14.0)).toFloat().coerceIn(0.02f, 0.98f)
+                            BoxWithConstraints(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(16.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(99.dp))
+                                ) {
+                                    Box(Modifier.weight(4.5f).fillMaxHeight().background(Color(0xFF38BDF8)))
+                                    Box(Modifier.weight(6.5f).fillMaxHeight().background(Color(0xFF34D399)))
+                                    Box(Modifier.weight(5.0f).fillMaxHeight().background(Color(0xFFFBBF24)))
+                                    Box(Modifier.weight(6.0f).fillMaxHeight().background(Color(0xFFFB7185)))
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .offset(x = (maxWidth - 14.dp) * clampedFrac)
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White)
+                                )
+                            }
+
+                            val adviceLine = when {
+                                abs(bmi.deltaToHealthyKg) < 0.1 -> "You are within the healthy BMI range (18.5 – 24.9)."
+                                bmi.deltaToHealthyKg < 0.0 -> String.format(Locale.US, "~%.1f kg above the healthy range upper limit.", abs(bmi.deltaToHealthyKg))
+                                else -> String.format(Locale.US, "~%.1f kg below the healthy range lower limit.", bmi.deltaToHealthyKg)
+                            }
+                            Text(adviceLine, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        }
+                    }
                 }
             }
 
@@ -251,69 +477,6 @@ fun WeightTrackerScreen(
                                     }
                                 )
                             }
-                        }
-                    }
-                }
-            }
-
-            // Current Weight + Change Hero Card
-            item {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFF151922),
-                    border = BorderStroke(1.dp, Color(0xFF262D40)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text("${selectedPerson.uppercase()} • CURRENT WEIGHT", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text(
-                                    text = analytics.currentWeightKg?.let { String.format(Locale.US, "%.1f kg", it) } ?: "— kg",
-                                    color = Color.White,
-                                    fontSize = 32.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            }
-                            analytics.totalChangeKg?.let { chg ->
-                                if (analytics.entryCount >= 2) {
-                                    val sign = if (chg > 0.0) "+" else ""
-                                    val badgeColor = when {
-                                        chg < -0.05 -> Color(0xFF34D399)
-                                        chg > 0.05 -> Color(0xFFFBBF24)
-                                        else -> Color(0xFF94A3B8)
-                                    }
-                                    Surface(
-                                        shape = RoundedCornerShape(99.dp),
-                                        color = badgeColor.copy(alpha = 0.16f)
-                                    ) {
-                                        Text(
-                                            text = String.format(Locale.US, "%s%.1f kg overall", sign, chg),
-                                            color = badgeColor,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            WeightStatChip("Start", analytics.startWeightKg, Modifier.weight(1f))
-                            WeightStatChip("Lowest", analytics.lowestWeightKg, Modifier.weight(1f))
-                            WeightStatChip("Highest", analytics.highestWeightKg, Modifier.weight(1f))
-                            WeightStatChip("Avg", analytics.averageWeightKg, Modifier.weight(1f))
                         }
                     }
                 }
@@ -486,6 +649,7 @@ fun WeightTrackerScreen(
                 itemsIndexed(entriesDesc, key = { _, e -> e.id }) { idx, entry ->
                     val prevOlder = entriesDesc.getOrNull(idx + 1)
                     val delta = prevOlder?.let { entry.weightKg - it.weightKg }
+                    val entryBmi = WeightTrackerStore.computeBmi(entry.weightKg, selectedProfile.heightCm)
 
                     Surface(
                         shape = RoundedCornerShape(14.dp),
@@ -510,8 +674,17 @@ fun WeightTrackerScreen(
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold
                                 )
-                                if (entry.note.isNotBlank()) {
-                                    Text(entry.note, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                val subText = buildString {
+                                    if (entryBmi != null) {
+                                        append(String.format(Locale.US, "BMI %.1f (%s)", entryBmi.bmi, entryBmi.category))
+                                    }
+                                    if (entry.note.isNotBlank()) {
+                                        if (isNotEmpty()) append(" • ")
+                                        append(entry.note)
+                                    }
+                                }
+                                if (subText.isNotBlank()) {
+                                    Text(subText, color = Color(0xFF94A3B8), fontSize = 11.sp)
                                 }
                             }
                             Row(
@@ -567,6 +740,8 @@ fun WeightTrackerScreen(
             mutableLongStateOf(editingEntry?.dateMillis ?: System.currentTimeMillis())
         }
         var noteText by remember(editingEntry) { mutableStateOf(editingEntry?.note ?: "") }
+        val liveW = weightText.toDoubleOrNull()
+        val liveBmi = WeightTrackerStore.computeBmi(liveW, selectedProfile.heightCm)
 
         AlertDialog(
             onDismissRequest = {
@@ -598,6 +773,15 @@ fun WeightTrackerScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    if (liveBmi != null) {
+                        Text(
+                            text = String.format(Locale.US, "BMI: %.1f (%s)", liveBmi.bmi, liveBmi.category),
+                            color = Color(0xFF34D399),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -688,120 +872,80 @@ fun WeightTrackerScreen(
         )
     }
 
-    // Add Person Dialog
+    // Add Person Profile Dialog (Name + Height cm or ft/in + optional Goal/Age/Gender)
     if (showAddPersonDialog) {
-        var newPersonName by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showAddPersonDialog = false },
-            containerColor = Color(0xFF151922),
-            titleContentColor = Color.White,
-            textContentColor = Color(0xFFE2E8F0),
-            title = { Text("Add Person", fontWeight = FontWeight.Bold) },
-            text = {
-                OutlinedTextField(
-                    value = newPersonName,
-                    onValueChange = { newPersonName = it },
-                    label = { Text("Name (e.g., Spouse, Mom, Dad)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+        PersonProfileDialog(
+            title = "Add Person",
+            initialProfile = WeightPersonProfile(name = ""),
+            canDelete = false,
+            onDismiss = { showAddPersonDialog = false },
+            onSave = { profile ->
+                snapshot = WeightTrackerStore.addPersonProfile(context, profile)
+                selectedPerson = profile.name
+                shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                showAddPersonDialog = false
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val clean = newPersonName.trim()
-                        if (clean.isNotBlank()) {
-                            snapshot = WeightTrackerStore.addPerson(context, clean)
-                            selectedPerson = clean
-                            shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
-                            showAddPersonDialog = false
-                        }
-                    }
-                ) { Text("Add") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddPersonDialog = false }) { Text("Cancel") }
-            }
+            onDelete = {}
         )
     }
 
-    // Rename / Delete Person Dialog
+    // Edit Person Profile & Height Dialog
     if (showEditPersonDialog) {
-        var editName by remember(selectedPerson) { mutableStateOf(selectedPerson) }
-        AlertDialog(
-            onDismissRequest = { showEditPersonDialog = false },
-            containerColor = Color(0xFF151922),
-            titleContentColor = Color.White,
-            textContentColor = Color(0xFFE2E8F0),
-            title = { Text("Rename Person", fontWeight = FontWeight.Bold) },
-            text = {
-                OutlinedTextField(
-                    value = editName,
-                    onValueChange = { editName = it },
-                    label = { Text("Person Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+        PersonProfileDialog(
+            title = "Edit Profile & Height",
+            initialProfile = selectedProfile,
+            canDelete = snapshot.profiles.size > 1,
+            onDismiss = { showEditPersonDialog = false },
+            onSave = { updated ->
+                snapshot = WeightTrackerStore.updatePersonProfile(context, selectedProfile.name, updated)
+                selectedPerson = updated.name
+                shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                showEditPersonDialog = false
+                Toast.makeText(context, "Updated ${updated.name}'s profile", Toast.LENGTH_SHORT).show()
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val clean = editName.trim()
-                        if (clean.isNotBlank()) {
-                            snapshot = WeightTrackerStore.renamePerson(context, selectedPerson, clean)
-                            selectedPerson = clean
-                            shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
-                            showEditPersonDialog = false
-                        }
-                    }
-                ) { Text("Save") }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (snapshot.persons.size > 1) {
-                        TextButton(
-                            onClick = {
-                                snapshot = WeightTrackerStore.deletePerson(context, selectedPerson)
-                                selectedPerson = snapshot.persons.first()
-                                shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
-                                showEditPersonDialog = false
-                            }
-                        ) {
-                            Text("Delete", color = Color(0xFFFB7185))
-                        }
-                    }
-                    TextButton(onClick = { showEditPersonDialog = false }) { Text("Cancel") }
-                }
+            onDelete = {
+                snapshot = WeightTrackerStore.deletePerson(context, selectedProfile.name)
+                selectedPerson = snapshot.persons.first()
+                shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                showEditPersonDialog = false
             }
         )
     }
 
     if (showGuide) {
         FeatureWalkthroughDialog(
-            screenTitle = "Weight Tracker",
-            screenPurpose = "A clean, multi-person weight tracker where you can log weight on any calendar date, track progress curves per person, and stay protected with automatic local shadow backups and daily Google Drive sync.",
+            screenTitle = "Weight & BMI Tracker",
+            screenPurpose = "A clean, multi-person weight and BMI tracker where you can log weight on any calendar date, monitor BMI and healthy weight ranges, and stay protected with automatic local shadow backups and daily Google Drive sync.",
             steps = listOf(
                 WalkthroughStep(
-                    title = "Multi-Person Switcher",
+                    title = "Multi-Person Profiles & Height",
                     badge = "Profiles",
-                    whyItExists = "Lets you track weight separately for yourself and family members in one place.",
-                    howToUse = "Tap 'Add Person' to add profiles, switch chips to view each person's chart, or tap 'Rename' to edit a name.",
+                    whyItExists = "Tracks each family member separately with their own height (cm or ft/in), optional goal weight, and BMI curve.",
+                    howToUse = "Tap 'Profile & Height' to set height and goal weight for BMI, or 'Add Person' to add another person.",
                     icon = Icons.Default.People,
                     accent = Color(0xFF38BDF8)
                 ),
                 WalkthroughStep(
-                    title = "Auto Local Shadow Mirror & Daily Drive Backup",
+                    title = "Live BMI & Healthy Weight Range",
+                    badge = "BMI",
+                    whyItExists = "Calculates your BMI automatically from height and latest weight, shows your zone on the color bar, and tells you the healthy weight range for your height.",
+                    howToUse = "Enter height once in 'Profile & Height'—BMI updates automatically on every new log.",
+                    icon = Icons.Default.MonitorWeight,
+                    accent = Color(0xFF34D399)
+                ),
+                WalkthroughStep(
+                    title = "Auto Local Mirror & Daily Drive Sync",
                     badge = "Zero Data Loss",
-                    whyItExists = "Every save writes an atomic, verified copy to a separate local vault (automatically rotating and cleaning up older copies) so corrupted data self-heals. Also syncs daily to Google Drive when enabled.",
+                    whyItExists = "Every save writes a verified shadow copy locally (rotating & cleaning up old files automatically) and syncs daily to Google Drive when enabled.",
                     howToUse = "Toggle 'Daily Google Drive Auto-Backup' ON or tap 'Sync Drive' anytime when signed in with Google.",
                     icon = Icons.Default.VerifiedUser,
-                    accent = Color(0xFF34D399)
+                    accent = Color(0xFF10B981)
                 ),
                 WalkthroughStep(
                     title = "+ Log Weight & Calendar Picker",
                     badge = "Log",
                     whyItExists = "Lets you log weight anytime—for today or any past calendar date—without forcing weekly or monthly schedules.",
-                    howToUse = "Tap '+ Log Weight', enter kg, tap the Date row to pick any calendar date, and tap Save. Tap any past entry to edit it.",
+                    howToUse = "Tap '+ Log Weight', enter kg, pick any date from the calendar, and tap Save.",
                     icon = Icons.Default.CalendarMonth,
                     accent = Color(0xFFA78BFA)
                 )
@@ -812,6 +956,200 @@ fun WeightTrackerScreen(
             }
         )
     }
+}
+
+@Composable
+private fun PersonProfileDialog(
+    title: String,
+    initialProfile: WeightPersonProfile,
+    canDelete: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (WeightPersonProfile) -> Unit,
+    onDelete: () -> Unit
+) {
+    val context = LocalContext.current
+    var name by remember(initialProfile) { mutableStateOf(initialProfile.name) }
+    var useFeetInches by remember { mutableStateOf(false) }
+    var heightCmStr by remember(initialProfile) {
+        mutableStateOf(if (initialProfile.heightCm > 0.0) String.format(Locale.US, "%.0f", initialProfile.heightCm) else "")
+    }
+    var feetStr by remember(initialProfile) {
+        mutableStateOf(
+            if (initialProfile.heightCm > 0.0) {
+                ((initialProfile.heightCm / 2.54) / 12.0).toInt().toString()
+            } else ""
+        )
+    }
+    var inchesStr by remember(initialProfile) {
+        mutableStateOf(
+            if (initialProfile.heightCm > 0.0) {
+                String.format(Locale.US, "%.0f", (initialProfile.heightCm / 2.54) % 12.0)
+            } else ""
+        )
+    }
+    var goalWeightStr by remember(initialProfile) {
+        mutableStateOf(if (initialProfile.goalWeightKg > 0.0) String.format(Locale.US, "%.1f", initialProfile.goalWeightKg) else "")
+    }
+    var ageStr by remember(initialProfile) {
+        mutableStateOf(if (initialProfile.age > 0) initialProfile.age.toString() else "")
+    }
+    var gender by remember(initialProfile) { mutableStateOf(initialProfile.gender) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF151922),
+        titleContentColor = Color.White,
+        textContentColor = Color(0xFFE2E8F0),
+        title = { Text(title, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Name (e.g., Me, Spouse, Mom)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Height (for BMI)", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("cm" to false, "ft / in" to true).forEach { (label, isFt) ->
+                            val sel = useFeetInches == isFt
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (sel) Color(0xFF6366F1) else Color(0xFF1E2433),
+                                modifier = Modifier.clickable { useFeetInches = isFt }
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (sel) Color.White else Color(0xFFCBD5E1),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (!useFeetInches) {
+                    OutlinedTextField(
+                        value = heightCmStr,
+                        onValueChange = { heightCmStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Height (cm, e.g. 172)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = feetStr,
+                            onValueChange = { feetStr = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("Feet (e.g. 5)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = inchesStr,
+                            onValueChange = { inchesStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                            label = { Text("Inches (e.g. 8)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = goalWeightStr,
+                        onValueChange = { goalWeightStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Goal kg (opt)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = ageStr,
+                        onValueChange = { ageStr = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("Age (opt)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(0.8f)
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Male", "Female", "Other").forEach { g ->
+                        val sel = gender.equals(g, ignoreCase = true)
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = if (sel) Color(0xFF8B5CF6) else Color(0xFF1E2433),
+                            modifier = Modifier.clickable { gender = if (sel) "" else g }
+                        ) {
+                            Text(
+                                text = g,
+                                color = if (sel) Color.White else Color(0xFFCBD5E1),
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val cleanName = name.trim()
+                    if (cleanName.isBlank()) {
+                        Toast.makeText(context, "Enter a name", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    val resolvedCm = if (useFeetInches) {
+                        val ft = feetStr.toIntOrNull() ?: 0
+                        val inc = inchesStr.toDoubleOrNull() ?: 0.0
+                        if (ft > 0) WeightTrackerStore.feetInchesToCm(ft, inc) else 0.0
+                    } else {
+                        heightCmStr.toDoubleOrNull() ?: 0.0
+                    }
+                    onSave(
+                        WeightPersonProfile(
+                            name = cleanName,
+                            heightCm = resolvedCm.coerceAtLeast(0.0),
+                            goalWeightKg = (goalWeightStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
+                            age = (ageStr.toIntOrNull() ?: 0).coerceAtLeast(0),
+                            gender = gender
+                        )
+                    )
+                }
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (canDelete) {
+                    TextButton(onClick = onDelete) {
+                        Text("Delete", color = Color(0xFFFB7185))
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        }
+    )
 }
 
 @Composable

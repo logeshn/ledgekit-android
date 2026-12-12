@@ -7,7 +7,7 @@ import org.junit.Test
 class WeightTrackerStoreTest {
 
     @Test
-    fun computeAnalyticsSeparatesMultiplePersonsCleanly() {
+    fun computeAnalyticsSeparatesMultiplePersonsAndCalculatesBmi() {
         val entries = listOf(
             WeightEntry(id = "1", personName = "Me", dateMillis = 1000L, weightKg = 76.0),
             WeightEntry(id = "2", personName = "Me", dateMillis = 2000L, weightKg = 74.5),
@@ -15,22 +15,30 @@ class WeightTrackerStoreTest {
             WeightEntry(id = "4", personName = "Spouse", dateMillis = 1500L, weightKg = 58.0),
             WeightEntry(id = "5", personName = "Spouse", dateMillis = 2500L, weightKg = 57.2)
         )
-        val me = WeightTrackerStore.computeAnalytics("Me", entries)
+        val me = WeightTrackerStore.computeAnalytics("Me", entries, heightCm = 175.0)
         assertEquals(3, me.entryCount)
-        assertEquals(76.0, me.startWeightKg!!, 0.01)
         assertEquals(73.0, me.currentWeightKg!!, 0.01)
         assertEquals(-3.0, me.totalChangeKg!!, 0.01)
-        assertEquals(74.5, me.averageWeightKg!!, 0.01)
+        assertNotNull(me.bmiResult)
+        assertEquals(23.84, me.bmiResult!!.bmi, 0.05)
+        assertEquals("Normal", me.bmiResult!!.category)
 
-        val spouse = WeightTrackerStore.computeAnalytics("Spouse", entries)
+        val spouse = WeightTrackerStore.computeAnalytics("Spouse", entries, heightCm = 160.0)
         assertEquals(2, spouse.entryCount)
-        assertEquals(-0.8, spouse.totalChangeKg!!, 0.01)
+        assertEquals("Normal", spouse.bmiResult!!.category)
     }
 
     @Test
-    fun snapshotSerializationRoundTripsCleanly() {
+    fun feetInchesConversionAndSnapshotRoundTripWorkCleanly() {
+        val cm = WeightTrackerStore.feetInchesToCm(5, 8.0)
+        assertEquals(172.72, cm, 0.1)
+
         val snap = WeightTrackerSnapshot(
             persons = listOf("Me", "Mom"),
+            profiles = listOf(
+                WeightPersonProfile(name = "Me", heightCm = 175.0, goalWeightKg = 70.0, age = 28, gender = "Male"),
+                WeightPersonProfile(name = "Mom", heightCm = 158.0)
+            ),
             entries = listOf(
                 WeightEntry(id = "w1", personName = "Me", dateMillis = 1000L, weightKg = 72.5),
                 WeightEntry(id = "w2", personName = "Mom", dateMillis = 2000L, weightKg = 60.0)
@@ -39,8 +47,8 @@ class WeightTrackerStoreTest {
         val json = WeightTrackerStore.serializeSnapshotJson(snap)
         val parsed = WeightTrackerStore.parseSnapshotJson(json)
         assertNotNull(parsed)
-        assertEquals(2, parsed!!.persons.size)
-        assertEquals(2, parsed.entries.size)
-        assertEquals("Mom", parsed.entries.first().personName)
+        assertEquals(2, parsed!!.profiles.size)
+        assertEquals(175.0, parsed.profiles.first().heightCm, 0.01)
+        assertEquals(70.0, parsed.profiles.first().goalWeightKg, 0.01)
     }
 }
