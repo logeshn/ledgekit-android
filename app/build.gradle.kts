@@ -13,8 +13,12 @@ android {
         applicationId = "com.ledgekit.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 146
-        versionName = "4.0.12"
+        versionCode = 147
+        versionName = "4.0.13"
+        val splitViewerUrl = providers.gradleProperty("ledgekit.splitViewerBaseUrl")
+            .orElse("https://logeshn.github.io/ledgekit-android/split.html")
+            .get()
+        buildConfigField("String", "SPLIT_VIEWER_BASE_URL", "\"$splitViewerUrl\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -73,6 +77,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {

@@ -7,8 +7,10 @@ import kotlin.math.abs
 /**
  * Exact integer minor-unit monetary value (paise / cents / yen).
  *
- * Eliminates IEEE-754 floating-point drift (e.g. 0.1 + 0.2 != 0.3) across
- * ledger totals, budget utilization, wallet balances, and split allocations.
+ * Source of truth for ledger persistence (`*_paise` Room columns) and exact
+ * arithmetic across wallet balances, SQL period totals, and split allocations.
+ * Eliminates IEEE-754 floating-point drift (e.g. 0.1 + 0.2 != 0.3); use [Money]
+ * only for UI display formatting and input sanitization.
  */
 @JvmInline
 value class MoneyPaise(val minorUnits: Long) : Comparable<MoneyPaise> {

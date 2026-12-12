@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to **LedgeKit** are documented here.
+
+## v4.0.13 (`versionCode = 147`)
+- **Dark Launch Theme (`themes.xml`):** Switched `Theme.LedgeKit` from `Theme.Material.Light.NoActionBar` to `Theme.Material.NoActionBar` with dark window/status/navigation bars (`#0B0E14`) to eliminate the white cold-launch flash.
+- **Configurable Split Viewer URL (`BuildConfig.SPLIT_VIEWER_BASE_URL`):** Enabled `buildConfig` and moved `SplitBillsStore.DEFAULT_VIEWER_BASE_URL` to a Gradle-configurable `BuildConfig` field (overrideable via `-Pledgekit.splitViewerBaseUrl=...` or `gradle.properties`).
+- **Money Source-of-Truth Docs:** Clarified KDoc in `MoneyPaise.kt` and `Money.kt` documenting `MoneyPaise` (`*_paise` minor units) as the authoritative storage/arithmetic representation and `Money` as the display/input helper.
+- **Repo Hygiene & Automation:** Split full release history into `CHANGELOG.md`, trimmed `README.md`, renamed `SCALE_ROADMAP.md` → `ROADMAP.md`, added `.github/dependabot.yml` (Gradle + GitHub Actions), and upgraded `generate-wrapper-and-schemas.yml` to best-effort export `9.json` from git history alongside `10.json`.
+
+## v4.0.12 (`versionCode = 146`)
+- Scoped `arm64-v8a` ABI filter to `release` builds only (keeping `debug` on all ABIs for `x86`/`x86_64` emulators).
+- Hardened unbundled Play Services ML Kit OCR error handling (`OdometerParser.mapOcrErrorMessage` + `OdometerErrorMappingTest`).
+- Added `Migration9To10InstrumentedTest` (`MigrationTestHelper`).
+- Upgraded CI (`build-apk.yml`) with `gradle/actions/wrapper-validation@v5`, `./gradlew`, and an API 34 `x86_64` `android-test` emulator job.
+- Added MIT `LICENSE` and updated roadmap baseline.
+
+## v4.0.11 (`versionCode = 145`)
+- Added an inline numeric edit field inside `OdometerScanResultDialog` so misread digits from scanned odometer photos can be corrected before applying the reading.
+
+## v4.0.10 (`versionCode = 144`)
+- Switched odometer OCR from bundled ML Kit to unbundled Google Play Services ML Kit (`play-services-mlkit-text-recognition:19.0.1`) with automatic `ocr` model pre-download metadata.
+
+## v4.0.9 (`versionCode = 143`)
+- Added one-click `Generate Gradle Wrapper & Room Schemas` GitHub Actions workflow (`workflow_dispatch`) and `SqlCipherMigrationInstrumentedTest` in `app/src/androidTest/`.
+
+## v4.0.7 – v4.0.8 (`versionCode = 141–142`)
+- Fixed `AnalyticsScreen` SQL P&L refresh key to observe `state.transactions`, upgraded `AppDao` & `FinanceRepository.loadSqlPeriodTotals` to exact integer-paise SQL `SUM` with primary-currency filtering, moved OrderVault JS bridge Room persistence onto a non-cancellable `SupervisorJob + Dispatchers.IO` scope, and restored `ORDER_LOCK` for `markOrdersSynced`.
+
+## v4.0.6 (`versionCode = 140`)
+- Eliminated all `runBlocking` wrappers in `OrderVaultStore` (migrated every caller to `*Suspend` Room APIs + `Mutex`-guarded migration).
+- Wired `FinanceRepository` into `FinanceViewModel`, Paging 3 `pagedTransactions` into `HomeScreen`, and SQL `SUM` `loadSqlPeriodTotals` into `AnalyticsScreen`.
+- Encrypted secondary `SharedPreferences` stores (`SplitBillsStore`, `RecurringBillsStore`, `MileageStore`, `WeightTrackerStore`, `GoogleDriveAuthManager`) at rest via Keystore-backed `SecurePrefsHelper` with transparent legacy plaintext migration + `SecurePrefsEnvelopeTest`.
+
+## v4.0.5 (`versionCode = 139`)
+- Synchronized `*_paise` columns across all transaction, wallet, budget, goal, CSV, and Cashew SQLite write/update paths (`LedgerInvariants.sync*FromMajor`) and switched `FinanceUiState` balances to exact integer-paise arithmetic.
+- Fixed local JSON restore (`restoreDriveJson`) to pass `Application` context for `pre_restore_rollback` and `weightTracker`.
+- Replaced shared mutable `SimpleDateFormat` singletons in `InsightsEngine` with thread-safe `java.time.format.DateTimeFormatter`.
+- Added 100 MB size cap and SQLite magic-header verification to `CashewSqlImporter`.
+
+## v4.0.0 – v4.0.4 (`versionCode = 134–138`)
+- Added SQLCipher at-rest database encryption backed by Android Keystore (`LedgeKitKeystoreManager`) with crash-safe plaintext→encrypted migration, `BiometricPrompt.CryptoObject` support, Room DB v9→v10 integer minor-unit (`*_paise`) columns, `MoneyPaise`, `LedgerInvariants`, `FinanceRepository`, Developer Terminal `CRASH` tab, Startup Diagnostic recovery screen, and Node 24 CI actions.
+
+## v3.14.0
+- Upgraded `compileSdk/targetSdk` to API 36 (Android 16), fail-closed CI signing + R8 `mapping.txt` upload, backup v4 SHA-256 checksum & pre-restore rollback, O(1) hash-bucket OrderVault deduplication, and prominent Play-policy Accessibility disclosure.

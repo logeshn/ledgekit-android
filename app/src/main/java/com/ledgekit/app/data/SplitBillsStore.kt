@@ -1,6 +1,7 @@
 package com.ledgekit.app.data
 
 import android.content.Context
+import com.ledgekit.app.BuildConfig
 import com.ledgekit.app.security.SecurePrefsHelper
 import org.json.JSONArray
 import org.json.JSONObject
@@ -72,7 +73,7 @@ object SplitBillsStore {
     private const val PREFS_NAME = "ledgekit_split_bills_v1"
     private const val KEY_GROUPS = "split_groups_json"
     private const val KEY_VIEWER_BASE_URL = "split_viewer_base_url"
-    const val DEFAULT_VIEWER_BASE_URL = "https://logeshn.github.io/ledgekit-android/split.html"
+    val DEFAULT_VIEWER_BASE_URL: String = BuildConfig.SPLIT_VIEWER_BASE_URL
     private const val LEGACY_PLACEHOLDER_VIEWER_URL = "https://ledgekit.github.io/ledgekit-gitrepo/split.html"
 
     private fun prefs(context: Context) =

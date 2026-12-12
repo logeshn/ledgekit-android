@@ -39,6 +39,22 @@ jobs:
           test -f app/schemas/com.ledgekit.app.data.AppDatabase/10.json
           git rm -f --ignore-unmatch app/schemas/.gitkeep
 
+      - name: Best-Effort Export Room v9 Schema JSON from Git History
+        run: |
+          V9_COMMIT=$(git log -S "version = 9" --pretty=format:%H -- app/src/main/java/com/ledgekit/app/data/AppDatabase.kt | head -n 1 || true)
+          if [ -n "$V9_COMMIT" ] && [ ! -f app/schemas/com.ledgekit.app.data.AppDatabase/9.json ]; then
+            echo "Attempting to export 9.json from commit $V9_COMMIT..."
+            git worktree add /tmp/ledgekit-v9 "$V9_COMMIT" || true
+            if [ -d /tmp/ledgekit-v9 ]; then
+              (cd /tmp/ledgekit-v9 && gradle :app:kspDebugKotlin --rerun-tasks --no-daemon) || true
+              if [ -f /tmp/ledgekit-v9/app/schemas/com.ledgekit.app.data.AppDatabase/9.json ]; then
+                cp /tmp/ledgekit-v9/app/schemas/com.ledgekit.app.data.AppDatabase/9.json app/schemas/com.ledgekit.app.data.AppDatabase/9.json
+                echo "Exported 9.json successfully."
+              fi
+              git worktree remove --force /tmp/ledgekit-v9 || true
+            fi
+          fi
+
       - name: Commit and push generated wrapper & schemas
         run: |
           git config user.name "github-actions[bot]"
@@ -48,5 +64,5 @@ jobs:
             echo "No changes to commit (wrapper and schemas are already up to date)."
             exit 0
           fi
-          git commit -m "chore: export Room v10 schema JSON and remove app/schemas/.gitkeep"
+          git commit -m "chore: export Room schema JSONs and remove app/schemas/.gitkeep"
           git push origin HEAD:${{ github.ref_name }}

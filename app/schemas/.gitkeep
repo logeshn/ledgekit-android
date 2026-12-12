@@ -1,0 +1,4 @@
+# Room will write JSON schemas to this directory at build time
+# (app/build.gradle.kts configures room.schemaLocation = $projectDir/schemas).
+# Commit the generated JSON files so MigrationTestHelper and future
+# migrations have a source of truth.

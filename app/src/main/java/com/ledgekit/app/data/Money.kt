@@ -15,9 +15,10 @@ import kotlin.math.round
  * never reach the database, and every read path formats through
  * [format] so display rounding is consistent.
  *
- * Full migration to integer minor units (paise) is tracked in
- * SCALE_ROADMAP.md as P0-2. Until then this object is the single
- * choke point that makes that migration mechanical.
+ * Source of truth: [MoneyPaise] (and the Room `*_paise` integer minor-unit
+ * columns) is the authoritative persistence and arithmetic representation for
+ * balances and aggregates. [Money] is the UI input-sanitization, conversion,
+ * and display-formatting helper (see ROADMAP.md).
  */
 object Money {
     /** Largest single entry we accept. Guards against overflow / abuse. */
