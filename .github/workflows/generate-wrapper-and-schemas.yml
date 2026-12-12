@@ -21,39 +21,21 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Gradle 8.7
+      - name: Setup Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.11.1'
 
-      - name: Ensure Gradle Wrapper (8.7)
+      - name: Ensure Gradle Wrapper (8.11.1)
         run: |
-          if [ ! -f gradlew ]; then
-            gradle wrapper --gradle-version 8.7 --distribution-type bin --no-daemon
-          fi
+          gradle wrapper --gradle-version 8.11.1 --distribution-type bin --no-daemon
           chmod +x gradlew
 
-      - name: Export Room v10 Schema JSON (clean + rerun-tasks)
+      - name: Export Room Schema JSON (clean + rerun-tasks)
         run: |
           ./gradlew :app:clean :app:kspDebugKotlin --rerun-tasks --no-daemon
           test -f app/schemas/com.ledgekit.app.data.AppDatabase/10.json
           git rm -f --ignore-unmatch app/schemas/.gitkeep
-
-      - name: Best-Effort Export Room v9 Schema JSON from Git History
-        run: |
-          V9_COMMIT=$(git log -S "version = 9" --pretty=format:%H -- app/src/main/java/com/ledgekit/app/data/AppDatabase.kt | head -n 1 || true)
-          if [ -n "$V9_COMMIT" ] && [ ! -f app/schemas/com.ledgekit.app.data.AppDatabase/9.json ]; then
-            echo "Attempting to export 9.json from commit $V9_COMMIT..."
-            git worktree add /tmp/ledgekit-v9 "$V9_COMMIT" || true
-            if [ -d /tmp/ledgekit-v9 ]; then
-              (cd /tmp/ledgekit-v9 && gradle :app:kspDebugKotlin --rerun-tasks --no-daemon) || true
-              if [ -f /tmp/ledgekit-v9/app/schemas/com.ledgekit.app.data.AppDatabase/9.json ]; then
-                cp /tmp/ledgekit-v9/app/schemas/com.ledgekit.app.data.AppDatabase/9.json app/schemas/com.ledgekit.app.data.AppDatabase/9.json
-                echo "Exported 9.json successfully."
-              fi
-              git worktree remove --force /tmp/ledgekit-v9 || true
-            fi
-          fi
 
       - name: Commit and push generated wrapper & schemas
         run: |
@@ -64,5 +46,5 @@ jobs:
             echo "No changes to commit (wrapper and schemas are already up to date)."
             exit 0
           fi
-          git commit -m "chore: export Room schema JSONs and remove app/schemas/.gitkeep"
+          git commit -m "chore: update Gradle 8.11.1 wrapper and Room schema JSONs"
           git push origin HEAD:${{ github.ref_name }}
