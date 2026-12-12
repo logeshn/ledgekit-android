@@ -9,21 +9,15 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.LocalGasStation
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,7 +40,11 @@ import com.ledgekit.app.data.OdometerScanner
 import com.ledgekit.app.data.SpeedometerMode
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
+import com.ledgekit.app.data.VehicleProfile
 import com.ledgekit.app.data.WalletEntity
+import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
+import com.ledgekit.app.ui.components.WalkthroughPrefs
+import com.ledgekit.app.ui.components.WalkthroughStep
 import com.ledgekit.app.ui.components.formatDateWithYear
 import com.ledgekit.app.ui.components.formatINR
 import java.util.Locale
@@ -72,9 +70,16 @@ fun MileageCalculatorScreen(
     val context = LocalContext.current
     var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Calculator, 1 = Fuel Log
 
-    // Stored fuel logs & vehicles
-    var vehicles by remember { mutableStateOf(MileageStore.loadVehicles(context)) }
+    // Stored fuel logs & vehicle profiles (name, tank capacity, reserve capacity)
+    var vehicleProfiles by remember { mutableStateOf(MileageStore.loadVehicleProfiles(context)) }
+    val vehicles = remember(vehicleProfiles) { vehicleProfiles.map { it.name } }
     var selectedVehicle by rememberSaveable { mutableStateOf(vehicles.firstOrNull() ?: "My Bike") }
+    val selectedProfile = remember(vehicleProfiles, selectedVehicle) {
+        vehicleProfiles.firstOrNull { it.name.equals(selectedVehicle, ignoreCase = true) }
+            ?: VehicleProfile(selectedVehicle)
+    }
+    var showEditVehicleDialog by remember { mutableStateOf(false) }
+    var showGuide by remember { mutableStateOf(!WalkthroughPrefs.hasSeen(context, "mileage_calculator")) }
     var entries by remember { mutableStateOf(MileageStore.loadEntries(context)) }
     val summary = remember(entries, selectedVehicle) {
         MileageStore.computeVehicleSummary(selectedVehicle, entries)
@@ -202,6 +207,11 @@ fun MileageCalculatorScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showGuide = true }) {
+                        Icon(Icons.Default.HelpOutline, contentDescription = "Guide", tint = Color(0xFF818CF8))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF10131C))
@@ -630,25 +640,62 @@ fun MileageCalculatorScreen(
                     contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 92.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Vehicle Selector Strip
+                    // Vehicle Selector Strip + Rename / Tank & Reserve Capacity Bar
                     item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(vehicles) { v ->
-                                FilterChip(
-                                    selected = selectedVehicle.equals(v, ignoreCase = true),
-                                    onClick = { selectedVehicle = v },
-                                    leadingIcon = {
-                                        Icon(Icons.Default.DirectionsCar, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    },
-                                    label = { Text(v, fontSize = 12.sp) }
-                                )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(vehicles) { v ->
+                                    FilterChip(
+                                        selected = selectedVehicle.equals(v, ignoreCase = true),
+                                        onClick = { selectedVehicle = v },
+                                        leadingIcon = {
+                                            Icon(Icons.Default.DirectionsCar, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        },
+                                        label = { Text(v, fontSize = 12.sp) }
+                                    )
+                                }
+                                item {
+                                    AssistChip(
+                                        onClick = { showEditVehicleDialog = true },
+                                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                                        label = { Text("Rename / Tank", fontSize = 12.sp) }
+                                    )
+                                }
+                                item {
+                                    AssistChip(
+                                        onClick = { showAddVehicleDialog = true },
+                                        leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                                        label = { Text("Add Vehicle", fontSize = 12.sp) }
+                                    )
+                                }
                             }
-                            item {
-                                AssistChip(
-                                    onClick = { showAddVehicleDialog = true },
-                                    leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                                    label = { Text("Add Vehicle", fontSize = 12.sp) }
-                                )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFF141925),
+                                border = BorderStroke(0.8.dp, Color(0xFF232B3E)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showEditVehicleDialog = true }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = String.format(
+                                            Locale.US,
+                                            "%s • Tank %.1f L (Reserve %.1f L • Usable %.1f L)",
+                                            selectedProfile.name,
+                                            selectedProfile.tankCapacityLiters,
+                                            selectedProfile.reserveCapacityLiters,
+                                            selectedProfile.usableCapacityLiters
+                                        ),
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 11.sp
+                                    )
+                                    Text("Edit", color = Color(0xFF818CF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
@@ -865,7 +912,20 @@ fun MileageCalculatorScreen(
                                                     )
                                                 }
                                             }
-                                            if (!e.isFullTank) {
+                                            if (e.isReserve) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = Color(0xFF10B981).copy(alpha = 0.16f)
+                                                ) {
+                                                    Text(
+                                                        text = if (m.calculationMethod.isNotBlank()) m.calculationMethod else "Reserve",
+                                                        color = Color(0xFF34D399),
+                                                        fontSize = 9.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            } else if (!e.isFullTank) {
                                                 Text("Partial", color = Color(0xFFF59E0B), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                             }
                                         }
@@ -953,7 +1013,8 @@ fun MileageCalculatorScreen(
         var priceStr by remember { mutableStateOf(String.format(Locale.US, "%.2f", MileageStore.getLastFuelPrice(context))) }
         var tripStr by remember { mutableStateOf(selectedTripFilter.orEmpty()) }
         var noteStr by remember { mutableStateOf("") }
-        var fullTank by remember { mutableStateOf(true) }
+        var isReserveFill by remember { mutableStateOf(true) }
+        var fullTank by remember { mutableStateOf(false) }
         var missedPrevFill by remember { mutableStateOf(false) }
         var missedAmtStr by remember { mutableStateOf("") }
         var alsoAddToLedger by remember { mutableStateOf(true) }
@@ -961,12 +1022,18 @@ fun MileageCalculatorScreen(
         val amtVal = amtStr.toDoubleOrNull() ?: 0.0
         val priceVal = priceStr.toDoubleOrNull() ?: 0.0
         val autoLiters = if (amtVal > 0.0 && priceVal > 0.0) amtVal / priceVal else 0.0
+        val refMileage = summary.averageMileageKmPerL ?: 45.0
 
         AlertDialog(
             onDismissRequest = { showLogFillDialog = false },
             title = { Text("Log Fill-Up ($selectedVehicle)", fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     if (lastOdo != null) {
                         Text(
                             text = String.format(Locale.US, "Previous odometer: %.0f km", lastOdo),
@@ -1009,14 +1076,92 @@ fun MileageCalculatorScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    if (autoLiters > 0.0) {
-                        Text(
-                            text = String.format(Locale.US, "Calculated fuel: %.2f Liters", autoLiters),
-                            color = Color(0xFF34D399),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
+
+                    // Reserve Checkbox (Best for regular two-wheeler tracking!)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            isReserveFill = !isReserveFill
+                            if (isReserveFill) fullTank = false
+                        }
+                    ) {
+                        Checkbox(
+                            checked = isReserveFill,
+                            onCheckedChange = {
+                                isReserveFill = it
+                                if (it) fullTank = false
+                            }
                         )
+                        Column {
+                            Text("Vehicle hit Reserve? (Reserve-to-Reserve)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                String.format(Locale.US, "Tank %.1f L • Reserve %.1f L • Usable %.1f L", selectedProfile.tankCapacityLiters, selectedProfile.reserveCapacityLiters, selectedProfile.usableCapacityLiters),
+                                fontSize = 10.sp,
+                                color = Color(0xFF94A3B8)
+                            )
+                        }
                     }
+
+                    if (isReserveFill && priceVal > 0.0 && selectedProfile.usableCapacityLiters > 0.0) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            AssistChip(
+                                onClick = {
+                                    val fullAmt = selectedProfile.usableCapacityLiters * priceVal
+                                    amtStr = String.format(Locale.US, "%.0f", fullAmt)
+                                    fullTank = true
+                                },
+                                label = {
+                                    Text(
+                                        String.format(Locale.US, "Fill to Full (%.1f L)", selectedProfile.usableCapacityLiters),
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            )
+                            AssistChip(
+                                onClick = { amtStr = "500" },
+                                label = { Text("₹500", fontSize = 11.sp) }
+                            )
+                            AssistChip(
+                                onClick = { amtStr = "300" },
+                                label = { Text("₹300", fontSize = 11.sp) }
+                            )
+                        }
+                    }
+
+                    if (autoLiters > 0.0) {
+                        val tankAfterL = if (isReserveFill) {
+                            (selectedProfile.reserveCapacityLiters + autoLiters).coerceAtMost(selectedProfile.tankCapacityLiters)
+                        } else {
+                            autoLiters.coerceAtMost(selectedProfile.tankCapacityLiters)
+                        }
+                        val fillPct = ((tankAfterL / selectedProfile.tankCapacityLiters.coerceAtLeast(1.0)) * 100.0).toInt().coerceIn(0, 100)
+                        val estRangeToReserve = autoLiters * refMileage
+                        val estReserveBackup = selectedProfile.reserveCapacityLiters * refMileage
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFF102420),
+                            border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.45f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = String.format(Locale.US, "Added: %.2f L  •  Tank now ~%.2f / %.1f L (%d%%)", autoLiters, tankAfterL, selectedProfile.tankCapacityLiters, fillPct),
+                                    color = Color(0xFF34D399),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (isReserveFill) {
+                                    Text(
+                                        text = String.format(Locale.US, "Est. ~%.0f km until next reserve (+%.0f km reserve backup)", estRangeToReserve, estReserveBackup),
+                                        color = Color(0xFFA7F3D0),
+                                        fontSize = 10.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     OutlinedTextField(
                         value = tripStr,
                         onValueChange = { tripStr = it },
@@ -1063,7 +1208,7 @@ fun MileageCalculatorScreen(
                         modifier = Modifier.fillMaxWidth().clickable { fullTank = !fullTank }
                     ) {
                         Checkbox(checked = fullTank, onCheckedChange = { fullTank = it })
-                        Text("Full tank (most accurate tank-to-tank mileage)", fontSize = 12.sp)
+                        Text("Full tank (auto-cutoff tank-to-tank mileage)", fontSize = 12.sp)
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1093,6 +1238,7 @@ fun MileageCalculatorScreen(
                             amountPaid = amtVal,
                             pricePerLiter = priceVal,
                             isFullTank = fullTank,
+                            isReserve = isReserveFill,
                             note = noteStr.trim(),
                             tripName = tripStr.trim(),
                             missedPreviousFill = missedPrevFill,
@@ -1107,6 +1253,7 @@ fun MileageCalculatorScreen(
                                     categoryId = defaultFuelCategoryId,
                                     title = "Petrol - $selectedVehicle",
                                     note = String.format(Locale.US, "Odo: %.0f km • %.2f L @ ₹%.2f/L", odo, autoLiters, priceVal) +
+                                        (if (isReserveFill) " • Reserve" else "") +
                                         if (noteStr.isNotBlank()) " • ${noteStr.trim()}" else "",
                                     amount = amtVal,
                                     type = TxType.EXPENSE,
@@ -1131,24 +1278,54 @@ fun MileageCalculatorScreen(
 
     // ==================== ADD VEHICLE DIALOG ====================
     if (showAddVehicleDialog) {
+        var tankCapStr by remember { mutableStateOf("12") }
+        var reserveCapStr by remember { mutableStateOf("2") }
         AlertDialog(
             onDismissRequest = { showAddVehicleDialog = false },
-            title = { Text("Add Vehicle") },
+            title = { Text("Add Vehicle", fontWeight = FontWeight.Bold) },
             text = {
-                OutlinedTextField(
-                    value = newVehicleInput,
-                    onValueChange = { newVehicleInput = it },
-                    label = { Text("Vehicle name (e.g., Activa, Creta)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = newVehicleInput,
+                        onValueChange = { newVehicleInput = it },
+                        label = { Text("Vehicle name (e.g., Sport Bike, Jupiter)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = tankCapStr,
+                            onValueChange = { tankCapStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                            label = { Text("Tank (Liters)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = reserveCapStr,
+                            onValueChange = { reserveCapStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                            label = { Text("Reserve (L)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         val name = newVehicleInput.trim()
                         if (name.isNotBlank()) {
-                            vehicles = MileageStore.addVehicle(context, name)
+                            val tank = (tankCapStr.toDoubleOrNull() ?: 12.0).coerceAtLeast(1.0)
+                            val reserve = (reserveCapStr.toDoubleOrNull() ?: 2.0).coerceAtLeast(0.0)
+                            vehicleProfiles = MileageStore.addVehicleProfile(
+                                context,
+                                VehicleProfile(name = name, tankCapacityLiters = tank, reserveCapacityLiters = reserve)
+                            )
                             selectedVehicle = name
                             newVehicleInput = ""
                             showAddVehicleDialog = false
@@ -1158,6 +1335,156 @@ fun MileageCalculatorScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAddVehicleDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    // ==================== EDIT / RENAME VEHICLE DIALOG ====================
+    if (showEditVehicleDialog) {
+        var editName by remember(selectedProfile) { mutableStateOf(selectedProfile.name) }
+        var editTank by remember(selectedProfile) { mutableStateOf(String.format(Locale.US, "%.1f", selectedProfile.tankCapacityLiters)) }
+        var editReserve by remember(selectedProfile) { mutableStateOf(String.format(Locale.US, "%.1f", selectedProfile.reserveCapacityLiters)) }
+        AlertDialog(
+            onDismissRequest = { showEditVehicleDialog = false },
+            title = { Text("Edit Vehicle & Tank", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "Renaming updates all past fuel logs for this vehicle automatically.",
+                        fontSize = 11.sp,
+                        color = Color(0xFF94A3B8)
+                    )
+                    OutlinedTextField(
+                        value = editName,
+                        onValueChange = { editName = it },
+                        label = { Text("Vehicle Name (e.g., Sport Bike, Jupiter)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = editTank,
+                            onValueChange = { editTank = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                            label = { Text("Tank Capacity (L)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = editReserve,
+                            onValueChange = { editReserve = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                            label = { Text("Reserve (L)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val cleanName = editName.trim()
+                        if (cleanName.isBlank()) {
+                            Toast.makeText(context, "Enter a vehicle name", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        val tank = (editTank.toDoubleOrNull() ?: selectedProfile.tankCapacityLiters).coerceAtLeast(1.0)
+                        val reserve = (editReserve.toDoubleOrNull() ?: selectedProfile.reserveCapacityLiters).coerceAtLeast(0.0)
+                        val (updatedProfiles, updatedEntries) = MileageStore.updateVehicleProfile(
+                            context = context,
+                            oldName = selectedProfile.name,
+                            updatedProfile = VehicleProfile(cleanName, tank, reserve)
+                        )
+                        vehicleProfiles = updatedProfiles
+                        entries = updatedEntries
+                        selectedVehicle = cleanName
+                        showEditVehicleDialog = false
+                        Toast.makeText(context, "Updated $cleanName!", Toast.LENGTH_SHORT).show()
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (vehicleProfiles.size > 1) {
+                        TextButton(
+                            onClick = {
+                                vehicleProfiles = MileageStore.deleteVehicleProfile(context, selectedProfile.name)
+                                selectedVehicle = vehicleProfiles.first().name
+                                showEditVehicleDialog = false
+                                Toast.makeText(context, "Vehicle removed", Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Text("Delete", color = Color(0xFFFB7185))
+                        }
+                    }
+                    TextButton(onClick = { showEditVehicleDialog = false }) { Text("Cancel") }
+                }
+            }
+        )
+    }
+
+    // ==================== MILEAGE CALCULATOR WALKTHROUGH GUIDE ====================
+    if (showGuide) {
+        FeatureWalkthroughDialog(
+            screenTitle = "Mileage & Fuel Log",
+            screenPurpose = "Tracks real-world mileage (km/L) and fuel cost/km for all your bikes and cars—supporting Reserve-to-Reserve fills, speedometer photo scanning, multi-trip grouping, and missed-fill recovery.",
+            steps = listOf(
+                WalkthroughStep(
+                    title = "Quick Calculator vs. Fuel Log",
+                    badge = "Tabs",
+                    whyItExists = "Quick Calculator computes one-off mileage or trip fuel budgets instantly; Fuel Log tracks your ongoing fill-up history over time.",
+                    howToUse = "Switch between the two top tabs anytime—use Fuel Log for regular daily/trip tracking.",
+                    icon = Icons.Default.Calculate,
+                    accent = Color(0xFF818CF8)
+                ),
+                WalkthroughStep(
+                    title = "Vehicle Selector, Rename & Tank Capacity",
+                    badge = "Vehicles",
+                    whyItExists = "Lets you track multiple vehicles separately (e.g., Sport Bike, TVS Jupiter, Car) with each vehicle's exact tank and reserve capacity.",
+                    howToUse = "Tap 'Rename / Tank' to rename default vehicles and set Tank Capacity (e.g., 12 L) & Reserve Capacity (e.g., 2 L). All past logs migrate automatically.",
+                    icon = Icons.Default.Edit,
+                    accent = Color(0xFF38BDF8)
+                ),
+                WalkthroughStep(
+                    title = "Reserve-to-Reserve Fuel Tracking",
+                    badge = "Bike Method",
+                    whyItExists = "Most riders don't fill full tank every time—they put ₹500 when hitting Reserve and ride until the next Reserve hit.",
+                    howToUse = "Keep 'Vehicle hit Reserve?' checked when logging at reserve. LedgeKit auto-calculates liters, tank level %, estimated range, and uses the previous fill's fuel on your next reserve hit for exact km/L.",
+                    icon = Icons.Default.LocalGasStation,
+                    accent = Color(0xFF34D399)
+                ),
+                WalkthroughStep(
+                    title = "Scan Speedometer Photo",
+                    badge = "OCR Scan",
+                    whyItExists = "Reads your odometer automatically from a camera photo or gallery image on both analog and digital meters.",
+                    howToUse = "Tap 'Scan Speedometer Photo' in Quick Calculator or Log Fill-Up. It automatically strips the white/red 1/10th km last digit on analog meters.",
+                    icon = Icons.Default.PhotoCamera,
+                    accent = Color(0xFF10B981)
+                ),
+                WalkthroughStep(
+                    title = "Multi-Trip Refills & Common Avg",
+                    badge = "Trips",
+                    whyItExists = "Groups multiple refills from the same trip (e.g., Ooty Trip, Daily Commute) while keeping your vehicle's overall Common Avg accurate.",
+                    howToUse = "Add a Trip Name when logging a fill-up, then tap any trip card in the horizontal strip to filter its individual fills.",
+                    icon = Icons.Default.Route,
+                    accent = Color(0xFFFBBF24)
+                ),
+                WalkthroughStep(
+                    title = "Smart Missed-Fill Adaptation",
+                    badge = "Self-Healing",
+                    whyItExists = "If you forget to log a petrol refill once, your next entry won't ruin your Common Avg with a fake spike.",
+                    howToUse = "Either check 'Missed logging a previous fill-up?' with an approx. ₹ estimate, or tap the amber 'Missed Fill Detected' banner on any flagged fill-up to adapt it in 1 tap.",
+                    icon = Icons.Default.AutoFixHigh,
+                    accent = Color(0xFFF59E0B)
+                )
+            ),
+            onDismiss = {
+                WalkthroughPrefs.markSeen(context, "mileage_calculator")
+                showGuide = false
             }
         )
     }

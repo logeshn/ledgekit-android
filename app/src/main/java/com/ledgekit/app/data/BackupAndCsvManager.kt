@@ -1,5 +1,6 @@
 package com.ledgekit.app.data
 
+import android.content.Context
 import androidx.room.withTransaction
 
 import org.json.JSONArray
@@ -61,7 +62,7 @@ object BackupAndCsvManager {
     }
 
     // Full JSON Snapshot (ideal for Google Drive Backup via Android's native Drive picker)
-    suspend fun exportFullBackupJson(dao: AppDao): String {
+    suspend fun exportFullBackupJson(dao: AppDao, context: Context? = null): String {
         val root = JSONObject()
         root.put("app", "LedgeKit")
         root.put("version", 3)
@@ -145,10 +146,21 @@ object BackupAndCsvManager {
         }
         root.put("vaultOrders", vArr)
 
-        return root.toString(2)
+        if (context != null) {
+            runCatching {
+                val wtJson = WeightTrackerStore.exportSnapshotJson(context)
+                root.put("weightTracker", JSONObject(wtJson))
+            }
+        }
+
+        val outJson = root.toString(2)
+        if (context != null) {
+            AtomicShadowBackup.writeAtomic(context, "full_ledger_backup", outJson)
+        }
+        return outJson
     }
 
-    suspend fun restoreFullBackupJson(db: AppDatabase, dao: AppDao, jsonStr: String): Int {
+    suspend fun restoreFullBackupJson(db: AppDatabase, dao: AppDao, jsonStr: String, context: Context? = null): Int {
         val root = JSONObject(jsonStr)
         val backupVersion = root.optInt("version", 1)
         if (backupVersion > 3) {
@@ -336,6 +348,12 @@ object BackupAndCsvManager {
                 if (parsedVaultOrders.isNotEmpty()) {
                     parsedVaultOrders.chunked(400).forEach { dao.upsertVaultOrders(it) }
                 }
+            }
+        }
+        if (context != null && root.has("weightTracker")) {
+            val wtObj = root.optJSONObject("weightTracker")
+            if (wtObj != null) {
+                WeightTrackerStore.importSnapshotJson(context, wtObj.toString())
             }
         }
         return parsedTxs.size

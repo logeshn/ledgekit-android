@@ -102,7 +102,8 @@ fun SettingsScreen(
     onReplayWalkthrough: () -> Unit = {},
     onOpenMileage: () -> Unit = {},
     onOpenBills: () -> Unit = {},
-    onOpenSplits: () -> Unit = {}
+    onOpenSplits: () -> Unit = {},
+    onOpenWeight: () -> Unit = {}
 ) {
     var showEditDataSheet by remember { mutableStateOf(false) }
     var activeEditSection by remember { mutableStateOf(EditDataSection.NONE) }
@@ -256,6 +257,29 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Split Bills & IOU Tracker", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("Group trips, shareable links, UPI pay & settle into your wallet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null)
+                }
+            }
+        }
+
+        // Weight Tracker Card
+        item {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, Color(0xFFA78BFA).copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth().clickable { onOpenWeight() }
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(Icons.Default.MonitorWeight, contentDescription = null, tint = Color(0xFFA78BFA), modifier = Modifier.size(28.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Weight Tracker", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("Multi-person weight log, calendar entries, progress chart & auto backup", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null)
                 }

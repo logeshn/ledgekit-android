@@ -5,6 +5,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
+data class VehicleProfile(
+    val name: String,
+    val tankCapacityLiters: Double = 12.0,
+    val reserveCapacityLiters: Double = 2.0
+) {
+    val usableCapacityLiters: Double
+        get() = (tankCapacityLiters - reserveCapacityLiters).coerceAtLeast(0.0)
+}
+
 data class FuelFillEntry(
     val id: String = UUID.randomUUID().toString(),
     val vehicleName: String = "My Bike",
@@ -13,7 +22,8 @@ data class FuelFillEntry(
     val liters: Double,
     val amountPaid: Double,
     val pricePerLiter: Double,
-    val isFullTank: Boolean = true,
+    val isFullTank: Boolean = false,
+    val isReserve: Boolean = false,
     val note: String = "",
     val tripName: String = "",
     val missedPreviousFill: Boolean = false,
@@ -29,7 +39,8 @@ data class FuelEntryMetrics(
     val isMissedFillGap: Boolean = false,
     val isAdaptedWithMissedEstimate: Boolean = false,
     val autoDetectedMissedLiters: Double? = null,
-    val rawUnadjustedMileage: Double? = null
+    val rawUnadjustedMileage: Double? = null,
+    val calculationMethod: String = ""
 )
 
 data class TripMileageSummary(
@@ -61,9 +72,13 @@ object MileageStore {
     private const val PREFS_NAME = "ledgekit_mileage_store"
     private const val KEY_ENTRIES = "fuel_fill_entries_v1"
     private const val KEY_VEHICLES = "fuel_vehicles_v1"
+    private const val KEY_VEHICLE_PROFILES = "fuel_vehicle_profiles_v2"
     private const val KEY_LAST_PRICE = "last_fuel_price_v1"
 
-    private val DEFAULT_VEHICLES = listOf("My Bike", "My Car")
+    private val DEFAULT_PROFILES = listOf(
+        VehicleProfile(name = "My Bike", tankCapacityLiters = 12.0, reserveCapacityLiters = 2.0),
+        VehicleProfile(name = "My Car", tankCapacityLiters = 40.0, reserveCapacityLiters = 6.0)
+    )
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -77,29 +92,156 @@ object MileageStore {
         }
     }
 
-    fun loadVehicles(context: Context): List<String> {
-        val raw = prefs(context).getString(KEY_VEHICLES, null) ?: return DEFAULT_VEHICLES
-        return runCatching {
-            val arr = JSONArray(raw)
-            val list = mutableListOf<String>()
-            for (i in 0 until arr.length()) {
-                val v = arr.optString(i).trim()
-                if (v.isNotBlank() && v !in list) list.add(v)
+    fun loadVehicleProfiles(context: Context): List<VehicleProfile> {
+        val rawProfiles = prefs(context).getString(KEY_VEHICLE_PROFILES, null)
+        if (!rawProfiles.isNullOrBlank()) {
+            val parsed = runCatching {
+                val arr = JSONArray(rawProfiles)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        val name = o.optString("name").trim()
+                        if (name.isNotBlank() && none { it.name.equals(name, ignoreCase = true) }) {
+                            add(
+                                VehicleProfile(
+                                    name = name,
+                                    tankCapacityLiters = o.optDouble("tankCapacityLiters", 12.0).coerceAtLeast(1.0),
+                                    reserveCapacityLiters = o.optDouble("reserveCapacityLiters", 2.0).coerceAtLeast(0.0)
+                                )
+                            )
+                        }
+                    }
+                }
+            }.getOrDefault(emptyList())
+            if (parsed.isNotEmpty()) return parsed
+        }
+
+        // Migrate from legacy string list if present
+        val legacyRaw = prefs(context).getString(KEY_VEHICLES, null)
+        if (!legacyRaw.isNullOrBlank()) {
+            val migrated = runCatching {
+                val arr = JSONArray(legacyRaw)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val name = arr.optString(i).trim()
+                        if (name.isNotBlank() && none { it.name.equals(name, ignoreCase = true) }) {
+                            val isCar = name.contains("car", ignoreCase = true)
+                            add(
+                                VehicleProfile(
+                                    name = name,
+                                    tankCapacityLiters = if (isCar) 40.0 else 12.0,
+                                    reserveCapacityLiters = if (isCar) 6.0 else 2.0
+                                )
+                            )
+                        }
+                    }
+                }
+            }.getOrDefault(emptyList())
+            if (migrated.isNotEmpty()) {
+                saveVehicleProfiles(context, migrated)
+                return migrated
             }
-            if (list.isEmpty()) DEFAULT_VEHICLES else list
-        }.getOrDefault(DEFAULT_VEHICLES)
+        }
+        return DEFAULT_PROFILES
     }
+
+    private fun saveVehicleProfiles(context: Context, profiles: List<VehicleProfile>) {
+        val arr = JSONArray()
+        val legacyArr = JSONArray()
+        profiles.forEach { p ->
+            arr.put(
+                JSONObject().apply {
+                    put("name", p.name)
+                    put("tankCapacityLiters", p.tankCapacityLiters)
+                    put("reserveCapacityLiters", p.reserveCapacityLiters)
+                }
+            )
+            legacyArr.put(p.name)
+        }
+        prefs(context).edit()
+            .putString(KEY_VEHICLE_PROFILES, arr.toString())
+            .putString(KEY_VEHICLES, legacyArr.toString())
+            .apply()
+    }
+
+    fun loadVehicles(context: Context): List<String> =
+        loadVehicleProfiles(context).map { it.name }
 
     fun addVehicle(context: Context, rawName: String): List<String> {
         val name = rawName.trim()
-        val current = loadVehicles(context).toMutableList()
-        if (name.isNotBlank() && current.none { it.equals(name, ignoreCase = true) }) {
-            current.add(name)
-            val arr = JSONArray()
-            current.forEach { arr.put(it) }
-            prefs(context).edit().putString(KEY_VEHICLES, arr.toString()).apply()
+        val isCar = name.contains("car", ignoreCase = true)
+        return addVehicleProfile(
+            context,
+            VehicleProfile(
+                name = name,
+                tankCapacityLiters = if (isCar) 40.0 else 12.0,
+                reserveCapacityLiters = if (isCar) 6.0 else 2.0
+            )
+        ).map { it.name }
+    }
+
+    fun addVehicleProfile(context: Context, profile: VehicleProfile): List<VehicleProfile> {
+        val cleanName = profile.name.trim()
+        val current = loadVehicleProfiles(context).toMutableList()
+        if (cleanName.isNotBlank() && current.none { it.name.equals(cleanName, ignoreCase = true) }) {
+            val safeReserve = profile.reserveCapacityLiters.coerceIn(0.0, (profile.tankCapacityLiters - 0.5).coerceAtLeast(0.0))
+            current.add(
+                profile.copy(
+                    name = cleanName,
+                    tankCapacityLiters = profile.tankCapacityLiters.coerceAtLeast(1.0),
+                    reserveCapacityLiters = safeReserve
+                )
+            )
+            saveVehicleProfiles(context, current)
         }
         return current
+    }
+
+    /**
+     * Renames or updates a vehicle profile (name, tank capacity, reserve capacity) and
+     * automatically migrates all existing FuelFillEntry records for that vehicle to the new name.
+     */
+    fun updateVehicleProfile(
+        context: Context,
+        oldName: String,
+        updatedProfile: VehicleProfile
+    ): Pair<List<VehicleProfile>, List<FuelFillEntry>> {
+        val newName = updatedProfile.name.trim().ifBlank { oldName }
+        val safeTank = updatedProfile.tankCapacityLiters.coerceAtLeast(1.0)
+        val safeReserve = updatedProfile.reserveCapacityLiters.coerceIn(0.0, (safeTank - 0.5).coerceAtLeast(0.0))
+        val cleanProfile = updatedProfile.copy(
+            name = newName,
+            tankCapacityLiters = safeTank,
+            reserveCapacityLiters = safeReserve
+        )
+
+        val profiles = loadVehicleProfiles(context).toMutableList()
+        val idx = profiles.indexOfFirst { it.name.equals(oldName, ignoreCase = true) }
+        if (idx >= 0) {
+            profiles[idx] = cleanProfile
+        } else if (profiles.none { it.name.equals(newName, ignoreCase = true) }) {
+            profiles.add(cleanProfile)
+        }
+        saveVehicleProfiles(context, profiles)
+
+        var entries = loadEntries(context)
+        if (!oldName.equals(newName, ignoreCase = true)) {
+            entries = entries.map { e ->
+                if (e.vehicleName.equals(oldName, ignoreCase = true)) e.copy(vehicleName = newName) else e
+            }
+            saveEntries(context, entries)
+        }
+        return profiles to entries
+    }
+
+    fun deleteVehicleProfile(context: Context, name: String): List<VehicleProfile> {
+        val current = loadVehicleProfiles(context)
+        if (current.size <= 1) return current
+        val updated = current.filterNot { it.name.equals(name, ignoreCase = true) }
+        if (updated.isNotEmpty()) {
+            saveVehicleProfiles(context, updated)
+        }
+        return updated
     }
 
     fun loadEntries(context: Context): List<FuelFillEntry> {
@@ -118,7 +260,8 @@ object MileageStore {
                         liters = o.optDouble("liters", 0.0),
                         amountPaid = o.optDouble("amountPaid", 0.0),
                         pricePerLiter = o.optDouble("pricePerLiter", 0.0),
-                        isFullTank = o.optBoolean("isFullTank", true),
+                        isFullTank = o.optBoolean("isFullTank", false),
+                        isReserve = o.optBoolean("isReserve", false),
                         note = o.optString("note", ""),
                         tripName = o.optString("tripName", ""),
                         missedPreviousFill = o.optBoolean("missedPreviousFill", false),
@@ -144,6 +287,7 @@ object MileageStore {
                     put("amountPaid", e.amountPaid)
                     put("pricePerLiter", e.pricePerLiter)
                     put("isFullTank", e.isFullTank)
+                    put("isReserve", e.isReserve)
                     put("note", e.note)
                     put("tripName", e.tripName)
                     put("missedPreviousFill", e.missedPreviousFill)
@@ -204,7 +348,13 @@ object MileageStore {
         var accumulatedLitersSinceFull = 0.0
         var accumulatedSpendSinceFull = 0.0
 
-        // Running baseline of normal segments for automatic missed-fill anomaly detection
+        // Reserve-to-Reserve tracking window:
+        // When you hit Reserve at Odo1 and put ₹500 (L1 liters), you burn L1 (+ any partial top-ups)
+        // until the NEXT time you hit Reserve at Odo2! So mileage at Odo2 = (Odo2 - Odo1) / (L1 + partials).
+        var lastReserveOdo: Double? = null
+        var litersSinceLastReserve = 0.0
+        var spendSinceLastReserve = 0.0
+
         var normalDistSum = 0.0
         var normalLitersSum = 0.0
         var normalSpendSum = 0.0
@@ -223,14 +373,23 @@ object MileageStore {
             // Case 1: User explicitly marked that a previous fill-up was missed
             if (cur.missedPreviousFill) {
                 if (cur.estimatedMissedLiters > 0.0 && rawDist != null && rawDist > 0.0) {
-                    // Adapt the segment by combining the missed fuel + this fill-up (plus any partial fills since last full)
-                    val adaptedDist = if (cur.isFullTank && lastFullOdo != null && cur.odometerKm > lastFullOdo) {
-                        cur.odometerKm - lastFullOdo
-                    } else {
-                        rawDist
+                    val adaptedDist = when {
+                        cur.isReserve && lastReserveOdo != null && cur.odometerKm > lastReserveOdo ->
+                            cur.odometerKm - lastReserveOdo
+                        cur.isFullTank && lastFullOdo != null && cur.odometerKm > lastFullOdo ->
+                            cur.odometerKm - lastFullOdo
+                        else -> rawDist
                     }
-                    val adaptedLiters = accumulatedLitersSinceFull + cur.estimatedMissedLiters + cur.liters
-                    val adaptedSpend = accumulatedSpendSinceFull + cur.estimatedMissedSpend + cur.amountPaid
+                    val adaptedLiters = if (cur.isReserve && litersSinceLastReserve > 0.0) {
+                        litersSinceLastReserve + cur.estimatedMissedLiters
+                    } else {
+                        accumulatedLitersSinceFull + cur.estimatedMissedLiters + cur.liters
+                    }
+                    val adaptedSpend = if (cur.isReserve && spendSinceLastReserve > 0.0) {
+                        spendSinceLastReserve + cur.estimatedMissedSpend
+                    } else {
+                        accumulatedSpendSinceFull + cur.estimatedMissedSpend + cur.amountPaid
+                    }
                     val adaptedMileage = if (adaptedLiters > 0.0) adaptedDist / adaptedLiters else null
                     val adaptedCostPerKm = if (adaptedDist > 0.0 && adaptedSpend > 0.0) adaptedSpend / adaptedDist else null
 
@@ -239,6 +398,11 @@ object MileageStore {
                         normalLitersSum += adaptedLiters
                         normalSpendSum += adaptedSpend
                         normalSegmentsCount++
+                    }
+                    if (cur.isReserve) {
+                        lastReserveOdo = cur.odometerKm
+                        litersSinceLastReserve = cur.liters
+                        spendSinceLastReserve = cur.amountPaid
                     }
                     if (cur.isFullTank) {
                         lastFullOdo = cur.odometerKm
@@ -256,15 +420,18 @@ object MileageStore {
                             costPerKm = adaptedCostPerKm,
                             isMissedFillGap = false,
                             isAdaptedWithMissedEstimate = true,
-                            rawUnadjustedMileage = if (cur.liters > 0.0) rawDist / cur.liters else null
+                            rawUnadjustedMileage = if (cur.liters > 0.0) rawDist / cur.liters else null,
+                            calculationMethod = if (cur.isReserve) "Reserve Adapted" else "Adapted"
                         )
                     )
                 } else {
-                    // Reset baseline cleanly so unlogged gap doesn't corrupt common average
                     missedGapCount++
                     lastFullOdo = if (cur.isFullTank) cur.odometerKm else null
                     accumulatedLitersSinceFull = 0.0
                     accumulatedSpendSinceFull = 0.0
+                    lastReserveOdo = if (cur.isReserve) cur.odometerKm else null
+                    litersSinceLastReserve = if (cur.isReserve) cur.liters else 0.0
+                    spendSinceLastReserve = if (cur.isReserve) cur.amountPaid else 0.0
                     metricsList.add(
                         FuelEntryMetrics(
                             entry = cur,
@@ -272,39 +439,71 @@ object MileageStore {
                             mileageKmPerL = null,
                             costPerKm = null,
                             isMissedFillGap = true,
-                            rawUnadjustedMileage = if (rawDist != null && cur.liters > 0.0) rawDist / cur.liters else null
+                            rawUnadjustedMileage = if (rawDist != null && cur.liters > 0.0) rawDist / cur.liters else null,
+                            calculationMethod = "Baseline Reset"
                         )
                     )
                 }
                 continue
             }
 
-            // Case 2: Standard calculation (tank-to-tank for full tank, segment for partial)
+            // Case 2: Reserve-to-Reserve, Full-to-Full, or standard segment calculation
             var segDist: Double? = rawDist
             var segLiters = cur.liters
             var segSpend = cur.amountPaid
+            var methodLabel = "Top-Up"
 
-            if (cur.isFullTank) {
+            if (cur.isReserve) {
+                if (lastReserveOdo != null && cur.odometerKm > lastReserveOdo && litersSinceLastReserve > 0.0) {
+                    segDist = cur.odometerKm - lastReserveOdo
+                    segLiters = litersSinceLastReserve
+                    segSpend = spendSinceLastReserve
+                    methodLabel = "Reserve-to-Reserve"
+                } else {
+                    // First reserve fill establishes the starting odometer & fuel poured
+                    segDist = null
+                    segLiters = 0.0
+                    segSpend = 0.0
+                    methodLabel = "Reserve Start"
+                }
+                lastReserveOdo = cur.odometerKm
+                litersSinceLastReserve = cur.liters
+                spendSinceLastReserve = cur.amountPaid
+
+                if (cur.isFullTank) {
+                    lastFullOdo = cur.odometerKm
+                    accumulatedLitersSinceFull = 0.0
+                    accumulatedSpendSinceFull = 0.0
+                }
+            } else if (cur.isFullTank) {
                 if (lastFullOdo != null && cur.odometerKm > lastFullOdo) {
                     segDist = cur.odometerKm - lastFullOdo
                     segLiters = accumulatedLitersSinceFull + cur.liters
                     segSpend = accumulatedSpendSinceFull + cur.amountPaid
+                    methodLabel = "Full-to-Full"
+                } else {
+                    methodLabel = "Full Tank"
                 }
                 lastFullOdo = cur.odometerKm
                 accumulatedLitersSinceFull = 0.0
                 accumulatedSpendSinceFull = 0.0
+                if (lastReserveOdo != null) {
+                    litersSinceLastReserve += cur.liters
+                    spendSinceLastReserve += cur.amountPaid
+                }
             } else {
                 accumulatedLitersSinceFull += cur.liters
                 accumulatedSpendSinceFull += cur.amountPaid
+                if (lastReserveOdo != null) {
+                    litersSinceLastReserve += cur.liters
+                    spendSinceLastReserve += cur.amountPaid
+                }
+                methodLabel = "Partial Top-Up"
             }
 
             val rawSegMileage = if (segDist != null && segDist > 0.0 && segLiters > 0.0) segDist / segLiters else null
             val rawCostPerKm = if (segDist != null && segDist > 0.0 && segSpend > 0.0) segSpend / segDist else null
 
-            // Auto-detect unlogged missed fill-up:
-            // If we have an established baseline average and this segment spikes > 1.65x baseline (with > 150 km covered),
-            // OR exceeds 120 km/L (physically implausible for petrol vehicles), flag it and estimate missed liters
-            // so the common average stays rock-solid!
             val runningBaseline = if (normalSegmentsCount >= 1 && normalLitersSum > 0.0) {
                 normalDistSum / normalLitersSum
             } else null
@@ -323,11 +522,12 @@ object MileageStore {
                     FuelEntryMetrics(
                         entry = cur,
                         distanceSincePrevKm = rawDist,
-                        mileageKmPerL = null, // Protected: don't show bogus 100 km/L as valid mileage
+                        mileageKmPerL = null,
                         costPerKm = null,
                         isMissedFillGap = true,
                         autoDetectedMissedLiters = estMissed,
-                        rawUnadjustedMileage = rawSegMileage
+                        rawUnadjustedMileage = rawSegMileage,
+                        calculationMethod = methodLabel
                     )
                 )
             } else {
@@ -342,7 +542,8 @@ object MileageStore {
                         entry = cur,
                         distanceSincePrevKm = rawDist,
                         mileageKmPerL = rawSegMileage,
-                        costPerKm = rawCostPerKm
+                        costPerKm = rawCostPerKm,
+                        calculationMethod = methodLabel
                     )
                 )
             }
@@ -356,7 +557,6 @@ object MileageStore {
             0.0
         }
 
-        // Common overall average uses only valid + adapted segments (automatically excluding unlogged gaps!)
         val avgMileage = if (normalDistSum > 0.0 && normalLitersSum > 0.0) normalDistSum / normalLitersSum else null
         val avgCostKm = if (normalDistSum > 0.0 && normalSpendSum > 0.0) normalSpendSum / normalDistSum else null
 
@@ -364,7 +564,6 @@ object MileageStore {
         val latestMileage = validMileages.lastOrNull()
         val bestMileage = validMileages.maxOrNull()
 
-        // Compute multi-refill Trip Summaries grouped by tripName
         val tripSummaries = metricsList
             .filter { it.entry.tripName.isNotBlank() }
             .groupBy { it.entry.tripName.trim() }
@@ -373,10 +572,12 @@ object MileageStore {
                 val tripLiters = mList.sumOf { it.entry.liters + it.entry.estimatedMissedLiters }
                 val validSegs = mList.filter { it.mileageKmPerL != null && it.distanceSincePrevKm != null && it.distanceSincePrevKm > 0.0 }
                 val tripDist = validSegs.sumOf { it.distanceSincePrevKm ?: 0.0 }
-                val tripValidLiters = validSegs.sumOf { it.entry.liters + it.entry.estimatedMissedLiters }
-                val tripValidSpend = validSegs.sumOf { it.entry.amountPaid + it.entry.estimatedMissedSpend }
-                val tripAvg = if (tripDist > 0.0 && tripValidLiters > 0.0) tripDist / tripValidLiters else null
-                val tripCostKm = if (tripDist > 0.0 && tripValidSpend > 0.0) tripValidSpend / tripDist else null
+                val tripAvg = if (validSegs.isNotEmpty()) {
+                    validSegs.mapNotNull { it.mileageKmPerL }.average()
+                } else null
+                val tripCostKm = if (validSegs.isNotEmpty()) {
+                    validSegs.mapNotNull { it.costPerKm }.average()
+                } else null
                 TripMileageSummary(
                     tripName = trip,
                     fillCount = mList.size,

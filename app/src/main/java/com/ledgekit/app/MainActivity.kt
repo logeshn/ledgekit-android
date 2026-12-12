@@ -228,6 +228,7 @@ class MainActivity : FragmentActivity() {
             var autoOpenOdometerScanner by remember { mutableStateOf(false) }
             var showRecurringBills by rememberSaveable { mutableStateOf(false) }
             var showSplitBills by rememberSaveable { mutableStateOf(false) }
+            var showWeightTracker by rememberSaveable { mutableStateOf(false) }
             var deepLinkedSplitGroupId by remember { mutableStateOf<String?>(null) }
             var pendingVaultCsv by remember { mutableStateOf("") }
             var pendingVaultJson by remember { mutableStateOf("") }
@@ -767,6 +768,12 @@ class MainActivity : FragmentActivity() {
                         },
                         onLogSettlementToLedger = { tx -> vm.addTransactions(listOf(tx)) }
                     )
+                        } else if (showWeightTracker) {
+                    WeightTrackerScreen(
+                        isDriveConnected = !state.userEmail.isNullOrBlank() && !state.userEmail.equals("offline@local", ignoreCase = true),
+                        onBack = { showWeightTracker = false },
+                        onBackupDriveNow = { requestGoogleAuth(DriveAction.BACKUP) }
+                    )
                         } else {
                     var homeFabVisible by remember { mutableStateOf(true) }
                     LaunchedEffect(tab) { if (tab != 0) homeFabVisible = true }
@@ -817,8 +824,7 @@ class MainActivity : FragmentActivity() {
                                     onOpenMileage = { showMileageCalculator = true },
                                     onOpenBills = { showRecurringBills = true },
                                     onOpenSplits = { showSplitBills = true },
-                                    onOpenBills = { showRecurringBills = true },
-                                    onOpenSplits = { showSplitBills = true },
+                                    onOpenWeight = { showWeightTracker = true },
                                     onFabVisibleChange = { homeFabVisible = it }
                                 )
                                 1 -> CalendarScreen(
@@ -847,6 +853,9 @@ class MainActivity : FragmentActivity() {
                                     onUpdateDisplayName = vm::updateDisplayName,
                                     onReplayWalkthrough = vm::replayOnboarding,
                                     onOpenMileage = { showMileageCalculator = true },
+                                    onOpenBills = { showRecurringBills = true },
+                                    onOpenSplits = { showSplitBills = true },
+                                    onOpenWeight = { showWeightTracker = true },
                                     onToggleBiometricLock = { enable ->
                                         if (enable) {
                                             if (!canUseBiometricAuth()) {

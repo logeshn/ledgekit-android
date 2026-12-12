@@ -40,6 +40,9 @@ import com.ledgekit.app.data.SuggestedTransfer
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
+import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
+import com.ledgekit.app.ui.components.WalkthroughPrefs
+import com.ledgekit.app.ui.components.WalkthroughStep
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -67,6 +70,7 @@ fun SplitBillsScreen(
     var showShareDialog by remember { mutableStateOf(false) }
     var settlingTransfer by remember { mutableStateOf<SuggestedTransfer?>(null) }
     var showImportLinkDialog by remember { mutableStateOf(false) }
+    var showGuide by remember { mutableStateOf(!WalkthroughPrefs.hasSeen(context, "split_bills")) }
 
     val selectedGroup = remember(groups, selectedGroupId) {
         groups.firstOrNull { it.id == selectedGroupId } ?: groups.firstOrNull()
@@ -113,6 +117,9 @@ fun SplitBillsScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showGuide = true }) {
+                        Icon(Icons.Default.HelpOutline, contentDescription = "Guide", tint = Color(0xFF818CF8))
+                    }
                     IconButton(onClick = { showImportLinkDialog = true }) {
                         Icon(Icons.Default.Download, contentDescription = "Import Link", tint = Color(0xFF94A3B8))
                     }
@@ -508,6 +515,66 @@ fun SplitBillsScreen(
                 selectedGroupId = imported.id
                 showImportLinkDialog = false
                 Toast.makeText(context, "Imported '${imported.name}'!", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+    if (showGuide) {
+        FeatureWalkthroughDialog(
+            screenTitle = "Split Bills & IOUs",
+            screenPurpose = "Tracks shared trip, dinner, or roommate expenses, calculates the fewest transfers needed to settle up, lets friends view the split via a private link, and syncs settlements straight into your LedgeKit wallet.",
+            steps = listOf(
+                WalkthroughStep(
+                    title = "+ New Group & UPI ID",
+                    badge = "Setup",
+                    whyItExists = "Organizes shared expenses by trip or occasion (e.g., Ooty Trip, Dinner) and optionally attaches your UPI ID so friends get a 1-tap Pay button.",
+                    howToUse = "Tap '+ New Group', enter the group name, comma-separated member names (keep 'You' included), and your optional UPI ID.",
+                    icon = Icons.Default.Groups,
+                    accent = Color(0xFF38BDF8)
+                ),
+                WalkthroughStep(
+                    title = "+ Add Split",
+                    badge = "Log",
+                    whyItExists = "Records who paid for an item and who shared it (all members or a chosen subset).",
+                    howToUse = "Tap '+ Add Split', enter the item & ₹ amount, pick who paid, and toggle the members sharing that cost.",
+                    icon = Icons.Default.Add,
+                    accent = Color(0xFF6366F1)
+                ),
+                WalkthroughStep(
+                    title = "Who Owes Whom",
+                    badge = "Auto Math",
+                    whyItExists = "Simplifies all group expenses into the minimum number of transfers so nobody has to do manual math.",
+                    howToUse = "Check the 'WHO OWES WHOM' card anytime to see exact transfer amounts between friends.",
+                    icon = Icons.Default.SwapHoriz,
+                    accent = Color(0xFFFBBF24)
+                ),
+                WalkthroughStep(
+                    title = "Settle & Sync to Wallet",
+                    badge = "Ledger Sync",
+                    whyItExists = "Marks a debt as paid and optionally logs the incoming or outgoing amount straight into your main LedgeKit wallet balance.",
+                    howToUse = "Tap 'Settle' next to any transfer, keep 'Sync to Main Wallet' ON, pick your wallet, and confirm.",
+                    icon = Icons.Default.AccountBalanceWallet,
+                    accent = Color(0xFF34D399)
+                ),
+                WalkthroughStep(
+                    title = "Share Link & Offline HTML Card",
+                    badge = "Share",
+                    whyItExists = "Lets friends view the full split breakdown and UPI pay button in their browser with zero server or login required.",
+                    howToUse = "Tap the Share icon or 'Share Link' button to send a WhatsApp summary + GitHub Pages link, or share an Offline HTML Card that opens directly in any browser.",
+                    icon = Icons.Default.Share,
+                    accent = Color(0xFF38BDF8)
+                ),
+                WalkthroughStep(
+                    title = "Import Shared Link",
+                    badge = "Import",
+                    whyItExists = "Lets you import a split group that a friend shared with you.",
+                    howToUse = "Tap the Download icon in the top bar and paste any LedgeKit split link.",
+                    icon = Icons.Default.Download,
+                    accent = Color(0xFF818CF8)
+                )
+            ),
+            onDismiss = {
+                WalkthroughPrefs.markSeen(context, "split_bills")
+                showGuide = false
             }
         )
     }

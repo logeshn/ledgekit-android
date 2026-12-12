@@ -17,7 +17,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.EventRepeat
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -61,6 +64,7 @@ fun HomeScreen(
     onOpenMileage: () -> Unit = {},
     onOpenBills: () -> Unit = {},
     onOpenSplits: () -> Unit = {},
+    onOpenWeight: () -> Unit = {},
     onFabVisibleChange: (Boolean) -> Unit = {}
 ) {
     var dialPage by remember { mutableIntStateOf(0) }
@@ -80,9 +84,14 @@ fun HomeScreen(
         }
     }
     val displayName = remember(state.userName, state.userEmail) {
-        state.userName?.takeIf { it.isNotBlank() }
-            ?: state.userEmail?.substringBefore("@")?.replace(".", " ")?.replaceFirstChar { it.uppercase() }
-            ?: "LedgeKit User"
+        val rawName = state.userName?.trim().orEmpty()
+        val isPlaceholder = rawName.isBlank() || rawName.equals("Local User", ignoreCase = true) || rawName.equals("LedgeKit User", ignoreCase = true)
+        when {
+            !isPlaceholder -> rawName
+            !state.userEmail.isNullOrBlank() && !state.userEmail.equals("offline@local", ignoreCase = true) ->
+                state.userEmail.substringBefore("@").replace(".", " ").replaceFirstChar { it.uppercase() }
+            else -> ""
+        }
     }
 
     val calNow = remember { Calendar.getInstance() }
@@ -294,6 +303,21 @@ fun HomeScreen(
                                 Text("Splits", color = Color(0xFFBAE6FD), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = Color(0xFF1E1630),
+                            border = BorderStroke(1.dp, Color(0xFFA78BFA).copy(alpha = 0.7f)),
+                            modifier = Modifier.clickable { onOpenWeight() }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(Icons.Default.MonitorWeight, contentDescription = "Weight", tint = Color(0xFFA78BFA), modifier = Modifier.size(15.dp))
+                                Text("Weight", color = Color(0xFFDDD6FE), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                     }
                     IconButton(onClick = onViewAllTransactions) {
                         Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = Color(0xFFCBD5E1))
@@ -301,20 +325,37 @@ fun HomeScreen(
                 }
 
                 Column(modifier = Modifier.padding(horizontal = 4.dp)) {
-                    Text(
-                        text = greetingText,
-                        color = Color(0xFFF1F5F9),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = displayName,
-                        color = Color.White,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (displayName.isNotBlank()) {
+                        Text(
+                            text = greetingText,
+                            color = Color(0xFFF1F5F9),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = displayName,
+                            color = Color.White,
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else {
+                        Text(
+                            text = greetingText,
+                            color = Color.White,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Your financial overview",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
 
                 // Wallet / Account Cards Row (e.g. Expense Tracker, Kulfi Business)

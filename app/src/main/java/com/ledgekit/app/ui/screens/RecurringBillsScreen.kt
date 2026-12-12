@@ -34,6 +34,9 @@ import com.ledgekit.app.data.RecurringBill
 import com.ledgekit.app.data.RecurringBillsStore
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.WalletEntity
+import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
+import com.ledgekit.app.ui.components.WalkthroughPrefs
+import com.ledgekit.app.ui.components.WalkthroughStep
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -54,6 +57,7 @@ fun RecurringBillsScreen(
     var filterMode by remember { mutableIntStateOf(0) } // 0=All, 1=Due Soon, 2=Auto-Log, 3=Paused
     var showEditDialog by remember { mutableStateOf(false) }
     var editingBill by remember { mutableStateOf<RecurringBill?>(null) }
+    var showGuide by remember { mutableStateOf(!WalkthroughPrefs.hasSeen(context, "recurring_bills")) }
 
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
     val monthlyTotal = remember(bills) { RecurringBillsStore.monthlyEquivalentTotal(bills) }
@@ -109,6 +113,11 @@ fun RecurringBillsScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showGuide = true }) {
+                        Icon(Icons.Default.HelpOutline, contentDescription = "Guide", tint = Color(0xFF818CF8))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF10131C))
@@ -406,6 +415,66 @@ fun RecurringBillsScreen(
                 showEditDialog = false
                 editingBill = null
                 Toast.makeText(context, "Deleted bill", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+    if (showGuide) {
+        FeatureWalkthroughDialog(
+            screenTitle = "Recurring Bills",
+            screenPurpose = "Tracks all your fixed monthly/yearly bills (EMIs, rent, broadband, mobile recharge, OTT) in one place so you never miss a due date and always know your fixed monthly burn.",
+            steps = listOf(
+                WalkthroughStep(
+                    title = "Monthly Fixed & Due KPIs",
+                    badge = "Overview",
+                    whyItExists = "Converts weekly, monthly, quarterly, and yearly bills into one clear Monthly Fixed Cost figure, while counting how many bills are due soon.",
+                    howToUse = "Check the top 3 cards anytime to see your fixed monthly commitment and active Auto-Log bills.",
+                    icon = Icons.Default.Analytics,
+                    accent = Color(0xFF818CF8)
+                ),
+                WalkthroughStep(
+                    title = "Filter Pills (All / Due Soon / Auto-Log / Paused)",
+                    badge = "Filter",
+                    whyItExists = "Quickly narrows your list to bills needing attention right now.",
+                    howToUse = "Tap 'Due Soon' to focus on upcoming or overdue bills, or 'Paused' to review inactive subscriptions.",
+                    icon = Icons.Default.FilterList,
+                    accent = Color(0xFFFBBF24)
+                ),
+                WalkthroughStep(
+                    title = "+ Add Bill & Presets",
+                    badge = "Create",
+                    whyItExists = "Lets you add EMIs, rent, broadband, OTT, electricity, or insurance with custom due dates and billing cycles.",
+                    howToUse = "Tap '+ Add Bill', pick a quick tag chip, enter amount, cycle, wallet, and Next Due Date.",
+                    icon = Icons.Default.Add,
+                    accent = Color(0xFF6366F1)
+                ),
+                WalkthroughStep(
+                    title = "Due Alert Lead Time",
+                    badge = "Alerts",
+                    whyItExists = "Sends you an Android notification before a bill is due so you can keep balance ready.",
+                    howToUse = "Inside Add/Edit Bill, pick 0 (Same day), 1d, 2d, 3d, or 5d before the due date.",
+                    icon = Icons.Default.NotificationsActive,
+                    accent = Color(0xFFF59E0B)
+                ),
+                WalkthroughStep(
+                    title = "Auto-Log on Due Date",
+                    badge = "Automation",
+                    whyItExists = "Automatically creates an expense entry in your chosen LedgeKit wallet when the due date arrives and advances the bill to the next cycle.",
+                    howToUse = "Toggle 'Auto-Log on Due Date' ON for fixed auto-debit bills like EMIs or OTT plans.",
+                    icon = Icons.Default.Bolt,
+                    accent = Color(0xFF34D399)
+                ),
+                WalkthroughStep(
+                    title = "Mark Paid & Log",
+                    badge = "1-Tap Action",
+                    whyItExists = "For manual bills, logs the expense directly to your wallet and moves the due date forward by one billing cycle in a single tap.",
+                    howToUse = "Tap the green 'Mark Paid & Log' button on any bill card right after paying it.",
+                    icon = Icons.Default.CheckCircle,
+                    accent = Color(0xFF10B981)
+                )
+            ),
+            onDismiss = {
+                WalkthroughPrefs.markSeen(context, "recurring_bills")
+                showGuide = false
             }
         )
     }

@@ -199,7 +199,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     private val appPrefs = application.getSharedPreferences("ledgekit_prefs", Context.MODE_PRIVATE)
     private val initialEmail = GoogleDriveAuthManager.getSavedEmail(application) ?: "offline@local"
-    private val initialName = GoogleDriveAuthManager.getSavedName(application) ?: "Local User"
+    private val initialName = GoogleDriveAuthManager.getSavedName(application)?.takeUnless { it.equals("Local User", ignoreCase = true) } ?: ""
     private val initialLastSync = GoogleDriveAuthManager.getLastSyncTime(application)
     private val initialBiometricLock = appPrefs.getBoolean("biometric_lock_enabled", false)
     private val initialOnboardingCompleted = appPrefs.getBoolean("onboarding_completed", false)
@@ -377,15 +377,15 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         GoogleDriveAuthManager.clearSession(getApplication())
-        GoogleDriveAuthManager.saveSignedInUser(getApplication(), "offline@local", "Local User")
+        GoogleDriveAuthManager.saveSignedInUser(getApplication(), "offline@local", "")
         userEmailFlow.value = "offline@local"
-        userNameFlow.value = "Local User"
+        userNameFlow.value = ""
         lastSyncFlow.value = 0L
     }
 
     fun backupToSignedInDrive(accessToken: String, onDone: (Result<Unit>) -> Unit) = viewModelScope.launch {
         val result = runCatching {
-            val json = BackupAndCsvManager.exportFullBackupJson(dao)
+            val json = BackupAndCsvManager.exportFullBackupJson(dao, getApplication())
             GoogleDriveAuthManager.uploadBackupToDrive(accessToken, json)
             val now = System.currentTimeMillis()
             GoogleDriveAuthManager.saveLastSyncTime(getApplication(), now)
@@ -406,7 +406,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         val result = runCatching {
             val json = GoogleDriveAuthManager.downloadBackupFromDrive(accessToken)
             val count = withContext(Dispatchers.Default) {
-                BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, json)
+                BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, json, getApplication())
             }
             resetOrderVaultPrefsAfterRestore()
             count
@@ -425,9 +425,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         accentHex.value = hex
     }
     fun continueOfflineLocal() {
-        GoogleDriveAuthManager.saveSignedInUser(getApplication(), "offline@local", "Local User")
+        GoogleDriveAuthManager.saveSignedInUser(getApplication(), "offline@local", "")
         userEmailFlow.value = "offline@local"
-        userNameFlow.value = "Local User"
+        userNameFlow.value = ""
     }
 
     fun addTransactions(txs: List<TransactionEntity>) = viewModelScope.launch {
@@ -1004,7 +1004,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun exportDriveJson(onReady: (Result<String>) -> Unit) = viewModelScope.launch {
         val result = withContext(Dispatchers.Default) {
-            runCatching { BackupAndCsvManager.exportFullBackupJson(dao) }
+            runCatching { BackupAndCsvManager.exportFullBackupJson(dao, getApplication()) }
         }
         onReady(result)
     }
