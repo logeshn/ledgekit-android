@@ -3,7 +3,7 @@
 All notable changes to **LedgeKit** are documented here.
 
 ## v4.0.14 (`versionCode = 148`)
-- **Coordinated Toolchain Upgrade:** Upgraded AGP (`8.5.2` → `8.10.1`), Gradle wrapper (`8.7` → `8.11.1`), Kotlin & Compose Compiler plugin (`2.0.21` → `2.1.21`), KSP (`2.0.21-1.0.25` → `2.1.21-2.0.2`), Room (`2.6.1` → `2.7.2`), SQLite (`2.4.0` → `2.5.1`), Compose BOM (`2024.09.00` → `2025.05.01`), and core AndroidX libraries (`core-ktx` `1.16.0`, `lifecycle` `2.9.1`, `activity-compose` `1.10.1`, `work-runtime-ktx` `2.10.2`).
+- **Coordinated Toolchain Upgrade:** Upgraded AGP (`8.5.2` → `8.10.1`), Gradle wrapper (`8.7` → `8.11.1`), Kotlin & Compose Compiler plugin (`2.0.21` → `2.1.21`), KSP (`2.0.21-1.0.25` → `2.1.21-2.0.1`), Room (`2.6.1` → `2.7.2`), SQLite (`2.4.0` → `2.5.1`), Compose BOM (`2024.09.00` → `2025.05.01`), and core AndroidX libraries (`core-ktx` `1.16.0`, `lifecycle` `2.9.1`, `activity-compose` `1.10.1`, `work-runtime-ktx` `2.10.2`).
 - **Native API 36 Support:** Removed `android.suppressUnsupportedCompileSdk=36` from `gradle.properties` now that AGP `8.10.1` natively supports `compileSdk = 36`.
 - **Schema Cleanup:** Removed leftover `app/schemas/.gitkeep` and aligned `generate-wrapper-and-schemas.yml` to Gradle `8.11.1`.
 
