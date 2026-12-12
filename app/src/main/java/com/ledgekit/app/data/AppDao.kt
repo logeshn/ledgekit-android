@@ -137,6 +137,36 @@ interface AppDao {
     ): Double
 
     @Query(
+        "SELECT COALESCE(SUM(CASE WHEN amountPaise != 0 THEN amountPaise ELSE CAST(ROUND(amount * 100.0) AS INTEGER) END), 0) " +
+            "FROM transactions WHERE isPaid = 1 AND type = :type AND dateMillis >= :fromMillis AND dateMillis < :toMillis"
+    )
+    suspend fun sumAmountPaiseByTypeInRange(type: String, fromMillis: Long, toMillis: Long): Long
+
+    @Query(
+        "SELECT COALESCE(SUM(CASE WHEN amountPaise != 0 THEN amountPaise ELSE CAST(ROUND(amount * 100.0) AS INTEGER) END), 0) " +
+            "FROM transactions WHERE isPaid = 1 AND type = :type AND walletId = :walletId " +
+            "AND dateMillis >= :fromMillis AND dateMillis < :toMillis"
+    )
+    suspend fun sumAmountPaiseByTypeForWalletInRange(
+        type: String,
+        walletId: Long,
+        fromMillis: Long,
+        toMillis: Long
+    ): Long
+
+    @Query(
+        "SELECT COALESCE(SUM(CASE WHEN amountPaise != 0 THEN amountPaise ELSE CAST(ROUND(amount * 100.0) AS INTEGER) END), 0) " +
+            "FROM transactions WHERE isPaid = 1 AND type = :type AND walletId IN (:walletIds) " +
+            "AND dateMillis >= :fromMillis AND dateMillis < :toMillis"
+    )
+    suspend fun sumAmountPaiseByTypeForWalletsInRange(
+        type: String,
+        walletIds: List<Long>,
+        fromMillis: Long,
+        toMillis: Long
+    ): Long
+
+    @Query(
         "SELECT categoryId AS categoryId, COALESCE(SUM(amount), 0.0) AS total " +
             "FROM transactions WHERE isPaid = 1 AND type = 'EXPENSE' " +
             "AND dateMillis >= :fromMillis AND dateMillis < :toMillis " +

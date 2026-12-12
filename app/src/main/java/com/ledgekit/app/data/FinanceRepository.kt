@@ -69,17 +69,24 @@ class FinanceRepository(
         toMillis: Long,
         walletId: Long? = null
     ): Pair<Double, Double> {
-        val inc = if (walletId != null) {
-            dao.sumAmountByTypeForWalletInRange(TxType.INCOME, walletId, fromMillis, toMillis)
+        val (incPaise, expPaise) = if (walletId != null) {
+            dao.sumAmountPaiseByTypeForWalletInRange(TxType.INCOME, walletId, fromMillis, toMillis) to
+                dao.sumAmountPaiseByTypeForWalletInRange(TxType.EXPENSE, walletId, fromMillis, toMillis)
         } else {
-            dao.sumAmountByTypeInRange(TxType.INCOME, fromMillis, toMillis)
+            val wallets = dao.getWalletsOnce()
+            val primaryIso = CurrencyCatalog.resolveIsoCode(wallets.firstOrNull()?.currencySymbol ?: "₹")
+            val primaryIds = wallets
+                .filter { CurrencyCatalog.resolveIsoCode(it.currencySymbol) == primaryIso }
+                .map { it.id }
+            if (primaryIds.isNotEmpty() && primaryIds.size < wallets.size) {
+                dao.sumAmountPaiseByTypeForWalletsInRange(TxType.INCOME, primaryIds, fromMillis, toMillis) to
+                    dao.sumAmountPaiseByTypeForWalletsInRange(TxType.EXPENSE, primaryIds, fromMillis, toMillis)
+            } else {
+                dao.sumAmountPaiseByTypeInRange(TxType.INCOME, fromMillis, toMillis) to
+                    dao.sumAmountPaiseByTypeInRange(TxType.EXPENSE, fromMillis, toMillis)
+            }
         }
-        val exp = if (walletId != null) {
-            dao.sumAmountByTypeForWalletInRange(TxType.EXPENSE, walletId, fromMillis, toMillis)
-        } else {
-            dao.sumAmountByTypeInRange(TxType.EXPENSE, fromMillis, toMillis)
-        }
-        return inc to exp
+        return Money.fromPaise(incPaise) to Money.fromPaise(expPaise)
     }
 
     /**

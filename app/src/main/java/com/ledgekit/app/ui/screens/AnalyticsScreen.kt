@@ -102,7 +102,7 @@ fun AnalyticsScreen(
 
     // Direct Room SQL SUM aggregates for selected period + wallet (avoids scanning full ledger in memory)
     var sqlPeriodTotals by remember { mutableStateOf<Pair<Double, Double>?>(null) }
-    LaunchedEffect(selectedRange, insightsWalletId, state.transactions.size, loadSqlPeriodTotals) {
+    LaunchedEffect(selectedRange, insightsWalletId, state.transactions, loadSqlPeriodTotals) {
         if (loadSqlPeriodTotals != null) {
             val cutoff = selectedRange.days?.let { System.currentTimeMillis() - it.toLong() * 86_400_000L } ?: 0L
             sqlPeriodTotals = runCatching {

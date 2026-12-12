@@ -57,7 +57,9 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -2798,6 +2800,8 @@ private fun SwiggyAppCaptureDialog(
     )
 }
 
+private val OrderVaultPersistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun OrderVaultWebView(
@@ -2815,7 +2819,6 @@ private fun OrderVaultWebView(
     val currentStatus by rememberUpdatedState(onSyncStatus)
     val currentFinished by rememberUpdatedState(onSyncFinished)
     val currentProgress by rememberUpdatedState(onProgressChanged)
-    val bridgeScope = rememberCoroutineScope()
 
     AndroidView(
         modifier = Modifier.fillMaxSize(),
@@ -2871,7 +2874,7 @@ private fun OrderVaultWebView(
                             val parsed = OrderVaultStore.extractOrdersFromJson(currentPlatform, body, url, failedIds)
                             if (failedIds.isNotEmpty()) {
                                 val failedSnapshot = failedIds.toSet()
-                                bridgeScope.launch(Dispatchers.IO) {
+                                OrderVaultPersistScope.launch {
                                     OrderVaultStore.purgeOrdersSuspend(ctx.applicationContext, failedSnapshot)
                                 }
                                 post { currentPurgeFailed(failedSnapshot) }
@@ -2880,7 +2883,7 @@ private fun OrderVaultWebView(
                                 val platformLabel = currentPlatform.label
                                 val bodyLen = body.length
                                 val rejCount = failedIds.size
-                                bridgeScope.launch(Dispatchers.IO) {
+                                OrderVaultPersistScope.launch {
                                     val mergeRes = OrderVaultStore.mergeOrdersDetailedSuspend(ctx.applicationContext, parsed)
                                     AppLogger.vault("[$platformLabel] OK ${bodyLen}B -> parsed=${parsed.size}, new=${mergeRes.newlyAddedCount}, upd=${mergeRes.updatedCount}, rej=$rejCount | $url")
                                     post { currentCallback(parsed, mergeRes) }
