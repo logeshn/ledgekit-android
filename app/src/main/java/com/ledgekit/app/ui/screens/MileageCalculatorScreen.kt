@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEntity
+import com.ledgekit.app.data.FuelEntryMetrics
 import com.ledgekit.app.data.FuelFillEntry
 import com.ledgekit.app.data.MileageStore
 import com.ledgekit.app.data.OdometerCandidate
@@ -106,6 +107,8 @@ fun MileageCalculatorScreen(
     var showLogFillDialog by remember { mutableStateOf(false) }
     var logFillOdoInput by remember { mutableStateOf("") }
     var showAddVehicleDialog by remember { mutableStateOf(false) }
+    var selectedTripFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var adaptingMetric by remember { mutableStateOf<FuelEntryMetrics?>(null) }
     var newVehicleInput by remember { mutableStateOf("") }
 
     // Speedometer OCR Scan state
@@ -644,9 +647,13 @@ fun MileageCalculatorScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 MileageKpiCard(
-                                    label = "Avg Mileage",
+                                    label = "Common Avg",
                                     value = summary.averageMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "—",
-                                    sub = summary.bestMileageKmPerL?.let { String.format(Locale.US, "Best %.1f km/L", it) } ?: "Log 2+ fill-ups",
+                                    sub = if (summary.missedGapCount > 0) {
+                                        "${summary.missedGapCount} missed gap(s) adapted"
+                                    } else {
+                                        summary.bestMileageKmPerL?.let { String.format(Locale.US, "Best %.1f km/L", it) } ?: "Log 2+ fill-ups"
+                                    },
                                     accent = Color(0xFF34D399),
                                     modifier = Modifier.weight(1f)
                                 )
@@ -677,7 +684,86 @@ fun MileageCalculatorScreen(
                         }
                     }
 
-                    if (summary.entriesWithMetrics.isEmpty()) {
+                    // Multi-Trip Refill Summaries + Trip Filter Strip
+                    if (summary.trips.isNotEmpty()) {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Trips & Refill Groups (${summary.trips.size})",
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (selectedTripFilter != null) {
+                                        Text(
+                                            text = "Show All",
+                                            color = Color(0xFF818CF8),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.clickable { selectedTripFilter = null }
+                                        )
+                                    }
+                                }
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(summary.trips, key = { it.tripName }) { tr ->
+                                        val isTripSel = selectedTripFilter.equals(tr.tripName, ignoreCase = true)
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = if (isTripSel) Color(0xFF1E223B) else Color(0xFF151922),
+                                            border = BorderStroke(if (isTripSel) 1.2.dp else 0.8.dp, if (isTripSel) Color(0xFF818CF8) else Color(0xFF23293A)),
+                                            modifier = Modifier
+                                                .widthIn(min = 165.dp)
+                                                .clickable {
+                                                    selectedTripFilter = if (isTripSel) null else tr.tripName
+                                                }
+                                        ) {
+                                            Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Text(
+                                                    text = tr.tripName,
+                                                    color = Color.White,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = tr.avgMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "Baseline fill",
+                                                    color = Color(0xFF34D399),
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.ExtraBold
+                                                )
+                                                Text(
+                                                    text = "${tr.fillCount} refill${if (tr.fillCount == 1) "" else "s"} • ${formatINR(tr.totalSpend)}",
+                                                    color = Color(0xFF94A3B8),
+                                                    fontSize = 10.sp
+                                                )
+                                                if (tr.totalDistanceKm > 0.0) {
+                                                    Text(
+                                                        text = String.format(Locale.US, "%.0f km • ₹%.2f/km", tr.totalDistanceKm, tr.avgCostPerKm ?: 0.0),
+                                                        color = Color(0xFF64748B),
+                                                        fontSize = 10.sp
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    val displayedMetrics = if (selectedTripFilter == null) {
+                        summary.entriesWithMetrics
+                    } else {
+                        summary.entriesWithMetrics.filter { it.entry.tripName.equals(selectedTripFilter, ignoreCase = true) }
+                    }
+
+                    if (displayedMetrics.isEmpty()) {
                         item {
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
@@ -700,7 +786,7 @@ fun MileageCalculatorScreen(
                             }
                         }
                     } else {
-                        items(summary.entriesWithMetrics, key = { it.entry.id }) { m ->
+                        items(displayedMetrics, key = { it.entry.id }) { m ->
                             val e = m.entry
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
@@ -739,6 +825,35 @@ fun MileageCalculatorScreen(
                                                     )
                                                 }
                                             }
+                                            if (e.tripName.isNotBlank()) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(99.dp),
+                                                    color = Color(0xFF6366F1).copy(alpha = 0.22f)
+                                                ) {
+                                                    Text(
+                                                        text = e.tripName,
+                                                        color = Color(0xFFA5B4FC),
+                                                        fontSize = 9.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                            if (m.isAdaptedWithMissedEstimate) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(99.dp),
+                                                    color = Color(0xFF0EA5E9).copy(alpha = 0.22f)
+                                                ) {
+                                                    Text(
+                                                        text = "Adapted",
+                                                        color = Color(0xFF7DD3FC),
+                                                        fontSize = 9.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
                                             if (!e.isFullTank) {
                                                 Text("Partial", color = Color(0xFFF59E0B), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                             }
@@ -758,12 +873,39 @@ fun MileageCalculatorScreen(
                                         )
                                         Text(
                                             text = String.format(Locale.US, "%.2f L @ ₹%.2f/L", e.liters, e.pricePerLiter) +
+                                                (if (e.estimatedMissedLiters > 0.0) String.format(Locale.US, " (+%.1f L missed)", e.estimatedMissedLiters) else "") +
                                                 if (e.note.isNotBlank()) " • ${e.note}" else "",
                                             color = Color(0xFF64748B),
                                             fontSize = 11.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                        if (m.isMissedFillGap) {
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = Color(0xFFF59E0B).copy(alpha = 0.16f),
+                                                border = BorderStroke(0.7.dp, Color(0xFFF59E0B).copy(alpha = 0.5f)),
+                                                modifier = Modifier
+                                                    .padding(top = 3.dp)
+                                                    .clickable { adaptingMetric = m }
+                                            ) {
+                                                Text(
+                                                    text = if (m.autoDetectedMissedLiters != null) {
+                                                        String.format(
+                                                            Locale.US,
+                                                            "Missed fill detected (~%.1f L) • Excluded from avg • Tap to adapt →",
+                                                            m.autoDetectedMissedLiters
+                                                        )
+                                                    } else {
+                                                        "Missed previous fill • Baseline reset • Tap to add missed fuel →"
+                                                    },
+                                                    color = Color(0xFFFCD34D),
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
                                         Text(
@@ -798,8 +940,11 @@ fun MileageCalculatorScreen(
         val lastOdo = summary.entriesWithMetrics.firstOrNull()?.entry?.odometerKm
         var amtStr by remember { mutableStateOf("") }
         var priceStr by remember { mutableStateOf(String.format(Locale.US, "%.2f", MileageStore.getLastFuelPrice(context))) }
+        var tripStr by remember { mutableStateOf(selectedTripFilter.orEmpty()) }
         var noteStr by remember { mutableStateOf("") }
         var fullTank by remember { mutableStateOf(true) }
+        var missedPrevFill by remember { mutableStateOf(false) }
+        var missedAmtStr by remember { mutableStateOf("") }
         var alsoAddToLedger by remember { mutableStateOf(true) }
 
         val amtVal = amtStr.toDoubleOrNull() ?: 0.0
@@ -862,12 +1007,46 @@ fun MileageCalculatorScreen(
                         )
                     }
                     OutlinedTextField(
+                        value = tripStr,
+                        onValueChange = { tripStr = it },
+                        label = { Text("Trip Name (optional, e.g. Chennai Trip)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    val tripSuggestions = (listOf("Daily Commute") + summary.trips.map { it.tripName }).distinct().take(4)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(tripSuggestions) { sug ->
+                            FilterChip(
+                                selected = tripStr.equals(sug, ignoreCase = true),
+                                onClick = { tripStr = if (tripStr.equals(sug, ignoreCase = true)) "" else sug },
+                                label = { Text(sug, fontSize = 10.sp) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
                         value = noteStr,
                         onValueChange = { noteStr = it },
                         label = { Text("Station / Note (optional)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clickable { missedPrevFill = !missedPrevFill }
+                    ) {
+                        Checkbox(checked = missedPrevFill, onCheckedChange = { missedPrevFill = it })
+                        Text("Missed logging a previous fill-up?", fontSize = 12.sp)
+                    }
+                    if (missedPrevFill) {
+                        OutlinedTextField(
+                            value = missedAmtStr,
+                            onValueChange = { missedAmtStr = it },
+                            label = { Text("Approx. missed fuel ₹ (leave blank to reset)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().clickable { fullTank = !fullTank }
@@ -893,6 +1072,8 @@ fun MileageCalculatorScreen(
                             return@Button
                         }
                         val now = System.currentTimeMillis()
+                        val missedSpendVal = if (missedPrevFill) (missedAmtStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0) else 0.0
+                        val missedLitersVal = if (missedSpendVal > 0.0 && priceVal > 0.0) missedSpendVal / priceVal else 0.0
                         val entry = FuelFillEntry(
                             vehicleName = selectedVehicle,
                             dateMillis = now,
@@ -901,7 +1082,11 @@ fun MileageCalculatorScreen(
                             amountPaid = amtVal,
                             pricePerLiter = priceVal,
                             isFullTank = fullTank,
-                            note = noteStr.trim()
+                            note = noteStr.trim(),
+                            tripName = tripStr.trim(),
+                            missedPreviousFill = missedPrevFill,
+                            estimatedMissedLiters = missedLitersVal,
+                            estimatedMissedSpend = missedSpendVal
                         )
                         entries = MileageStore.addEntry(context, entry)
                         if (alsoAddToLedger) {
@@ -1043,6 +1228,75 @@ fun MileageCalculatorScreen(
                 }
                 scanResult = null
                 Toast.makeText(context, "Odometer set to $chosenKm km", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+
+    // ==================== ADAPT MISSED FILL-UP DIALOG ====================
+    adaptingMetric?.let { m ->
+        val e = m.entry
+        val suggestedLiters = m.autoDetectedMissedLiters ?: 0.0
+        val suggestedRupees = if (suggestedLiters > 0.0 && e.pricePerLiter > 0.0) suggestedLiters * e.pricePerLiter else 0.0
+        var estSpendInput by remember(m) {
+            mutableStateOf(if (suggestedRupees > 0.0) String.format(Locale.US, "%.0f", suggestedRupees) else "")
+        }
+
+        AlertDialog(
+            onDismissRequest = { adaptingMetric = null },
+            title = { Text("Adapt Missed Fill-Up", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (m.autoDetectedMissedLiters != null) {
+                            String.format(
+                                Locale.US,
+                                "This fill covered %.0f km with %.2f L (%.1f km/L raw). Based on your average, roughly %.1f L (≈ %s) was missed in between.",
+                                m.distanceSincePrevKm ?: 0.0,
+                                e.liters,
+                                m.rawUnadjustedMileage ?: 0.0,
+                                m.autoDetectedMissedLiters,
+                                formatINR(suggestedRupees)
+                            )
+                        } else {
+                            "Enter the approximate ₹ spent on the missed fill-up so LedgeKit can adapt this segment's mileage & spend."
+                        },
+                        fontSize = 12.sp,
+                        color = Color(0xFF94A3B8)
+                    )
+                    OutlinedTextField(
+                        value = estSpendInput,
+                        onValueChange = { estSpendInput = it },
+                        label = { Text("Approx. Missed Fuel Spend (₹)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val sp = (estSpendInput.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                        val price = if (e.pricePerLiter > 0.0) e.pricePerLiter else MileageStore.getLastFuelPrice(context)
+                        val lit = if (sp > 0.0 && price > 0.0) sp / price else 0.0
+                        entries = MileageStore.updateEntry(
+                            context,
+                            e.copy(
+                                missedPreviousFill = true,
+                                estimatedMissedSpend = sp,
+                                estimatedMissedLiters = lit
+                            )
+                        )
+                        adaptingMetric = null
+                        Toast.makeText(context, "Adapted fill-up with missed fuel!", Toast.LENGTH_SHORT).show()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                ) {
+                    Text("Adapt & Recalculate", color = Color(0xFF052E16), fontWeight = FontWeight.ExtraBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { adaptingMetric = null }) { Text("Cancel") }
             }
         )
     }

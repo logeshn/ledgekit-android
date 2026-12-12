@@ -14,14 +14,32 @@ data class FuelFillEntry(
     val amountPaid: Double,
     val pricePerLiter: Double,
     val isFullTank: Boolean = true,
-    val note: String = ""
+    val note: String = "",
+    val tripName: String = "",
+    val missedPreviousFill: Boolean = false,
+    val estimatedMissedLiters: Double = 0.0,
+    val estimatedMissedSpend: Double = 0.0
 )
 
 data class FuelEntryMetrics(
     val entry: FuelFillEntry,
     val distanceSincePrevKm: Double?,
     val mileageKmPerL: Double?,
-    val costPerKm: Double?
+    val costPerKm: Double?,
+    val isMissedFillGap: Boolean = false,
+    val isAdaptedWithMissedEstimate: Boolean = false,
+    val autoDetectedMissedLiters: Double? = null,
+    val rawUnadjustedMileage: Double? = null
+)
+
+data class TripMileageSummary(
+    val tripName: String,
+    val fillCount: Int,
+    val totalDistanceKm: Double,
+    val totalLiters: Double,
+    val totalSpend: Double,
+    val avgMileageKmPerL: Double?,
+    val avgCostPerKm: Double?
 )
 
 data class VehicleMileageSummary(
@@ -34,7 +52,9 @@ data class VehicleMileageSummary(
     val latestMileageKmPerL: Double?,
     val bestMileageKmPerL: Double?,
     val avgCostPerKm: Double?,
-    val entriesWithMetrics: List<FuelEntryMetrics>
+    val entriesWithMetrics: List<FuelEntryMetrics>,
+    val trips: List<TripMileageSummary> = emptyList(),
+    val missedGapCount: Int = 0
 )
 
 object MileageStore {
@@ -99,7 +119,11 @@ object MileageStore {
                         amountPaid = o.optDouble("amountPaid", 0.0),
                         pricePerLiter = o.optDouble("pricePerLiter", 0.0),
                         isFullTank = o.optBoolean("isFullTank", true),
-                        note = o.optString("note", "")
+                        note = o.optString("note", ""),
+                        tripName = o.optString("tripName", ""),
+                        missedPreviousFill = o.optBoolean("missedPreviousFill", false),
+                        estimatedMissedLiters = o.optDouble("estimatedMissedLiters", 0.0),
+                        estimatedMissedSpend = o.optDouble("estimatedMissedSpend", 0.0)
                     )
                 )
             }
@@ -121,6 +145,10 @@ object MileageStore {
                     put("pricePerLiter", e.pricePerLiter)
                     put("isFullTank", e.isFullTank)
                     put("note", e.note)
+                    put("tripName", e.tripName)
+                    put("missedPreviousFill", e.missedPreviousFill)
+                    put("estimatedMissedLiters", e.estimatedMissedLiters)
+                    put("estimatedMissedSpend", e.estimatedMissedSpend)
                 }
             )
         }
@@ -132,6 +160,14 @@ object MileageStore {
         saveEntries(context, updated)
         if (entry.pricePerLiter > 0.0) setLastFuelPrice(context, entry.pricePerLiter)
         addVehicle(context, entry.vehicleName)
+        return updated
+    }
+
+    fun updateEntry(context: Context, updatedEntry: FuelFillEntry): List<FuelFillEntry> {
+        val updated = loadEntries(context)
+            .map { if (it.id == updatedEntry.id) updatedEntry else it }
+            .sortedByDescending { it.dateMillis }
+        saveEntries(context, updated)
         return updated
     }
 
@@ -157,7 +193,9 @@ object MileageStore {
                 latestMileageKmPerL = null,
                 bestMileageKmPerL = null,
                 avgCostPerKm = null,
-                entriesWithMetrics = emptyList()
+                entriesWithMetrics = emptyList(),
+                trips = emptyList(),
+                missedGapCount = 0
             )
         }
 
@@ -165,6 +203,13 @@ object MileageStore {
         var lastFullOdo: Double? = null
         var accumulatedLitersSinceFull = 0.0
         var accumulatedSpendSinceFull = 0.0
+
+        // Running baseline of normal segments for automatic missed-fill anomaly detection
+        var normalDistSum = 0.0
+        var normalLitersSum = 0.0
+        var normalSpendSum = 0.0
+        var normalSegmentsCount = 0
+        var missedGapCount = 0
 
         for (idx in sortedAsc.indices) {
             val cur = sortedAsc[idx]
@@ -175,19 +220,75 @@ object MileageStore {
                 null
             }
 
-            var segMileage: Double? = null
-            var segCostPerKm: Double? = null
+            // Case 1: User explicitly marked that a previous fill-up was missed
+            if (cur.missedPreviousFill) {
+                if (cur.estimatedMissedLiters > 0.0 && rawDist != null && rawDist > 0.0) {
+                    // Adapt the segment by combining the missed fuel + this fill-up (plus any partial fills since last full)
+                    val adaptedDist = if (cur.isFullTank && lastFullOdo != null && cur.odometerKm > lastFullOdo) {
+                        cur.odometerKm - lastFullOdo
+                    } else {
+                        rawDist
+                    }
+                    val adaptedLiters = accumulatedLitersSinceFull + cur.estimatedMissedLiters + cur.liters
+                    val adaptedSpend = accumulatedSpendSinceFull + cur.estimatedMissedSpend + cur.amountPaid
+                    val adaptedMileage = if (adaptedLiters > 0.0) adaptedDist / adaptedLiters else null
+                    val adaptedCostPerKm = if (adaptedDist > 0.0 && adaptedSpend > 0.0) adaptedSpend / adaptedDist else null
+
+                    if (adaptedMileage != null) {
+                        normalDistSum += adaptedDist
+                        normalLitersSum += adaptedLiters
+                        normalSpendSum += adaptedSpend
+                        normalSegmentsCount++
+                    }
+                    if (cur.isFullTank) {
+                        lastFullOdo = cur.odometerKm
+                        accumulatedLitersSinceFull = 0.0
+                        accumulatedSpendSinceFull = 0.0
+                    } else {
+                        accumulatedLitersSinceFull += cur.liters
+                        accumulatedSpendSinceFull += cur.amountPaid
+                    }
+                    metricsList.add(
+                        FuelEntryMetrics(
+                            entry = cur,
+                            distanceSincePrevKm = rawDist,
+                            mileageKmPerL = adaptedMileage,
+                            costPerKm = adaptedCostPerKm,
+                            isMissedFillGap = false,
+                            isAdaptedWithMissedEstimate = true,
+                            rawUnadjustedMileage = if (cur.liters > 0.0) rawDist / cur.liters else null
+                        )
+                    )
+                } else {
+                    // Reset baseline cleanly so unlogged gap doesn't corrupt common average
+                    missedGapCount++
+                    lastFullOdo = if (cur.isFullTank) cur.odometerKm else null
+                    accumulatedLitersSinceFull = 0.0
+                    accumulatedSpendSinceFull = 0.0
+                    metricsList.add(
+                        FuelEntryMetrics(
+                            entry = cur,
+                            distanceSincePrevKm = rawDist,
+                            mileageKmPerL = null,
+                            costPerKm = null,
+                            isMissedFillGap = true,
+                            rawUnadjustedMileage = if (rawDist != null && cur.liters > 0.0) rawDist / cur.liters else null
+                        )
+                    )
+                }
+                continue
+            }
+
+            // Case 2: Standard calculation (tank-to-tank for full tank, segment for partial)
+            var segDist: Double? = rawDist
+            var segLiters = cur.liters
+            var segSpend = cur.amountPaid
 
             if (cur.isFullTank) {
                 if (lastFullOdo != null && cur.odometerKm > lastFullOdo) {
-                    val fullDist = cur.odometerKm - lastFullOdo
-                    val fullLiters = accumulatedLitersSinceFull + cur.liters
-                    val fullSpend = accumulatedSpendSinceFull + cur.amountPaid
-                    if (fullLiters > 0.0) segMileage = fullDist / fullLiters
-                    if (fullDist > 0.0 && fullSpend > 0.0) segCostPerKm = fullSpend / fullDist
-                } else if (rawDist != null && cur.liters > 0.0) {
-                    segMileage = rawDist / cur.liters
-                    if (cur.amountPaid > 0.0) segCostPerKm = cur.amountPaid / rawDist
+                    segDist = cur.odometerKm - lastFullOdo
+                    segLiters = accumulatedLitersSinceFull + cur.liters
+                    segSpend = accumulatedSpendSinceFull + cur.amountPaid
                 }
                 lastFullOdo = cur.odometerKm
                 accumulatedLitersSinceFull = 0.0
@@ -195,39 +296,98 @@ object MileageStore {
             } else {
                 accumulatedLitersSinceFull += cur.liters
                 accumulatedSpendSinceFull += cur.amountPaid
-                if (rawDist != null && cur.liters > 0.0) {
-                    segMileage = rawDist / cur.liters
-                    if (cur.amountPaid > 0.0) segCostPerKm = cur.amountPaid / rawDist
-                }
             }
 
-            metricsList.add(
-                FuelEntryMetrics(
-                    entry = cur,
-                    distanceSincePrevKm = rawDist,
-                    mileageKmPerL = segMileage,
-                    costPerKm = segCostPerKm
+            val rawSegMileage = if (segDist != null && segDist > 0.0 && segLiters > 0.0) segDist / segLiters else null
+            val rawCostPerKm = if (segDist != null && segDist > 0.0 && segSpend > 0.0) segSpend / segDist else null
+
+            // Auto-detect unlogged missed fill-up:
+            // If we have an established baseline average and this segment spikes > 1.65x baseline (with > 150 km covered),
+            // OR exceeds 120 km/L (physically implausible for petrol vehicles), flag it and estimate missed liters
+            // so the common average stays rock-solid!
+            val runningBaseline = if (normalSegmentsCount >= 1 && normalLitersSum > 0.0) {
+                normalDistSum / normalLitersSum
+            } else null
+
+            val isAutoMissedSpike = rawSegMileage != null && segDist != null && (
+                (runningBaseline != null && rawSegMileage > runningBaseline * 1.65 && segDist > 120.0) ||
+                    (runningBaseline == null && rawSegMileage > 120.0 && segDist > 150.0)
                 )
-            )
+
+            if (isAutoMissedSpike && segDist != null) {
+                missedGapCount++
+                val refAvg = runningBaseline ?: 45.0
+                val expectedLiters = segDist / refAvg
+                val estMissed = (expectedLiters - segLiters).coerceAtLeast(0.5)
+                metricsList.add(
+                    FuelEntryMetrics(
+                        entry = cur,
+                        distanceSincePrevKm = rawDist,
+                        mileageKmPerL = null, // Protected: don't show bogus 100 km/L as valid mileage
+                        costPerKm = null,
+                        isMissedFillGap = true,
+                        autoDetectedMissedLiters = estMissed,
+                        rawUnadjustedMileage = rawSegMileage
+                    )
+                )
+            } else {
+                if (rawSegMileage != null && segDist != null && segDist > 0.0 && segLiters > 0.0) {
+                    normalDistSum += segDist
+                    normalLitersSum += segLiters
+                    normalSpendSum += segSpend
+                    normalSegmentsCount++
+                }
+                metricsList.add(
+                    FuelEntryMetrics(
+                        entry = cur,
+                        distanceSincePrevKm = rawDist,
+                        mileageKmPerL = rawSegMileage,
+                        costPerKm = rawCostPerKm
+                    )
+                )
+            }
         }
 
-        val totalSpend = sortedAsc.sumOf { it.amountPaid }
-        val totalLiters = sortedAsc.sumOf { it.liters }
+        val totalSpend = sortedAsc.sumOf { it.amountPaid + it.estimatedMissedSpend }
+        val totalLiters = sortedAsc.sumOf { it.liters + it.estimatedMissedLiters }
         val totalDist = if (sortedAsc.size >= 2) {
             (sortedAsc.last().odometerKm - sortedAsc.first().odometerKm).coerceAtLeast(0.0)
         } else {
             0.0
         }
 
-        // Fuel consumed across the covered distance excludes the very first fill-up baseline
-        val consumedLiters = if (sortedAsc.size >= 2) sortedAsc.drop(1).sumOf { it.liters } else 0.0
-        val consumedSpend = if (sortedAsc.size >= 2) sortedAsc.drop(1).sumOf { it.amountPaid } else 0.0
+        // Common overall average uses only valid + adapted segments (automatically excluding unlogged gaps!)
+        val avgMileage = if (normalDistSum > 0.0 && normalLitersSum > 0.0) normalDistSum / normalLitersSum else null
+        val avgCostKm = if (normalDistSum > 0.0 && normalSpendSum > 0.0) normalSpendSum / normalDistSum else null
 
-        val avgMileage = if (totalDist > 0.0 && consumedLiters > 0.0) totalDist / consumedLiters else null
-        val avgCostKm = if (totalDist > 0.0 && consumedSpend > 0.0) consumedSpend / totalDist else null
         val validMileages = metricsList.mapNotNull { it.mileageKmPerL }
         val latestMileage = validMileages.lastOrNull()
         val bestMileage = validMileages.maxOrNull()
+
+        // Compute multi-refill Trip Summaries grouped by tripName
+        val tripSummaries = metricsList
+            .filter { it.entry.tripName.isNotBlank() }
+            .groupBy { it.entry.tripName.trim() }
+            .map { (trip, mList) ->
+                val tripSpend = mList.sumOf { it.entry.amountPaid + it.entry.estimatedMissedSpend }
+                val tripLiters = mList.sumOf { it.entry.liters + it.entry.estimatedMissedLiters }
+                val validSegs = mList.filter { it.mileageKmPerL != null && it.distanceSincePrevKm != null && it.distanceSincePrevKm > 0.0 }
+                val tripDist = validSegs.sumOf { it.distanceSincePrevKm ?: 0.0 }
+                val tripValidLiters = validSegs.sumOf { it.entry.liters + it.entry.estimatedMissedLiters }
+                val tripValidSpend = validSegs.sumOf { it.entry.amountPaid + it.entry.estimatedMissedSpend }
+                val tripAvg = if (tripDist > 0.0 && tripValidLiters > 0.0) tripDist / tripValidLiters else null
+                val tripCostKm = if (tripDist > 0.0 && tripValidSpend > 0.0) tripValidSpend / tripDist else null
+                TripMileageSummary(
+                    tripName = trip,
+                    fillCount = mList.size,
+                    totalDistanceKm = tripDist,
+                    totalLiters = tripLiters,
+                    totalSpend = tripSpend,
+                    avgMileageKmPerL = tripAvg,
+                    avgCostPerKm = tripCostKm
+                )
+            }
+            .sortedByDescending { it.fillCount }
 
         return VehicleMileageSummary(
             vehicleName = vehicleName,
@@ -239,7 +399,9 @@ object MileageStore {
             latestMileageKmPerL = latestMileage,
             bestMileageKmPerL = bestMileage,
             avgCostPerKm = avgCostKm,
-            entriesWithMetrics = metricsList.reversed()
+            entriesWithMetrics = metricsList.reversed(),
+            trips = tripSummaries,
+            missedGapCount = missedGapCount
         )
     }
 }
