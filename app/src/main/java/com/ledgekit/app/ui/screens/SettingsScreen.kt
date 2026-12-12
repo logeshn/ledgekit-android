@@ -118,7 +118,7 @@ fun SettingsScreen(
     var autoBackupFreq by remember { mutableStateOf(SpendAlertManager.getAutoBackupFrequency(ctx)) }
     var spendAlertsEnabled by remember { mutableStateOf(SpendAlertManager.isAlertsEnabled(ctx)) }
     val activeAlerts = remember(state.transactions, state.budgets, state.categories) {
-        SpendAlertManager.evaluateAlerts(state.transactions, state.budgets, state.categories)
+        SpendAlertManager.evaluateAlerts(state.transactions, state.budgets, state.categories, state.wallets)
     }
     val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {

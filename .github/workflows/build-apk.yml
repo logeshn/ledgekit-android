@@ -38,6 +38,9 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 --decode > ledgekit.jks
+            echo "Release keystore decoded: builds will be SIGNED."
+          else
+            echo "::warning::KEYSTORE_BASE64 secret not set; release artifacts will be UNSIGNED."
           fi
 
       - name: Unit tests
@@ -46,18 +49,25 @@ jobs:
       - name: Lint
         run: gradle lintDebug --no-daemon
 
-      - name: Build Signed Release APK
+      - name: Build Release APK & AAB
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle assembleRelease --no-daemon
+        run: gradle assembleRelease bundleRelease --no-daemon
 
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: LedgeKit-Release-APK
           path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Upload Release AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LedgeKit-Release-AAB
+          path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
 
       - name: Upload lint report

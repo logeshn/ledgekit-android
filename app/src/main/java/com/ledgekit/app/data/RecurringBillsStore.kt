@@ -152,10 +152,11 @@ object RecurringBillsStore {
             var current = bill
             var cyclesLogged = 0
             while (current.nextDueMillis <= todayEnd && cyclesLogged < 3) {
+                val dueKey = startOfDayMillis(current.nextDueMillis)
                 val txDate = current.nextDueMillis.coerceAtMost(nowMillis)
                 val (advanced, tx) = markBillPaid(current, txDate)
                 current = advanced
-                createdTxs.add(tx.copy(note = "${tx.note} (Auto-logged)"))
+                createdTxs.add(tx.copy(note = "${tx.note} (Auto-logged) [bill-ref:${bill.id}:$dueKey]"))
                 loggedNames.add(bill.name)
                 cyclesLogged++
             }

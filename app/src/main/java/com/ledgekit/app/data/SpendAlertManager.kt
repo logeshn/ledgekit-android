@@ -76,41 +76,101 @@ object SpendAlertManager {
         return (System.currentTimeMillis() - lastSync) >= freq.intervalMillis
     }
 
+    /**
+     * Single source of truth for budget spent calculation, shared by both
+     * FinanceUiState (Budgets screen) and SpendAlertManager (notifications).
+     * Honors wallet scope, monthly/custom period boundaries, and full multi-level descendant categories.
+     */
+    fun calculateBudgetSpent(
+        budget: BudgetEntity,
+        transactions: List<TransactionEntity>,
+        categories: List<CategoryEntity>,
+        wallets: List<WalletEntity>,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Double {
+        val childIds = if (budget.categoryId != null) {
+            val result = mutableSetOf(budget.categoryId)
+            val queue = ArrayDeque<Long>()
+            queue.add(budget.categoryId)
+            while (queue.isNotEmpty()) {
+                val curr = queue.removeFirst()
+                for (cat in categories) {
+                    if (cat.parentCategoryId == curr && result.add(cat.id)) {
+                        queue.add(cat.id)
+                    }
+                }
+            }
+            result
+        } else emptySet()
+
+        val windowStart = if (budget.periodDays == 30) {
+            Calendar.getInstance().apply {
+                timeInMillis = nowMillis
+                set(Calendar.DAY_OF_MONTH, 1)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        } else {
+            nowMillis - budget.periodDays.coerceAtLeast(1).toLong() * 86_400_000L
+        }
+
+        val endOfToday = Calendar.getInstance().apply {
+            timeInMillis = nowMillis
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59)
+            set(Calendar.MILLISECOND, 999)
+        }.timeInMillis
+
+        val effectiveWalletId = budget.walletId
+        val scopedTxs = when {
+            effectiveWalletId != null -> transactions.filter { it.walletId == effectiveWalletId }
+            wallets.isNotEmpty() -> {
+                val primarySymbol = wallets.firstOrNull()?.currencySymbol ?: "₹"
+                val walletIds = wallets.filter { it.currencySymbol == primarySymbol }.map { it.id }.toSet()
+                transactions.filter { it.walletId in walletIds }
+            }
+            else -> transactions
+        }
+
+        return scopedTxs
+            .filter { tx ->
+                val isUpcoming = !tx.isPaid || tx.dateMillis > endOfToday
+                !isUpcoming &&
+                    tx.type == TxType.EXPENSE &&
+                    tx.dateMillis in windowStart..nowMillis &&
+                    (budget.categoryId == null || tx.categoryId in childIds)
+            }
+            .sumOf { it.amount }
+    }
+
     fun evaluateAlerts(
         transactions: List<TransactionEntity>,
         budgets: List<BudgetEntity>,
-        categories: List<CategoryEntity>
+        categories: List<CategoryEntity>,
+        wallets: List<WalletEntity> = emptyList(),
+        nowMillis: Long = System.currentTimeMillis()
     ): List<SpendAlertItem> {
         val alerts = mutableListOf<SpendAlertItem>()
-        val now = System.currentTimeMillis()
-        val calNow = Calendar.getInstance().apply { timeInMillis = now }
-        val curYear = calNow.get(Calendar.YEAR)
-        val curMonth = calNow.get(Calendar.MONTH)
+        val now = nowMillis
         val catMap = categories.associateBy { it.id }
 
         val paidExpenses = transactions.filter { it.isPaid && it.type == TxType.EXPENSE }
-        val monthExpenses = paidExpenses.filter { tx ->
-            val c = Calendar.getInstance().apply { timeInMillis = tx.dateMillis }
-            c.get(Calendar.YEAR) == curYear && c.get(Calendar.MONTH) == curMonth
-        }
 
-        // 1. Budget threshold alerts (80% warning & 100% exceeded)
+        // 1. Budget threshold alerts (80% warning & 100% exceeded) using shared calculateBudgetSpent
         for (budget in budgets) {
             if (budget.limitAmount <= 0.0) continue
-            val spent = monthExpenses.filter { tx ->
-                if (budget.categoryId == null) true
-                else {
-                    tx.categoryId == budget.categoryId ||
-                        catMap[tx.categoryId]?.parentCategoryId == budget.categoryId
-                }
-            }.sumOf { it.amount }
+            val spent = calculateBudgetSpent(budget, transactions, categories, wallets, now)
             val pct = ((spent / budget.limitAmount) * 100.0).roundToInt()
+            val periodLabel = if (budget.periodDays == 30) "this month" else "in the last ${budget.periodDays}d"
             if (pct >= 100) {
                 alerts.add(
                     SpendAlertItem(
                         id = "budget_over_${budget.id}",
                         title = "${budget.name} budget exceeded ($pct%)",
-                        message = "Spent ${formatINR(spent)} of ${formatINR(budget.limitAmount)} this month.",
+                        message = "Spent ${formatINR(spent)} of ${formatINR(budget.limitAmount)} $periodLabel.",
                         severity = SpendAlertSeverity.CRITICAL
                     )
                 )
@@ -118,8 +178,8 @@ object SpendAlertManager {
                 alerts.add(
                     SpendAlertItem(
                         id = "budget_near_${budget.id}",
-                        title = "${budget.name} at $pct% of monthly limit",
-                        message = "${formatINR(budget.limitAmount - spent)} left before hitting ${formatINR(budget.limitAmount)}.",
+                        title = "${budget.name} at $pct% of limit",
+                        message = "${formatINR(budget.limitAmount - spent)} left before hitting ${formatINR(budget.limitAmount)} $periodLabel.",
                         severity = SpendAlertSeverity.WARNING
                     )
                 )

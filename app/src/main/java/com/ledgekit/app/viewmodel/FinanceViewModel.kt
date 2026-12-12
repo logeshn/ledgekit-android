@@ -135,54 +135,13 @@ data class FinanceUiState(
                 .sumOf { it.amount }
         }
 
-    fun budgetSpent(budget: BudgetEntity): Double {
-        val childIds = if (budget.categoryId != null) {
-            val result = mutableSetOf(budget.categoryId)
-            val queue = ArrayDeque<Long>()
-            queue.add(budget.categoryId)
-            while (queue.isNotEmpty()) {
-                val curr = queue.removeFirst()
-                for (cat in categories) {
-                    if (cat.parentCategoryId == curr && result.add(cat.id)) {
-                        queue.add(cat.id)
-                    }
-                }
-            }
-            result
-        } else emptySet()
-
-        val now = System.currentTimeMillis()
-        val windowStart = if (budget.periodDays == 30) {
-            Calendar.getInstance().apply {
-                set(Calendar.DAY_OF_MONTH, 1)
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }.timeInMillis
-        } else {
-            now - budget.periodDays.coerceAtLeast(1).toLong() * 86_400_000L
-        }
-
-        val effectiveWalletId = budget.walletId
-        val scopedTxs = if (effectiveWalletId != null) {
-            transactions.filter { it.walletId == effectiveWalletId }
-        } else {
-            val primarySymbol = wallets.firstOrNull()?.currencySymbol ?: "₹"
-            val walletIds = wallets.filter { it.currencySymbol == primarySymbol }.map { it.id }.toSet()
-            transactions.filter { it.walletId in walletIds }
-        }
-
-        val cutoff = endOfTodayMillis()
-        return scopedTxs
-            .filter {
-                !isUpcoming(it, cutoff) &&
-                    it.type == TxType.EXPENSE &&
-                    it.dateMillis in windowStart..now &&
-                    (budget.categoryId == null || it.categoryId in childIds)
-            }
-            .sumOf { it.amount }
-    }
+    fun budgetSpent(budget: BudgetEntity): Double =
+        SpendAlertManager.calculateBudgetSpent(
+            budget = budget,
+            transactions = transactions,
+            categories = categories,
+            wallets = wallets
+        )
 }
 
 
@@ -385,7 +344,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun backupToSignedInDrive(accessToken: String, onDone: (Result<Unit>) -> Unit) = viewModelScope.launch {
         val result = runCatching {
-            val json = BackupAndCsvManager.exportFullBackupJson(dao, getApplication())
+            val json = BackupAndCsvManager.exportFullBackupJson(dao, getApplication(), AppDatabase.getInstance(getApplication()))
             GoogleDriveAuthManager.uploadBackupToDrive(accessToken, json)
             val now = System.currentTimeMillis()
             GoogleDriveAuthManager.saveLastSyncTime(getApplication(), now)
@@ -431,13 +390,39 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun addTransactions(txs: List<TransactionEntity>) = viewModelScope.launch {
-        val clean = txs.map { it.copy(amount = Money.sanitize(it.amount), title = Money.sanitizeText(it.title), note = Money.sanitizeText(it.note)) }
+        // Validate raw amounts BEFORE sanitizing so oversized values are rejected rather than silently clamped
+        val clean = txs
             .filter { Money.isValidAmount(it.amount) }
+            .map { it.copy(amount = Money.sanitize(it.amount), title = Money.sanitizeText(it.title), note = Money.sanitizeText(it.note)) }
         if (clean.isNotEmpty()) dao.insertTransactions(clean)
     }
+
+    /**
+     * Crash-safe, idempotent recurring-bill auto-logger:
+     * Checks existing occurrence tags in Room, inserts only new occurrences on IO,
+     * and returns the inserted count so callers advance SharedPreferences due dates ONLY after Room commits.
+     */
+    suspend fun insertAutoLoggedBillTransactionsIdempotent(txs: List<TransactionEntity>): Int =
+        withContext(Dispatchers.IO) {
+            val valid = txs
+                .filter { Money.isValidAmount(it.amount) }
+                .map { it.copy(amount = Money.sanitize(it.amount), title = Money.sanitizeText(it.title), note = Money.sanitizeText(it.note)) }
+            if (valid.isEmpty()) return@withContext 0
+            val existingNotes = dao.getTransactionsOnce().map { it.note }.toSet()
+            val toInsert = valid.filter { tx ->
+                val refTag = Regex("""\[bill-ref:[^\]]+\]""").find(tx.note)?.value
+                refTag == null || existingNotes.none { it.contains(refTag) }
+            }
+            if (toInsert.isNotEmpty()) {
+                dao.insertTransactions(toInsert)
+            }
+            toInsert.size
+        }
+
     fun addOrderVaultTransactions(txs: List<TransactionEntity>) = viewModelScope.launch {
-        val clean = txs.map { it.copy(amount = Money.sanitize(it.amount), title = Money.sanitizeText(it.title), note = Money.sanitizeText(it.note)) }
+        val clean = txs
             .filter { Money.isValidAmount(it.amount) }
+            .map { it.copy(amount = Money.sanitize(it.amount), title = Money.sanitizeText(it.title), note = Money.sanitizeText(it.note)) }
         if (clean.isNotEmpty()) dao.insertTransactionsIgnoreConflicts(clean)
     }
     fun deleteTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.deleteTransaction(tx) }
@@ -1004,7 +989,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun exportDriveJson(onReady: (Result<String>) -> Unit) = viewModelScope.launch {
         val result = withContext(Dispatchers.Default) {
-            runCatching { BackupAndCsvManager.exportFullBackupJson(dao, getApplication()) }
+            runCatching { BackupAndCsvManager.exportFullBackupJson(dao, getApplication(), AppDatabase.getInstance(getApplication())) }
         }
         onReady(result)
     }

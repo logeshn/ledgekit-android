@@ -61,15 +61,38 @@ object BackupAndCsvManager {
         return if (!hasCategoriesKey && parsedCats.isEmpty()) existingCats else parsedCats
     }
 
-    // Full JSON Snapshot (ideal for Google Drive Backup via Android's native Drive picker)
-    suspend fun exportFullBackupJson(dao: AppDao, context: Context? = null): String {
+    private data class SnapshotBundle(
+        val wallets: List<WalletEntity>,
+        val categories: List<CategoryEntity>,
+        val transactions: List<TransactionEntity>,
+        val budgets: List<BudgetEntity>,
+        val goals: List<GoalEntity>,
+        val associatedTitles: List<AssociatedTitleEntity>,
+        val vaultOrders: List<VaultOrderEntity>
+    )
+
+    // Full JSON Snapshot (reads all Room tables inside a single consistent transaction when db is provided)
+    suspend fun exportFullBackupJson(dao: AppDao, context: Context? = null, db: AppDatabase? = null): String {
+        val readSnapshot: suspend () -> SnapshotBundle = {
+            SnapshotBundle(
+                wallets = dao.getWalletsOnce(),
+                categories = dao.getCategoriesOnce(),
+                transactions = dao.getTransactionsOnce(),
+                budgets = dao.getBudgetsOnce(),
+                goals = dao.getGoalsOnce(),
+                associatedTitles = dao.getAssociatedTitlesOnce(),
+                vaultOrders = dao.getVaultOrdersOnce()
+            )
+        }
+        val snap = if (db != null) db.withTransaction { readSnapshot() } else readSnapshot()
+
         val root = JSONObject()
         root.put("app", "LedgeKit")
         root.put("version", 3)
         root.put("exportedAt", System.currentTimeMillis())
 
         val wArr = JSONArray()
-        dao.getWalletsOnce().forEach { w ->
+        snap.wallets.forEach { w ->
             wArr.put(JSONObject().apply {
                 put("id", w.id); put("name", w.name); put("currencySymbol", w.currencySymbol)
                 put("initialBalance", w.initialBalance); put("colorHex", w.colorHex)
@@ -78,7 +101,7 @@ object BackupAndCsvManager {
         root.put("wallets", wArr)
 
         val cArr = JSONArray()
-        dao.getCategoriesOnce().forEach { c ->
+        snap.categories.forEach { c ->
             cArr.put(JSONObject().apply {
                 put("id", c.id); put("name", c.name); put("parentCategoryId", c.parentCategoryId ?: JSONObject.NULL)
                 put("iconKey", c.iconKey); put("colorHex", c.colorHex); put("isIncome", c.isIncome)
@@ -87,7 +110,7 @@ object BackupAndCsvManager {
         root.put("categories", cArr)
 
         val tArr = JSONArray()
-        dao.getTransactionsOnce().forEach { t ->
+        snap.transactions.forEach { t ->
             tArr.put(JSONObject().apply {
                 put("id", t.id); put("walletId", t.walletId); put("toWalletId", t.toWalletId ?: JSONObject.NULL)
                 put("categoryId", t.categoryId); put("title", t.title); put("note", t.note)
@@ -100,7 +123,7 @@ object BackupAndCsvManager {
         root.put("transactions", tArr)
 
         val bArr = JSONArray()
-        dao.getBudgetsOnce().forEach { b ->
+        snap.budgets.forEach { b ->
             bArr.put(JSONObject().apply {
                 put("id", b.id); put("name", b.name); put("limitAmount", b.limitAmount)
                 put("categoryId", b.categoryId ?: JSONObject.NULL); put("colorHex", b.colorHex)
@@ -110,7 +133,7 @@ object BackupAndCsvManager {
         root.put("budgets", bArr)
 
         val gArr = JSONArray()
-        dao.getGoalsOnce().forEach { g ->
+        snap.goals.forEach { g ->
             gArr.put(JSONObject().apply {
                 put("id", g.id); put("name", g.name); put("targetAmount", g.targetAmount)
                 put("savedAmount", g.savedAmount); put("colorHex", g.colorHex)
@@ -119,7 +142,7 @@ object BackupAndCsvManager {
         root.put("goals", gArr)
 
         val aArr = JSONArray()
-        dao.getAssociatedTitlesOnce().forEach { a ->
+        snap.associatedTitles.forEach { a ->
             aArr.put(JSONObject().apply {
                 put("id", a.id); put("title", a.title)
                 put("categoryId", a.categoryId); put("isExactMatch", a.isExactMatch)
@@ -128,7 +151,7 @@ object BackupAndCsvManager {
         root.put("associatedTitles", aArr)
 
         val vArr = JSONArray()
-        dao.getVaultOrdersOnce().forEach { vo ->
+        snap.vaultOrders.forEach { vo ->
             vArr.put(JSONObject().apply {
                 put("canonicalId", vo.canonicalId)
                 put("rawId", vo.rawId)
@@ -353,7 +376,8 @@ object BackupAndCsvManager {
         if (context != null && root.has("weightTracker")) {
             val wtObj = root.optJSONObject("weightTracker")
             if (wtObj != null) {
-                WeightTrackerStore.importSnapshotJson(context, wtObj.toString())
+                // Non-fatal: Room finance ledger is already committed; isolate optional weight tracker restore
+                runCatching { WeightTrackerStore.importSnapshotJson(context, wtObj.toString()) }
             }
         }
         return parsedTxs.size
