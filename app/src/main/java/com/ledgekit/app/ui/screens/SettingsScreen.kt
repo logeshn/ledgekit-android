@@ -99,7 +99,8 @@ fun SettingsScreen(
     onExportCsv: () -> Unit,
     onImportCsv: () -> Unit,
     onUpdateDisplayName: (String) -> Unit = {},
-    onReplayWalkthrough: () -> Unit = {}
+    onReplayWalkthrough: () -> Unit = {},
+    onOpenMileage: () -> Unit = {}
 ) {
     var showEditDataSheet by remember { mutableStateOf(false) }
     var activeEditSection by remember { mutableStateOf(EditDataSection.NONE) }
@@ -186,6 +187,29 @@ fun SettingsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     MoreHubTile(Icons.Default.AccountBalanceWallet, "Accounts", "${state.wallets.size}", Modifier.weight(1f)) { activeEditSection = EditDataSection.ACCOUNTS }
                     MoreHubTile(Icons.Default.PieChart, "Budgets", "${state.budgets.size}", Modifier.weight(1f)) { onNavigateToBudgets() }
+                }
+            }
+        }
+
+        // Mileage Calculator & Fuel Log Card
+        item {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth().clickable { onOpenMileage() }
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(Icons.Default.LocalGasStation, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(28.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Mileage Calculator & Fuel Log", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("Calculate km/L, trip fuel cost & track vehicle fill-ups", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null)
                 }
             }
         }

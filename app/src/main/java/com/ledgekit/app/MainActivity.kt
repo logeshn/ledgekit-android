@@ -147,6 +147,7 @@ class MainActivity : FragmentActivity() {
 
             var tab by rememberSaveable { mutableIntStateOf(0) }
             var showExploreVault by rememberSaveable { mutableStateOf(false) }
+            var showMileageCalculator by rememberSaveable { mutableStateOf(false) }
             var pendingVaultCsv by remember { mutableStateOf("") }
             var pendingVaultJson by remember { mutableStateOf("") }
             var showAddSheet by remember { mutableStateOf(false) }
@@ -596,6 +597,14 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                     )
+                        } else if (showMileageCalculator) {
+                    MileageCalculatorScreen(
+                        wallets = state.wallets,
+                        categories = state.categories,
+                        defaultWalletId = state.selectedWalletId,
+                        onBack = { showMileageCalculator = false },
+                        onLogFuelExpenseToLedger = { tx -> vm.addTransactions(listOf(tx)) }
+                    )
                         } else {
                     var homeFabVisible by remember { mutableStateOf(true) }
                     LaunchedEffect(tab) { if (tab != 0) homeFabVisible = true }
@@ -641,6 +650,7 @@ class MainActivity : FragmentActivity() {
                                     },
                                     onViewAllTransactions = { tab = 1 },
                                     onOpenExplore = { showExploreVault = true },
+                                    onOpenMileage = { showMileageCalculator = true },
                                     onFabVisibleChange = { homeFabVisible = it }
                                 )
                                 1 -> CalendarScreen(
@@ -668,6 +678,7 @@ class MainActivity : FragmentActivity() {
                                     onToggleDark = vm::toggleDarkTheme,
                                     onUpdateDisplayName = vm::updateDisplayName,
                                     onReplayWalkthrough = vm::replayOnboarding,
+                                    onOpenMileage = { showMileageCalculator = true },
                                     onToggleBiometricLock = { enable ->
                                         if (enable) {
                                             if (!canUseBiometricAuth()) {
