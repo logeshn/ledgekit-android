@@ -1,7 +1,9 @@
 package com.ledgekit.app.data
 
-import java.text.SimpleDateFormat
-import java.util.*
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.abs
 
 data class EnrichedExpense(
@@ -68,8 +70,8 @@ data class ExpenseIntelligence(
 )
 
 object InsightsEngine {
-    private val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    private val monthFmt = SimpleDateFormat("yyyy-MM", Locale.US)
+    private val dateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.US)
+    private val monthFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM", Locale.US)
 
     private fun buildContiguousMonths(sortedKeys: List<String>, currentMonthKey: String): List<String> {
         if (sortedKeys.isEmpty()) return emptyList()
@@ -115,11 +117,11 @@ object InsightsEngine {
                 val parentName = parent?.name ?: cat?.name ?: "Other"
                 val subName = if (parent != null) (cat?.name ?: "") else ""
 
-                val cal = Calendar.getInstance().apply { timeInMillis = tx.dateMillis }
-                val dKey = dateFmt.format(cal.time)
-                val mKey = monthFmt.format(cal.time)
-                val dow = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7
-                val hr = cal.get(Calendar.HOUR_OF_DAY)
+                val zdt = Instant.ofEpochMilli(tx.dateMillis).atZone(ZoneId.systemDefault())
+                val dKey = dateFmt.format(zdt)
+                val mKey = monthFmt.format(zdt)
+                val dow = zdt.dayOfWeek.value - 1
+                val hr = zdt.hour
 
                 val hay = "${tx.title} ${tx.note} $parentName $subName".lowercase()
                 val pipeParts = if (tx.note.contains("|")) tx.note.split("|").map { it.trim() } else emptyList()
@@ -207,7 +209,7 @@ object InsightsEngine {
         val chennaiSpend = cityTotals["Chennai"] ?: 0.0
         val otherCitySpend = enriched.filter { it.city != "Karur" && it.city != "Chennai" }.sumOf { it.tx.amount }
 
-        val currentMonthKey = monthFmt.format(Date())
+        val currentMonthKey = monthFmt.format(Instant.now().atZone(ZoneId.systemDefault()))
         val rawByMonth = enriched.groupBy { it.monthKey }.toSortedMap()
         val contiguousKeys = buildContiguousMonths(rawByMonth.keys.toList(), currentMonthKey)
 

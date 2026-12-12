@@ -60,23 +60,28 @@ data class FinanceUiState(
     fun isUpcoming(tx: TransactionEntity, cutoffMillis: Long = endOfTodayMillis()): Boolean =
         !tx.isPaid || tx.dateMillis > cutoffMillis
 
-    private val walletBalances: Map<Long, Double> by lazy {
+    private val walletBalancesPaise: Map<Long, Long> by lazy {
         val cutoff = endOfTodayMillis()
-        val balances = wallets.associate { it.id to it.initialBalance }.toMutableMap()
+        val balances = wallets.associate { it.id to it.effectiveInitialBalancePaise }.toMutableMap()
         for (tx in transactions) {
             if (isUpcoming(tx, cutoff)) continue
+            val amtPaise = tx.effectiveAmountPaise
             when (tx.type) {
-                TxType.INCOME -> balances[tx.walletId] = (balances[tx.walletId] ?: 0.0) + tx.amount
-                TxType.EXPENSE -> balances[tx.walletId] = (balances[tx.walletId] ?: 0.0) - tx.amount
+                TxType.INCOME -> balances[tx.walletId] = (balances[tx.walletId] ?: 0L) + amtPaise
+                TxType.EXPENSE -> balances[tx.walletId] = (balances[tx.walletId] ?: 0L) - amtPaise
                 TxType.TRANSFER -> {
-                    balances[tx.walletId] = (balances[tx.walletId] ?: 0.0) - tx.amount
-                    tx.toWalletId?.let { balances[it] = (balances[it] ?: 0.0) + tx.amount }
+                    balances[tx.walletId] = (balances[tx.walletId] ?: 0L) - amtPaise
+                    tx.toWalletId?.let { balances[it] = (balances[it] ?: 0L) + amtPaise }
                 }
-                TxType.BORROWED -> balances[tx.walletId] = (balances[tx.walletId] ?: 0.0) + tx.amount
-                TxType.LENT -> balances[tx.walletId] = (balances[tx.walletId] ?: 0.0) - tx.amount
+                TxType.BORROWED -> balances[tx.walletId] = (balances[tx.walletId] ?: 0L) + amtPaise
+                TxType.LENT -> balances[tx.walletId] = (balances[tx.walletId] ?: 0L) - amtPaise
             }
         }
         balances
+    }
+
+    private val walletBalances: Map<Long, Double> by lazy {
+        walletBalancesPaise.mapValues { (_, paise) -> Money.fromPaise(paise) }
     }
 
     val filteredTransactions: List<TransactionEntity>
@@ -105,7 +110,7 @@ data class FinanceUiState(
     }
 
     fun walletBalance(wallet: WalletEntity): Double =
-        walletBalances[wallet.id] ?: wallet.initialBalance
+        walletBalances[wallet.id] ?: Money.fromPaise(wallet.effectiveInitialBalancePaise)
 
     val currencySubtotals: List<CurrencySubtotal>
         get() = CurrencyCatalog.computeSubtotals(wallets, walletBalances)
@@ -119,9 +124,10 @@ data class FinanceUiState(
     val totalBalance: Double
         get() = if (selectedWalletId == null) {
             val primaryIso = CurrencyCatalog.resolveIsoCode(wallets.firstOrNull()?.currencySymbol ?: "₹")
-            wallets
+            val totalPaise = wallets
                 .filter { CurrencyCatalog.resolveIsoCode(it.currencySymbol) == primaryIso }
-                .sumOf { walletBalance(it) }
+                .sumOf { walletBalancesPaise[it.id] ?: it.effectiveInitialBalancePaise }
+            Money.fromPaise(totalPaise)
         } else {
             wallets.firstOrNull { it.id == selectedWalletId }?.let { walletBalance(it) } ?: 0.0
         }
@@ -140,17 +146,19 @@ data class FinanceUiState(
     val monthIncome: Double
         get() {
             val cutoff = endOfTodayMillis()
-            return analyticsTransactions
+            val paise = analyticsTransactions
                 .filter { !isUpcoming(it, cutoff) && it.type == TxType.INCOME && isCurrentMonth(it.dateMillis) }
-                .sumOf { it.amount }
+                .sumOf { it.effectiveAmountPaise }
+            return Money.fromPaise(paise)
         }
 
     val monthExpense: Double
         get() {
             val cutoff = endOfTodayMillis()
-            return analyticsTransactions
+            val paise = analyticsTransactions
                 .filter { !isUpcoming(it, cutoff) && it.type == TxType.EXPENSE && isCurrentMonth(it.dateMillis) }
-                .sumOf { it.amount }
+                .sumOf { it.effectiveAmountPaise }
+            return Money.fromPaise(paise)
         }
 
     fun budgetSpent(budget: BudgetEntity): Double =
@@ -448,7 +456,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         // Validate raw amounts BEFORE sanitizing so oversized values are rejected rather than silently clamped
         val clean = txs
             .filter { Money.isValidAmount(it.amount) }
-            .map { it.copy(amount = Money.sanitize(it.amount), title = Money.sanitizeText(it.title), note = Money.sanitizeText(it.note)) }
+            .map { LedgerInvariants.syncTransactionFromMajor(it) }
         if (clean.isNotEmpty()) dao.insertTransactions(clean)
     }
 
@@ -461,7 +469,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         withContext(Dispatchers.IO) {
             val valid = txs
                 .filter { Money.isValidAmount(it.amount) }
-                .map { it.copy(amount = Money.sanitize(it.amount), title = Money.sanitizeText(it.title), note = Money.sanitizeText(it.note)) }
+                .map { LedgerInvariants.syncTransactionFromMajor(it) }
             if (valid.isEmpty()) return@withContext 0
             val existingNotes = dao.getTransactionsOnce().map { it.note }.toSet()
             val toInsert = valid.filter { tx ->
@@ -477,11 +485,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun addOrderVaultTransactions(txs: List<TransactionEntity>) = viewModelScope.launch {
         val clean = txs
             .filter { Money.isValidAmount(it.amount) }
-            .map { it.copy(amount = Money.sanitize(it.amount), title = Money.sanitizeText(it.title), note = Money.sanitizeText(it.note)) }
+            .map { LedgerInvariants.syncTransactionFromMajor(it) }
         if (clean.isNotEmpty()) dao.insertTransactionsIgnoreConflicts(clean)
     }
     fun deleteTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.deleteTransaction(tx) }
-    fun restoreTransaction(tx: TransactionEntity) = viewModelScope.launch { dao.insertTransaction(tx) }
+    fun restoreTransaction(tx: TransactionEntity) = viewModelScope.launch {
+        dao.insertTransaction(LedgerInvariants.syncTransactionFromMajor(tx))
+    }
     fun bulkDeleteTransactions(txs: List<TransactionEntity>) = viewModelScope.launch {
         val ids = txs.map { it.id }
         if (ids.isNotEmpty()) dao.deleteTransactionsByIds(ids)
@@ -562,6 +572,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                             categoryId = resolvedCatId,
                             type = TxType.EXPENSE,
                             amount = cleanAmount,
+                            amountPaise = Money.toPaise(cleanAmount),
                             title = Money.sanitizeText(OrderVaultStore.buildCleanLedgerTitle(orderForMeta, resolvedCatName, catPath)),
                             note = Money.sanitizeText(OrderVaultStore.buildCleanLedgerNote(orderForMeta)),
                             dateMillis = effectiveDate,
@@ -745,14 +756,18 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateTransaction(tx: TransactionEntity) = viewModelScope.launch {
         if (!Money.isValidAmount(tx.amount)) return@launch
-        dao.updateTransaction(tx.copy(amount = Money.sanitize(tx.amount), title = Money.sanitizeText(tx.title), note = Money.sanitizeText(tx.note)))
+        dao.updateTransaction(LedgerInvariants.syncTransactionFromMajor(tx))
     }
     fun markTransactionPaid(tx: TransactionEntity) = viewModelScope.launch { dao.updateTransaction(tx.copy(isPaid = true)) }
 
     fun addWallet(name: String, initialBalance: Double, colorHex: Long) = viewModelScope.launch {
         val cleanName = Money.sanitizeText(name)
         if (cleanName.isBlank()) return@launch
-        dao.insertWallet(WalletEntity(name = cleanName, initialBalance = Money.sanitize(initialBalance), colorHex = colorHex))
+        dao.insertWallet(
+            LedgerInvariants.syncWalletFromMajor(
+                WalletEntity(name = cleanName, initialBalance = Money.sanitize(initialBalance), colorHex = colorHex)
+            )
+        )
     }
 
     fun addCategory(name: String, parentCategoryId: Long? = null, isIncome: Boolean = false, colorHex: Long = 0xFF6366F1) =
@@ -826,11 +841,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         val targetCatId = resolveTargetCategoryId(parentCategoryName, subCategoryName, fallbackCategoryId, isIncome)
         val clean = buildBatch(targetCatId).mapNotNull { tx ->
             if (!Money.isValidAmount(tx.amount)) null
-            else tx.copy(
-                amount = Money.sanitize(tx.amount),
-                title = Money.sanitizeText(tx.title),
-                note = Money.sanitizeText(tx.note)
-            )
+            else LedgerInvariants.syncTransactionFromMajor(tx)
         }
         if (clean.isNotEmpty()) dao.insertTransactions(clean)
     }
@@ -843,12 +854,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         if (!Money.isValidAmount(tx.amount)) return@launch
         val targetCatId = resolveTargetCategoryId(parentCategoryName, subCategoryName, tx.categoryId, tx.type == TxType.INCOME)
         dao.updateTransaction(
-            tx.copy(
-                categoryId = targetCatId,
-                amount = Money.sanitize(tx.amount),
-                title = Money.sanitizeText(tx.title),
-                note = Money.sanitizeText(tx.note)
-            )
+            LedgerInvariants.syncTransactionFromMajor(tx.copy(categoryId = targetCatId))
         )
     }
 
@@ -901,14 +907,18 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun addBudget(name: String, limit: Double, categoryId: Long?, colorHex: Long = 0xFF10B981L) = viewModelScope.launch {
         val cleanName = Money.sanitizeText(name)
         if (cleanName.isBlank() || !Money.isValidAmount(limit)) return@launch
-        dao.insertBudget(BudgetEntity(name = cleanName, limitAmount = Money.sanitize(limit), categoryId = categoryId, colorHex = colorHex))
+        dao.insertBudget(
+            LedgerInvariants.syncBudgetFromMajor(
+                BudgetEntity(name = cleanName, limitAmount = Money.sanitize(limit), categoryId = categoryId, colorHex = colorHex)
+            )
+        )
     }
     fun deleteBudget(b: BudgetEntity) = viewModelScope.launch { dao.deleteBudget(b) }
 
     fun updateWallet(wallet: WalletEntity) = viewModelScope.launch {
         val cleanName = Money.sanitizeText(wallet.name)
         if (cleanName.isBlank()) return@launch
-        dao.updateWallet(wallet.copy(name = cleanName, initialBalance = Money.sanitize(wallet.initialBalance)))
+        dao.updateWallet(LedgerInvariants.syncWalletFromMajor(wallet.copy(name = cleanName)))
     }
     fun deleteWalletSafe(walletId: Long, onDone: (Boolean, String) -> Unit) = viewModelScope.launch {
         val allWallets = dao.getWalletsOnce()
@@ -971,27 +981,31 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun updateBudget(budget: BudgetEntity) = viewModelScope.launch {
         val cleanName = Money.sanitizeText(budget.name)
         if (cleanName.isBlank()) return@launch
-        dao.updateBudget(budget.copy(name = cleanName, limitAmount = Money.sanitize(budget.limitAmount)))
+        dao.updateBudget(LedgerInvariants.syncBudgetFromMajor(budget.copy(name = cleanName)))
     }
     fun updateGoal(goal: GoalEntity) = viewModelScope.launch {
         val cleanName = Money.sanitizeText(goal.name)
         if (cleanName.isBlank()) return@launch
-        dao.updateGoal(goal.copy(
-            name = cleanName,
-            targetAmount = Money.sanitize(goal.targetAmount.coerceAtLeast(0.0)),
-            savedAmount = Money.sanitize(goal.savedAmount.coerceAtLeast(0.0))
-        ))
+        dao.updateGoal(LedgerInvariants.syncGoalFromMajor(goal.copy(name = cleanName)))
     }
 
 
     fun addGoal(name: String, target: Double, saved: Double, colorHex: Long = 0xFF3B82F6L) = viewModelScope.launch {
         val cleanName = Money.sanitizeText(name)
         if (cleanName.isBlank() || !Money.isValidAmount(target)) return@launch
-        dao.insertGoal(GoalEntity(name = cleanName, targetAmount = Money.sanitize(target), savedAmount = Money.sanitize(saved.coerceAtLeast(0.0)), colorHex = colorHex))
+        dao.insertGoal(
+            LedgerInvariants.syncGoalFromMajor(
+                GoalEntity(name = cleanName, targetAmount = Money.sanitize(target), savedAmount = Money.sanitize(saved.coerceAtLeast(0.0)), colorHex = colorHex)
+            )
+        )
     }
     fun contributeToGoal(goal: GoalEntity, amount: Double) = viewModelScope.launch {
         if (!Money.isValidAmount(amount)) return@launch
-        dao.updateGoal(goal.copy(savedAmount = Money.sanitize((goal.savedAmount + amount).coerceAtLeast(0.0))))
+        dao.updateGoal(
+            LedgerInvariants.syncGoalFromMajor(
+                goal.copy(savedAmount = Money.sanitize((goal.savedAmount + amount).coerceAtLeast(0.0)))
+            )
+        )
     }
     fun deleteGoal(g: GoalEntity) = viewModelScope.launch { dao.deleteGoal(g) }
 
@@ -1035,7 +1049,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 if (csvText.isBlank()) throw IllegalArgumentException("CSV file is empty.")
                 val parsed = BackupAndCsvManager.parseCsvToTransactions(csvText, targetWalletId, state.categories, state.wallets, state.transactions)
                 if (parsed.isNotEmpty()) {
-                    dao.insertTransactions(parsed).count { it != -1L }
+                    dao.insertTransactions(parsed.map { LedgerInvariants.syncTransactionFromMajor(it) }).count { it != -1L }
                 } else 0
             }
         }
@@ -1053,7 +1067,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         val result = withContext(Dispatchers.Default) {
             runCatching {
                 if (jsonStr.isBlank()) throw IllegalArgumentException("Backup file is empty or unreadable.")
-                val count = BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, jsonStr)
+                val count = BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, jsonStr, getApplication())
                 resetOrderVaultPrefsAfterRestore()
                 count
             }

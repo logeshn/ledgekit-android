@@ -107,4 +107,77 @@ class SchemaInferenceAndMoneyConsistencyTest {
         )
         assertEquals(5_000L, modernTx.effectiveAmountPaise)
     }
+
+    @Test
+    fun `syncFromMajor helpers overwrite stale pre-edit paise on edited migrated rows`() {
+        val editedTx = TransactionEntity(
+            id = 10L,
+            walletId = 1L,
+            categoryId = 2L,
+            title = "Edited Coffee",
+            amount = 249.50,
+            amountPaise = 10_000L // stale pre-edit value (₹100.00)
+        )
+        val syncedTx = LedgerInvariants.syncTransactionFromMajor(editedTx)
+        assertEquals(249.50, syncedTx.amount, 0.0001)
+        assertEquals(24_950L, syncedTx.amountPaise)
+        assertEquals(24_950L, syncedTx.effectiveAmountPaise)
+
+        val editedWallet = WalletEntity(
+            id = 1L,
+            name = "Main",
+            initialBalance = 5_000.75,
+            initialBalancePaise = 100_000L // stale pre-edit value
+        )
+        val syncedWallet = LedgerInvariants.syncWalletFromMajor(editedWallet)
+        assertEquals(5_000.75, syncedWallet.initialBalance, 0.0001)
+        assertEquals(500_075L, syncedWallet.initialBalancePaise)
+        assertEquals(500_075L, syncedWallet.effectiveInitialBalancePaise)
+
+        val editedBudget = BudgetEntity(
+            id = 3L,
+            name = "Food",
+            limitAmount = 12_500.00,
+            limitAmountPaise = 800_000L // stale pre-edit value
+        )
+        val syncedBudget = LedgerInvariants.syncBudgetFromMajor(editedBudget)
+        assertEquals(12_500.00, syncedBudget.limitAmount, 0.0001)
+        assertEquals(1_250_000L, syncedBudget.limitAmountPaise)
+        assertEquals(1_250_000L, syncedBudget.effectiveLimitAmountPaise)
+
+        val editedGoal = GoalEntity(
+            id = 4L,
+            name = "Emergency Fund",
+            targetAmount = 100_000.00,
+            savedAmount = 25_000.25,
+            targetAmountPaise = 5_000_000L, // stale
+            savedAmountPaise = 1_000_000L // stale
+        )
+        val syncedGoal = LedgerInvariants.syncGoalFromMajor(editedGoal)
+        assertEquals(100_000.00, syncedGoal.targetAmount, 0.0001)
+        assertEquals(10_000_000L, syncedGoal.targetAmountPaise)
+        assertEquals(25_000.25, syncedGoal.savedAmount, 0.0001)
+        assertEquals(2_500_025L, syncedGoal.savedAmountPaise)
+    }
+
+    @Test
+    fun `FinanceUiState computes wallet and total balances in exact paise without float drift`() {
+        val w1 = LedgerInvariants.syncWalletFromMajor(WalletEntity(id = 1L, name = "UPI", initialBalance = 0.10))
+        val w2 = LedgerInvariants.syncWalletFromMajor(WalletEntity(id = 2L, name = "Cash", initialBalance = 100.00))
+        val now = System.currentTimeMillis() - 60_000L
+        val txs = listOf(
+            LedgerInvariants.syncTransactionFromMajor(
+                TransactionEntity(id = 1L, walletId = 1L, categoryId = 1L, title = "Income", amount = 0.20, type = TxType.INCOME, dateMillis = now, isPaid = true)
+            ),
+            LedgerInvariants.syncTransactionFromMajor(
+                TransactionEntity(id = 2L, walletId = 2L, categoryId = 2L, title = "Snack", amount = 19.99, type = TxType.EXPENSE, dateMillis = now, isPaid = true)
+            )
+        )
+        val state = com.ledgekit.app.viewmodel.FinanceUiState(wallets = listOf(w1, w2), transactions = txs)
+        assertEquals(0.30, state.walletBalance(w1), 0.0)
+        assertEquals(80.01, state.walletBalance(w2), 0.0)
+        assertEquals(80.31, state.totalBalance, 0.0)
+        assertEquals(0.20, state.monthIncome, 0.0)
+        assertEquals(19.99, state.monthExpense, 0.0)
+    }
 }

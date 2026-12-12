@@ -84,11 +84,34 @@ object CashewSqlImporter {
 
     suspend fun importFromUri(context: Context, db: AppDatabase, uri: Uri): CashewImportSummary {
         val dao = db.dao()
+        val maxImportBytes = 100L * 1024L * 1024L
+        val sqliteMagic = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
         val tempFile = File(context.cacheDir, "cashew_import_${System.currentTimeMillis()}.sqlite")
         try {
             context.contentResolver.openInputStream(uri)?.use { input ->
-                tempFile.outputStream().use { output -> input.copyTo(output) }
+                tempFile.outputStream().use { output ->
+                    val buffer = ByteArray(16 * 1024)
+                    var totalBytes = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        totalBytes += read
+                        if (totalBytes > maxImportBytes) {
+                            throw IllegalArgumentException("Selected Cashew database exceeds the 100 MB safety limit.")
+                        }
+                        output.write(buffer, 0, read)
+                    }
+                }
             } ?: throw IllegalArgumentException("Could not open selected file.")
+
+            if (tempFile.length() < sqliteMagic.size) {
+                throw IllegalArgumentException("Selected file is not a valid SQLite database.")
+            }
+            val header = ByteArray(sqliteMagic.size)
+            tempFile.inputStream().use { it.read(header) }
+            if (!header.contentEquals(sqliteMagic)) {
+                throw IllegalArgumentException("Selected file is not a valid SQLite database (invalid SQLite header).")
+            }
 
             val sqlDb = SQLiteDatabase.openDatabase(tempFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
             try {
@@ -512,13 +535,15 @@ object CashewSqlImporter {
                     dao.clearCategories()
                     dao.clearWallets()
 
-                    finalWallets.forEach { dao.insertWallet(it) }
+                    finalWallets.forEach { dao.insertWallet(LedgerInvariants.syncWalletFromMajor(it)) }
                     finalCats.forEach { dao.insertCategory(it) }
                     if (finalTxs.isNotEmpty()) {
-                        finalTxs.chunked(500).forEach { batch -> dao.insertTransactions(batch) }
+                        finalTxs.map { LedgerInvariants.syncTransactionFromMajor(it) }
+                            .chunked(500)
+                            .forEach { batch -> dao.insertTransactions(batch) }
                     }
-                    finalBudgets.forEach { dao.insertBudget(it) }
-                    finalGoals.forEach { dao.insertGoal(it) }
+                    finalBudgets.forEach { dao.insertBudget(LedgerInvariants.syncBudgetFromMajor(it)) }
+                    finalGoals.forEach { dao.insertGoal(LedgerInvariants.syncGoalFromMajor(it)) }
                     if (finalAssoc.isNotEmpty()) dao.insertAssociatedTitles(finalAssoc)
                 }
 

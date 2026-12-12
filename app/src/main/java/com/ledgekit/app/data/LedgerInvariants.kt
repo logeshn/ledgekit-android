@@ -98,6 +98,60 @@ object LedgerInvariants {
     }
 
     /**
+     * Authoritatively synchronizes [TransactionEntity.amountPaise] from the edited
+     * major-unit [TransactionEntity.amount]. Use this on UI edits, creates, and
+     * imports so a previously non-zero [TransactionEntity.amountPaise] never goes stale.
+     */
+    fun syncTransactionFromMajor(tx: TransactionEntity): TransactionEntity {
+        val clean = Money.sanitize(tx.amount).coerceAtLeast(0.0)
+        return tx.copy(
+            amount = clean,
+            amountPaise = Money.toPaise(clean),
+            title = Money.sanitizeText(tx.title),
+            note = Money.sanitizeText(tx.note)
+        )
+    }
+
+    /**
+     * Authoritatively synchronizes [WalletEntity.initialBalancePaise] from
+     * [WalletEntity.initialBalance] on wallet creation, edit, or import.
+     */
+    fun syncWalletFromMajor(wallet: WalletEntity): WalletEntity {
+        val clean = Money.sanitize(wallet.initialBalance)
+        return wallet.copy(
+            initialBalance = clean,
+            initialBalancePaise = Money.toPaise(clean)
+        )
+    }
+
+    /**
+     * Authoritatively synchronizes [BudgetEntity.limitAmountPaise] from
+     * [BudgetEntity.limitAmount] on budget creation, edit, or import.
+     */
+    fun syncBudgetFromMajor(budget: BudgetEntity): BudgetEntity {
+        val clean = Money.sanitize(budget.limitAmount).coerceAtLeast(0.0)
+        return budget.copy(
+            limitAmount = clean,
+            limitAmountPaise = Money.toPaise(clean)
+        )
+    }
+
+    /**
+     * Authoritatively synchronizes [GoalEntity.targetAmountPaise] and
+     * [GoalEntity.savedAmountPaise] from major-unit amounts on creation, edit, or contribution.
+     */
+    fun syncGoalFromMajor(goal: GoalEntity): GoalEntity {
+        val cleanTarget = Money.sanitize(goal.targetAmount.coerceAtLeast(0.0))
+        val cleanSaved = Money.sanitize(goal.savedAmount.coerceAtLeast(0.0))
+        return goal.copy(
+            targetAmount = cleanTarget,
+            targetAmountPaise = Money.toPaise(cleanTarget),
+            savedAmount = cleanSaved,
+            savedAmountPaise = Money.toPaise(cleanSaved)
+        )
+    }
+
+    /**
      * Deterministic idempotency tag for preventing duplicate transfer submission
      * on rapid double-tap or retry.
      */
