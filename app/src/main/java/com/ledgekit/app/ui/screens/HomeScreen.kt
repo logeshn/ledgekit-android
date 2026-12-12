@@ -4,7 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -57,6 +59,8 @@ fun HomeScreen(
     onViewAllTransactions: () -> Unit = {},
     onOpenExplore: () -> Unit = {},
     onOpenMileage: () -> Unit = {},
+    onOpenBills: () -> Unit = {},
+    onOpenSplits: () -> Unit = {},
     onFabVisibleChange: (Boolean) -> Unit = {}
 ) {
     var dialPage by remember { mutableIntStateOf(0) }
@@ -224,6 +228,9 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -255,6 +262,36 @@ fun HomeScreen(
                             ) {
                                 Icon(Icons.Default.LocalGasStation, contentDescription = "Mileage", tint = Color(0xFF34D399), modifier = Modifier.size(15.dp))
                                 Text("Mileage", color = Color(0xFF6EE7B7), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = Color(0xFF231D10),
+                            border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.7f)),
+                            modifier = Modifier.clickable { onOpenBills() }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(Icons.Default.EventRepeat, contentDescription = "Bills", tint = Color(0xFFFBBF24), modifier = Modifier.size(15.dp))
+                                Text("Bills", color = Color(0xFFFDE68A), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = Color(0xFF0F212E),
+                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.7f)),
+                            modifier = Modifier.clickable { onOpenSplits() }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(Icons.Default.Groups, contentDescription = "Splits", tint = Color(0xFF38BDF8), modifier = Modifier.size(15.dp))
+                                Text("Splits", color = Color(0xFFBAE6FD), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }

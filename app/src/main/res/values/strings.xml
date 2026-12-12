@@ -2,4 +2,6 @@
     <string name="app_name">LedgeKit</string>
     <string name="swiggy_accessibility_label">LedgeKit Swiggy Order Capture</string>
     <string name="swiggy_accessibility_description">Optional helper that reads your past Swiggy and Swiggy Instamart order cards only while you actively start a capture session in OrderVault. All order data stays 100% on-device.</string>
+    <string name="widget_quick_add_label">LedgeKit Quick Add</string>
+    <string name="widget_quick_add_description">1-tap Home Screen widget to log an expense, scan speedometer, or check recurring bills and splits.</string>
 </resources>

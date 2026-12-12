@@ -1,0 +1,511 @@
+package com.ledgekit.app.data
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Base64
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.roundToLong
+
+data class SplitExpenseItem(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String,
+    val amount: Double,
+    val paidBy: String,
+    val splitAmong: List<String>,
+    val customShares: Map<String, Double> = emptyMap(),
+    val dateMillis: Long = System.currentTimeMillis(),
+    val note: String = ""
+)
+
+data class SplitSettlementRecord(
+    val id: String = UUID.randomUUID().toString(),
+    val fromMember: String,
+    val toMember: String,
+    val amount: Double,
+    val dateMillis: Long = System.currentTimeMillis(),
+    val loggedToWallet: Boolean = false
+)
+
+data class SplitGroup(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val members: List<String> = listOf("You"),
+    val upiId: String = "",
+    val expenses: List<SplitExpenseItem> = emptyList(),
+    val settlements: List<SplitSettlementRecord> = emptyList(),
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+data class MemberBalance(
+    val name: String,
+    val totalPaid: Double,
+    val totalShare: Double,
+    val netBalance: Double // positive = owed money, negative = owes money
+)
+
+data class SuggestedTransfer(
+    val from: String,
+    val to: String,
+    val amount: Double
+)
+
+data class SplitGroupSummary(
+    val totalSpend: Double,
+    val memberBalances: List<MemberBalance>,
+    val suggestedTransfers: List<SuggestedTransfer>,
+    val yourNetBalance: Double
+)
+
+object SplitBillsStore {
+    private const val PREFS_NAME = "ledgekit_split_bills_v1"
+    private const val KEY_GROUPS = "split_groups_json"
+    private const val KEY_VIEWER_BASE_URL = "split_viewer_base_url"
+    const val DEFAULT_VIEWER_BASE_URL = "https://ledgekit.github.io/Ledgekit-gitrepo/split.html"
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun getViewerBaseUrl(context: Context): String =
+        prefs(context).getString(KEY_VIEWER_BASE_URL, DEFAULT_VIEWER_BASE_URL)
+            ?.takeIf { it.isNotBlank() } ?: DEFAULT_VIEWER_BASE_URL
+
+    fun setViewerBaseUrl(context: Context, url: String) {
+        prefs(context).edit().putString(KEY_VIEWER_BASE_URL, url.trim()).apply()
+    }
+
+    fun loadGroups(context: Context): List<SplitGroup> {
+        val raw = prefs(context).getString(KEY_GROUPS, null) ?: return emptyList()
+        return parseGroupsJson(raw)
+    }
+
+    fun saveGroups(context: Context, groups: List<SplitGroup>) {
+        prefs(context).edit().putString(KEY_GROUPS, serializeGroupsJson(groups)).apply()
+    }
+
+    fun upsertGroup(context: Context, group: SplitGroup): List<SplitGroup> {
+        val list = loadGroups(context).toMutableList()
+        val idx = list.indexOfFirst { it.id == group.id }
+        if (idx >= 0) list[idx] = group else list.add(0, group)
+        saveGroups(context, list)
+        return list
+    }
+
+    fun deleteGroup(context: Context, groupId: String): List<SplitGroup> {
+        val updated = loadGroups(context).filterNot { it.id == groupId }
+        saveGroups(context, updated)
+        return updated
+    }
+
+    fun computeSummary(group: SplitGroup): SplitGroupSummary {
+        val allMembers = linkedSetOf<String>()
+        group.members.forEach { if (it.isNotBlank()) allMembers.add(it.trim()) }
+        group.expenses.forEach { e ->
+            if (e.paidBy.isNotBlank()) allMembers.add(e.paidBy.trim())
+            e.splitAmong.forEach { m -> if (m.isNotBlank()) allMembers.add(m.trim()) }
+            e.customShares.keys.forEach { m -> if (m.isNotBlank()) allMembers.add(m.trim()) }
+        }
+        group.settlements.forEach { s ->
+            if (s.fromMember.isNotBlank()) allMembers.add(s.fromMember.trim())
+            if (s.toMember.isNotBlank()) allMembers.add(s.toMember.trim())
+        }
+
+        val paidMap = mutableMapOf<String, Double>()
+        val shareMap = mutableMapOf<String, Double>()
+        val netMap = mutableMapOf<String, Double>()
+        allMembers.forEach { m ->
+            paidMap[m] = 0.0
+            shareMap[m] = 0.0
+            netMap[m] = 0.0
+        }
+
+        var totalSpend = 0.0
+        for (e in group.expenses) {
+            if (e.amount <= 0.0) continue
+            totalSpend += e.amount
+            paidMap[e.paidBy] = (paidMap[e.paidBy] ?: 0.0) + e.amount
+            netMap[e.paidBy] = (netMap[e.paidBy] ?: 0.0) + e.amount
+
+            if (e.customShares.isNotEmpty()) {
+                val customSum = e.customShares.values.sum()
+                val scale = if (customSum > 0.0) e.amount / customSum else 1.0
+                e.customShares.forEach { (member, share) ->
+                    val normalized = share * scale
+                    shareMap[member] = (shareMap[member] ?: 0.0) + normalized
+                    netMap[member] = (netMap[member] ?: 0.0) - normalized
+                }
+            } else {
+                val targets = e.splitAmong.filter { it.isNotBlank() }.ifEmpty { allMembers.toList() }
+                if (targets.isNotEmpty()) {
+                    val perPerson = e.amount / targets.size.toDouble()
+                    targets.forEach { member ->
+                        shareMap[member] = (shareMap[member] ?: 0.0) + perPerson
+                        netMap[member] = (netMap[member] ?: 0.0) - perPerson
+                    }
+                }
+            }
+        }
+
+        // Apply recorded settlements: if A pays B ₹X, A's net goes +X and B's net goes -X
+        for (s in group.settlements) {
+            if (s.amount <= 0.0) continue
+            netMap[s.fromMember] = (netMap[s.fromMember] ?: 0.0) + s.amount
+            netMap[s.toMember] = (netMap[s.toMember] ?: 0.0) - s.amount
+        }
+
+        val memberBalances = allMembers.map { m ->
+            MemberBalance(
+                name = m,
+                totalPaid = round2(paidMap[m] ?: 0.0),
+                totalShare = round2(shareMap[m] ?: 0.0),
+                netBalance = round2(netMap[m] ?: 0.0)
+            )
+        }
+
+        // Greedy minimal transfer matching
+        val debtors = memberBalances
+            .filter { it.netBalance < -0.5 }
+            .map { it.name to abs(it.netBalance) }
+            .sortedByDescending { it.second }
+            .toMutableList()
+        val creditors = memberBalances
+            .filter { it.netBalance > 0.5 }
+            .map { it.name to it.netBalance }
+            .sortedByDescending { it.second }
+            .toMutableList()
+
+        val transfers = mutableListOf<SuggestedTransfer>()
+        var di = 0
+        var ci = 0
+        while (di < debtors.size && ci < creditors.size) {
+            val (debtor, debtAmt) = debtors[di]
+            val (creditor, credAmt) = creditors[ci]
+            val pay = round2(min(debtAmt, credAmt))
+            if (pay >= 0.5) {
+                transfers.add(SuggestedTransfer(from = debtor, to = creditor, amount = pay))
+            }
+            val remDebt = round2(debtAmt - pay)
+            val remCred = round2(credAmt - pay)
+            if (remDebt < 0.5) di++ else debtors[di] = debtor to remDebt
+            if (remCred < 0.5) ci++ else creditors[ci] = creditor to remCred
+        }
+
+        val yourNet = memberBalances.firstOrNull { it.name.equals("You", ignoreCase = true) }?.netBalance ?: 0.0
+        return SplitGroupSummary(
+            totalSpend = round2(totalSpend),
+            memberBalances = memberBalances,
+            suggestedTransfers = transfers,
+            yourNetBalance = yourNet
+        )
+    }
+
+    /**
+     * Encodes a SplitGroup into a compact URL-safe Base64 string (GZIP-compressed JSON)
+     * so it can be shared via https://.../split.html#<payload> or ledgekit://split?d=<payload>
+     * with zero backend server required.
+     */
+    fun encodeSharePayload(group: SplitGroup): String {
+        val json = groupToJson(group).toString()
+        val bos = ByteArrayOutputStream()
+        GZIPOutputStream(bos).use { gzip ->
+            gzip.write(json.toByteArray(Charsets.UTF_8))
+        }
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bos.toByteArray())
+    }
+
+    fun decodeSharePayload(payload: String): SplitGroup? {
+        return runCatching {
+            val cleaned = payload.trim()
+                .substringAfter("#")
+                .substringAfter("d=")
+                .substringBefore("&")
+            val compressed = Base64.getUrlDecoder().decode(cleaned)
+            val jsonStr = GZIPInputStream(ByteArrayInputStream(compressed))
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText() }
+            jsonToGroup(JSONObject(jsonStr))
+        }.getOrNull()
+    }
+
+    fun buildWebShareUrl(group: SplitGroup, baseUrl: String): String {
+        val cleanBase = baseUrl.trim().ifBlank { DEFAULT_VIEWER_BASE_URL }
+        val payload = encodeSharePayload(group)
+        return "$cleanBase#$payload"
+    }
+
+    fun buildAppDeepLink(group: SplitGroup): String {
+        return "ledgekit://split?d=${encodeSharePayload(group)}"
+    }
+
+    fun buildUpiPayUrl(upiId: String, payeeName: String, amount: Double, note: String): String? {
+        val cleanUpi = upiId.trim()
+        if (cleanUpi.isBlank() || !cleanUpi.contains("@")) return null
+        val encName = URLEncoder.encode(payeeName.ifBlank { "Split Settlement" }, "UTF-8")
+        val encNote = URLEncoder.encode(note.take(40), "UTF-8")
+        val amtStr = "%.2f".format(Locale.US, amount)
+        return "upi://pay?pa=$cleanUpi&pn=$encName&am=$amtStr&cu=INR&tn=$encNote"
+    }
+
+    fun buildWhatsAppShareText(group: SplitGroup, webShareUrl: String): String {
+        val summary = computeSummary(group)
+        val sb = StringBuilder()
+        sb.append("🧾 *${group.name}* — Split Bill Summary\n")
+        sb.append("Total Spend: ₹${"%.0f".format(summary.totalSpend)} (${group.members.size} people)\n\n")
+        if (group.expenses.isNotEmpty()) {
+            sb.append("*Expenses:*\n")
+            group.expenses.take(15).forEach { e ->
+                sb.append("• ${e.title}: ₹${"%.0f".format(e.amount)} (paid by ${e.paidBy})\n")
+            }
+            if (group.expenses.size > 15) {
+                sb.append("• ...and ${group.expenses.size - 15} more\n")
+            }
+            sb.append("\n")
+        }
+        if (summary.suggestedTransfers.isEmpty()) {
+            sb.append("✅ All settled! No pending balances.\n")
+        } else {
+            sb.append("*Who Owes Whom:*\n")
+            summary.suggestedTransfers.forEach { t ->
+                sb.append("→ ${t.from} pays ${t.to}: ₹${"%.0f".format(t.amount)}\n")
+            }
+        }
+        if (group.upiId.isNotBlank()) {
+            sb.append("\nUPI ID: ${group.upiId}\n")
+        }
+        sb.append("\n🔗 View full breakdown:\n$webShareUrl")
+        return sb.toString()
+    }
+
+    /**
+     * Generates a self-contained dark-mode HTML file that works offline in any browser
+     * when shared via WhatsApp/Telegram/Email.
+     */
+    fun buildStandaloneHtmlReport(group: SplitGroup): String {
+        val summary = computeSummary(group)
+        val df = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+        val esc = { s: String ->
+            s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+        }
+        val transfersHtml = if (summary.suggestedTransfers.isEmpty()) {
+            "<div class='settled'>✅ All settled! Everyone is square.</div>"
+        } else {
+            summary.suggestedTransfers.joinToString("") { t ->
+                val upiBtn = if (group.upiId.isNotBlank() && t.to.equals("You", ignoreCase = true)) {
+                    val upiUrl = buildUpiPayUrl(group.upiId, group.name, t.amount, "${group.name} split")
+                    if (upiUrl != null) "<a class='upi-btn' href='${esc(upiUrl)}'>Pay ₹${"%.0f".format(t.amount)} via UPI</a>" else ""
+                } else ""
+                "<div class='transfer-row'><div><strong>${esc(t.from)}</strong> → <strong>${esc(t.to)}</strong></div><div class='amt'>₹${"%.0f".format(t.amount)} $upiBtn</div></div>"
+            }
+        }
+        val expensesHtml = group.expenses.joinToString("") { e ->
+            "<div class='exp-row'><div><div class='exp-title'>${esc(e.title)}</div><div class='exp-sub'>Paid by ${esc(e.paidBy)} • ${df.format(Date(e.dateMillis))}</div></div><div class='exp-amt'>₹${"%.0f".format(e.amount)}</div></div>"
+        }
+        val balancesHtml = summary.memberBalances.joinToString("") { b ->
+            val cls = when {
+                b.netBalance > 0.5 -> "pos"
+                b.netBalance < -0.5 -> "neg"
+                else -> "zero"
+            }
+            val sign = if (b.netBalance > 0.5) "+" else ""
+            "<div class='bal-row'><span>${esc(b.name)} (paid ₹${"%.0f".format(b.totalPaid)})</span><span class='$cls'>${sign}₹${"%.0f".format(b.netBalance)}</span></div>"
+        }
+
+        return """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>${esc(group.name)} — LedgeKit Split</title>
+<style>
+body{margin:0;padding:18px;background:#0B0D12;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;}
+.wrap{max-width:560px;margin:0 auto;}
+.card{background:#151922;border:1px solid #262D40;border-radius:16px;padding:16px;margin-bottom:14px;}
+h1{font-size:22px;margin:0 0 6px 0;}
+.meta{color:#94A3B8;font-size:13px;}
+.total{font-size:28px;font-weight:800;color:#34D399;margin-top:8px;}
+h2{font-size:14px;text-transform:uppercase;letter-spacing:.6px;color:#818CF8;margin:0 0 10px 0;}
+.transfer-row,.exp-row,.bal-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #1E2433;gap:10px;}
+.transfer-row:last-child,.exp-row:last-child,.bal-row:last-child{border-bottom:none;}
+.amt,.exp-amt{font-weight:700;color:#F8FAFC;white-space:nowrap;}
+.exp-title{font-weight:600;font-size:14px;}
+.exp-sub{color:#94A3B8;font-size:12px;margin-top:2px;}
+.pos{color:#34D399;font-weight:700;}.neg{color:#FB7185;font-weight:700;}.zero{color:#94A3B8;}
+.settled{color:#34D399;font-weight:600;padding:8px 0;}
+.upi-btn{display:inline-block;margin-left:8px;padding:4px 10px;border-radius:99px;background:#10B981;color:#052E16;font-size:12px;font-weight:700;text-decoration:none;}
+.footer{text-align:center;color:#64748B;font-size:12px;margin-top:16px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>🧾 ${esc(group.name)}</h1>
+    <div class="meta">${group.members.size} members • ${group.expenses.size} expenses${if (group.upiId.isNotBlank()) " • UPI: ${esc(group.upiId)}" else ""}</div>
+    <div class="total">₹${"%.0f".format(summary.totalSpend)}</div>
+  </div>
+  <div class="card">
+    <h2>Who Owes Whom</h2>
+    $transfersHtml
+  </div>
+  <div class="card">
+    <h2>Member Balances</h2>
+    $balancesHtml
+  </div>
+  <div class="card">
+    <h2>Expenses</h2>
+    ${expensesHtml.ifBlank { "<div class='meta'>No expenses added yet.</div>" }}
+  </div>
+  <div class="footer">Shared via LedgeKit • Offline & Private</div>
+</div>
+</body>
+</html>"""
+    }
+
+    private fun round2(v: Double): Double = (v * 100.0).roundToLong() / 100.0
+
+    internal fun serializeGroupsJson(groups: List<SplitGroup>): String {
+        val arr = JSONArray()
+        groups.forEach { arr.put(groupToJson(it)) }
+        return arr.toString()
+    }
+
+    internal fun parseGroupsJson(raw: String): List<SplitGroup> {
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    add(jsonToGroup(arr.getJSONObject(i)))
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun groupToJson(g: SplitGroup): JSONObject {
+        return JSONObject().apply {
+            put("id", g.id)
+            put("name", g.name)
+            put("upiId", g.upiId)
+            put("createdAtMillis", g.createdAtMillis)
+            put("members", JSONArray(g.members))
+            put("expenses", JSONArray().apply {
+                g.expenses.forEach { e ->
+                    put(JSONObject().apply {
+                        put("id", e.id)
+                        put("title", e.title)
+                        put("amount", e.amount)
+                        put("paidBy", e.paidBy)
+                        put("splitAmong", JSONArray(e.splitAmong))
+                        put("dateMillis", e.dateMillis)
+                        put("note", e.note)
+                        if (e.customShares.isNotEmpty()) {
+                            put("customShares", JSONObject().apply {
+                                e.customShares.forEach { (k, v) -> put(k, v) }
+                            })
+                        }
+                    })
+                }
+            })
+            put("settlements", JSONArray().apply {
+                g.settlements.forEach { s ->
+                    put(JSONObject().apply {
+                        put("id", s.id)
+                        put("fromMember", s.fromMember)
+                        put("toMember", s.toMember)
+                        put("amount", s.amount)
+                        put("dateMillis", s.dateMillis)
+                        put("loggedToWallet", s.loggedToWallet)
+                    })
+                }
+            })
+        }
+    }
+
+    private fun jsonToGroup(o: JSONObject): SplitGroup {
+        val members = buildList {
+            val mArr = o.optJSONArray("members")
+            if (mArr != null) {
+                for (i in 0 until mArr.length()) {
+                    val m = mArr.optString(i).trim()
+                    if (m.isNotBlank()) add(m)
+                }
+            }
+        }.ifEmpty { listOf("You") }
+
+        val expenses = buildList {
+            val eArr = o.optJSONArray("expenses")
+            if (eArr != null) {
+                for (i in 0 until eArr.length()) {
+                    val eo = eArr.getJSONObject(i)
+                    val splitAmong = buildList {
+                        val sArr = eo.optJSONArray("splitAmong")
+                        if (sArr != null) {
+                            for (j in 0 until sArr.length()) {
+                                val m = sArr.optString(j).trim()
+                                if (m.isNotBlank()) add(m)
+                            }
+                        }
+                    }
+                    val customShares = mutableMapOf<String, Double>()
+                    val csObj = eo.optJSONObject("customShares")
+                    if (csObj != null) {
+                        val keys = csObj.keys()
+                        while (keys.hasNext()) {
+                            val k = keys.next()
+                            customShares[k] = csObj.optDouble(k, 0.0)
+                        }
+                    }
+                    add(
+                        SplitExpenseItem(
+                            id = eo.optString("id", UUID.randomUUID().toString()),
+                            title = eo.optString("title", "Expense"),
+                            amount = eo.optDouble("amount", 0.0),
+                            paidBy = eo.optString("paidBy", members.first()),
+                            splitAmong = splitAmong.ifEmpty { members },
+                            customShares = customShares,
+                            dateMillis = eo.optLong("dateMillis", System.currentTimeMillis()),
+                            note = eo.optString("note", "")
+                        )
+                    )
+                }
+            }
+        }
+
+        val settlements = buildList {
+            val sArr = o.optJSONArray("settlements")
+            if (sArr != null) {
+                for (i in 0 until sArr.length()) {
+                    val so = sArr.getJSONObject(i)
+                    add(
+                        SplitSettlementRecord(
+                            id = so.optString("id", UUID.randomUUID().toString()),
+                            fromMember = so.optString("fromMember", ""),
+                            toMember = so.optString("toMember", ""),
+                            amount = so.optDouble("amount", 0.0),
+                            dateMillis = so.optLong("dateMillis", System.currentTimeMillis()),
+                            loggedToWallet = so.optBoolean("loggedToWallet", false)
+                        )
+                    )
+                }
+            }
+        }
+
+        return SplitGroup(
+            id = o.optString("id", UUID.randomUUID().toString()),
+            name = o.optString("name", "Shared Group"),
+            members = members,
+            upiId = o.optString("upiId", ""),
+            expenses = expenses,
+            settlements = settlements,
+            createdAtMillis = o.optLong("createdAtMillis", System.currentTimeMillis())
+        )
+    }
+}

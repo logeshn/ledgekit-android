@@ -1,6 +1,7 @@
 package com.ledgekit.app
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -29,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,6 +54,31 @@ import com.ledgekit.app.viewmodel.FinanceViewModel
 private enum class DriveAction { SIGN_IN, BACKUP, RESTORE }
 
 class MainActivity : FragmentActivity() {
+
+    private val pendingWidgetAction = mutableStateOf<String?>(null)
+    private val pendingSplitDeepLinkData = mutableStateOf<String?>(null)
+
+    private fun extractIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.getStringExtra(com.ledgekit.app.widget.LedgeKitWidgetProvider.EXTRA_WIDGET_ACTION)
+        if (!action.isNullOrBlank()) {
+            pendingWidgetAction.value = action
+            intent.removeExtra(com.ledgekit.app.widget.LedgeKitWidgetProvider.EXTRA_WIDGET_ACTION)
+        }
+        val data = intent.data
+        if (data != null && data.scheme == "ledgekit" && data.host == "split") {
+            val payload = data.getQueryParameter("d") ?: data.fragment
+            if (!payload.isNullOrBlank()) {
+                pendingSplitDeepLinkData.value = payload
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractIncomingIntent(intent)
+    }
 
     private fun allowedAuthenticators(): Int {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -110,20 +137,70 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        extractIncomingIntent(intent)
         setContent {
             val vm: FinanceViewModel = viewModel()
             val state by vm.uiState.collectAsState()
             val context = LocalContext.current
 
-            // Daily Smart Spend Alerts check (budget 80%/100% + delivery spend spike)
+            // Auto-log due recurring bills on app launch
+            LaunchedEffect(Unit) {
+                val storedBills = com.ledgekit.app.data.RecurringBillsStore.loadBills(context)
+                if (storedBills.isNotEmpty()) {
+                    val autoRes = com.ledgekit.app.data.RecurringBillsStore.collectDueAutoLogBills(storedBills)
+                    if (autoRes.loggedTransactions.isNotEmpty()) {
+                        com.ledgekit.app.data.RecurringBillsStore.saveBills(context, autoRes.updatedBills)
+                        vm.addTransactions(autoRes.loggedTransactions)
+                        Toast.makeText(
+                            context,
+                            "Auto-logged ${autoRes.loggedTransactions.size} due bill(s): ${autoRes.loggedBillNames.distinct().joinToString(", ")}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+
+            // Daily Smart Spend + Due Bills Alerts + Home Screen Widget Snapshot Refresh
             LaunchedEffect(state.transactions.size, state.budgets.size) {
-                if (state.transactions.isNotEmpty() && com.ledgekit.app.data.SpendAlertManager.isAlertsEnabled(context)) {
-                    val alerts = com.ledgekit.app.data.SpendAlertManager.evaluateAlerts(
-                        state.transactions,
-                        state.budgets,
-                        state.categories
-                    )
-                    com.ledgekit.app.data.SpendAlertManager.maybePostDailyNotification(context, alerts, force = false)
+                val bills = com.ledgekit.app.data.RecurringBillsStore.loadBills(context)
+                val dueBillsCount = bills.count { it.isActive && com.ledgekit.app.data.RecurringBillsStore.daysUntilDue(it) <= it.remindDaysBefore }
+                val calNow = java.util.Calendar.getInstance()
+                val curYear = calNow.get(java.util.Calendar.YEAR)
+                val curMonth = calNow.get(java.util.Calendar.MONTH)
+                val curDay = calNow.get(java.util.Calendar.DAY_OF_YEAR)
+                var todaySpend = 0.0
+                var monthSpend = 0.0
+                for (tx in state.transactions) {
+                    if (tx.isPaid && tx.type == TxType.EXPENSE) {
+                        val c = java.util.Calendar.getInstance().apply { timeInMillis = tx.dateMillis }
+                        if (c.get(java.util.Calendar.YEAR) == curYear && c.get(java.util.Calendar.MONTH) == curMonth) {
+                            monthSpend += tx.amount
+                            if (c.get(java.util.Calendar.DAY_OF_YEAR) == curDay) {
+                                todaySpend += tx.amount
+                            }
+                        }
+                    }
+                }
+                com.ledgekit.app.widget.LedgeKitWidgetProvider.updateSnapshotAndRefresh(
+                    context = context,
+                    todaySpend = todaySpend,
+                    monthSpend = monthSpend,
+                    dueBillsCount = dueBillsCount
+                )
+
+                if (com.ledgekit.app.data.SpendAlertManager.isAlertsEnabled(context)) {
+                    val spendAlerts = if (state.transactions.isNotEmpty()) {
+                        com.ledgekit.app.data.SpendAlertManager.evaluateAlerts(
+                            state.transactions,
+                            state.budgets,
+                            state.categories
+                        )
+                    } else emptyList()
+                    val billAlerts = com.ledgekit.app.data.RecurringBillsStore.evaluateDueBillAlerts(bills)
+                    val combined = billAlerts + spendAlerts
+                    if (combined.isNotEmpty()) {
+                        com.ledgekit.app.data.SpendAlertManager.maybePostDailyNotification(context, combined, force = false)
+                    }
                 }
             }
 
@@ -148,6 +225,10 @@ class MainActivity : FragmentActivity() {
             var tab by rememberSaveable { mutableIntStateOf(0) }
             var showExploreVault by rememberSaveable { mutableStateOf(false) }
             var showMileageCalculator by rememberSaveable { mutableStateOf(false) }
+            var autoOpenOdometerScanner by remember { mutableStateOf(false) }
+            var showRecurringBills by rememberSaveable { mutableStateOf(false) }
+            var showSplitBills by rememberSaveable { mutableStateOf(false) }
+            var deepLinkedSplitGroupId by remember { mutableStateOf<String?>(null) }
             var pendingVaultCsv by remember { mutableStateOf("") }
             var pendingVaultJson by remember { mutableStateOf("") }
             var showAddSheet by remember { mutableStateOf(false) }
@@ -192,6 +273,62 @@ class MainActivity : FragmentActivity() {
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+
+            // Consume Home Screen Widget quick actions
+            val incomingWidgetAction by pendingWidgetAction
+            LaunchedEffect(incomingWidgetAction) {
+                when (incomingWidgetAction) {
+                    com.ledgekit.app.widget.LedgeKitWidgetProvider.ACTION_ADD_EXPENSE -> {
+                        showExploreVault = false
+                        showMileageCalculator = false
+                        showRecurringBills = false
+                        showSplitBills = false
+                        editingTx = null
+                        showAddSheet = true
+                    }
+                    com.ledgekit.app.widget.LedgeKitWidgetProvider.ACTION_SCAN_ODOMETER -> {
+                        showExploreVault = false
+                        showRecurringBills = false
+                        showSplitBills = false
+                        autoOpenOdometerScanner = true
+                        showMileageCalculator = true
+                    }
+                    com.ledgekit.app.widget.LedgeKitWidgetProvider.ACTION_OPEN_BILLS -> {
+                        showExploreVault = false
+                        showMileageCalculator = false
+                        showSplitBills = false
+                        showRecurringBills = true
+                    }
+                    com.ledgekit.app.widget.LedgeKitWidgetProvider.ACTION_OPEN_SPLITS -> {
+                        showExploreVault = false
+                        showMileageCalculator = false
+                        showRecurringBills = false
+                        showSplitBills = true
+                    }
+                }
+                if (incomingWidgetAction != null) {
+                    pendingWidgetAction.value = null
+                }
+            }
+
+            // Consume incoming ledgekit://split?d=... deep links
+            val incomingSplitPayload by pendingSplitDeepLinkData
+            LaunchedEffect(incomingSplitPayload) {
+                val payload = incomingSplitPayload
+                if (!payload.isNullOrBlank()) {
+                    val decoded = com.ledgekit.app.data.SplitBillsStore.decodeSharePayload(payload)
+                    if (decoded != null) {
+                        com.ledgekit.app.data.SplitBillsStore.upsertGroup(context, decoded)
+                        deepLinkedSplitGroupId = decoded.id
+                        showExploreVault = false
+                        showMileageCalculator = false
+                        showRecurringBills = false
+                        showSplitBills = true
+                        Toast.makeText(context, "Opened shared split: ${decoded.name}", Toast.LENGTH_LONG).show()
+                    }
+                    pendingSplitDeepLinkData.value = null
+                }
             }
 
             // Allow taking screenshots across the app
@@ -531,7 +668,8 @@ class MainActivity : FragmentActivity() {
                         onFinish = { name -> vm.completeOnboarding(name) }
                     )
                 } else {
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                    Box(modifier = Modifier.fillMaxSize().imePadding()) {
                         if (showExploreVault) {
                     OrderVaultScreen(
                         wallets = state.wallets,
@@ -602,8 +740,32 @@ class MainActivity : FragmentActivity() {
                         wallets = state.wallets,
                         categories = state.categories,
                         defaultWalletId = state.selectedWalletId,
-                        onBack = { showMileageCalculator = false },
+                        autoOpenOdometerScanner = autoOpenOdometerScanner,
+                        onBack = {
+                            showMileageCalculator = false
+                            autoOpenOdometerScanner = false
+                        },
                         onLogFuelExpenseToLedger = { tx -> vm.addTransactions(listOf(tx)) }
+                    )
+                        } else if (showRecurringBills) {
+                    RecurringBillsScreen(
+                        wallets = state.wallets,
+                        categories = state.categories,
+                        defaultWalletId = state.selectedWalletId,
+                        onBack = { showRecurringBills = false },
+                        onLogBillToLedger = { tx -> vm.addTransactions(listOf(tx)) }
+                    )
+                        } else if (showSplitBills) {
+                    SplitBillsScreen(
+                        wallets = state.wallets,
+                        categories = state.categories,
+                        defaultWalletId = state.selectedWalletId,
+                        initialSelectedGroupId = deepLinkedSplitGroupId,
+                        onBack = {
+                            showSplitBills = false
+                            deepLinkedSplitGroupId = null
+                        },
+                        onLogSettlementToLedger = { tx -> vm.addTransactions(listOf(tx)) }
                     )
                         } else {
                     var homeFabVisible by remember { mutableStateOf(true) }
@@ -611,7 +773,7 @@ class MainActivity : FragmentActivity() {
                     Scaffold(
                         floatingActionButton = {
                             AnimatedVisibility(
-                                visible = tab != 0 || homeFabVisible,
+                                visible = !isImeVisible && (tab != 0 || homeFabVisible),
                                 enter = fadeIn() + scaleIn(),
                                 exit = fadeOut() + scaleOut()
                             ) {
@@ -624,12 +786,14 @@ class MainActivity : FragmentActivity() {
                             }
                         },
                         bottomBar = {
+                            if (!isImeVisible) {
                             NavigationBar(containerColor = Color(0xFF141821)) {
                                 NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Home", maxLines = 1, softWrap = false, fontSize = 11.sp) })
                                 NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.ReceiptLong, null) }, label = { Text("Activity", maxLines = 1, softWrap = false, fontSize = 11.sp) })
                                 NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.PieChart, null) }, label = { Text("Budgets", maxLines = 1, softWrap = false, fontSize = 11.sp) })
                                 NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.Analytics, null) }, label = { Text("Insights", maxLines = 1, softWrap = false, fontSize = 11.sp) })
                                 NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.MoreHoriz, null) }, label = { Text("More", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                            }
                             }
                         }
                     ) { padding ->
@@ -651,6 +815,10 @@ class MainActivity : FragmentActivity() {
                                     onViewAllTransactions = { tab = 1 },
                                     onOpenExplore = { showExploreVault = true },
                                     onOpenMileage = { showMileageCalculator = true },
+                                    onOpenBills = { showRecurringBills = true },
+                                    onOpenSplits = { showSplitBills = true },
+                                    onOpenBills = { showRecurringBills = true },
+                                    onOpenSplits = { showSplitBills = true },
                                     onFabVisibleChange = { homeFabVisible = it }
                                 )
                                 1 -> CalendarScreen(

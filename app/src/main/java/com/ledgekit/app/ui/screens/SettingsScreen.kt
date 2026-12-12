@@ -100,7 +100,9 @@ fun SettingsScreen(
     onImportCsv: () -> Unit,
     onUpdateDisplayName: (String) -> Unit = {},
     onReplayWalkthrough: () -> Unit = {},
-    onOpenMileage: () -> Unit = {}
+    onOpenMileage: () -> Unit = {},
+    onOpenBills: () -> Unit = {},
+    onOpenSplits: () -> Unit = {}
 ) {
     var showEditDataSheet by remember { mutableStateOf(false) }
     var activeEditSection by remember { mutableStateOf(EditDataSection.NONE) }
@@ -208,6 +210,52 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Mileage Calculator & Fuel Log", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("Calculate km/L, trip fuel cost & track vehicle fill-ups", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null)
+                }
+            }
+        }
+
+        // Recurring Bills & Subscriptions Card
+        item {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth().clickable { onOpenBills() }
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(Icons.Default.EventRepeat, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(28.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Recurring Bills & Subscriptions", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("EMIs, rent, broadband & OTT renewals with alerts & auto-logging", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null)
+                }
+            }
+        }
+
+        // Split Bills & IOU Tracker Card
+        item {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth().clickable { onOpenSplits() }
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(28.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Split Bills & IOU Tracker", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("Group trips, shareable links, UPI pay & settle into your wallet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null)
                 }

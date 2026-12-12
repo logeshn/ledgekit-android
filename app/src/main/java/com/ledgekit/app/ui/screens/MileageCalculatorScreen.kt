@@ -63,6 +63,7 @@ fun MileageCalculatorScreen(
     wallets: List<WalletEntity>,
     categories: List<CategoryEntity>,
     defaultWalletId: Long?,
+    autoOpenOdometerScanner: Boolean = false,
     onBack: () -> Unit,
     onLogFuelExpenseToLedger: (TransactionEntity) -> Unit
 ) {
@@ -117,6 +118,15 @@ fun MileageCalculatorScreen(
     var pendingCaptureUri by remember { mutableStateOf<Uri?>(null) }
     var isScanningOdo by remember { mutableStateOf(false) }
     var scanResult by remember { mutableStateOf<OdometerScanResult?>(null) }
+
+    LaunchedEffect(autoOpenOdometerScanner) {
+        if (autoOpenOdometerScanner) {
+            activeTab = 1
+            showLogFillDialog = true
+            scanTarget = OdoScanTarget.LOG_FILL_ODO
+            showScanSourceDialog = true
+        }
+    }
 
     fun runOdoScan(uri: Uri) {
         isScanningOdo = true
@@ -215,6 +225,7 @@ fun MileageCalculatorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
                 .background(Color(0xFF0B0D12))
         ) {
             // Top Mode Switcher: Quick Calculator | Fuel Log & History
