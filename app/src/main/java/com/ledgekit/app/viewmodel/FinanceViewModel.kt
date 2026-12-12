@@ -6,6 +6,13 @@ import android.net.Uri
 import androidx.room.withTransaction
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
 import com.ledgekit.app.data.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
@@ -100,10 +107,21 @@ data class FinanceUiState(
     fun walletBalance(wallet: WalletEntity): Double =
         walletBalances[wallet.id] ?: wallet.initialBalance
 
+    val currencySubtotals: List<CurrencySubtotal>
+        get() = CurrencyCatalog.computeSubtotals(wallets, walletBalances)
+
+    val isMultiCurrency: Boolean
+        get() = currencySubtotals.size > 1
+
+    val primaryCurrencyIso: String
+        get() = CurrencyCatalog.resolveIsoCode(totalBalanceCurrencySymbol)
+
     val totalBalance: Double
         get() = if (selectedWalletId == null) {
-            val primarySymbol = wallets.firstOrNull()?.currencySymbol ?: "₹"
-            wallets.filter { it.currencySymbol == primarySymbol }.sumOf { walletBalance(it) }
+            val primaryIso = CurrencyCatalog.resolveIsoCode(wallets.firstOrNull()?.currencySymbol ?: "₹")
+            wallets
+                .filter { CurrencyCatalog.resolveIsoCode(it.currencySymbol) == primaryIso }
+                .sumOf { walletBalance(it) }
         } else {
             wallets.firstOrNull { it.id == selectedWalletId }?.let { walletBalance(it) } ?: 0.0
         }
@@ -374,6 +392,43 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun selectWallet(id: Long?) { selectedWalletId.value = id }
+
+    /**
+     * Scale-ready Paging 3 stream backed directly by Room's indexed PagingSource queries.
+     * Switches automatically between all-wallets and selected-wallet paging.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val pagedTransactions: Flow<PagingData<TransactionEntity>> = selectedWalletId
+        .flatMapLatest { wid ->
+            Pager(
+                config = PagingConfig(pageSize = 40, prefetchDistance = 15, enablePlaceholders = false),
+                pagingSourceFactory = {
+                    if (wid != null) dao.pagingTransactionsForWallet(wid) else dao.pagingTransactionsAll()
+                }
+            ).flow
+        }
+        .cachedIn(viewModelScope)
+
+    /**
+     * Direct SQL aggregate query for income & expense in a time window (avoids scanning all rows in memory).
+     */
+    suspend fun loadSqlPeriodTotals(
+        fromMillis: Long,
+        toMillis: Long,
+        walletId: Long? = null
+    ): Pair<Double, Double> = withContext(Dispatchers.IO) {
+        val inc = if (walletId != null) {
+            dao.sumAmountByTypeForWalletInRange(TxType.INCOME, walletId, fromMillis, toMillis)
+        } else {
+            dao.sumAmountByTypeInRange(TxType.INCOME, fromMillis, toMillis)
+        }
+        val exp = if (walletId != null) {
+            dao.sumAmountByTypeForWalletInRange(TxType.EXPENSE, walletId, fromMillis, toMillis)
+        } else {
+            dao.sumAmountByTypeInRange(TxType.EXPENSE, fromMillis, toMillis)
+        }
+        inc to exp
+    }
     fun toggleDarkTheme() {
         val next = !darkTheme.value
         appPrefs.edit().putBoolean("dark_theme", next).apply()

@@ -681,6 +681,58 @@ fun HomeScreen(
             }
         }
 
+        // Multi-Currency Subtotals Strip (shown only when wallets span 2+ currencies)
+        if (state.selectedWalletId == null && state.isMultiCurrency) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF151922),
+                    border = BorderStroke(1.dp, Color(0xFF262D40)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "BALANCES BY CURRENCY (NO FX CONVERSION)",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(state.currencySubtotals, key = { it.isoCode }) { sub ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color(0xFF1E2433),
+                                    border = BorderStroke(0.8.dp, Color(0xFF334155))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = sub.isoCode,
+                                            color = Color(0xFF818CF8),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                        Text(
+                                            text = formatINR(sub.totalBalance, sub.symbol),
+                                            color = Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Radial Category Dial Header
         item {
             Box(
