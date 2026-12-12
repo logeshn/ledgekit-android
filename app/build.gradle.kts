@@ -13,8 +13,8 @@ android {
         applicationId = "com.ledgekit.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 134
-        versionName = "4.0.0"
+        versionCode = 135
+        versionName = "4.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true

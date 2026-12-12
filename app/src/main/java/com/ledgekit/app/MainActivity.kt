@@ -180,8 +180,11 @@ class MainActivity : FragmentActivity() {
                 .setNegativeButtonText("Use Screen Lock")
                 .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
                 .build()
-            prompt.authenticate(promptInfo, BiometricPrompt.CryptoObject(cryptoCipher))
-            return
+            val started = runCatching {
+                prompt.authenticate(promptInfo, BiometricPrompt.CryptoObject(cryptoCipher))
+                true
+            }.getOrDefault(false)
+            if (started) return
         }
         launchDeviceCredentialFallbackPrompt(title, subtitle, onSuccess, onError)
     }

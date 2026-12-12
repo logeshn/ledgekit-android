@@ -79,9 +79,6 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        // Canonical CREATE TABLE SQL for vault_orders, matching exactly
-        // what Room generates from VaultOrderEntity for v8+ (no DEFAULTs,
-        // table-level PRIMARY KEY, canonical Room column affinity).
         private const val CREATE_VAULT_ORDERS_V8 =
             "CREATE TABLE IF NOT EXISTS vault_orders (" +
                 "`canonicalId` TEXT NOT NULL, " +
@@ -201,25 +198,94 @@ abstract class AppDatabase : RoomDatabase() {
             }.getOrDefault(false)
         }
 
+        private fun deleteSidecarFiles(parent: File, baseName: String) {
+            File(parent, "$baseName-wal").delete()
+            File(parent, "$baseName-shm").delete()
+            File(parent, "$baseName-journal").delete()
+        }
+
+        private fun tableExists(db: SQLiteDatabase, tableName: String): Boolean {
+            return db.rawQuery(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                arrayOf(tableName)
+            ).use { it.moveToFirst() }
+        }
+
+        private fun columnExists(db: SQLiteDatabase, tableName: String, columnName: String): Boolean {
+            return db.rawQuery("PRAGMA table_info($tableName)", emptyArray()).use { c ->
+                val nameIdx = c.getColumnIndex("name")
+                var found = false
+                while (c.moveToNext()) {
+                    if (nameIdx >= 0 && c.getString(nameIdx).equals(columnName, ignoreCase = true)) {
+                        found = true
+                        break
+                    }
+                }
+                found
+            }
+        }
+
+        /**
+         * Self-heals any encrypted DB that was exported without copying PRAGMA user_version
+         * (leaving user_version = 0 while tables already exist, which would otherwise crash Room
+         * with "table wallets already exists").
+         */
+        private fun repairEncryptedSchemaVersionIfZero(dbFile: File, passphrase: String) {
+            if (!dbFile.exists() || dbFile.length() == 0L || isPlaintextSqliteFile(dbFile)) return
+            runCatching {
+                val encDb = SQLiteDatabase.openDatabase(
+                    dbFile.absolutePath,
+                    passphrase,
+                    null,
+                    SQLiteDatabase.OPEN_READWRITE,
+                    null,
+                    null
+                )
+                try {
+                    if (encDb.version == 0 && tableExists(encDb, "wallets")) {
+                        val inferredVersion = when {
+                            columnExists(encDb, "wallets", "initialBalancePaise") -> 10
+                            columnExists(encDb, "transactions", "recurringAnchorDay") -> 9
+                            tableExists(encDb, "vault_orders") -> 8
+                            columnExists(encDb, "transactions", "sourceOrderId") -> 5
+                            else -> 3
+                        }
+                        encDb.version = inferredVersion
+                        AppLogger.info("Repaired encrypted database user_version from 0 to $inferredVersion.")
+                    }
+                } finally {
+                    encDb.close()
+                }
+            }.onFailure { err ->
+                AppLogger.warn("Encrypted schema version check skipped", err)
+            }
+        }
+
         /**
          * One-time, crash-safe migration from an existing plaintext Room SQLite file
          * to an encrypted SQLCipher database using `sqlcipher_export`.
-         * Keeps a `.pre_encrypt_bak` copy until the swap succeeds.
+         * Flushes WAL first, preserves PRAGMA user_version so Room runs MIGRATION_9_10
+         * cleanly, verifies the exported DB, and keeps `.pre_encrypt_bak` until swap succeeds.
          */
         private fun migratePlaintextDatabaseIfNeeded(context: Context, passphrase: String) {
             val dbFile = context.getDatabasePath(DB_NAME)
-            if (!isPlaintextSqliteFile(dbFile)) return
-
             val parent = dbFile.parentFile ?: return
             val backupFile = File(parent, "$DB_NAME.pre_encrypt_bak")
+
+            // Recover automatically if a prior crash interrupted the file swap
+            if ((!dbFile.exists() || dbFile.length() == 0L) && backupFile.exists() && backupFile.length() > 0L) {
+                backupFile.copyTo(dbFile, overwrite = true)
+            }
+            if (!isPlaintextSqliteFile(dbFile)) return
+
             val tmpEncrypted = File(parent, "$DB_NAME.sqlcipher_tmp")
-            val walFile = File(parent, "$DB_NAME-wal")
-            val shmFile = File(parent, "$DB_NAME-shm")
 
             runCatching {
                 dbFile.copyTo(backupFile, overwrite = true)
                 if (tmpEncrypted.exists()) tmpEncrypted.delete()
+                deleteSidecarFiles(parent, tmpEncrypted.name)
 
+                val originalVersion: Int
                 val plainDb = SQLiteDatabase.openDatabase(
                     dbFile.absolutePath,
                     "",
@@ -229,11 +295,17 @@ abstract class AppDatabase : RoomDatabase() {
                     null
                 )
                 try {
+                    // Flush any pending WAL frames into the main DB before exporting
+                    runCatching {
+                        plainDb.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", emptyArray()).use { it.moveToFirst() }
+                    }
+                    originalVersion = plainDb.version
                     val escapedTmp = tmpEncrypted.absolutePath.replace("'", "''")
                     val escapedKey = passphrase.replace("'", "''")
-                    plainDb.rawExecSQL("ATTACH DATABASE '$escapedTmp' AS encrypted KEY '$escapedKey';")
-                    plainDb.rawExecSQL("SELECT sqlcipher_export('encrypted');")
-                    plainDb.rawExecSQL("DETACH DATABASE encrypted;")
+                    plainDb.execSQL("ATTACH DATABASE '$escapedTmp' AS encrypted KEY '$escapedKey';")
+                    // sqlcipher_export is a SELECT function — must use rawQuery + moveToFirst
+                    plainDb.rawQuery("SELECT sqlcipher_export('encrypted')", emptyArray()).use { it.moveToFirst() }
+                    plainDb.execSQL("DETACH DATABASE encrypted;")
                 } finally {
                     plainDb.close()
                 }
@@ -242,8 +314,33 @@ abstract class AppDatabase : RoomDatabase() {
                     throw IllegalStateException("SQLCipher export produced an empty database file.")
                 }
 
-                if (walFile.exists()) walFile.delete()
-                if (shmFile.exists()) shmFile.delete()
+                // sqlcipher_export does NOT copy PRAGMA user_version — copy it explicitly
+                // and verify the encrypted DB opens cleanly before replacing the plaintext file.
+                val verifyDb = SQLiteDatabase.openDatabase(
+                    tmpEncrypted.absolutePath,
+                    passphrase,
+                    null,
+                    SQLiteDatabase.OPEN_READWRITE,
+                    null,
+                    null
+                )
+                try {
+                    val tableCount = verifyDb.rawQuery(
+                        "SELECT count(*) FROM sqlite_master WHERE type='table'",
+                        emptyArray()
+                    ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+                    if (tableCount <= 0) {
+                        throw IllegalStateException("Encrypted database verification failed (0 tables).")
+                    }
+                    if (originalVersion > 0) {
+                        verifyDb.version = originalVersion
+                    }
+                } finally {
+                    verifyDb.close()
+                }
+
+                deleteSidecarFiles(parent, DB_NAME)
+                deleteSidecarFiles(parent, tmpEncrypted.name)
                 if (!dbFile.delete()) {
                     throw IllegalStateException("Could not remove plaintext database file during encryption swap.")
                 }
@@ -252,10 +349,11 @@ abstract class AppDatabase : RoomDatabase() {
                     tmpEncrypted.delete()
                 }
                 backupFile.delete()
-                AppLogger.info("Migrated plaintext LedgeKit database to SQLCipher encryption.")
+                AppLogger.info("Migrated plaintext LedgeKit database (v$originalVersion) to SQLCipher encryption.")
             }.onFailure { err ->
                 AppLogger.warn("SQLCipher plaintext migration failed; restoring original database", err)
                 if (tmpEncrypted.exists()) tmpEncrypted.delete()
+                deleteSidecarFiles(parent, tmpEncrypted.name)
                 if (!dbFile.exists() && backupFile.exists()) {
                     backupFile.copyTo(dbFile, overwrite = true)
                 }
@@ -275,6 +373,7 @@ abstract class AppDatabase : RoomDatabase() {
             ensureSqlCipherLoaded()
             val passphrase = LedgeKitKeystoreManager.getOrCreateDatabasePassphrase(appCtx)
             migratePlaintextDatabaseIfNeeded(appCtx, passphrase)
+            repairEncryptedSchemaVersionIfZero(appCtx.getDatabasePath(DB_NAME), passphrase)
             // IMPORTANT: Do NOT zero this ByteArray before Room opens lazily —
             // SupportOpenHelperFactory retains a reference to the array.
             val factory = SupportOpenHelperFactory(passphrase.toByteArray(Charsets.UTF_8))

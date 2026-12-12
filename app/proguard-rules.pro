@@ -16,7 +16,8 @@
 -keep @androidx.room.Dao interface * { *; }
 
 # SQLCipher for Android (JNI callbacks & SupportOpenHelperFactory)
--keep class net.zetetic.** { *; }
+-keep,includedescriptorclasses class net.zetetic.** { *; }
+-keep,includedescriptorclasses interface net.zetetic.** { *; }
 -dontwarn net.zetetic.**
 
 # Kotlin coroutines / kotlinx
