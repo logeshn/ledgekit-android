@@ -16,6 +16,7 @@ A local-first Android expense tracker built with **Kotlin**, **Jetpack Compose (
 - **Monthly Calendar View, Budgets & Analytics:** Daily `+income / -expense` calendar grid, parent-category charts, and hardware-backed Android Keystore + SQLCipher database encryption at rest (with automatic plaintext-to-encrypted migration), `BiometricPrompt.CryptoObject` unlock with device-credential fallback, configurable `FLAG_SECURE` screenshot-blocking toggle in Settings, and WorkManager background scheduling for daily alerts, widget refresh, and Drive auto-backup.
 
 ## Recent Changes
+- **v4.0.12:** Scoped `arm64-v8a` ABI filter to `release` builds only (keeping `debug` on all ABIs for x86/x86_64 emulators); hardened unbundled Play Services ML Kit OCR error handling in `OdometerScanner` with pure `OdometerParser.mapOcrErrorMessage` + unit tests (`OdometerErrorMappingTest`); added `Migration9To10InstrumentedTest` (`MigrationTestHelper`); upgraded CI (`build-apk.yml`) with `gradle/actions/wrapper-validation@v5`, `./gradlew`, and an API 34 `x86_64` `android-test` emulator job; updated `generate-wrapper-and-schemas.yml` to export Room v10 `10.json` cleanly; added MIT `LICENSE`; and updated `SCALE_ROADMAP.md` baseline.
 - **v4.0.11:** Added an inline numeric edit field inside `OdometerScanResultDialog` so misread digits from scanned odometer photos can be corrected before applying the reading.
 - **v4.0.10:** Significantly reduced release APK/AAB size by switching odometer OCR from bundled ML Kit to unbundled Google Play Services ML Kit (`play-services-mlkit-text-recognition:19.0.1` with automatic `ocr` model pre-download metadata) and filtering native libraries to `arm64-v8a`.
 - **v4.0.9:** Added one-click `Generate Gradle Wrapper & Room Schemas` GitHub Actions workflow (`workflow_dispatch`) to generate and commit `gradlew` (Gradle 8.7) and exported Room v10 schema JSONs, plus `SqlCipherMigrationInstrumentedTest` in `app/src/androidTest/` for real-device Android Keystore, `SecurePrefsHelper`, and SQLCipher encryption verification.
@@ -37,3 +38,7 @@ A local-first Android expense tracker built with **Kotlin**, **Jetpack Compose (
 - **v3.5.23:** Upgraded Swiggy App Accessibility Capture with reactive session loop, `dispatchGesture` swipe-up fallback for Compose/Litho lists, broader Past Orders screen detection, and Developer Terminal diagnostics.
 - **v3.5.22:** Optional **Swiggy App Capture (Accessibility)** in OrderVault to extract all Swiggy & Swiggy Instamart orders directly from the native Swiggy Android app with smart auto-scroll, 'View More Orders' pagination, Android 13+ setup guide, and unit tests.
 - **v3.5.21:** Inline parent/subcategory chips on Add/Edit Transaction, strict calculator keypad & single-line tabular amount banner, `CategoryMatcher` & meal-first OrderVault categorization, whole-word category emoji matching, Upcoming section on Home, single-line nav labels, and scroll-aware FAB.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).

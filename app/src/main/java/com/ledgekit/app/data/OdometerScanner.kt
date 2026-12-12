@@ -223,6 +223,28 @@ object OdometerParser {
             rawText = fullText
         )
     }
+
+    /**
+     * Pure error-to-user-message mapper for unbundled Play Services ML Kit OCR failures.
+     */
+    fun mapOcrErrorMessage(error: Throwable?): String =
+        mapOcrErrorMessage(error?.javaClass?.name, error?.message)
+
+    fun mapOcrErrorMessage(errorClassName: String?, rawMessage: String?): String {
+        val cls = errorClassName.orEmpty().lowercase(Locale.US)
+        val msg = rawMessage.orEmpty().lowercase(Locale.US)
+        return when {
+            "downloading" in msg || "optional module" in msg || "waiting for" in msg || "module" in msg && "download" in msg ->
+                "Text recognition model is still downloading. Try again in a moment or enter the odometer manually."
+            "play services" in msg || "service_missing" in msg || "service_disabled" in msg ||
+                "service_invalid" in msg || "api_not_connected" in msg || "googleplayservices" in cls ->
+                "Text recognition requires Google Play services on this device. Enter the odometer manually."
+            "mlkitexception" in cls || "mlkit" in cls || "unavailable" in msg ->
+                "Text recognition isn't available on this device yet. Enter the odometer manually."
+            else ->
+                "Text recognition isn't available on this device yet. Enter the odometer manually."
+        }
+    }
 }
 
 object OdometerScanner {
@@ -240,28 +262,44 @@ object OdometerScanner {
     ) {
         val image = try {
             InputImage.fromFilePath(context, uri)
-        } catch (e: Exception) {
-            onResult(OdometerScanResult(emptyList(), false, "", e.message ?: "Could not read image"))
+        } catch (t: Throwable) {
+            onResult(OdometerScanResult(emptyList(), false, "", "Could not read the selected image. Enter the odometer manually."))
             return
         }
 
-        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        recognizer.process(image)
-            .addOnSuccessListener { visionText ->
-                val lines = mutableListOf<String>()
-                for (block in visionText.textBlocks) {
-                    for (line in block.lines) {
-                        val txt = line.text.trim()
-                        if (txt.isNotBlank()) lines.add(txt)
+        val recognizer = try {
+            TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        } catch (t: Throwable) {
+            onResult(OdometerScanResult(emptyList(), false, "", OdometerParser.mapOcrErrorMessage(t)))
+            return
+        }
+
+        try {
+            recognizer.process(image)
+                .addOnSuccessListener { visionText ->
+                    try {
+                        val lines = mutableListOf<String>()
+                        for (block in visionText.textBlocks) {
+                            for (line in block.lines) {
+                                val txt = line.text.trim()
+                                if (txt.isNotBlank()) lines.add(txt)
+                            }
+                        }
+                        val parsed = OdometerParser.parse(lines, previousOdoKm)
+                        onResult(parsed)
+                    } catch (t: Throwable) {
+                        onResult(OdometerScanResult(emptyList(), false, "", OdometerParser.mapOcrErrorMessage(t)))
+                    } finally {
+                        runCatching { recognizer.close() }
                     }
                 }
-                val parsed = OdometerParser.parse(lines, previousOdoKm)
-                onResult(parsed)
-                recognizer.close()
-            }
-            .addOnFailureListener { err ->
-                onResult(OdometerScanResult(emptyList(), false, "", err.message ?: "OCR scan failed"))
-                recognizer.close()
-            }
+                .addOnFailureListener { err ->
+                    onResult(OdometerScanResult(emptyList(), false, "", OdometerParser.mapOcrErrorMessage(err)))
+                    runCatching { recognizer.close() }
+                }
+        } catch (t: Throwable) {
+            runCatching { recognizer.close() }
+            onResult(OdometerScanResult(emptyList(), false, "", OdometerParser.mapOcrErrorMessage(t)))
+        }
     }
 }

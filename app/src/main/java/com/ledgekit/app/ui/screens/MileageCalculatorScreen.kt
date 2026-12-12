@@ -145,7 +145,7 @@ fun MileageCalculatorScreen(
         OdometerScanner.scanImageUri(context, uri, prevHint) { res ->
             isScanningOdo = false
             if (res.error != null) {
-                Toast.makeText(context, "Scan failed: ${res.error}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, res.error, Toast.LENGTH_LONG).show()
             } else if (res.candidates.isEmpty()) {
                 Toast.makeText(context, "No odometer number found. Try a clearer close-up of the meter.", Toast.LENGTH_LONG).show()
             } else {

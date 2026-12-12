@@ -13,11 +13,8 @@ android {
         applicationId = "com.ledgekit.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 145
-        versionName = "4.0.11"
-        ndk {
-            abiFilters += listOf("arm64-v8a")
-        }
+        versionCode = 146
+        versionName = "4.0.12"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -53,6 +50,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             isDebuggable = false
+            // 32-bit ARM devices are not supported in release; debug keeps all ABIs for x86/x86_64 emulators.
+            ndk {
+                abiFilters += listOf("arm64-v8a")
+            }
             if (rootProject.file("ledgekit.jks").exists()) {
                 signingConfig = signingConfigs.getByName("fixed")
             }

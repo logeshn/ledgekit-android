@@ -26,14 +26,18 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Generate Gradle Wrapper (8.7)
+      - name: Ensure Gradle Wrapper (8.7)
         run: |
-          gradle wrapper --gradle-version 8.7 --distribution-type bin --no-daemon
+          if [ ! -f gradlew ]; then
+            gradle wrapper --gradle-version 8.7 --distribution-type bin --no-daemon
+          fi
           chmod +x gradlew
 
-      - name: Export Room v10 Schema JSON & Verify AndroidTest Compilation
+      - name: Export Room v10 Schema JSON (clean + rerun-tasks)
         run: |
-          ./gradlew :app:kspDebugKotlin :app:compileDebugAndroidTestKotlin --no-daemon
+          ./gradlew :app:clean :app:kspDebugKotlin --rerun-tasks --no-daemon
+          test -f app/schemas/com.ledgekit.app.data.AppDatabase/10.json
+          git rm -f --ignore-unmatch app/schemas/.gitkeep
 
       - name: Commit and push generated wrapper & schemas
         run: |
@@ -44,5 +48,5 @@ jobs:
             echo "No changes to commit (wrapper and schemas are already up to date)."
             exit 0
           fi
-          git commit -m "chore: commit Gradle 8.7 wrapper and exported Room v10 schema JSON"
+          git commit -m "chore: export Room v10 schema JSON and remove app/schemas/.gitkeep"
           git push origin HEAD:${{ github.ref_name }}
