@@ -13,8 +13,11 @@ android {
         applicationId = "com.ledgekit.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 143
-        versionName = "4.0.9"
+        versionCode = 144
+        versionName = "4.0.10"
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -124,8 +127,8 @@ dependencies {
     // Google Identity AuthorizationClient (Google Sign-In + Drive AppData)
     implementation("com.google.android.gms:play-services-auth:21.3.0")
 
-    // On-device Speedometer / Odometer OCR
-    implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Unbundled Play Services ML Kit OCR (downloads model via Google Play Services; saves ~15-20 MB in APK)
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
 
     // Room (SQLite) + SQLCipher at-rest encryption (16KB page-aligned AAR)
     val roomVersion = "2.6.1"
