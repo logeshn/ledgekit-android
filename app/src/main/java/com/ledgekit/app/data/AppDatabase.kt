@@ -6,6 +6,11 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.ledgekit.app.security.LedgeKitKeystoreManager
+import net.zetetic.database.sqlcipher.SQLiteDatabase
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import java.io.File
+import java.io.RandomAccessFile
 
 @Database(
     entities = [
@@ -17,15 +22,32 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AssociatedTitleEntity::class,
         VaultOrderEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): AppDao
 
     companion object {
+        const val DB_NAME = "ledgekit.db"
+        private val SQLITE_PLAINTEXT_HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
+
+        @Volatile
+        private var sqlCipherLoaded = false
+
+        private fun ensureSqlCipherLoaded() {
+            if (!sqlCipherLoaded) {
+                synchronized(this) {
+                    if (!sqlCipherLoaded) {
+                        System.loadLibrary("sqlcipher")
+                        sqlCipherLoaded = true
+                    }
+                }
+            }
+        }
 
         val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -83,13 +105,6 @@ abstract class AppDatabase : RoomDatabase() {
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_vault_orders_status` ON vault_orders(`status`)")
         }
 
-        // v5→v6 and v6→v7 were buggy internal test builds that crashed on
-        // open. They are kept here only to satisfy the migration graph so
-        // Room can resolve every possible upgrade path (5→6→7→8 for a
-        // device that somehow partially ran them); their SQL is irrelevant
-        // because the real work is done by MIGRATION_7_8 which always ends
-        // in a known-good state.
-
         private val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 // Buggy test version; no-op placeholder. Handled by later migrations.
@@ -102,20 +117,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        /**
-         * Rebuild from v7 (the first attempted fix) to v8 (canonical schema).
-         * Uses DROP IF EXISTS to be bullet-proof against partially-applied
-         * v6/v7 migrations that might have left a malformed vault_orders
-         * table or no table at all.
-         *
-         * v6/v7 were never released to production — the only data they
-         * could hold is auto-captured food orders from the user's own
-         * test device, so destructive handling of that single table is
-         * acceptable. All real ledger tables (wallets/transactions/
-         * categories/budgets/goals/associated_titles) are untouched.
-         */
         private fun migrateVaultOrdersNonDestructiveToV8(db: SupportSQLiteDatabase) {
-            // Preserve any existing vault_orders rows safely by copying into a clean v8 table before swapping.
             val hasExisting = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='vault_orders'").use { it.moveToFirst() }
             if (!hasExisting) {
                 db.execSQL(CREATE_VAULT_ORDERS_V8)
@@ -151,11 +153,6 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        /**
-         * Direct v5→v8 for production users (v3.3.0 / PR #1) upgrading
-         * straight to v3.4.2. Vault_orders is brand new, no prior data
-         * to migrate — just CREATE TABLE + indexes.
-         */
         private val MIGRATION_5_8 = object : Migration(5, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(CREATE_VAULT_ORDERS_V8)
@@ -169,28 +166,137 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Room v9 -> v10: Add exact integer minor-unit (paise) columns to all core
+         * monetary tables and backfill from existing Double values without data loss.
+         */
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE wallets ADD COLUMN initialBalancePaise INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE wallets SET initialBalancePaise = CAST(ROUND(initialBalance * 100.0) AS INTEGER)")
+
+                db.execSQL("ALTER TABLE transactions ADD COLUMN amountPaise INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE transactions SET amountPaise = CAST(ROUND(amount * 100.0) AS INTEGER)")
+
+                db.execSQL("ALTER TABLE budgets ADD COLUMN limitAmountPaise INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE budgets SET limitAmountPaise = CAST(ROUND(limitAmount * 100.0) AS INTEGER)")
+
+                db.execSQL("ALTER TABLE goals ADD COLUMN targetAmountPaise INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE goals ADD COLUMN savedAmountPaise INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "UPDATE goals SET targetAmountPaise = CAST(ROUND(targetAmount * 100.0) AS INTEGER), " +
+                        "savedAmountPaise = CAST(ROUND(savedAmount * 100.0) AS INTEGER)"
+                )
+            }
+        }
+
+        private fun isPlaintextSqliteFile(file: File): Boolean {
+            if (!file.exists() || file.length() < SQLITE_PLAINTEXT_HEADER.size) return false
+            return runCatching {
+                val header = ByteArray(SQLITE_PLAINTEXT_HEADER.size)
+                RandomAccessFile(file, "r").use { raf ->
+                    raf.readFully(header)
+                }
+                header.contentEquals(SQLITE_PLAINTEXT_HEADER)
+            }.getOrDefault(false)
+        }
+
+        /**
+         * One-time, crash-safe migration from an existing plaintext Room SQLite file
+         * to an encrypted SQLCipher database using `sqlcipher_export`.
+         * Keeps a `.pre_encrypt_bak` copy until the swap succeeds.
+         */
+        private fun migratePlaintextDatabaseIfNeeded(context: Context, passphrase: String) {
+            val dbFile = context.getDatabasePath(DB_NAME)
+            if (!isPlaintextSqliteFile(dbFile)) return
+
+            val parent = dbFile.parentFile ?: return
+            val backupFile = File(parent, "$DB_NAME.pre_encrypt_bak")
+            val tmpEncrypted = File(parent, "$DB_NAME.sqlcipher_tmp")
+            val walFile = File(parent, "$DB_NAME-wal")
+            val shmFile = File(parent, "$DB_NAME-shm")
+
+            runCatching {
+                dbFile.copyTo(backupFile, overwrite = true)
+                if (tmpEncrypted.exists()) tmpEncrypted.delete()
+
+                val plainDb = SQLiteDatabase.openDatabase(
+                    dbFile.absolutePath,
+                    "",
+                    null,
+                    SQLiteDatabase.OPEN_READWRITE,
+                    null,
+                    null
+                )
+                try {
+                    val escapedTmp = tmpEncrypted.absolutePath.replace("'", "''")
+                    val escapedKey = passphrase.replace("'", "''")
+                    plainDb.rawExecSQL("ATTACH DATABASE '$escapedTmp' AS encrypted KEY '$escapedKey';")
+                    plainDb.rawExecSQL("SELECT sqlcipher_export('encrypted');")
+                    plainDb.rawExecSQL("DETACH DATABASE encrypted;")
+                } finally {
+                    plainDb.close()
+                }
+
+                if (!tmpEncrypted.exists() || tmpEncrypted.length() == 0L) {
+                    throw IllegalStateException("SQLCipher export produced an empty database file.")
+                }
+
+                if (walFile.exists()) walFile.delete()
+                if (shmFile.exists()) shmFile.delete()
+                if (!dbFile.delete()) {
+                    throw IllegalStateException("Could not remove plaintext database file during encryption swap.")
+                }
+                if (!tmpEncrypted.renameTo(dbFile)) {
+                    tmpEncrypted.copyTo(dbFile, overwrite = true)
+                    tmpEncrypted.delete()
+                }
+                backupFile.delete()
+                AppLogger.info("Migrated plaintext LedgeKit database to SQLCipher encryption.")
+            }.onFailure { err ->
+                AppLogger.warn("SQLCipher plaintext migration failed; restoring original database", err)
+                if (tmpEncrypted.exists()) tmpEncrypted.delete()
+                if (!dbFile.exists() && backupFile.exists()) {
+                    backupFile.copyTo(dbFile, overwrite = true)
+                }
+                throw err
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
-                val instance = Room.databaseBuilder(
-                    context.applicationContext,
-                    AppDatabase::class.java,
-                    "ledgekit.db"
-                )
-                    .addMigrations(
-                        MIGRATION_3_4,
-                        MIGRATION_4_5,
-                        MIGRATION_5_6,
-                        MIGRATION_6_7,
-                        MIGRATION_5_8,
-                        MIGRATION_6_8,
-                        MIGRATION_7_8,
-                        MIGRATION_8_9
-                    )
-                    .addCallback(SeedCallback())
-                    .build()
-                INSTANCE = instance
-                instance
+                INSTANCE ?: buildEncryptedInstance(context.applicationContext).also {
+                    INSTANCE = it
+                }
             }
+        }
+
+        private fun buildEncryptedInstance(appCtx: Context): AppDatabase {
+            ensureSqlCipherLoaded()
+            val passphrase = LedgeKitKeystoreManager.getOrCreateDatabasePassphrase(appCtx)
+            migratePlaintextDatabaseIfNeeded(appCtx, passphrase)
+            // IMPORTANT: Do NOT zero this ByteArray before Room opens lazily —
+            // SupportOpenHelperFactory retains a reference to the array.
+            val factory = SupportOpenHelperFactory(passphrase.toByteArray(Charsets.UTF_8))
+            return Room.databaseBuilder(
+                appCtx,
+                AppDatabase::class.java,
+                DB_NAME
+            )
+                .openHelperFactory(factory)
+                .addMigrations(
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                    MIGRATION_6_7,
+                    MIGRATION_5_8,
+                    MIGRATION_6_8,
+                    MIGRATION_7_8,
+                    MIGRATION_8_9,
+                    MIGRATION_9_10
+                )
+                .addCallback(SeedCallback())
+                .build()
         }
     }
 
@@ -199,9 +305,9 @@ abstract class AppDatabase : RoomDatabase() {
             super.onCreate(db)
             db.beginTransaction()
             try {
-                db.execSQL("INSERT OR IGNORE INTO wallets (id, name, currencySymbol, initialBalance, colorHex) VALUES (1, 'Personal', '₹', 0.0, ?)", arrayOf<Any>(0xFF6366F1L))
-                db.execSQL("INSERT OR IGNORE INTO wallets (id, name, currencySymbol, initialBalance, colorHex) VALUES (2, 'Business', '₹', 0.0, ?)", arrayOf<Any>(0xFF10B981L))
-                db.execSQL("INSERT OR IGNORE INTO wallets (id, name, currencySymbol, initialBalance, colorHex) VALUES (3, 'Savings', '₹', 0.0, ?)", arrayOf<Any>(0xFF0EA5E9L))
+                db.execSQL("INSERT OR IGNORE INTO wallets (id, name, currencySymbol, initialBalance, colorHex, initialBalancePaise) VALUES (1, 'Personal', '₹', 0.0, ?, 0)", arrayOf<Any>(0xFF6366F1L))
+                db.execSQL("INSERT OR IGNORE INTO wallets (id, name, currencySymbol, initialBalance, colorHex, initialBalancePaise) VALUES (2, 'Business', '₹', 0.0, ?, 0)", arrayOf<Any>(0xFF10B981L))
+                db.execSQL("INSERT OR IGNORE INTO wallets (id, name, currencySymbol, initialBalance, colorHex, initialBalancePaise) VALUES (3, 'Savings', '₹', 0.0, ?, 0)", arrayOf<Any>(0xFF0EA5E9L))
 
                 var nextCatId = 1L
                 fun insertCat(name: String, parentId: Long?, color: Long, isIncome: Boolean): Long {
@@ -242,7 +348,7 @@ abstract class AppDatabase : RoomDatabase() {
                 seedGroup("Other Income", 0xFF84CC16L, true, listOf("Cashback & Refunds", "Interest", "Debt Repaid"))
 
                 db.execSQL(
-                    "INSERT OR IGNORE INTO budgets (name, limitAmount, categoryId, colorHex, periodDays, walletId) VALUES ('Monthly Spending', 25000.0, NULL, ?, 30, NULL)",
+                    "INSERT OR IGNORE INTO budgets (name, limitAmount, categoryId, colorHex, periodDays, walletId, limitAmountPaise) VALUES ('Monthly Spending', 25000.0, NULL, ?, 30, NULL, 2500000)",
                     arrayOf<Any>(0xFF6366F1L)
                 )
                 db.setTransactionSuccessful()

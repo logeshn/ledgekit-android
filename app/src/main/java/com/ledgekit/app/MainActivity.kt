@@ -96,16 +96,12 @@ class MainActivity : FragmentActivity() {
         return status == BiometricManager.BIOMETRIC_SUCCESS
     }
 
-    private fun launchBiometricPrompt(
-        title: String = "Unlock LedgeKit",
-        subtitle: String = "Use your fingerprint or device screen lock to continue",
+    private fun launchDeviceCredentialFallbackPrompt(
+        title: String,
+        subtitle: String,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
-        if (!canUseBiometricAuth()) {
-            onError("No fingerprint or screen lock is set up on this device.")
-            return
-        }
         val executor = ContextCompat.getMainExecutor(this)
         val prompt = BiometricPrompt(
             this,
@@ -123,7 +119,7 @@ class MainActivity : FragmentActivity() {
 
                 override fun onAuthenticationFailed() {
                     super.onAuthenticationFailed()
-                    onError("Fingerprint not recognized. Try again.")
+                    onError("Authentication failed. Try again.")
                 }
             }
         )
@@ -133,6 +129,61 @@ class MainActivity : FragmentActivity() {
             .setAllowedAuthenticators(allowedAuthenticators())
             .build()
         prompt.authenticate(promptInfo)
+    }
+
+    private fun launchBiometricPrompt(
+        title: String = "Unlock LedgeKit",
+        subtitle: String = "Use your fingerprint or device screen lock to continue",
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (!canUseBiometricAuth()) {
+            onError("No fingerprint or screen lock is set up on this device.")
+            return
+        }
+        val strongAvailable = BiometricManager.from(this)
+            .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+        val cryptoCipher = if (strongAvailable) {
+            com.ledgekit.app.security.LedgeKitKeystoreManager.createBiometricCryptoCipher()
+        } else {
+            null
+        }
+        if (cryptoCipher != null) {
+            val executor = ContextCompat.getMainExecutor(this)
+            val prompt = BiometricPrompt(
+                this,
+                executor,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        super.onAuthenticationSucceeded(result)
+                        onSuccess()
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        super.onAuthenticationError(errorCode, errString)
+                        if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
+                            launchDeviceCredentialFallbackPrompt(title, subtitle, onSuccess, onError)
+                        } else {
+                            onError(errString.toString())
+                        }
+                    }
+
+                    override fun onAuthenticationFailed() {
+                        super.onAuthenticationFailed()
+                        onError("Fingerprint not recognized. Try again.")
+                    }
+                }
+            )
+            val promptInfo = BiometricPrompt.PromptInfo.Builder()
+                .setTitle(title)
+                .setSubtitle(subtitle)
+                .setNegativeButtonText("Use Screen Lock")
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                .build()
+            prompt.authenticate(promptInfo, BiometricPrompt.CryptoObject(cryptoCipher))
+            return
+        }
+        launchDeviceCredentialFallbackPrompt(title, subtitle, onSuccess, onError)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

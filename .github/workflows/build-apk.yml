@@ -32,15 +32,23 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Decode Keystore
+      - name: Decode Keystore & Enforce Signing Gate on Release Tags
+        id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          GITHUB_REF_TYPE: ${{ github.ref_type }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 --decode > ledgekit.jks
-            echo "Release keystore decoded: builds will be SIGNED."
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Release keystore decoded: artifacts will be SIGNED."
           else
-            echo "::warning::KEYSTORE_BASE64 secret not set; release artifacts will be UNSIGNED."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+              echo "::error::Tagged release requires KEYSTORE_BASE64 signing secrets. Failing closed."
+              exit 1
+            fi
+            echo "::warning::KEYSTORE_BASE64 not set; CI build will produce UNSIGNED artifacts."
           fi
 
       - name: Unit tests
@@ -59,16 +67,23 @@ jobs:
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LedgeKit-Release-APK
+          name: ${{ steps.signing.outputs.signed == 'true' && 'LedgeKit-Release-APK' || 'LedgeKit-Unsigned-CI-APK' }}
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
       - name: Upload Release AAB artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LedgeKit-Release-AAB
+          name: ${{ steps.signing.outputs.signed == 'true' && 'LedgeKit-Release-AAB' || 'LedgeKit-Unsigned-CI-AAB' }}
           path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+
+      - name: Upload R8 Mapping artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LedgeKit-Release-Mapping
+          path: app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: ignore
 
       - name: Upload lint report
         if: always()

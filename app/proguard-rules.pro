@@ -1,4 +1,4 @@
-# LedgeKit R8 rules — keep Room, Compose and the WebView bridge intact.
+# LedgeKit R8 rules — keep Room, SQLCipher, Compose and the WebView bridge intact.
 # Everything else is aggressively shrunk/obfuscated for release.
 
 # Room
@@ -14,6 +14,10 @@
 -keep @androidx.room.Entity class * { *; }
 # Keep @Dao interfaces.
 -keep @androidx.room.Dao interface * { *; }
+
+# SQLCipher for Android (JNI callbacks & SupportOpenHelperFactory)
+-keep class net.zetetic.** { *; }
+-dontwarn net.zetetic.**
 
 # Kotlin coroutines / kotlinx
 -keep class kotlinx.coroutines.** { *; }

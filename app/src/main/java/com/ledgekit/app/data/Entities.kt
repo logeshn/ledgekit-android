@@ -18,7 +18,8 @@ data class WalletEntity(
     val name: String,
     val currencySymbol: String = "₹",
     val initialBalance: Double = 0.0,
-    val colorHex: Long = 0xFF6366F1
+    val colorHex: Long = 0xFF6366F1,
+    val initialBalancePaise: Long = 0L
 )
 
 @Entity(
@@ -62,7 +63,8 @@ data class TransactionEntity(
     val isRecurring: Boolean = false,
     val recurringDays: Int = 30,
     val sourceOrderId: String? = null,
-    val recurringAnchorDay: Int? = null
+    val recurringAnchorDay: Int? = null,
+    val amountPaise: Long = 0L
 )
 
 @Entity(
@@ -76,7 +78,8 @@ data class BudgetEntity(
     val categoryId: Long? = null,
     val colorHex: Long = 0xFF10B981,
     val periodDays: Int = 30,
-    val walletId: Long? = null
+    val walletId: Long? = null,
+    val limitAmountPaise: Long = 0L
 )
 
 @Entity(tableName = "goals")
@@ -85,7 +88,9 @@ data class GoalEntity(
     val name: String,
     val targetAmount: Double,
     val savedAmount: Double = 0.0,
-    val colorHex: Long = 0xFF3B82F6
+    val colorHex: Long = 0xFF3B82F6,
+    val targetAmountPaise: Long = 0L,
+    val savedAmountPaise: Long = 0L
 )
 
 @Entity(
@@ -131,3 +136,19 @@ data class VaultOrderEntity(
     /** When this row was first captured locally (for sync UX). */
     val capturedAtMillis: Long = System.currentTimeMillis()
 )
+
+// Exact minor-unit (paise) accessors that gracefully fall back to Double during transition.
+val WalletEntity.effectiveInitialBalancePaise: Long
+    get() = if (initialBalancePaise != 0L || initialBalance == 0.0) initialBalancePaise else Money.toPaise(initialBalance)
+
+val TransactionEntity.effectiveAmountPaise: Long
+    get() = if (amountPaise != 0L || amount == 0.0) amountPaise else Money.toPaise(amount)
+
+val BudgetEntity.effectiveLimitAmountPaise: Long
+    get() = if (limitAmountPaise != 0L || limitAmount == 0.0) limitAmountPaise else Money.toPaise(limitAmount)
+
+val GoalEntity.effectiveTargetAmountPaise: Long
+    get() = if (targetAmountPaise != 0L || targetAmount == 0.0) targetAmountPaise else Money.toPaise(targetAmount)
+
+val GoalEntity.effectiveSavedAmountPaise: Long
+    get() = if (savedAmountPaise != 0L || savedAmount == 0.0) savedAmountPaise else Money.toPaise(savedAmount)

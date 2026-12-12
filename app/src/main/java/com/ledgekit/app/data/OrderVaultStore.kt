@@ -546,29 +546,31 @@ object OrderVaultStore {
         return orders.filter { canonicalOrderId(it.id) !in synced }
     }
 
-    fun loadOrders(context: Context): List<VaultOrder> {
+    suspend fun loadOrdersSuspend(context: Context): List<VaultOrder> = withContext(Dispatchers.IO) {
         ensureMigratedToRoom(context)
         val database = db(context)
         val appDao = database.dao()
-        return runBlocking {
-            val rawRows = appDao.getVaultOrdersOnce()
-            val rawOrders = rawRows.map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) }
-            val deduped = deduplicateOrders(rawOrders)
-            if (deduped.size < rawRows.size) {
-                val now = System.currentTimeMillis()
-                val keepIds = deduped.map { it.id }.toSet()
-                val dropIds = rawRows.map { it.canonicalId }.filter { it !in keepIds }
-                val capturedById = rawRows.associate { it.canonicalId to it.capturedAtMillis }
-                database.withTransaction {
-                    if (dropIds.isNotEmpty()) {
-                        dropIds.chunked(400).forEach { chunk -> appDao.deleteVaultOrdersByIds(chunk) }
-                    }
-                    val healed = deduped.map { it.toEntity(capturedAt = capturedById[it.id] ?: now) }
-                    healed.chunked(400).forEach { chunk -> appDao.upsertVaultOrders(chunk) }
+        val rawRows = appDao.getVaultOrdersOnce()
+        val rawOrders = rawRows.map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) }
+        val deduped = deduplicateOrders(rawOrders)
+        if (deduped.size < rawRows.size) {
+            val now = System.currentTimeMillis()
+            val keepIds = deduped.map { it.id }.toSet()
+            val dropIds = rawRows.map { it.canonicalId }.filter { it !in keepIds }
+            val capturedById = rawRows.associate { it.canonicalId to it.capturedAtMillis }
+            database.withTransaction {
+                if (dropIds.isNotEmpty()) {
+                    dropIds.chunked(400).forEach { chunk -> appDao.deleteVaultOrdersByIds(chunk) }
                 }
+                val healed = deduped.map { it.toEntity(capturedAt = capturedById[it.id] ?: now) }
+                healed.chunked(400).forEach { chunk -> appDao.upsertVaultOrders(chunk) }
             }
-            deduped
         }
+        deduped
+    }
+
+    fun loadOrders(context: Context): List<VaultOrder> = runBlocking {
+        loadOrdersSuspend(context)
     }
 
     fun canonicalOrderId(rawId: String): String {
@@ -884,31 +886,66 @@ object OrderVaultStore {
         }
 
         val collapsed = mutableListOf<VaultOrder>()
+        // Indexed bucket lookup by (platformGroup, roundedRupees) avoids O(n^2) scans at 10k+ orders
+        val bucketIndex = HashMap<String, MutableList<Int>>()
+        fun bucketKey(p: String, rupees: Long): String {
+            val group = if (p.startsWith("Swiggy", ignoreCase = true)) "swiggy" else p.lowercase()
+            return "$group|$rupees"
+        }
         // Process real API IDs first so WebView numeric IDs always win over DOM/A11Y synthetic IDs
         val ordered = byKey.values.sortedBy { if (isSyntheticId(it.id)) 1 else 0 }
         for (o in ordered) {
-            val dupIdx = collapsed.indexOfFirst { existing -> isSameSemanticOrder(existing, o) }
+            val r = kotlin.math.round(o.amount).toLong()
+            val candidateRupees = buildList<Long> {
+                add(r); add(r - 1); add(r + 1)
+                if (r >= 100L) {
+                    val div = r / 100L
+                    add(div); add(div - 1); add(div + 1)
+                }
+                if (r in 1L..999_999L) {
+                    val mul = r * 100L
+                    add(mul); add(mul - 1); add(mul + 1)
+                }
+            }
+            var dupIdx = -1
+            for (cr in candidateRupees) {
+                val idxs = bucketIndex[bucketKey(o.platform, cr)] ?: continue
+                for (idx in idxs) {
+                    if (isSameSemanticOrder(collapsed[idx], o)) {
+                        dupIdx = idx
+                        break
+                    }
+                }
+                if (dupIdx >= 0) break
+            }
             if (dupIdx >= 0) {
                 collapsed[dupIdx] = pickBetterId(collapsed[dupIdx], o)
+                val updatedR = kotlin.math.round(collapsed[dupIdx].amount).toLong()
+                bucketIndex.getOrPut(bucketKey(collapsed[dupIdx].platform, updatedR)) { mutableListOf() }.add(dupIdx)
             } else {
+                val newIdx = collapsed.size
                 collapsed.add(o)
+                bucketIndex.getOrPut(bucketKey(o.platform, r)) { mutableListOf() }.add(newIdx)
             }
         }
         return collapsed.sortedByDescending { it.dateMillis }
     }
 
-    fun saveOrders(context: Context, orders: List<VaultOrder>) {
+    suspend fun saveOrdersSuspend(context: Context, orders: List<VaultOrder>) = withContext(Dispatchers.IO) {
         ensureMigratedToRoom(context)
         val clean = deduplicateOrders(orders).map { it.toEntity() }
-        runBlocking { dao(context).replaceAllVaultOrders(clean) }
+        dao(context).replaceAllVaultOrders(clean)
+    }
+
+    fun saveOrders(context: Context, orders: List<VaultOrder>) = runBlocking {
+        saveOrdersSuspend(context, orders)
     }
 
     /**
-     * Atomic smart-merge into Room: inserts new orders AND upgrades existing rows when
-     * incoming data has better fields (valid date, time component, items summary,
-     * district, or confirmed Swiggy Instamart platform).
+     * Non-blocking atomic smart-merge into Room on Dispatchers.IO: inserts new orders
+     * AND upgrades existing rows when incoming data has better fields.
      */
-    fun mergeOrdersDetailed(context: Context, incoming: List<VaultOrder>): VaultMergeResult {
+    suspend fun mergeOrdersDetailedSuspend(context: Context, incoming: List<VaultOrder>): VaultMergeResult = withContext(Dispatchers.IO) {
         ensureMigratedToRoom(context)
         val cleanIncoming = deduplicateOrders(incoming)
         val now = System.currentTimeMillis()
@@ -917,71 +954,79 @@ object OrderVaultStore {
 
         var newCount = 0
         var updatedCount = 0
-        val allAfter = runBlocking {
-            if (cleanIncoming.isNotEmpty()) {
-                database.withTransaction {
-                    val beforeRowCount = appDao.getVaultOrdersOnce().size
-                    val ids = cleanIncoming.map { it.id }
-                    val existingMap = ids.chunked(400)
-                        .flatMap { chunk -> appDao.getVaultOrdersByIds(chunk) }
-                        .associateBy { it.canonicalId }
+        if (cleanIncoming.isNotEmpty()) {
+            database.withTransaction {
+                val beforeRowCount = appDao.getVaultOrdersOnce().size
+                val ids = cleanIncoming.map { it.id }
+                val existingMap = ids.chunked(400)
+                    .flatMap { chunk -> appDao.getVaultOrdersByIds(chunk) }
+                    .associateBy { it.canonicalId }
 
-                    val toUpsert = ArrayList<VaultOrderEntity>(cleanIncoming.size)
-                    for (inc in cleanIncoming) {
-                        val existingEntity = existingMap[inc.id]
-                        if (existingEntity == null) {
-                            newCount++
-                            toUpsert.add(inc.toEntity(capturedAt = now))
-                        } else {
-                            val existingOrder = existingEntity.toVaultOrder()
-                            val merged = mergeTwoOrders(existingOrder, inc)
-                            if (merged != existingOrder) {
-                                updatedCount++
-                                toUpsert.add(merged.toEntity(capturedAt = existingEntity.capturedAtMillis))
-                            }
+                val toUpsert = ArrayList<VaultOrderEntity>(cleanIncoming.size)
+                for (inc in cleanIncoming) {
+                    val existingEntity = existingMap[inc.id]
+                    if (existingEntity == null) {
+                        newCount++
+                        toUpsert.add(inc.toEntity(capturedAt = now))
+                    } else {
+                        val existingOrder = existingEntity.toVaultOrder()
+                        val merged = mergeTwoOrders(existingOrder, inc)
+                        if (merged != existingOrder) {
+                            updatedCount++
+                            toUpsert.add(merged.toEntity(capturedAt = existingEntity.capturedAtMillis))
                         }
                     }
-                    if (toUpsert.isNotEmpty()) {
-                        toUpsert.chunked(400).forEach { chunk -> appDao.upsertVaultOrders(chunk) }
-                    }
-                    // Full semantic dedup pass across Room so Zepto/DOM duplicates with different IDs never persist
-                    val allRows = appDao.getVaultOrdersOnce()
-                    val allOrdersNow = allRows.map { it.toVaultOrder() }
-                    val dedupedNow = deduplicateOrders(allOrdersNow)
-                    if (dedupedNow.size < allOrdersNow.size) {
-                        val keepIds = dedupedNow.map { it.id }.toSet()
-                        val dropIds = allOrdersNow.map { it.id }.filter { it !in keepIds }
-                        if (dropIds.isNotEmpty()) {
-                            dropIds.chunked(400).forEach { chunk -> appDao.deleteVaultOrdersByIds(chunk) }
-                        }
-                        val capturedById = allRows.associate { it.canonicalId to it.capturedAtMillis }
-                        val healed = dedupedNow.map { it.toEntity(capturedAt = capturedById[it.id] ?: now) }
-                        healed.chunked(400).forEach { chunk -> appDao.upsertVaultOrders(chunk) }
-                    }
-                    newCount = (dedupedNow.size - beforeRowCount).coerceAtLeast(0)
                 }
+                if (toUpsert.isNotEmpty()) {
+                    toUpsert.chunked(400).forEach { chunk -> appDao.upsertVaultOrders(chunk) }
+                }
+                // Full semantic dedup pass across Room so Zepto/DOM duplicates with different IDs never persist
+                val allRows = appDao.getVaultOrdersOnce()
+                val allOrdersNow = allRows.map { it.toVaultOrder() }
+                val dedupedNow = deduplicateOrders(allOrdersNow)
+                if (dedupedNow.size < allOrdersNow.size) {
+                    val keepIds = dedupedNow.map { it.id }.toSet()
+                    val dropIds = allOrdersNow.map { it.id }.filter { it !in keepIds }
+                    if (dropIds.isNotEmpty()) {
+                        dropIds.chunked(400).forEach { chunk -> appDao.deleteVaultOrdersByIds(chunk) }
+                    }
+                    val capturedById = allRows.associate { it.canonicalId to it.capturedAtMillis }
+                    val healed = dedupedNow.map { it.toEntity(capturedAt = capturedById[it.id] ?: now) }
+                    healed.chunked(400).forEach { chunk -> appDao.upsertVaultOrders(chunk) }
+                }
+                newCount = (dedupedNow.size - beforeRowCount).coerceAtLeast(0)
             }
-            appDao.getVaultOrdersOnce().map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) }
         }
-        return VaultMergeResult(allOrders = allAfter, newlyAddedCount = newCount, updatedCount = updatedCount)
+        val allAfter = appDao.getVaultOrdersOnce().map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) }
+        VaultMergeResult(allOrders = allAfter, newlyAddedCount = newCount, updatedCount = updatedCount)
+    }
+
+    fun mergeOrdersDetailed(context: Context, incoming: List<VaultOrder>): VaultMergeResult = runBlocking {
+        mergeOrdersDetailedSuspend(context, incoming)
     }
 
     fun mergeOrders(context: Context, incoming: List<VaultOrder>): List<VaultOrder> =
         mergeOrdersDetailed(context, incoming).allOrders
 
-    fun purgeOrders(context: Context, canonicalIds: Collection<String>) {
-        if (canonicalIds.isEmpty()) return
+    suspend fun purgeOrdersSuspend(context: Context, canonicalIds: Collection<String>) = withContext(Dispatchers.IO) {
+        if (canonicalIds.isEmpty()) return@withContext
         ensureMigratedToRoom(context)
         val normalized = canonicalIds.map { canonicalOrderId(it) }.filter { it.isNotBlank() }.distinct()
-        if (normalized.isEmpty()) return
-        runBlocking {
-            normalized.chunked(400).forEach { chunk -> dao(context).deleteVaultOrdersByIds(chunk) }
-        }
+        if (normalized.isEmpty()) return@withContext
+        normalized.chunked(400).forEach { chunk -> dao(context).deleteVaultOrdersByIds(chunk) }
     }
 
-    fun clearOrders(context: Context) {
+    fun purgeOrders(context: Context, canonicalIds: Collection<String>) = runBlocking {
+        purgeOrdersSuspend(context, canonicalIds)
+    }
+
+    suspend fun clearOrdersSuspend(context: Context) = withContext(Dispatchers.IO) {
         ensureMigratedToRoom(context)
-        runBlocking { dao(context).clearVaultOrders() }
+        dao(context).clearVaultOrders()
+    }
+
+    fun clearOrders(context: Context) = runBlocking {
+        clearOrdersSuspend(context)
     }
 
     fun exportCsv(orders: List<VaultOrder>): String {

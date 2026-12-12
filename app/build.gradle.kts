@@ -7,14 +7,14 @@ plugins {
 
 android {
     namespace = "com.ledgekit.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.ledgekit.app"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 132
-        versionName = "3.13.1"
+        targetSdk = 36
+        versionCode = 134
+        versionName = "4.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -124,12 +124,14 @@ dependencies {
     // On-device Speedometer / Odometer OCR
     implementation("com.google.mlkit:text-recognition:16.0.1")
 
-    // Room (SQLite)
+    // Room (SQLite) + SQLCipher at-rest encryption (16KB page-aligned AAR)
     val roomVersion = "2.6.1"
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
     implementation("androidx.room:room-paging:$roomVersion")
     ksp("androidx.room:room-compiler:$roomVersion")
+    implementation("net.zetetic:sqlcipher-android:4.6.1@aar")
+    implementation("androidx.sqlite:sqlite:2.4.0")
 
     // Paging 3: bounded lists for 100k+ row ledgers (DAO exposes PagingSource).
     implementation("androidx.paging:paging-runtime-ktx:3.3.2")

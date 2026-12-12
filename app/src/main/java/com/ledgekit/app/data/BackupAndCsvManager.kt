@@ -2,8 +2,10 @@ package com.ledgekit.app.data
 
 import android.content.Context
 import androidx.room.withTransaction
+import com.ledgekit.app.security.LedgeKitKeystoreManager
 
 import org.json.JSONArray
+import java.security.MessageDigest
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.text.ParsePosition
@@ -88,14 +90,15 @@ object BackupAndCsvManager {
 
         val root = JSONObject()
         root.put("app", "LedgeKit")
-        root.put("version", 3)
+        root.put("version", 4)
+        root.put("schemaVersion", 10)
         root.put("exportedAt", System.currentTimeMillis())
 
         val wArr = JSONArray()
         snap.wallets.forEach { w ->
             wArr.put(JSONObject().apply {
                 put("id", w.id); put("name", w.name); put("currencySymbol", w.currencySymbol)
-                put("initialBalance", w.initialBalance); put("colorHex", w.colorHex)
+                put("initialBalance", w.initialBalance); put("initialBalancePaise", w.effectiveInitialBalancePaise); put("colorHex", w.colorHex)
             })
         }
         root.put("wallets", wArr)
@@ -114,7 +117,7 @@ object BackupAndCsvManager {
             tArr.put(JSONObject().apply {
                 put("id", t.id); put("walletId", t.walletId); put("toWalletId", t.toWalletId ?: JSONObject.NULL)
                 put("categoryId", t.categoryId); put("title", t.title); put("note", t.note)
-                put("amount", t.amount); put("type", t.type); put("dateMillis", t.dateMillis)
+                put("amount", t.amount); put("amountPaise", t.effectiveAmountPaise); put("type", t.type); put("dateMillis", t.dateMillis)
                 put("isPaid", t.isPaid); put("isRecurring", t.isRecurring); put("recurringDays", t.recurringDays)
                 put("sourceOrderId", t.sourceOrderId ?: JSONObject.NULL)
                 put("recurringAnchorDay", t.recurringAnchorDay ?: JSONObject.NULL)
@@ -125,7 +128,7 @@ object BackupAndCsvManager {
         val bArr = JSONArray()
         snap.budgets.forEach { b ->
             bArr.put(JSONObject().apply {
-                put("id", b.id); put("name", b.name); put("limitAmount", b.limitAmount)
+                put("id", b.id); put("name", b.name); put("limitAmount", b.limitAmount); put("limitAmountPaise", b.effectiveLimitAmountPaise)
                 put("categoryId", b.categoryId ?: JSONObject.NULL); put("colorHex", b.colorHex)
                 put("periodDays", b.periodDays); put("walletId", b.walletId ?: JSONObject.NULL)
             })
@@ -136,7 +139,8 @@ object BackupAndCsvManager {
         snap.goals.forEach { g ->
             gArr.put(JSONObject().apply {
                 put("id", g.id); put("name", g.name); put("targetAmount", g.targetAmount)
-                put("savedAmount", g.savedAmount); put("colorHex", g.colorHex)
+                put("targetAmountPaise", g.effectiveTargetAmountPaise); put("savedAmount", g.savedAmount)
+                put("savedAmountPaise", g.effectiveSavedAmountPaise); put("colorHex", g.colorHex)
             })
         }
         root.put("goals", gArr)
@@ -176,6 +180,7 @@ object BackupAndCsvManager {
             }
         }
 
+        root.put("checksumSha256", computeBackupChecksum(root))
         val outJson = root.toString(2)
         if (context != null) {
             AtomicShadowBackup.writeAtomic(context, "full_ledger_backup", outJson)
@@ -183,10 +188,38 @@ object BackupAndCsvManager {
         return outJson
     }
 
+    internal fun computeBackupChecksum(root: JSONObject): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val canonicalKeys = listOf(
+            "wallets", "categories", "transactions", "budgets",
+            "goals", "associatedTitles", "vaultOrders", "weightTracker"
+        )
+        for (k in canonicalKeys) {
+            val v = root.opt(k)?.toString() ?: ""
+            digest.update(k.toByteArray(Charsets.UTF_8))
+            digest.update(':'.code.toByte())
+            digest.update(v.toByteArray(Charsets.UTF_8))
+            digest.update('\n'.code.toByte())
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    internal fun verifyBackupChecksumIfPresent(root: JSONObject) {
+        val expected = root.optString("checksumSha256", "").trim()
+        if (expected.isNotEmpty()) {
+            val actual = computeBackupChecksum(root)
+            if (!expected.equals(actual, ignoreCase = true)) {
+                throw IllegalArgumentException("Backup checksum verification failed — file may be corrupted or truncated. Restore aborted to protect existing data.")
+            }
+        }
+    }
+
     suspend fun restoreFullBackupJson(db: AppDatabase, dao: AppDao, jsonStr: String, context: Context? = null): Int {
-        val root = JSONObject(jsonStr)
+        val decryptedJson = LedgeKitKeystoreManager.decryptBackupEnvelopeIfEncrypted(jsonStr)
+        val root = JSONObject(decryptedJson)
+        verifyBackupChecksumIfPresent(root)
         val backupVersion = root.optInt("version", 1)
-        if (backupVersion > 3) {
+        if (backupVersion > 4) {
             throw IllegalArgumentException("Unsupported backup version ($backupVersion). Please update LedgeKit first.")
         }
         if (!root.has("wallets") || !root.has("transactions") ||
@@ -205,7 +238,8 @@ object BackupAndCsvManager {
                     name = o.getString("name"),
                     currencySymbol = o.optString("currencySymbol", "₹"),
                     initialBalance = Money.sanitize(o.optDouble("initialBalance", 0.0)),
-                    colorHex = o.optLong("colorHex", 0xFF6366F1L)
+                    colorHex = o.optLong("colorHex", 0xFF6366F1L),
+                    initialBalancePaise = if (o.has("initialBalancePaise")) o.optLong("initialBalancePaise", 0L) else Money.toPaise(o.optDouble("initialBalance", 0.0))
                 )
             )
         }
@@ -245,7 +279,8 @@ object BackupAndCsvManager {
                     isRecurring = o.optBoolean("isRecurring", false),
                     recurringDays = o.optInt("recurringDays", 30),
                     sourceOrderId = if (o.isNull("sourceOrderId")) null else o.optString("sourceOrderId").takeIf { it.isNotBlank() },
-                    recurringAnchorDay = if (o.isNull("recurringAnchorDay")) null else o.optInt("recurringAnchorDay", -1).takeIf { it in 1..31 }
+                    recurringAnchorDay = if (o.isNull("recurringAnchorDay")) null else o.optInt("recurringAnchorDay", -1).takeIf { it in 1..31 },
+                    amountPaise = if (o.has("amountPaise")) o.optLong("amountPaise", 0L).coerceAtLeast(0L) else Money.toPaise(Money.sanitize(o.getDouble("amount")).coerceAtLeast(0.0))
                 )
             )
         }
@@ -262,7 +297,8 @@ object BackupAndCsvManager {
                     categoryId = if (o.isNull("categoryId")) null else o.optLong("categoryId"),
                     colorHex = o.optLong("colorHex", 0xFF10B981L),
                     periodDays = o.optInt("periodDays", 30),
-                    walletId = if (o.isNull("walletId")) null else o.optLong("walletId")
+                    walletId = if (o.isNull("walletId")) null else o.optLong("walletId"),
+                    limitAmountPaise = if (o.has("limitAmountPaise")) o.optLong("limitAmountPaise", 0L).coerceAtLeast(0L) else Money.toPaise(Money.sanitize(o.getDouble("limitAmount")).coerceAtLeast(0.0))
                 )
             )
         }
@@ -277,7 +313,9 @@ object BackupAndCsvManager {
                     name = o.getString("name"),
                     targetAmount = Money.sanitize(o.getDouble("targetAmount")).coerceAtLeast(0.0),
                     savedAmount = Money.sanitize(o.optDouble("savedAmount", 0.0)).coerceAtLeast(0.0),
-                    colorHex = o.optLong("colorHex", 0xFF3B82F6L)
+                    colorHex = o.optLong("colorHex", 0xFF3B82F6L),
+                    targetAmountPaise = if (o.has("targetAmountPaise")) o.optLong("targetAmountPaise", 0L).coerceAtLeast(0L) else Money.toPaise(Money.sanitize(o.getDouble("targetAmount")).coerceAtLeast(0.0)),
+                    savedAmountPaise = if (o.has("savedAmountPaise")) o.optLong("savedAmountPaise", 0L).coerceAtLeast(0L) else Money.toPaise(Money.sanitize(o.optDouble("savedAmount", 0.0)).coerceAtLeast(0.0))
                 )
             )
         }
@@ -345,6 +383,14 @@ object BackupAndCsvManager {
                         capturedAtMillis = o.optLong("capturedAtMillis", System.currentTimeMillis())
                     )
                 )
+            }
+        }
+
+        // Retain a local pre-restore rollback snapshot before mutating Room tables
+        if (context != null) {
+            runCatching {
+                val rollbackJson = exportFullBackupJson(dao, context, db)
+                AtomicShadowBackup.writeAtomic(context, "pre_restore_rollback", rollbackJson)
             }
         }
 

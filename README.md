@@ -1,6 +1,6 @@
 # LedgeKit — Personal & Business Expense Tracker for Android
 
-A local-first Android expense tracker built with **Kotlin**, **Jetpack Compose (Material 3)**, and **Room SQLite**.
+A local-first Android expense tracker built with **Kotlin**, **Jetpack Compose (Material 3)**, **Room SQLite (v10)**, and **SQLCipher at-rest encryption** (`compileSdk/targetSdk = 36`).
 
 ## Build Your `.apk` Without Android Studio (GitHub Actions)
 1. Push your repository to GitHub (including `.github/workflows/build-apk.yml`).
@@ -8,14 +8,16 @@ A local-first Android expense tracker built with **Kotlin**, **Jetpack Compose (
 3. Download the **`LedgeKit-Release-APK`** artifact (or **`LedgeKit-Release-AAB`** for Play Store) and install the APK on your Android phone.
 
 ## Key Features
-- **Local-First Mode:** Runs completely on-device without requiring Google login, with optional Google Drive App Data JSON backup/restore (format v3, including OrderVault orders).
+- **Local-First Mode:** Runs completely on-device without requiring Google login, with optional Google Drive App Data JSON backup/restore (format v4 with SHA-256 checksum verification, pre-restore local rollback, AES-256-GCM envelope support, and OrderVault orders).
 - **OrderVault:** Capture and analyze Swiggy, Swiggy Instamart, Zomato, Zepto, and Blinkit orders with automatic filtering of payment-failed/cancelled orders and Cashew-style reconciliation.
 - **One-Tap Migration:** Import and export Cashew `.sql` backups (wallets, nested categories, transactions, budgets, goals, and associated auto-titles).
 - **Online Order Pipe Template:** Quick-entry builder for `Platform | Store | City | Items: ...`.
 - **Multi-Wallet & Transfers:** Separate Personal, Business, and Savings wallets with wallet-to-wallet transfers.
-- **Monthly Calendar View, Budgets & Analytics:** Daily `+income / -expense` calendar grid, parent-category charts, and optional in-app biometric screen lock, configurable `FLAG_SECURE` screenshot-blocking toggle in Settings, and WorkManager background scheduling for daily alerts, widget refresh, and Drive auto-backup (local SQLite storage is not yet SQLCipher-encrypted).
+- **Monthly Calendar View, Budgets & Analytics:** Daily `+income / -expense` calendar grid, parent-category charts, and hardware-backed Android Keystore + SQLCipher database encryption at rest (with automatic plaintext-to-encrypted migration), `BiometricPrompt.CryptoObject` unlock with device-credential fallback, configurable `FLAG_SECURE` screenshot-blocking toggle in Settings, and WorkManager background scheduling for daily alerts, widget refresh, and Drive auto-backup.
 
 ## Recent Changes
+- **v4.0.0:** Added SQLCipher at-rest database encryption backed by Android Keystore (`LedgeKitKeystoreManager`) with crash-safe automatic plaintext-to-encrypted migration (`sqlcipher_export`), `BiometricPrompt.CryptoObject` support, Room DB v9→v10 integer minor-unit (`*_paise`) columns + `MoneyPaise` exact arithmetic, `LedgerInvariants` & `FinanceRepository` for atomic transfers, non-blocking `suspend` Room APIs in `OrderVaultStore`, and expanded JVM unit test coverage (`MoneyPaiseTest`, `LedgerInvariantsTest`, `OrderVaultDedupePerformanceTest`).
+- **v3.14.0:** Upgraded `compileSdk/targetSdk` to API 36 (Android 16), fail-closed CI signing + R8 `mapping.txt` upload, backup v4 SHA-256 checksum & pre-restore rollback, O(1) hash-bucket OrderVault deduplication, and prominent Play-policy Accessibility disclosure.
 - **v3.5.43:** Fixed Zomato 404 (`/users/orders` & `/login`) by loading `https://www.zomato.com/` directly and auto-opening the Zomato Sign-In modal when logged out; fixed Swiggy's mobile-web `We'll be back shortly / temporary glitch` screen by defaulting Swiggy to Desktop Chrome UA, loading `https://www.swiggy.com/` when logged out with auto Sign-In, and adding automatic glitch recovery.
 - **v3.5.41:** Redesigned the Activity screen (`CalendarScreen.kt`) with Cashew-style horizontally scrollable inline **Monthly**, **Weekly**, and **Yearly** strips (with active underline, year/week labels, and a one-tap **Today** button), a 3-column `▾ Expense | ▴ Income | = Net` summary pill bar, date-grouped transactions with daily net totals, and fixed title/amount spacing in `TransactionRow`.
 - **v3.5.37:** Added an interactive **How OrderVault Works** guide popup (auto-shown on first visit and reopenable via the `i` icon in the top bar) and a post-fetch **Fetch Complete → Tap Analyze ↑** floating coachmark with a pulsing spotlight ring and bouncing upward pointer directly below the **Analyze** button.

@@ -1,5 +1,24 @@
 # LedgeKit: Roadmap to Million-User / Enterprise-Grade
 
+> **Current Build Baseline (Updated Dec 2026):** `v4.0.0` (`versionCode = 134`) • `compileSdk/targetSdk = 36` (Android 16) • Room DB `v10` (SQLCipher-encrypted)
+>
+> **Completed Hardening Milestones:**
+> - **PLAY-01 / LK-001 (DONE):** Upgraded `compileSdk` & `targetSdk` to API 36 (Android 16).
+> - **PLAY-02 / LK-003 (DONE):** Removed `isAccessibilityTool="true"` and added prominent in-app Accessibility disclosure & affirmative consent modal in OrderVault.
+> - **CI-01 / LK-002 (DONE):** GitHub Actions builds & uploads APK, AAB, and R8 `mapping.txt`, fails closed on unsigned tagged releases, and labels unsigned CI artifacts explicitly.
+> - **SEC-01 / LK-004–005 (DONE):** SQLCipher at-rest Room DB encryption (`net.zetetic:sqlcipher-android:4.6.1@aar`) wrapped by Android Keystore AES-256-GCM (`LedgeKitKeystoreManager`), crash-safe automatic plaintext→encrypted `sqlcipher_export` migration, AES-256-GCM backup envelope support, and `BiometricPrompt.CryptoObject` unlock with device-credential fallback.
+> - **FIN-01 / LK-006–007 (DONE):** Room DB v9→v10 migration adding exact integer minor-unit (`*_paise`) columns across wallets, transactions, budgets, and goals, plus `MoneyPaise` (`@JvmInline value class`) with currency-scale support and lossless split allocation.
+> - **DATA-01 / LK-008–009 (DONE):** `LedgerInvariants` pure domain rules + `FinanceRepository` atomic transfer & synced-write facade.
+> - **ORD-01–02 / LK-012 (DONE):** O(1) hash-bucket OrderVault deduplication (`OrderVaultDedupePerformanceTest` @ 5,000+ orders) + non-blocking `suspend` Room APIs on `Dispatchers.IO`.
+> - **BACKUP-01 / LK-017 (DONE):** Atomic single-transaction Room backup export (v4, schema v10), SHA-256 payload checksum verification, pre-restore local rollback snapshot, and rolling `AtomicShadowBackup`.
+> - **ALERTS / PERF / TEST-01 (DONE):** Unified budget math across UI & notifications, crash-safe idempotent recurring-bill auto-logging, WorkManager periodic background worker, configurable `FLAG_SECURE` toggle, ISO multi-currency subtotals, `Paging 3` + SQL aggregates, and expanded JVM unit test suites (`MoneyPaiseTest`, `LedgerInvariantsTest`, `OrderVaultDedupePerformanceTest`).
+>
+> **Pre-Play-Store Real-Device Sign-Off Checklist:**
+> - Verify plaintext→SQLCipher upgrade on a real Android device with an existing `v3.14.0` DB before tagging a public Play release.
+> - Complete Google Play Console Accessibility API declaration & privacy policy listing before publishing OrderVault Accessibility capture.
+
+---
+
 What follows is a prioritized list of everything that must be fixed,
 hardened, added, or re-architected before LedgeKit can leave
 "personal / local-first side project" territory and be shipped as a
