@@ -2,6 +2,15 @@
 
 All notable changes to **LedgeKit** are documented here.
 
+## v4.0.17 (`versionCode = 151`)
+- **Modularized `OrderVaultScreen` (3,774 → 1,679 lines):** Split the monolithic OrderVault screen into six focused files under `ui/screens/` with zero behavior changes:
+  - `OrderVaultWebScripts.kt` (UA constants, trusted-origin guard, JS interceptor, and per-platform fetch scripts)
+  - `OrderVaultWebView.kt` (WebView container, `OrderVaultPersistScope`, and named `OrderVaultJsBridge` `@JavascriptInterface` class)
+  - `OrderVaultActionRequiredSheet.kt` (reconciliation & consolidated-match bottom sheet)
+  - `OrderVaultSwiggyCaptureDialog.kt` (Accessibility capture status & disclosure dialog)
+  - `OrderVaultGuides.kt` (onboarding overlays, coachmark, and walkthroughs)
+  - `OrderVaultScreen.kt` (core screen state, tabs, filters, and order list)
+
 ## v4.0.16 (`versionCode = 150`)
 - **Room v11 Secondary Store Migration:** Moved `RecurringBillsStore`, `SplitBillsStore`, `MileageStore`, and `WeightTrackerStore` out of `SharedPreferences` JSON blobs into indexed SQLCipher-encrypted Room tables (`recurring_bills`, `split_groups`, `split_expenses`, `split_settlements`, `vehicle_profiles`, `fuel_fill_entries`, `weight_person_profiles`, `weight_entries`) with `SecondaryDao`, `Mutex`-guarded one-time automatic legacy migration, and non-blocking `*Suspend` APIs across all screens, `MainActivity`, `LedgeKitBackgroundWorker`, and `BackupAndCsvManager`.
 - **Relational Foreign Keys (`MIGRATION_10_11`):** Added foreign key constraints to `transactions` (`RESTRICT`/`SET NULL`), `budgets` (`SET NULL`), `associated_titles` (`CASCADE`), `split_expenses`/`split_settlements` (`CASCADE`), `fuel_fill_entries` (`CASCADE`), and `weight_entries` (`CASCADE`), with pre-migration orphan sanitization so upgrades from legacy v10 databases never fail.

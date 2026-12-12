@@ -42,7 +42,6 @@ import com.ledgekit.app.data.AutoBackupFrequency
 import com.ledgekit.app.data.SpendAlertManager
 import com.ledgekit.app.data.WeightEntry
 import com.ledgekit.app.data.WeightPersonProfile
-import com.ledgekit.app.data.WeightTrackerSnapshot
 import com.ledgekit.app.data.WeightTrackerStore
 import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
 import com.ledgekit.app.ui.components.WalkthroughPrefs

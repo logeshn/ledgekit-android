@@ -1,0 +1,686 @@
+package com.ledgekit.app.ui.screens
+
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Login
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+
+@Composable
+internal fun UpwardPointerTriangle(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.size(width = 22.dp, height = 11.dp)) {
+        val path = Path().apply {
+            moveTo(size.width / 2f, 0f)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+        drawPath(path = path, color = color)
+    }
+}
+
+@Composable
+internal fun OrderVaultGuideOverlay(
+    orderCount: Int,
+    onDismiss: () -> Unit,
+    onOpenAnalyze: () -> Unit
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "guideArrowBounce")
+    val arrowOffset by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 650),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "guideArrowOffset"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(10f)
+            .background(Color.Black.copy(alpha = 0.72f))
+            .clickable { onDismiss() }
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .fillMaxWidth()
+                .clickable(enabled = false) {},
+            horizontalAlignment = Alignment.End
+        ) {
+            // Animated pointer aimed directly at the "Analyze" button in the TopAppBar
+            Row(
+                modifier = Modifier
+                    .padding(end = 18.dp, top = arrowOffset.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(99.dp),
+                    color = Color(0xFF10B981)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ArrowUpward,
+                            contentDescription = null,
+                            tint = Color(0xFF052E16),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "Analyze button is right here",
+                            color = Color(0xFF052E16),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+
+            UpwardPointerTriangle(
+                color = Color(0xFF34D399),
+                modifier = Modifier.padding(end = 26.dp, top = 2.dp)
+            )
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF151925),
+                border = BorderStroke(1.3.dp, Color(0xFF34D399)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "How OrderVault Works",
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(26.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close",
+                                tint = Color(0xFF94A3B8),
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                    }
+
+                    VaultGuideStepRow(
+                        step = "1",
+                        title = "Sign in to a delivery app",
+                        body = "Pick Zomato, Swiggy, Zepto, or Blinkit below — or use Swiggy App for full native history."
+                    )
+                    VaultGuideStepRow(
+                        step = "2",
+                        title = "Tap 'Fetch All Orders'",
+                        body = "LedgeKit automatically scrolls and saves your orders privately on your device (no cloud upload)."
+                    )
+                    VaultGuideStepRow(
+                        step = "3",
+                        title = "Tap 'Analyze' at top-right ↑",
+                        body = "Once fetching finishes, switch to Analyze for Yearly Spend, Top Shops, Districts, Dish Tree, and Ledger Sync."
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f),
+                            border = BorderStroke(1.dp, Color(0xFF334155))
+                        ) {
+                            Text("Got it", color = Color(0xFFE2E8F0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (orderCount > 0) {
+                            Button(
+                                onClick = onOpenAnalyze,
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                            ) {
+                                Text("Open Analyze →", color = Color(0xFF052E16), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VaultGuideStepRow(step: String, title: String, body: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = Color(0xFF6366F1).copy(alpha = 0.25f),
+            border = BorderStroke(1.dp, Color(0xFF818CF8)),
+            modifier = Modifier.size(24.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(step, color = Color(0xFFA5B4FC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(body, color = Color(0xFF94A3B8), fontSize = 11.sp, lineHeight = 15.sp)
+        }
+    }
+}
+
+@Composable
+internal fun AnalyzeReadyCoachmark(
+    orderCount: Int,
+    newCount: Int,
+    onDismiss: () -> Unit,
+    onOpenAnalyze: () -> Unit
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "fetchDoneBounce")
+    val bounceDp by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 600),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "fetchDoneBounceDp"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(10f)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .widthIn(max = 310.dp)
+                .padding(top = bounceDp.dp),
+            horizontalAlignment = Alignment.End
+        ) {
+            UpwardPointerTriangle(
+                color = Color(0xFF34D399),
+                modifier = Modifier.padding(end = 26.dp)
+            )
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF13221F),
+                border = BorderStroke(1.3.dp, Color(0xFF34D399)),
+                shadowElevation = 10.dp
+            ) {
+                Column(
+                    modifier = Modifier.padding(13.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = Color(0xFF34D399),
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = if (newCount > 0) "Fetch Complete! (+$newCount new)" else "Fetch Complete!",
+                                color = Color(0xFF6EE7B7),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(22.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Dismiss",
+                                tint = Color(0xFF94A3B8),
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = "$orderCount orders are ready. Tap Analyze right above ↑ to explore Yearly Spend, Top Shops, Districts & Dish Tree.",
+                        color = Color(0xFFE2E8F0),
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TextButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Later", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                        }
+                        Button(
+                            onClick = onOpenAnalyze,
+                            modifier = Modifier.weight(1.3f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("Open Analyze →", color = Color(0xFF052E16), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+private data class SyncWalkthroughStep(
+    val title: String,
+    val badgeLabel: String,
+    val accent: Color,
+    val icon: ImageVector,
+    val whatItDoes: String,
+    val tip: String
+)
+
+@Composable
+internal fun OrdersSyncWalkthroughOverlay(
+    onDismiss: () -> Unit
+) {
+    val steps = remember {
+        listOf(
+            SyncWalkthroughStep(
+                title = "Action Required Banner",
+                badgeLabel = "Action Required • Review →",
+                accent = Color(0xFFEF4444),
+                icon = Icons.Default.Info,
+                whatItDoes = "Appears when OrderVault finds orders that aren't linked to your ledger yet. Tap Review to Auto-Match them against existing expenses, Add New, or Dismiss.",
+                tip = "Use Auto-Match first so old bank/UPI entries get rich item notes without creating duplicates."
+            ),
+            SyncWalkthroughStep(
+                title = "Sync Controls",
+                badgeLabel = "Controls",
+                accent = Color(0xFF818CF8),
+                icon = Icons.Default.Tune,
+                whatItDoes = "Configure where and how orders sync: pick your target Wallet, choose Smart Auto-Category or a fixed category, set a Sync Start Date (or include all older orders), and toggle Auto-Sync.",
+                tip = "Smart Auto-Category automatically routes food to Food & Dining and Instamart/Zepto/Blinkit to Home & Groceries."
+            ),
+            SyncWalkthroughStep(
+                title = "Primary Sync Button",
+                badgeLabel = "Sync New / Sync Selected",
+                accent = Color(0xFF10B981),
+                icon = Icons.Default.Sync,
+                whatItDoes = "The main green button pushes orders into your ledger. If you ticked specific checkboxes below, it syncs only those (Sync Selected); otherwise it syncs all unsynced orders in your current filter and date range.",
+                tip = "Already-synced or cancelled orders are skipped automatically."
+            ),
+            SyncWalkthroughStep(
+                title = "Insert Last 2 Years",
+                badgeLabel = "Insert Last 2 Years",
+                accent = Color(0xFF38BDF8),
+                icon = Icons.Default.CloudDownload,
+                whatItDoes = "One-tap shortcut to add every unsynced order from the past 2 years straight into your chosen wallet, even if your Sync Start Date in Controls is newer.",
+                tip = "Great right after your first big Swiggy or Zomato history fetch."
+            ),
+            SyncWalkthroughStep(
+                title = "2+ Yr Old Buttons",
+                badgeLabel = "Fix 2+ Yr Old  •  Insert 2+ Yr Old",
+                accent = Color(0xFF38BDF8),
+                icon = Icons.Default.Build,
+                whatItDoes = "Handles historical orders older than 2 years. 'Fix 2+ Yr Old' matches them to existing old ledger transactions and updates their notes; 'Insert 2+ Yr Old' adds remaining unmatched old orders as new transactions.",
+                tip = "Run 'Fix 2+ Yr Old' before 'Insert 2+ Yr Old' if you already imported old Cashew history."
+            ),
+            SyncWalkthroughStep(
+                title = "Fix Synced & Undo Synced",
+                badgeLabel = "Fix Synced  •  Undo Synced",
+                accent = Color(0xFFF59E0B),
+                icon = Icons.Default.Build,
+                whatItDoes = "Shown once you have synced orders in your ledger. 'Fix Synced' repairs titles, notes, and smart categories on existing OrderVault transactions. 'Undo Synced' removes OrderVault-synced transactions from your ledger so you can re-sync cleanly.",
+                tip = "Undo Synced only removes OrderVault-created ledger entries—your captured vault orders stay safe."
+            ),
+            SyncWalkthroughStep(
+                title = "Checkboxes, Select All & Clear",
+                badgeLabel = "☐ Unsynced  vs  • Synced",
+                accent = Color(0xFFA78BFA),
+                icon = Icons.Default.CheckCircle,
+                whatItDoes = "Checkboxes appear ONLY on unsynced orders. Rows marked '• Synced' have no checkbox because they're already in your ledger (locked to prevent duplicates). Tap any unsynced row or 'Select All' to pick orders, or 'Clear' to deselect.",
+                tip = "Filter by a single platform first, then tap Select All to bulk-sync just that app."
+            ),
+            SyncWalkthroughStep(
+                title = "CSV, JSON & Clear Vault",
+                badgeLabel = "CSV  •  JSON  •  Trash",
+                accent = Color(0xFF60A5FA),
+                icon = Icons.Default.Download,
+                whatItDoes = "Export the currently filtered orders to a CSV spreadsheet or JSON backup file. The red Trash icon clears saved OrderVault cache only (it does not delete transactions already in your ledger).",
+                tip = "Exports respect your active platform filter and search query."
+            ),
+            SyncWalkthroughStep(
+                title = "Platform Filters, Sort & Search",
+                badgeLabel = "Filter  •  Sort  •  Search",
+                accent = Color(0xFF34D399),
+                icon = Icons.Default.Search,
+                whatItDoes = "Filter orders by All, Zomato, Swiggy, Instamart, Zepto, or Blinkit; sort by Date (Newest/Oldest) or Amount (High/Low); and search by restaurant, dish name, or city.",
+                tip = "The Total Spend, Avg Order, and primary Sync button all adapt to your active filter."
+            )
+        )
+    }
+    var stepIndex by remember { mutableIntStateOf(0) }
+    var showAllMode by remember { mutableStateOf(false) }
+    val current = steps[stepIndex]
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(12f)
+            .background(Color.Black.copy(alpha = 0.78f))
+            .clickable { onDismiss() }
+            .padding(horizontal = 14.dp, vertical = 18.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = Color(0xFF141824),
+            border = BorderStroke(1.2.dp, Color(0xFF34D399).copy(alpha = 0.75f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 620.dp)
+                .clickable(enabled = false) {}
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Orders & Sync Walkthrough",
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = if (showAllMode) "All ${steps.size} buttons & controls" else "Step ${stepIndex + 1} of ${steps.size}",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.sp
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = Color(0xFF1E2436),
+                            border = BorderStroke(0.8.dp, Color(0xFF334155)),
+                            modifier = Modifier.clickable { showAllMode = !showAllMode }
+                        ) {
+                            Text(
+                                text = if (showAllMode) "Tour View" else "View All",
+                                color = Color(0xFF6EE7B7),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(26.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close",
+                                tint = Color(0xFF94A3B8),
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (!showAllMode) {
+                    // Progress bar segments
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        steps.indices.forEach { idx ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(
+                                        when {
+                                            idx == stepIndex -> Color(0xFF34D399)
+                                            idx < stepIndex -> Color(0xFF34D399).copy(alpha = 0.45f)
+                                            else -> Color(0xFF262D40)
+                                        }
+                                    )
+                                    .clickable { stepIndex = idx }
+                            )
+                        }
+                    }
+
+                    // Active Step Card
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFF1B2132),
+                        border = BorderStroke(1.dp, current.accent.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            // Visual button badge preview
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = current.accent.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, current.accent.copy(alpha = 0.65f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = current.icon,
+                                        contentDescription = null,
+                                        tint = current.accent,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = current.badgeLabel,
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = current.title,
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = current.whatItDoes,
+                                color = Color(0xFFCBD5E1),
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.sp
+                            )
+
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFF111827),
+                                border = BorderStroke(0.7.dp, Color(0xFF263044)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Tip: ${current.tip}",
+                                    color = Color(0xFF93C5FD),
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 16.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Footer navigation
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                if (stepIndex > 0) stepIndex-- else onDismiss()
+                            },
+                            modifier = Modifier.weight(1f),
+                            border = BorderStroke(1.dp, Color(0xFF334155))
+                        ) {
+                            Text(
+                                text = if (stepIndex > 0) "← Back" else "Skip",
+                                color = Color(0xFFE2E8F0),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                if (stepIndex < steps.lastIndex) stepIndex++ else onDismiss()
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                        ) {
+                            Text(
+                                text = if (stepIndex < steps.lastIndex) "Next →" else "Got it ✓",
+                                color = Color(0xFF052E16),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+                } else {
+                    // Scrollable cheat-sheet of all 9 buttons
+                    Column(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        steps.forEachIndexed { idx, step ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFF1B2132),
+                                border = BorderStroke(0.8.dp, step.accent.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        stepIndex = idx
+                                        showAllMode = false
+                                    }
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(11.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = step.icon,
+                                            contentDescription = null,
+                                            tint = step.accent,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "${idx + 1}. ${step.badgeLabel}",
+                                            color = Color.White,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    Text(
+                                        text = step.whatItDoes,
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 16.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                    ) {
+                        Text("Got it ✓", color = Color(0xFF052E16), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
+        }
+    }
+}
