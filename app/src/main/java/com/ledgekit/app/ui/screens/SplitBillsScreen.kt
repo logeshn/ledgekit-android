@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import android.app.DatePickerDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -45,6 +46,7 @@ import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
@@ -844,6 +846,8 @@ private fun AddSplitExpenseDialog(
     val context = LocalContext.current
     var title by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
+    var selectedDateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val dateFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
     var paidBy by remember { mutableStateOf(group.members.firstOrNull() ?: "You") }
     var splitMode by remember { mutableStateOf(SplitMode.EQUAL) }
     var selectedMembers by remember { mutableStateOf(group.members.toSet()) }
@@ -885,6 +889,61 @@ private fun AddSplitExpenseDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                // Calendar Date Picker row
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFF1A1F2E),
+                    border = BorderStroke(1.dp, Color(0xFF2B344D)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            val cal = Calendar.getInstance().apply { timeInMillis = selectedDateMillis }
+                            DatePickerDialog(
+                                context,
+                                { _, y, m, d ->
+                                    val picked = Calendar.getInstance().apply {
+                                        set(y, m, d, 12, 0, 0)
+                                        set(Calendar.MILLISECOND, 0)
+                                    }
+                                    selectedDateMillis = picked.timeInMillis
+                                },
+                                cal.get(Calendar.YEAR),
+                                cal.get(Calendar.MONTH),
+                                cal.get(Calendar.DAY_OF_MONTH)
+                            ).show()
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CalendarMonth,
+                                contentDescription = null,
+                                tint = Color(0xFF818CF8),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = dateFmt.format(Date(selectedDateMillis)),
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Text(
+                            text = "Change Date",
+                            color = Color(0xFF818CF8),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
 
                 Text("Paid By", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(
@@ -1136,6 +1195,7 @@ private fun AddSplitExpenseDialog(
                                     title = title.trim(),
                                     amount = amt,
                                     paidBy = paidBy,
+                                    dateMillis = selectedDateMillis,
                                     splitAmong = selectedMembers.toList()
                                 )
                             )
@@ -1158,6 +1218,7 @@ private fun AddSplitExpenseDialog(
                                     title = title.trim(),
                                     amount = amt,
                                     paidBy = paidBy,
+                                    dateMillis = selectedDateMillis,
                                     splitAmong = shares.keys.toList(),
                                     customShares = shares
                                 )
@@ -1182,6 +1243,7 @@ private fun AddSplitExpenseDialog(
                                     title = title.trim(),
                                     amount = amt,
                                     paidBy = paidBy,
+                                    dateMillis = selectedDateMillis,
                                     splitAmong = shares.keys.toList(),
                                     customShares = shares
                                 )
