@@ -38,6 +38,10 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile
         private var sqlCipherLoaded = false
 
+        @Volatile
+        var isEncryptionActive: Boolean = false
+            private set
+
         private fun ensureSqlCipherLoaded() {
             if (!sqlCipherLoaded) {
                 synchronized(this) {
@@ -60,8 +64,6 @@ abstract class AppDatabase : RoomDatabase() {
 
         val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                // Scale indexes: every hot filter path gets an index so
-                // 100k+ row ledgers stop doing full table scans.
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_categories_parentCategoryId ON categories(parentCategoryId)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_categories_isIncome ON categories(isIncome)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_walletId ON transactions(walletId)")
@@ -103,15 +105,11 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         private val MIGRATION_5_6 = object : Migration(5, 6) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                // Buggy test version; no-op placeholder. Handled by later migrations.
-            }
+            override fun migrate(db: SupportSQLiteDatabase) = Unit
         }
 
         private val MIGRATION_6_7 = object : Migration(6, 7) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                // Buggy test version; no-op placeholder. Handled by later migrations.
-            }
+            override fun migrate(db: SupportSQLiteDatabase) = Unit
         }
 
         private fun migrateVaultOrdersNonDestructiveToV8(db: SupportSQLiteDatabase) {
@@ -205,14 +203,16 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         private fun tableExists(db: SQLiteDatabase, tableName: String): Boolean {
+            // IMPORTANT: In sqlcipher-android 4.x, rawQuery takes varargs (Object...);
+            // passing arrayOf(...) wraps the array as 1 argument. Pass varargs directly!
             return db.rawQuery(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
-                arrayOf(tableName)
+                tableName
             ).use { it.moveToFirst() }
         }
 
         private fun columnExists(db: SQLiteDatabase, tableName: String, columnName: String): Boolean {
-            return db.rawQuery("PRAGMA table_info($tableName)", emptyArray()).use { c ->
+            return db.rawQuery("PRAGMA table_info($tableName)", null).use { c ->
                 val nameIdx = c.getColumnIndex("name")
                 var found = false
                 while (c.moveToNext()) {
@@ -272,7 +272,6 @@ abstract class AppDatabase : RoomDatabase() {
             val parent = dbFile.parentFile ?: return
             val backupFile = File(parent, "$DB_NAME.pre_encrypt_bak")
 
-            // Recover automatically if a prior crash interrupted the file swap
             if ((!dbFile.exists() || dbFile.length() == 0L) && backupFile.exists() && backupFile.length() > 0L) {
                 backupFile.copyTo(dbFile, overwrite = true)
             }
@@ -297,14 +296,14 @@ abstract class AppDatabase : RoomDatabase() {
                 try {
                     // Flush any pending WAL frames into the main DB before exporting
                     runCatching {
-                        plainDb.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", emptyArray()).use { it.moveToFirst() }
+                        plainDb.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
                     }
                     originalVersion = plainDb.version
                     val escapedTmp = tmpEncrypted.absolutePath.replace("'", "''")
                     val escapedKey = passphrase.replace("'", "''")
                     plainDb.execSQL("ATTACH DATABASE '$escapedTmp' AS encrypted KEY '$escapedKey';")
-                    // sqlcipher_export is a SELECT function — must use rawQuery + moveToFirst
-                    plainDb.rawQuery("SELECT sqlcipher_export('encrypted')", emptyArray()).use { it.moveToFirst() }
+                    // Pass null (not emptyArray()) so sqlcipher-android 4.x does not bind 1 arg to a 0-arg query
+                    plainDb.rawQuery("SELECT sqlcipher_export('encrypted')", null).use { it.moveToFirst() }
                     plainDb.execSQL("DETACH DATABASE encrypted;")
                 } finally {
                     plainDb.close()
@@ -327,7 +326,7 @@ abstract class AppDatabase : RoomDatabase() {
                 try {
                     val tableCount = verifyDb.rawQuery(
                         "SELECT count(*) FROM sqlite_master WHERE type='table'",
-                        emptyArray()
+                        null
                     ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
                     if (tableCount <= 0) {
                         throw IllegalStateException("Encrypted database verification failed (0 tables).")
@@ -361,28 +360,8 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        fun getInstance(context: Context): AppDatabase {
-            return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: buildEncryptedInstance(context.applicationContext).also {
-                    INSTANCE = it
-                }
-            }
-        }
-
-        private fun buildEncryptedInstance(appCtx: Context): AppDatabase {
-            ensureSqlCipherLoaded()
-            val passphrase = LedgeKitKeystoreManager.getOrCreateDatabasePassphrase(appCtx)
-            migratePlaintextDatabaseIfNeeded(appCtx, passphrase)
-            repairEncryptedSchemaVersionIfZero(appCtx.getDatabasePath(DB_NAME), passphrase)
-            // IMPORTANT: Do NOT zero this ByteArray before Room opens lazily —
-            // SupportOpenHelperFactory retains a reference to the array.
-            val factory = SupportOpenHelperFactory(passphrase.toByteArray(Charsets.UTF_8))
-            return Room.databaseBuilder(
-                appCtx,
-                AppDatabase::class.java,
-                DB_NAME
-            )
-                .openHelperFactory(factory)
+        private fun baseRoomBuilder(appCtx: Context): RoomDatabase.Builder<AppDatabase> =
+            Room.databaseBuilder(appCtx, AppDatabase::class.java, DB_NAME)
                 .addMigrations(
                     MIGRATION_3_4,
                     MIGRATION_4_5,
@@ -395,7 +374,42 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_9_10
                 )
                 .addCallback(SeedCallback())
-                .build()
+
+        fun getInstance(context: Context): AppDatabase {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: buildEncryptedInstance(context.applicationContext).also {
+                    INSTANCE = it
+                }
+            }
+        }
+
+        private fun buildEncryptedInstance(appCtx: Context): AppDatabase {
+            val dbFile = appCtx.getDatabasePath(DB_NAME)
+            return try {
+                ensureSqlCipherLoaded()
+                val passphrase = LedgeKitKeystoreManager.getOrCreateDatabasePassphrase(appCtx)
+                migratePlaintextDatabaseIfNeeded(appCtx, passphrase)
+                repairEncryptedSchemaVersionIfZero(dbFile, passphrase)
+                // IMPORTANT: Do NOT zero this ByteArray before Room opens lazily —
+                // SupportOpenHelperFactory retains a reference to the array.
+                val factory = SupportOpenHelperFactory(passphrase.toByteArray(Charsets.UTF_8))
+                isEncryptionActive = true
+                baseRoomBuilder(appCtx)
+                    .openHelperFactory(factory)
+                    .build()
+            } catch (err: Throwable) {
+                // Record exact diagnostic in Developer Terminal CRASH tab, and if the DB on disk
+                // is still unencrypted (or not yet created), fall back to standard Room SQLite so
+                // the app opens cleanly instead of crashing on launch.
+                CrashReporter.recordNonFatal(appCtx, "SQLCIPHER_INIT", err)
+                AppLogger.error("SQLCipher initialization failed; checking safe fallback", err)
+                if (!dbFile.exists() || isPlaintextSqliteFile(dbFile)) {
+                    isEncryptionActive = false
+                    baseRoomBuilder(appCtx).build()
+                } else {
+                    throw err
+                }
+            }
         }
     }
 

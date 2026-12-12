@@ -1,6 +1,9 @@
 package com.ledgekit.app
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -18,6 +21,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -193,6 +200,19 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         extractIncomingIntent(intent)
         setContent {
+            val startupError = remember {
+                runCatching {
+                    com.ledgekit.app.data.AppDatabase.getInstance(applicationContext)
+                    null
+                }.getOrElse { err ->
+                    com.ledgekit.app.data.CrashReporter.recordNonFatal(applicationContext, "STARTUP", err)
+                    com.ledgekit.app.data.CrashReporter.formatThrowable(err, prefix = "STARTUP")
+                }
+            }
+            if (startupError != null) {
+                StartupCrashRecoveryScreen(errorTrace = startupError)
+                return@setContent
+            }
             val vm: FinanceViewModel = viewModel()
             val state by vm.uiState.collectAsState()
             val context = LocalContext.current
@@ -1124,6 +1144,66 @@ private fun FingerprintLockScreen(
                 Icon(Icons.Default.Fingerprint, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("Unlock with Fingerprint", fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun StartupCrashRecoveryScreen(errorTrace: String) {
+    val ctx = LocalContext.current
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = Color(0xFF0B0D12)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "LedgeKit Startup Diagnostic",
+                color = Color(0xFFFF6B6B),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "The database could not initialize safely. Your data was not deleted. Tap Copy Error below and share it so we can fix it immediately.",
+                color = Color(0xFFCBD5E1),
+                fontSize = 13.sp
+            )
+            Button(
+                onClick = {
+                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText("LedgeKit Startup Error", errorTrace))
+                    Toast.makeText(ctx, "Copied error trace", Toast.LENGTH_SHORT).show()
+                },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.ContentCopy, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Copy Error Trace", fontWeight = FontWeight.SemiBold)
+            }
+            SelectionContainer(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .background(Color(0xFF141824), RoundedCornerShape(10.dp))
+                    .padding(10.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = errorTrace,
+                    color = Color(0xFFFCA5A5),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp
+                )
             }
         }
     }
