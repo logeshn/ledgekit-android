@@ -817,6 +817,8 @@ class MainActivity : FragmentActivity() {
                                     onOpenMileage = { showMileageCalculator = true },
                                     onOpenBills = { showRecurringBills = true },
                                     onOpenSplits = { showSplitBills = true },
+                                    onOpenBills = { showRecurringBills = true },
+                                    onOpenSplits = { showSplitBills = true },
                                     onFabVisibleChange = { homeFabVisible = it }
                                 )
                                 1 -> CalendarScreen(
@@ -845,8 +847,6 @@ class MainActivity : FragmentActivity() {
                                     onUpdateDisplayName = vm::updateDisplayName,
                                     onReplayWalkthrough = vm::replayOnboarding,
                                     onOpenMileage = { showMileageCalculator = true },
-                                    onOpenBills = { showRecurringBills = true },
-                                    onOpenSplits = { showSplitBills = true },
                                     onToggleBiometricLock = { enable ->
                                         if (enable) {
                                             if (!canUseBiometricAuth()) {
