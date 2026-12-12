@@ -41,7 +41,7 @@ class LedgeKitBackgroundWorker(
             val budgets = dao.getBudgetsOnce()
             val categories = dao.getCategoriesOnce()
             val wallets = dao.getWalletsOnce()
-            val bills = RecurringBillsStore.loadBills(context)
+            val bills = RecurringBillsStore.loadBillsSuspend(context)
 
             // 1. Refresh Home Screen Widget Snapshot
             val dueBillsCount = bills.count {

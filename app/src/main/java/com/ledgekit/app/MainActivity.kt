@@ -219,7 +219,7 @@ class MainActivity : FragmentActivity() {
 
             // Auto-log due recurring bills on app launch (crash-safe: Room commit first, then advance due dates)
             LaunchedEffect(Unit) {
-                val storedBills = com.ledgekit.app.data.RecurringBillsStore.loadBills(context)
+                val storedBills = com.ledgekit.app.data.RecurringBillsStore.loadBillsSuspend(context)
                 if (storedBills.isNotEmpty()) {
                     val autoRes = com.ledgekit.app.data.RecurringBillsStore.collectDueAutoLogBills(storedBills)
                     if (autoRes.loggedTransactions.isNotEmpty()) {
@@ -227,7 +227,7 @@ class MainActivity : FragmentActivity() {
                             vm.insertAutoLoggedBillTransactionsIdempotent(autoRes.loggedTransactions)
                         }.getOrDefault(-1)
                         if (insertedCount >= 0) {
-                            com.ledgekit.app.data.RecurringBillsStore.saveBills(context, autoRes.updatedBills)
+                            com.ledgekit.app.data.RecurringBillsStore.saveBillsSuspend(context, autoRes.updatedBills)
                             if (insertedCount > 0) {
                                 Toast.makeText(
                                     context,
@@ -242,7 +242,7 @@ class MainActivity : FragmentActivity() {
 
             // Daily Smart Spend + Due Bills Alerts + Home Screen Widget Snapshot Refresh
             LaunchedEffect(state.transactions.size, state.budgets.size) {
-                val bills = com.ledgekit.app.data.RecurringBillsStore.loadBills(context)
+                val bills = com.ledgekit.app.data.RecurringBillsStore.loadBillsSuspend(context)
                 val dueBillsCount = bills.count { it.isActive && com.ledgekit.app.data.RecurringBillsStore.daysUntilDue(it) <= it.remindDaysBefore }
                 val calNow = java.util.Calendar.getInstance()
                 val curYear = calNow.get(java.util.Calendar.YEAR)
@@ -401,7 +401,7 @@ class MainActivity : FragmentActivity() {
                 if (!payload.isNullOrBlank()) {
                     val decoded = com.ledgekit.app.data.SplitBillsStore.decodeSharePayload(payload)
                     if (decoded != null) {
-                        com.ledgekit.app.data.SplitBillsStore.upsertGroup(context, decoded)
+                        com.ledgekit.app.data.SplitBillsStore.upsertGroupSuspend(context, decoded)
                         deepLinkedSplitGroupId = decoded.id
                         showExploreVault = false
                         showMileageCalculator = false

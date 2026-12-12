@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import kotlinx.coroutines.launch
 import android.widget.Toast
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -70,19 +71,29 @@ fun MileageCalculatorScreen(
     BackHandler { onBack() }
 
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Calculator, 1 = Fuel Log
 
     // Stored fuel logs & vehicle profiles (name, tank capacity, reserve capacity)
-    var vehicleProfiles by remember { mutableStateOf(MileageStore.loadVehicleProfiles(context)) }
+    var vehicleProfiles by remember { mutableStateOf(listOf(VehicleProfile("My Bike", 12.0, 2.0), VehicleProfile("My Car", 40.0, 6.0))) }
     val vehicles = remember(vehicleProfiles) { vehicleProfiles.map { it.name } }
-    var selectedVehicle by rememberSaveable { mutableStateOf(vehicles.firstOrNull() ?: "My Bike") }
+    var selectedVehicle by rememberSaveable { mutableStateOf("My Bike") }
     val selectedProfile = remember(vehicleProfiles, selectedVehicle) {
         vehicleProfiles.firstOrNull { it.name.equals(selectedVehicle, ignoreCase = true) }
             ?: VehicleProfile(selectedVehicle)
     }
     var showEditVehicleDialog by remember { mutableStateOf(false) }
     var showGuide by remember { mutableStateOf(!WalkthroughPrefs.hasSeen(context, "mileage_calculator")) }
-    var entries by remember { mutableStateOf(MileageStore.loadEntries(context)) }
+    var entries by remember { mutableStateOf<List<FuelFillEntry>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        val loadedProfiles = MileageStore.loadVehicleProfilesSuspend(context)
+        val loadedEntries = MileageStore.loadEntriesSuspend(context)
+        vehicleProfiles = loadedProfiles
+        entries = loadedEntries
+        if (loadedProfiles.none { it.name.equals(selectedVehicle, ignoreCase = true) }) {
+            selectedVehicle = loadedProfiles.firstOrNull()?.name ?: "My Bike"
+        }
+    }
     val summary = remember(entries, selectedVehicle) {
         MileageStore.computeVehicleSummary(selectedVehicle, entries)
     }
@@ -1004,7 +1015,7 @@ fun MileageCalculatorScreen(
                                             fontWeight = FontWeight.Bold
                                         )
                                         IconButton(
-                                            onClick = { entries = MileageStore.deleteEntry(context, e.id) },
+                                            onClick = { scope.launch { entries = MileageStore.deleteEntrySuspend(context, e.id) } },
                                             modifier = Modifier.size(28.dp)
                                         ) {
                                             Icon(
@@ -1263,7 +1274,7 @@ fun MileageCalculatorScreen(
                             estimatedMissedLiters = missedLitersVal,
                             estimatedMissedSpend = missedSpendVal
                         )
-                        entries = MileageStore.addEntry(context, entry)
+                        scope.launch { entries = MileageStore.addEntrySuspend(context, entry); vehicleProfiles = MileageStore.loadVehicleProfilesSuspend(context) }
                         if (alsoAddToLedger) {
                             onLogFuelExpenseToLedger(
                                 TransactionEntity(
@@ -1340,10 +1351,12 @@ fun MileageCalculatorScreen(
                         if (name.isNotBlank()) {
                             val tank = (tankCapStr.toDoubleOrNull() ?: 12.0).coerceAtLeast(1.0)
                             val reserve = (reserveCapStr.toDoubleOrNull() ?: 2.0).coerceAtLeast(0.0)
-                            vehicleProfiles = MileageStore.addVehicleProfile(
-                                context,
-                                VehicleProfile(name = name, tankCapacityLiters = tank, reserveCapacityLiters = reserve)
-                            )
+                            scope.launch {
+                                vehicleProfiles = MileageStore.addVehicleProfileSuspend(
+                                    context,
+                                    VehicleProfile(name = name, tankCapacityLiters = tank, reserveCapacityLiters = reserve)
+                                )
+                            }
                             selectedVehicle = name
                             newVehicleInput = ""
                             showAddVehicleDialog = false
@@ -1412,16 +1425,19 @@ fun MileageCalculatorScreen(
                         }
                         val tank = (editTank.toDoubleOrNull() ?: selectedProfile.tankCapacityLiters).coerceAtLeast(1.0)
                         val reserve = (editReserve.toDoubleOrNull() ?: selectedProfile.reserveCapacityLiters).coerceAtLeast(0.0)
-                        val (updatedProfiles, updatedEntries) = MileageStore.updateVehicleProfile(
-                            context = context,
-                            oldName = selectedProfile.name,
-                            updatedProfile = VehicleProfile(cleanName, tank, reserve)
-                        )
-                        vehicleProfiles = updatedProfiles
-                        entries = updatedEntries
-                        selectedVehicle = cleanName
+                        val oldVehicleName = selectedProfile.name
+                        scope.launch {
+                            val (updatedProfiles, updatedEntries) = MileageStore.updateVehicleProfileSuspend(
+                                context = context,
+                                oldName = oldVehicleName,
+                                updatedProfile = VehicleProfile(cleanName, tank, reserve)
+                            )
+                            vehicleProfiles = updatedProfiles
+                            entries = updatedEntries
+                            selectedVehicle = cleanName
+                            Toast.makeText(context, "Updated $cleanName!", Toast.LENGTH_SHORT).show()
+                        }
                         showEditVehicleDialog = false
-                        Toast.makeText(context, "Updated $cleanName!", Toast.LENGTH_SHORT).show()
                     }
                 ) { Text("Save") }
             },
@@ -1430,10 +1446,15 @@ fun MileageCalculatorScreen(
                     if (vehicleProfiles.size > 1) {
                         TextButton(
                             onClick = {
-                                vehicleProfiles = MileageStore.deleteVehicleProfile(context, selectedProfile.name)
-                                selectedVehicle = vehicleProfiles.first().name
+                                val toDelete = selectedProfile.name
+                                scope.launch {
+                                    val updated = MileageStore.deleteVehicleProfileSuspend(context, toDelete)
+                                    vehicleProfiles = updated
+                                    entries = MileageStore.loadEntriesSuspend(context)
+                                    selectedVehicle = updated.first().name
+                                    Toast.makeText(context, "Vehicle removed", Toast.LENGTH_SHORT).show()
+                                }
                                 showEditVehicleDialog = false
-                                Toast.makeText(context, "Vehicle removed", Toast.LENGTH_SHORT).show()
                             }
                         ) {
                             Text("Delete", color = Color(0xFFFB7185))
@@ -1635,14 +1656,16 @@ fun MileageCalculatorScreen(
                         val sp = (estSpendInput.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
                         val price = if (e.pricePerLiter > 0.0) e.pricePerLiter else MileageStore.getLastFuelPrice(context)
                         val lit = if (sp > 0.0 && price > 0.0) sp / price else 0.0
-                        entries = MileageStore.updateEntry(
-                            context,
-                            e.copy(
-                                missedPreviousFill = true,
-                                estimatedMissedSpend = sp,
-                                estimatedMissedLiters = lit
+                        scope.launch {
+                            entries = MileageStore.updateEntrySuspend(
+                                context,
+                                e.copy(
+                                    missedPreviousFill = true,
+                                    estimatedMissedSpend = sp,
+                                    estimatedMissedLiters = lit
+                                )
                             )
-                        )
+                        }
                         adaptingMetric = null
                         Toast.makeText(context, "Adapted fill-up with missed fuel!", Toast.LENGTH_SHORT).show()
                     },

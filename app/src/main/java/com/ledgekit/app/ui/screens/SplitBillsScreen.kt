@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import kotlinx.coroutines.launch
 import android.app.DatePickerDialog
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -63,9 +64,17 @@ fun SplitBillsScreen(
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
-    var groups by remember { mutableStateOf(SplitBillsStore.loadGroups(context)) }
+    val scope = rememberCoroutineScope()
+    var groups by remember { mutableStateOf<List<SplitGroup>>(emptyList()) }
     var selectedGroupId by remember(initialSelectedGroupId) {
-        mutableStateOf(initialSelectedGroupId ?: groups.firstOrNull()?.id)
+        mutableStateOf(initialSelectedGroupId)
+    }
+    LaunchedEffect(Unit) {
+        val loaded = SplitBillsStore.loadGroupsSuspend(context)
+        groups = loaded
+        if (selectedGroupId == null) {
+            selectedGroupId = loaded.firstOrNull()?.id
+        }
     }
     var showCreateGroupDialog by remember { mutableStateOf(false) }
     var showAddExpenseDialog by remember { mutableStateOf(false) }
@@ -330,9 +339,12 @@ fun SplitBillsScreen(
                                     }
                                     IconButton(
                                         onClick = {
-                                            groups = SplitBillsStore.deleteGroup(context, selectedGroup.id)
-                                            selectedGroupId = groups.firstOrNull()?.id
-                                            Toast.makeText(context, "Deleted group", Toast.LENGTH_SHORT).show()
+                                            scope.launch {
+                                                val updated = SplitBillsStore.deleteGroupSuspend(context, selectedGroup.id)
+                                                groups = updated
+                                                selectedGroupId = updated.firstOrNull()?.id
+                                                Toast.makeText(context, "Deleted group", Toast.LENGTH_SHORT).show()
+                                            }
                                         },
                                         modifier = Modifier.size(32.dp)
                                     ) {
@@ -457,7 +469,7 @@ fun SplitBillsScreen(
                                             val updated = selectedGroup.copy(
                                                 expenses = selectedGroup.expenses.filterNot { it.id == exp.id }
                                             )
-                                            groups = SplitBillsStore.upsertGroup(context, updated)
+                                            scope.launch { groups = SplitBillsStore.upsertGroupSuspend(context, updated) }
                                         },
                                         modifier = Modifier.size(28.dp)
                                     ) {
@@ -477,7 +489,7 @@ fun SplitBillsScreen(
         CreateSplitGroupDialog(
             onDismiss = { showCreateGroupDialog = false },
             onCreate = { newGroup ->
-                groups = SplitBillsStore.upsertGroup(context, newGroup)
+                scope.launch { groups = SplitBillsStore.upsertGroupSuspend(context, newGroup) }
                 selectedGroupId = newGroup.id
                 showCreateGroupDialog = false
             }
@@ -491,7 +503,7 @@ fun SplitBillsScreen(
             onDismiss = { showAddExpenseDialog = false },
             onSave = { item ->
                 val updated = selectedGroup.copy(expenses = selectedGroup.expenses + item)
-                groups = SplitBillsStore.upsertGroup(context, updated)
+                scope.launch { groups = SplitBillsStore.upsertGroupSuspend(context, updated) }
                 showAddExpenseDialog = false
             }
         )
@@ -514,7 +526,7 @@ fun SplitBillsScreen(
                     loggedToWallet = syncToWallet
                 )
                 val updated = selectedGroup.copy(settlements = selectedGroup.settlements + record)
-                groups = SplitBillsStore.upsertGroup(context, updated)
+                scope.launch { groups = SplitBillsStore.upsertGroupSuspend(context, updated) }
                 if (syncToWallet) {
                     val isIncoming = transfer.to.equals("You", ignoreCase = true)
                     val tx = TransactionEntity(
@@ -556,7 +568,7 @@ fun SplitBillsScreen(
                 val updated = selectedGroup.copy(
                     members = (selectedGroup.members + personName).distinctBy { it.lowercase() }
                 )
-                groups = SplitBillsStore.upsertGroup(context, updated)
+                scope.launch { groups = SplitBillsStore.upsertGroupSuspend(context, updated) }
                 showAddPersonDialog = false
                 Toast.makeText(context, "Added $personName to ${selectedGroup.name}", Toast.LENGTH_SHORT).show()
             }
@@ -568,7 +580,7 @@ fun SplitBillsScreen(
         ImportSplitLinkDialog(
             onDismiss = { showImportLinkDialog = false },
             onImport = { imported ->
-                groups = SplitBillsStore.upsertGroup(context, imported)
+                scope.launch { groups = SplitBillsStore.upsertGroupSuspend(context, imported) }
                 selectedGroupId = imported.id
                 showImportLinkDialog = false
                 Toast.makeText(context, "Imported '${imported.name}'!", Toast.LENGTH_SHORT).show()

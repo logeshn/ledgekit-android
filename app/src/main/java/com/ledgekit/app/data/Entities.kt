@@ -1,6 +1,7 @@
 package com.ledgekit.app.data
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
@@ -37,6 +38,26 @@ data class CategoryEntity(
 
 @Entity(
     tableName = "transactions",
+    foreignKeys = [
+        ForeignKey(
+            entity = WalletEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["walletId"],
+            onDelete = ForeignKey.RESTRICT
+        ),
+        ForeignKey(
+            entity = WalletEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["toWalletId"],
+            onDelete = ForeignKey.SET_NULL
+        ),
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["categoryId"],
+            onDelete = ForeignKey.RESTRICT
+        )
+    ],
     indices = [
         Index(value = ["sourceOrderId"], unique = true),
         Index(value = ["walletId"]),
@@ -69,6 +90,20 @@ data class TransactionEntity(
 
 @Entity(
     tableName = "budgets",
+    foreignKeys = [
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["categoryId"],
+            onDelete = ForeignKey.SET_NULL
+        ),
+        ForeignKey(
+            entity = WalletEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["walletId"],
+            onDelete = ForeignKey.SET_NULL
+        )
+    ],
     indices = [Index(value = ["categoryId"]), Index(value = ["walletId"])]
 )
 data class BudgetEntity(
@@ -95,6 +130,14 @@ data class GoalEntity(
 
 @Entity(
     tableName = "associated_titles",
+    foreignKeys = [
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["categoryId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
     indices = [Index(value = ["categoryId"]), Index(value = ["title"])]
 )
 data class AssociatedTitleEntity(

@@ -175,7 +175,7 @@ object BackupAndCsvManager {
 
         if (context != null) {
             runCatching {
-                val wtJson = WeightTrackerStore.exportSnapshotJson(context)
+                val wtJson = WeightTrackerStore.exportSnapshotJsonSuspend(context)
                 root.put("weightTracker", JSONObject(wtJson))
             }
         }
@@ -423,7 +423,7 @@ object BackupAndCsvManager {
             val wtObj = root.optJSONObject("weightTracker")
             if (wtObj != null) {
                 // Non-fatal: Room finance ledger is already committed; isolate optional weight tracker restore
-                runCatching { WeightTrackerStore.importSnapshotJson(context, wtObj.toString()) }
+                runCatching { WeightTrackerStore.importSnapshotJsonSuspend(context, wtObj.toString()) }
             }
         }
         return parsedTxs.size

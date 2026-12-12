@@ -1,8 +1,13 @@
 package com.ledgekit.app.data
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.ledgekit.app.BuildConfig
 import com.ledgekit.app.security.SecurePrefsHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -72,12 +77,17 @@ data class SplitGroupSummary(
 object SplitBillsStore {
     private const val PREFS_NAME = "ledgekit_split_bills_v1"
     private const val KEY_GROUPS = "split_groups_json"
+    private const val KEY_ROOM_MIGRATED = "room_migrated_v11"
     private const val KEY_VIEWER_BASE_URL = "split_viewer_base_url"
     val DEFAULT_VIEWER_BASE_URL: String = BuildConfig.SPLIT_VIEWER_BASE_URL
     private const val LEGACY_PLACEHOLDER_VIEWER_URL = "https://ledgekit.github.io/ledgekit-gitrepo/split.html"
 
+    private val migrationMutex = Mutex()
+    @Volatile
+    private var migratedInProcess = false
+
     private fun prefs(context: Context) =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun getViewerBaseUrl(context: Context): String {
         val saved = prefs(context).getString(KEY_VIEWER_BASE_URL, null)?.trim()
@@ -91,27 +101,170 @@ object SplitBillsStore {
         prefs(context).edit().putString(KEY_VIEWER_BASE_URL, url.trim()).apply()
     }
 
-    fun loadGroups(context: Context): List<SplitGroup> {
-        val raw = SecurePrefsHelper.getString(prefs(context), KEY_GROUPS, null) ?: return emptyList()
-        return parseGroupsJson(raw)
+    private fun encodeStringList(items: List<String>): String =
+        JSONArray().apply { items.forEach { put(it) } }.toString()
+
+    private fun decodeStringList(raw: String): List<String> = runCatching {
+        val arr = JSONArray(raw)
+        buildList {
+            for (i in 0 until arr.length()) {
+                val s = arr.optString(i).trim()
+                if (s.isNotBlank()) add(s)
+            }
+        }
+    }.getOrDefault(emptyList())
+
+    private fun encodeCustomShares(map: Map<String, Double>): String =
+        JSONObject().apply { map.forEach { (k, v) -> put(k, v) } }.toString()
+
+    private fun decodeCustomShares(raw: String): Map<String, Double> = runCatching {
+        val obj = JSONObject(raw)
+        val out = linkedMapOf<String, Double>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            out[k] = obj.optDouble(k, 0.0)
+        }
+        out
+    }.getOrDefault(emptyMap())
+
+    private suspend fun upsertGroupInTx(db: AppDatabase, group: SplitGroup) {
+        val dao = db.secondaryDao()
+        db.withTransaction {
+            dao.upsertSplitGroup(
+                SplitGroupEntity(
+                    id = group.id,
+                    name = group.name,
+                    membersJson = encodeStringList(group.members),
+                    upiId = group.upiId,
+                    createdAtMillis = group.createdAtMillis
+                )
+            )
+            dao.deleteSplitExpensesForGroup(group.id)
+            if (group.expenses.isNotEmpty()) {
+                dao.upsertSplitExpenses(
+                    group.expenses.map { e ->
+                        SplitExpenseEntity(
+                            id = e.id,
+                            groupId = group.id,
+                            title = e.title,
+                            amount = e.amount,
+                            paidBy = e.paidBy,
+                            splitAmongJson = encodeStringList(e.splitAmong),
+                            customSharesJson = encodeCustomShares(e.customShares),
+                            dateMillis = e.dateMillis,
+                            note = e.note
+                        )
+                    }
+                )
+            }
+            dao.deleteSplitSettlementsForGroup(group.id)
+            if (group.settlements.isNotEmpty()) {
+                dao.upsertSplitSettlements(
+                    group.settlements.map { s ->
+                        SplitSettlementEntity(
+                            id = s.id,
+                            groupId = group.id,
+                            fromMember = s.fromMember,
+                            toMember = s.toMember,
+                            amount = s.amount,
+                            dateMillis = s.dateMillis,
+                            loggedToWallet = s.loggedToWallet
+                        )
+                    }
+                )
+            }
+        }
     }
 
-    fun saveGroups(context: Context, groups: List<SplitGroup>) {
-        SecurePrefsHelper.putString(prefs(context), KEY_GROUPS, serializeGroupsJson(groups))
+    private suspend fun readAllGroupsFromRoom(dao: SecondaryDao): List<SplitGroup> {
+        val groups = dao.getSplitGroups()
+        if (groups.isEmpty()) return emptyList()
+        val expensesByGroup = dao.getAllSplitExpenses().groupBy { it.groupId }
+        val settlementsByGroup = dao.getAllSplitSettlements().groupBy { it.groupId }
+        return groups.map { g ->
+            SplitGroup(
+                id = g.id,
+                name = g.name,
+                members = decodeStringList(g.membersJson).ifEmpty { listOf("You") },
+                upiId = g.upiId,
+                expenses = (expensesByGroup[g.id] ?: emptyList()).map { e ->
+                    SplitExpenseItem(
+                        id = e.id,
+                        title = e.title,
+                        amount = e.amount,
+                        paidBy = e.paidBy,
+                        splitAmong = decodeStringList(e.splitAmongJson),
+                        customShares = decodeCustomShares(e.customSharesJson),
+                        dateMillis = e.dateMillis,
+                        note = e.note
+                    )
+                },
+                settlements = (settlementsByGroup[g.id] ?: emptyList()).map { s ->
+                    SplitSettlementRecord(
+                        id = s.id,
+                        fromMember = s.fromMember,
+                        toMember = s.toMember,
+                        amount = s.amount,
+                        dateMillis = s.dateMillis,
+                        loggedToWallet = s.loggedToWallet
+                    )
+                },
+                createdAtMillis = g.createdAtMillis
+            )
+        }
     }
 
-    fun upsertGroup(context: Context, group: SplitGroup): List<SplitGroup> {
-        val list = loadGroups(context).toMutableList()
-        val idx = list.indexOfFirst { it.id == group.id }
-        if (idx >= 0) list[idx] = group else list.add(0, group)
-        saveGroups(context, list)
-        return list
+    suspend fun ensureMigratedToRoomSuspend(context: Context) {
+        if (migratedInProcess) return
+        val appCtx = context.applicationContext
+        migrationMutex.withLock {
+            if (migratedInProcess) return
+            withContext(Dispatchers.IO) {
+                val p = prefs(appCtx)
+                if (p.getBoolean(KEY_ROOM_MIGRATED, false)) {
+                    migratedInProcess = true
+                    return@withContext
+                }
+                val db = AppDatabase.getInstance(appCtx)
+                val dao = db.secondaryDao()
+                val legacyRaw = SecurePrefsHelper.getString(p, KEY_GROUPS, null)
+                if (!legacyRaw.isNullOrBlank() && dao.countSplitGroups() == 0) {
+                    val legacyGroups = parseGroupsJson(legacyRaw)
+                    legacyGroups.forEach { upsertGroupInTx(db, it) }
+                }
+                p.edit().putBoolean(KEY_ROOM_MIGRATED, true).remove(KEY_GROUPS).apply()
+                migratedInProcess = true
+            }
+        }
     }
 
-    fun deleteGroup(context: Context, groupId: String): List<SplitGroup> {
-        val updated = loadGroups(context).filterNot { it.id == groupId }
-        saveGroups(context, updated)
-        return updated
+    suspend fun loadGroupsSuspend(context: Context): List<SplitGroup> {
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        return withContext(Dispatchers.IO) {
+            readAllGroupsFromRoom(AppDatabase.getInstance(appCtx).secondaryDao())
+        }
+    }
+
+    suspend fun upsertGroupSuspend(context: Context, group: SplitGroup): List<SplitGroup> {
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        return withContext(Dispatchers.IO) {
+            val db = AppDatabase.getInstance(appCtx)
+            upsertGroupInTx(db, group)
+            readAllGroupsFromRoom(db.secondaryDao())
+        }
+    }
+
+    suspend fun deleteGroupSuspend(context: Context, groupId: String): List<SplitGroup> {
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        return withContext(Dispatchers.IO) {
+            val dao = AppDatabase.getInstance(appCtx).secondaryDao()
+            dao.deleteSplitGroupById(groupId)
+            readAllGroupsFromRoom(dao)
+        }
     }
 
     fun computeSummary(group: SplitGroup): SplitGroupSummary {

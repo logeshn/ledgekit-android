@@ -1,7 +1,12 @@
 package com.ledgekit.app.data
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.ledgekit.app.security.SecurePrefsHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -54,12 +59,49 @@ object WeightTrackerStore {
     private const val KEY_ENTRIES = "weight_entries_json"
     private const val KEY_PERSONS = "weight_persons_json"
     private const val KEY_PROFILES = "weight_profiles_json"
+    private const val KEY_ROOM_MIGRATED = "room_migrated_v11"
     private const val SHADOW_KEY = "weight_tracker"
+
+    private val migrationMutex = Mutex()
+    @Volatile
+    private var migratedInProcess = false
 
     private val DEFAULT_PROFILES = listOf(WeightPersonProfile(name = "Me"))
 
     private fun prefs(context: Context) =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private fun WeightPersonProfile.toEntity(): WeightPersonProfileEntity = WeightPersonProfileEntity(
+        name = name,
+        heightCm = heightCm,
+        goalWeightKg = goalWeightKg,
+        age = age,
+        gender = gender
+    )
+
+    private fun WeightPersonProfileEntity.toDomain(): WeightPersonProfile = WeightPersonProfile(
+        name = name,
+        heightCm = heightCm,
+        goalWeightKg = goalWeightKg,
+        age = age,
+        gender = gender
+    )
+
+    private fun WeightEntry.toEntity(): WeightEntryEntity = WeightEntryEntity(
+        id = id,
+        personName = personName,
+        dateMillis = dateMillis,
+        weightKg = weightKg,
+        note = note
+    )
+
+    private fun WeightEntryEntity.toDomain(): WeightEntry = WeightEntry(
+        id = id,
+        personName = personName,
+        dateMillis = dateMillis,
+        weightKg = weightKg,
+        note = note
+    )
 
     fun computeBmi(weightKg: Double?, heightCm: Double): BmiResult? {
         if (weightKg == null || weightKg <= 0.0 || heightCm < 50.0 || heightCm > 260.0) return null
@@ -93,7 +135,7 @@ object WeightTrackerStore {
         return totalInches * 2.54
     }
 
-    fun loadSnapshot(context: Context): WeightTrackerSnapshot {
+    private fun loadLegacySnapshot(context: Context): WeightTrackerSnapshot? {
         val p = prefs(context)
         val rawEntries = SecurePrefsHelper.getString(p, KEY_ENTRIES, null)
         val rawPersons = SecurePrefsHelper.getString(p, KEY_PERSONS, null)
@@ -103,21 +145,18 @@ object WeightTrackerStore {
         val parsedProfiles = rawProfiles?.let { parseProfilesJson(it) }
         val parsedPersons = rawPersons?.let { parsePersonsJson(it) }
 
-        if (parsedEntries == null || (parsedEntries.isEmpty() && rawEntries != null && rawEntries.length > 4)) {
+        if (parsedEntries == null && parsedProfiles == null && parsedPersons == null) {
             val shadow = AtomicShadowBackup.readHealthyJson(context, SHADOW_KEY)
             if (shadow != null) {
-                val recovered = parseSnapshotJson(shadow)
-                if (recovered != null) {
-                    persistPrimaryOnly(context, recovered)
-                    return recovered
-                }
+                return parseSnapshotJson(shadow)
             }
+            return null
         }
 
         val entries = parsedEntries ?: emptyList()
         val profileMap = linkedMapOf<String, WeightPersonProfile>()
-        (parsedProfiles ?: emptyList()).forEach { p ->
-            if (p.name.isNotBlank()) profileMap[p.name.lowercase()] = p
+        (parsedProfiles ?: emptyList()).forEach { pr ->
+            if (pr.name.isNotBlank()) profileMap[pr.name.lowercase()] = pr
         }
         (parsedPersons ?: listOf("Me")).forEach { name ->
             if (name.isNotBlank() && !profileMap.containsKey(name.lowercase())) {
@@ -137,110 +176,204 @@ object WeightTrackerStore {
         )
     }
 
-    private fun persistPrimaryOnly(context: Context, snapshot: WeightTrackerSnapshot) {
-        SecurePrefsHelper.putStrings(
-            prefs(context),
-            mapOf(
-                KEY_PERSONS to JSONArray(snapshot.persons).toString(),
-                KEY_PROFILES to serializeProfilesJson(snapshot.profiles),
-                KEY_ENTRIES to serializeEntriesJson(snapshot.entries)
-            )
-        )
-    }
-
-    private fun saveAndMirror(context: Context, snapshot: WeightTrackerSnapshot): WeightTrackerSnapshot {
-        val cleanProfiles = snapshot.profiles.ifEmpty { DEFAULT_PROFILES }
-        val clean = WeightTrackerSnapshot(
+    private suspend fun writeSnapshotToRoom(db: AppDatabase, snapshot: WeightTrackerSnapshot): WeightTrackerSnapshot {
+        val dao = db.secondaryDao()
+        val profileMap = linkedMapOf<String, WeightPersonProfile>()
+        snapshot.profiles.forEach { pr ->
+            val n = pr.name.trim()
+            if (n.isNotBlank() && !profileMap.containsKey(n.lowercase())) {
+                profileMap[n.lowercase()] = pr.copy(name = n)
+            }
+        }
+        val normalizedEntries = snapshot.entries.map { e ->
+            val n = e.personName.trim().ifBlank { "Me" }
+            val existing = profileMap[n.lowercase()]
+            if (existing != null) {
+                e.copy(personName = existing.name)
+            } else {
+                profileMap[n.lowercase()] = WeightPersonProfile(name = n)
+                e.copy(personName = n)
+            }
+        }.sortedByDescending { it.dateMillis }
+        val cleanProfiles = profileMap.values.toList().ifEmpty { DEFAULT_PROFILES }
+        db.withTransaction {
+            dao.clearWeightEntries()
+            dao.clearWeightPersonProfiles()
+            dao.upsertWeightPersonProfiles(cleanProfiles.map { it.toEntity() })
+            if (normalizedEntries.isNotEmpty()) {
+                dao.upsertWeightEntries(normalizedEntries.map { it.toEntity() })
+            }
+        }
+        return WeightTrackerSnapshot(
             persons = cleanProfiles.map { it.name },
             profiles = cleanProfiles,
-            entries = snapshot.entries.sortedByDescending { it.dateMillis }
-        )
-        persistPrimaryOnly(context, clean)
-        AtomicShadowBackup.writeAtomic(context, SHADOW_KEY, serializeSnapshotJson(clean))
-        return clean
-    }
-
-    fun upsertEntry(context: Context, entry: WeightEntry): WeightTrackerSnapshot {
-        val cur = loadSnapshot(context)
-        val updatedEntries = cur.entries.toMutableList()
-        val idx = updatedEntries.indexOfFirst { it.id == entry.id }
-        if (idx >= 0) updatedEntries[idx] = entry else updatedEntries.add(entry)
-        val updatedProfiles = if (cur.profiles.none { it.name.equals(entry.personName, ignoreCase = true) }) {
-            cur.profiles + WeightPersonProfile(name = entry.personName)
-        } else cur.profiles
-        return saveAndMirror(
-            context,
-            WeightTrackerSnapshot(
-                persons = updatedProfiles.map { it.name },
-                profiles = updatedProfiles,
-                entries = updatedEntries
-            )
+            entries = normalizedEntries
         )
     }
 
-    fun deleteEntry(context: Context, id: String): WeightTrackerSnapshot {
-        val cur = loadSnapshot(context)
-        return saveAndMirror(context, cur.copy(entries = cur.entries.filterNot { it.id == id }))
-    }
-
-    fun addPersonProfile(context: Context, profile: WeightPersonProfile): WeightTrackerSnapshot {
-        val name = profile.name.trim()
-        val cur = loadSnapshot(context)
-        if (name.isBlank() || cur.profiles.any { it.name.equals(name, ignoreCase = true) }) return cur
-        val updatedProfiles = cur.profiles + profile.copy(name = name)
-        return saveAndMirror(
-            context,
-            cur.copy(persons = updatedProfiles.map { it.name }, profiles = updatedProfiles)
+    private suspend fun readSnapshotFromRoom(dao: SecondaryDao): WeightTrackerSnapshot {
+        var profiles = dao.getWeightPersonProfiles().map { it.toDomain() }
+        if (profiles.isEmpty()) {
+            dao.upsertWeightPersonProfiles(DEFAULT_PROFILES.map { it.toEntity() })
+            profiles = DEFAULT_PROFILES
+        }
+        val entries = dao.getWeightEntries().map { it.toDomain() }
+        return WeightTrackerSnapshot(
+            persons = profiles.map { it.name },
+            profiles = profiles,
+            entries = entries
         )
     }
 
-    fun updatePersonProfile(
+    suspend fun ensureMigratedToRoomSuspend(context: Context) {
+        if (migratedInProcess) return
+        val appCtx = context.applicationContext
+        migrationMutex.withLock {
+            if (migratedInProcess) return
+            withContext(Dispatchers.IO) {
+                val p = prefs(appCtx)
+                val db = AppDatabase.getInstance(appCtx)
+                val dao = db.secondaryDao()
+                if (!p.getBoolean(KEY_ROOM_MIGRATED, false)) {
+                    if (dao.countWeightPersonProfiles() == 0 && dao.countWeightEntries() == 0) {
+                        val legacy = loadLegacySnapshot(appCtx)
+                        if (legacy != null) {
+                            writeSnapshotToRoom(db, legacy)
+                        } else {
+                            dao.upsertWeightPersonProfiles(DEFAULT_PROFILES.map { it.toEntity() })
+                        }
+                    }
+                    p.edit()
+                        .putBoolean(KEY_ROOM_MIGRATED, true)
+                        .remove(KEY_ENTRIES)
+                        .remove(KEY_PERSONS)
+                        .remove(KEY_PROFILES)
+                        .apply()
+                } else if (dao.countWeightPersonProfiles() == 0) {
+                    dao.upsertWeightPersonProfiles(DEFAULT_PROFILES.map { it.toEntity() })
+                }
+                migratedInProcess = true
+            }
+        }
+    }
+
+    suspend fun loadSnapshotSuspend(context: Context): WeightTrackerSnapshot {
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        return withContext(Dispatchers.IO) {
+            readSnapshotFromRoom(AppDatabase.getInstance(appCtx).secondaryDao())
+        }
+    }
+
+    private fun mirrorShadow(context: Context, snapshot: WeightTrackerSnapshot) {
+        AtomicShadowBackup.writeAtomic(context.applicationContext, SHADOW_KEY, serializeSnapshotJson(snapshot))
+    }
+
+    suspend fun upsertEntrySuspend(context: Context, entry: WeightEntry): WeightTrackerSnapshot {
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        return withContext(Dispatchers.IO) {
+            val db = AppDatabase.getInstance(appCtx)
+            val dao = db.secondaryDao()
+            db.withTransaction {
+                val cleanName = entry.personName.trim().ifBlank { "Me" }
+                val existing = dao.getWeightPersonProfiles().firstOrNull { it.name.equals(cleanName, ignoreCase = true) }
+                val canonicalName = existing?.name ?: cleanName.also {
+                    dao.upsertWeightPersonProfile(WeightPersonProfile(name = it).toEntity())
+                }
+                dao.upsertWeightEntry(entry.copy(personName = canonicalName).toEntity())
+            }
+            val snap = readSnapshotFromRoom(dao)
+            mirrorShadow(appCtx, snap)
+            snap
+        }
+    }
+
+    suspend fun deleteEntrySuspend(context: Context, id: String): WeightTrackerSnapshot {
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        return withContext(Dispatchers.IO) {
+            val dao = AppDatabase.getInstance(appCtx).secondaryDao()
+            dao.deleteWeightEntryById(id)
+            val snap = readSnapshotFromRoom(dao)
+            mirrorShadow(appCtx, snap)
+            snap
+        }
+    }
+
+    suspend fun addPersonProfileSuspend(context: Context, profile: WeightPersonProfile): WeightTrackerSnapshot {
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        return withContext(Dispatchers.IO) {
+            val dao = AppDatabase.getInstance(appCtx).secondaryDao()
+            val cleanName = profile.name.trim()
+            val existing = dao.getWeightPersonProfiles()
+            if (cleanName.isNotBlank() && existing.none { it.name.equals(cleanName, ignoreCase = true) }) {
+                dao.upsertWeightPersonProfile(profile.copy(name = cleanName).toEntity())
+            }
+            val snap = readSnapshotFromRoom(dao)
+            mirrorShadow(appCtx, snap)
+            snap
+        }
+    }
+
+    suspend fun updatePersonProfileSuspend(
         context: Context,
         oldName: String,
         updated: WeightPersonProfile
     ): WeightTrackerSnapshot {
-        val newName = updated.name.trim().ifBlank { oldName }
-        val cur = loadSnapshot(context)
-        val cleanProfile = updated.copy(name = newName)
-        val updatedProfiles = cur.profiles.map { p ->
-            if (p.name.equals(oldName, ignoreCase = true)) cleanProfile else p
-        }
-        val updatedEntries = if (!oldName.equals(newName, ignoreCase = true)) {
-            cur.entries.map { e ->
-                if (e.personName.equals(oldName, ignoreCase = true)) e.copy(personName = newName) else e
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        return withContext(Dispatchers.IO) {
+            val db = AppDatabase.getInstance(appCtx)
+            val dao = db.secondaryDao()
+            val newName = updated.name.trim().ifBlank { oldName }
+            val cleanProfile = updated.copy(name = newName)
+            db.withTransaction {
+                val existing = dao.getWeightPersonProfiles().firstOrNull { it.name.equals(oldName, ignoreCase = true) }
+                if (existing != null && existing.name != newName) {
+                    dao.upsertWeightPersonProfile(cleanProfile.toEntity())
+                    dao.renameWeightEntriesPerson(existing.name, newName)
+                    dao.deleteWeightPersonProfileByName(existing.name)
+                } else {
+                    dao.upsertWeightPersonProfile(cleanProfile.toEntity())
+                }
             }
-        } else cur.entries
-        return saveAndMirror(
-            context,
-            WeightTrackerSnapshot(
-                persons = updatedProfiles.map { it.name },
-                profiles = updatedProfiles,
-                entries = updatedEntries
-            )
-        )
+            val snap = readSnapshotFromRoom(dao)
+            mirrorShadow(appCtx, snap)
+            snap
+        }
     }
 
-    fun deletePerson(context: Context, name: String): WeightTrackerSnapshot {
-        val cur = loadSnapshot(context)
-        if (cur.profiles.size <= 1) return cur
-        val updatedProfiles = cur.profiles.filterNot { it.name.equals(name, ignoreCase = true) }
-        val updatedEntries = cur.entries.filterNot { it.personName.equals(name, ignoreCase = true) }
-        return saveAndMirror(
-            context,
-            WeightTrackerSnapshot(
-                persons = updatedProfiles.map { it.name },
-                profiles = updatedProfiles,
-                entries = updatedEntries
-            )
-        )
+    suspend fun deletePersonSuspend(context: Context, name: String): WeightTrackerSnapshot {
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        return withContext(Dispatchers.IO) {
+            val dao = AppDatabase.getInstance(appCtx).secondaryDao()
+            val current = dao.getWeightPersonProfiles()
+            if (current.size <= 1) return@withContext readSnapshotFromRoom(dao)
+            val target = current.firstOrNull { it.name.equals(name, ignoreCase = true) }
+            if (target != null) {
+                dao.deleteWeightPersonProfileByName(target.name)
+            }
+            val snap = readSnapshotFromRoom(dao)
+            mirrorShadow(appCtx, snap)
+            snap
+        }
     }
 
-    fun exportSnapshotJson(context: Context): String =
-        serializeSnapshotJson(loadSnapshot(context))
+    suspend fun exportSnapshotJsonSuspend(context: Context): String =
+        serializeSnapshotJson(loadSnapshotSuspend(context))
 
-    fun importSnapshotJson(context: Context, jsonStr: String): WeightTrackerSnapshot? {
+    suspend fun importSnapshotJsonSuspend(context: Context, jsonStr: String): WeightTrackerSnapshot? {
         val parsed = parseSnapshotJson(jsonStr) ?: return null
-        return saveAndMirror(context, parsed)
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        return withContext(Dispatchers.IO) {
+            val snap = writeSnapshotToRoom(AppDatabase.getInstance(appCtx), parsed)
+            mirrorShadow(appCtx, snap)
+            snap
+        }
     }
 
     fun lastShadowBackupMillis(context: Context): Long =

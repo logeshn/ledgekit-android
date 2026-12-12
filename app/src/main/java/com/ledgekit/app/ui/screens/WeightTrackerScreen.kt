@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import kotlinx.coroutines.launch
 import android.app.DatePickerDialog
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -60,8 +61,24 @@ fun WeightTrackerScreen(
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
-    var snapshot by remember { mutableStateOf(WeightTrackerStore.loadSnapshot(context)) }
-    var selectedPerson by rememberSaveable { mutableStateOf(snapshot.persons.firstOrNull() ?: "Me") }
+    val scope = rememberCoroutineScope()
+    var snapshot by remember {
+        mutableStateOf(
+            WeightTrackerSnapshot(
+                persons = listOf("Me"),
+                profiles = listOf(WeightPersonProfile("Me")),
+                entries = emptyList()
+            )
+        )
+    }
+    var selectedPerson by rememberSaveable { mutableStateOf("Me") }
+    LaunchedEffect(Unit) {
+        val loaded = WeightTrackerStore.loadSnapshotSuspend(context)
+        snapshot = loaded
+        if (loaded.persons.none { it.equals(selectedPerson, ignoreCase = true) }) {
+            selectedPerson = loaded.persons.firstOrNull() ?: "Me"
+        }
+    }
     var rangeDays by remember { mutableIntStateOf(0) }
     var showLogDialog by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<WeightEntry?>(null) }
@@ -750,9 +767,11 @@ fun WeightTrackerScreen(
                                 }
                                 IconButton(
                                     onClick = {
-                                        snapshot = WeightTrackerStore.deleteEntry(context, entry.id)
-                                        shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
-                                        Toast.makeText(context, "Entry deleted", Toast.LENGTH_SHORT).show()
+                                        scope.launch {
+                                            snapshot = WeightTrackerStore.deleteEntrySuspend(context, entry.id)
+                                            shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                                            Toast.makeText(context, "Entry deleted", Toast.LENGTH_SHORT).show()
+                                        }
                                     },
                                     modifier = Modifier.size(28.dp)
                                 ) {
@@ -884,11 +903,13 @@ fun WeightTrackerScreen(
                             weightKg = w,
                             note = noteText.trim()
                         )
-                        snapshot = WeightTrackerStore.upsertEntry(context, item)
-                        shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                        scope.launch {
+                            snapshot = WeightTrackerStore.upsertEntrySuspend(context, item)
+                            shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                            Toast.makeText(context, "Saved ${String.format(Locale.US, "%.1f", w)} kg & mirrored locally", Toast.LENGTH_SHORT).show()
+                        }
                         showLogDialog = false
                         editingEntry = null
-                        Toast.makeText(context, "Saved ${String.format(Locale.US, "%.1f", w)} kg & mirrored locally", Toast.LENGTH_SHORT).show()
                     }
                 ) {
                     Text("Save")
@@ -915,9 +936,11 @@ fun WeightTrackerScreen(
             canDelete = false,
             onDismiss = { showAddPersonDialog = false },
             onSave = { profile ->
-                snapshot = WeightTrackerStore.addPersonProfile(context, profile)
-                selectedPerson = profile.name
-                shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                scope.launch {
+                    snapshot = WeightTrackerStore.addPersonProfileSuspend(context, profile)
+                    selectedPerson = profile.name
+                    shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                }
                 showAddPersonDialog = false
             },
             onDelete = {}
@@ -932,16 +955,23 @@ fun WeightTrackerScreen(
             canDelete = snapshot.profiles.size > 1,
             onDismiss = { showEditPersonDialog = false },
             onSave = { updated ->
-                snapshot = WeightTrackerStore.updatePersonProfile(context, selectedProfile.name, updated)
-                selectedPerson = updated.name
-                shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                val oldPersonName = selectedProfile.name
+                scope.launch {
+                    snapshot = WeightTrackerStore.updatePersonProfileSuspend(context, oldPersonName, updated)
+                    selectedPerson = updated.name
+                    shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                    Toast.makeText(context, "Updated ${updated.name}'s profile", Toast.LENGTH_SHORT).show()
+                }
                 showEditPersonDialog = false
-                Toast.makeText(context, "Updated ${updated.name}'s profile", Toast.LENGTH_SHORT).show()
             },
             onDelete = {
-                snapshot = WeightTrackerStore.deletePerson(context, selectedProfile.name)
-                selectedPerson = snapshot.persons.first()
-                shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                val toDelete = selectedProfile.name
+                scope.launch {
+                    val updatedSnap = WeightTrackerStore.deletePersonSuspend(context, toDelete)
+                    snapshot = updatedSnap
+                    selectedPerson = updatedSnap.persons.first()
+                    shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                }
                 showEditPersonDialog = false
             }
         )

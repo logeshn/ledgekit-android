@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import kotlinx.coroutines.launch
 import android.app.DatePickerDialog
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -53,7 +54,11 @@ fun RecurringBillsScreen(
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
-    var bills by remember { mutableStateOf(RecurringBillsStore.loadBills(context)) }
+    val scope = rememberCoroutineScope()
+    var bills by remember { mutableStateOf<List<RecurringBill>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        bills = RecurringBillsStore.loadBillsSuspend(context)
+    }
     var filterMode by remember { mutableIntStateOf(0) } // 0=All, 1=Due Soon, 2=Auto-Log, 3=Paused
     var showEditDialog by remember { mutableStateOf(false) }
     var editingBill by remember { mutableStateOf<RecurringBill?>(null) }
@@ -364,7 +369,9 @@ fun RecurringBillsScreen(
                                     Button(
                                         onClick = {
                                             val (updatedBill, tx) = RecurringBillsStore.markBillPaid(bill)
-                                            bills = RecurringBillsStore.upsertBill(context, updatedBill)
+                                            scope.launch {
+                                                bills = RecurringBillsStore.upsertBillSuspend(context, updatedBill)
+                                            }
                                             onLogBillToLedger(tx)
                                             Toast.makeText(
                                                 context,
@@ -405,13 +412,17 @@ fun RecurringBillsScreen(
                 editingBill = null
             },
             onSave = { bill ->
-                bills = RecurringBillsStore.upsertBill(context, bill)
+                scope.launch {
+                    bills = RecurringBillsStore.upsertBillSuspend(context, bill)
+                }
                 showEditDialog = false
                 editingBill = null
                 Toast.makeText(context, "Saved ${bill.name}", Toast.LENGTH_SHORT).show()
             },
             onDelete = { id ->
-                bills = RecurringBillsStore.deleteBill(context, id)
+                scope.launch {
+                    bills = RecurringBillsStore.deleteBillSuspend(context, id)
+                }
                 showEditDialog = false
                 editingBill = null
                 Toast.makeText(context, "Deleted bill", Toast.LENGTH_SHORT).show()

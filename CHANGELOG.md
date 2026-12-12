@@ -2,6 +2,11 @@
 
 All notable changes to **LedgeKit** are documented here.
 
+## v4.0.16 (`versionCode = 150`)
+- **Room v11 Secondary Store Migration:** Moved `RecurringBillsStore`, `SplitBillsStore`, `MileageStore`, and `WeightTrackerStore` out of `SharedPreferences` JSON blobs into indexed SQLCipher-encrypted Room tables (`recurring_bills`, `split_groups`, `split_expenses`, `split_settlements`, `vehicle_profiles`, `fuel_fill_entries`, `weight_person_profiles`, `weight_entries`) with `SecondaryDao`, `Mutex`-guarded one-time automatic legacy migration, and non-blocking `*Suspend` APIs across all screens, `MainActivity`, `LedgeKitBackgroundWorker`, and `BackupAndCsvManager`.
+- **Relational Foreign Keys (`MIGRATION_10_11`):** Added foreign key constraints to `transactions` (`RESTRICT`/`SET NULL`), `budgets` (`SET NULL`), `associated_titles` (`CASCADE`), `split_expenses`/`split_settlements` (`CASCADE`), `fuel_fill_entries` (`CASCADE`), and `weight_entries` (`CASCADE`), with pre-migration orphan sanitization so upgrades from legacy v10 databases never fail.
+- **Schema-to-Schema Migration Test:** Added `Migration10To11InstrumentedTest` (`MigrationTestHelper` validating `10.json` → `11.json`, orphan sanitization, and FK enforcement) and v11 schema fingerprint coverage.
+
 ## v4.0.15 (`versionCode = 149`)
 - **R8/ProGuard Cleanup (`app/proguard-rules.pro`):** Removed blanket `-keep` rules for `androidx.compose.**`, `androidx.room.**`, `kotlinx.coroutines.**`, `org.json.**`, and `@Entity`/`@Dao` (relying on library consumer rules and Android SDK classes). Kept narrow, documented rules for Room `*_Impl` constructors, SQLCipher JNI callbacks (`net.zetetic.**`), `@JavascriptInterface` bridge methods (with `-keepattributes JavascriptInterface`), `SwiggyAccessibilityService`, and release `android.util.Log` stripping.
 - **Release Shrinker CI Verification (`.github/workflows/build-apk.yml`):** Added `:app:lintRelease` to CI, automatic APK/AAB size and DEX method-reference reporting in the GitHub Actions job summary, and `usage.txt`/`configuration.txt` uploads alongside `mapping.txt`.

@@ -1,7 +1,12 @@
 package com.ledgekit.app.data
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.ledgekit.app.security.SecurePrefsHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -61,32 +66,115 @@ data class AutoLogBillsResult(
 object RecurringBillsStore {
     private const val PREFS_NAME = "ledgekit_recurring_bills_v1"
     private const val KEY_BILLS = "bills_json"
+    private const val KEY_ROOM_MIGRATED = "room_migrated_v11"
+
+    private val migrationMutex = Mutex()
+    @Volatile
+    private var migratedInProcess = false
 
     private fun prefs(context: Context) =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun loadBills(context: Context): List<RecurringBill> {
-        val raw = SecurePrefsHelper.getString(prefs(context), KEY_BILLS, null) ?: return emptyList()
-        return parseBillsJson(raw)
+    private fun RecurringBill.toEntity(): RecurringBillEntity = RecurringBillEntity(
+        id = id,
+        name = name,
+        amount = amount,
+        amountPaise = Money.toPaise(amount),
+        cycle = cycle.name,
+        tag = tag.name,
+        nextDueMillis = nextDueMillis,
+        remindDaysBefore = remindDaysBefore,
+        autoLogToLedger = autoLogToLedger,
+        walletId = walletId,
+        categoryId = categoryId,
+        note = note,
+        isActive = isActive,
+        lastPaidMillis = lastPaidMillis
+    )
+
+    private fun RecurringBillEntity.toDomain(): RecurringBill = RecurringBill(
+        id = id,
+        name = name,
+        amount = amount,
+        cycle = runCatching { BillCycle.valueOf(cycle) }.getOrDefault(BillCycle.MONTHLY),
+        tag = runCatching { BillTag.valueOf(tag) }.getOrDefault(BillTag.OTHER),
+        nextDueMillis = nextDueMillis,
+        remindDaysBefore = remindDaysBefore,
+        autoLogToLedger = autoLogToLedger,
+        walletId = walletId,
+        categoryId = categoryId,
+        note = note,
+        isActive = isActive,
+        lastPaidMillis = lastPaidMillis
+    )
+
+    suspend fun ensureMigratedToRoomSuspend(context: Context) {
+        if (migratedInProcess) return
+        val appCtx = context.applicationContext
+        migrationMutex.withLock {
+            if (migratedInProcess) return
+            withContext(Dispatchers.IO) {
+                val p = prefs(appCtx)
+                if (p.getBoolean(KEY_ROOM_MIGRATED, false)) {
+                    migratedInProcess = true
+                    return@withContext
+                }
+                val db = AppDatabase.getInstance(appCtx)
+                val dao = db.secondaryDao()
+                val legacyRaw = SecurePrefsHelper.getString(p, KEY_BILLS, null)
+                if (!legacyRaw.isNullOrBlank() && dao.countRecurringBills() == 0) {
+                    val legacyBills = parseBillsJson(legacyRaw)
+                    if (legacyBills.isNotEmpty()) {
+                        dao.upsertRecurringBills(legacyBills.map { it.toEntity() })
+                    }
+                }
+                p.edit().putBoolean(KEY_ROOM_MIGRATED, true).remove(KEY_BILLS).apply()
+                migratedInProcess = true
+            }
+        }
     }
 
-    fun saveBills(context: Context, bills: List<RecurringBill>) {
-        SecurePrefsHelper.putString(prefs(context), KEY_BILLS, serializeBillsJson(bills))
+    suspend fun loadBillsSuspend(context: Context): List<RecurringBill> {
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        return withContext(Dispatchers.IO) {
+            AppDatabase.getInstance(appCtx).secondaryDao().getRecurringBills().map { it.toDomain() }
+        }
     }
 
-    fun upsertBill(context: Context, bill: RecurringBill): List<RecurringBill> {
-        val current = loadBills(context).toMutableList()
-        val idx = current.indexOfFirst { it.id == bill.id }
-        if (idx >= 0) current[idx] = bill else current.add(bill)
-        val sorted = current.sortedBy { it.nextDueMillis }
-        saveBills(context, sorted)
-        return sorted
+    suspend fun saveBillsSuspend(context: Context, bills: List<RecurringBill>) {
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        withContext(Dispatchers.IO) {
+            val db = AppDatabase.getInstance(appCtx)
+            val dao = db.secondaryDao()
+            db.withTransaction {
+                dao.clearRecurringBills()
+                if (bills.isNotEmpty()) {
+                    dao.upsertRecurringBills(bills.map { it.toEntity() })
+                }
+            }
+        }
     }
 
-    fun deleteBill(context: Context, billId: String): List<RecurringBill> {
-        val updated = loadBills(context).filterNot { it.id == billId }
-        saveBills(context, updated)
-        return updated
+    suspend fun upsertBillSuspend(context: Context, bill: RecurringBill): List<RecurringBill> {
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        return withContext(Dispatchers.IO) {
+            val dao = AppDatabase.getInstance(appCtx).secondaryDao()
+            dao.upsertRecurringBill(bill.toEntity())
+            dao.getRecurringBills().map { it.toDomain() }
+        }
+    }
+
+    suspend fun deleteBillSuspend(context: Context, billId: String): List<RecurringBill> {
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        return withContext(Dispatchers.IO) {
+            val dao = AppDatabase.getInstance(appCtx).secondaryDao()
+            dao.deleteRecurringBillById(billId)
+            dao.getRecurringBills().map { it.toDomain() }
+        }
     }
 
     fun daysUntilDue(bill: RecurringBill, nowMillis: Long = System.currentTimeMillis()): Int {

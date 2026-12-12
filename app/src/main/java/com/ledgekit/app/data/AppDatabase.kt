@@ -20,13 +20,22 @@ import java.io.RandomAccessFile
         BudgetEntity::class,
         GoalEntity::class,
         AssociatedTitleEntity::class,
-        VaultOrderEntity::class
+        VaultOrderEntity::class,
+        RecurringBillEntity::class,
+        SplitGroupEntity::class,
+        SplitExpenseEntity::class,
+        SplitSettlementEntity::class,
+        VehicleProfileEntity::class,
+        FuelFillEntryEntity::class,
+        WeightPersonProfileEntity::class,
+        WeightEntryEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): AppDao
+    abstract fun secondaryDao(): SecondaryDao
 
     companion object {
         const val DB_NAME = "ledgekit.db"
@@ -185,6 +194,233 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Room v10 -> v11:
+         * 1. Add foreign key constraints to transactions, budgets, and associated_titles
+         *    (sanitizing any legacy orphan references before table rebuild so upgrades never fail).
+         * 2. Create indexed Room tables with foreign keys for RecurringBills, SplitBills,
+         *    MileageStore, and WeightTrackerStore.
+         */
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // --- 1. Sanitize legacy orphan references before enabling FK constraints ---
+                db.execSQL("DELETE FROM associated_titles WHERE categoryId NOT IN (SELECT id FROM categories)")
+                db.execSQL("UPDATE budgets SET categoryId = NULL WHERE categoryId IS NOT NULL AND categoryId NOT IN (SELECT id FROM categories)")
+                db.execSQL("UPDATE budgets SET walletId = NULL WHERE walletId IS NOT NULL AND walletId NOT IN (SELECT id FROM wallets)")
+                db.execSQL("UPDATE transactions SET toWalletId = NULL WHERE toWalletId IS NOT NULL AND toWalletId NOT IN (SELECT id FROM wallets)")
+
+                val hasWallets = db.query("SELECT 1 FROM wallets LIMIT 1").use { it.moveToFirst() }
+                if (hasWallets) {
+                    db.execSQL("UPDATE transactions SET walletId = (SELECT MIN(id) FROM wallets) WHERE walletId NOT IN (SELECT id FROM wallets)")
+                } else {
+                    db.execSQL("DELETE FROM transactions")
+                }
+                val hasCategories = db.query("SELECT 1 FROM categories LIMIT 1").use { it.moveToFirst() }
+                if (hasCategories) {
+                    db.execSQL("UPDATE transactions SET categoryId = (SELECT MIN(id) FROM categories) WHERE categoryId NOT IN (SELECT id FROM categories)")
+                } else {
+                    db.execSQL("DELETE FROM transactions")
+                }
+
+                // --- 2. Rebuild associated_titles with FK -> categories(id) ON DELETE CASCADE ---
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `associated_titles_v11` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`categoryId` INTEGER NOT NULL, " +
+                        "`isExactMatch` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+                )
+                db.execSQL(
+                    "INSERT INTO `associated_titles_v11` (`id`, `title`, `categoryId`, `isExactMatch`) " +
+                        "SELECT `id`, `title`, `categoryId`, `isExactMatch` FROM `associated_titles`"
+                )
+                db.execSQL("DROP TABLE `associated_titles`")
+                db.execSQL("ALTER TABLE `associated_titles_v11` RENAME TO `associated_titles`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_associated_titles_categoryId` ON `associated_titles` (`categoryId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_associated_titles_title` ON `associated_titles` (`title`)")
+
+                // --- 3. Rebuild budgets with FKs -> categories(id) & wallets(id) ON DELETE SET NULL ---
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `budgets_v11` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`limitAmount` REAL NOT NULL, " +
+                        "`categoryId` INTEGER, " +
+                        "`colorHex` INTEGER NOT NULL, " +
+                        "`periodDays` INTEGER NOT NULL, " +
+                        "`walletId` INTEGER, " +
+                        "`limitAmountPaise` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL, " +
+                        "FOREIGN KEY(`walletId`) REFERENCES `wallets`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL)"
+                )
+                db.execSQL(
+                    "INSERT INTO `budgets_v11` (`id`, `name`, `limitAmount`, `categoryId`, `colorHex`, `periodDays`, `walletId`, `limitAmountPaise`) " +
+                        "SELECT `id`, `name`, `limitAmount`, `categoryId`, `colorHex`, `periodDays`, `walletId`, `limitAmountPaise` FROM `budgets`"
+                )
+                db.execSQL("DROP TABLE `budgets`")
+                db.execSQL("ALTER TABLE `budgets_v11` RENAME TO `budgets`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_budgets_categoryId` ON `budgets` (`categoryId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_budgets_walletId` ON `budgets` (`walletId`)")
+
+                // --- 4. Rebuild transactions with FKs -> wallets(id) & categories(id) ---
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `transactions_v11` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`walletId` INTEGER NOT NULL, " +
+                        "`toWalletId` INTEGER, " +
+                        "`categoryId` INTEGER NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`note` TEXT NOT NULL, " +
+                        "`amount` REAL NOT NULL, " +
+                        "`type` TEXT NOT NULL, " +
+                        "`dateMillis` INTEGER NOT NULL, " +
+                        "`isPaid` INTEGER NOT NULL, " +
+                        "`isRecurring` INTEGER NOT NULL, " +
+                        "`recurringDays` INTEGER NOT NULL, " +
+                        "`sourceOrderId` TEXT, " +
+                        "`recurringAnchorDay` INTEGER, " +
+                        "`amountPaise` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`walletId`) REFERENCES `wallets`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT, " +
+                        "FOREIGN KEY(`toWalletId`) REFERENCES `wallets`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL, " +
+                        "FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT)"
+                )
+                db.execSQL(
+                    "INSERT INTO `transactions_v11` (`id`, `walletId`, `toWalletId`, `categoryId`, `title`, `note`, `amount`, `type`, `dateMillis`, `isPaid`, `isRecurring`, `recurringDays`, `sourceOrderId`, `recurringAnchorDay`, `amountPaise`) " +
+                        "SELECT `id`, `walletId`, `toWalletId`, `categoryId`, `title`, `note`, `amount`, `type`, `dateMillis`, `isPaid`, `isRecurring`, `recurringDays`, `sourceOrderId`, `recurringAnchorDay`, `amountPaise` FROM `transactions`"
+                )
+                db.execSQL("DROP TABLE `transactions`")
+                db.execSQL("ALTER TABLE `transactions_v11` RENAME TO `transactions`")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_transactions_sourceOrderId` ON `transactions` (`sourceOrderId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_walletId` ON `transactions` (`walletId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_toWalletId` ON `transactions` (`toWalletId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_categoryId` ON `transactions` (`categoryId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_dateMillis` ON `transactions` (`dateMillis`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_type` ON `transactions` (`type`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_walletId_dateMillis` ON `transactions` (`walletId`, `dateMillis`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_categoryId_dateMillis` ON `transactions` (`categoryId`, `dateMillis`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_type_dateMillis` ON `transactions` (`type`, `dateMillis`)")
+
+                // --- 5. Secondary store tables (RecurringBills, SplitBills, Mileage, WeightTracker) ---
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `recurring_bills` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`amount` REAL NOT NULL, " +
+                        "`amountPaise` INTEGER NOT NULL, " +
+                        "`cycle` TEXT NOT NULL, " +
+                        "`tag` TEXT NOT NULL, " +
+                        "`nextDueMillis` INTEGER NOT NULL, " +
+                        "`remindDaysBefore` INTEGER NOT NULL, " +
+                        "`autoLogToLedger` INTEGER NOT NULL, " +
+                        "`walletId` INTEGER NOT NULL, " +
+                        "`categoryId` INTEGER NOT NULL, " +
+                        "`note` TEXT NOT NULL, " +
+                        "`isActive` INTEGER NOT NULL, " +
+                        "`lastPaidMillis` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_recurring_bills_nextDueMillis` ON `recurring_bills` (`nextDueMillis`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_recurring_bills_isActive` ON `recurring_bills` (`isActive`)")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `split_groups` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`membersJson` TEXT NOT NULL, " +
+                        "`upiId` TEXT NOT NULL, " +
+                        "`createdAtMillis` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_split_groups_createdAtMillis` ON `split_groups` (`createdAtMillis`)")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `split_expenses` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`groupId` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`amount` REAL NOT NULL, " +
+                        "`paidBy` TEXT NOT NULL, " +
+                        "`splitAmongJson` TEXT NOT NULL, " +
+                        "`customSharesJson` TEXT NOT NULL, " +
+                        "`dateMillis` INTEGER NOT NULL, " +
+                        "`note` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`id`), " +
+                        "FOREIGN KEY(`groupId`) REFERENCES `split_groups`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_split_expenses_groupId` ON `split_expenses` (`groupId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_split_expenses_dateMillis` ON `split_expenses` (`dateMillis`)")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `split_settlements` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`groupId` TEXT NOT NULL, " +
+                        "`fromMember` TEXT NOT NULL, " +
+                        "`toMember` TEXT NOT NULL, " +
+                        "`amount` REAL NOT NULL, " +
+                        "`dateMillis` INTEGER NOT NULL, " +
+                        "`loggedToWallet` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`), " +
+                        "FOREIGN KEY(`groupId`) REFERENCES `split_groups`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_split_settlements_groupId` ON `split_settlements` (`groupId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_split_settlements_dateMillis` ON `split_settlements` (`dateMillis`)")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `vehicle_profiles` (" +
+                        "`name` TEXT NOT NULL, " +
+                        "`tankCapacityLiters` REAL NOT NULL, " +
+                        "`reserveCapacityLiters` REAL NOT NULL, " +
+                        "PRIMARY KEY(`name`))"
+                )
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `fuel_fill_entries` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`vehicleName` TEXT NOT NULL, " +
+                        "`dateMillis` INTEGER NOT NULL, " +
+                        "`odometerKm` REAL NOT NULL, " +
+                        "`liters` REAL NOT NULL, " +
+                        "`amountPaid` REAL NOT NULL, " +
+                        "`pricePerLiter` REAL NOT NULL, " +
+                        "`isFullTank` INTEGER NOT NULL, " +
+                        "`isReserve` INTEGER NOT NULL, " +
+                        "`note` TEXT NOT NULL, " +
+                        "`tripName` TEXT NOT NULL, " +
+                        "`missedPreviousFill` INTEGER NOT NULL, " +
+                        "`estimatedMissedLiters` REAL NOT NULL, " +
+                        "`estimatedMissedSpend` REAL NOT NULL, " +
+                        "PRIMARY KEY(`id`), " +
+                        "FOREIGN KEY(`vehicleName`) REFERENCES `vehicle_profiles`(`name`) ON UPDATE CASCADE ON DELETE CASCADE)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_fuel_fill_entries_vehicleName` ON `fuel_fill_entries` (`vehicleName`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_fuel_fill_entries_dateMillis` ON `fuel_fill_entries` (`dateMillis`)")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `weight_person_profiles` (" +
+                        "`name` TEXT NOT NULL, " +
+                        "`heightCm` REAL NOT NULL, " +
+                        "`goalWeightKg` REAL NOT NULL, " +
+                        "`age` INTEGER NOT NULL, " +
+                        "`gender` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`name`))"
+                )
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `weight_entries` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`personName` TEXT NOT NULL, " +
+                        "`dateMillis` INTEGER NOT NULL, " +
+                        "`weightKg` REAL NOT NULL, " +
+                        "`note` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`id`), " +
+                        "FOREIGN KEY(`personName`) REFERENCES `weight_person_profiles`(`name`) ON UPDATE CASCADE ON DELETE CASCADE)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_weight_entries_personName` ON `weight_entries` (`personName`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_weight_entries_dateMillis` ON `weight_entries` (`dateMillis`)")
+            }
+        }
+
         private fun isPlaintextSqliteFile(file: File): Boolean {
             if (!file.exists() || file.length() < SQLITE_PLAINTEXT_HEADER.size) return false
             return runCatching {
@@ -240,8 +476,10 @@ abstract class AppDatabase : RoomDatabase() {
             hasRecurringAnchorDay: Boolean,
             hasVaultOrdersTable: Boolean,
             hasV5ScaleIndexes: Boolean,
-            hasSourceOrderId: Boolean
+            hasSourceOrderId: Boolean,
+            hasRecurringBillsTable: Boolean = false
         ): Int = when {
+            hasRecurringBillsTable -> 11
             hasInitialBalancePaise -> 10
             hasRecurringAnchorDay -> 9
             hasVaultOrdersTable -> 8
@@ -288,7 +526,8 @@ abstract class AppDatabase : RoomDatabase() {
                             hasRecurringAnchorDay = columnExists(encDb, "transactions", "recurringAnchorDay"),
                             hasVaultOrdersTable = tableExists(encDb, "vault_orders"),
                             hasV5ScaleIndexes = hasV5Indexes,
-                            hasSourceOrderId = columnExists(encDb, "transactions", "sourceOrderId")
+                            hasSourceOrderId = columnExists(encDb, "transactions", "sourceOrderId"),
+                            hasRecurringBillsTable = tableExists(encDb, "recurring_bills")
                         )
                         encDb.version = inferredVersion
                         AppLogger.info("Repaired encrypted database user_version from 0 to $inferredVersion.")
@@ -428,7 +667,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_6_8,
                     MIGRATION_7_8,
                     MIGRATION_8_9,
-                    MIGRATION_9_10
+                    MIGRATION_9_10,
+                    MIGRATION_10_11
                 )
                 .addCallback(SeedCallback())
 
