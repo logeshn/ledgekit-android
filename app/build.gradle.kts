@@ -13,8 +13,8 @@ android {
         applicationId = "com.ledgekit.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 117
-        versionName = "3.6.3"
+        versionCode = 118
+        versionName = "3.6.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -120,6 +120,9 @@ dependencies {
 
     // Google Identity AuthorizationClient (Google Sign-In + Drive AppData)
     implementation("com.google.android.gms:play-services-auth:21.3.0")
+
+    // On-device Speedometer / Odometer OCR
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 
     // Room (SQLite)
     val roomVersion = "2.6.1"

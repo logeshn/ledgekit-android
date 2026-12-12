@@ -1,7 +1,10 @@
 package com.ledgekit.app.ui.screens
 
 import android.widget.Toast
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,6 +21,8 @@ import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -34,12 +39,22 @@ import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.FuelFillEntry
 import com.ledgekit.app.data.MileageStore
+import com.ledgekit.app.data.OdometerCandidate
+import com.ledgekit.app.data.OdometerScanResult
+import com.ledgekit.app.data.OdometerScanner
+import com.ledgekit.app.data.SpeedometerMode
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatDateWithYear
 import com.ledgekit.app.ui.components.formatINR
 import java.util.Locale
+
+private enum class OdoScanTarget {
+    START_ODO,
+    END_ODO,
+    LOG_FILL_ODO
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,8 +104,52 @@ fun MileageCalculatorScreen(
 
     // Dialogs for Fuel Log
     var showLogFillDialog by remember { mutableStateOf(false) }
+    var logFillOdoInput by remember { mutableStateOf("") }
     var showAddVehicleDialog by remember { mutableStateOf(false) }
     var newVehicleInput by remember { mutableStateOf("") }
+
+    // Speedometer OCR Scan state
+    var scanTarget by remember { mutableStateOf<OdoScanTarget?>(null) }
+    var showScanSourceDialog by remember { mutableStateOf(false) }
+    var pendingCaptureUri by remember { mutableStateOf<Uri?>(null) }
+    var isScanningOdo by remember { mutableStateOf(false) }
+    var scanResult by remember { mutableStateOf<OdometerScanResult?>(null) }
+
+    fun runOdoScan(uri: Uri) {
+        isScanningOdo = true
+        val prevHint = when (scanTarget) {
+            OdoScanTarget.END_ODO -> startOdoInput.toDoubleOrNull() ?: summary.entriesWithMetrics.firstOrNull()?.entry?.odometerKm
+            OdoScanTarget.LOG_FILL_ODO -> summary.entriesWithMetrics.firstOrNull()?.entry?.odometerKm
+            else -> summary.entriesWithMetrics.firstOrNull()?.entry?.odometerKm
+        }
+        OdometerScanner.scanImageUri(context, uri, prevHint) { res ->
+            isScanningOdo = false
+            if (res.error != null) {
+                Toast.makeText(context, "Scan failed: ${res.error}", Toast.LENGTH_LONG).show()
+            } else if (res.candidates.isEmpty()) {
+                Toast.makeText(context, "No odometer number found. Try a clearer close-up of the meter.", Toast.LENGTH_LONG).show()
+            } else {
+                scanResult = res
+            }
+        }
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val uri = pendingCaptureUri
+        if (ok && uri != null) {
+            runOdoScan(uri)
+        }
+    }
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            runOdoScan(uri)
+        }
+    }
+
+    fun requestSpeedometerScan(target: OdoScanTarget) {
+        scanTarget = target
+        showScanSourceDialog = true
+    }
 
     val activeWalletId = defaultWalletId ?: wallets.firstOrNull()?.id ?: 1L
     val defaultFuelCategoryId = remember(categories) {
@@ -287,7 +346,12 @@ fun MileageCalculatorScreen(
                                         OutlinedTextField(
                                             value = startOdoInput,
                                             onValueChange = { startOdoInput = it },
-                                            label = { Text("Start Odo (km)", fontSize = 12.sp) },
+                                            label = { Text("Start Odo (km)", fontSize = 11.sp) },
+                                            trailingIcon = {
+                                                IconButton(onClick = { requestSpeedometerScan(OdoScanTarget.START_ODO) }) {
+                                                    Icon(Icons.Default.PhotoCamera, contentDescription = "Scan Start Odo", tint = Color(0xFF34D399), modifier = Modifier.size(18.dp))
+                                                }
+                                            },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                             singleLine = true,
                                             shape = RoundedCornerShape(12.dp),
@@ -296,7 +360,12 @@ fun MileageCalculatorScreen(
                                         OutlinedTextField(
                                             value = endOdoInput,
                                             onValueChange = { endOdoInput = it },
-                                            label = { Text("End Odo (km)", fontSize = 12.sp) },
+                                            label = { Text("End Odo (km)", fontSize = 11.sp) },
+                                            trailingIcon = {
+                                                IconButton(onClick = { requestSpeedometerScan(OdoScanTarget.END_ODO) }) {
+                                                    Icon(Icons.Default.PhotoCamera, contentDescription = "Scan End Odo", tint = Color(0xFF34D399), modifier = Modifier.size(18.dp))
+                                                }
+                                            },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                             singleLine = true,
                                             shape = RoundedCornerShape(12.dp),
@@ -727,7 +796,6 @@ fun MileageCalculatorScreen(
     // ==================== ADD FUEL FILL-UP DIALOG ====================
     if (showLogFillDialog) {
         val lastOdo = summary.entriesWithMetrics.firstOrNull()?.entry?.odometerKm
-        var odoStr by remember { mutableStateOf("") }
         var amtStr by remember { mutableStateOf("") }
         var priceStr by remember { mutableStateOf(String.format(Locale.US, "%.2f", MileageStore.getLastFuelPrice(context))) }
         var noteStr by remember { mutableStateOf("") }
@@ -750,9 +818,18 @@ fun MileageCalculatorScreen(
                             color = Color(0xFF94A3B8)
                         )
                     }
+                    FilledTonalButton(
+                        onClick = { requestSpeedometerScan(OdoScanTarget.LOG_FILL_ODO) },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Scan Speedometer Photo", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                     OutlinedTextField(
-                        value = odoStr,
-                        onValueChange = { odoStr = it },
+                        value = logFillOdoInput,
+                        onValueChange = { logFillOdoInput = it },
                         label = { Text("Current Odometer (km)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
@@ -810,7 +887,7 @@ fun MileageCalculatorScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        val odo = odoStr.toDoubleOrNull() ?: 0.0
+                        val odo = logFillOdoInput.toDoubleOrNull() ?: 0.0
                         if (odo <= 0.0 || amtVal <= 0.0 || priceVal <= 0.0) {
                             Toast.makeText(context, "Enter valid odometer, amount & fuel price", Toast.LENGTH_SHORT).show()
                             return@Button
@@ -842,6 +919,7 @@ fun MileageCalculatorScreen(
                                 )
                             )
                         }
+                        logFillOdoInput = ""
                         showLogFillDialog = false
                         Toast.makeText(context, "Fuel fill-up saved!", Toast.LENGTH_SHORT).show()
                     }
@@ -887,6 +965,235 @@ fun MileageCalculatorScreen(
             }
         )
     }
+
+    // ==================== SCAN SOURCE CHOOSER (CAMERA / GALLERY) ====================
+    if (showScanSourceDialog) {
+        AlertDialog(
+            onDismissRequest = { showScanSourceDialog = false },
+            title = { Text("Scan Speedometer", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Works on analog drum meters (auto-ignores 1/10th km last digit) and digital LCD/TFT odometers.",
+                        fontSize = 12.sp,
+                        color = Color(0xFF94A3B8)
+                    )
+                    Button(
+                        onClick = {
+                            showScanSourceDialog = false
+                            val uri = OdometerScanner.createTempCaptureUri(context)
+                            pendingCaptureUri = uri
+                            cameraLauncher.launch(uri)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Color(0xFF052E16), modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Take Photo with Camera", color = Color(0xFF052E16), fontWeight = FontWeight.ExtraBold)
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            showScanSourceDialog = false
+                            galleryLauncher.launch("image/*")
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Pick from Gallery", fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showScanSourceDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (isScanningOdo) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Reading Speedometer...") },
+            text = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                    Text("Detecting km reading on-device...", fontSize = 13.sp)
+                }
+            },
+            confirmButton = {}
+        )
+    }
+
+    // ==================== INTERACTIVE SCAN RESULT PICKER ====================
+    scanResult?.let { result ->
+        OdometerScanResultDialog(
+            result = result,
+            onDismiss = { scanResult = null },
+            onPickKm = { chosenKm ->
+                when (scanTarget) {
+                    OdoScanTarget.START_ODO -> startOdoInput = chosenKm.toString()
+                    OdoScanTarget.END_ODO -> endOdoInput = chosenKm.toString()
+                    OdoScanTarget.LOG_FILL_ODO -> logFillOdoInput = chosenKm.toString()
+                    null -> Unit
+                }
+                scanResult = null
+                Toast.makeText(context, "Odometer set to $chosenKm km", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+}
+
+@Composable
+private fun OdometerScanResultDialog(
+    result: OdometerScanResult,
+    onDismiss: () -> Unit,
+    onPickKm: (Long) -> Unit
+) {
+    var selectedIdx by remember(result) { mutableIntStateOf(0) }
+    var meterMode by remember(result) {
+        mutableStateOf(
+            if (result.detectedAnalogDial) SpeedometerMode.ANALOG else SpeedometerMode.AUTO
+        )
+    }
+    var manualDropOverride by remember(result, selectedIdx, meterMode) { mutableStateOf<Boolean?>(null) }
+
+    val activeCandidate: OdometerCandidate = result.candidates[selectedIdx.coerceIn(0, result.candidates.lastIndex)]
+    val effectiveDrop = manualDropOverride ?: when (meterMode) {
+        SpeedometerMode.AUTO -> activeCandidate.defaultDropLastDigit
+        SpeedometerMode.ANALOG -> !activeCandidate.hadDecimalTenth && activeCandidate.droppedLastDigitKm != null
+        SpeedometerMode.DIGITAL -> false
+    }
+    val resolvedKm = activeCandidate.resolvedKm(meterMode, manualDropOverride)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text("Picked Odometer Reading", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                Text(
+                    text = if (result.detectedAnalogDial) "Analog speedometer dial detected" else "Digital / cluster meter detected",
+                    fontSize = 11.sp,
+                    color = Color(0xFF94A3B8)
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Big Detected KM preview card
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF0E1B1A),
+                    border = BorderStroke(1.2.dp, Color(0xFF10B981)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "${activeCandidate.label.uppercase(Locale.US)} READING",
+                            color = Color(0xFF6EE7B7),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "$resolvedKm km",
+                            color = Color.White,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = if (effectiveDrop && activeCandidate.droppedLastDigitKm != null) {
+                                "Raw ${activeCandidate.rawToken} → ignored last 1/10th digit"
+                            } else if (activeCandidate.hadDecimalTenth) {
+                                "Raw ${activeCandidate.rawToken} → stripped decimal tenth"
+                            } else {
+                                "Raw ${activeCandidate.rawToken} (full km)"
+                            },
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+
+                // Meter Type Presets: Auto | Analog (Drop Last) | Digital (Full km)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(SpeedometerMode.entries) { mode ->
+                        FilterChip(
+                            selected = meterMode == mode,
+                            onClick = {
+                                meterMode = mode
+                                manualDropOverride = null
+                            },
+                            label = { Text(mode.label, fontSize = 11.sp) }
+                        )
+                    }
+                }
+
+                // Explicit toggle for ignoring last digit (1/10th km wheel)
+                if (activeCandidate.droppedLastDigitKm != null && !activeCandidate.hadDecimalTenth) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { manualDropOverride = !effectiveDrop },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Ignore last digit (1/10th km)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Turn ON for analog white/red tenth digit (${activeCandidate.fullKm} → ${activeCandidate.droppedLastDigitKm} km)",
+                                fontSize = 10.sp,
+                                color = Color(0xFF94A3B8)
+                            )
+                        }
+                        Switch(
+                            checked = effectiveDrop,
+                            onCheckedChange = { manualDropOverride = it }
+                        )
+                    }
+                }
+
+                // Other detected numbers from the photo
+                if (result.candidates.size > 1) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Other numbers found in photo:", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(result.candidates.indices.toList()) { idx ->
+                                val c = result.candidates[idx]
+                                val preview = c.resolvedKm(meterMode, null)
+                                FilterChip(
+                                    selected = selectedIdx == idx,
+                                    onClick = {
+                                        selectedIdx = idx
+                                        manualDropOverride = null
+                                    },
+                                    label = { Text("${c.label}: $preview km", fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onPickKm(resolvedKm) },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+            ) {
+                Text("Use $resolvedKm km", color = Color(0xFF052E16), fontWeight = FontWeight.ExtraBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable
