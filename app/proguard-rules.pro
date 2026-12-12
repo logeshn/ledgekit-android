@@ -1,51 +1,40 @@
-# LedgeKit R8 rules — keep Room, SQLCipher, Compose and the WebView bridge intact.
-# Everything else is aggressively shrunk/obfuscated for release.
+# LedgeKit R8/ProGuard rules.
+# Compose, Room, Kotlin Coroutines, and WorkManager ship their own consumer rules;
+# org.json is part of the Android framework SDK. Only narrow app-specific rules live here.
 
-# Room
--keep class androidx.room.** { *; }
--dontwarn androidx.room.**
-# Keep the Room database itself.
--keep class * extends androidx.room.RoomDatabase { *; }
-# Keep generated _Impl classes (AppDatabase_Impl, AppDao_Impl) — Room
-# references them by naming convention at runtime. Without this, R8
-# can obfuscate/delete them on minified release builds.
--keep class **.*_Impl { *; }
-# Keep @Entity classes; Room reads field names during cursor hydration.
--keep @androidx.room.Entity class * { *; }
-# Keep @Dao interfaces.
--keep @androidx.room.Dao interface * { *; }
+# Room: keep AppDatabase and its KSP-generated *_Impl constructor looked up via reflection
+# by Room.databaseBuilder(AppDatabase::class.java).
+-keep class * extends androidx.room.RoomDatabase {
+    <init>();
+}
+-keep class com.ledgekit.app.data.*_Impl {
+    <init>(...);
+}
 
-# SQLCipher for Android (JNI callbacks & SupportOpenHelperFactory)
+# SQLCipher for Android: native libsqlcipher.so invokes Java/Kotlin callbacks via JNI,
+# so class names and method descriptor signatures must stay intact.
 -keep,includedescriptorclasses class net.zetetic.** { *; }
 -keep,includedescriptorclasses interface net.zetetic.** { *; }
 -dontwarn net.zetetic.**
 
-# Kotlin coroutines / kotlinx
--keep class kotlinx.coroutines.** { *; }
--dontwarn kotlinx.coroutines.**
-
-# org.json (used for Drive backup + OrderVault parsing)
--keep class org.json.** { *; }
-
-# WebView JS bridge: methods called from JavaScript must survive R8.
--keepclassmembers class com.ledgekit.app.ui.screens.** {
+# WebView JS bridge (OrderVaultScreen anonymous object & future named bridges):
+# preserve the @JavascriptInterface runtime annotation and annotated bridge methods.
+-keepattributes JavascriptInterface
+-keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
 
-# Compose
--keep class androidx.compose.** { *; }
--dontwarn androidx.compose.**
+# Swiggy Accessibility Service: instantiated by the Android framework from AndroidManifest.xml
+# and queried by ComponentName in SwiggyCaptureController.
+-keep class com.ledgekit.app.accessibility.SwiggyAccessibilityService { *; }
 
-# Google Play Services Auth
+# Google Play Services (Auth + unbundled ML Kit OCR): silence optional transitive warnings.
 -dontwarn com.google.android.gms.**
 
-# Strip log calls in release (AppLogger uses android.util.Log directly).
+# Strip verbose/debug/info Log calls in release builds (AppLogger writes via android.util.Log).
 -assumenosideeffects class android.util.Log {
     public static boolean isLoggable(java.lang.String, int);
     public static int v(java.lang.String, java.lang.String);
     public static int d(java.lang.String, java.lang.String);
     public static int i(java.lang.String, java.lang.String);
 }
-
-# Swiggy Accessibility Service
--keep class com.ledgekit.app.accessibility.SwiggyAccessibilityService { *; }

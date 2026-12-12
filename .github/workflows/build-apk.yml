@@ -55,8 +55,8 @@ jobs:
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --no-daemon
 
-      - name: Lint
-        run: ./gradlew lintDebug --no-daemon
+      - name: Lint (Debug & Release)
+        run: ./gradlew :app:lintDebug :app:lintRelease --no-daemon
 
       - name: Build Release APK & AAB
         env:
@@ -64,6 +64,26 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease bundleRelease --no-daemon
+
+      - name: Report Release APK/AAB Sizes & DEX Method Count
+        run: |
+          APK_FILE=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          AAB_FILE=$(ls app/build/outputs/bundle/release/*.aab | head -n 1)
+          APK_BYTES=$(stat -c%s "$APK_FILE")
+          AAB_BYTES=$(stat -c%s "$AAB_FILE")
+          APK_MB=$(awk "BEGIN {printf \"%.2f\", $APK_BYTES/1048576}")
+          AAB_MB=$(awk "BEGIN {printf \"%.2f\", $AAB_BYTES/1048576}")
+          APKANALYZER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -name apkanalyzer 2>/dev/null | head -n 1 || true)
+          DEX_SUMMARY="apkanalyzer unavailable"
+          if [ -n "$APKANALYZER" ]; then
+            DEX_SUMMARY=$("$APKANALYZER" dex references "$APK_FILE" 2>/dev/null | tr '\n' ' ' || echo "unavailable")
+          fi
+          {
+            echo "### Release Artifact Metrics"
+            echo "- **APK:** \`$(basename "$APK_FILE")\` — **${APK_MB} MB** (${APK_BYTES} bytes)"
+            echo "- **AAB:** \`$(basename "$AAB_FILE")\` — **${AAB_MB} MB** (${AAB_BYTES} bytes)"
+            echo "- **DEX Method References:** \`${DEX_SUMMARY}\`"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v6
@@ -79,19 +99,24 @@ jobs:
           path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
 
-      - name: Upload R8 Mapping artifact
+      - name: Upload R8 Mapping & Shrinker Reports
         uses: actions/upload-artifact@v6
         with:
           name: LedgeKit-Release-Mapping
-          path: app/build/outputs/mapping/release/mapping.txt
+          path: |
+            app/build/outputs/mapping/release/mapping.txt
+            app/build/outputs/mapping/release/usage.txt
+            app/build/outputs/mapping/release/configuration.txt
           if-no-files-found: ignore
 
-      - name: Upload lint report
+      - name: Upload lint reports
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: lint-report
-          path: app/build/reports/lint-results-debug.html
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-release.html
           if-no-files-found: ignore
 
   android-test:

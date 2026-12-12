@@ -2,6 +2,10 @@
 
 All notable changes to **LedgeKit** are documented here.
 
+## v4.0.15 (`versionCode = 149`)
+- **R8/ProGuard Cleanup (`app/proguard-rules.pro`):** Removed blanket `-keep` rules for `androidx.compose.**`, `androidx.room.**`, `kotlinx.coroutines.**`, `org.json.**`, and `@Entity`/`@Dao` (relying on library consumer rules and Android SDK classes). Kept narrow, documented rules for Room `*_Impl` constructors, SQLCipher JNI callbacks (`net.zetetic.**`), `@JavascriptInterface` bridge methods (with `-keepattributes JavascriptInterface`), `SwiggyAccessibilityService`, and release `android.util.Log` stripping.
+- **Release Shrinker CI Verification (`.github/workflows/build-apk.yml`):** Added `:app:lintRelease` to CI, automatic APK/AAB size and DEX method-reference reporting in the GitHub Actions job summary, and `usage.txt`/`configuration.txt` uploads alongside `mapping.txt`.
+
 ## v4.0.14 (`versionCode = 148`)
 - **Coordinated Toolchain Upgrade:** Upgraded AGP (`8.5.2` → `8.10.1`), Gradle wrapper (`8.7` → `8.11.1`), Kotlin & Compose Compiler plugin (`2.0.21` → `2.1.21`), KSP (`2.0.21-1.0.25` → `2.1.21-2.0.1`), Room (`2.6.1` → `2.7.2`), SQLite (`2.4.0` → `2.5.1`), Compose BOM (`2024.09.00` → `2025.05.01`), and core AndroidX libraries (`core-ktx` `1.16.0`, `lifecycle` `2.9.1`, `activity-compose` `1.10.1`, `work-runtime-ktx` `2.10.2`).
 - **Native API 36 Support:** Removed `android.suppressUnsupportedCompileSdk=36` from `gradle.properties` now that AGP `8.10.1` natively supports `compileSdk = 36`.
