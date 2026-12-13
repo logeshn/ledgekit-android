@@ -1,3 +1,6 @@
+## v4.1.2 (versionCode 162) — Unit Test Compile Fix
+- Fixed `SplitExpense` → `SplitExpenseItem` reference in `SecurityAndWidgetHardeningTest.kt`.
+
 ## v4.1.1 (versionCode 161) — Compile Fix for OrderVaultStore & AskLedgeKitSheet
 - Fixed `OrderVaultStore` delegating wrapper signatures (`resolveSmartCategoryId`, `buildCleanLedgerTitle`, `findConsolidatedMatchesForOrder`, `planAutoMatchReconciliation`) to match `OrderVaultReconciliation` 1-to-1.
 - Added missing `effectiveAmountPaise` import in `AskLedgeKitSheet.kt`.

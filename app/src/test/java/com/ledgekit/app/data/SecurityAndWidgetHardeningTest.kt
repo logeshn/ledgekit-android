@@ -22,7 +22,7 @@ class SecurityAndWidgetHardeningTest {
             members = listOf("You", "Sam"),
             upiId = "you@upi",
             expenses = listOf(
-                SplitExpense(
+                SplitExpenseItem(
                     id = "e1",
                     title = "Dinner",
                     amount = 1200.0,
