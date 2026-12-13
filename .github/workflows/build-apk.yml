@@ -119,8 +119,34 @@ jobs:
             app/build/reports/lint-results-release.html
           if-no-files-found: ignore
 
+  detect-data-changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      data_changed: ${{ steps.filter.outputs.data_changed }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Check if PR touches Room data layer, schemas, or instrumented tests
+        id: filter
+        run: |
+          if git diff --name-only "origin/${GITHUB_BASE_REF}...HEAD" | grep -qE '^(app/src/main/java/com/ledgekit/app/data/|app/schemas/|app/src/androidTest/)'; then
+            echo "data_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "data_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
   android-test:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: [detect-data-changes]
+    if: >-
+      always() && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'pull_request' && needs.detect-data-changes.outputs.data_changed == 'true')
+      )
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code

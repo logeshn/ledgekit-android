@@ -2,6 +2,15 @@
 
 All notable changes to **LedgeKit** are documented here.
 
+## v4.0.20 (`versionCode = 154`)
+- **Modularized `OrderVaultStore` (2,542 → 829 lines):** Split the monolithic OrderVault data layer into five cohesive files under `data/` while keeping 100% of `OrderVaultStore`'s public API intact:
+  - `OrderVaultModels.kt` (`VaultPlatform`, `VaultOrder`, `VaultMergeResult`, `ConsolidatedMatchCandidate`, `AutoMatchAction`, `AutoMatchPlan`)
+  - `OrderVaultStatusClassifier.kt` (cancelled/failed order & payment status classification)
+  - `OrderVaultJsonParser.kt` (platform JSON extraction, amount/timestamp/free-text date parsing, district normalization)
+  - `OrderVaultReconciliation.kt` (smart category resolution, clean ledger titles/notes, consolidated & auto-match reconciliation planner)
+  - `OrderVaultStore.kt` (Room persistence, sync prefs, `LedgerMatcher`, deduplication, CSV/JSON export, and public facades)
+- **PR Data-Layer CI Gating (`.github/workflows/build-apk.yml`):** Added a lightweight `detect-data-changes` job so `android-test` (API 34 `x86_64` emulator running `Migration10To11InstrumentedTest` and `ForeignKeyUpsertSafetyInstrumentedTest`) now also runs automatically on pull requests touching `data/`, `app/schemas/`, or `androidTest/`.
+
 ## v4.0.19 (`versionCode = 153`)
 - **Foreign-Key-Safe Room `@Upsert` (`AppDao.kt`, `SecondaryDao.kt`):** Replaced all `@Insert(onConflict = OnConflictStrategy.REPLACE)` annotations on parent/upserted entities (`wallets`, `categories`, `budgets`, `goals`, `associated_titles`, `vault_orders`, `recurring_bills`, `split_groups`, `split_expenses`, `split_settlements`, `vehicle_profiles`, `fuel_fill_entries`, `weight_person_profiles`, `weight_entries`) with Room `@Upsert`. Prevents SQLite `REPLACE` (`DELETE` + `INSERT`) from throwing `SQLiteConstraintException` on `ON DELETE RESTRICT` foreign keys or silently cascade-deleting child rows (`split_expenses`, `split_settlements`, `fuel_fill_entries`, `weight_entries`, `associated_titles`).
 - **Complete 4-Store Backup & Restore (`BackupAndCsvManager.kt`, `SplitBillsStore.kt`, `MileageStore.kt`):** Extended `exportFullBackupJson`, `restoreFullBackupJson`, `computeBackupChecksum`, and `pre_restore_rollback` to cover all four Room v11 secondary stores (`recurringBills`, `splitBills`, `mileage`, and `weightTracker`) while remaining backward-compatible with older v4 backup files.
