@@ -1,3 +1,6 @@
+## v4.4.2 (versionCode 171) — Google Play Protect Compatibility Fix
+- **Removed `BIND_NOTIFICATION_LISTENER_SERVICE` (`UpiNotificationCaptureService`):** Google Play Protect Enhanced Fraud Protection in India hard-blocks sideloaded APKs that declare Notification Listener access. Kept the zero-permission **Share (`ACTION_SEND`) & Clipboard Paste UPI Quick-Log** flow plus all `v4.4.1` upgrades (`DateTimeFormatters`, `SecurityAndRecoveryScreens`, floating Ask AI chat, Net Worth & Business Hub).
+
 ## v4.4.1 (versionCode 170) — Restore DonutSlice in Charts.kt
 - Restored `data class DonutSlice` in `ui/components/Charts.kt` after the `DateTimeFormatters` migration.
 
