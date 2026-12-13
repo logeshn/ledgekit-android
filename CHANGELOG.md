@@ -1,3 +1,12 @@
+## v4.4.0 (versionCode 169) — Thread-Safe java.time Formatters, MainActivity Split & Dual UPI Capture
+- **Dual UPI Capture (Opt-In Live + Share/Paste):** Restored opt-in `UpiNotificationCaptureService` alongside the new `ACTION_SEND` Share & Settings **Paste UPI SMS** flow so both live auto-capture and manual paste/share work seamlessly.
+- **Thread-Safe `java.time` Formatters:** Added `DateTimeFormatters` (API 26+ `Instant.atZone`, zero shared `SimpleDateFormat`) + `DateTimeFormattersTest`, and migrated `ui/components/Charts.kt` date formatters off `SimpleDateFormat`.
+- **MainActivity Modularization:** Extracted `FingerprintLockScreen` and `StartupCrashRecoveryScreen` out of `MainActivity.kt` into `ui/screens/SecurityAndRecoveryScreens.kt`.
+
+## v4.3.1 (versionCode 168) — BHIM-Safe UPI Quick-Log (Removed NotificationListenerService)
+- **Removed `NotificationListenerService` (`UpiNotificationCaptureService`):** Eliminated `BIND_NOTIFICATION_LISTENER_SERVICE` from `AndroidManifest.xml` so BHIM and Indian banking anti-fraud SDKs never flag sideloaded LedgeKit APKs.
+- **BHIM-Safe Share & Clipboard UPI Quick-Log:** Added standard `ACTION_SEND` (`text/plain`) intent support in `MainActivity` plus a 1-tap **Quick-Log UPI / Bank SMS** clipboard parser in Settings—still feeding the encrypted **Pending UPI Captures** card on Home with zero special Android permissions.
+
 ## v4.3.0 (versionCode 167) — Live Opt-In UPI & Bank Notification Auto-Capture
 - **Opt-In Notification Auto-Capture Service:** Added `UpiNotificationCaptureService` (`NotificationListenerService`, off by default, allowlisted Indian UPI/bank/SMS packages, 100% on-device) and encrypted `UpiPendingCaptureStore` with smart UTR/time-window deduplication.
 - **1-Tap Pending UPI Captures Inbox:** Captured payment alerts appear in a sleek **Pending UPI Captures** card on `HomeScreen` with 1-tap **Add** (logs straight to your active wallet) and **Skip** actions.

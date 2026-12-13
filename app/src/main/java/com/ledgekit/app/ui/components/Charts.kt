@@ -20,44 +20,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.Money
-import java.text.SimpleDateFormat
 import java.util.*
 
 fun formatINR(amount: Double, symbol: String = "₹"): String = Money.format(amount, symbol)
 
 fun formatCompactINR(amount: Double, symbol: String = "₹"): String = Money.formatCompact(amount, symbol)
 
-fun formatShortDate(millis: Long): String {
-    return SimpleDateFormat("dd MMM, hh:mm a", Locale.US).format(Date(millis))
-}
+fun formatShortDate(millis: Long): String = DateTimeFormatters.formatShortDate(millis)
 
-fun formatDateWithYear(millis: Long): String {
-    return SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US).format(Date(millis))
-}
+fun formatDateWithYear(millis: Long): String = DateTimeFormatters.formatDateWithYear(millis)
 
-fun formatDateOnly(millis: Long, nowMillis: Long = System.currentTimeMillis()): String {
-    val target = Calendar.getInstance().apply { timeInMillis = millis }
-    val today = Calendar.getInstance().apply { timeInMillis = nowMillis }
-    val yesterday = Calendar.getInstance().apply {
-        timeInMillis = nowMillis
-        add(Calendar.DAY_OF_YEAR, -1)
-    }
-    val sameDay = { a: Calendar, b: Calendar ->
-        a.get(Calendar.YEAR) == b.get(Calendar.YEAR) &&
-            a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
-    }
-    return when {
-        sameDay(target, today) -> "Today"
-        sameDay(target, yesterday) -> "Yesterday"
-        target.get(Calendar.YEAR) == today.get(Calendar.YEAR) ->
-            SimpleDateFormat("d MMM", Locale.US).format(Date(millis))
-        else ->
-            SimpleDateFormat("d MMM yyyy", Locale.US).format(Date(millis))
-    }
-}
-
-data class DonutSlice(val label: String, val value: Double, val color: Color)
+fun formatDateOnly(millis: Long, nowMillis: Long = System.currentTimeMillis()): String =
+    DateTimeFormatters.formatRelativeDateOnly(millis, nowMillis)
 
 @Composable
 fun CategoryDonutChart(

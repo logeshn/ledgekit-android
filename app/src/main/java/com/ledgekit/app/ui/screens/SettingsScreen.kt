@@ -291,7 +291,7 @@ fun SettingsScreen(
             }
         }
 
-        // Opt-In UPI & Bank Notification Auto-Capture Card
+        // Opt-In UPI & Bank Notification Auto-Capture + Quick-Paste Card
         item {
             val upiCtx = LocalContext.current
             var upiCaptureEnabled by remember { mutableStateOf(UpiPendingCaptureStore.isEnabled(upiCtx)) }
@@ -316,9 +316,9 @@ fun SettingsScreen(
                             Text("UPI & Bank Auto-Capture (Opt-In)", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Text(
                                 text = when {
-                                    upiCaptureEnabled && hasNotifAccess -> "Active — GPay, PhonePe, Paytm & bank alerts queue on Home for 1-tap logging"
-                                    upiCaptureEnabled -> "Enabled — grant Notification Access so LedgeKit can read payment alerts locally"
-                                    else -> "Off — turn on to auto-detect UPI & bank alerts 100% offline"
+                                    upiCaptureEnabled && hasNotifAccess -> "Active — GPay, PhonePe, Paytm & bank alerts queue on Home for 1-tap add"
+                                    upiCaptureEnabled -> "Enabled — grant Notification Access or use Paste/Share below"
+                                    else -> "Off — toggle on for live capture, or use Paste/Share anytime"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -335,12 +335,37 @@ fun SettingsScreen(
                             }
                         )
                     }
-                    if (upiCaptureEnabled && !hasNotifAccess) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (upiCaptureEnabled && !hasNotifAccess) {
+                            OutlinedButton(
+                                onClick = { UpiNotificationCaptureService.openNotificationAccessSettings(upiCtx) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Grant Access", maxLines = 1)
+                            }
+                        }
                         OutlinedButton(
-                            onClick = { UpiNotificationCaptureService.openNotificationAccessSettings(upiCtx) },
-                            modifier = Modifier.fillMaxWidth()
+                            onClick = {
+                                val cm = upiCtx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                val clipText = cm?.primaryClip?.getItemAt(0)?.coerceToText(upiCtx)?.toString().orEmpty()
+                                val parsed = UpiNotificationParser.parse("", clipText, sourceApp = "Clipboard")
+                                if (parsed != null) {
+                                    val added = UpiPendingCaptureStore.enqueue(upiCtx, parsed)
+                                    Toast.makeText(
+                                        upiCtx,
+                                        if (added) "Queued ${parsed.merchant} on Home" else "Already queued on Home",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                } else {
+                                    Toast.makeText(upiCtx, "Copy a UPI/bank SMS first", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Text("Grant Notification Access")
+                            Text("Paste UPI SMS", maxLines = 1)
                         }
                     }
                 }

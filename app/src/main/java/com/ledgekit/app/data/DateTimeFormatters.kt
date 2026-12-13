@@ -1,0 +1,68 @@
+package com.ledgekit.app.data
+
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * Thread-safe, immutable java.time formatters (API 26+ compatible via Instant.atZone).
+ * Replaces non-thread-safe java.text.SimpleDateFormat across core data & UI utilities.
+ */
+object DateTimeFormatters {
+    private val SHORT_DATE_TIME: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("dd MMM, hh:mm a", Locale.US)
+    private val FULL_DATE_TIME: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a", Locale.US)
+    private val DAY_MONTH_YEAR: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.US)
+    private val DAY_MONTH: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("dd MMM", Locale.US)
+    private val MONTH_YEAR: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("MMM yyyy", Locale.US)
+    private val ISO_LOCAL_DATE_TIME: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+    private val FILE_TIMESTAMP: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.US)
+    private val LOG_TIME: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("HH:mm:ss.SSS", Locale.US)
+
+    fun formatShortDate(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(SHORT_DATE_TIME)
+
+    fun formatDateWithYear(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(FULL_DATE_TIME)
+
+    fun formatDayMonthYear(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(DAY_MONTH_YEAR)
+
+    fun formatDayMonth(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(DAY_MONTH)
+
+    fun formatMonthYear(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(MONTH_YEAR)
+
+    fun formatIsoLocal(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(ISO_LOCAL_DATE_TIME)
+
+    fun formatFileTimestamp(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(FILE_TIMESTAMP)
+
+    fun formatLogTime(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(LOG_TIME)
+
+    fun formatRelativeDateOnly(
+        millis: Long,
+        nowMillis: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): String {
+        val targetDate = Instant.ofEpochMilli(millis).atZone(zoneId).toLocalDate()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
+        return when {
+            targetDate == today -> "Today"
+            targetDate == today.minusDays(1) -> "Yesterday"
+            targetDate.year == today.year -> targetDate.format(DAY_MONTH)
+            else -> targetDate.format(DAY_MONTH_YEAR)
+        }
+    }
+}
