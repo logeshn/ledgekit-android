@@ -20,7 +20,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -1108,11 +1107,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 val freeTextDate = OrderVaultStore.parseDateFromFreeText(tx.note)
                     ?: OrderVaultStore.parseDateFromFreeText(matchedVo?.itemsSummary)
 
-                if (freeTextDate != null && dayFmt.format(Date(freeTextDate)) != dayFmt.format(Date(tx.dateMillis))) {
+                if (freeTextDate != null && DateTimeFormatters.formatIsoDate(freeTextDate) != DateTimeFormatters.formatIsoDate(tx.dateMillis)) {
                     targetDate = freeTextDate
                     fixedDates++
                 } else if (matchedVo != null && matchedVo.hasValidDate &&
-                    dayFmt.format(Date(matchedVo.dateMillis)) != dayFmt.format(Date(tx.dateMillis))
+                    DateTimeFormatters.formatIsoDate(matchedVo.dateMillis) != DateTimeFormatters.formatIsoDate(tx.dateMillis)
                 ) {
                     targetDate = matchedVo.dateMillis
                     fixedDates++
@@ -1129,7 +1128,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 )).copy(dateMillis = targetDate)
 
                 val existingManual = OrderVaultStore.findMatchingLedgerTx(probeForMatch, manualTxs, allCats, claimedManualIds)
-                val ovKey = OrderVaultStore.repairDedupKey(tx, dayFmt.format(Date(targetDate)), txAmtRounded)
+                val ovKey = OrderVaultStore.repairDedupKey(tx, DateTimeFormatters.formatIsoDate(targetDate), txAmtRounded)
 
                 if (existingManual != null) claimedManualIds.add(existingManual.id)
                 if (existingManual != null || ovKey in seenOvKeys) {

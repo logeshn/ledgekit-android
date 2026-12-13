@@ -11,7 +11,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.ledgekit.app.ui.components.formatINR
-import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -249,7 +248,7 @@ object SpendAlertManager {
         if (!force && !isAlertsEnabled(context)) return false
         if (!hasNotificationPermission(context)) return false
 
-        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val todayKey = DateTimeFormatters.formatIsoDate(System.currentTimeMillis())
         if (!force && prefs(context).getString(KEY_LAST_ALERT_DAY, null) == todayKey) {
             return false
         }

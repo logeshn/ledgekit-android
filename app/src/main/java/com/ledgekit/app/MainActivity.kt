@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -53,10 +54,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.TransactionEntity
-import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TxType
-import com.ledgekit.app.data.UpiNotificationParser
-import com.ledgekit.app.data.UpiPendingCaptureStore
 import com.ledgekit.app.ui.screens.*
 import com.ledgekit.app.ui.theme.LedgeKitTheme
 import com.ledgekit.app.viewmodel.FinanceViewModel
@@ -80,16 +78,6 @@ class MainActivity : FragmentActivity() {
             val payload = data.getQueryParameter("d") ?: data.fragment
             if (!payload.isNullOrBlank()) {
                 pendingSplitDeepLinkData.value = payload
-            }
-        }
-        if (intent.action == Intent.ACTION_SEND && intent.type == "text/plain") {
-            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-            val sharedSubject = intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty()
-            if (sharedText.isNotBlank()) {
-                val parsed = UpiNotificationParser.parse(sharedSubject, sharedText, sourceApp = "Shared Alert")
-                if (parsed != null) {
-                    UpiPendingCaptureStore.enqueue(applicationContext, parsed)
-                }
             }
         }
     }
@@ -326,8 +314,6 @@ class MainActivity : FragmentActivity() {
             var showWeightTracker by rememberSaveable { mutableStateOf(false) }
             var showBusinessHub by rememberSaveable { mutableStateOf(false) }
             var showAskLedgeKit by rememberSaveable { mutableStateOf(false) }
-            val pendingUpiCaptures by UpiPendingCaptureStore.pendingFlow.collectAsState()
-            LaunchedEffect(Unit) { UpiPendingCaptureStore.hydrate(context) }
             var deepLinkedSplitGroupId by remember { mutableStateOf<String?>(null) }
             var pendingVaultCsv by remember { mutableStateOf("") }
             var pendingVaultJson by remember { mutableStateOf("") }
@@ -909,7 +895,7 @@ class MainActivity : FragmentActivity() {
                                         containerColor = Color(0xFF312E81),
                                         contentColor = Color(0xFFE0E7FF)
                                     ) {
-                                        Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit AI")
+                                        Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit")
                                     }
                                     FloatingActionButton(onClick = {
                                         editingTx = null
@@ -924,7 +910,7 @@ class MainActivity : FragmentActivity() {
                             if (!isImeVisible) {
                             NavigationBar(containerColor = Color(0xFF141821)) {
                                 NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, contentDescription = "Home") }, label = { Text("Home", maxLines = 1, softWrap = false, fontSize = 11.sp) })
-                                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.ReceiptLong, contentDescription = "Activity") }, label = { Text("Activity", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = "Activity") }, label = { Text("Activity", maxLines = 1, softWrap = false, fontSize = 11.sp) })
                                 NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.PieChart, contentDescription = "Budgets") }, label = { Text("Budgets", maxLines = 1, softWrap = false, fontSize = 11.sp) })
                                 NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.Analytics, contentDescription = "Insights") }, label = { Text("Insights", maxLines = 1, softWrap = false, fontSize = 11.sp) })
                                 NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.MoreHoriz, contentDescription = "More") }, label = { Text("More", maxLines = 1, softWrap = false, fontSize = 11.sp) })
@@ -969,38 +955,6 @@ class MainActivity : FragmentActivity() {
                                     onOpenWeight = { showWeightTracker = true },
                                     onOpenAskLedgeKit = { showAskLedgeKit = true },
                                     onOpenBusinessHub = { showBusinessHub = true },
-                                    pendingUpiCaptures = pendingUpiCaptures,
-                                    onApproveUpiCapture = { cap ->
-                                        val walletId = state.selectedWalletId ?: state.wallets.firstOrNull()?.id
-                                        val isIncome = cap.type == TxType.INCOME
-                                        val catId = state.categories.firstOrNull { it.isIncome == isIncome }?.id
-                                            ?: state.categories.firstOrNull()?.id
-                                        if (walletId != null && catId != null) {
-                                            val tx = TransactionEntity(
-                                                walletId = walletId,
-                                                categoryId = catId,
-                                                title = Money.sanitizeText(cap.merchant),
-                                                note = buildString {
-                                                    append("Auto-captured via ${cap.sourceApp}")
-                                                    if (!cap.referenceId.isNullOrBlank()) append(" • Ref ${cap.referenceId}")
-                                                },
-                                                amount = Money.fromPaise(cap.amountPaise),
-                                                amountPaise = cap.amountPaise,
-                                                type = cap.type,
-                                                dateMillis = cap.capturedAtMillis,
-                                                isPaid = true
-                                            )
-                                            vm.addTransactions(listOf(tx))
-                                            UpiPendingCaptureStore.remove(context, cap.id)
-                                            homeSnackbarScope.launch {
-                                                homeSnackbarHostState.currentSnackbarData?.dismiss()
-                                                homeSnackbarHostState.showSnackbar("Logged ${cap.merchant}")
-                                            }
-                                        }
-                                    },
-                                    onDismissUpiCapture = { cap ->
-                                        UpiPendingCaptureStore.remove(context, cap.id)
-                                    },
                                     onFabVisibleChange = { homeFabVisible = it }
                                 )
                                 1 -> CalendarScreen(

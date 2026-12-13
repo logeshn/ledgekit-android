@@ -499,7 +499,7 @@ object BackupAndCsvManager {
         val sb = StringBuilder()
         sb.append("Date,Type,Wallet,ToWallet,Category,Title,Amount,Paid,Note\n")
         for (tx in transactions) {
-            val dateStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(tx.dateMillis))
+            val dateStr = DateTimeFormatters.formatSqlTimestamp(tx.dateMillis)
             val walletName = wallets[tx.walletId]?.name ?: "Personal"
             val toWalletName = tx.toWalletId?.let { wallets[it]?.name } ?: ""
             val cat = categories[tx.categoryId]

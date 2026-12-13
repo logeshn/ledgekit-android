@@ -50,7 +50,7 @@ import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateWithYear
-import java.text.SimpleDateFormat
+import com.ledgekit.app.data.DateTimeFormatters
 import java.util.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -454,7 +454,7 @@ internal fun buildItemsTreeCsv(groups: List<DishGroupStat>): String {
 internal fun buildItemsTreeJson(groups: List<DishGroupStat>): String {
     val grand = groups.sumOf { it.estimatedSpend }.coerceAtLeast(1.0)
     val root = JSONObject()
-    root.put("exportedAt", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
+    root.put("exportedAt", DateTimeFormatters.formatIsoLocal(System.currentTimeMillis()))
     root.put("totalGroups", groups.size)
     root.put("totalEstimatedSpend", String.format(Locale.US, "%.2f", groups.sumOf { it.estimatedSpend }).toDouble())
 

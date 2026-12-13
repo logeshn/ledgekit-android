@@ -1,3 +1,12 @@
+## v4.6.0 (versionCode 173) — Smarter Ask LedgeKit Engine, Overlay-Only Trigger & UPI SMS Cleanup
+- **Removed Quick-Log UPI SMS Feature:** Deleted `UpiNotificationParser`, `UpiPendingCaptureStore`, the `ACTION_SEND` handler, Home pending card, and Settings paste card to keep LedgeKit lean and focused.
+- **Overlay-Only Ask LedgeKit (Zero "AI" Branding):** Removed the top `Ask AI` pill from `HomeScreen` so **Ask LedgeKit** lives cleanly as the floating overlay button above `+` (plus in Settings), and removed all "AI" labels across the UI.
+- **Major Ask LedgeKit Query Upgrade:** Added full date-window parsing (`today`, `yesterday`, `this/last week`, `last N days`, `this/last month`, `this/last year`, explicit years like `2025`, explicit month names like `Nov 2025`, and `all time`), free-text merchant/title search with automatic all-time fallback, top merchants ranking, category breakdown, wallet balances, and fixed generic `"expense"` category hijacking.
+
+## v4.5.0 (versionCode 172) — Core java.time Migration & Compiler Warning Cleanup
+- **Thread-Safe `java.time` Core Layer:** Migrated `AppLogger`, `CrashReporter`, `SpendAlertManager`, `SplitBillsStore`, `BackupAndCsvManager` CSV export, `OrderVaultInsightsAnalytics`, and `FinanceViewModel` off `SimpleDateFormat` onto `DateTimeFormatters` (`formatIsoDate`, `formatSqlTimestamp`, `formatLogTime`, `formatDayMonthYear`, `formatIsoLocal`).
+- **Compiler Deprecation Cleanup:** Replaced deprecated `Locale(String, String)` in `Money.kt`, `quadraticBezierTo` in `AnalyticsScreen.kt`, and all `Icons.Filled.*` (`ArrowBack`, `ArrowForward`, `HelpOutline`, `ReceiptLong`, `DriveFileMove`, `Login`) across 10 screens with `Icons.AutoMirrored.Filled.*`.
+
 ## v4.4.2 (versionCode 171) — Google Play Protect Compatibility Fix
 - **Removed `BIND_NOTIFICATION_LISTENER_SERVICE` (`UpiNotificationCaptureService`):** Google Play Protect Enhanced Fraud Protection in India hard-blocks sideloaded APKs that declare Notification Listener access. Kept the zero-permission **Share (`ACTION_SEND`) & Clipboard Paste UPI Quick-Log** flow plus all `v4.4.1` upgrades (`DateTimeFormatters`, `SecurityAndRecoveryScreens`, floating Ask AI chat, Net Worth & Business Hub).
 

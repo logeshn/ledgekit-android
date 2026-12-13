@@ -86,4 +86,27 @@ class LedgeKitIntelligenceEnginesTest {
         assertTrue(forecastAns.primaryValue.startsWith("₹"))
         assertTrue(forecastAns.details.any { it.contains("Daily burn rate") })
     }
+
+    @Test
+    fun askLedgeKitHandlesLastYearMerchantSearchAndTopMerchants() {
+        val lastYearDate = LocalDate.of(2025, 8, 15).atTime(12, 0).toInstant(zone).toEpochMilli()
+        val catsWithGeneric = categories + CategoryEntity(id = 99L, name = "Expense", isIncome = false)
+        val txs = listOf(
+            TransactionEntity(id = 1, walletId = 1, categoryId = 1, title = "Swiggy", amount = 800.0, amountPaise = 80_000L, type = TxType.EXPENSE, dateMillis = dec05),
+            TransactionEntity(id = 2, walletId = 1, categoryId = 1, title = "Swiggy", amount = 450.0, amountPaise = 45_000L, type = TxType.EXPENSE, dateMillis = dec13),
+            TransactionEntity(id = 3, walletId = 1, categoryId = 1, title = "Annual Insurance", amount = 12_000.0, amountPaise = 1_200_000L, type = TxType.EXPENSE, dateMillis = lastYearDate)
+        )
+
+        val lastYearAns = AskLedgeKitEngine.answer("last year expense?", wallets, catsWithGeneric, txs, nowMillis = dec13, zoneId = zone)
+        assertTrue(lastYearAns.headline.contains("Last Year (2025)"))
+        assertEquals("₹12,000 spent", lastYearAns.primaryValue)
+
+        val swiggyAns = AskLedgeKitEngine.answer("Swiggy", wallets, catsWithGeneric, txs, nowMillis = dec13, zoneId = zone)
+        assertEquals("₹1,250", swiggyAns.primaryValue)
+        assertEquals(2, swiggyAns.matchingTransactions.size)
+
+        val topMerchants = AskLedgeKitEngine.answer("top merchants this month", wallets, catsWithGeneric, txs, nowMillis = dec13, zoneId = zone)
+        assertTrue(topMerchants.primaryValue.contains("Swiggy"))
+        assertTrue(topMerchants.primaryValue.contains("₹1,250"))
+    }
 }

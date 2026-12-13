@@ -26,6 +26,10 @@ object DateTimeFormatters {
         DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.US)
     private val LOG_TIME: DateTimeFormatter =
         DateTimeFormatter.ofPattern("HH:mm:ss.SSS", Locale.US)
+    private val ISO_DATE: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.US)
+    private val SQL_TIMESTAMP: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
 
     fun formatShortDate(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochMilli(millis).atZone(zoneId).format(SHORT_DATE_TIME)
@@ -50,6 +54,12 @@ object DateTimeFormatters {
 
     fun formatLogTime(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochMilli(millis).atZone(zoneId).format(LOG_TIME)
+
+    fun formatIsoDate(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(ISO_DATE)
+
+    fun formatSqlTimestamp(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(SQL_TIMESTAMP)
 
     fun formatRelativeDateOnly(
         millis: Long,

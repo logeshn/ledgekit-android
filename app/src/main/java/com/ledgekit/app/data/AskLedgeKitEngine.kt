@@ -1,9 +1,13 @@
 package com.ledgekit.app.data
 
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.Month
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.format.TextStyle
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlin.math.abs
 
@@ -22,14 +26,136 @@ data class AskLedgeKitAnswer(
 object AskLedgeKitEngine {
 
     val SUGGESTED_PROMPTS: List<String> = listOf(
-        "How much did I spend on food this month?",
-        "Which category increased compared to last month?",
+        "Spend today",
+        "Last year expenses",
         "What is my net worth?",
-        "What is my business profit this month?",
-        "Forecast my spending for this month",
-        "How much do I owe or receive?",
-        "Show my top expenses this month"
+        "Top merchants this month",
+        "Category breakdown this month",
+        "Which category increased compared to last month?",
+        "Monthly business P&L",
+        "Forecast my spending for this month"
     )
+
+    private data class PeriodWindow(
+        val label: String,
+        val startMillis: Long,
+        val endMillis: Long,
+        val wasExplicit: Boolean
+    )
+
+    private val MONTH_ALIASES: Map<String, Month> = mapOf(
+        "jan" to Month.JANUARY, "january" to Month.JANUARY,
+        "feb" to Month.FEBRUARY, "february" to Month.FEBRUARY,
+        "mar" to Month.MARCH, "march" to Month.MARCH,
+        "apr" to Month.APRIL, "april" to Month.APRIL,
+        "may" to Month.MAY,
+        "jun" to Month.JUNE, "june" to Month.JUNE,
+        "jul" to Month.JULY, "july" to Month.JULY,
+        "aug" to Month.AUGUST, "august" to Month.AUGUST,
+        "sep" to Month.SEPTEMBER, "sept" to Month.SEPTEMBER, "september" to Month.SEPTEMBER,
+        "oct" to Month.OCTOBER, "october" to Month.OCTOBER,
+        "nov" to Month.NOVEMBER, "november" to Month.NOVEMBER,
+        "dec" to Month.DECEMBER, "december" to Month.DECEMBER
+    )
+
+    private val GENERIC_CATEGORY_STOPWORDS = setOf(
+        "expense", "expenses", "spend", "spent", "spending",
+        "income", "incomes", "earned", "earning", "earnings",
+        "money", "total", "summary", "transaction", "transactions", "payment", "payments"
+    )
+
+    private val QUERY_STOPWORDS = setOf(
+        "how", "much", "did", "i", "my", "the", "a", "an", "on", "in", "at", "for", "of", "to", "from",
+        "what", "is", "was", "were", "are", "show", "me", "give", "list", "all", "total", "summary",
+        "spend", "spent", "spending", "expense", "expenses", "paid", "pay", "cost", "income", "earned",
+        "today", "yesterday", "week", "month", "year", "this", "last", "previous", "past", "days", "day",
+        "time", "overall", "ever", "lifetime", "vs", "compared", "with", "about", "by", "and", "or",
+        "jan", "january", "feb", "february", "mar", "march", "apr", "april", "may", "jun", "june",
+        "jul", "july", "aug", "august", "sep", "sept", "september", "oct", "october", "nov", "november",
+        "dec", "december"
+    )
+
+    private fun resolvePeriod(q: String, today: LocalDate, zoneId: ZoneId): PeriodWindow {
+        fun startOf(d: LocalDate): Long = d.atStartOfDay(zoneId).toInstant().toEpochMilli()
+
+        val currentYm = YearMonth.from(today)
+        val prevYm = currentYm.minusMonths(1)
+
+        // All time / overall
+        if (q.contains("all time") || q.contains("all-time") || q.contains("overall") || q.contains("lifetime") || q.contains("ever")) {
+            return PeriodWindow("All Time", 0L, Long.MAX_VALUE, true)
+        }
+
+        // Today / yesterday
+        if (q.contains("yesterday")) {
+            val y = today.minusDays(1)
+            return PeriodWindow("Yesterday", startOf(y), startOf(today), true)
+        }
+        if (q.contains("today")) {
+            return PeriodWindow("Today", startOf(today), startOf(today.plusDays(1)), true)
+        }
+
+        // Last N days (e.g. "last 7 days", "past 30 days")
+        val lastNDaysMatch = Regex("""(?:last|past)\s+(\d{1,3})\s+days?""").find(q)
+        if (lastNDaysMatch != null) {
+            val days = lastNDaysMatch.groupValues[1].toLongOrNull()?.coerceIn(1L, 365L) ?: 7L
+            val start = today.minusDays(days - 1L)
+            return PeriodWindow("Last $days Days", startOf(start), startOf(today.plusDays(1)), true)
+        }
+
+        // This week / last week
+        if (q.contains("last week") || q.contains("previous week")) {
+            val thisMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            val lastMonday = thisMonday.minusWeeks(1)
+            return PeriodWindow("Last Week", startOf(lastMonday), startOf(thisMonday), true)
+        }
+        if (q.contains("this week")) {
+            val thisMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            return PeriodWindow("This Week", startOf(thisMonday), startOf(today.plusDays(1)), true)
+        }
+
+        // Last year / this year
+        if (q.contains("last year") || q.contains("previous year")) {
+            val yr = today.year - 1
+            return PeriodWindow("Last Year ($yr)", startOf(LocalDate.of(yr, 1, 1)), startOf(LocalDate.of(yr + 1, 1, 1)), true)
+        }
+        if (q.contains("this year") || q.contains("ytd")) {
+            val yr = today.year
+            return PeriodWindow("This Year ($yr)", startOf(LocalDate.of(yr, 1, 1)), startOf(LocalDate.of(yr + 1, 1, 1)), true)
+        }
+
+        // Explicit month name (optional explicit year, e.g. "nov 2025" or "october")
+        val explicitYear = Regex("""\b(20\d{2})\b""").find(q)?.groupValues?.get(1)?.toIntOrNull()
+        val matchedMonth = MONTH_ALIASES.entries.firstOrNull { (alias, _) ->
+            Regex("""\b${Regex.escape(alias)}\b""").containsMatchIn(q)
+        }?.value
+        if (matchedMonth != null) {
+            val year = explicitYear ?: if (matchedMonth.value > today.monthValue) today.year - 1 else today.year
+            val ym = YearMonth.of(year, matchedMonth)
+            val mName = matchedMonth.getDisplayName(TextStyle.SHORT, Locale.US)
+            return PeriodWindow("$mName $year", startOf(ym.atDay(1)), startOf(ym.plusMonths(1).atDay(1)), true)
+        }
+
+        // Explicit 4-digit year alone (e.g. "2025 expenses")
+        if (explicitYear != null) {
+            return PeriodWindow(
+                "$explicitYear",
+                startOf(LocalDate.of(explicitYear, 1, 1)),
+                startOf(LocalDate.of(explicitYear + 1, 1, 1)),
+                true
+            )
+        }
+
+        // Last month / this month
+        if (q.contains("last month") || q.contains("previous month")) {
+            return PeriodWindow("Last Month", startOf(prevYm.atDay(1)), startOf(currentYm.atDay(1)), true)
+        }
+        if (q.contains("this month")) {
+            return PeriodWindow("This Month", startOf(currentYm.atDay(1)), startOf(currentYm.plusMonths(1).atDay(1)), true)
+        }
+
+        return PeriodWindow("This Month", startOf(currentYm.atDay(1)), startOf(currentYm.plusMonths(1).atDay(1)), false)
+    }
 
     fun answer(
         query: String,
@@ -45,36 +171,21 @@ object AskLedgeKitEngine {
             return AskLedgeKitAnswer(
                 headline = "Ask anything about your finances",
                 primaryValue = "Local & Private",
-                details = listOf("Try asking about food spend, monthly comparisons, net worth, business profit, debts, or spending forecasts.")
+                details = listOf("Try asking about last year expenses, Swiggy spend, top merchants, net worth, business profit, or forecasts.")
             )
         }
 
         val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
         val currentYm = YearMonth.from(today)
         val prevYm = currentYm.minusMonths(1)
-        val useLastMonth = q.contains("last month") || q.contains("previous month")
-        val useToday = q.contains("today")
+        val period = resolvePeriod(q, today, zoneId)
+        val periodLabel = period.label
+        val periodStart = period.startMillis
+        val periodEnd = period.endMillis
+        val catMap = categories.associateBy { it.id }
 
-        val (periodLabel, periodStart, periodEnd) = when {
-            useToday -> Triple(
-                "Today",
-                today.atStartOfDay(zoneId).toInstant().toEpochMilli(),
-                today.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
-            )
-            useLastMonth -> Triple(
-                "Last Month",
-                prevYm.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli(),
-                currentYm.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
-            )
-            else -> Triple(
-                "This Month",
-                currentYm.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli(),
-                currentYm.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
-            )
-        }
-
-        // 1. Net worth / total balance
-        if (q.contains("net worth") || q.contains("networth") || q.contains("total balance") || q.contains("assets")) {
+        // 1. Net worth / total balance / assets
+        if (q.contains("net worth") || q.contains("networth") || q.contains("total balance") || q.contains("assets") || q.contains("liabilities")) {
             val nw = NetWorthEngine.compute(wallets, transactions, nowMillis, zoneId)
             return AskLedgeKitAnswer(
                 headline = "Current Net Worth",
@@ -86,15 +197,43 @@ object AskLedgeKitEngine {
             )
         }
 
-        // 2. Debts / owe / lent / borrowed
-        if (q.contains("owe") || q.contains("debt") || q.contains("borrow") || q.contains("lent") || q.contains("receiv")) {
+        // 2. Wallet / account balances
+        if (q.contains("wallet") || q.contains("accounts") || q.contains("balance")) {
+            val nw = NetWorthEngine.compute(wallets, transactions, nowMillis, zoneId)
+            val walletLines = wallets.map { w ->
+                var bal = w.effectiveInitialBalancePaise
+                for (tx in transactions) {
+                    if (!tx.isPaid) continue
+                    val amt = tx.effectiveAmountPaise
+                    when (tx.type) {
+                        TxType.INCOME -> if (tx.walletId == w.id) bal += amt
+                        TxType.EXPENSE -> if (tx.walletId == w.id) bal -= amt
+                        TxType.TRANSFER -> {
+                            if (tx.walletId == w.id) bal -= amt
+                            if (tx.toWalletId == w.id) bal += amt
+                        }
+                        TxType.BORROWED -> if (tx.walletId == w.id) bal += amt
+                        TxType.LENT -> if (tx.walletId == w.id) bal -= amt
+                    }
+                }
+                "${w.name}: ${formatMoney(bal, w.currencySymbol.ifBlank { currency })}"
+            }
+            return AskLedgeKitAnswer(
+                headline = "Wallet Balances",
+                primaryValue = formatMoney(nw.walletAssetsPaise - nw.walletLiabilitiesPaise, currency),
+                details = walletLines.ifEmpty { listOf("No wallets found.") }
+            )
+        }
+
+        // 3. Debts / owe / lent / borrowed / IOU
+        if (q.contains("owe") || q.contains("debt") || q.contains("borrow") || q.contains("lent") || q.contains("loan") || q.contains("iou") || q.contains("receiv")) {
             val nw = NetWorthEngine.compute(wallets, transactions, nowMillis, zoneId)
             val netDebtPosition = nw.lentReceivablesPaise - nw.borrowedPayablesPaise
             val debtTxs = transactions.filter { it.isPaid && (it.type == TxType.BORROWED || it.type == TxType.LENT) }
                 .sortedByDescending { it.dateMillis }
                 .take(10)
             return AskLedgeKitAnswer(
-                headline = "Debts & Receivables",
+                headline = "Loans, Debts & Receivables",
                 primaryValue = if (netDebtPosition >= 0L) {
                     "+${formatMoney(netDebtPosition, currency)} net receivable"
                 } else {
@@ -108,9 +247,9 @@ object AskLedgeKitEngine {
             )
         }
 
-        // 3. Business profit / sales / closing / P&L
+        // 4. Business profit / sales / closing / P&L
         if (q.contains("business") || q.contains("profit") || q.contains("p&l") || q.contains("sales") || q.contains("kulfi") || q.contains("closing")) {
-            if (useToday || q.contains("closing")) {
+            if (q.contains("today") || q.contains("closing")) {
                 val daily = BusinessFinanceEngine.computeDailyClosing(wallets, categories, transactions, nowMillis, zoneId)
                 return AskLedgeKitAnswer(
                     headline = "Today's Business Closing (${daily.dateLabel})",
@@ -133,13 +272,12 @@ object AskLedgeKitEngine {
             )
         }
 
-        // 4. Category increase / comparison vs last month
+        // 5. Category increase / comparison vs last month
         if (q.contains("increase") || q.contains("compare") || q.contains("spike") || q.contains("vs last")) {
             val curStart = currentYm.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
             val curEnd = currentYm.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
             val prevStart = prevYm.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
 
-            val catMap = categories.associateBy { it.id }
             val curByCat = mutableMapOf<Long, Long>()
             val prevByCat = mutableMapOf<Long, Long>()
 
@@ -178,8 +316,8 @@ object AskLedgeKitEngine {
             }
         }
 
-        // 5. Spending forecast / cash-flow prediction
-        if (q.contains("forecast") || q.contains("predict") || q.contains("projection") || q.contains("cash flow")) {
+        // 6. Spending forecast / cash-flow prediction
+        if (q.contains("forecast") || q.contains("predict") || q.contains("projection") || q.contains("cash flow") || q.contains("burn rate")) {
             val curStart = currentYm.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
             val curEnd = currentYm.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
             val curExp = transactions
@@ -206,10 +344,46 @@ object AskLedgeKitEngine {
             )
         }
 
-        // 6. Top / biggest expenses
-        if (q.contains("top") || q.contains("biggest") || q.contains("largest") || q.contains("highest")) {
-            val topTxs = transactions
-                .filter { it.isPaid && it.type == TxType.EXPENSE && it.dateMillis in periodStart until periodEnd }
+        val periodTxs = transactions.filter { it.isPaid && it.dateMillis in periodStart until periodEnd }
+
+        // 7. Top merchants
+        if (q.contains("merchant") || q.contains("where did i spend") || q.contains("most spent at")) {
+            val expenses = periodTxs.filter { it.type == TxType.EXPENSE }
+            val grouped = expenses.groupBy { it.title.trim().ifBlank { "Other" } }
+                .map { (name, list) -> Triple(name, list.sumOf { it.effectiveAmountPaise }, list.size) }
+                .sortedByDescending { it.second }
+            val top = grouped.firstOrNull()
+            return AskLedgeKitAnswer(
+                headline = "Top Merchants ($periodLabel)",
+                primaryValue = top?.let { "${it.first} (${formatMoney(it.second, currency)})" } ?: "No expenses",
+                details = grouped.take(5).mapIndexed { idx, (name, amt, cnt) ->
+                    "${idx + 1}. $name — ${formatMoney(amt, currency)} ($cnt tx)"
+                }.ifEmpty { listOf("No paid expenses recorded in $periodLabel.") },
+                matchingTransactions = expenses.sortedByDescending { it.effectiveAmountPaise }.take(5)
+            )
+        }
+
+        // 8. Category breakdown
+        if (q.contains("breakdown") || q.contains("categories") || q.contains("by category")) {
+            val expenses = periodTxs.filter { it.type == TxType.EXPENSE }
+            val totalExp = expenses.sumOf { it.effectiveAmountPaise }.coerceAtLeast(1L)
+            val byCat = expenses.groupBy { catMap[it.categoryId]?.name ?: "Uncategorized" }
+                .map { (name, list) -> name to list.sumOf { it.effectiveAmountPaise } }
+                .sortedByDescending { it.second }
+            return AskLedgeKitAnswer(
+                headline = "Category Breakdown ($periodLabel)",
+                primaryValue = formatMoney(expenses.sumOf { it.effectiveAmountPaise }, currency),
+                details = byCat.take(5).map { (name, amt) ->
+                    val pct = (amt * 100.0) / totalExp
+                    "$name: ${formatMoney(amt, currency)} (${String.format(Locale.US, "%.0f%%", pct)})"
+                }.ifEmpty { listOf("No paid expenses in $periodLabel.") }
+            )
+        }
+
+        // 9. Top / biggest expenses
+        if (q.contains("top") || q.contains("biggest") || q.contains("largest") || q.contains("highest") || q.contains("most expensive")) {
+            val topTxs = periodTxs
+                .filter { it.type == TxType.EXPENSE }
                 .sortedByDescending { it.effectiveAmountPaise }
                 .take(5)
             val topSum = topTxs.sumOf { it.effectiveAmountPaise }
@@ -218,26 +392,33 @@ object AskLedgeKitEngine {
                 primaryValue = formatMoney(topSum, currency),
                 details = topTxs.mapIndexed { idx, tx ->
                     "${idx + 1}. ${tx.title.ifBlank { "Expense" }} — ${formatMoney(tx.effectiveAmountPaise, currency)}"
-                }.ifEmpty { listOf("No paid expenses recorded in this period.") },
+                }.ifEmpty { listOf("No paid expenses recorded in $periodLabel.") },
                 matchingTransactions = topTxs
             )
         }
 
-        // 7. Category / merchant keyword spend lookup (e.g. "how much did I spend on food/swiggy/fuel this month?")
-        val periodTxs = transactions.filter { it.isPaid && it.dateMillis in periodStart until periodEnd }
-        val matchedCategory = categories.firstOrNull { cat ->
-            val n = cat.name.trim().lowercase(Locale.US)
-            n.length >= 3 && q.contains(n)
-        }
+        // 10. Specific category lookup (ignoring generic words like "expense" / "income" so "last year expense?" isn't hijacked!)
+        val matchedCategory = categories
+            .filter { cat ->
+                val n = cat.name.trim().lowercase(Locale.US)
+                n.length >= 3 && n !in GENERIC_CATEGORY_STOPWORDS && Regex("""\b${Regex.escape(n)}\b""").containsMatchIn(q)
+            }
+            .maxByOrNull { it.name.length }
+
         if (matchedCategory != null) {
             val catIds = buildSet {
                 add(matchedCategory.id)
                 categories.filter { it.parentCategoryId == matchedCategory.id }.forEach { add(it.id) }
             }
-            val matches = periodTxs.filter { it.categoryId in catIds }.sortedByDescending { it.dateMillis }
+            var matches = periodTxs.filter { it.categoryId in catIds }.sortedByDescending { it.dateMillis }
+            var effectiveLabel = periodLabel
+            if (matches.isEmpty() && !period.wasExplicit) {
+                matches = transactions.filter { it.isPaid && it.categoryId in catIds }.sortedByDescending { it.dateMillis }
+                if (matches.isNotEmpty()) effectiveLabel = "All Time"
+            }
             val totalPaise = matches.sumOf { it.effectiveAmountPaise }
             return AskLedgeKitAnswer(
-                headline = "${matchedCategory.name} ($periodLabel)",
+                headline = "${matchedCategory.name} ($effectiveLabel)",
                 primaryValue = formatMoney(totalPaise, currency),
                 details = listOf(
                     "${matches.size} transaction(s) matched",
@@ -247,18 +428,76 @@ object AskLedgeKitEngine {
             )
         }
 
-        // Fallback: total income & expenses for the requested period
-        val totalExp = periodTxs.filter { it.type == TxType.EXPENSE }.sumOf { it.effectiveAmountPaise }
+        // 11. Free-text merchant / title / note keyword search (e.g. "Swiggy last year", "Zomato", "petrol")
+        val searchTokens = Regex("""[a-z0-9]+""").findAll(q)
+            .map { it.value }
+            .filter { it.length >= 3 && it !in QUERY_STOPWORDS && !it.matches(Regex("""20\d{2}""")) }
+            .toList()
+
+        if (searchTokens.isNotEmpty()) {
+            fun matchesTokens(tx: TransactionEntity): Boolean {
+                val hay = "${tx.title} ${tx.note} ${catMap[tx.categoryId]?.name.orEmpty()}".lowercase(Locale.US)
+                return searchTokens.all { tok -> hay.contains(tok) }
+            }
+            var matches = periodTxs.filter(::matchesTokens).sortedByDescending { it.dateMillis }
+            var effectiveLabel = periodLabel
+            if (matches.isEmpty() && !period.wasExplicit) {
+                matches = transactions.filter { it.isPaid && matchesTokens(it) }.sortedByDescending { it.dateMillis }
+                if (matches.isNotEmpty()) effectiveLabel = "All Time"
+            }
+            if (matches.isNotEmpty()) {
+                val totalPaise = matches.sumOf { it.effectiveAmountPaise }
+                val labelTerm = searchTokens.joinToString(" ").replaceFirstChar { it.uppercase() }
+                return AskLedgeKitAnswer(
+                    headline = "$labelTerm ($effectiveLabel)",
+                    primaryValue = formatMoney(totalPaise, currency),
+                    details = listOf(
+                        "${matches.size} matching transaction(s)",
+                        "Average: ${formatMoney(totalPaise / matches.size, currency)}"
+                    ),
+                    matchingTransactions = matches.take(8)
+                )
+            }
+        }
+
+        // 12. Dedicated Income summary for the requested period
+        if (q.contains("income") || q.contains("earned") || q.contains("salary") || q.contains("earning")) {
+            val incTxs = periodTxs.filter { it.type == TxType.INCOME }.sortedByDescending { it.dateMillis }
+            val totalInc = incTxs.sumOf { it.effectiveAmountPaise }
+            val topSources = incTxs.groupBy { catMap[it.categoryId]?.name ?: "Income" }
+                .map { (n, l) -> n to l.sumOf { it.effectiveAmountPaise } }
+                .sortedByDescending { it.second }
+                .take(3)
+                .map { (n, a) -> "$n: ${formatMoney(a, currency)}" }
+            return AskLedgeKitAnswer(
+                headline = "Income ($periodLabel)",
+                primaryValue = formatMoney(totalInc, currency),
+                details = listOf("${incTxs.size} income transaction(s)") + topSources,
+                matchingTransactions = incTxs.take(5)
+            )
+        }
+
+        // 13. Rich overall Expense & Cash-Flow Summary for the requested period (including top 3 categories!)
+        val expTxs = periodTxs.filter { it.type == TxType.EXPENSE }
+        val totalExp = expTxs.sumOf { it.effectiveAmountPaise }
         val totalInc = periodTxs.filter { it.type == TxType.INCOME }.sumOf { it.effectiveAmountPaise }
+        val topCats = expTxs.groupBy { catMap[it.categoryId]?.name ?: "Uncategorized" }
+            .map { (n, l) -> n to l.sumOf { it.effectiveAmountPaise } }
+            .sortedByDescending { it.second }
+            .take(3)
+            .joinToString(", ") { (n, a) -> "$n (${formatMoney(a, currency)})" }
+
+        val details = buildList {
+            add("Income: ${formatMoney(totalInc, currency)} • Net Savings: ${formatMoney(totalInc - totalExp, currency)}")
+            add("Total transactions: ${periodTxs.size} (${expTxs.size} expenses)")
+            if (topCats.isNotBlank()) add("Top categories: $topCats")
+        }
+
         return AskLedgeKitAnswer(
             headline = "Summary ($periodLabel)",
             primaryValue = "${formatMoney(totalExp, currency)} spent",
-            details = listOf(
-                "Income: ${formatMoney(totalInc, currency)}",
-                "Net Savings: ${formatMoney(totalInc - totalExp, currency)}",
-                "Total transactions: ${periodTxs.size}"
-            ),
-            matchingTransactions = periodTxs.sortedByDescending { it.dateMillis }.take(5)
+            details = details,
+            matchingTransactions = expTxs.sortedByDescending { it.dateMillis }.take(5)
         )
     }
 

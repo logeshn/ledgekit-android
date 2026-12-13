@@ -19,6 +19,8 @@ class DateTimeFormattersTest {
         assertEquals("13 Dec 2026, 02:30 PM", DateTimeFormatters.formatDateWithYear(dec13Noon, zone))
         assertEquals("2026-12-13T14:30:05", DateTimeFormatters.formatIsoLocal(dec13Noon, zone))
         assertEquals("20261213_143005", DateTimeFormatters.formatFileTimestamp(dec13Noon, zone))
+        assertEquals("2026-12-13", DateTimeFormatters.formatIsoDate(dec13Noon, zone))
+        assertEquals("2026-12-13 14:30:05", DateTimeFormatters.formatSqlTimestamp(dec13Noon, zone))
     }
 
     @Test

@@ -57,7 +57,7 @@ object Money {
         val clean = sanitize(amount)
         val absVal = kotlin.math.abs(clean)
         val hasDecimals = kotlin.math.abs(absVal - kotlin.math.round(absVal)) > 0.004
-        val formatLocale = if (symbol == "₹") Locale("en", "IN") else Locale.US
+        val formatLocale = if (symbol == "₹") Locale.Builder().setLanguage("en").setRegion("IN").build() else Locale.US
         val nf = NumberFormat.getNumberInstance(formatLocale).apply {
             if (hasDecimals) {
                 maximumFractionDigits = 2

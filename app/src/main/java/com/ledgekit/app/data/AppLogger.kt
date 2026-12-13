@@ -4,7 +4,6 @@ import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
@@ -84,9 +83,8 @@ object AppLogger {
     }
 
     fun exportText(): String {
-        val fmt = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
         return logs.value.joinToString("\n") { e ->
-            "[${fmt.format(Date(e.timestampMillis))}] [${e.level}/${e.tag}] ${e.message}"
+            "[${DateTimeFormatters.formatLogTime(e.timestampMillis)}] [${e.level}/${e.tag}] ${e.message}"
         }
     }
 }

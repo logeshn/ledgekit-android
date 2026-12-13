@@ -2,7 +2,6 @@ package com.ledgekit.app.data
 
 import android.content.Context
 import java.io.File
-import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
@@ -22,7 +21,7 @@ object CrashReporter {
     private var installed = false
 
     fun formatThrowable(throwable: Throwable, prefix: String? = null): String {
-        val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+        val stamp = DateTimeFormatters.formatSqlTimestamp(System.currentTimeMillis())
         val sb = StringBuilder("[$stamp]")
         if (!prefix.isNullOrBlank()) sb.append(" [").append(prefix).append("]")
         sb.append(" ")

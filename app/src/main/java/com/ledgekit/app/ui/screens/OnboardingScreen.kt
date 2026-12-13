@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BarChart
@@ -68,7 +69,7 @@ private val WALKTHROUGH_PAGES = listOf(
         badge = "ORDERVAULT",
         title = "Auto-Import Swiggy, Zomato & More",
         description = "Capture your entire food and grocery order history from Swiggy, Zomato, Zepto, and Blinkit automatically.",
-        icon = Icons.Default.ReceiptLong,
+        icon = Icons.AutoMirrored.Filled.ReceiptLong,
         accent = Color(0xFFFC8019),
         highlights = listOf(
             WalkthroughHighlight("Web & Native Swiggy App Capture", "Fetch years of past orders cleanly with automatic deduplication and multi-year dates."),

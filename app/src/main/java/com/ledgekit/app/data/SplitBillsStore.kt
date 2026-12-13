@@ -13,7 +13,6 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.net.URLEncoder
-import java.text.SimpleDateFormat
 import java.util.Base64
 import java.util.Date
 import java.util.Locale
@@ -480,7 +479,6 @@ object SplitBillsStore {
      */
     fun buildStandaloneHtmlReport(group: SplitGroup): String {
         val summary = computeSummary(group)
-        val df = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
         val esc = { s: String ->
             s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
         }
@@ -496,7 +494,7 @@ object SplitBillsStore {
             }
         }
         val expensesHtml = group.expenses.joinToString("") { e ->
-            "<div class='exp-row'><div><div class='exp-title'>${esc(e.title)}</div><div class='exp-sub'>Paid by ${esc(e.paidBy)} • ${df.format(Date(e.dateMillis))}</div></div><div class='exp-amt'>₹${"%.0f".format(e.amount)}</div></div>"
+            "<div class='exp-row'><div><div class='exp-title'>${esc(e.title)}</div><div class='exp-sub'>Paid by ${esc(e.paidBy)} • ${DateTimeFormatters.formatDayMonthYear(e.dateMillis)}</div></div><div class='exp-amt'>₹${"%.0f".format(e.amount)}</div></div>"
         }
         val balancesHtml = summary.memberBalances.joinToString("") { b ->
             val cls = when {

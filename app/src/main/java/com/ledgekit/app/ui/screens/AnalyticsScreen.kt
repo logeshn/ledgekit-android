@@ -924,7 +924,7 @@ private fun CategoryTreeSection(
                         drawLine(branchColor, Offset(lineX, 0f), Offset(lineX, if (isLast) midY - 6.dp.toPx() else size.height), strokeW)
                         val path = Path().apply {
                             moveTo(lineX, midY - 8.dp.toPx())
-                            quadraticBezierTo(lineX, midY, lineX + 10.dp.toPx(), midY)
+                            quadraticTo(lineX, midY, lineX + 10.dp.toPx(), midY)
                             lineTo(size.width - 4.dp.toPx(), midY)
                         }
                         drawPath(path, branchColor, style = Stroke(strokeW, cap = StrokeCap.Round))

@@ -280,56 +280,10 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit AI", tint = Color(0xFF818CF8), modifier = Modifier.size(28.dp))
+                    Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit", tint = Color(0xFF818CF8), modifier = Modifier.size(28.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Ask LedgeKit AI", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("Ask LedgeKit", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("100% offline natural-language answers on spend, net worth & P&L", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null)
-                }
-            }
-        }
-
-        // Play-Protect & BHIM-Safe Quick-Log UPI / Bank SMS Card (Zero NotificationListener permission)
-        item {
-            val upiCtx = LocalContext.current
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth().clickable {
-                    val cm = upiCtx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    val clipText = cm?.primaryClip?.getItemAt(0)?.coerceToText(upiCtx)?.toString().orEmpty()
-                    val parsed = UpiNotificationParser.parse("", clipText, sourceApp = "Clipboard")
-                    if (parsed != null) {
-                        val added = UpiPendingCaptureStore.enqueue(upiCtx, parsed)
-                        Toast.makeText(
-                            upiCtx,
-                            if (added) "Queued ${parsed.merchant} on Home for 1-tap add" else "Already queued on Home",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    } else {
-                        Toast.makeText(
-                            upiCtx,
-                            "Copy a UPI/bank SMS first, or Share any alert to LedgeKit",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Icon(Icons.Default.ContentPaste, contentDescription = "Paste UPI Alert", tint = Color(0xFF38BDF8), modifier = Modifier.size(26.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Quick-Log UPI / Bank SMS", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text(
-                            text = "Tap to parse copied UPI/bank SMS (or Share any alert to LedgeKit). Zero background permissions — Play Protect & BHIM safe.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null)
                 }

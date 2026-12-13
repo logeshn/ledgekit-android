@@ -36,6 +36,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -297,7 +300,7 @@ fun OrderVaultScreen(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF141821)),
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                         }
                     },
                     title = {
@@ -609,10 +612,10 @@ fun OrderVaultScreen(
                         ) {
                             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { webViewRef?.goBack() }, modifier = Modifier.size(34.dp)) {
-                                    Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
                                 }
                                 IconButton(onClick = { webViewRef?.goForward() }, modifier = Modifier.size(34.dp)) {
-                                    Icon(Icons.Default.ArrowForward, contentDescription = "Forward", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Forward", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
                                 }
                                 IconButton(onClick = { webViewRef?.reload() }, modifier = Modifier.size(34.dp)) {
                                     Icon(Icons.Default.Refresh, contentDescription = "Reload", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
@@ -630,7 +633,7 @@ fun OrderVaultScreen(
                                     },
                                     modifier = Modifier.size(34.dp)
                                 ) {
-                                    Icon(Icons.Default.Login, contentDescription = "Login Page", tint = Color(0xFF818CF8), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.Login, contentDescription = "Login Page", tint = Color(0xFF818CF8), modifier = Modifier.size(18.dp))
                                 }
                                 // Switch Account button (clears session cookies & opens login while keeping saved orders)
                                 IconButton(

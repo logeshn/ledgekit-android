@@ -101,7 +101,7 @@ fun AskLedgeKitSheet(
 
     val quickPrompts = listOf(
         "What is my net worth?",
-        "How much did I spend this month?",
+        "Last year expenses",
         "Top merchants this month",
         "Which category increased vs last month?",
         "Forecast my spending",
@@ -139,19 +139,19 @@ fun AskLedgeKitSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = "Ask LedgeKit AI",
+                            contentDescription = "Ask LedgeKit",
                             tint = Color(0xFFA5B4FC),
                             modifier = Modifier.size(18.dp)
                         )
                     }
                     Column {
                         Text(
-                            text = "Ask LedgeKit AI",
+                            text = "Ask LedgeKit",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Interactive offline chat • live local ledger",
+                            text = "Offline ledger assistant • live local data",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -329,7 +329,7 @@ fun AskLedgeKitSheet(
                     value = draftQuery,
                     onValueChange = { draftQuery = it },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("Ask e.g. Swiggy spend, net worth, P&L…") },
+                    placeholder = { Text("Ask e.g. last year expense, Swiggy, net worth…") },
                     singleLine = true,
                     shape = RoundedCornerShape(24.dp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
