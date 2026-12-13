@@ -34,7 +34,11 @@ object UpiNotificationParser {
         RegexOption.IGNORE_CASE
     )
     private val MERCHANT_TO_REGEX = Regex(
-        """\b(?:to|at|towards|from)\s+([A-Za-z0-9&._' -]{2,42}?)(?=\s+(?:via|on|using|from|for|upi|ref|utr|avl|bal|a/c|acct|account)\b|[.,;\n]|$)""",
+        """\b(?:to|at|towards)\s+(?!your\b|a/c\b|acct\b|account\b)([A-Za-z0-9&._' -]{2,42}?)(?=\s+(?:via|on|using|from|for|upi|ref|utr|avl|bal|a/c|acct|account)\b|[.,;\n]|$)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val MERCHANT_FROM_REGEX = Regex(
+        """\b(?:from|by)\s+(?!your\b|a/c\b|acct\b|account\b)([A-Za-z0-9&._' -]{2,42}?)(?=\s+(?:via|on|using|to|for|upi|ref|utr|avl|bal|a/c|acct|account)\b|[.,;\n]|$)""",
         RegexOption.IGNORE_CASE
     )
     private val REF_REGEX = Regex(
@@ -61,7 +65,10 @@ object UpiNotificationParser {
             else -> return null
         }
 
-        val merchantRaw = MERCHANT_TO_REGEX.find(combined)?.groupValues?.getOrNull(1)?.trim()
+        val primaryMerchantRegex = if (type == TxType.INCOME) MERCHANT_FROM_REGEX else MERCHANT_TO_REGEX
+        val fallbackMerchantRegex = if (type == TxType.INCOME) MERCHANT_TO_REGEX else MERCHANT_FROM_REGEX
+        val merchantRaw = (primaryMerchantRegex.find(combined) ?: fallbackMerchantRegex.find(combined))
+            ?.groupValues?.getOrNull(1)?.trim()
             ?.trimEnd('-', '.', ',')
             ?.takeIf { it.length >= 2 }
             ?: title.trim().take(36).ifBlank { sourceApp }

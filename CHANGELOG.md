@@ -1,3 +1,6 @@
+## v4.2.1 (versionCode 166) — UPI Credit Merchant Parser Fix
+- Updated `UpiNotificationParser` to prioritize `from/by <sender>` over `to your A/c` on credit/income SMS alerts so bank credit messages extract the sender name cleanly.
+
 ## v4.2.0 (versionCode 165) — Front-and-Center Ask AI & Net Worth, Warning Cleanup & Offline UPI Alert Parser
 - **Floating Handy Ask AI + Interactive Chat:** Added a floating **Ask AI** quick-action button right above the `+` FAB (always handy on screen), moved **Ask AI** and **Net Worth** pills to the very front of the Home bar, added Settings cards, and upgraded `AskLedgeKitSheet` from a single static view to a live multi-turn interactive chat thread with message bubbles, auto-scroll, quick-reply chips, and bottom composer.
 - **Offline UPI / Bank Alert Parser:** Added `UpiNotificationParser` and `UpiNotificationParserTest` for 100% local Indian UPI & bank notification parsing (exact paise, debit/credit, merchant, UTR/ref, OTP/collect-request filtering).
