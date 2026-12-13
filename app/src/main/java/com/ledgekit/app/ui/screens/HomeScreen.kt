@@ -53,7 +53,7 @@ import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlinx.coroutines.flow.Flow
-import java.text.SimpleDateFormat
+import com.ledgekit.app.data.DateTimeFormatters
 import java.util.*
 
 @Composable
@@ -83,8 +83,6 @@ fun HomeScreen(
     val pagedItems = pagedTransactions?.collectAsLazyPagingItems()
     val usePagedFeed = pagedItems != null && selectedCategoryFilterId == null && quickSearch.isBlank() && sortNewestFirst
 
-    val dayHeaderFmt = remember { SimpleDateFormat("EEEE, d MMMM", Locale.US) }
-    val dayKeyFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
 
     val greetingText = remember {
         when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
@@ -108,14 +106,13 @@ fun HomeScreen(
     val dayOfMonth = calNow.get(Calendar.DAY_OF_MONTH)
     val daysInMonth = calNow.getActualMaximum(Calendar.DAY_OF_MONTH)
     val daysRemaining = (daysInMonth - dayOfMonth).coerceAtLeast(1)
-    val monthStartFmt = remember { SimpleDateFormat("d MMM", Locale.US) }
     val startLabel = remember {
         val c = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }
-        monthStartFmt.format(c.time)
+        DateTimeFormatters.formatShortDayMonth(c.timeInMillis)
     }
     val endLabel = remember {
         val c = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, daysInMonth) }
-        monthStartFmt.format(c.time)
+        DateTimeFormatters.formatShortDayMonth(c.timeInMillis)
     }
 
     val overallBudgets = remember(state.budgets) { state.budgets.filter { it.categoryId == null } }
@@ -199,7 +196,7 @@ fun HomeScreen(
         }
         val map = linkedMapOf<String, MutableList<TransactionEntity>>()
         for (tx in ordered) {
-            val k = dayKeyFmt.format(Date(tx.dateMillis))
+            val k = DateTimeFormatters.formatIsoDate(tx.dateMillis)
             map.getOrPut(k) { mutableListOf() }.add(tx)
         }
         map.entries.toList()
@@ -994,19 +991,19 @@ fun HomeScreen(
             ) { idx ->
                 val tx = pagedItems[idx] ?: return@items
                 if (!tx.isPaid || tx.dateMillis > endOfTodayMillis) return@items
-                val curDayKey = dayKeyFmt.format(Date(tx.dateMillis))
+                val curDayKey = DateTimeFormatters.formatIsoDate(tx.dateMillis)
                 var prevDayKey: String? = null
                 var p = idx - 1
                 while (p >= 0) {
                     val prevTx = pagedItems.peek(p)
                     if (prevTx != null && prevTx.isPaid && prevTx.dateMillis <= endOfTodayMillis) {
-                        prevDayKey = dayKeyFmt.format(Date(prevTx.dateMillis))
+                        prevDayKey = DateTimeFormatters.formatIsoDate(prevTx.dateMillis)
                         break
                     }
                     p--
                 }
                 if (prevDayKey != curDayKey) {
-                    val headerDate = dayHeaderFmt.format(Date(tx.dateMillis))
+                    val headerDate = DateTimeFormatters.formatFullDayHeader(tx.dateMillis)
                     val dayNet = dayTotalsByKey[curDayKey] ?: 0.0
                     val netFormatted = if (dayNet < 0) "-${formatINR(kotlin.math.abs(dayNet), state.totalBalanceCurrencySymbol)}" else formatINR(dayNet, state.totalBalanceCurrencySymbol)
                     Row(
@@ -1044,7 +1041,7 @@ fun HomeScreen(
         } else {
             groupedByDay.forEach { (dayKey, dayTxs) ->
                 val sampleMillis = dayTxs.first().dateMillis
-                val headerDate = dayHeaderFmt.format(Date(sampleMillis))
+                val headerDate = DateTimeFormatters.formatFullDayHeader(sampleMillis)
                 val dayNet = dayTxs.sumOf { tx ->
                     when (tx.type) {
                         TxType.INCOME, TxType.BORROWED -> tx.amount

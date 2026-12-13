@@ -40,7 +40,7 @@ import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
-import java.text.SimpleDateFormat
+import com.ledgekit.app.data.DateTimeFormatters
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -66,7 +66,6 @@ fun RecurringBillsScreen(
     var editingBill by remember { mutableStateOf<RecurringBill?>(null) }
     var showGuide by remember { mutableStateOf(!WalkthroughPrefs.hasSeen(context, "recurring_bills")) }
 
-    val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
     val monthlyTotal = remember(bills) { RecurringBillsStore.monthlyEquivalentTotal(bills) }
     val dueSoonCount = remember(bills) {
         bills.count { it.isActive && RecurringBillsStore.daysUntilDue(it) <= it.remindDaysBefore }
@@ -304,7 +303,7 @@ fun RecurringBillsScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "${bill.cycle.label} • Due ${dateFormat.format(Date(bill.nextDueMillis))} • $walletName",
+                                            text = "${bill.cycle.label} • Due ${DateTimeFormatters.formatDayMonthYear(bill.nextDueMillis)} • $walletName",
                                             color = Color(0xFF94A3B8),
                                             fontSize = 11.sp,
                                             maxLines = 1,
@@ -377,7 +376,7 @@ fun RecurringBillsScreen(
                                             onLogBillToLedger(tx)
                                             Toast.makeText(
                                                 context,
-                                                "Logged ₹${"%.0f".format(bill.amount)} & moved next due to ${dateFormat.format(Date(updatedBill.nextDueMillis))}",
+                                                "Logged ₹${"%.0f".format(bill.amount)} & moved next due to ${DateTimeFormatters.formatDayMonthYear(updatedBill.nextDueMillis)}",
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         },
@@ -536,7 +535,6 @@ private fun AddOrEditBillDialog(
     var isActive by remember { mutableStateOf(initialBill?.isActive ?: true) }
     var walletId by remember { mutableLongStateOf(initialBill?.walletId ?: defaultWalletId) }
     var note by remember { mutableStateOf(initialBill?.note ?: "") }
-    val df = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -652,7 +650,7 @@ private fun AddOrEditBillDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("Next Due Date", color = Color(0xFF94A3B8), fontSize = 12.sp)
-                        Text(df.format(Date(nextDueMillis)), color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(DateTimeFormatters.formatDayMonthYear(nextDueMillis), color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
 

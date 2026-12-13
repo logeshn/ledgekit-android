@@ -48,7 +48,7 @@ import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
 import java.io.File
-import java.text.SimpleDateFormat
+import com.ledgekit.app.data.DateTimeFormatters
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -92,7 +92,6 @@ fun SplitBillsScreen(
     val summary = remember(selectedGroup) {
         selectedGroup?.let { SplitBillsStore.computeSummary(it) }
     }
-    val df = remember { SimpleDateFormat("dd MMM", Locale.getDefault()) }
 
     val defaultExpenseCatId = remember(categories) {
         categories.firstOrNull { !it.isIncome }?.id ?: 1L
@@ -451,7 +450,7 @@ fun SplitBillsScreen(
                                         "Split among ${exp.splitAmong.size}"
                                     }
                                     Text(
-                                        "Paid by ${exp.paidBy} • $splitInfo • ${df.format(Date(exp.dateMillis))}",
+                                        "Paid by ${exp.paidBy} • $splitInfo • ${DateTimeFormatters.formatDayMonth(exp.dateMillis)}",
                                         color = Color(0xFF94A3B8),
                                         fontSize = 11.sp
                                     )
@@ -861,7 +860,6 @@ private fun AddSplitExpenseDialog(
     var title by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
     var selectedDateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val dateFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
     var paidBy by remember { mutableStateOf(group.members.firstOrNull() ?: "You") }
     var splitMode by remember { mutableStateOf(SplitMode.EQUAL) }
     var selectedMembers by remember { mutableStateOf(group.members.toSet()) }
@@ -944,7 +942,7 @@ private fun AddSplitExpenseDialog(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = dateFmt.format(Date(selectedDateMillis)),
+                                text = DateTimeFormatters.formatDayMonthYear(selectedDateMillis),
                                 color = Color.White,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold

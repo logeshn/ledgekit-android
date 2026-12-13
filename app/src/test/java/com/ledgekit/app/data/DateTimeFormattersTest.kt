@@ -21,6 +21,10 @@ class DateTimeFormattersTest {
         assertEquals("20261213_143005", DateTimeFormatters.formatFileTimestamp(dec13Noon, zone))
         assertEquals("2026-12-13", DateTimeFormatters.formatIsoDate(dec13Noon, zone))
         assertEquals("2026-12-13 14:30:05", DateTimeFormatters.formatSqlTimestamp(dec13Noon, zone))
+        assertEquals("2026-12-13 14:30", DateTimeFormatters.formatDateTimeMinutes(dec13Noon, zone))
+        assertEquals("02:30 PM", DateTimeFormatters.formatTime12Hour(dec13Noon, zone))
+        assertEquals("Sunday, 13 December", DateTimeFormatters.formatFullDayHeader(dec13Noon, zone))
+        assertEquals("13 Dec", DateTimeFormatters.formatShortDayMonth(dec13Noon, zone))
     }
 
     @Test

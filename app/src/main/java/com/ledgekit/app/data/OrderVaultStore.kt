@@ -12,7 +12,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.abs
 
@@ -688,7 +687,6 @@ object OrderVaultStore {
     }
 
     fun exportCsv(orders: List<VaultOrder>): String {
-        val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
         val q = 34.toChar().toString()
         val dq = q + q
         val sb = StringBuilder()
@@ -698,13 +696,12 @@ object OrderVaultStore {
             val itemsClean = o.itemsSummary.trim()
             val escItems = itemsClean.replace(q, dq)
             val itemCount = if (itemsClean.isBlank()) 0 else itemsClean.split(",").count { it.isNotBlank() }
-            sb.appendLine(q + o.id + q + "," + q + o.platform + q + "," + q + fmt.format(Date(o.dateMillis)) + q + "," + q + inferDistrict(o) + q + "," + q + escMerch + q + "," + o.amount + "," + q + o.status + q + "," + itemCount + "," + q + escItems + q)
+            sb.appendLine(q + o.id + q + "," + q + o.platform + q + "," + q + DateTimeFormatters.formatDateTimeMinutes(o.dateMillis) + q + "," + q + inferDistrict(o) + q + "," + q + escMerch + q + "," + o.amount + "," + q + o.status + q + "," + itemCount + "," + q + escItems + q)
         }
         return sb.toString()
     }
 
     fun exportJson(orders: List<VaultOrder>): String {
-        val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
         val arr = JSONArray()
         orders.forEach { o ->
             val itemsArr = JSONArray()
@@ -716,7 +713,7 @@ object OrderVaultStore {
                     put("restaurant", o.restaurant)
                     put("amount", o.amount)
                     put("dateMillis", o.dateMillis)
-                    put("dateFormatted", fmt.format(Date(o.dateMillis)))
+                    put("dateFormatted", DateTimeFormatters.formatDateTimeMinutes(o.dateMillis))
                     put("district", inferDistrict(o))
                     put("itemsSummary", o.itemsSummary)
                     put("items", itemsArr)

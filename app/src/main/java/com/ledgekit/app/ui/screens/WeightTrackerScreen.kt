@@ -49,7 +49,7 @@ import com.ledgekit.app.data.WeightTrackerStore
 import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
-import java.text.SimpleDateFormat
+import com.ledgekit.app.data.DateTimeFormatters
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -98,9 +98,6 @@ fun WeightTrackerScreen(
             ?: WeightPersonProfile(name = selectedPerson)
     }
 
-    val dateFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
-    val shortDateFmt = remember { SimpleDateFormat("dd MMM", Locale.getDefault()) }
-    val timeFmt = remember { SimpleDateFormat("hh:mm a", Locale.getDefault()) }
 
     val filteredEntries = remember(snapshot.entries, selectedPerson, rangeDays) {
         val forPerson = snapshot.entries.filter { it.personName.equals(selectedPerson, ignoreCase = true) }
@@ -483,7 +480,7 @@ fun WeightTrackerScreen(
                                 Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(16.dp))
                                 Text(
                                     text = if (shadowSavedAt > 0L) {
-                                        "Local mirror protected • ${timeFmt.format(Date(shadowSavedAt))}"
+                                        "Local mirror protected • ${DateTimeFormatters.formatTime12Hour(shadowSavedAt)}"
                                     } else {
                                         "Auto local mirror active on every save"
                                     },
@@ -657,9 +654,9 @@ fun WeightTrackerScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(shortDateFmt.format(Date(pts.first().dateMillis)), color = Color(0xFF64748B), fontSize = 11.sp)
+                                Text(DateTimeFormatters.formatDayMonth(pts.first().dateMillis), color = Color(0xFF64748B), fontSize = 11.sp)
                                 Text("${pts.size} entries", color = Color(0xFF64748B), fontSize = 11.sp)
-                                Text(shortDateFmt.format(Date(pts.last().dateMillis)), color = Color(0xFF64748B), fontSize = 11.sp)
+                                Text(DateTimeFormatters.formatDayMonth(pts.last().dateMillis), color = Color(0xFF64748B), fontSize = 11.sp)
                             }
                         }
                     }
@@ -724,7 +721,7 @@ fun WeightTrackerScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = dateFmt.format(Date(entry.dateMillis)),
+                                    text = DateTimeFormatters.formatDayMonthYear(entry.dateMillis),
                                     color = Color.White,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold
@@ -875,7 +872,7 @@ fun WeightTrackerScreen(
                                 Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = Color(0xFFA78BFA), modifier = Modifier.size(18.dp))
                                 Text("Date", color = Color(0xFF94A3B8), fontSize = 13.sp)
                             }
-                            Text(dateFmt.format(Date(pickedDateMillis)), color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(DateTimeFormatters.formatDayMonthYear(pickedDateMillis), color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
 

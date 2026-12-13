@@ -38,7 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import java.text.SimpleDateFormat
+import com.ledgekit.app.data.DateTimeFormatters
 import java.util.Date
 import java.util.Locale
 import com.ledgekit.app.data.*
@@ -456,7 +456,7 @@ fun SettingsScreen(
                         maxOf(state.lastDriveSyncMillis, GoogleDriveAuthManager.getLastSyncTime(ctx))
                     }
                     val lastSyncStr = remember(lastSyncMs) {
-                        if (lastSyncMs > 0L) SimpleDateFormat("dd MMM, hh:mm a", Locale.US).format(Date(lastSyncMs))
+                        if (lastSyncMs > 0L) DateTimeFormatters.formatShortDate(lastSyncMs)
                         else "Never"
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -610,9 +610,8 @@ fun SettingsScreen(
                         )
                     }
                     if (lastBgRun > 0L) {
-                        val fmt = java.text.SimpleDateFormat("dd MMM, hh:mm a", java.util.Locale.getDefault())
                         Text(
-                            text = "Last background check (WorkManager): ${fmt.format(java.util.Date(lastBgRun))}",
+                            text = "Last background check (WorkManager): ${DateTimeFormatters.formatShortDate(lastBgRun)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1139,7 +1138,6 @@ private fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
     var lastCrash by remember { mutableStateOf(CrashReporter.readLastCrash(ctx)) }
     var levelFilter by remember { mutableStateOf(if (!lastCrash.isNullOrBlank()) "CRASH" else "ALL") }
     var search by remember { mutableStateOf("") }
-    val timeFmt = remember { SimpleDateFormat("HH:mm:ss.SSS", Locale.US) }
 
     val filtered = remember(allLogs, levelFilter, search) {
         val q = search.trim().lowercase()
@@ -1330,7 +1328,7 @@ private fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                         .padding(8.dp)
                                 ) {
                                     Text(
-                                        text = "[${timeFmt.format(Date(entry.timestampMillis))}] [${entry.level}/${entry.tag}]",
+                                        text = "[${DateTimeFormatters.formatLogTime(entry.timestampMillis)}] [${entry.level}/${entry.tag}]",
                                         color = lvlColor,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,

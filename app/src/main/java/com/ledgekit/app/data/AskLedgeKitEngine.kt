@@ -175,6 +175,21 @@ object AskLedgeKitEngine {
             )
         }
 
+        // 0. Greetings & help
+        val strippedGreeting = q.replace(Regex("[!?.]+$"), "").trim()
+        val greetings = setOf("hi", "hello", "hey", "vanakkam", "good morning", "good afternoon", "good evening", "help", "what can you do")
+        if (strippedGreeting in greetings) {
+            return AskLedgeKitAnswer(
+                headline = "Hi! How can I help?",
+                primaryValue = "Ready to check your ledger",
+                details = listOf(
+                    "Spending & periods: \"spent today\", \"last year expenses\", \"Nov 2025\", \"all time\"",
+                    "Merchants & categories: \"Swiggy\", \"petrol\", \"top merchants\", \"category breakdown\"",
+                    "Balances & business: \"net worth\", \"wallet balances\", \"monthly business P&L\", \"pending loans\""
+                )
+            )
+        }
+
         val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
         val currentYm = YearMonth.from(today)
         val prevYm = currentYm.minusMonths(1)
@@ -475,6 +490,34 @@ object AskLedgeKitEngine {
                 details = listOf("${incTxs.size} income transaction(s)") + topSources,
                 matchingTransactions = incTxs.take(5)
             )
+        }
+
+        // 12b. Guard: don't blindly dump a monthly summary for unrecognized words (e.g. "poda", unmatched merchant)
+        val hasSummaryIntent = period.wasExplicit || listOf(
+            "spend", "spent", "spending", "expense", "expenses", "summary", "total", "overview",
+            "how much", "paid", "cost", "money", "cash", "transaction", "transactions", "report",
+            "saving", "savings", "budget"
+        ).any { q.contains(it) }
+
+        if (!hasSummaryIntent) {
+            return if (searchTokens.isNotEmpty()) {
+                AskLedgeKitAnswer(
+                    headline = "No matches for \"${query.trim()}\"",
+                    primaryValue = "0 results",
+                    details = listOf(
+                        "No transactions, categories, or wallets matched your query.",
+                        "Try asking: \"spent this month\", \"last year expenses\", \"Swiggy\", \"top merchants\", \"net worth\", or \"business P&L\"."
+                    )
+                )
+            } else {
+                AskLedgeKitAnswer(
+                    headline = "I didn't catch that",
+                    primaryValue = "Try a finance query",
+                    details = listOf(
+                        "Ask about a merchant (e.g. \"Swiggy\"), a time period (\"spent today\", \"last year expenses\"), or tap a quick prompt below."
+                    )
+                )
+            }
         }
 
         // 13. Rich overall Expense & Cash-Flow Summary for the requested period (including top 3 categories!)

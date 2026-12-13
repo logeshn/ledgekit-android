@@ -109,4 +109,20 @@ class LedgeKitIntelligenceEnginesTest {
         assertTrue(topMerchants.primaryValue.contains("Swiggy"))
         assertTrue(topMerchants.primaryValue.contains("₹1,250"))
     }
+
+    @Test
+    fun askLedgeKitHandlesUnrecognizedWordsAndGreetingsGracefully() {
+        val txs = listOf(
+            TransactionEntity(id = 1, walletId = 1, categoryId = 1, title = "Swiggy", amount = 800.0, amountPaise = 80_000L, type = TxType.EXPENSE, dateMillis = dec05)
+        )
+
+        val unknownAns = AskLedgeKitEngine.answer("poda", wallets, categories, txs, nowMillis = dec13, zoneId = zone)
+        assertEquals("0 results", unknownAns.primaryValue)
+        assertTrue(unknownAns.headline.contains("No matches"))
+        assertTrue(unknownAns.matchingTransactions.isEmpty())
+
+        val hiAns = AskLedgeKitEngine.answer("hi", wallets, categories, txs, nowMillis = dec13, zoneId = zone)
+        assertTrue(hiAns.headline.contains("Hi"))
+        assertTrue(hiAns.details.isNotEmpty())
+    }
 }

@@ -1,3 +1,12 @@
+## [4.7.0] - 2026-12-14 (versionCode 175)
+### Fixed
+- **Ask LedgeKit IME overlap:** Replaced the fixed `heightIn(min = 200.dp, max = 380.dp)` on the chat `LazyColumn` in `AskLedgeKitSheet.kt` with a flex `weight(1f)` layout inside a `fillMaxHeight(0.86f)` + `navigationBarsPadding()` + `imePadding()` sheet column, preventing the input composer from overlapping chat cards when the keyboard opens.
+- **Ask LedgeKit unrecognized queries:** Added greeting/help handling and a summary-intent guard in `AskLedgeKitEngine.kt` so unrecognized words or unmatched searches (e.g., `"poda"`) return a clean `"0 results"` / `"No matches"` card with example prompts instead of blindly dumping the monthly summary.
+
+### Changed
+- **Thread-safe `java.time` migration (batch 2):** Added 4 helpers (`formatDateTimeMinutes`, `formatTime12Hour`, `formatFullDayHeader`, `formatShortDayMonth`) to `DateTimeFormatters.kt` and migrated 7 more files off `SimpleDateFormat` (`OrderVaultReconciliation`, `OrderVaultStore`, `HomeScreen`, `SettingsScreen`, `RecurringBillsScreen`, `SplitBillsScreen`, `WeightTrackerScreen`).
+- Expanded `LedgeKitIntelligenceEnginesTest` and `DateTimeFormattersTest` to cover the new behavior.
+
 ## [4.6.1] - 2026-12-13 (versionCode 174)
 ### Fixed
 - Removed an unused leftover `SimpleDateFormat` declaration in `FinanceViewModel.repairAlreadySyncedOrderVaultData` that broke `:app:compileDebugKotlin` after migrating `FinanceViewModel` to `DateTimeFormatters`.

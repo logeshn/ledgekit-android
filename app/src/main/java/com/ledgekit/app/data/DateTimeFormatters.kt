@@ -30,6 +30,14 @@ object DateTimeFormatters {
         DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.US)
     private val SQL_TIMESTAMP: DateTimeFormatter =
         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
+    private val DATE_TIME_MINUTES: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.US)
+    private val TIME_12_HOUR: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("hh:mm a", Locale.US)
+    private val FULL_DAY_HEADER: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.US)
+    private val SHORT_DAY_MONTH: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("d MMM", Locale.US)
 
     fun formatShortDate(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochMilli(millis).atZone(zoneId).format(SHORT_DATE_TIME)
@@ -60,6 +68,18 @@ object DateTimeFormatters {
 
     fun formatSqlTimestamp(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochMilli(millis).atZone(zoneId).format(SQL_TIMESTAMP)
+
+    fun formatDateTimeMinutes(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(DATE_TIME_MINUTES)
+
+    fun formatTime12Hour(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(TIME_12_HOUR)
+
+    fun formatFullDayHeader(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(FULL_DAY_HEADER)
+
+    fun formatShortDayMonth(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(SHORT_DAY_MONTH)
 
     fun formatRelativeDateOnly(
         millis: Long,
