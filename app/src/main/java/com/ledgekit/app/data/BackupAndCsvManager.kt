@@ -91,7 +91,7 @@ object BackupAndCsvManager {
         val root = JSONObject()
         root.put("app", "LedgeKit")
         root.put("version", 4)
-        root.put("schemaVersion", 10)
+        root.put("schemaVersion", 11)
         root.put("exportedAt", System.currentTimeMillis())
 
         val wArr = JSONArray()
@@ -178,6 +178,18 @@ object BackupAndCsvManager {
                 val wtJson = WeightTrackerStore.exportSnapshotJsonSuspend(context)
                 root.put("weightTracker", JSONObject(wtJson))
             }
+            runCatching {
+                val bills = RecurringBillsStore.loadBillsSuspend(context)
+                root.put("recurringBills", JSONArray(RecurringBillsStore.serializeBillsJson(bills)))
+            }
+            runCatching {
+                val groups = SplitBillsStore.loadGroupsSuspend(context)
+                root.put("splitBills", JSONArray(SplitBillsStore.serializeGroupsJson(groups)))
+            }
+            runCatching {
+                val mileageJson = MileageStore.exportSnapshotJsonSuspend(context)
+                root.put("mileage", JSONObject(mileageJson))
+            }
         }
 
         root.put("checksumSha256", computeBackupChecksum(root))
@@ -200,6 +212,17 @@ object BackupAndCsvManager {
             digest.update(':'.code.toByte())
             digest.update(v.toByteArray(Charsets.UTF_8))
             digest.update('\n'.code.toByte())
+        }
+        // Include v11 secondary stores in checksum when present while staying backward-compatible with v4 backups
+        val optionalSecondaryKeys = listOf("recurringBills", "splitBills", "mileage")
+        for (k in optionalSecondaryKeys) {
+            if (root.has(k)) {
+                val v = root.opt(k)?.toString() ?: ""
+                digest.update(k.toByteArray(Charsets.UTF_8))
+                digest.update(':'.code.toByte())
+                digest.update(v.toByteArray(Charsets.UTF_8))
+                digest.update('\n'.code.toByte())
+            }
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
@@ -419,11 +442,36 @@ object BackupAndCsvManager {
                 }
             }
         }
-        if (context != null && root.has("weightTracker")) {
-            val wtObj = root.optJSONObject("weightTracker")
-            if (wtObj != null) {
-                // Non-fatal: Room finance ledger is already committed; isolate optional weight tracker restore
-                runCatching { WeightTrackerStore.importSnapshotJsonSuspend(context, wtObj.toString()) }
+        if (context != null) {
+            if (root.has("weightTracker")) {
+                val wtObj = root.optJSONObject("weightTracker")
+                if (wtObj != null) {
+                    runCatching { WeightTrackerStore.importSnapshotJsonSuspend(context, wtObj.toString()) }
+                }
+            }
+            if (root.has("recurringBills")) {
+                val rbArr = root.optJSONArray("recurringBills")
+                if (rbArr != null) {
+                    runCatching {
+                        val parsedBills = RecurringBillsStore.parseBillsJson(rbArr.toString())
+                        RecurringBillsStore.saveBillsSuspend(context, parsedBills)
+                    }
+                }
+            }
+            if (root.has("splitBills")) {
+                val sbArr = root.optJSONArray("splitBills")
+                if (sbArr != null) {
+                    runCatching {
+                        val parsedGroups = SplitBillsStore.parseGroupsJson(sbArr.toString())
+                        SplitBillsStore.replaceAllGroupsSuspend(context, parsedGroups)
+                    }
+                }
+            }
+            if (root.has("mileage")) {
+                val mObj = root.optJSONObject("mileage")
+                if (mObj != null) {
+                    runCatching { MileageStore.importSnapshotJsonSuspend(context, mObj.toString()) }
+                }
             }
         }
         return parsedTxs.size

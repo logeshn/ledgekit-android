@@ -2,6 +2,14 @@
 
 All notable changes to **LedgeKit** are documented here.
 
+## v4.0.19 (`versionCode = 153`)
+- **Foreign-Key-Safe Room `@Upsert` (`AppDao.kt`, `SecondaryDao.kt`):** Replaced all `@Insert(onConflict = OnConflictStrategy.REPLACE)` annotations on parent/upserted entities (`wallets`, `categories`, `budgets`, `goals`, `associated_titles`, `vault_orders`, `recurring_bills`, `split_groups`, `split_expenses`, `split_settlements`, `vehicle_profiles`, `fuel_fill_entries`, `weight_person_profiles`, `weight_entries`) with Room `@Upsert`. Prevents SQLite `REPLACE` (`DELETE` + `INSERT`) from throwing `SQLiteConstraintException` on `ON DELETE RESTRICT` foreign keys or silently cascade-deleting child rows (`split_expenses`, `split_settlements`, `fuel_fill_entries`, `weight_entries`, `associated_titles`).
+- **Complete 4-Store Backup & Restore (`BackupAndCsvManager.kt`, `SplitBillsStore.kt`, `MileageStore.kt`):** Extended `exportFullBackupJson`, `restoreFullBackupJson`, `computeBackupChecksum`, and `pre_restore_rollback` to cover all four Room v11 secondary stores (`recurringBills`, `splitBills`, `mileage`, and `weightTracker`) while remaining backward-compatible with older v4 backup files.
+- **Instrumented FK Upsert Safety Test (`ForeignKeyUpsertSafetyInstrumentedTest.kt`):** Added an in-memory Room instrumented test verifying that editing parent rows with active children neither throws nor loses/nulls child rows.
+
+## v4.0.18 (`versionCode = 152`)
+- **Build & CI Fixes:** Resolved missing imports/types after the `OrderVaultScreen` split and enabled KVM udev rules (`99-kvm4all.rules`) for the API 34 `x86_64` CI emulator job.
+
 ## v4.0.17 (`versionCode = 151`)
 - **Modularized `OrderVaultScreen` (3,774 → 1,679 lines):** Split the monolithic OrderVault screen into six focused files under `ui/screens/` with zero behavior changes:
   - `OrderVaultWebScripts.kt` (UA constants, trusted-origin guard, JS interceptor, and per-platform fetch scripts)

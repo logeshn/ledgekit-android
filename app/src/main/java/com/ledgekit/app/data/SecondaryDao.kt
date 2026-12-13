@@ -1,8 +1,7 @@
 package com.ledgekit.app.data
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
+import androidx.room.Upsert
 import androidx.room.Query
 
 @Dao
@@ -14,10 +13,10 @@ interface SecondaryDao {
     @Query("SELECT COUNT(*) FROM recurring_bills")
     suspend fun countRecurringBills(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertRecurringBill(bill: RecurringBillEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertRecurringBills(bills: List<RecurringBillEntity>)
 
     @Query("DELETE FROM recurring_bills WHERE id = :id")
@@ -45,13 +44,13 @@ interface SecondaryDao {
     @Query("SELECT * FROM split_settlements ORDER BY dateMillis DESC")
     suspend fun getAllSplitSettlements(): List<SplitSettlementEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertSplitGroup(group: SplitGroupEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertSplitExpenses(expenses: List<SplitExpenseEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertSplitSettlements(settlements: List<SplitSettlementEntity>)
 
     @Query("DELETE FROM split_expenses WHERE groupId = :groupId")
@@ -73,14 +72,20 @@ interface SecondaryDao {
     @Query("SELECT COUNT(*) FROM vehicle_profiles")
     suspend fun countVehicleProfiles(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertVehicleProfile(profile: VehicleProfileEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertVehicleProfiles(profiles: List<VehicleProfileEntity>)
 
     @Query("DELETE FROM vehicle_profiles WHERE name = :name")
     suspend fun deleteVehicleProfileByName(name: String)
+
+    @Query("DELETE FROM vehicle_profiles")
+    suspend fun clearVehicleProfiles()
+
+    @Query("DELETE FROM fuel_fill_entries")
+    suspend fun clearFuelFillEntries()
 
     @Query("SELECT * FROM fuel_fill_entries ORDER BY dateMillis DESC")
     suspend fun getFuelFillEntries(): List<FuelFillEntryEntity>
@@ -88,10 +93,10 @@ interface SecondaryDao {
     @Query("SELECT COUNT(*) FROM fuel_fill_entries")
     suspend fun countFuelFillEntries(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertFuelFillEntry(entry: FuelFillEntryEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertFuelFillEntries(entries: List<FuelFillEntryEntity>)
 
     @Query("DELETE FROM fuel_fill_entries WHERE id = :id")
@@ -107,10 +112,10 @@ interface SecondaryDao {
     @Query("SELECT COUNT(*) FROM weight_person_profiles")
     suspend fun countWeightPersonProfiles(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertWeightPersonProfile(profile: WeightPersonProfileEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertWeightPersonProfiles(profiles: List<WeightPersonProfileEntity>)
 
     @Query("DELETE FROM weight_person_profiles WHERE name = :name")
@@ -125,10 +130,10 @@ interface SecondaryDao {
     @Query("SELECT COUNT(*) FROM weight_entries")
     suspend fun countWeightEntries(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertWeightEntry(entry: WeightEntryEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertWeightEntries(entries: List<WeightEntryEntity>)
 
     @Query("DELETE FROM weight_entries WHERE id = :id")

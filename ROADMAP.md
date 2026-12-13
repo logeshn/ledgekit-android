@@ -1,6 +1,6 @@
 # LedgeKit: Roadmap to Million-User / Enterprise-Grade
 
-> **Current Build Baseline (Updated Dec 2026):** `v4.0.17` (`versionCode = 151`) • `compileSdk/targetSdk = 36` (Android 16) • Room DB `v11` (SQLCipher-encrypted)
+> **Current Build Baseline (Updated Dec 2026):** `v4.0.19` (`versionCode = 153`) • `compileSdk/targetSdk = 36` (Android 16) • Room DB `v11` (SQLCipher-encrypted)
 >
 > **Completed Hardening Milestones:**
 > - **PLAY-01 / LK-001 (DONE):** Upgraded `compileSdk` & `targetSdk` to API 36 (Android 16).

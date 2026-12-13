@@ -435,7 +435,112 @@ object MileageStore {
         }
     }
 
-    fun computeVehicleSummary(vehicleName: String, allEntries: List<FuelFillEntry>): VehicleMileageSummary {
+    suspend fun exportSnapshotJsonSuspend(context: Context): String {
+        val appCtx = context.applicationContext
+        val profiles = loadVehicleProfilesSuspend(appCtx)
+        val entries = loadEntriesSuspend(appCtx)
+        val root = JSONObject()
+        val pArr = JSONArray()
+        profiles.forEach { pr ->
+            pArr.put(
+                JSONObject().apply {
+                    put("name", pr.name)
+                    put("tankCapacityLiters", pr.tankCapacityLiters)
+                    put("reserveCapacityLiters", pr.reserveCapacityLiters)
+                }
+            )
+        }
+        val eArr = JSONArray()
+        entries.forEach { e ->
+            eArr.put(
+                JSONObject().apply {
+                    put("id", e.id)
+                    put("vehicleName", e.vehicleName)
+                    put("dateMillis", e.dateMillis)
+                    put("odometerKm", e.odometerKm)
+                    put("liters", e.liters)
+                    put("amountPaid", e.amountPaid)
+                    put("pricePerLiter", e.pricePerLiter)
+                    put("isFullTank", e.isFullTank)
+                    put("isReserve", e.isReserve)
+                    put("note", e.note)
+                    put("tripName", e.tripName)
+                    put("missedPreviousFill", e.missedPreviousFill)
+                    put("estimatedMissedLiters", e.estimatedMissedLiters)
+                    put("estimatedMissedSpend", e.estimatedMissedSpend)
+                }
+            )
+        }
+        root.put("profiles", pArr)
+        root.put("entries", eArr)
+        return root.toString()
+    }
+
+    suspend fun importSnapshotJsonSuspend(context: Context, jsonStr: String) {
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        val root = JSONObject(jsonStr)
+        val pArr = root.optJSONArray("profiles") ?: JSONArray()
+        val eArr = root.optJSONArray("entries") ?: JSONArray()
+        val profileMap = linkedMapOf<String, VehicleProfile>()
+        for (i in 0 until pArr.length()) {
+            val o = pArr.optJSONObject(i) ?: continue
+            val name = o.optString("name").trim()
+            if (name.isNotBlank() && !profileMap.containsKey(name.lowercase())) {
+                profileMap[name.lowercase()] = VehicleProfile(
+                    name = name,
+                    tankCapacityLiters = o.optDouble("tankCapacityLiters", 12.0).coerceAtLeast(1.0),
+                    reserveCapacityLiters = o.optDouble("reserveCapacityLiters", 2.0).coerceAtLeast(0.0)
+                )
+            }
+        }
+        val entries = mutableListOf<FuelFillEntry>()
+        for (i in 0 until eArr.length()) {
+            val o = eArr.optJSONObject(i) ?: continue
+            val rawName = o.optString("vehicleName").trim().ifBlank { "My Bike" }
+            val canonical = profileMap[rawName.lowercase()]?.name ?: rawName.also {
+                val isCar = it.contains("car", ignoreCase = true)
+                profileMap[it.lowercase()] = VehicleProfile(
+                    name = it,
+                    tankCapacityLiters = if (isCar) 40.0 else 12.0,
+                    reserveCapacityLiters = if (isCar) 6.0 else 2.0
+                )
+            }
+            entries.add(
+                FuelFillEntry(
+                    id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
+                    vehicleName = canonical,
+                    dateMillis = o.optLong("dateMillis", System.currentTimeMillis()),
+                    odometerKm = o.optDouble("odometerKm", 0.0),
+                    liters = o.optDouble("liters", 0.0),
+                    amountPaid = o.optDouble("amountPaid", 0.0),
+                    pricePerLiter = o.optDouble("pricePerLiter", 0.0),
+                    isFullTank = o.optBoolean("isFullTank", false),
+                    isReserve = o.optBoolean("isReserve", false),
+                    note = o.optString("note", ""),
+                    tripName = o.optString("tripName", ""),
+                    missedPreviousFill = o.optBoolean("missedPreviousFill", false),
+                    estimatedMissedLiters = o.optDouble("estimatedMissedLiters", 0.0),
+                    estimatedMissedSpend = o.optDouble("estimatedMissedSpend", 0.0)
+                )
+            )
+        }
+        val finalProfiles = profileMap.values.toList().ifEmpty { DEFAULT_PROFILES }
+        withContext(Dispatchers.IO) {
+            val db = AppDatabase.getInstance(appCtx)
+            val dao = db.secondaryDao()
+            db.withTransaction {
+                dao.clearFuelFillEntries()
+                dao.clearVehicleProfiles()
+                dao.upsertVehicleProfiles(finalProfiles.map { it.toEntity() })
+                if (entries.isNotEmpty()) {
+                    dao.upsertFuelFillEntries(entries.map { it.toEntity() })
+                }
+            }
+        }
+    }
+
+        fun computeVehicleSummary(vehicleName: String, allEntries: List<FuelFillEntry>): VehicleMileageSummary {
         val sortedAsc = allEntries
             .filter { it.vehicleName.equals(vehicleName, ignoreCase = true) }
             .sortedWith(compareBy<FuelFillEntry> { it.odometerKm }.thenBy { it.dateMillis })

@@ -12,7 +12,7 @@ interface AppDao {
     @Query("SELECT * FROM wallets ORDER BY id ASC")
     suspend fun getWalletsOnce(): List<WalletEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertWallet(wallet: WalletEntity): Long
 
     @Update
@@ -30,7 +30,7 @@ interface AppDao {
     @Query("SELECT * FROM categories ORDER BY id ASC")
     suspend fun getCategoriesOnce(): List<CategoryEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertCategory(category: CategoryEntity): Long
 
     @Update
@@ -193,7 +193,7 @@ interface AppDao {
     @Query("SELECT * FROM budgets ORDER BY id ASC")
     suspend fun getBudgetsOnce(): List<BudgetEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertBudget(budget: BudgetEntity): Long
 
     @Update
@@ -211,7 +211,7 @@ interface AppDao {
     @Query("SELECT * FROM goals ORDER BY id ASC")
     suspend fun getGoalsOnce(): List<GoalEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertGoal(goal: GoalEntity): Long
 
     @Update
@@ -229,10 +229,10 @@ interface AppDao {
     @Query("SELECT * FROM associated_titles ORDER BY id ASC")
     suspend fun getAssociatedTitlesOnce(): List<AssociatedTitleEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertAssociatedTitles(items: List<AssociatedTitleEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertAssociatedTitle(item: AssociatedTitleEntity): Long
 
     @Query("DELETE FROM associated_titles WHERE id = :id")
@@ -267,7 +267,7 @@ interface AppDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertVaultOrders(orders: List<VaultOrderEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertVaultOrder(order: VaultOrderEntity)
 
     @Query("DELETE FROM transactions WHERE sourceOrderId IN (:sourceOrderIds)")
@@ -276,7 +276,7 @@ interface AppDao {
     @Query("SELECT * FROM vault_orders WHERE canonicalId IN (:ids)")
     suspend fun getVaultOrdersByIds(ids: List<String>): List<VaultOrderEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertVaultOrders(orders: List<VaultOrderEntity>)
 
 

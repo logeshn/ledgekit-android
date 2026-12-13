@@ -257,7 +257,19 @@ object SplitBillsStore {
         }
     }
 
-    suspend fun deleteGroupSuspend(context: Context, groupId: String): List<SplitGroup> {
+    suspend fun replaceAllGroupsSuspend(context: Context, groups: List<SplitGroup>) {
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        withContext(Dispatchers.IO) {
+            val db = AppDatabase.getInstance(appCtx)
+            db.withTransaction {
+                db.secondaryDao().clearSplitGroups()
+                groups.forEach { upsertGroupInTx(db, it) }
+            }
+        }
+    }
+
+        suspend fun deleteGroupSuspend(context: Context, groupId: String): List<SplitGroup> {
         val appCtx = context.applicationContext
         ensureMigratedToRoomSuspend(appCtx)
         return withContext(Dispatchers.IO) {
