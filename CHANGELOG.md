@@ -2,6 +2,21 @@
 
 All notable changes to **LedgeKit** are documented here.
 
+## v4.0.22 (`versionCode = 156`)
+- **Docs & Repo Hygiene (`README.md`, `ROADMAP.md`, `PRIVACY_POLICY.md`, `SECURITY.md`, `CONTRIBUTING.md`):** Rewrote `ROADMAP.md` to eliminate stale v3.3.0 contradictions, updated `README.md` to v4.0.22 / Room v11, and added Play-ready `PRIVACY_POLICY.md`, `SECURITY.md`, and `CONTRIBUTING.md`.
+- **Security & Manifest Hardening:** Removed redundant `<domain-config>` and unused domains from `network_security_config.xml`, trimmed unused `flagIncludeNotImportantViews` from `swiggy_accessibility_service.xml`, capped `ledgekit://split?d=...` deep-link payloads (32 KB compressed / 256 KB decompressed) in `SplitBillsStore`, and hardened `docs/split.html` with strict CSP, size caps, single-quote escaping, and UPI ID validation.
+- **Google Drive Sync & Portable Encryption Foundation (`GoogleDriveAuthManager.kt`, `LedgeKitKeystoreManager.kt`):** Added exponential-backoff retry (3 attempts on 429/5xx/IOException), explicit HTTP 401 `DriveUnauthorizedException`, deterministic `conn.disconnect()` cleanup, `orderBy=modifiedTime desc` file lookup, and portable PBKDF2-HMAC-SHA256 + AES-256-GCM passphrase backup helpers (`encryptBackupWithPassphrase` / `decryptBackupWithPassphrase`).
+- **Home-Screen Widget (`LedgeKitWidgetProvider.kt`):** Replaced `Float` spend storage and hard-coded INR formatting with exact `Long` paise storage and dynamic primary-wallet currency formatting + unit tests (`SecurityAndWidgetHardeningTest.kt`).
+
+## v4.0.21 (`versionCode = 155`)
+- **Multi-Pass Odometer OCR Pipeline (`OdometerScanner.kt`):** Replaced single-pass raw `InputImage` OCR with an EXIF-normalized multi-pass on-device pipeline:
+  - Pass 1: Full EXIF-normalized frame (detects speedometer dial ticks `20..160`).
+  - Pass 2: Center 68% crop with percentile tone-mapping & highlight roll-off to recover digits washed out by sun glare on glass domes.
+  - Pass 3: Inverted-polarity center crop so both white-on-black main drums and black-on-white tenths wheels read cleanly.
+  - Pass 4 (adaptive fallback): Automatic `90°`, `270°`, and `±12°` deskew retries for sideways or tilted photos.
+  - Added spatial horizontal row-stitching (`extractAndStitchLines`) to recombine mechanical drum digits split by wheel dividers.
+- **Consensus Voting & 5-vs-6 Digit Analog Drum Fix (`OdometerParser`, `OdometerParserTest.kt`):** Fixed a bug where 5-digit analog readings (when OCR skips the white tenths wheel, e.g. `74119` or `01380`) were wrongly truncated to 4 digits; auto-drop now applies to 6-digit drum readings (`741579 → 74157`, `415238 → 41523`, `249825 → 24982`) or when `previousOdoKm` confirms 10x scale. Added cross-pass consensus scoring, expanded OCR lookalike normalization, and unit tests modeled on real Indian motorcycle clusters.
+
 ## v4.0.20 (`versionCode = 154`)
 - **Modularized `OrderVaultStore` (2,542 → 829 lines):** Split the monolithic OrderVault data layer into five cohesive files under `data/` while keeping 100% of `OrderVaultStore`'s public API intact:
   - `OrderVaultModels.kt` (`VaultPlatform`, `VaultOrder`, `VaultMergeResult`, `ConsolidatedMatchCandidate`, `AutoMatchAction`, `AutoMatchPlan`)

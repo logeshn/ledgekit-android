@@ -395,16 +395,32 @@ object SplitBillsStore {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bos.toByteArray())
     }
 
+    private const val MAX_SHARE_PAYLOAD_CHARS = 32_768
+    private const val MAX_SHARE_DECOMPRESSED_BYTES = 256 * 1024
+
     fun decodeSharePayload(payload: String): SplitGroup? {
         return runCatching {
             val cleaned = payload.trim()
                 .substringAfter("#")
                 .substringAfter("d=")
                 .substringBefore("&")
+            if (cleaned.isBlank() || cleaned.length > MAX_SHARE_PAYLOAD_CHARS) return null
             val compressed = Base64.getUrlDecoder().decode(cleaned)
-            val jsonStr = GZIPInputStream(ByteArrayInputStream(compressed))
-                .bufferedReader(Charsets.UTF_8)
-                .use { it.readText() }
+            val jsonStr = GZIPInputStream(ByteArrayInputStream(compressed)).use { gz ->
+                val out = ByteArrayOutputStream()
+                val buf = ByteArray(4096)
+                var total = 0
+                while (true) {
+                    val n = gz.read(buf)
+                    if (n <= 0) break
+                    total += n
+                    if (total > MAX_SHARE_DECOMPRESSED_BYTES) {
+                        throw IllegalArgumentException("Split link payload exceeds 256 KB safety limit.")
+                    }
+                    out.write(buf, 0, n)
+                }
+                out.toString(Charsets.UTF_8.name())
+            }
             jsonToGroup(JSONObject(jsonStr))
         }.getOrNull()
     }

@@ -265,7 +265,8 @@ class MainActivity : FragmentActivity() {
                     context = context,
                     todaySpend = todaySpend,
                     monthSpend = monthSpend,
-                    dueBillsCount = dueBillsCount
+                    dueBillsCount = dueBillsCount,
+                    currencySymbol = state.wallets.firstOrNull()?.currencySymbol ?: "₹"
                 )
 
                 if (com.ledgekit.app.data.SpendAlertManager.isAlertsEnabled(context)) {

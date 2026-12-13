@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none';" />
 <title>LedgeKit Split Bill Viewer</title>
 <style>
   :root { color-scheme: dark; }
@@ -33,30 +34,55 @@
 </div>
 <script>
 (async function() {
+  const MAX_HASH_LEN = 32768;
+  const MAX_DECOMPRESSED_BYTES = 262144;
+  const UPI_REGEX = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
   const app = document.getElementById('app');
-  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const rawHash = (location.hash || '').replace(/^#/, '').trim();
   if (!rawHash) {
     app.innerHTML = '<div class="card"><h1>LedgeKit Split Viewer</h1><p class="meta">Open a shared LedgeKit Split Bill link to view expenses and settlements here. All data stays privately inside the link — nothing is stored on any server.</p></div>';
     return;
   }
   try {
+    if (rawHash.length > MAX_HASH_LEN) {
+      throw new Error('Split link payload exceeds maximum allowed size.');
+    }
     const b64 = rawHash.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((rawHash.length + 3) % 4);
     const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
     const ds = new DecompressionStream('gzip');
-    const text = await new Response(new Blob([bytes]).stream().pipeThrough(ds)).text();
+    const reader = new Blob([bytes]).stream().pipeThrough(ds).getReader();
+    const chunks = [];
+    let totalBytes = 0;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_DECOMPRESSED_BYTES) {
+        throw new Error('Decompressed split payload exceeds safety limit.');
+      }
+      chunks.push(value);
+    }
+    const merged = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
+    const text = new TextDecoder('utf-8').decode(merged);
     const g = JSON.parse(text);
+    if (!g || typeof g !== 'object') {
+      throw new Error('Invalid split payload format.');
+    }
 
-    const members = Array.isArray(g.members) && g.members.length ? g.members : ['You'];
-    const expenses = Array.isArray(g.expenses) ? g.expenses : [];
-    const settlements = Array.isArray(g.settlements) ? g.settlements : [];
+    const validUpi = (typeof g.upiId === 'string' && UPI_REGEX.test(g.upiId.trim())) ? g.upiId.trim() : '';
+    const members = Array.isArray(g.members) && g.members.length ? g.members.slice(0, 100) : ['You'];
+    const expenses = Array.isArray(g.expenses) ? g.expenses.slice(0, 500) : [];
+    const settlements = Array.isArray(g.settlements) ? g.settlements.slice(0, 500) : [];
     const paid = {}, net = {};
     members.forEach(m => { paid[m] = 0; net[m] = 0; });
 
     let total = 0;
     for (const e of expenses) {
       const amt = Number(e.amount || 0);
-      if (amt <= 0) continue;
+      if (!Number.isFinite(amt) || amt <= 0) continue;
       total += amt;
       paid[e.paidBy] = (paid[e.paidBy] || 0) + amt;
       net[e.paidBy] = (net[e.paidBy] || 0) + amt;
@@ -73,6 +99,7 @@
     }
     for (const s of settlements) {
       const amt = Number(s.amount || 0);
+      if (!Number.isFinite(amt) || amt <= 0) continue;
       net[s.fromMember] = (net[s.fromMember] || 0) + amt;
       net[s.toMember] = (net[s.toMember] || 0) - amt;
     }
@@ -92,8 +119,8 @@
     const transfersHtml = transfers.length === 0
       ? '<div class="pos">✅ All settled! Everyone is square.</div>'
       : transfers.map(t => {
-          const upiBtn = (g.upiId && g.upiId.includes('@'))
-            ? `<a class="btn" href="upi://pay?pa=${encodeURIComponent(g.upiId)}&pn=${encodeURIComponent(g.name || 'Split')}&am=${t.amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(g.name || 'Split')}">Pay via UPI</a>`
+          const upiBtn = validUpi
+            ? `<a class="btn" href="upi://pay?pa=${encodeURIComponent(validUpi)}&pn=${encodeURIComponent(g.name || 'Split')}&am=${t.amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(g.name || 'Split')}">Pay via UPI</a>`
             : '';
           return `<div class="row"><div><strong>${esc(t.from)}</strong> → <strong>${esc(t.to)}</strong></div><div class="amt">₹${Math.round(t.amount)}${upiBtn}</div></div>`;
         }).join('');
@@ -109,13 +136,13 @@
       ? '<div class="meta">No expenses yet.</div>'
       : expenses.map(e => {
           const d = e.dateMillis ? new Date(e.dateMillis).toLocaleDateString('en-IN', { day:'2-digit', month:'short' }) : '';
-          return `<div class="row"><div><div class="title">${esc(e.title)}</div><div class="sub">Paid by ${esc(e.paidBy)}${d ? ' • ' + d : ''}</div></div><div class="amt">₹${Math.round(Number(e.amount || 0))}</div></div>`;
+          return `<div class="row"><div><div class="title">${esc(e.title)}</div><div class="sub">Paid by ${esc(e.paidBy)}${d ? ' • ' + esc(d) : ''}</div></div><div class="amt">₹${Math.round(Number(e.amount || 0))}</div></div>`;
         }).join('');
 
     app.innerHTML = `
       <div class="card">
         <h1>🧾 ${esc(g.name || 'Split Bill')}</h1>
-        <div class="meta">${members.length} members • ${expenses.length} expenses${g.upiId ? ' • UPI: ' + esc(g.upiId) : ''}</div>
+        <div class="meta">${members.length} members • ${expenses.length} expenses${validUpi ? ' • UPI: ' + esc(validUpi) : ''}</div>
         <div class="total">₹${Math.round(total)}</div>
         <a class="btn-app" href="ledgekit://split?d=${encodeURIComponent(rawHash)}">Open / Import in LedgeKit App</a>
       </div>

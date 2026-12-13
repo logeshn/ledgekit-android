@@ -68,7 +68,8 @@ class LedgeKitBackgroundWorker(
                 context = context,
                 todaySpend = todaySpend,
                 monthSpend = monthSpend,
-                dueBillsCount = dueBillsCount
+                dueBillsCount = dueBillsCount,
+                currencySymbol = wallets.firstOrNull()?.currencySymbol ?: "₹"
             )
 
             // 2. Evaluate Daily Smart Spend & Due Bill Alerts

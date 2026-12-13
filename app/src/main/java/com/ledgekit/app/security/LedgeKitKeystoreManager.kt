@@ -10,6 +10,9 @@ import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
 import javax.crypto.spec.GCMParameterSpec
 
 /**
@@ -168,5 +171,65 @@ object LedgeKitKeystoreManager {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
         return cipher.doFinal(ct)
+    }
+
+    private const val PASSPHRASE_ENVELOPE_FORMAT = "ledgekit_passphrase_gcm_v1"
+    private const val PBKDF2_ITERATIONS = 210_000
+    private const val PBKDF2_SALT_BYTES = 16
+
+    fun isPassphraseEncryptedBackup(raw: String): Boolean {
+        val trimmed = raw.trim()
+        if (!trimmed.startsWith("{")) return false
+        return runCatching {
+            JSONObject(trimmed).optString("format") == PASSPHRASE_ENVELOPE_FORMAT
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Encrypts a JSON backup payload with a user-supplied passphrase (PBKDF2-HMAC-SHA256 + AES-256-GCM)
+     * so cloud backups can be restored across different devices without relying on device-bound Keystore keys.
+     */
+    fun encryptBackupWithPassphrase(plainJson: String, passphrase: String): String {
+        require(passphrase.length >= 6) { "Backup passphrase must be at least 6 characters." }
+        val rng = SecureRandom()
+        val salt = ByteArray(PBKDF2_SALT_BYTES).also { rng.nextBytes(it) }
+        val iv = ByteArray(12).also { rng.nextBytes(it) }
+        val key = derivePassphraseKey(passphrase, salt, PBKDF2_ITERATIONS)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
+        val ct = cipher.doFinal(plainJson.toByteArray(Charsets.UTF_8))
+        return JSONObject().apply {
+            put("format", PASSPHRASE_ENVELOPE_FORMAT)
+            put("kdf", "PBKDF2WithHmacSHA256")
+            put("iterations", PBKDF2_ITERATIONS)
+            put("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+            put("iv", Base64.encodeToString(iv, Base64.NO_WRAP))
+            put("ciphertext", Base64.encodeToString(ct, Base64.NO_WRAP))
+        }.toString(2)
+    }
+
+    fun decryptBackupWithPassphrase(envelopeJson: String, passphrase: String): String {
+        val obj = JSONObject(envelopeJson.trim())
+        require(obj.optString("format") == PASSPHRASE_ENVELOPE_FORMAT) {
+            "Not a passphrase-encrypted LedgeKit backup."
+        }
+        val iterations = obj.optInt("iterations", PBKDF2_ITERATIONS).coerceIn(10_000, 1_000_000)
+        val salt = Base64.decode(obj.getString("salt"), Base64.NO_WRAP)
+        val iv = Base64.decode(obj.getString("iv"), Base64.NO_WRAP)
+        val ct = Base64.decode(obj.getString("ciphertext"), Base64.NO_WRAP)
+        val key = derivePassphraseKey(passphrase, salt, iterations)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+        return String(cipher.doFinal(ct), Charsets.UTF_8)
+    }
+
+    private fun derivePassphraseKey(passphrase: String, salt: ByteArray, iterations: Int): SecretKey {
+        val spec = PBEKeySpec(passphrase.toCharArray(), salt, iterations, 256)
+        return try {
+            val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+            SecretKeySpec(factory.generateSecret(spec).encoded, "AES")
+        } finally {
+            spec.clearPassword()
+        }
     }
 }

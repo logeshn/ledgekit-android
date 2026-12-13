@@ -6,9 +6,11 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.IOException
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
@@ -20,12 +22,16 @@ data class GoogleUserSession(
     val accessToken: String
 )
 
+class DriveUnauthorizedException(message: String) : IllegalStateException(message)
+
 object GoogleDriveAuthManager {
     private const val PREFS_NAME = "ledgekit_auth_prefs"
     private const val KEY_EMAIL = "user_email"
     private const val KEY_NAME = "user_name"
     private const val KEY_LAST_SYNC = "last_drive_sync"
     private const val BACKUP_FILENAME = "ledgekit-backup.json"
+    private const val MAX_RETRY_ATTEMPTS = 3
+    private const val BASE_BACKOFF_MS = 600L
 
     // Scopes: verified email + profile + private Drive appDataFolder (strictly isolated to this Google account)
     val REQUIRED_SCOPES: List<Scope> = listOf(
@@ -69,21 +75,62 @@ object GoogleDriveAuthManager {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
     }
 
+    private data class HttpResult(val code: Int, val body: String)
+
+    /**
+     * Executes an HTTP request with bounded exponential backoff on transient failures
+     * (IOException, HTTP 429, HTTP 5xx), deterministic connection cleanup, and explicit
+     * HTTP 401 detection via [DriveUnauthorizedException].
+     */
+    private suspend fun executeWithRetry(
+        label: String,
+        requestBlock: () -> HttpResult
+    ): HttpResult {
+        var lastError: Throwable? = null
+        for (attempt in 1..MAX_RETRY_ATTEMPTS) {
+            try {
+                val res = requestBlock()
+                if (res.code == 401) {
+                    throw DriveUnauthorizedException("$label failed (HTTP 401): Google session expired. Please sign in again.")
+                }
+                val isRetryableStatus = res.code == 429 || res.code in 500..599
+                if (!isRetryableStatus || attempt == MAX_RETRY_ATTEMPTS) {
+                    return res
+                }
+            } catch (e: DriveUnauthorizedException) {
+                throw e
+            } catch (e: IOException) {
+                lastError = e
+                if (attempt == MAX_RETRY_ATTEMPTS) {
+                    throw IllegalStateException("$label failed after $MAX_RETRY_ATTEMPTS attempts: ${e.message}", e)
+                }
+            }
+            delay(BASE_BACKOFF_MS * (1L shl (attempt - 1)))
+        }
+        throw IllegalStateException("$label failed: ${lastError?.message ?: "Unknown network error"}", lastError)
+    }
+
     // Fetch verified email & display name from Google UserInfo endpoint
     suspend fun fetchUserProfile(accessToken: String): Pair<String, String> = withContext(Dispatchers.IO) {
-        val url = URL("https://www.googleapis.com/oauth2/v3/userinfo")
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            setRequestProperty("Authorization", "Bearer $accessToken")
-            connectTimeout = 15000
-            readTimeout = 15000
+        val res = executeWithRetry("Google profile fetch") {
+            val url = URL("https://www.googleapis.com/oauth2/v3/userinfo")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("Authorization", "Bearer $accessToken")
+                connectTimeout = 15000
+                readTimeout = 15000
+            }
+            try {
+                val code = conn.responseCode
+                HttpResult(code, readResponse(conn, code in 200..299))
+            } finally {
+                conn.disconnect()
+            }
         }
-        val code = conn.responseCode
-        val body = readResponse(conn, code in 200..299)
-        if (code !in 200..299) {
-            throw IllegalStateException("Google profile fetch failed (HTTP $code)")
+        if (res.code !in 200..299) {
+            throw IllegalStateException("Google profile fetch failed (HTTP ${res.code})")
         }
-        val json = JSONObject(body)
+        val json = JSONObject(res.body)
         val email = json.optString("email", "").trim()
         if (email.isBlank()) {
             throw IllegalStateException("Email is mandatory. Please sign in with a valid Google account.")
@@ -93,21 +140,30 @@ object GoogleDriveAuthManager {
     }
 
     private suspend fun findBackupFileId(accessToken: String): String? = withContext(Dispatchers.IO) {
-        val queryUrl = URL(
-            "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=name%3D%27$BACKUP_FILENAME%27&fields=files(id,name,modifiedTime)"
-        )
-        val conn = (queryUrl.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            setRequestProperty("Authorization", "Bearer $accessToken")
-            connectTimeout = 15000
-            readTimeout = 15000
+        val res = executeWithRetry("Drive list") {
+            val queryUrl = URL(
+                "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder" +
+                    "&q=name%3D%27$BACKUP_FILENAME%27" +
+                    "&orderBy=modifiedTime%20desc&pageSize=100" +
+                    "&fields=files(id,name,modifiedTime)"
+            )
+            val conn = (queryUrl.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("Authorization", "Bearer $accessToken")
+                connectTimeout = 15000
+                readTimeout = 15000
+            }
+            try {
+                val code = conn.responseCode
+                HttpResult(code, readResponse(conn, code in 200..299))
+            } finally {
+                conn.disconnect()
+            }
         }
-        val code = conn.responseCode
-        val body = readResponse(conn, code in 200..299)
-        if (code !in 200..299) {
-            throw IllegalStateException("Drive list failed (HTTP $code): $body")
+        if (res.code !in 200..299) {
+            throw IllegalStateException("Drive list failed (HTTP ${res.code}): ${res.body}")
         }
-        val files = JSONObject(body).optJSONArray("files")
+        val files = JSONObject(res.body).optJSONArray("files")
         if (files != null && files.length() > 0) {
             files.getJSONObject(0).getString("id")
         } else null
@@ -117,21 +173,27 @@ object GoogleDriveAuthManager {
     suspend fun uploadBackupToDrive(accessToken: String, jsonContent: String): Unit = withContext(Dispatchers.IO) {
         val existingId = findBackupFileId(accessToken)
         if (existingId != null) {
-            val patchUrl = URL("https://www.googleapis.com/upload/drive/v3/files/$existingId?uploadType=media")
-            val conn = (patchUrl.openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                setRequestProperty("X-HTTP-Method-Override", "PATCH")
-                doOutput = true
-                setRequestProperty("Authorization", "Bearer $accessToken")
-                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                connectTimeout = 20000
-                readTimeout = 20000
+            val res = executeWithRetry("Drive update") {
+                val patchUrl = URL("https://www.googleapis.com/upload/drive/v3/files/$existingId?uploadType=media")
+                val conn = (patchUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    setRequestProperty("X-HTTP-Method-Override", "PATCH")
+                    doOutput = true
+                    setRequestProperty("Authorization", "Bearer $accessToken")
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    connectTimeout = 20000
+                    readTimeout = 20000
+                }
+                try {
+                    OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(jsonContent) }
+                    val code = conn.responseCode
+                    HttpResult(code, if (code in 200..299) "" else readResponse(conn, false))
+                } finally {
+                    conn.disconnect()
+                }
             }
-            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(jsonContent) }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                val err = readResponse(conn, false)
-                throw IllegalStateException("Drive update failed (HTTP $code): $err")
+            if (res.code !in 200..299) {
+                throw IllegalStateException("Drive update failed (HTTP ${res.code}): ${res.body}")
             }
         } else {
             val boundary = "ledgekit_boundary_${System.currentTimeMillis()}"
@@ -150,20 +212,26 @@ object GoogleDriveAuthManager {
                 append("\r\n--$boundary--")
             }
 
-            val postUrl = URL("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart")
-            val conn = (postUrl.openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                doOutput = true
-                setRequestProperty("Authorization", "Bearer $accessToken")
-                setRequestProperty("Content-Type", "multipart/related; boundary=$boundary")
-                connectTimeout = 20000
-                readTimeout = 20000
+            val res = executeWithRetry("Drive upload") {
+                val postUrl = URL("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart")
+                val conn = (postUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    setRequestProperty("Authorization", "Bearer $accessToken")
+                    setRequestProperty("Content-Type", "multipart/related; boundary=$boundary")
+                    connectTimeout = 20000
+                    readTimeout = 20000
+                }
+                try {
+                    OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(multipartBody) }
+                    val code = conn.responseCode
+                    HttpResult(code, if (code in 200..299) "" else readResponse(conn, false))
+                } finally {
+                    conn.disconnect()
+                }
             }
-            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(multipartBody) }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                val err = readResponse(conn, false)
-                throw IllegalStateException("Drive upload failed (HTTP $code): $err")
+            if (res.code !in 200..299) {
+                throw IllegalStateException("Drive upload failed (HTTP ${res.code}): ${res.body}")
             }
         }
     }
@@ -172,19 +240,25 @@ object GoogleDriveAuthManager {
     suspend fun downloadBackupFromDrive(accessToken: String): String = withContext(Dispatchers.IO) {
         val fileId = findBackupFileId(accessToken)
             ?: throw IllegalStateException("No LedgeKit backup found in this Google Drive account yet.")
-        val dlUrl = URL("https://www.googleapis.com/drive/v3/files/$fileId?alt=media")
-        val conn = (dlUrl.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            setRequestProperty("Authorization", "Bearer $accessToken")
-            connectTimeout = 20000
-            readTimeout = 20000
+        val res = executeWithRetry("Drive download") {
+            val dlUrl = URL("https://www.googleapis.com/drive/v3/files/$fileId?alt=media")
+            val conn = (dlUrl.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("Authorization", "Bearer $accessToken")
+                connectTimeout = 20000
+                readTimeout = 20000
+            }
+            try {
+                val code = conn.responseCode
+                HttpResult(code, readResponse(conn, code in 200..299))
+            } finally {
+                conn.disconnect()
+            }
         }
-        val code = conn.responseCode
-        val body = readResponse(conn, code in 200..299)
-        if (code !in 200..299) {
-            throw IllegalStateException("Drive download failed (HTTP $code): $body")
+        if (res.code !in 200..299) {
+            throw IllegalStateException("Drive download failed (HTTP ${res.code}): ${res.body}")
         }
-        body
+        res.body
     }
 
     private const val MAX_RESPONSE_BYTES = 20 * 1024 * 1024 // 20 MB cap
@@ -198,8 +272,11 @@ object GoogleDriveAuthManager {
                 connectTimeout = 10000
                 readTimeout = 10000
             }
-            conn.responseCode
-            conn.disconnect()
+            try {
+                conn.responseCode
+            } finally {
+                conn.disconnect()
+            }
         }
     }
 
