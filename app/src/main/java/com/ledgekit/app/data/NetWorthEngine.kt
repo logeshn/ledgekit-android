@@ -43,7 +43,7 @@ object NetWorthEngine {
         nowMillis: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): NetWorthSummary {
-        val endOfTodayMillis = LocalDate.ofInstant(Instant.ofEpochMilli(nowMillis), zoneId)
+        val endOfTodayMillis = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
             .plusDays(1)
             .atStartOfDay(zoneId)
             .toInstant()

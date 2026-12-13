@@ -71,7 +71,7 @@ object BusinessFinanceEngine {
         nowMillis: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): DailyBusinessClosing {
-        val today = LocalDate.ofInstant(Instant.ofEpochMilli(nowMillis), zoneId)
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
         val dayStart = today.atStartOfDay(zoneId).toInstant().toEpochMilli()
         val dayEnd = today.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
 
@@ -137,7 +137,7 @@ object BusinessFinanceEngine {
         nowMillis: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): MonthlyBusinessPnL {
-        val currentYm = YearMonth.from(LocalDate.ofInstant(Instant.ofEpochMilli(nowMillis), zoneId))
+        val currentYm = YearMonth.from(Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate())
         val prevYm = currentYm.minusMonths(1)
 
         val curStart = currentYm.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()

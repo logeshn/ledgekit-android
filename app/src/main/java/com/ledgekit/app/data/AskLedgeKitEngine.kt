@@ -49,7 +49,7 @@ object AskLedgeKitEngine {
             )
         }
 
-        val today = LocalDate.ofInstant(Instant.ofEpochMilli(nowMillis), zoneId)
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
         val currentYm = YearMonth.from(today)
         val prevYm = currentYm.minusMonths(1)
         val useLastMonth = q.contains("last month") || q.contains("previous month")

@@ -1,3 +1,6 @@
+## v4.1.4 (versionCode 164) — API 26 Lint Fix
+- Replaced `LocalDate.ofInstant(...)` (API 34+) with API 26-compatible `Instant.ofEpochMilli(...).atZone(zoneId).toLocalDate()` in `AskLedgeKitEngine`, `BusinessFinanceEngine`, and `NetWorthEngine` to fix all 4 Android Lint `[NewApi]` errors.
+
 ## v4.1.3 (versionCode 163) — OdometerParser Label-Boundary Fix
 - Fixed `OdometerParser.parse` in `OdometerScanner.kt` so label words (`ODO`, `TOTAL`, `TRIP`, `KM`) are stripped before digit-token matching, preventing letters like `O`/`D` in `"ODO 14523.8 km"` from merging across whitespace with adjacent digits.
 
