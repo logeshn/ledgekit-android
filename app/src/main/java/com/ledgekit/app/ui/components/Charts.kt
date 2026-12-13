@@ -35,6 +35,8 @@ fun formatDateWithYear(millis: Long): String = DateTimeFormatters.formatDateWith
 fun formatDateOnly(millis: Long, nowMillis: Long = System.currentTimeMillis()): String =
     DateTimeFormatters.formatRelativeDateOnly(millis, nowMillis)
 
+data class DonutSlice(val label: String, val value: Double, val color: Color)
+
 @Composable
 fun CategoryDonutChart(
     slices: List<DonutSlice>,

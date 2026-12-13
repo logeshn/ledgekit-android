@@ -1,3 +1,6 @@
+## v4.4.1 (versionCode 170) — Restore DonutSlice in Charts.kt
+- Restored `data class DonutSlice` in `ui/components/Charts.kt` after the `DateTimeFormatters` migration.
+
 ## v4.4.0 (versionCode 169) — Thread-Safe java.time Formatters, MainActivity Split & Dual UPI Capture
 - **Dual UPI Capture (Opt-In Live + Share/Paste):** Restored opt-in `UpiNotificationCaptureService` alongside the new `ACTION_SEND` Share & Settings **Paste UPI SMS** flow so both live auto-capture and manual paste/share work seamlessly.
 - **Thread-Safe `java.time` Formatters:** Added `DateTimeFormatters` (API 26+ `Instant.atZone`, zero shared `SimpleDateFormat`) + `DateTimeFormattersTest`, and migrated `ui/components/Charts.kt` date formatters off `SimpleDateFormat`.
