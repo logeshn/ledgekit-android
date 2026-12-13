@@ -503,7 +503,15 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             orderVaultSyncMutex.withLock {
                 val wallets = dao.getWalletsOnce()
                 val categories = dao.getCategoriesOnce()
-                val existingTxs = dao.getTransactionsOnce()
+                val datedOrders = vaultOrders.filter { it.hasValidDate && it.dateMillis > 0L }
+                val existingTxs = if (datedOrders.isNotEmpty()) {
+                    val padMs = 3L * 24L * 60L * 60L * 1000L
+                    val minMs = (datedOrders.minOf { it.dateMillis } - padMs).coerceAtLeast(0L)
+                    val maxMs = datedOrders.maxOf { it.dateMillis } + padMs
+                    dao.getTransactionsInRangeOnce(minMs, maxMs)
+                } else {
+                    dao.getTransactionsOnce()
+                }
                 val walletId = targetWalletId
                     ?: selectedWalletId.value
                     ?: wallets.firstOrNull()?.id

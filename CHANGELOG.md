@@ -2,6 +2,13 @@
 
 All notable changes to **LedgeKit** are documented here.
 
+## v4.1.0 (versionCode 160) — Architecture, Intelligence & Small-Business Hub
+- **On-Device Natural-Language Financial Assistant ("Ask LedgeKit"):** Added `AskLedgeKitEngine` and `AskLedgeKitSheet` for offline, zero-cloud queries covering net worth, monthly/category spending, top merchants, loans/IOUs, daily business closing, and monthly P&L.
+- **Net Worth & Small-Business Finance Hub:** Added `NetWorthEngine`, `BusinessFinanceEngine`, and `BusinessAndNetWorthScreen` tracking Net Worth (assets + lent receivables minus liabilities + borrowed payables), Daily Business Closing (cash sales, UPI/bank sales, expenses, net cash), and Monthly Business P&L.
+- **Home UX & Accessibility Polish:** Added Material 3 **Undo-on-Delete** Snackbar on Home (`vm.restoreTransaction`), quick-access **Ask AI** and **Net Worth** pills in `HomeScreen`, and explicit TalkBack `contentDescription` labels on all 5 bottom navigation icons.
+- **Modularization & Performance:** Split `OrderVaultInsightsView.kt` (2,044 → 1,157 lines) into `OrderVaultInsightsAnalytics.kt` and `OrderVaultInsightsComponents.kt`; added bounded `getTransactionsInRangeOnce` Room query for OrderVault order reconciliation instead of loading the full ledger.
+- **Build & Testing:** Migrated dependencies to Gradle Version Catalog (`gradle/libs.versions.toml` + `libs.*` in `app/build.gradle.kts`) and added `LedgeKitIntelligenceEnginesTest` unit test suite.
+
 ## v4.0.22 (`versionCode = 156`)
 - **Docs & Repo Hygiene (`README.md`, `ROADMAP.md`, `PRIVACY_POLICY.md`, `SECURITY.md`, `CONTRIBUTING.md`):** Rewrote `ROADMAP.md` to eliminate stale v3.3.0 contradictions, updated `README.md` to v4.0.22 / Room v11, and added Play-ready `PRIVACY_POLICY.md`, `SECURITY.md`, and `CONTRIBUTING.md`.
 - **Security & Manifest Hardening:** Removed redundant `<domain-config>` and unused domains from `network_security_config.xml`, trimmed unused `flagIncludeNotImportantViews` from `swiggy_accessibility_service.xml`, capped `ledgekit://split?d=...` deep-link payloads (32 KB compressed / 256 KB decompressed) in `SplitBillsStore`, and hardened `docs/split.html` with strict CSP, size caps, single-quote escaping, and UPI ID validation.

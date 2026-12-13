@@ -311,6 +311,8 @@ class MainActivity : FragmentActivity() {
             var showRecurringBills by rememberSaveable { mutableStateOf(false) }
             var showSplitBills by rememberSaveable { mutableStateOf(false) }
             var showWeightTracker by rememberSaveable { mutableStateOf(false) }
+            var showBusinessHub by rememberSaveable { mutableStateOf(false) }
+            var showAskLedgeKit by rememberSaveable { mutableStateOf(false) }
             var deepLinkedSplitGroupId by remember { mutableStateOf<String?>(null) }
             var pendingVaultCsv by remember { mutableStateOf("") }
             var pendingVaultJson by remember { mutableStateOf("") }
@@ -864,10 +866,19 @@ class MainActivity : FragmentActivity() {
                         onBack = { showWeightTracker = false },
                         onBackupDriveNow = { requestGoogleAuth(DriveAction.BACKUP) }
                     )
+                        } else if (showBusinessHub) {
+                    BusinessAndNetWorthScreen(
+                        state = state,
+                        onBack = { showBusinessHub = false },
+                        onOpenAskLedgeKit = { showAskLedgeKit = true }
+                    )
                         } else {
                     var homeFabVisible by remember { mutableStateOf(true) }
+                    val homeSnackbarHostState = remember { SnackbarHostState() }
+                    val homeSnackbarScope = rememberCoroutineScope()
                     LaunchedEffect(tab) { if (tab != 0) homeFabVisible = true }
                     Scaffold(
+                        snackbarHost = { SnackbarHost(homeSnackbarHostState) },
                         floatingActionButton = {
                             AnimatedVisibility(
                                 visible = !isImeVisible && (tab != 0 || homeFabVisible),
@@ -885,11 +896,11 @@ class MainActivity : FragmentActivity() {
                         bottomBar = {
                             if (!isImeVisible) {
                             NavigationBar(containerColor = Color(0xFF141821)) {
-                                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Home", maxLines = 1, softWrap = false, fontSize = 11.sp) })
-                                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.ReceiptLong, null) }, label = { Text("Activity", maxLines = 1, softWrap = false, fontSize = 11.sp) })
-                                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.PieChart, null) }, label = { Text("Budgets", maxLines = 1, softWrap = false, fontSize = 11.sp) })
-                                NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.Analytics, null) }, label = { Text("Insights", maxLines = 1, softWrap = false, fontSize = 11.sp) })
-                                NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.MoreHoriz, null) }, label = { Text("More", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, contentDescription = "Home") }, label = { Text("Home", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.ReceiptLong, contentDescription = "Activity") }, label = { Text("Activity", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.PieChart, contentDescription = "Budgets") }, label = { Text("Budgets", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                                NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.Analytics, contentDescription = "Insights") }, label = { Text("Insights", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                                NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.MoreHoriz, contentDescription = "More") }, label = { Text("More", maxLines = 1, softWrap = false, fontSize = 11.sp) })
                             }
                             }
                         }
@@ -905,7 +916,20 @@ class MainActivity : FragmentActivity() {
                                         editingTx = tx
                                         showAddSheet = true
                                     },
-                                    onDeleteTx = vm::deleteTransaction,
+                                    onDeleteTx = { tx ->
+                                        vm.deleteTransaction(tx)
+                                        homeSnackbarScope.launch {
+                                            homeSnackbarHostState.currentSnackbarData?.dismiss()
+                                            val res = homeSnackbarHostState.showSnackbar(
+                                                message = "Deleted ${tx.title.ifBlank { "transaction" }}",
+                                                actionLabel = "Undo",
+                                                duration = SnackbarDuration.Short
+                                            )
+                                            if (res == SnackbarResult.ActionPerformed) {
+                                                vm.restoreTransaction(tx)
+                                            }
+                                        }
+                                    },
                                     onImportCashewSql = {
                                         suppressNextRelock = true
                                         cashewSqlLauncher.launch(arrayOf("*/*"))
@@ -916,6 +940,8 @@ class MainActivity : FragmentActivity() {
                                     onOpenBills = { showRecurringBills = true },
                                     onOpenSplits = { showSplitBills = true },
                                     onOpenWeight = { showWeightTracker = true },
+                                    onOpenAskLedgeKit = { showAskLedgeKit = true },
+                                    onOpenBusinessHub = { showBusinessHub = true },
                                     onFabVisibleChange = { homeFabVisible = it }
                                 )
                                 1 -> CalendarScreen(
@@ -1060,6 +1086,13 @@ class MainActivity : FragmentActivity() {
                             )
                         }
                     }
+                        }
+
+                        if (showAskLedgeKit) {
+                            AskLedgeKitSheet(
+                                state = state,
+                                onDismiss = { showAskLedgeKit = false }
+                            )
                         }
 
                         if (state.biometricLockEnabled && !isUnlocked) {
