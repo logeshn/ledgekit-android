@@ -1,3 +1,7 @@
+## [4.6.1] - 2026-12-13 (versionCode 174)
+### Fixed
+- Removed an unused leftover `SimpleDateFormat` declaration in `FinanceViewModel.repairAlreadySyncedOrderVaultData` that broke `:app:compileDebugKotlin` after migrating `FinanceViewModel` to `DateTimeFormatters`.
+
 ## v4.6.0 (versionCode 173) — Smarter Ask LedgeKit Engine, Overlay-Only Trigger & UPI SMS Cleanup
 - **Removed Quick-Log UPI SMS Feature:** Deleted `UpiNotificationParser`, `UpiPendingCaptureStore`, the `ACTION_SEND` handler, Home pending card, and Settings paste card to keep LedgeKit lean and focused.
 - **Overlay-Only Ask LedgeKit (Zero "AI" Branding):** Removed the top `Ask AI` pill from `HomeScreen` so **Ask LedgeKit** lives cleanly as the floating overlay button above `+` (plus in Settings), and removed all "AI" labels across the UI.

@@ -1063,7 +1063,6 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             val allTxs = dao.getTransactionsOnce()
             val allCats = dao.getCategoriesOnce()
             val vaultOrders = OrderVaultStore.loadOrdersSuspend(app)
-            val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
             val (ovTxs, manualTxs) = allTxs.partition { !it.sourceOrderId.isNullOrBlank() }
 
