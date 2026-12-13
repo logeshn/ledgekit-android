@@ -64,6 +64,16 @@
                 android:resource="@xml/swiggy_accessibility_service" />
         </service>
 
+        <service
+            android:name=".notifications.UpiNotificationCaptureService"
+            android:exported="true"
+            android:label="@string/upi_capture_service_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

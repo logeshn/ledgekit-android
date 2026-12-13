@@ -1,3 +1,8 @@
+## v4.3.0 (versionCode 167) — Live Opt-In UPI & Bank Notification Auto-Capture
+- **Opt-In Notification Auto-Capture Service:** Added `UpiNotificationCaptureService` (`NotificationListenerService`, off by default, allowlisted Indian UPI/bank/SMS packages, 100% on-device) and encrypted `UpiPendingCaptureStore` with smart UTR/time-window deduplication.
+- **1-Tap Pending UPI Captures Inbox:** Captured payment alerts appear in a sleek **Pending UPI Captures** card on `HomeScreen` with 1-tap **Add** (logs straight to your active wallet) and **Skip** actions.
+- **Settings Opt-In Control:** Added **UPI & Bank Auto-Capture (Opt-In)** toggle card in Settings with live permission status and 1-tap Notification Access settings launcher, plus ProGuard keep rule and `UpiPendingCaptureStoreTest` unit tests.
+
 ## v4.2.1 (versionCode 166) — UPI Credit Merchant Parser Fix
 - Updated `UpiNotificationParser` to prioritize `from/by <sender>` over `to your A/c` on credit/income SMS alerts so bank credit messages extract the sender name cleanly.
 

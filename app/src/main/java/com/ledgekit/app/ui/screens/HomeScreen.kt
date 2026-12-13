@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.Money
+import com.ledgekit.app.data.PendingUpiCapture
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatCompactINR
@@ -73,6 +74,9 @@ fun HomeScreen(
     onOpenWeight: () -> Unit = {},
     onOpenAskLedgeKit: () -> Unit = {},
     onOpenBusinessHub: () -> Unit = {},
+    pendingUpiCaptures: List<PendingUpiCapture> = emptyList(),
+    onApproveUpiCapture: (PendingUpiCapture) -> Unit = {},
+    onDismissUpiCapture: (PendingUpiCapture) -> Unit = {},
     onFabVisibleChange: (Boolean) -> Unit = {}
 ) {
     var dialPage by remember { mutableIntStateOf(0) }
@@ -395,6 +399,78 @@ fun HomeScreen(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium
                         )
+                    }
+                }
+
+                if (pendingUpiCaptures.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF131B2E),
+                        border = BorderStroke(1.dp, Color(0xFF6366F1).copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Pending UPI Captures (${pendingUpiCaptures.size})",
+                                    color = Color(0xFFE0E7FF),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "1-tap log",
+                                    color = Color(0xFFA5B4FC),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            pendingUpiCaptures.take(3).forEach { cap ->
+                                val isCredit = cap.type == TxType.INCOME
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = cap.merchant,
+                                            color = Color.White,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${cap.sourceApp} • ${if (isCredit) "Credit" else "Debit"} • ${formatINR(Money.fromPaise(cap.amountPaise))}",
+                                            color = if (isCredit) Color(0xFF34D399) else Color(0xFFFCA5A5),
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        TextButton(
+                                            onClick = { onDismissUpiCapture(cap) },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Text("Skip", fontSize = 12.sp, color = Color(0xFF94A3B8))
+                                        }
+                                        Button(
+                                            onClick = { onApproveUpiCapture(cap) },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                                            shape = RoundedCornerShape(99.dp)
+                                        ) {
+                                            Text("Add", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 

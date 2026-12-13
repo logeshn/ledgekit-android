@@ -53,7 +53,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TxType
+import com.ledgekit.app.data.UpiPendingCaptureStore
 import com.ledgekit.app.ui.screens.*
 import com.ledgekit.app.ui.theme.LedgeKitTheme
 import com.ledgekit.app.viewmodel.FinanceViewModel
@@ -313,6 +315,8 @@ class MainActivity : FragmentActivity() {
             var showWeightTracker by rememberSaveable { mutableStateOf(false) }
             var showBusinessHub by rememberSaveable { mutableStateOf(false) }
             var showAskLedgeKit by rememberSaveable { mutableStateOf(false) }
+            val pendingUpiCaptures by UpiPendingCaptureStore.pendingFlow.collectAsState()
+            LaunchedEffect(Unit) { UpiPendingCaptureStore.hydrate(context) }
             var deepLinkedSplitGroupId by remember { mutableStateOf<String?>(null) }
             var pendingVaultCsv by remember { mutableStateOf("") }
             var pendingVaultJson by remember { mutableStateOf("") }
@@ -954,6 +958,38 @@ class MainActivity : FragmentActivity() {
                                     onOpenWeight = { showWeightTracker = true },
                                     onOpenAskLedgeKit = { showAskLedgeKit = true },
                                     onOpenBusinessHub = { showBusinessHub = true },
+                                    pendingUpiCaptures = pendingUpiCaptures,
+                                    onApproveUpiCapture = { cap ->
+                                        val walletId = state.selectedWalletId ?: state.wallets.firstOrNull()?.id
+                                        val isIncome = cap.type == TxType.INCOME
+                                        val catId = state.categories.firstOrNull { it.isIncome == isIncome }?.id
+                                            ?: state.categories.firstOrNull()?.id
+                                        if (walletId != null && catId != null) {
+                                            val tx = TransactionEntity(
+                                                walletId = walletId,
+                                                categoryId = catId,
+                                                title = Money.sanitizeText(cap.merchant),
+                                                note = buildString {
+                                                    append("Auto-captured via ${cap.sourceApp}")
+                                                    if (!cap.referenceId.isNullOrBlank()) append(" • Ref ${cap.referenceId}")
+                                                },
+                                                amount = Money.fromPaise(cap.amountPaise),
+                                                amountPaise = cap.amountPaise,
+                                                type = cap.type,
+                                                dateMillis = cap.capturedAtMillis,
+                                                isPaid = true
+                                            )
+                                            vm.addTransactions(listOf(tx))
+                                            UpiPendingCaptureStore.remove(context, cap.id)
+                                            homeSnackbarScope.launch {
+                                                homeSnackbarHostState.currentSnackbarData?.dismiss()
+                                                homeSnackbarHostState.showSnackbar("Logged ${cap.merchant}")
+                                            }
+                                        }
+                                    },
+                                    onDismissUpiCapture = { cap ->
+                                        UpiPendingCaptureStore.remove(context, cap.id)
+                                    },
                                     onFabVisibleChange = { homeFabVisible = it }
                                 )
                                 1 -> CalendarScreen(

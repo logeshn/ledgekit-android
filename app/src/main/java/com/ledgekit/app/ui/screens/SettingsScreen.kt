@@ -42,6 +42,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import com.ledgekit.app.data.*
+import com.ledgekit.app.notifications.UpiNotificationCaptureService
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.viewmodel.FinanceUiState
@@ -286,6 +287,62 @@ fun SettingsScreen(
                         Text("100% offline natural-language answers on spend, net worth & P&L", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null)
+                }
+            }
+        }
+
+        // Opt-In UPI & Bank Notification Auto-Capture Card
+        item {
+            val upiCtx = LocalContext.current
+            var upiCaptureEnabled by remember { mutableStateOf(UpiPendingCaptureStore.isEnabled(upiCtx)) }
+            val hasNotifAccess = UpiNotificationCaptureService.isNotificationAccessGranted(upiCtx)
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.NotificationsActive, contentDescription = "UPI Auto-Capture", tint = Color(0xFF38BDF8), modifier = Modifier.size(26.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("UPI & Bank Auto-Capture (Opt-In)", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(
+                                text = when {
+                                    upiCaptureEnabled && hasNotifAccess -> "Active — GPay, PhonePe, Paytm & bank alerts queue on Home for 1-tap logging"
+                                    upiCaptureEnabled -> "Enabled — grant Notification Access so LedgeKit can read payment alerts locally"
+                                    else -> "Off — turn on to auto-detect UPI & bank alerts 100% offline"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = upiCaptureEnabled,
+                            onCheckedChange = { enable ->
+                                upiCaptureEnabled = enable
+                                UpiPendingCaptureStore.setEnabled(upiCtx, enable)
+                                if (enable && !UpiNotificationCaptureService.isNotificationAccessGranted(upiCtx)) {
+                                    UpiNotificationCaptureService.openNotificationAccessSettings(upiCtx)
+                                }
+                            }
+                        )
+                    }
+                    if (upiCaptureEnabled && !hasNotifAccess) {
+                        OutlinedButton(
+                            onClick = { UpiNotificationCaptureService.openNotificationAccessSettings(upiCtx) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Grant Notification Access")
+                        }
+                    }
                 }
             }
         }
