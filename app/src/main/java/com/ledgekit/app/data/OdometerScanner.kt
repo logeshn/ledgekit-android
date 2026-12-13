@@ -208,7 +208,14 @@ object OdometerParser {
             val lineHasTrip = TRIP_LABEL_REGEX.containsMatchIn(line)
             val lineHasKm = KM_LABEL_REGEX.containsMatchIn(line) || KM_LABEL_REGEX.containsMatchIn(contextWindow)
 
-            for (match in NUMBER_TOKEN_REGEX.findAll(cleanedLine)) {
+            // Strip label words (ODO/TOTAL/TRIP/KM) after reading line context so letters like 'O'/'D'/'T'
+            // cannot glue onto adjacent digits across whitespace (e.g. "ODO 14523" -> "00014523").
+            val tokenScanLine = cleanedLine
+                .let { ODO_LABEL_REGEX.replace(it, " ") }
+                .let { TRIP_LABEL_REGEX.replace(it, " ") }
+                .let { KM_LABEL_REGEX.replace(it, " ") }
+
+            for (match in NUMBER_TOKEN_REGEX.findAll(tokenScanLine)) {
                 val rawTok = match.groupValues[1].trim()
                 val normalized = normalizeOcrDigits(rawTok)
                 if (normalized.isBlank()) continue

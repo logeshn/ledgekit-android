@@ -1,3 +1,6 @@
+## v4.1.3 (versionCode 163) — OdometerParser Label-Boundary Fix
+- Fixed `OdometerParser.parse` in `OdometerScanner.kt` so label words (`ODO`, `TOTAL`, `TRIP`, `KM`) are stripped before digit-token matching, preventing letters like `O`/`D` in `"ODO 14523.8 km"` from merging across whitespace with adjacent digits.
+
 ## v4.1.2 (versionCode 162) — Unit Test Compile Fix
 - Fixed `SplitExpense` → `SplitExpenseItem` reference in `SecurityAndWidgetHardeningTest.kt`.
 
