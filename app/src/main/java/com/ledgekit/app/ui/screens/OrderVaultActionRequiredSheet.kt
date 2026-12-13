@@ -29,14 +29,14 @@ internal fun OrderVaultActionRequiredSheet(
     orders: List<VaultOrder>,
     existingTransactions: List<TransactionEntity>,
     categories: List<CategoryEntity>,
-    syncWalletId: Long,
-    syncCategoryId: Long,
+    syncWalletId: Long?,
+    syncCategoryId: Long?,
     smartCategoryEnabled: Boolean,
     onDismiss: () -> Unit,
     onAutoReconcileOldRecords: (List<VaultOrder>, (Int, Int) -> Unit) -> Unit,
     onMergeOrdersIntoTx: (List<VaultOrder>, TransactionEntity, (String) -> Unit) -> Unit,
     onMergeOrderIntoTx: (VaultOrder, TransactionEntity, (String) -> Unit) -> Unit,
-    onImportToLedger: (List<VaultOrder>, Long, Long?, Boolean) -> Unit,
+    onImportToLedger: (List<VaultOrder>, Long?, Long?, Boolean) -> Unit,
     onDismissOrder: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -311,8 +311,7 @@ internal fun OrderVaultActionRequiredSheet(
                                     }
                                     OutlinedButton(
                                         onClick = {
-                                            OrderVaultStore.dismissOrder(context, o.id)
-                                            dismissedOrderIds = OrderVaultStore.loadDismissedOrderIds(context)
+                                            onDismissOrder(o.id)
                                         },
                                         modifier = Modifier.weight(1f)
                                     ) {

@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import android.webkit.CookieManager
 import com.ledgekit.app.data.VaultPlatform
 
 internal enum class VaultSortMode(val label: String) {
@@ -603,4 +604,3 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
 })();
 """
 
-@OptIn(ExperimentalMaterial3Api::class)
