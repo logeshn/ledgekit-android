@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.AskLedgeKitEngine
+import com.ledgekit.app.data.effectiveAmountPaise
 import com.ledgekit.app.viewmodel.FinanceUiState
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

@@ -783,7 +783,7 @@ object OrderVaultStore {
     fun resolveSmartCategoryId(
         order: VaultOrder,
         categories: List<CategoryEntity>,
-        fallbackCategoryId: Long
+        fallbackCategoryId: Long?
     ): Long = OrderVaultReconciliation.resolveSmartCategoryId(order, categories, fallbackCategoryId)
 
     fun formatCategoryPath(categoryId: Long, categories: List<CategoryEntity>): String =
@@ -798,8 +798,9 @@ object OrderVaultStore {
 
     fun buildCleanLedgerTitle(
         order: VaultOrder,
-        allOrders: List<VaultOrder> = listOf(order)
-    ): String = OrderVaultReconciliation.buildCleanLedgerTitle(order, allOrders)
+        resolvedCategoryName: String?,
+        formattedCategoryPath: String? = null
+    ): String = OrderVaultReconciliation.buildCleanLedgerTitle(order, resolvedCategoryName, formattedCategoryPath)
 
     fun buildCleanLedgerNote(order: VaultOrder): String =
         OrderVaultReconciliation.buildCleanLedgerNote(order)
@@ -808,17 +809,30 @@ object OrderVaultStore {
         OrderVaultReconciliation.buildMergedLedgerNote(existingNote, orders)
 
     fun findConsolidatedMatchesForOrder(
-        targetOrder: VaultOrder,
-        allUnsyncedOrders: List<VaultOrder>,
-        existingTransactions: List<TransactionEntity>
+        order: VaultOrder,
+        peerUnmatchedOrders: List<VaultOrder>,
+        allVaultOrders: List<VaultOrder>,
+        existingTransactions: List<TransactionEntity>,
+        windowDays: Int = 1
     ): List<ConsolidatedMatchCandidate> =
-        OrderVaultReconciliation.findConsolidatedMatchesForOrder(targetOrder, allUnsyncedOrders, existingTransactions)
+        OrderVaultReconciliation.findConsolidatedMatchesForOrder(
+            order = order,
+            peerUnmatchedOrders = peerUnmatchedOrders,
+            allVaultOrders = allVaultOrders,
+            existingTransactions = existingTransactions,
+            windowDays = windowDays
+        )
 
     fun planAutoMatchReconciliation(
-        orders: List<VaultOrder>,
-        existingTransactions: List<TransactionEntity>
+        unmatchedOrders: List<VaultOrder>,
+        allVaultOrders: List<VaultOrder>,
+        allTransactions: List<TransactionEntity>
     ): AutoMatchPlan =
-        OrderVaultReconciliation.planAutoMatchReconciliation(orders, existingTransactions)
+        OrderVaultReconciliation.planAutoMatchReconciliation(
+            unmatchedOrders = unmatchedOrders,
+            allVaultOrders = allVaultOrders,
+            allTransactions = allTransactions
+        )
 
     fun isOrderVaultSyncedTx(tx: TransactionEntity): Boolean =
         OrderVaultReconciliation.isOrderVaultSyncedTx(tx)
