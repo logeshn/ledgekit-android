@@ -1,24 +1,32 @@
 package com.ledgekit.app.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -29,10 +37,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,44 +52,76 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ledgekit.app.data.AskLedgeKitAnswer
 import com.ledgekit.app.data.AskLedgeKitEngine
 import com.ledgekit.app.data.effectiveAmountPaise
 import com.ledgekit.app.viewmodel.FinanceUiState
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+private data class AskChatTurn(
+    val id: Long,
+    val question: String,
+    val answer: AskLedgeKitAnswer
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AskLedgeKitSheet(
     state: FinanceUiState,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var query by remember { mutableStateOf("") }
-    var activeQuery by remember { mutableStateOf("What is my net worth?") }
+    var draftQuery by remember { mutableStateOf("") }
+    var nextTurnId by remember { mutableStateOf(1L) }
+    val chatTurns = remember { mutableStateListOf<AskChatTurn>() }
+    val listState = rememberLazyListState()
 
-    val answer = remember(activeQuery, state.wallets, state.categories, state.transactions) {
-        AskLedgeKitEngine.answer(
-            query = activeQuery,
+    val sym = state.wallets.firstOrNull()?.currencySymbol ?: "₹"
+
+    fun sendQuestion(raw: String) {
+        val cleaned = raw.trim()
+        if (cleaned.isBlank()) return
+        val answer = AskLedgeKitEngine.answer(
+            query = cleaned,
             wallets = state.wallets,
             categories = state.categories,
             transactions = state.transactions
         )
+        chatTurns.add(AskChatTurn(id = nextTurnId++, question = cleaned, answer = answer))
+        draftQuery = ""
     }
+
+    LaunchedEffect(chatTurns.size) {
+        if (chatTurns.isNotEmpty()) {
+            listState.animateScrollToItem(chatTurns.lastIndex)
+        }
+    }
+
+    val quickPrompts = listOf(
+        "What is my net worth?",
+        "How much did I spend this month?",
+        "Top merchants this month",
+        "Which category increased vs last month?",
+        "Forecast my spending",
+        "Daily business closing",
+        "Monthly business P&L",
+        "Pending loans & IOUs"
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
+        sheetState = sheetState
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 28.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .imePadding()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp)
         ) {
+            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -88,120 +131,226 @@ fun AskLedgeKitSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = "Ask LedgeKit",
-                        tint = Color(0xFF818CF8),
-                        modifier = Modifier.size(22.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .background(Color(0xFF312E81), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = "Ask LedgeKit AI",
+                            tint = Color(0xFFA5B4FC),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                     Column {
                         Text(
-                            text = "Ask LedgeKit",
+                            text = "Ask LedgeKit AI",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "100% on-device • zero cloud uploads",
-                            style = MaterialTheme.typography.bodySmall,
+                            text = "Interactive offline chat • live local ledger",
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Close Ask LedgeKit")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (chatTurns.isNotEmpty()) {
+                        IconButton(onClick = { chatTurns.clear() }) {
+                            Icon(
+                                imageVector = Icons.Default.DeleteSweep,
+                                contentDescription = "Clear chat",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Close Ask LedgeKit")
+                    }
                 }
             }
 
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Ask about food, net worth, profit, forecast…") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {
-                    if (query.isNotBlank()) activeQuery = query
-                }),
-                trailingIcon = {
-                    IconButton(onClick = {
-                        if (query.isNotBlank()) activeQuery = query
-                    }) {
-                        Icon(Icons.Default.Send, contentDescription = "Run financial query")
-                    }
-                }
-            )
+            Spacer(Modifier.height(8.dp))
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            // Interactive chat conversation thread
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 200.dp, max = 380.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(vertical = 4.dp)
             ) {
-                AskLedgeKitEngine.SUGGESTED_PROMPTS.forEach { prompt ->
-                    AssistChip(
-                        onClick = {
-                            query = prompt
-                            activeQuery = prompt
-                        },
-                        label = { Text(prompt, fontSize = 12.sp) }
-                    )
-                }
-            }
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                )
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = answer.headline,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color(0xFF818CF8),
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = answer.primaryValue,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    answer.details.forEach { detail ->
-                        Text(
-                            text = "• $detail",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (answer.matchingTransactions.isNotEmpty()) {
-                        Spacer(Modifier.height(4.dp))
-                        HorizontalDivider()
-                        Text(
-                            text = "Recent matching transactions",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        val sym = state.wallets.firstOrNull()?.currencySymbol ?: "₹"
-                        answer.matchingTransactions.take(5).forEach { tx ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
+                if (chatTurns.isEmpty()) {
+                    item {
+                        Card(
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
                                 Text(
-                                    text = tx.title.ifBlank { "Transaction" },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1
+                                    text = "Ask me anything about your money",
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.titleSmall
                                 )
+                                Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = AskLedgeKitEngine.formatMoney(tx.effectiveAmountPaise, sym),
+                                    text = "Type a merchant, category, or question below (like \"Swiggy this month\", \"net worth\", or \"daily closing\"), or tap any quick prompt.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Bold
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
+                    }
+                }
+
+                items(chatTurns, key = { it.id }) { turn ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // User message bubble (right-aligned)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp),
+                                color = Color(0xFF312E81),
+                                modifier = Modifier.widthIn(max = 280.dp)
+                            ) {
+                                Text(
+                                    text = turn.question,
+                                    color = Color(0xFFE0E7FF),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+
+                        // Assistant answer card (left-aligned)
+                        Card(
+                            shape = RoundedCornerShape(4.dp, 16.dp, 16.dp, 16.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Text(
+                                    text = turn.answer.headline,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = turn.answer.primaryValue,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                turn.answer.details.forEach { detail ->
+                                    Text(
+                                        text = "• $detail",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(vertical = 1.5.dp)
+                                    )
+                                }
+
+                                if (turn.answer.matchingTransactions.isNotEmpty()) {
+                                    Spacer(Modifier.height(8.dp))
+                                    HorizontalDivider()
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = "Matching transactions (${turn.answer.matchingTransactions.size})",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    turn.answer.matchingTransactions.take(5).forEach { tx ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 2.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = tx.title.ifBlank { "Transaction" },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                text = AskLedgeKitEngine.formatMoney(tx.effectiveAmountPaise, sym),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            // Horizontal tappable suggestion strip (acts as 1-tap chat replies)
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(quickPrompts) { prompt ->
+                    AssistChip(
+                        onClick = { sendQuestion(prompt) },
+                        label = { Text(prompt, fontSize = 12.sp, maxLines = 1) }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            // Interactive chat composer at the bottom
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = draftQuery,
+                    onValueChange = { draftQuery = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("Ask e.g. Swiggy spend, net worth, P&L…") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(
+                        onSend = { sendQuestion(draftQuery) }
+                    )
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = if (draftQuery.isNotBlank()) Color(0xFF4F46E5) else MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    IconButton(
+                        onClick = { sendQuestion(draftQuery) },
+                        enabled = draftQuery.isNotBlank()
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Send question",
+                            tint = if (draftQuery.isNotBlank()) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

@@ -885,11 +885,23 @@ class MainActivity : FragmentActivity() {
                                 enter = fadeIn() + scaleIn(),
                                 exit = fadeOut() + scaleOut()
                             ) {
-                                FloatingActionButton(onClick = {
-                                    editingTx = null
-                                    showAddSheet = true
-                                }) {
-                                    Icon(Icons.Default.Add, contentDescription = "Add Transaction")
+                                Column(
+                                    horizontalAlignment = Alignment.End,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    SmallFloatingActionButton(
+                                        onClick = { showAskLedgeKit = true },
+                                        containerColor = Color(0xFF312E81),
+                                        contentColor = Color(0xFFE0E7FF)
+                                    ) {
+                                        Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit AI")
+                                    }
+                                    FloatingActionButton(onClick = {
+                                        editingTx = null
+                                        showAddSheet = true
+                                    }) {
+                                        Icon(Icons.Default.Add, contentDescription = "Add Transaction")
+                                    }
                                 }
                             }
                         },
@@ -973,6 +985,8 @@ class MainActivity : FragmentActivity() {
                                     onOpenBills = { showRecurringBills = true },
                                     onOpenSplits = { showSplitBills = true },
                                     onOpenWeight = { showWeightTracker = true },
+                                    onOpenAskLedgeKit = { showAskLedgeKit = true },
+                                    onOpenBusinessHub = { showBusinessHub = true },
                                     onToggleBiometricLock = { enable ->
                                         if (enable) {
                                             if (!canUseBiometricAuth()) {

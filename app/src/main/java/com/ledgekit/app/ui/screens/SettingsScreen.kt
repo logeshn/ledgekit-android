@@ -105,7 +105,9 @@ fun SettingsScreen(
     onOpenMileage: () -> Unit = {},
     onOpenBills: () -> Unit = {},
     onOpenSplits: () -> Unit = {},
-    onOpenWeight: () -> Unit = {}
+    onOpenWeight: () -> Unit = {},
+    onOpenAskLedgeKit: () -> Unit = {},
+    onOpenBusinessHub: () -> Unit = {}
 ) {
     var showEditDataSheet by remember { mutableStateOf(false) }
     var activeEditSection by remember { mutableStateOf(EditDataSection.NONE) }
@@ -259,6 +261,52 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Split Bills & IOU Tracker", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("Group trips, shareable links, UPI pay & settle into your wallet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null)
+                }
+            }
+        }
+
+        // Ask LedgeKit AI Card
+        item {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, Color(0xFF818CF8).copy(alpha = 0.55f)),
+                modifier = Modifier.fillMaxWidth().clickable { onOpenAskLedgeKit() }
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit AI", tint = Color(0xFF818CF8), modifier = Modifier.size(28.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Ask LedgeKit AI", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("100% offline natural-language answers on spend, net worth & P&L", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null)
+                }
+            }
+        }
+
+        // Net Worth & Business P&L Card
+        item {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, Color(0xFF34D399).copy(alpha = 0.55f)),
+                modifier = Modifier.fillMaxWidth().clickable { onOpenBusinessHub() }
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(Icons.Default.AccountBalance, contentDescription = "Net Worth and Business P&L", tint = Color(0xFF34D399), modifier = Modifier.size(28.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Net Worth & Business P&L", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("Assets vs liabilities, daily closing & monthly business profit", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null)
                 }

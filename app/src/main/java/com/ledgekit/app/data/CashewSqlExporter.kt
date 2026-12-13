@@ -179,7 +179,7 @@ object CashewSqlExporter {
                         }
                         db.execSQL(
                             "INSERT INTO wallets (wallet_pk, name, colour, icon_name, date_created, date_time_modified, \"order\", currency, currency_format, decimals, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 2, 0)",
-                            arrayOf(pk, w.name, hexToCashewColour(w.colorHex), "wallet", nowSec, nowSec, idx, currCode, "${w.currencySymbol}#,##0.00")
+                            arrayOf<Any?>(pk, w.name, hexToCashewColour(w.colorHex), "wallet", nowSec, nowSec, idx, currCode, "${w.currencySymbol}#,##0.00")
                         )
                     }
                     val defaultWalletPk = walletIdToPk.values.firstOrNull() ?: "0"
@@ -190,7 +190,7 @@ object CashewSqlExporter {
                         catIdToPk[c.id] = pk
                         db.execSQL(
                             "INSERT INTO categories (category_pk, name, colour, icon_name, date_created, date_time_modified, \"order\", income, main_category_pk, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 0)",
-                            arrayOf(pk, c.name, hexToCashewColour(c.colorHex), c.iconKey, nowSec, nowSec, idx, if (c.isIncome) 1 else 0)
+                            arrayOf<Any?>(pk, c.name, hexToCashewColour(c.colorHex), c.iconKey, nowSec, nowSec, idx, if (c.isIncome) 1 else 0)
                         )
                     }
                     categories.filter { it.parentCategoryId != null }.forEachIndexed { idx, c ->
@@ -199,7 +199,7 @@ object CashewSqlExporter {
                         val mainPk = c.parentCategoryId?.let { catIdToPk[it] }
                         db.execSQL(
                             "INSERT INTO categories (category_pk, name, colour, icon_name, date_created, date_time_modified, \"order\", income, main_category_pk, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
-                            arrayOf(pk, c.name, hexToCashewColour(c.colorHex), c.iconKey, nowSec, nowSec, idx, if (c.isIncome) 1 else 0, mainPk)
+                            arrayOf<Any?>(pk, c.name, hexToCashewColour(c.colorHex), c.iconKey, nowSec, nowSec, idx, if (c.isIncome) 1 else 0, mainPk)
                         )
                     }
                     val defaultCatPk = catIdToPk.values.firstOrNull() ?: "uncategorized"
@@ -214,14 +214,14 @@ object CashewSqlExporter {
                             obIncomeCatPk = UUID.randomUUID().toString()
                             db.execSQL(
                                 "INSERT INTO categories (category_pk, name, colour, icon_name, date_created, date_time_modified, \"order\", income, main_category_pk, archived) VALUES (?, ?, ?, ?, ?, ?, ?, 1, NULL, 0)",
-                                arrayOf(obIncomeCatPk, "Opening Balance", hexToCashewColour(0xFF64748BL), "account_balance", nowSec, nowSec, categories.size + 1)
+                                arrayOf<Any?>(obIncomeCatPk, "Opening Balance", hexToCashewColour(0xFF64748BL), "account_balance", nowSec, nowSec, categories.size + 1)
                             )
                         }
                         if (walletsWithOpening.any { it.second < 0.0 }) {
                             obExpenseCatPk = UUID.randomUUID().toString()
                             db.execSQL(
                                 "INSERT INTO categories (category_pk, name, colour, icon_name, date_created, date_time_modified, \"order\", income, main_category_pk, archived) VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, 0)",
-                                arrayOf(obExpenseCatPk, "Opening Balance", hexToCashewColour(0xFF64748BL), "account_balance", nowSec, nowSec, categories.size + 2)
+                                arrayOf<Any?>(obExpenseCatPk, "Opening Balance", hexToCashewColour(0xFF64748BL), "account_balance", nowSec, nowSec, categories.size + 2)
                             )
                         }
                         val earliestSec = (transactions.minOfOrNull { it.dateMillis / 1000L } ?: nowSec) - 1L
@@ -232,7 +232,7 @@ object CashewSqlExporter {
                             val obCatPk = (if (isPos) obIncomeCatPk else obExpenseCatPk) ?: defaultCatPk
                             db.execSQL(
                                 "INSERT INTO transactions (transaction_pk, name, amount, note, category_fk, sub_category_fk, wallet_fk, date_created, date_time_modified, income, type, paid) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL, 1)",
-                                arrayOf(obPk, "Opening Balance", initBal, "LedgeKit Opening Balance", obCatPk, wPk, earliestSec, nowSec, if (isPos) 1 else 0)
+                                arrayOf<Any?>(obPk, "Opening Balance", initBal, "LedgeKit Opening Balance", obCatPk, wPk, earliestSec, nowSec, if (isPos) 1 else 0)
                             )
                         }
                     }
@@ -257,11 +257,11 @@ object CashewSqlExporter {
                             val toWPk = walletIdToPk[tx.toWalletId] ?: defaultWalletPk
                             db.execSQL(
                                 "INSERT INTO transactions (transaction_pk, paired_transaction_fk, name, amount, note, category_fk, sub_category_fk, wallet_fk, date_created, date_time_modified, income, type, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?)",
-                                arrayOf(txPk, destPk, tx.title, -kotlin.math.abs(tx.amount), tx.note, mainCatPk, subCatPk, wPk, dateSec, dateSec, paidInt)
+                                arrayOf<Any?>(txPk, destPk, tx.title, -kotlin.math.abs(tx.amount), tx.note, mainCatPk, subCatPk, wPk, dateSec, dateSec, paidInt)
                             )
                             db.execSQL(
                                 "INSERT INTO transactions (transaction_pk, paired_transaction_fk, name, amount, note, category_fk, sub_category_fk, wallet_fk, date_created, date_time_modified, income, type, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NULL, ?)",
-                                arrayOf(destPk, txPk, tx.title, kotlin.math.abs(tx.amount), tx.note, mainCatPk, subCatPk, toWPk, dateSec, dateSec, paidInt)
+                                arrayOf<Any?>(destPk, txPk, tx.title, kotlin.math.abs(tx.amount), tx.note, mainCatPk, subCatPk, toWPk, dateSec, dateSec, paidInt)
                             )
                         } else {
                             val signedAmt = when (tx.type) {
@@ -276,7 +276,7 @@ object CashewSqlExporter {
                             }
                             db.execSQL(
                                 "INSERT INTO transactions (transaction_pk, name, amount, note, category_fk, sub_category_fk, wallet_fk, date_created, date_time_modified, income, type, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                                arrayOf(txPk, tx.title, signedAmt, tx.note, mainCatPk, subCatPk, wPk, dateSec, dateSec, isIncFlag, cashewType, paidInt)
+                                arrayOf<Any?>(txPk, tx.title, signedAmt, tx.note, mainCatPk, subCatPk, wPk, dateSec, dateSec, isIncFlag, cashewType, paidInt)
                             )
                         }
                     }
@@ -297,7 +297,7 @@ object CashewSqlExporter {
                         }
                         db.execSQL(
                             "INSERT INTO budgets (budget_pk, name, amount, colour, start_date, end_date, wallet_fks, category_fks, income, archived, period_length, reoccurrence, date_created, date_time_modified, pinned, \"order\", wallet_fk) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, 1, ?, ?)",
-                            arrayOf(bPk, b.name, b.limitAmount, hexToCashewColour(b.colorHex), nowSec, nowSec + days * 86_400L, walletFks, categoryFks, periodLength, reoccurrence, nowSec, nowSec, idx, budgetWalletPk)
+                            arrayOf<Any?>(bPk, b.name, b.limitAmount, hexToCashewColour(b.colorHex), nowSec, nowSec + days * 86_400L, walletFks, categoryFks, periodLength, reoccurrence, nowSec, nowSec, idx, budgetWalletPk)
                         )
                     }
 
@@ -305,7 +305,7 @@ object CashewSqlExporter {
                         val gPk = UUID.randomUUID().toString()
                         db.execSQL(
                             "INSERT INTO objectives (objective_pk, type, name, amount, \"order\", colour, date_created, date_time_modified, income, pinned, archived, wallet_fk) VALUES (?, 0, ?, ?, ?, ?, ?, ?, 0, 1, 0, ?)",
-                            arrayOf(gPk, g.name, g.targetAmount, idx, hexToCashewColour(g.colorHex), nowSec, nowSec, defaultWalletPk)
+                            arrayOf<Any?>(gPk, g.name, g.targetAmount, idx, hexToCashewColour(g.colorHex), nowSec, nowSec, defaultWalletPk)
                         )
                     }
 
@@ -314,7 +314,7 @@ object CashewSqlExporter {
                         val cPk = catIdToPk[a.categoryId] ?: defaultCatPk
                         db.execSQL(
                             "INSERT INTO associated_titles (associated_title_pk, category_fk, title, date_created, date_time_modified, \"order\", is_exact_match, archived) VALUES (?, ?, ?, ?, ?, ?, ?, 0)",
-                            arrayOf(aPk, cPk, a.title, nowSec, nowSec, idx, if (a.isExactMatch) 1 else 0)
+                            arrayOf<Any?>(aPk, cPk, a.title, nowSec, nowSec, idx, if (a.isExactMatch) 1 else 0)
                         )
                     }
 

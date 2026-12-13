@@ -255,6 +255,36 @@ fun HomeScreen(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(99.dp),
+                            color = Color(0xFF171830),
+                            border = BorderStroke(1.dp, Color(0xFF818CF8).copy(alpha = 0.8f)),
+                            modifier = Modifier.clickable { onOpenAskLedgeKit() }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit", tint = Color(0xFFA5B4FC), modifier = Modifier.size(15.dp))
+                                Text("Ask AI", color = Color(0xFFE0E7FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = Color(0xFF122320),
+                            border = BorderStroke(1.dp, Color(0xFF34D399).copy(alpha = 0.75f)),
+                            modifier = Modifier.clickable { onOpenBusinessHub() }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(Icons.Default.AccountBalance, contentDescription = "Net Worth and Business P&L", tint = Color(0xFF34D399), modifier = Modifier.size(15.dp))
+                                Text("Net Worth", color = Color(0xFFA7F3D0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
                             color = Color(0xFF1E2235),
                             border = BorderStroke(1.dp, Color(0xFF6366F1)),
                             modifier = Modifier.clickable { onOpenExplore() }
@@ -326,36 +356,6 @@ fun HomeScreen(
                             ) {
                                 Icon(Icons.Default.MonitorWeight, contentDescription = "Weight", tint = Color(0xFFA78BFA), modifier = Modifier.size(15.dp))
                                 Text("Weight", color = Color(0xFFDDD6FE), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = Color(0xFF171830),
-                            border = BorderStroke(1.dp, Color(0xFF818CF8).copy(alpha = 0.8f)),
-                            modifier = Modifier.clickable { onOpenAskLedgeKit() }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit", tint = Color(0xFFA5B4FC), modifier = Modifier.size(15.dp))
-                                Text("Ask AI", color = Color(0xFFE0E7FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = Color(0xFF122320),
-                            border = BorderStroke(1.dp, Color(0xFF34D399).copy(alpha = 0.75f)),
-                            modifier = Modifier.clickable { onOpenBusinessHub() }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(Icons.Default.AccountBalance, contentDescription = "Net Worth and Business P&L", tint = Color(0xFF34D399), modifier = Modifier.size(15.dp))
-                                Text("Net Worth", color = Color(0xFFA7F3D0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }

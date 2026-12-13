@@ -275,7 +275,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     private val authFlow = combine(userEmailFlow, userNameFlow, lastSyncFlow) { e, n, s -> Triple(e, n, s) }
     private val prefsFlow = combine(selectedWalletId, darkTheme, accentHex, biometricLockFlow, onboardingCompletedFlow) { w, d, a, bio, onb ->
-        arrayOf(w, d, a, bio, onb)
+        arrayOf<Any?>(w, d, a, bio, onb)
     }
 
     val uiState: StateFlow<FinanceUiState> = combine(

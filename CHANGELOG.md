@@ -1,3 +1,8 @@
+## v4.2.0 (versionCode 165) — Front-and-Center Ask AI & Net Worth, Warning Cleanup & Offline UPI Alert Parser
+- **Floating Handy Ask AI + Interactive Chat:** Added a floating **Ask AI** quick-action button right above the `+` FAB (always handy on screen), moved **Ask AI** and **Net Worth** pills to the very front of the Home bar, added Settings cards, and upgraded `AskLedgeKitSheet` from a single static view to a live multi-turn interactive chat thread with message bubbles, auto-scroll, quick-reply chips, and bottom composer.
+- **Offline UPI / Bank Alert Parser:** Added `UpiNotificationParser` and `UpiNotificationParserTest` for 100% local Indian UPI & bank notification parsing (exact paise, debit/credit, merchant, UTR/ref, OTP/collect-request filtering).
+- **Compiler Warning Cleanup:** Fixed all 13 `arrayOf<Any?>` intersection-type warnings in `CashewSqlExporter` and `FinanceViewModel`, and migrated `AskLedgeKitSheet` / `BusinessAndNetWorthScreen` to `Icons.AutoMirrored.Filled`.
+
 ## v4.1.4 (versionCode 164) — API 26 Lint Fix
 - Replaced `LocalDate.ofInstant(...)` (API 34+) with API 26-compatible `Instant.ofEpochMilli(...).atZone(zoneId).toLocalDate()` in `AskLedgeKitEngine`, `BusinessFinanceEngine`, and `NetWorthEngine` to fix all 4 Android Lint `[NewApi]` errors.
 
