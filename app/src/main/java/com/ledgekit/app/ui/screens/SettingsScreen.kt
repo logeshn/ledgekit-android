@@ -40,6 +40,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.data.DateTimeFormatters
+import com.ledgekit.app.data.MonthlyReportPdfGenerator
+import java.time.YearMonth
 import java.util.Date
 import java.util.Locale
 import com.ledgekit.app.data.*
@@ -414,6 +416,53 @@ fun SettingsScreen(
                         }
                         OutlinedButton(onClick = onImportCsv, modifier = Modifier.weight(1f)) {
                             Text("Import CSV", fontSize = 12.sp)
+                        }
+                    }
+
+                    // Row 4: Monthly Financial Statement PDF Export (100% On-Device)
+                    Text("Monthly Financial Report (.pdf)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(
+                            onClick = {
+                                runCatching {
+                                    val ym = YearMonth.now()
+                                    val file = MonthlyReportPdfGenerator.generatePdfFile(
+                                        context = ctx,
+                                        wallets = state.wallets,
+                                        categories = state.categories,
+                                        transactions = state.transactions,
+                                        yearMonth = ym
+                                    )
+                                    MonthlyReportPdfGenerator.sharePdfFile(ctx, file, "${ym.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${ym.year}")
+                                }.onFailure {
+                                    Toast.makeText(ctx, "PDF export failed: ${it.message}", Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("This Month PDF", fontSize = 12.sp)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    val ym = YearMonth.now().minusMonths(1)
+                                    val file = MonthlyReportPdfGenerator.generatePdfFile(
+                                        context = ctx,
+                                        wallets = state.wallets,
+                                        categories = state.categories,
+                                        transactions = state.transactions,
+                                        yearMonth = ym
+                                    )
+                                    MonthlyReportPdfGenerator.sharePdfFile(ctx, file, "${ym.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${ym.year}")
+                                }.onFailure {
+                                    Toast.makeText(ctx, "PDF export failed: ${it.message}", Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Last Month PDF", fontSize = 12.sp)
                         }
                     }
                 }

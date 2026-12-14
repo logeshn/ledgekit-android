@@ -66,6 +66,21 @@ interface AppDao {
     )
     suspend fun getTransactionsInRangeOnce(fromMillis: Long, toMillis: Long): List<TransactionEntity>
 
+    @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
+    suspend fun getTransactionByIdOnce(id: Long): TransactionEntity?
+
+    @Query("SELECT * FROM transactions WHERE sourceOrderId IS NOT NULL AND sourceOrderId != '' ORDER BY dateMillis DESC")
+    suspend fun getOrderVaultLinkedTransactionsOnce(): List<TransactionEntity>
+
+    @Query("SELECT note FROM transactions WHERE note LIKE '%[bill-ref:%'")
+    suspend fun getBillRefNotesOnce(): List<String>
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE walletId = :walletId OR toWalletId = :walletId")
+    suspend fun countTransactionsForWallet(walletId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE categoryId = :catId")
+    suspend fun countTransactionsForCategory(catId: Long): Int
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTransaction(tx: TransactionEntity): Long
 

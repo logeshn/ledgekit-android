@@ -462,7 +462,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 .filter { Money.isValidAmount(it.amount) }
                 .map { LedgerInvariants.syncTransactionFromMajor(it) }
             if (valid.isEmpty()) return@withContext 0
-            val existingNotes = dao.getTransactionsOnce().map { it.note }.toSet()
+            val existingNotes = dao.getBillRefNotesOnce().toSet()
             val toInsert = valid.filter { tx ->
                 val refTag = Regex("""\[bill-ref:[^\]]+\]""").find(tx.note)?.value
                 refTag == null || existingNotes.none { it.contains(refTag) }
@@ -642,12 +642,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         val msg = withContext(Dispatchers.IO) {
             orderVaultSyncMutex.withLock {
                 val cats = dao.getCategoriesOnce()
-                val allTxs = dao.getTransactionsOnce()
-                val currentTx = allTxs.firstOrNull { it.id == existingTx.id } ?: existingTx
+                val currentTx = dao.getTransactionByIdOnce(existingTx.id) ?: existingTx
+                val linkedTxs = dao.getOrderVaultLinkedTransactionsOnce()
                 val catName = cats.firstOrNull { it.id == currentTx.categoryId }?.name
 
                 val mergedNote = OrderVaultStore.buildMergedLedgerNote(currentTx.note, orders)
-                val otherLinkedIds = allTxs
+                val otherLinkedIds = linkedTxs
                     .asSequence()
                     .filter { it.id != currentTx.id }
                     .flatMap { OrderVaultStore.parseSourceOrderIds(it.sourceOrderId).asSequence() }
@@ -700,13 +700,24 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     ) = viewModelScope.launch {
         val (updated, actionReq) = withContext(Dispatchers.IO) {
             orderVaultSyncMutex.withLock {
-                val allTxs = dao.getTransactionsOnce()
+                val validDates = orders.filter { it.hasValidDate }.map { it.dateMillis }
+                val candidateTxs = if (validDates.isNotEmpty()) {
+                    val windowPadMs = 45L * 86_400_000L
+                    val rangeTxs = dao.getTransactionsInRangeOnce(
+                        (validDates.min() - windowPadMs).coerceAtLeast(0L),
+                        validDates.max() + windowPadMs
+                    )
+                    val linkedTxs = dao.getOrderVaultLinkedTransactionsOnce()
+                    (rangeTxs + linkedTxs).distinctBy { it.id }
+                } else {
+                    dao.getTransactionsOnce()
+                }
                 val cats = dao.getCategoriesOnce()
                 val allVaultOrders = OrderVaultStore.loadOrdersSuspend(getApplication())
                 val plan = OrderVaultStore.planAutoMatchReconciliation(
                     unmatchedOrders = orders,
                     allVaultOrders = allVaultOrders,
-                    allTransactions = allTxs
+                    allTransactions = candidateTxs
                 )
 
                 var updatedCount = 0
@@ -914,9 +925,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             onDone(false, "Cannot delete the last remaining account.")
             return@launch
         }
-        val txs = dao.getTransactionsOnce()
+        val txCount = dao.countTransactionsForWallet(walletId)
         val budgets = dao.getBudgetsOnce()
-        if (txs.any { it.walletId == walletId || it.toWalletId == walletId }) {
+        if (txCount > 0) {
             onDone(false, "Account has transactions. Move or delete them first.")
             return@launch
         }
@@ -938,11 +949,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         dao.updateCategory(cat.copy(name = cleanName))
     }
     fun deleteCategorySafe(catId: Long, onDone: (Boolean, String) -> Unit) = viewModelScope.launch {
-        val txs = dao.getTransactionsOnce()
+        val txCount = dao.countTransactionsForCategory(catId)
         val cats = dao.getCategoriesOnce()
         val budgets = dao.getBudgetsOnce()
         val assocTitles = dao.getAssociatedTitlesOnce()
-        if (txs.any { it.categoryId == catId } || cats.any { it.parentCategoryId == catId }) {
+        if (txCount > 0 || cats.any { it.parentCategoryId == catId }) {
             onDone(false, "Category has transactions or subcategories. Merge or reassign them first.")
             return@launch
         }
@@ -1227,7 +1238,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun removeAllOrderVaultSyncedTransactions(onDone: (Int) -> Unit) = viewModelScope.launch {
         val removedCount = withContext(Dispatchers.IO) {
             val app = getApplication<Application>()
-            val linkedTxs = dao.getTransactionsOnce().filter { !it.sourceOrderId.isNullOrBlank() }
+            val linkedTxs = dao.getOrderVaultLinkedTransactionsOnce()
             val (mergedManualTxs, appCreatedOvTxs) = linkedTxs.partition { tx ->
                 OrderVaultStore.isMergedManualTransaction(tx.sourceOrderId) ||
                     OrderVaultStore.parseSourceOrderIds(tx.sourceOrderId).size > 1

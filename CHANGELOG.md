@@ -1,3 +1,10 @@
+## [4.9.0] - 2026-12-14 (versionCode 178)
+### Added
+- **On-Device Monthly Financial Report PDF Export:** Added `MonthlyReportPdfGenerator.kt` (using Android's built-in `PdfDocument` API 26+, zero external dependencies) generating a clean A4 statement with KPI summary cards (Income, Expense, Net Savings & Rate %), proportional Category Breakdown bars, Business P&L snapshot (when business wallets have activity), and Top Expenses table. Wired **This Month PDF** and **Last Month PDF** share buttons in `SettingsScreen.kt` via `FileProvider` (`file_paths.xml`) + unit tests in `MonthlyReportPdfGeneratorTest.kt`.
+
+### Changed
+- **Targeted SQL DAO Queries in ViewModel:** Added 5 indexed/bounded SQL queries in `AppDao.kt` (`getTransactionByIdOnce`, `getOrderVaultLinkedTransactionsOnce`, `getBillRefNotesOnce`, `countTransactionsForWallet`, `countTransactionsForCategory`) and replaced 6 full-table `dao.getTransactionsOnce()` loads in `FinanceViewModel.kt`.
+
 ## [4.8.1] - 2026-12-14 (versionCode 177)
 ### Fixed
 - Declared `val ctx = LocalContext.current` before `hasCloudPassphrase` in `SettingsScreen.kt` so `:app:compileDebugKotlin` resolves `ctx`.

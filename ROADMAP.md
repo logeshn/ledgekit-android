@@ -1,8 +1,8 @@
 # LedgeKit Roadmap
 
-> **Current Baseline:** `v4.8.1` (`versionCode = 177`) • `compileSdk/targetSdk = 36` • Room DB `v11` (SQLCipher-encrypted)
+> **Current Baseline:** `v4.9.0` (`versionCode = 178`) • `compileSdk/targetSdk = 36` • Room DB `v11` (SQLCipher-encrypted)
 
-## Completed Milestones (`v4.0.0` – `v4.8.1`)
+## Completed Milestones (`v4.0.0` – `v4.9.0`)
 - **Security & Encryption:** SQLCipher at-rest Room DB encryption wrapped by Android Keystore AES-256-GCM, crash-safe plaintext → encrypted migration, `BiometricPrompt.CryptoObject` unlock, configurable `FLAG_SECURE`, HTTPS-only `network_security_config.xml`, and deep-link/viewer payload size & CSP hardening.
 - **Data Integrity & Schema (`v11`):** Exact integer minor-unit (`*_paise`) columns + `MoneyPaise`, foreign keys (`RESTRICT` / `SET NULL` / `CASCADE`) with `@Upsert` across all DAOs, Room migration of OrderVault + all four secondary stores (`RecurringBills`, `SplitBills`, `Mileage`, `WeightTracker`), committed `10.json` and `11.json` schemas, and instrumented `Migration10To11` + `ForeignKeyUpsertSafety` tests.
 - **Performance & Tooling:** Paging 3 transaction feeds, SQL aggregate P&L totals, cleaned R8/ProGuard rules, AGP `8.10.1` / Kotlin `2.1.21` / Room `2.7.2` / Compose BOM `2025.05.01`, CI `:app:lintRelease`, APK/AAB size reporting, and PR data-layer emulator gating.
@@ -14,7 +14,7 @@
 - [ ] **Finish `Double` → `*_paise` column cutover (Room v12):** Migrate remaining UI/export callers off legacy `Double` columns (`amount`, `initialBalance`, `limitAmount`, `targetAmount`, `savedAmount`) and drop them in a verified `MIGRATION_11_12`.
 - [ ] **Break down remaining large files:** Modularize `OrderVaultInsightsView.kt` (~2,044 lines), `MileageCalculatorScreen.kt` (~1,878), `AddTransactionSheet.kt` (~1,584), `FinanceViewModel.kt` (~1,243), and `MainActivity.kt` (~1,211).
 - [ ] **Dependency Injection & Navigation Compose:** Introduce Hilt or Koin, feature-scoped ViewModels, and `NavHost` routing in place of hand-rolled navigation in `MainActivity`.
-- [ ] **Targeted DAO queries in ViewModel:** Replace `dao.getTransactionsOnce()` full-table loads during OrderVault matching with bounded date-window SQL queries.
+- [x] **Targeted DAO queries in ViewModel:** Replace `dao.getTransactionsOnce()` full-table loads during OrderVault matching with bounded date-window SQL queries.
 - [ ] **Replace remaining `SimpleDateFormat` calls with `java.time`:** Eliminate thread-safety risks across screens and stores.
 - [ ] **Gradle Version Catalog (`gradle/libs.versions.toml`):** Centralize dependencies and enable Gradle configuration cache.
 

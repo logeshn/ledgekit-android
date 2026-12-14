@@ -2,4 +2,5 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="odometer_scans" path="odometer_scans/" />
     <cache-path name="split_shares" path="split_shares/" />
+    <cache-path name="reports" path="reports/" />
 </paths>
