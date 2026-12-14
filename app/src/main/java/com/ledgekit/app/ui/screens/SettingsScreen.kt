@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -1200,8 +1201,8 @@ fun SettingsScreen(
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (errMsg != null) {
-                        Text(errMsg!!, color = Color(0xFFEF4444), style = MaterialTheme.typography.bodySmall)
+                    errMsg?.let { msg ->
+                        Text(msg, color = Color(0xFFEF4444), style = MaterialTheme.typography.bodySmall)
                     }
                     if (hasCloudPassphrase) {
                         TextButton(
@@ -1526,7 +1527,7 @@ private fun EditDataDetailContent(
 @Composable
 private fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    val allLogs by AppLogger.logs.collectAsState()
+    val allLogs by AppLogger.logs.collectAsStateWithLifecycle()
     var lastCrash by remember { mutableStateOf(CrashReporter.readLastCrash(ctx)) }
     var levelFilter by remember { mutableStateOf(if (!lastCrash.isNullOrBlank()) "CRASH" else "ALL") }
     var search by remember { mutableStateOf("") }

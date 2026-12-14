@@ -76,32 +76,42 @@
     const members = Array.isArray(g.members) && g.members.length ? g.members.slice(0, 100) : ['You'];
     const expenses = Array.isArray(g.expenses) ? g.expenses.slice(0, 500) : [];
     const settlements = Array.isArray(g.settlements) ? g.settlements.slice(0, 500) : [];
-    const paid = {}, net = {};
-    members.forEach(m => { paid[m] = 0; net[m] = 0; });
+    const paid = Object.create(null), net = Object.create(null);
+    const cleanMembers = members.map(m => String(m || '').trim()).filter(Boolean);
+    cleanMembers.forEach(m => { paid[m] = 0; net[m] = 0; });
 
     let total = 0;
     for (const e of expenses) {
       const amt = Number(e.amount || 0);
       if (!Number.isFinite(amt) || amt <= 0) continue;
       total += amt;
-      paid[e.paidBy] = (paid[e.paidBy] || 0) + amt;
-      net[e.paidBy] = (net[e.paidBy] || 0) + amt;
+      const payer = String(e.paidBy || '').trim();
+      if (payer) {
+        paid[payer] = (paid[payer] || 0) + amt;
+        net[payer] = (net[payer] || 0) + amt;
+      }
       if (e.customShares && Object.keys(e.customShares).length > 0) {
         const sum = Object.values(e.customShares).reduce((a, b) => a + Number(b || 0), 0) || 1;
-        for (const [m, v] of Object.entries(e.customShares)) {
-          net[m] = (net[m] || 0) - (Number(v || 0) * amt / sum);
+        for (const [rawM, v] of Object.entries(e.customShares)) {
+          const m = String(rawM || '').trim();
+          if (m) net[m] = (net[m] || 0) - (Number(v || 0) * amt / sum);
         }
       } else {
-        const targets = (Array.isArray(e.splitAmong) && e.splitAmong.length) ? e.splitAmong : members;
-        const share = amt / targets.length;
-        targets.forEach(m => { net[m] = (net[m] || 0) - share; });
+        const rawTargets = (Array.isArray(e.splitAmong) && e.splitAmong.length) ? e.splitAmong : cleanMembers;
+        const targets = rawTargets.map(m => String(m || '').trim()).filter(Boolean);
+        if (targets.length > 0) {
+          const share = amt / targets.length;
+          targets.forEach(m => { net[m] = (net[m] || 0) - share; });
+        }
       }
     }
     for (const s of settlements) {
       const amt = Number(s.amount || 0);
       if (!Number.isFinite(amt) || amt <= 0) continue;
-      net[s.fromMember] = (net[s.fromMember] || 0) + amt;
-      net[s.toMember] = (net[s.toMember] || 0) - amt;
+      const from = String(s.fromMember || '').trim();
+      const to = String(s.toMember || '').trim();
+      if (from) net[from] = (net[from] || 0) + amt;
+      if (to) net[to] = (net[to] || 0) - amt;
     }
 
     const debtors = Object.entries(net).filter(([,v]) => v < -0.5).map(([k,v]) => [k, -v]).sort((a,b) => b[1]-a[1]);

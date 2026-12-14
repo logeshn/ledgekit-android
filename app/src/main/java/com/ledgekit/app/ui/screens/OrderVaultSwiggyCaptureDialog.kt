@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,7 +34,7 @@ internal fun SwiggyAppCaptureDialog(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val captureState by SwiggyCaptureController.state.collectAsState()
+    val captureState by SwiggyCaptureController.state.collectAsStateWithLifecycle()
     var isServiceEnabled by remember { mutableStateOf(SwiggyCaptureController.isAccessibilityServiceEnabled(context)) }
     var showAccessibilityDisclosure by remember { mutableStateOf(false) }
     val swiggyInstalled = remember { SwiggyCaptureController.isSwiggyInstalled(context) }

@@ -9,7 +9,10 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.ledgekit.app.data.AppDatabase
+import com.ledgekit.app.data.AppLogger
 import com.ledgekit.app.data.BackupAndCsvManager
+import com.ledgekit.app.data.CrashReporter
+import kotlinx.coroutines.CancellationException
 import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.LedgerQueries
@@ -86,12 +89,20 @@ class LedgeKitBackgroundWorker(
                         GoogleDriveAuthManager.uploadBackupToDrive(token, payload)
                         GoogleDriveAuthManager.saveLastSyncTime(context, System.currentTimeMillis())
                     }
+                }.onFailure { err ->
+                    if (err is CancellationException) throw err
+                    AppLogger.warn("Auto-backup failed: ${err.message}", tag = "BgWorker")
+                    CrashReporter.recordNonFatal(context, "BgWorker.autoBackup", err)
                 }
             }
 
             SpendAlertManager.recordBackgroundRun(context)
             Result.success()
-        } catch (_: Throwable) {
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            AppLogger.warn("Periodic background work failed: ${t.message}", tag = "BgWorker")
+            CrashReporter.recordNonFatal(context, "BgWorker.doWork", t)
             Result.retry()
         }
     }

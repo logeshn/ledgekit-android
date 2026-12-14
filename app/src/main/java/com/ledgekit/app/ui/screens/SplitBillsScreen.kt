@@ -513,8 +513,9 @@ fun SplitBillsScreen(
     }
 
     // Settle Transfer Dialog (with optional sync to LedgeKit main wallet)
-    if (settlingTransfer != null && selectedGroup != null) {
-        val transfer = settlingTransfer!!
+    val activeTransfer = settlingTransfer
+    if (activeTransfer != null && selectedGroup != null) {
+        val transfer = activeTransfer
         SettleTransferDialog(
             groupName = selectedGroup.name,
             transfer = transfer,

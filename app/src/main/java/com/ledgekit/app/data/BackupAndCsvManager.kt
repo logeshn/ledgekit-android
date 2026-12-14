@@ -189,7 +189,13 @@ object BackupAndCsvManager {
             runCatching {
                 val mileageJson = MileageStore.exportSnapshotJsonSuspend(context)
                 root.put("mileage", JSONObject(mileageJson))
-            }
+            }.onFailure { AppLogger.warn("Failed exporting mileage: ${it.message}", tag = "Backup") }
+            runCatching {
+                val khataSnap = BusinessKhataAndInventoryStore.load(context)
+                if (khataSnap.khataEntries.isNotEmpty() || khataSnap.inventoryItems.isNotEmpty()) {
+                    root.put("businessKhataInventory", JSONObject(BusinessKhataAndInventoryStore.toJson(khataSnap)))
+                }
+            }.onFailure { AppLogger.warn("Failed exporting khata/inventory: ${it.message}", tag = "Backup") }
         }
 
         root.put("checksumSha256", computeBackupChecksum(root))
@@ -447,6 +453,7 @@ object BackupAndCsvManager {
                 val wtObj = root.optJSONObject("weightTracker")
                 if (wtObj != null) {
                     runCatching { WeightTrackerStore.importSnapshotJsonSuspend(context, wtObj.toString()) }
+                        .onFailure { AppLogger.warn("WeightTracker restore failed: ${it.message}", tag = "Restore") }
                 }
             }
             if (root.has("recurringBills")) {
@@ -455,7 +462,7 @@ object BackupAndCsvManager {
                     runCatching {
                         val parsedBills = RecurringBillsStore.parseBillsJson(rbArr.toString())
                         RecurringBillsStore.saveBillsSuspend(context, parsedBills)
-                    }
+                    }.onFailure { AppLogger.warn("RecurringBills restore failed: ${it.message}", tag = "Restore") }
                 }
             }
             if (root.has("splitBills")) {
@@ -464,13 +471,23 @@ object BackupAndCsvManager {
                     runCatching {
                         val parsedGroups = SplitBillsStore.parseGroupsJson(sbArr.toString())
                         SplitBillsStore.replaceAllGroupsSuspend(context, parsedGroups)
-                    }
+                    }.onFailure { AppLogger.warn("SplitBills restore failed: ${it.message}", tag = "Restore") }
                 }
             }
             if (root.has("mileage")) {
                 val mObj = root.optJSONObject("mileage")
                 if (mObj != null) {
                     runCatching { MileageStore.importSnapshotJsonSuspend(context, mObj.toString()) }
+                        .onFailure { AppLogger.warn("Mileage restore failed: ${it.message}", tag = "Restore") }
+                }
+            }
+            if (root.has("businessKhataInventory")) {
+                val khObj = root.optJSONObject("businessKhataInventory")
+                if (khObj != null) {
+                    runCatching {
+                        val parsedKhata = BusinessKhataAndInventoryStore.fromJson(khObj.toString())
+                        BusinessKhataAndInventoryStore.save(context, parsedKhata)
+                    }.onFailure { AppLogger.warn("Khata/Inventory restore failed: ${it.message}", tag = "Restore") }
                 }
             }
         }

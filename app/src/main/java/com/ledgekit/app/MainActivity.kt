@@ -40,7 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import android.os.SystemClock
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,6 +54,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.ledgekit.app.data.GoogleDriveAuthManager
@@ -225,7 +228,7 @@ class MainActivity : FragmentActivity() {
                 return@setContent
             }
             val vm: FinanceViewModel = viewModel()
-            val state by vm.uiState.collectAsState()
+            val state by vm.uiState.collectAsStateWithLifecycle()
             val context = LocalContext.current
 
             // Auto-log due recurring bills on app launch (crash-safe: Room commit first, then advance due dates)
@@ -251,39 +254,42 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            // Daily Smart Spend + Due Bills Alerts + Home Screen Widget Snapshot Refresh
+            // Daily Smart Spend + Due Bills Alerts + Home Screen Widget Snapshot Refresh (offloaded from main thread)
             val rolloverEnabled by remember(context) {
                 com.ledgekit.app.data.FeatureFlagsStore.budgetRolloverFlow(context)
-            }.collectAsState()
+            }.collectAsStateWithLifecycle()
             LaunchedEffect(state.transactions, state.budgets, state.wallets, rolloverEnabled) {
-                val bills = com.ledgekit.app.data.RecurringBillsStore.loadBillsSuspend(context)
-                val dueBillsCount = bills.count { it.isActive && com.ledgekit.app.data.RecurringBillsStore.daysUntilDue(it) <= it.remindDaysBefore }
-                val snapshot = com.ledgekit.app.data.LedgerQueries.computeWidgetSnapshot(
-                    transactions = state.transactions,
-                    wallets = state.wallets
-                )
-                com.ledgekit.app.widget.LedgeKitWidgetProvider.updateSnapshotAndRefresh(
-                    context = context,
-                    todaySpend = snapshot.todaySpend,
-                    monthSpend = snapshot.monthSpend,
-                    dueBillsCount = dueBillsCount,
-                    currencySymbol = snapshot.currencySymbol
-                )
+                delay(250L)
+                withContext(Dispatchers.Default) {
+                    val bills = com.ledgekit.app.data.RecurringBillsStore.loadBillsSuspend(context)
+                    val dueBillsCount = bills.count { it.isActive && com.ledgekit.app.data.RecurringBillsStore.daysUntilDue(it) <= it.remindDaysBefore }
+                    val snapshot = com.ledgekit.app.data.LedgerQueries.computeWidgetSnapshot(
+                        transactions = state.transactions,
+                        wallets = state.wallets
+                    )
+                    com.ledgekit.app.widget.LedgeKitWidgetProvider.updateSnapshotAndRefresh(
+                        context = context,
+                        todaySpend = snapshot.todaySpend,
+                        monthSpend = snapshot.monthSpend,
+                        dueBillsCount = dueBillsCount,
+                        currencySymbol = snapshot.currencySymbol
+                    )
 
-                if (com.ledgekit.app.data.SpendAlertManager.isAlertsEnabled(context)) {
-                    val spendAlerts = if (state.transactions.isNotEmpty()) {
-                        com.ledgekit.app.data.SpendAlertManager.evaluateAlerts(
-                            transactions = state.transactions,
-                            budgets = state.budgets,
-                            categories = state.categories,
-                            wallets = state.wallets,
-                            rolloverEnabled = rolloverEnabled
-                        )
-                    } else emptyList()
-                    val billAlerts = com.ledgekit.app.data.RecurringBillsStore.evaluateDueBillAlerts(bills)
-                    val combined = billAlerts + spendAlerts
-                    if (combined.isNotEmpty()) {
-                        com.ledgekit.app.data.SpendAlertManager.maybePostDailyNotification(context, combined, force = false)
+                    if (com.ledgekit.app.data.SpendAlertManager.isAlertsEnabled(context)) {
+                        val spendAlerts = if (state.transactions.isNotEmpty()) {
+                            com.ledgekit.app.data.SpendAlertManager.evaluateAlerts(
+                                transactions = state.transactions,
+                                budgets = state.budgets,
+                                categories = state.categories,
+                                wallets = state.wallets,
+                                rolloverEnabled = rolloverEnabled
+                            )
+                        } else emptyList()
+                        val billAlerts = com.ledgekit.app.data.RecurringBillsStore.evaluateDueBillAlerts(bills)
+                        val combined = billAlerts + spendAlerts
+                        if (combined.isNotEmpty()) {
+                            com.ledgekit.app.data.SpendAlertManager.maybePostDailyNotification(context, combined, force = false)
+                        }
                     }
                 }
             }
@@ -337,7 +343,7 @@ class MainActivity : FragmentActivity() {
                         Lifecycle.Event.ON_STOP -> {
                             if (!isChangingConfigurations && state.biometricLockEnabled && !state.userEmail.isNullOrBlank()) {
                                 if (!suppressNextRelock) {
-                                    backgroundedAtMillis = System.currentTimeMillis()
+                                    backgroundedAtMillis = SystemClock.elapsedRealtime()
                                 }
                             }
                         }
@@ -347,7 +353,7 @@ class MainActivity : FragmentActivity() {
                                 suppressNextRelock = false
                                 backgroundedAtMillis = 0L
                             } else if (backgroundedAtMillis > 0L && state.biometricLockEnabled && !state.userEmail.isNullOrBlank()) {
-                                val elapsed = System.currentTimeMillis() - backgroundedAtMillis
+                                val elapsed = SystemClock.elapsedRealtime() - backgroundedAtMillis
                                 backgroundedAtMillis = 0L
                                 if (elapsed > 45_000L) {
                                     isUnlocked = false

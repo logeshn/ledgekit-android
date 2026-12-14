@@ -123,6 +123,7 @@ object GoogleDriveAuthManager {
             .remove(KEY_EMAIL)
             .remove(KEY_NAME)
             .remove(KEY_LAST_SYNC)
+            .remove(KEY_BACKUP_PASSPHRASE)
             .apply()
     }
 

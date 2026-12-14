@@ -1495,9 +1495,9 @@ fun AddTransactionSheet(
                                             style = TextStyle(fontFeatureSettings = "tnum"),
                                             modifier = Modifier.fillMaxWidth()
                                         )
-                                        if (amountError != null) {
+                                        amountError?.let { errText ->
                                             Text(
-                                                text = amountError!!,
+                                                text = errText,
                                                 color = Color(0xFFFF6B6B),
                                                 fontSize = 12.sp,
                                                 textAlign = TextAlign.End,

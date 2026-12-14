@@ -374,13 +374,25 @@ internal class OrderVaultJsBridge(
 
     @JavascriptInterface
     fun onSyncStatus(msg: String) {
-        AppLogger.vault("STATUS [${getPlatform().label}]: $msg")
-        postToUi { onStatus(msg) }
+        val mainUrl = activeMainFrameUrl.get().orEmpty()
+        if (!isTrustedVaultOrigin(mainUrl)) {
+            AppLogger.vault("DROP untrusted onSyncStatus mainFrame=$mainUrl")
+            return
+        }
+        val safeMsg = msg.take(200)
+        AppLogger.vault("STATUS [${getPlatform().label}]: $safeMsg")
+        postToUi { onStatus(safeMsg) }
     }
 
     @JavascriptInterface
     fun onSyncFinished(msg: String) {
-        AppLogger.vault("FINISHED [${getPlatform().label}]: $msg")
-        postToUi { onFinished(msg) }
+        val mainUrl = activeMainFrameUrl.get().orEmpty()
+        if (!isTrustedVaultOrigin(mainUrl)) {
+            AppLogger.vault("DROP untrusted onSyncFinished mainFrame=$mainUrl")
+            return
+        }
+        val safeMsg = msg.take(200)
+        AppLogger.vault("FINISHED [${getPlatform().label}]: $safeMsg")
+        postToUi { onFinished(safeMsg) }
     }
 }

@@ -85,6 +85,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.ledgekit.app.accessibility.SwiggyCaptureController
 import com.ledgekit.app.data.AppLogger
@@ -136,7 +137,7 @@ fun OrderVaultScreen(
     // mutations of `orders` with writes through OrderVaultStore; the Flow
     // emits the new list automatically.
     val orders by OrderVaultStore.observeOrders(context)
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     var sessionCapturedNew by remember { mutableIntStateOf(0) }
     var isFetchingAll by remember { mutableStateOf(false) }
     var autoSyncEnabled by remember { mutableStateOf(OrderVaultStore.isAutoSyncEnabled(context)) }
@@ -209,7 +210,7 @@ fun OrderVaultScreen(
     var lastCapturedMsg by remember { mutableStateOf("Ready • Sign in & tap Fetch All") }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var showSwiggyAppCaptureDialog by remember { mutableStateOf(false) }
-    val swiggyCaptureState by SwiggyCaptureController.state.collectAsState()
+    val swiggyCaptureState by SwiggyCaptureController.state.collectAsStateWithLifecycle()
     val vaultPrefs = remember(context) { context.getSharedPreferences("order_vault_prefs", Context.MODE_PRIVATE) }
     var showVaultGuideOverlay by remember { mutableStateOf(!vaultPrefs.getBoolean("seen_vault_guide", false)) }
     var showFetchDoneAnalyzeHint by remember { mutableStateOf(false) }

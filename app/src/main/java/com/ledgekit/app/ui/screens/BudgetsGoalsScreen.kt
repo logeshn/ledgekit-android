@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +49,7 @@ fun BudgetsGoalsScreen(
     val ctx = LocalContext.current
     var showBudgetDialog by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
-    val rolloverEnabled by remember(ctx) { FeatureFlagsStore.budgetRolloverFlow(ctx) }.collectAsState()
+    val rolloverEnabled by remember(ctx) { FeatureFlagsStore.budgetRolloverFlow(ctx) }.collectAsStateWithLifecycle()
     val nowMillis = System.currentTimeMillis()
     val todayKey = DateTimeFormatters.formatIsoDate(nowMillis)
 

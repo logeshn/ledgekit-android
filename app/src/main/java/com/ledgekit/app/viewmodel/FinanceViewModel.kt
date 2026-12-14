@@ -62,8 +62,9 @@ data class FinanceUiState(
         walletBalancesPaise.mapValues { (_, paise) -> Money.fromPaise(paise) }
     }
 
-    val filteredTransactions: List<TransactionEntity>
-        get() = LedgerQueries.scopeTransactions(transactions, wallets, selectedWalletId)
+    val filteredTransactions: List<TransactionEntity> by lazy {
+        LedgerQueries.scopeTransactions(transactions, wallets, selectedWalletId)
+    }
 
     val analyticsTransactions: List<TransactionEntity>
         get() = filteredTransactions
@@ -84,8 +85,9 @@ data class FinanceUiState(
     fun walletBalance(wallet: WalletEntity): Double =
         walletBalances[wallet.id] ?: Money.fromPaise(wallet.effectiveInitialBalancePaise)
 
-    val currencySubtotals: List<CurrencySubtotal>
-        get() = CurrencyCatalog.computeSubtotals(wallets, walletBalances)
+    val currencySubtotals: List<CurrencySubtotal> by lazy {
+        CurrencyCatalog.computeSubtotals(wallets, walletBalances)
+    }
 
     val isMultiCurrency: Boolean
         get() = currencySubtotals.size > 1
@@ -93,8 +95,8 @@ data class FinanceUiState(
     val primaryCurrencyIso: String
         get() = CurrencyCatalog.resolveIsoCode(totalBalanceCurrencySymbol)
 
-    val totalBalance: Double
-        get() = if (selectedWalletId == null) {
+    val totalBalance: Double by lazy {
+        if (selectedWalletId == null) {
             val primaryIso = CurrencyCatalog.resolveIsoCode(wallets.firstOrNull()?.currencySymbol ?: "₹")
             val totalPaise = wallets
                 .filter { CurrencyCatalog.resolveIsoCode(it.currencySymbol) == primaryIso }
@@ -103,20 +105,23 @@ data class FinanceUiState(
         } else {
             wallets.firstOrNull { it.id == selectedWalletId }?.let { walletBalance(it) } ?: 0.0
         }
+    }
 
     val totalBalanceCurrencySymbol: String
         get() = wallets.firstOrNull { it.id == selectedWalletId }?.currencySymbol
             ?: wallets.firstOrNull()?.currencySymbol ?: "₹"
 
-    val monthIncome: Double
-        get() = Money.fromPaise(
+    val monthIncome: Double by lazy {
+        Money.fromPaise(
             LedgerQueries.incomePaise(analyticsTransactions, LedgerQueries.currentCalendarMonth())
         )
+    }
 
-    val monthExpense: Double
-        get() = Money.fromPaise(
+    val monthExpense: Double by lazy {
+        Money.fromPaise(
             LedgerQueries.expensePaise(analyticsTransactions, LedgerQueries.currentCalendarMonth())
         )
+    }
 
     fun budgetSpent(budget: BudgetEntity): Double =
         SpendAlertManager.calculateBudgetSpent(
@@ -143,9 +148,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     private val repository = FinanceRepository(db, dao)
 
     private val appPrefs = application.getSharedPreferences("ledgekit_prefs", Context.MODE_PRIVATE)
-    private val initialEmail = GoogleDriveAuthManager.getSavedEmail(application) ?: "offline@local"
-    private val initialName = GoogleDriveAuthManager.getSavedName(application)?.takeUnless { it.equals("Local User", ignoreCase = true) } ?: ""
-    private val initialLastSync = GoogleDriveAuthManager.getLastSyncTime(application)
+    private val initialEmail = "offline@local"
+    private val initialName = ""
+    private val initialLastSync = 0L
     private val initialBiometricLock = appPrefs.getBoolean("biometric_lock_enabled", false)
     private val initialOnboardingCompleted = appPrefs.getBoolean("onboarding_completed", false)
 
@@ -165,6 +170,15 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val savedEmail = GoogleDriveAuthManager.getSavedEmail(app) ?: "offline@local"
+            val savedName = GoogleDriveAuthManager.getSavedName(app)
+                ?.takeUnless { it.equals("Local User", ignoreCase = true) }
+                ?: ""
+            val savedLastSync = GoogleDriveAuthManager.getLastSyncTime(app)
+            userEmailFlow.value = savedEmail
+            userNameFlow.value = savedName
+            lastSyncFlow.value = savedLastSync
             processDueRecurringTransactions()
         }
     }

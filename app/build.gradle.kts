@@ -13,8 +13,8 @@ android {
         applicationId = "com.ledgekit.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 195
-        versionName = "6.0.8"
+        versionCode = 196
+        versionName = "6.0.9"
         val splitViewerUrl = providers.gradleProperty("ledgekit.splitViewerBaseUrl")
             .orElse("https://logeshn.github.io/ledgekit-android/split.html")
             .get()
@@ -142,7 +142,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.room.paging)
     ksp(libs.androidx.room.compiler)
-    implementation("net.zetetic:sqlcipher-android:4.6.1@aar")
+    implementation(libs.sqlcipher.android)
     implementation(libs.androidx.sqlite)
 
     // Paging 3: bounded lists for 100k+ row ledgers (DAO exposes PagingSource).

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -144,7 +145,7 @@ fun HomeScreen(
 
     val rolloverEnabled by remember(homeContext) {
         FeatureFlagsStore.budgetRolloverFlow(homeContext)
-    }.collectAsState()
+    }.collectAsStateWithLifecycle()
     val walletScopedBudgets = remember(state.budgets, state.wallets, state.selectedWalletId) {
         if (state.selectedWalletId == null) {
             val primaryIds = LedgerQueries.primaryCurrencyWalletIds(state.wallets)

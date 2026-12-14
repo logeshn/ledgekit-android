@@ -1,9 +1,11 @@
 package com.ledgekit.app.data
 
 import android.content.Context
+import com.ledgekit.app.security.LedgeKitKeystoreManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 
 enum class KhataPartyType { CUSTOMER, SUPPLIER }
 
@@ -58,13 +60,34 @@ object BusinessKhataAndInventoryStore {
     fun load(context: Context): BusinessKhataInventorySnapshot {
         val file = File(context.filesDir, FILE_NAME)
         if (!file.exists()) return BusinessKhataInventorySnapshot()
-        return runCatching { fromJson(file.readText(Charsets.UTF_8)) }
-            .getOrDefault(BusinessKhataInventorySnapshot())
+        return runCatching {
+            val raw = file.readText(Charsets.UTF_8)
+            val plain = LedgeKitKeystoreManager.decryptBackupEnvelopeIfEncrypted(raw)
+            fromJson(plain)
+        }.onFailure { err ->
+            AppLogger.warn("Failed to load khata/inventory snapshot: ${err.message}", tag = "KhataStore")
+        }.getOrDefault(BusinessKhataInventorySnapshot())
     }
 
     fun save(context: Context, snapshot: BusinessKhataInventorySnapshot) {
-        val file = File(context.filesDir, FILE_NAME)
-        file.writeText(toJson(snapshot), Charsets.UTF_8)
+        val dir = context.filesDir
+        val target = File(dir, FILE_NAME)
+        val tmp = File(dir, "$FILE_NAME.tmp")
+        val plain = toJson(snapshot)
+        val payload = runCatching { LedgeKitKeystoreManager.encryptBackupEnvelope(plain) }
+            .onFailure { err ->
+                AppLogger.warn("Keystore encryption failed for khata snapshot: ${err.message}", tag = "KhataStore")
+            }
+            .getOrDefault(plain)
+        FileOutputStream(tmp).use { fos ->
+            fos.write(payload.toByteArray(Charsets.UTF_8))
+            fos.flush()
+            runCatching { fos.fd.sync() }
+        }
+        if (!tmp.renameTo(target)) {
+            target.writeBytes(payload.toByteArray(Charsets.UTF_8))
+            tmp.delete()
+        }
     }
 
     fun toJson(snapshot: BusinessKhataInventorySnapshot): String {
