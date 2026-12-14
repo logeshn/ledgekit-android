@@ -95,7 +95,7 @@ import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateWithYear
 import com.ledgekit.app.ui.components.formatShortDate
-import java.text.SimpleDateFormat
+import com.ledgekit.app.data.DateTimeFormatters
 import java.util.Date
 import java.util.*
 
@@ -178,7 +178,6 @@ fun OrderVaultScreen(
     val vaultScope = rememberCoroutineScope()
     var selectedOrderIds by remember { mutableStateOf(setOf<String>()) }
 
-    val startDateFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.US) }
     fun isOrderInSyncRange(o: VaultOrder): Boolean = o.hasValidDate && (includeAllOlder || o.dateMillis >= syncStartDateMillis)
     val ledgerSourceIdSet = remember(existingTransactions) {
         existingTransactions.flatMap { OrderVaultStore.parseSourceOrderIds(it.sourceOrderId) }.toSet()
@@ -875,7 +874,7 @@ fun OrderVaultScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = (if (includeAllOlder) "From: All older data" else "From: ${startDateFmt.format(Date(syncStartDateMillis))}") +
+                                            text = (if (includeAllOlder) "From: All older data" else "From: ${DateTimeFormatters.formatDayMonthYear(syncStartDateMillis)}") +
                                                 if (autoSyncEnabled) " • Auto-Sync ON" else " • Manual",
                                             color = Color(0xFF94A3B8),
                                             fontSize = 11.sp
@@ -1463,7 +1462,7 @@ fun OrderVaultScreen(
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                 modifier = Modifier.height(30.dp)
                             ) {
-                                Text(startDateFmt.format(Date(syncStartDateMillis)), fontSize = 11.sp)
+                                Text(DateTimeFormatters.formatDayMonthYear(syncStartDateMillis), fontSize = 11.sp)
                             }
                         }
 

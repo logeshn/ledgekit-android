@@ -38,6 +38,22 @@ object DateTimeFormatters {
         DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.US)
     private val SHORT_DAY_MONTH: DateTimeFormatter =
         DateTimeFormatter.ofPattern("d MMM", Locale.US)
+    private val HOUR_12: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("h", Locale.US)
+    private val MINUTE_PADDED: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("mm", Locale.US)
+    private val AM_PM: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("a", Locale.US)
+    private val DAY_FULL_MONTH: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("d MMMM", Locale.US)
+    private val FULL_DAY_MONTH_YEAR: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", Locale.US)
+    private val FULL_MONTH_YEAR: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)
+    private val FULL_MONTH_NAME: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("MMMM", Locale.US)
+    private val DAY_NUMBER: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("d", Locale.US)
 
     fun formatShortDate(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochMilli(millis).atZone(zoneId).format(SHORT_DATE_TIME)
@@ -80,6 +96,30 @@ object DateTimeFormatters {
 
     fun formatShortDayMonth(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochMilli(millis).atZone(zoneId).format(SHORT_DAY_MONTH)
+
+    fun formatHour12(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(HOUR_12)
+
+    fun formatMinutePadded(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(MINUTE_PADDED)
+
+    fun formatAmPm(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(AM_PM)
+
+    fun formatDayFullMonth(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(DAY_FULL_MONTH)
+
+    fun formatFullDayMonthYear(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(FULL_DAY_MONTH_YEAR)
+
+    fun formatFullMonthYear(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(FULL_MONTH_YEAR)
+
+    fun formatFullMonthName(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(FULL_MONTH_NAME)
+
+    fun formatDayNumber(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(DAY_NUMBER)
 
     fun formatRelativeDateOnly(
         millis: Long,

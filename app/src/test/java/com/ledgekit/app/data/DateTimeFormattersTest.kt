@@ -25,6 +25,14 @@ class DateTimeFormattersTest {
         assertEquals("02:30 PM", DateTimeFormatters.formatTime12Hour(dec13Noon, zone))
         assertEquals("Sunday, 13 December", DateTimeFormatters.formatFullDayHeader(dec13Noon, zone))
         assertEquals("13 Dec", DateTimeFormatters.formatShortDayMonth(dec13Noon, zone))
+        assertEquals("2", DateTimeFormatters.formatHour12(dec13Noon, zone))
+        assertEquals("30", DateTimeFormatters.formatMinutePadded(dec13Noon, zone))
+        assertEquals("PM", DateTimeFormatters.formatAmPm(dec13Noon, zone))
+        assertEquals("13 December", DateTimeFormatters.formatDayFullMonth(dec13Noon, zone))
+        assertEquals("Sunday, 13 Dec 2026", DateTimeFormatters.formatFullDayMonthYear(dec13Noon, zone))
+        assertEquals("December 2026", DateTimeFormatters.formatFullMonthYear(dec13Noon, zone))
+        assertEquals("December", DateTimeFormatters.formatFullMonthName(dec13Noon, zone))
+        assertEquals("13", DateTimeFormatters.formatDayNumber(dec13Noon, zone))
     }
 
     @Test

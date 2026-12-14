@@ -1,6 +1,7 @@
 package com.ledgekit.app.data
 
 import android.content.Context
+import com.ledgekit.app.security.LedgeKitKeystoreManager
 import com.ledgekit.app.security.SecurePrefsHelper
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
@@ -29,6 +30,7 @@ object GoogleDriveAuthManager {
     private const val KEY_EMAIL = "user_email"
     private const val KEY_NAME = "user_name"
     private const val KEY_LAST_SYNC = "last_drive_sync"
+    private const val KEY_BACKUP_PASSPHRASE = "drive_backup_passphrase"
     private const val BACKUP_FILENAME = "ledgekit-backup.json"
     private const val MAX_RETRY_ATTEMPTS = 3
     private const val BASE_BACKOFF_MS = 600L
@@ -71,8 +73,57 @@ object GoogleDriveAuthManager {
     fun getLastSyncTime(context: Context): Long =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getLong(KEY_LAST_SYNC, 0L)
 
+    fun saveBackupPassphrase(context: Context, passphrase: String) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val trimmed = passphrase.trim()
+        if (trimmed.isEmpty()) {
+            prefs.edit().remove(KEY_BACKUP_PASSPHRASE).apply()
+        } else {
+            require(trimmed.length >= 6) { "Backup passphrase must be at least 6 characters." }
+            SecurePrefsHelper.putStrings(prefs, mapOf(KEY_BACKUP_PASSPHRASE to trimmed))
+        }
+    }
+
+    fun getBackupPassphrase(context: Context): String? =
+        SecurePrefsHelper.getString(
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+            KEY_BACKUP_PASSPHRASE,
+            null
+        )?.takeIf { it.length >= 6 }
+
+    fun hasBackupPassphrase(context: Context): Boolean = !getBackupPassphrase(context).isNullOrBlank()
+
+    fun prepareUploadPayload(context: Context, plainJson: String): String {
+        val passphrase = getBackupPassphrase(context)
+        return if (!passphrase.isNullOrBlank()) {
+            LedgeKitKeystoreManager.encryptBackupWithPassphrase(plainJson, passphrase)
+        } else {
+            plainJson
+        }
+    }
+
+    fun unwrapDownloadedPayload(context: Context, rawPayload: String): String {
+        if (!LedgeKitKeystoreManager.isPassphraseEncryptedBackup(rawPayload)) {
+            return rawPayload
+        }
+        val passphrase = getBackupPassphrase(context)
+            ?: throw IllegalStateException(
+                "This Google Drive backup is passphrase-encrypted. Enter your Backup Passphrase in Settings → Cloud Backup first, then tap Restore Drive."
+            )
+        return runCatching {
+            LedgeKitKeystoreManager.decryptBackupWithPassphrase(rawPayload, passphrase)
+        }.getOrElse {
+            throw IllegalStateException("Incorrect backup passphrase or corrupted Drive backup.")
+        }
+    }
+
     fun clearSession(context: Context) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_EMAIL)
+            .remove(KEY_NAME)
+            .remove(KEY_LAST_SYNC)
+            .apply()
     }
 
     private data class HttpResult(val code: Int, val body: String)

@@ -41,7 +41,7 @@ import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.viewmodel.FinanceUiState
-import java.text.SimpleDateFormat
+import com.ledgekit.app.data.DateTimeFormatters
 import java.util.*
 
 private enum class LedgerRangeMode(val label: String) {
@@ -95,12 +95,14 @@ private fun formatDayGroupHeader(dayStartMillis: Long, todayStartMillis: Long, c
     val diffDays = ((todayStartMillis - dayStartMillis) / 86_400_000L).toInt()
     val cal = Calendar.getInstance().apply { timeInMillis = dayStartMillis }
     val yr = cal.get(Calendar.YEAR)
-    val dayMonthFmt = SimpleDateFormat("d MMMM", Locale.US)
-    val fullFmt = SimpleDateFormat(if (yr == currentYear) "EEEE, d MMMM" else "EEEE, d MMM yyyy", Locale.US)
     return when (diffDays) {
-        0 -> "Today, ${dayMonthFmt.format(Date(dayStartMillis))}"
-        1 -> "Yesterday, ${dayMonthFmt.format(Date(dayStartMillis))}"
-        else -> fullFmt.format(Date(dayStartMillis))
+        0 -> "Today, ${DateTimeFormatters.formatDayFullMonth(dayStartMillis)}"
+        1 -> "Yesterday, ${DateTimeFormatters.formatDayFullMonth(dayStartMillis)}"
+        else -> if (yr == currentYear) {
+            DateTimeFormatters.formatFullDayHeader(dayStartMillis)
+        } else {
+            DateTimeFormatters.formatFullDayMonthYear(dayStartMillis)
+        }
     }
 }
 
@@ -149,7 +151,7 @@ fun CalendarScreen(
             set(Calendar.DAY_OF_MONTH, 1)
         }
     }
-    val monthTitle = remember(year, month) { SimpleDateFormat("MMMM yyyy", Locale.US).format(cal.time) }
+    val monthTitle = remember(year, month) { DateTimeFormatters.formatFullMonthYear(cal.timeInMillis) }
     val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
     val firstDayOfWeek = cal.get(Calendar.DAY_OF_WEEK) - 1 // 0 = Sun
 
@@ -184,7 +186,6 @@ fun CalendarScreen(
             add(Calendar.MONTH, 2)
         }
 
-        val monthFullFmt = SimpleDateFormat("MMMM", Locale.US)
         val out = mutableListOf<MonthSlot>()
         val iter = startCal.clone() as Calendar
         while (!iter.after(endCal)) {
@@ -194,7 +195,7 @@ fun CalendarScreen(
                 MonthSlot(
                     year = y,
                     month = m,
-                    label = monthFullFmt.format(iter.time),
+                    label = DateTimeFormatters.formatFullMonthName(iter.timeInMillis),
                     yearLabel = if (y != currentYear) "$y" else null
                 )
             )
@@ -213,8 +214,6 @@ fun CalendarScreen(
             defaultStart
         }
         val latestWeek = currentWeekStart + 2L * 7L * 86_400_000L
-        val dayFmt = SimpleDateFormat("d", Locale.US)
-        val dayMonFmt = SimpleDateFormat("d MMM", Locale.US)
 
         val out = mutableListOf<WeekSlot>()
         var cur = earliestWeek
@@ -226,9 +225,9 @@ fun CalendarScreen(
             val sameMonth = sCal.get(Calendar.MONTH) == eCal.get(Calendar.MONTH) &&
                 sCal.get(Calendar.YEAR) == eCal.get(Calendar.YEAR)
             val label = if (sameMonth) {
-                "${dayFmt.format(sCal.time)}–${dayMonFmt.format(eCal.time)}"
+                "${DateTimeFormatters.formatDayNumber(sCal.timeInMillis)}–${DateTimeFormatters.formatShortDayMonth(eCal.timeInMillis)}"
             } else {
-                "${dayMonFmt.format(sCal.time)}–${dayMonFmt.format(eCal.time)}"
+                "${DateTimeFormatters.formatShortDayMonth(sCal.timeInMillis)}–${DateTimeFormatters.formatShortDayMonth(eCal.timeInMillis)}"
             }
             val subLabel = when {
                 cur == currentWeekStart -> "This week"

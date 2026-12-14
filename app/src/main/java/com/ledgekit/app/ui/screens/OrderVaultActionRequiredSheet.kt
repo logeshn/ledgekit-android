@@ -18,7 +18,7 @@ import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.VaultOrder
-import java.text.SimpleDateFormat
+import com.ledgekit.app.data.DateTimeFormatters
 import java.util.Date
 import java.util.Locale
 
@@ -72,8 +72,6 @@ internal fun OrderVaultActionRequiredSheet(
             }
 
             var showAllSameDayOrderIds by remember { mutableStateOf(setOf<String>()) }
-            val txDateTimeFmt = remember { SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US) }
-            val shortDayFmt = remember { SimpleDateFormat("dd MMM", Locale.US) }
 
             if (actionRequiredOrders.isEmpty()) {
                 Text(
@@ -131,7 +129,7 @@ internal fun OrderVaultActionRequiredSheet(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text("${o.platform} • ${o.restaurant}", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
-                                            (if (o.hasValidDate) SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US).format(Date(o.dateMillis)) else "Date unknown") + " • $previewTitle",
+                                            (if (o.hasValidDate) DateTimeFormatters.formatDateWithYear(o.dateMillis) else "Date unknown") + " • $previewTitle",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -180,7 +178,7 @@ internal fun OrderVaultActionRequiredSheet(
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(tx.title.ifBlank { "Untitled Expense" }, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                     Text(
-                                                        "${txDateTimeFmt.format(Date(tx.dateMillis))} • ₹${String.format(Locale.US, "%.2f", tx.amount)}",
+                                                        "${DateTimeFormatters.formatDateWithYear(tx.dateMillis)} • ₹${String.format(Locale.US, "%.2f", tx.amount)}",
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                         maxLines = 1,
@@ -218,7 +216,7 @@ internal fun OrderVaultActionRequiredSheet(
                                     ) {
                                         Text(
                                             if (showAllForDay) {
-                                                "All expenses on ${shortDayFmt.format(Date(o.dateMillis))} (${sameDayAllCandidates.size}):"
+                                                "All expenses on ${DateTimeFormatters.formatDayMonth(o.dateMillis)} (${sameDayAllCandidates.size}):"
                                             } else {
                                                 "Existing expenses on same/adjacent day:"
                                             },
@@ -243,7 +241,7 @@ internal fun OrderVaultActionRequiredSheet(
                                                     if (showAllForDay) {
                                                         "Show similar"
                                                     } else {
-                                                        "Show all on ${shortDayFmt.format(Date(o.dateMillis))} (${sameDayAllCandidates.size})"
+                                                        "Show all on ${DateTimeFormatters.formatDayMonth(o.dateMillis)} (${sameDayAllCandidates.size})"
                                                     },
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.SemiBold
@@ -266,7 +264,7 @@ internal fun OrderVaultActionRequiredSheet(
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(tx.title.ifBlank { "Untitled Expense" }, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                     Text(
-                                                        "${txDateTimeFmt.format(Date(tx.dateMillis))} • ₹${String.format(Locale.US, "%.2f", tx.amount)}" +
+                                                        "${DateTimeFormatters.formatDateWithYear(tx.dateMillis)} • ₹${String.format(Locale.US, "%.2f", tx.amount)}" +
                                                             (if (linkedCount > 0) " • $linkedCount linked" else ""),
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,

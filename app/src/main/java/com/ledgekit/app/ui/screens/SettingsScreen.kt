@@ -36,6 +36,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.data.DateTimeFormatters
@@ -118,6 +119,8 @@ fun SettingsScreen(
     var versionTapCount by remember { mutableIntStateOf(0) }
     var showDevTerminal by remember { mutableStateOf(false) }
     var showEditNameDialog by remember { mutableStateOf(false) }
+    var showPassphraseDialog by remember { mutableStateOf(false) }
+    var hasCloudPassphrase by remember(ctx) { mutableStateOf(GoogleDriveAuthManager.hasBackupPassphrase(ctx)) }
     val ctx = LocalContext.current
     var autoBackupFreq by remember { mutableStateOf(SpendAlertManager.getAutoBackupFrequency(ctx)) }
     var spendAlertsEnabled by remember { mutableStateOf(SpendAlertManager.isAlertsEnabled(ctx)) }
@@ -449,6 +452,32 @@ fun SettingsScreen(
                         }
                         OutlinedButton(onClick = onReplayWalkthrough, modifier = Modifier.weight(1f)) {
                             Text("App Walkthrough", fontSize = 12.sp)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (hasCloudPassphrase) "Cloud Backup Encryption: Active" else "Cloud Backup Encryption: Off",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (hasCloudPassphrase) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (hasCloudPassphrase) {
+                                    "AES-256-GCM passphrase active for manual & auto Drive syncs."
+                                } else {
+                                    "Optional passphrase to end-to-end encrypt Drive backups across devices."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = { showPassphraseDialog = true }) {
+                            Text(if (hasCloudPassphrase) "Manage" else "Set Passphrase")
                         }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -845,6 +874,76 @@ fun SettingsScreen(
                 }) { Text("Merge") }
             },
             dismissButton = { TextButton(onClick = { showMergeDialog = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showPassphraseDialog) {
+        var pass1 by remember { mutableStateOf("") }
+        var pass2 by remember { mutableStateOf("") }
+        var errMsg by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { showPassphraseDialog = false },
+            title = { Text("Drive Backup Passphrase") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Encrypts Google Drive backups with AES-256-GCM so you can safely restore on another phone. Keep this passphrase safe — it cannot be recovered.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = pass1,
+                        onValueChange = { pass1 = it; errMsg = null },
+                        label = { Text("Passphrase (min 6 chars)") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = pass2,
+                        onValueChange = { pass2 = it; errMsg = null },
+                        label = { Text("Confirm Passphrase") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (errMsg != null) {
+                        Text(errMsg!!, color = Color(0xFFEF4444), style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (hasCloudPassphrase) {
+                        TextButton(
+                            onClick = {
+                                GoogleDriveAuthManager.saveBackupPassphrase(ctx, "")
+                                hasCloudPassphrase = false
+                                showPassphraseDialog = false
+                                Toast.makeText(ctx, "Cloud backup passphrase cleared", Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Text("Disable & Clear Saved Passphrase", color = Color(0xFFEF4444))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val trimmed = pass1.trim()
+                        when {
+                            trimmed.length < 6 -> errMsg = "Passphrase must be at least 6 characters."
+                            trimmed != pass2.trim() -> errMsg = "Passphrases do not match."
+                            else -> {
+                                GoogleDriveAuthManager.saveBackupPassphrase(ctx, trimmed)
+                                hasCloudPassphrase = true
+                                showPassphraseDialog = false
+                                Toast.makeText(ctx, "Drive backup encryption enabled ✓", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPassphraseDialog = false }) { Text("Cancel") }
+            }
         )
     }
 

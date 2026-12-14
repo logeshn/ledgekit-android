@@ -48,7 +48,7 @@ import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateOnly
 import com.ledgekit.app.viewmodel.FinanceUiState
-import java.text.SimpleDateFormat
+import com.ledgekit.app.data.DateTimeFormatters
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -618,9 +618,6 @@ fun AddTransactionSheet(
                 ) {
                     // Date & Time Row (Cashew style: Calendar icon + Today | 3 : 55)
                     val dateLabel = formatDateOnly(txDateMillis)
-                    val hourFmt = remember { SimpleDateFormat("h", Locale.US) }
-                    val minFmt = remember { SimpleDateFormat("mm", Locale.US) }
-                    val amPmFmt = remember { SimpleDateFormat("a", Locale.US) }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -656,11 +653,11 @@ fun AddTransactionSheet(
                                 .clickable { openTimePicker() }
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
-                            Text(hourFmt.format(Date(txDateMillis)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(DateTimeFormatters.formatHour12(txDateMillis), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Text(":", color = Color(0xFF94A3B8), fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text(minFmt.format(Date(txDateMillis)), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(DateTimeFormatters.formatMinutePadded(txDateMillis), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Spacer(Modifier.width(2.dp))
-                            Text(amPmFmt.format(Date(txDateMillis)), color = pillAccent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            Text(DateTimeFormatters.formatAmPm(txDateMillis), color = pillAccent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         }
                     }
 

@@ -50,7 +50,7 @@ import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateWithYear
-import java.text.SimpleDateFormat
+import com.ledgekit.app.data.DateTimeFormatters
 import java.util.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -132,10 +132,9 @@ internal fun YearlyStatsDrillDownCard(
     val maxAmt = remember(filteredOrders) { filteredOrders.maxOfOrNull { it.amount } ?: 0.0 }
     val minAmt = remember(filteredOrders) { filteredOrders.minOfOrNull { it.amount } ?: 0.0 }
     val peakMonth = remember(filteredOrders) {
-        val mFmt = SimpleDateFormat("MMM yyyy", Locale.US)
         filteredOrders
             .filter { it.dateMillis > 0L }
-            .groupBy { mFmt.format(Date(it.dateMillis)) }
+            .groupBy { DateTimeFormatters.formatMonthYear(it.dateMillis) }
             .maxByOrNull { it.value.sumOf { o -> o.amount } }
             ?.let { "${it.key} (${formatCompactINR(it.value.sumOf { o -> o.amount })})" } ?: "—"
     }

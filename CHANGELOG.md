@@ -1,3 +1,10 @@
+## [4.8.0] - 2026-12-14 (versionCode 176)
+### Added
+- **Portable Passphrase-Encrypted Drive Backups (E2E Cloud Encryption):** Wired `LedgeKitKeystoreManager.encryptBackupWithPassphrase` / `decryptBackupWithPassphrase` into `GoogleDriveAuthManager`, `FinanceViewModel`, `LedgeKitBackgroundWorker`, and `SettingsScreen` with an optional user passphrase dialog (min 6 characters, stored locally via Keystore-backed `SecurePrefsHelper`, preserved across Google sign-outs, and applied to both manual and scheduled WorkManager Drive backups).
+
+### Changed
+- **100% UI `java.time` migration complete:** Added 8 deterministic formatters to `DateTimeFormatters.kt` (with unit tests in `DateTimeFormattersTest.kt`) and migrated the final 6 UI screens off `SimpleDateFormat` (`AddTransactionSheet`, `CalendarScreen`, `OrderVaultActionRequiredSheet`, `OrderVaultInsightsComponents`, `OrderVaultInsightsView`, `OrderVaultScreen`).
+
 ## [4.7.0] - 2026-12-14 (versionCode 175)
 ### Fixed
 - **Ask LedgeKit IME overlap:** Replaced the fixed `heightIn(min = 200.dp, max = 380.dp)` on the chat `LazyColumn` in `AskLedgeKitSheet.kt` with a flex `weight(1f)` layout inside a `fillMaxHeight(0.86f)` + `navigationBarsPadding()` + `imePadding()` sheet column, preventing the input composer from overlapping chat cards when the keyboard opens.

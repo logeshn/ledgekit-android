@@ -371,8 +371,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun backupToSignedInDrive(accessToken: String, onDone: (Result<Unit>) -> Unit) = viewModelScope.launch {
         val result = runCatching {
-            val json = BackupAndCsvManager.exportFullBackupJson(dao, getApplication(), AppDatabase.getInstance(getApplication()))
-            GoogleDriveAuthManager.uploadBackupToDrive(accessToken, json)
+            val plainJson = BackupAndCsvManager.exportFullBackupJson(dao, getApplication(), AppDatabase.getInstance(getApplication()))
+            val payload = GoogleDriveAuthManager.prepareUploadPayload(getApplication(), plainJson)
+            GoogleDriveAuthManager.uploadBackupToDrive(accessToken, payload)
             val now = System.currentTimeMillis()
             GoogleDriveAuthManager.saveLastSyncTime(getApplication(), now)
             lastSyncFlow.value = now
@@ -390,7 +391,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun restoreFromSignedInDrive(accessToken: String, onDone: (Result<Int>) -> Unit) = viewModelScope.launch {
         val result = runCatching {
-            val json = GoogleDriveAuthManager.downloadBackupFromDrive(accessToken)
+            val rawPayload = GoogleDriveAuthManager.downloadBackupFromDrive(accessToken)
+            val json = GoogleDriveAuthManager.unwrapDownloadedPayload(getApplication(), rawPayload)
             val count = withContext(Dispatchers.Default) {
                 BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, json, getApplication())
             }

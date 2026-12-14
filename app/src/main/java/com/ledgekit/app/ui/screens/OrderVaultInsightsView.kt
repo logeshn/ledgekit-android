@@ -50,7 +50,7 @@ import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateWithYear
-import java.text.SimpleDateFormat
+import com.ledgekit.app.data.DateTimeFormatters
 import java.util.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -955,7 +955,6 @@ fun OrderVaultInsightsView(
                             stat.pctChange <= -1.0 -> "${stat.pctChange.roundToInt()}%"
                             else -> "0%"
                         }
-                        val monthYrFmt = remember { SimpleDateFormat("MMM yyyy", Locale.US) }
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = Color(0xFF151922),
@@ -1008,7 +1007,7 @@ fun OrderVaultInsightsView(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "${formatINR(stat.firstPrice)} (${monthYrFmt.format(Date(stat.firstDateMillis))})  →  ${formatINR(stat.latestPrice)} (${monthYrFmt.format(Date(stat.latestDateMillis))})",
+                                        text = "${formatINR(stat.firstPrice)} (${DateTimeFormatters.formatMonthYear(stat.firstDateMillis)})  →  ${formatINR(stat.latestPrice)} (${DateTimeFormatters.formatMonthYear(stat.latestDateMillis)})",
                                         color = Color(0xFFE2E8F0),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold

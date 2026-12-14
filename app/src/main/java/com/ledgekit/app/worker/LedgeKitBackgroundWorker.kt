@@ -89,8 +89,9 @@ class LedgeKitBackgroundWorker(
                 runCatching {
                     val token = fetchSilentDriveToken(context)
                     if (!token.isNullOrBlank()) {
-                        val json = BackupAndCsvManager.exportFullBackupJson(dao, context, db)
-                        GoogleDriveAuthManager.uploadBackupToDrive(token, json)
+                        val plainJson = BackupAndCsvManager.exportFullBackupJson(dao, context, db)
+                        val payload = GoogleDriveAuthManager.prepareUploadPayload(context, plainJson)
+                        GoogleDriveAuthManager.uploadBackupToDrive(token, payload)
                         GoogleDriveAuthManager.saveLastSyncTime(context, System.currentTimeMillis())
                     }
                 }
