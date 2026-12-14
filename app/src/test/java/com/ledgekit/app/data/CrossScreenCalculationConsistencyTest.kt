@@ -183,8 +183,7 @@ class CrossScreenCalculationConsistencyTest {
             categories = categories,
             wallets = wallets,
             nowMillis = nowMillis,
-            selectedWalletId = null,
-            zoneId = zone
+            selectedWalletId = null
         )
         assertEquals(expectedMonthExpense, budgetSpent, 0.0001)
         assertEquals(expectedMonthExpense, uiState.budgetSpent(allCatsMonthBudget), 0.0001)
