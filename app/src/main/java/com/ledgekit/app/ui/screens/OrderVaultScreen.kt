@@ -95,6 +95,8 @@ import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateWithYear
 import com.ledgekit.app.ui.components.formatShortDate
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.ui.text.style.TextAlign
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.FeatureFlagsStore
 import java.util.Date

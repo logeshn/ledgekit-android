@@ -1,3 +1,7 @@
+## [4.10.1] - 2026-12-14 (versionCode 181)
+### Fixed
+- Added missing `Icons.Default.CloudOff` and `TextAlign` imports in `OrderVaultScreen.kt`.
+
 ## [4.10.0] - 2026-12-14 (versionCode 180)
 ### Added
 - **Monthly Budget Rollover (`BudgetRolloverEngine.kt` + `BudgetsGoalsScreen.kt`):** Pure integer-paise rollover calculator carrying unused previous-month budget surplus (including subcategories) into the current month's effective limit, toggled via a quick **Rollover** chip on the Budgets screen or in Settings, with unit tests in `BudgetRolloverEngineTest.kt`.
