@@ -48,7 +48,12 @@ import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateOnly
+import com.ledgekit.app.ui.components.D3AnimatedMoneyText
+import com.ledgekit.app.ui.components.d3HairlineBorderColor
+import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatShortDate
+import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.D3Radii
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.ledgekit.app.viewmodel.FinanceUiState
@@ -228,7 +233,7 @@ fun HomeScreen(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0B0D12)),
+            .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -253,10 +258,10 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = Color(0xFF122320),
-                            border = BorderStroke(1.dp, Color(0xFF34D399).copy(alpha = 0.75f)),
-                            modifier = Modifier.clickable { onOpenBusinessHub() }
+                            shape = RoundedCornerShape(D3Radii.Pill),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, D3Colors.Success.copy(alpha = 0.45f)),
+                            modifier = Modifier.d3SpringPress(onClick = onOpenBusinessHub)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
@@ -268,10 +273,10 @@ fun HomeScreen(
                             }
                         }
                         Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = Color(0xFF1E2235),
-                            border = BorderStroke(1.dp, Color(0xFF6366F1)),
-                            modifier = Modifier.clickable { onOpenExplore() }
+                            shape = RoundedCornerShape(D3Radii.Pill),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, D3Colors.SignalPrimary.copy(alpha = 0.65f)),
+                            modifier = Modifier.d3SpringPress(onClick = onOpenExplore)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
@@ -394,15 +399,15 @@ fun HomeScreen(
                         val wBal = state.walletBalance(w)
                         val isNeg = wBal < 0.0
                         Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = Color(0xFF151922),
+                            shape = RoundedCornerShape(D3Radii.Panel),
+                            color = MaterialTheme.colorScheme.surface,
                             border = BorderStroke(
                                 width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) Color(0xFF818CF8) else Color(0xFF23293A)
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else d3HairlineBorderColor()
                             ),
                             modifier = Modifier
                                 .width(196.dp)
-                                .clickable {
+                                .d3SpringPress(pressedScale = 0.97f) {
                                     onSelectWallet(if (isSelected) null else w.id)
                                 }
                         ) {
@@ -433,9 +438,10 @@ fun HomeScreen(
                                         )
                                     }
                                 }
-                                Text(
-                                    text = "${if (isNeg) "▾ " else ""}${formatINR(wBal)}",
-                                    color = if (isNeg) Color(0xFFFF6B6B) else Color(0xFF34D399),
+                                D3AnimatedMoneyText(
+                                    amount = wBal,
+                                    prefix = if (isNeg) "▾ " else "",
+                                    color = if (isNeg) D3Colors.Error else D3Colors.Success,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -451,8 +457,9 @@ fun HomeScreen(
 
                 // Monthly Budget Progress Card with "Today" marker & Daily Allowance
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF151922),
+                    shape = RoundedCornerShape(D3Radii.Sheet),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, d3HairlineBorderColor()),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column {
@@ -461,7 +468,7 @@ fun HomeScreen(
                                 .fillMaxWidth()
                                 .background(
                                     Brush.horizontalGradient(
-                                        listOf(Color(0xFF6366F1), Color(0xFF8B9CF6))
+                                        listOf(D3Colors.SignalPrimary, D3Colors.SignalBright)
                                     )
                                 )
                                 .padding(16.dp)
@@ -480,8 +487,8 @@ fun HomeScreen(
                                     )
                                     Spacer(Modifier.height(2.dp))
                                     Row(verticalAlignment = Alignment.Bottom) {
-                                        Text(
-                                            text = formatINR(totalBudgetSpent),
+                                        D3AnimatedMoneyText(
+                                            amount = totalBudgetSpent,
                                             color = Color.White,
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.ExtraBold

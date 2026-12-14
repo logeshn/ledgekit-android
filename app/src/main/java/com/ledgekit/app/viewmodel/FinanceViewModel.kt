@@ -34,7 +34,7 @@ data class FinanceUiState(
     val goals: List<GoalEntity> = emptyList(),
     val associatedTitles: List<AssociatedTitleEntity> = emptyList(),
     val darkTheme: Boolean = true,
-    val accentHex: Long = 0xFF6366F1,
+    val accentHex: Long = 0xFF2563EB,
     val userEmail: String? = null,
     val userName: String? = null,
     val lastDriveSyncMillis: Long = 0L,

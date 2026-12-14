@@ -49,6 +49,11 @@ import com.ledgekit.app.data.KhataEntry
 import com.ledgekit.app.data.KhataPartyType
 import com.ledgekit.app.data.NetWorthEngine
 import kotlin.math.roundToLong
+import com.ledgekit.app.ui.components.D3AnimatedMoneyText
+import com.ledgekit.app.ui.components.D3SectionTag
+import com.ledgekit.app.ui.components.D3SurfaceCard
+import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.D3Radii
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.util.Locale
 
@@ -112,28 +117,24 @@ fun BusinessAndNetWorthScreen(
             Spacer(Modifier.height(4.dp))
 
             // 1. Net Worth Card
-            Card(
+            D3SurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                )
+                cornerRadius = D3Radii.Sheet
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = "NET WORTH (ASSETS − LIABILITIES)",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFF818CF8),
-                        fontWeight = FontWeight.SemiBold
+                    D3SectionTag(
+                        text = "Net Worth • Assets − Liabilities",
+                        accentColor = D3Colors.SignalBright
                     )
-                    Text(
-                        text = AskLedgeKitEngine.formatMoney(netWorth.netWorthPaise, netWorth.currencySymbol),
+                    D3AnimatedMoneyText(
+                        amount = netWorth.netWorthPaise / 100.0,
+                        formatter = { AskLedgeKitEngine.formatMoney((it * 100.0).roundToLong(), netWorth.currencySymbol) },
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (netWorth.netWorthPaise >= 0L) Color(0xFF34D399) else Color(0xFFFB7185)
+                        color = if (netWorth.netWorthPaise >= 0L) D3Colors.Success else D3Colors.Error
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -141,18 +142,20 @@ fun BusinessAndNetWorthScreen(
                     ) {
                         Column {
                             Text("Total Assets", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                AskLedgeKitEngine.formatMoney(netWorth.totalAssetsPaise, netWorth.currencySymbol),
+                            D3AnimatedMoneyText(
+                                amount = netWorth.totalAssetsPaise / 100.0,
+                                formatter = { AskLedgeKitEngine.formatMoney((it * 100.0).roundToLong(), netWorth.currencySymbol) },
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF34D399)
+                                color = D3Colors.Success
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text("Total Liabilities", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                AskLedgeKitEngine.formatMoney(netWorth.totalLiabilitiesPaise, netWorth.currencySymbol),
+                            D3AnimatedMoneyText(
+                                amount = netWorth.totalLiabilitiesPaise / 100.0,
+                                formatter = { AskLedgeKitEngine.formatMoney((it * 100.0).roundToLong(), netWorth.currencySymbol) },
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFB7185)
+                                color = D3Colors.Error
                             )
                         }
                     }

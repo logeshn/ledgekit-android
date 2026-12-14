@@ -1,3 +1,11 @@
+## [5.1.0] (versionCode 185) - 2026-12-14
+### Added — D3 Motion Pro Design System & Spring Physics UI
+- **Neutral Obsidian & Airy Light Surfaces (`D3MotionTokens.kt`, `Theme.kt`):** Eliminated blue-tinted dark cards in favor of neutral obsidian (`#09090B` -> `#141417` -> `#1C1C20`) and airy warm light surfaces (`#F7F7F5` -> `#FFFFFF`), paired with Royal Signal Blue (`#2563EB` / `#3B82F6`) default hero accent and `D3Typography` with tight negative display tracking.
+- **Concentric Radii & Hairline Borders (`D3Radii`, `D3SurfaceCard`):** Enforced nested concentric radii (`max(4dp, outer - padding)`) and crisp `1dp` hairline borders (`rgba(255,255,255,0.08)` / `rgba(0,0,0,0.06)`) with zero shadow clutter.
+- **Spring Physics Motion Kit (`D3SpringPreset`, `D3Springs`, `D3MotionComponents.kt`):** Implemented all 7 D3 Motion Pro spring presets (`FOLLOW`, `SETTLE`, `SOFT`, `LEAD`, `TRAIL`, `POP`, `FADE`), `Modifier.d3SpringPress` / `Modifier.d3SpringScale` tactile feedback, `D3AnimatedMoneyText` (rolling tabular-numeral `tnum` monetary counters), `D3SpringProgressBar`, and `D3SectionTag`.
+- **Core Screen Upgrades:** Wired `AnimatedContent` spring crossfade tab transitions and spring-scaled FABs in `MainActivity.kt` (also migrating off deprecated `LocalLifecycleOwner`), plus D3 Motion Pro cards, spring progress bars, and tabular animated money figures in `HomeScreen.kt`, `BudgetsGoalsScreen.kt`, `BusinessAndNetWorthScreen.kt`, and `AskLedgeKitSheet.kt`.
+- **Unit Tests:** Added `D3MotionTokensTest.kt` covering concentric radius clamping and analytical spring damping-ratio conversions.
+
 ## [5.0.1] - 2026-12-14 (versionCode 184)
 ### Fixed
 - Fixed JVM sealed-class companion initialization order in `LedgeKitRoute.ALL_ROUTES` (`by lazy`) so `LedgeKitRouteTest` passes deterministically (119/119 unit tests).

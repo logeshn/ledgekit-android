@@ -15,11 +15,13 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -38,7 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -56,6 +58,12 @@ import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.screens.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.ledgekit.app.ui.components.d3HairlineBorderColor
+import com.ledgekit.app.ui.components.d3SpringScale
+import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.D3SpringPreset
+import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.LedgeKitTheme
 import com.ledgekit.app.viewmodel.FinanceViewModel
 
@@ -883,24 +891,34 @@ class MainActivity : FragmentActivity() {
                         floatingActionButton = {
                             AnimatedVisibility(
                                 visible = !isImeVisible && (tab != 0 || homeFabVisible),
-                                enter = fadeIn() + scaleIn(),
-                                exit = fadeOut() + scaleOut()
+                                enter = fadeIn(D3Springs.spec(D3SpringPreset.FADE)) + scaleIn(initialScale = 0.85f, animationSpec = D3Springs.spec(D3SpringPreset.POP)),
+                                exit = fadeOut(D3Springs.spec(D3SpringPreset.FADE)) + scaleOut(targetScale = 0.85f, animationSpec = D3Springs.spec(D3SpringPreset.FADE))
                             ) {
                                 Column(
                                     horizontalAlignment = Alignment.End,
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
+                                    val askInteraction = remember { MutableInteractionSource() }
                                     SmallFloatingActionButton(
                                         onClick = { showAskLedgeKit = true },
-                                        containerColor = Color(0xFF312E81),
-                                        contentColor = Color(0xFFE0E7FF)
+                                        interactionSource = askInteraction,
+                                        modifier = Modifier.d3SpringScale(askInteraction, pressedScale = 0.92f),
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = D3Colors.SignalBright
                                     ) {
                                         Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit")
                                     }
-                                    FloatingActionButton(onClick = {
-                                        editingTx = null
-                                        showAddSheet = true
-                                    }) {
+                                    val addInteraction = remember { MutableInteractionSource() }
+                                    FloatingActionButton(
+                                        onClick = {
+                                            editingTx = null
+                                            showAddSheet = true
+                                        },
+                                        interactionSource = addInteraction,
+                                        modifier = Modifier.d3SpringScale(addInteraction, pressedScale = 0.92f),
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                    ) {
                                         Icon(Icons.Default.Add, contentDescription = "Add Transaction")
                                     }
                                 }
@@ -908,18 +926,30 @@ class MainActivity : FragmentActivity() {
                         },
                         bottomBar = {
                             if (!isImeVisible) {
-                            NavigationBar(containerColor = Color(0xFF141821)) {
-                                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, contentDescription = "Home") }, label = { Text("Home", maxLines = 1, softWrap = false, fontSize = 11.sp) })
-                                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = "Activity") }, label = { Text("Activity", maxLines = 1, softWrap = false, fontSize = 11.sp) })
-                                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.PieChart, contentDescription = "Budgets") }, label = { Text("Budgets", maxLines = 1, softWrap = false, fontSize = 11.sp) })
-                                NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.Analytics, contentDescription = "Insights") }, label = { Text("Insights", maxLines = 1, softWrap = false, fontSize = 11.sp) })
-                                NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.MoreHoriz, contentDescription = "More") }, label = { Text("More", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                            Column {
+                                HorizontalDivider(thickness = 1.dp, color = d3HairlineBorderColor())
+                                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                                    NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, contentDescription = "Home") }, label = { Text("Home", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                                    NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = "Activity") }, label = { Text("Activity", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                                    NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.PieChart, contentDescription = "Budgets") }, label = { Text("Budgets", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                                    NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.Analytics, contentDescription = "Insights") }, label = { Text("Insights", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                                    NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.MoreHoriz, contentDescription = "More") }, label = { Text("More", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                                }
                             }
                             }
                         }
                     ) { padding ->
-                        Box(modifier = Modifier.padding(padding)) {
-                            when (tab) {
+                        AnimatedContent(
+                            targetState = tab,
+                            modifier = Modifier.padding(padding),
+                            transitionSpec = {
+                                (fadeIn(D3Springs.spec(D3SpringPreset.FADE)) +
+                                    scaleIn(initialScale = 0.985f, animationSpec = D3Springs.spec(D3SpringPreset.SOFT)))
+                                    .togetherWith(fadeOut(D3Springs.spec(D3SpringPreset.FADE)))
+                            },
+                            label = "d3TabCrossfade"
+                        ) { activeTab ->
+                            when (activeTab) {
                                 0 -> HomeScreen(
                                     state = state,
                                     pagedTransactions = vm.pagedTransactions,

@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.AskLedgeKitAnswer
 import com.ledgekit.app.data.AskLedgeKitEngine
 import com.ledgekit.app.data.effectiveAmountPaise
+import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.D3Radii
 import com.ledgekit.app.viewmodel.FinanceUiState
 
 private data class AskChatTurn(
@@ -113,7 +115,9 @@ fun AskLedgeKitSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = D3Radii.Sheet, topEnd = D3Radii.Sheet),
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
             modifier = Modifier
@@ -137,13 +141,13 @@ fun AskLedgeKitSheet(
                     Box(
                         modifier = Modifier
                             .size(34.dp)
-                            .background(Color(0xFF312E81), CircleShape),
+                            .background(D3Colors.SignalSubtle, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = "Ask LedgeKit",
-                            tint = Color(0xFFA5B4FC),
+                            tint = D3Colors.SignalBright,
                             modifier = Modifier.size(18.dp)
                         )
                     }

@@ -20,7 +20,13 @@ import com.ledgekit.app.data.BudgetEntity
 import com.ledgekit.app.data.BudgetRolloverEngine
 import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.GoalEntity
+import com.ledgekit.app.ui.components.D3AnimatedMoneyText
+import com.ledgekit.app.ui.components.D3SectionTag
+import com.ledgekit.app.ui.components.D3SpringProgressBar
+import com.ledgekit.app.ui.components.D3SurfaceCard
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.D3Radii
 import com.ledgekit.app.viewmodel.FinanceUiState
 
 @Composable
@@ -76,8 +82,8 @@ fun BudgetsGoalsScreen(
             val effectiveLimit = rolloverStatus.effectiveLimitPaise / 100.0
             val rolloverBonus = rolloverStatus.rolloverPaise / 100.0
             val pct = rolloverStatus.utilizationRatio
-            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            D3SurfaceCard(cornerRadius = D3Radii.Panel) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(b.name, fontWeight = FontWeight.Bold)
@@ -99,14 +105,22 @@ fun BudgetsGoalsScreen(
                             Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", modifier = Modifier.size(18.dp))
                         }
                     }
-                    LinearProgressIndicator(
-                        progress = { pct },
-                        modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(99.dp)),
-                        color = if (rolloverStatus.isOverBudget) Color(0xFFEF4444) else Color(b.colorHex)
+                    D3SpringProgressBar(
+                        progress = pct,
+                        color = if (rolloverStatus.isOverBudget) D3Colors.Error else Color(b.colorHex)
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Spent: ${formatINR(spent)}", style = MaterialTheme.typography.bodySmall)
-                        Text("Left: ${formatINR(rolloverStatus.remainingPaise / 100.0)}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        D3AnimatedMoneyText(
+                            amount = spent,
+                            prefix = "Spent: ",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        D3AnimatedMoneyText(
+                            amount = rolloverStatus.remainingPaise / 100.0,
+                            prefix = "Left: ",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
@@ -114,6 +128,8 @@ fun BudgetsGoalsScreen(
 
         item {
             Spacer(Modifier.height(8.dp))
+            D3SectionTag(text = "Savings Goals")
+            Spacer(Modifier.height(6.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Savings Goals", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 FilledTonalButton(onClick = { showGoalDialog = true }) {
@@ -130,8 +146,8 @@ fun BudgetsGoalsScreen(
 
         items(state.goals, key = { "g_${it.id}" }) { g ->
             val pct = (g.savedAmount / g.targetAmount.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
-            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            D3SurfaceCard(cornerRadius = D3Radii.Panel) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(g.name, fontWeight = FontWeight.Bold)
                         Row {
@@ -141,9 +157,8 @@ fun BudgetsGoalsScreen(
                             }
                         }
                     }
-                    LinearProgressIndicator(
-                        progress = { pct },
-                        modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(99.dp)),
+                    D3SpringProgressBar(
+                        progress = pct,
                         color = Color(g.colorHex)
                     )
                     Text("${formatINR(g.savedAmount)} of ${formatINR(g.targetAmount)} (${(pct * 100).toInt()}%)", style = MaterialTheme.typography.bodySmall)
