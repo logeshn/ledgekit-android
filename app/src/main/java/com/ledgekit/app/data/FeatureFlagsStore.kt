@@ -3,6 +3,9 @@ package com.ledgekit.app.data
 import android.content.Context
 import android.webkit.CookieManager
 import android.webkit.WebStorage
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Lightweight SharedPreferences-backed feature toggles & privacy kill switches.
@@ -44,13 +47,31 @@ object FeatureFlagsStore {
             .edit().putBoolean(KEY_WEIGHT_TRACKER, enabled).apply()
     }
 
+    private val _budgetRolloverEnabled = MutableStateFlow(false)
+    @Volatile
+    private var budgetRolloverInitialized = false
+
     fun isBudgetRolloverEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_BUDGET_ROLLOVER, false)
 
+    fun budgetRolloverFlow(context: Context): StateFlow<Boolean> {
+        if (!budgetRolloverInitialized) {
+            synchronized(this) {
+                if (!budgetRolloverInitialized) {
+                    _budgetRolloverEnabled.value = isBudgetRolloverEnabled(context)
+                    budgetRolloverInitialized = true
+                }
+            }
+        }
+        return _budgetRolloverEnabled.asStateFlow()
+    }
+
     fun setBudgetRolloverEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_BUDGET_ROLLOVER, enabled).apply()
+        budgetRolloverInitialized = true
+        _budgetRolloverEnabled.value = enabled
     }
 
     /**

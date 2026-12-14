@@ -131,7 +131,8 @@ fun HomeScreen(
     val calNow = remember(todayKey) { Calendar.getInstance().apply { timeInMillis = nowMillis } }
     val dayOfMonth = calNow.get(Calendar.DAY_OF_MONTH)
     val daysInMonth = calNow.getActualMaximum(Calendar.DAY_OF_MONTH)
-    val daysRemaining = (daysInMonth - dayOfMonth).coerceAtLeast(1)
+    // Calendar-month days remaining inclusive of today (e.g. 31 on day 1 of a 31-day month, 1 on the last day)
+    val daysRemaining = (daysInMonth - dayOfMonth + 1).coerceAtLeast(1)
     val startLabel = remember(todayKey) {
         val c = Calendar.getInstance().apply { timeInMillis = nowMillis; set(Calendar.DAY_OF_MONTH, 1) }
         DateTimeFormatters.formatShortDayMonth(c.timeInMillis)
@@ -141,9 +142,9 @@ fun HomeScreen(
         DateTimeFormatters.formatShortDayMonth(c.timeInMillis)
     }
 
-    val rolloverEnabled = remember(homeContext, state.budgets, state.transactions) {
-        FeatureFlagsStore.isBudgetRolloverEnabled(homeContext)
-    }
+    val rolloverEnabled by remember(homeContext) {
+        FeatureFlagsStore.budgetRolloverFlow(homeContext)
+    }.collectAsState()
     val walletScopedBudgets = remember(state.budgets, state.wallets, state.selectedWalletId) {
         if (state.selectedWalletId == null) {
             val primaryIds = LedgerQueries.primaryCurrencyWalletIds(state.wallets)
@@ -153,9 +154,8 @@ fun HomeScreen(
             state.budgets.filter { it.walletId == null || it.walletId == state.selectedWalletId }
         }
     }
-    val overallBudgets = remember(walletScopedBudgets) { walletScopedBudgets.filter { it.categoryId == null } }
-    val activeSummaryBudgets = remember(walletScopedBudgets, overallBudgets) {
-        if (overallBudgets.isNotEmpty()) overallBudgets else walletScopedBudgets
+    val activeSummaryBudgets = remember(walletScopedBudgets, state.categories) {
+        LedgerQueries.dedupeOverlappingBudgets(walletScopedBudgets, state.categories)
     }
     val totalBudgetLimit = remember(
         activeSummaryBudgets, state.categories, state.transactions, state.wallets, state.selectedWalletId, rolloverEnabled, todayKey

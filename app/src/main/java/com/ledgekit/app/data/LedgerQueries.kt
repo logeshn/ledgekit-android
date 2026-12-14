@@ -438,6 +438,62 @@ object LedgerQueries {
     }
 
     /**
+     * Removes budgets whose scope is strictly subsumed by another budget in [budgets] so combined
+     * limit sums never double-count overlapping budgets (e.g. "Food" + "Food › Dining", or a global
+     * budget + a wallet-specific budget). Duplicate identical `(walletId, categoryId)` scopes keep
+     * the single budget with the highest effective limit.
+     */
+    fun dedupeOverlappingBudgets(
+        budgets: List<BudgetEntity>,
+        categories: List<CategoryEntity>
+    ): List<BudgetEntity> {
+        if (budgets.size <= 1) return budgets
+        // 1. Collapse identical (walletId, categoryId) scopes to the largest limit
+        val uniqueByScope = linkedMapOf<Pair<Long?, Long?>, BudgetEntity>()
+        for (b in budgets) {
+            val key = b.walletId to b.categoryId
+            val existing = uniqueByScope[key]
+            if (existing == null || b.effectiveLimitAmountPaise > existing.effectiveLimitAmountPaise) {
+                uniqueByScope[key] = b
+            }
+        }
+        val candidates = uniqueByScope.values.toList()
+        if (candidates.size <= 1) return candidates
+
+        // 2. Precompute full descendant sets (BFS) for each referenced categoryId
+        val descendantsByRoot = mutableMapOf<Long, Set<Long>>()
+        for (b in candidates) {
+            val rootId = b.categoryId ?: continue
+            if (rootId in descendantsByRoot) continue
+            val result = mutableSetOf(rootId)
+            val queue = ArrayDeque<Long>()
+            queue.add(rootId)
+            while (queue.isNotEmpty()) {
+                val cur = queue.removeFirst()
+                for (cat in categories) {
+                    if (cat.parentCategoryId == cur && result.add(cat.id)) {
+                        queue.add(cat.id)
+                    }
+                }
+            }
+            descendantsByRoot[rootId] = result
+        }
+
+        // 3. Drop any candidate strictly covered by a broader candidate
+        return candidates.filter { child ->
+            candidates.none { parent ->
+                if (parent === child) return@none false
+                val sameScope = parent.walletId == child.walletId && parent.categoryId == child.categoryId
+                if (sameScope) return@none false
+                val walletCovers = parent.walletId == null || parent.walletId == child.walletId
+                val categoryCovers = parent.categoryId == null ||
+                    (child.categoryId != null && child.categoryId in descendantsByRoot[parent.categoryId].orEmpty())
+                walletCovers && categoryCovers
+            }
+        }
+    }
+
+    /**
      * Deduplicated total spent in paise across multiple [budgets] (e.g., for the Home combined
      * budget progress bar). If a transaction matches both a parent-category budget and a
      * child-category budget, it is counted at most once (deduped by [TransactionEntity.id]).

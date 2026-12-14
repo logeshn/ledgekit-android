@@ -252,7 +252,10 @@ class MainActivity : FragmentActivity() {
             }
 
             // Daily Smart Spend + Due Bills Alerts + Home Screen Widget Snapshot Refresh
-            LaunchedEffect(state.transactions, state.budgets, state.wallets) {
+            val rolloverEnabled by remember(context) {
+                com.ledgekit.app.data.FeatureFlagsStore.budgetRolloverFlow(context)
+            }.collectAsState()
+            LaunchedEffect(state.transactions, state.budgets, state.wallets, rolloverEnabled) {
                 val bills = com.ledgekit.app.data.RecurringBillsStore.loadBillsSuspend(context)
                 val dueBillsCount = bills.count { it.isActive && com.ledgekit.app.data.RecurringBillsStore.daysUntilDue(it) <= it.remindDaysBefore }
                 val snapshot = com.ledgekit.app.data.LedgerQueries.computeWidgetSnapshot(
@@ -274,7 +277,7 @@ class MainActivity : FragmentActivity() {
                             budgets = state.budgets,
                             categories = state.categories,
                             wallets = state.wallets,
-                            rolloverEnabled = com.ledgekit.app.data.FeatureFlagsStore.isBudgetRolloverEnabled(context)
+                            rolloverEnabled = rolloverEnabled
                         )
                     } else emptyList()
                     val billAlerts = com.ledgekit.app.data.RecurringBillsStore.evaluateDueBillAlerts(bills)

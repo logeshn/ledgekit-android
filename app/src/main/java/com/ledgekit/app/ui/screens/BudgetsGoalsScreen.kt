@@ -48,7 +48,7 @@ fun BudgetsGoalsScreen(
     val ctx = LocalContext.current
     var showBudgetDialog by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
-    var rolloverEnabled by remember(ctx) { mutableStateOf(FeatureFlagsStore.isBudgetRolloverEnabled(ctx)) }
+    val rolloverEnabled by remember(ctx) { FeatureFlagsStore.budgetRolloverFlow(ctx) }.collectAsState()
     val nowMillis = System.currentTimeMillis()
     val todayKey = DateTimeFormatters.formatIsoDate(nowMillis)
 
@@ -64,10 +64,9 @@ fun BudgetsGoalsScreen(
                     FilterChip(
                         selected = rolloverEnabled,
                         onClick = {
-                            rolloverEnabled = !rolloverEnabled
-                            FeatureFlagsStore.setBudgetRolloverEnabled(ctx, rolloverEnabled)
+                            FeatureFlagsStore.setBudgetRolloverEnabled(ctx, !rolloverEnabled)
                         },
-                        label = { Text("Rollover") }
+                        label = { Text("Monthly rollover") }
                     )
                     LedgeKitButton(
                         text = "Add budget",

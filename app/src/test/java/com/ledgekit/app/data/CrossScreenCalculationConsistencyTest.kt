@@ -641,4 +641,63 @@ class CrossScreenCalculationConsistencyTest {
         assertEquals(300.0, you.netBalance, 0.01)
         assertEquals(-300.0, alice.netBalance, 0.01)
     }
+
+    @Test
+    fun dedupeOverlappingBudgetsEliminatesSubsumedChildAndWalletBudgets() {
+        val categories = listOf(
+            CategoryEntity(id = 10L, name = "Food", isIncome = false),
+            CategoryEntity(id = 11L, name = "Dining", parentCategoryId = 10L, isIncome = false),
+            CategoryEntity(id = 12L, name = "Fine Dining", parentCategoryId = 11L, isIncome = false),
+            CategoryEntity(id = 20L, name = "Transport", isIncome = false)
+        )
+        val foodParent = BudgetEntity(id = 1L, name = "Food", limitAmount = 5_000.0, limitAmountPaise = 500_000L, categoryId = 10L, walletId = null)
+        val foodGrandchild = BudgetEntity(id = 2L, name = "Fine Dining", limitAmount = 2_000.0, limitAmountPaise = 200_000L, categoryId = 12L, walletId = null)
+        val foodWalletSpecific = BudgetEntity(id = 3L, name = "Food Bank", limitAmount = 3_000.0, limitAmountPaise = 300_000L, categoryId = 10L, walletId = 1L)
+        val transport = BudgetEntity(id = 4L, name = "Transport", limitAmount = 1_500.0, limitAmountPaise = 150_000L, categoryId = 20L, walletId = null)
+
+        // Food subsumes Fine Dining (grandchild) and Food Bank (wallet-specific); Transport stays disjoint -> total limit = ₹6,500
+        val dedupedCategory = LedgerQueries.dedupeOverlappingBudgets(
+            listOf(foodParent, foodGrandchild, foodWalletSpecific, transport),
+            categories
+        )
+        assertEquals(setOf(1L, 4L), dedupedCategory.map { it.id }.toSet())
+        assertEquals(650_000L, dedupedCategory.sumOf { it.effectiveLimitAmountPaise })
+
+        // Global overall budget subsumes both wallet-specific overall and category budgets
+        val globalOverall = BudgetEntity(id = 10L, name = "All", limitAmount = 20_000.0, limitAmountPaise = 2_000_000L, categoryId = null, walletId = null)
+        val walletOverall = BudgetEntity(id = 11L, name = "Cash All", limitAmount = 5_000.0, limitAmountPaise = 500_000L, categoryId = null, walletId = 2L)
+        val dedupedGlobal = LedgerQueries.dedupeOverlappingBudgets(
+            listOf(globalOverall, walletOverall, foodParent),
+            categories
+        )
+        assertEquals(listOf(10L), dedupedGlobal.map { it.id })
+    }
+
+    @Test
+    fun budgetRolloverFlagFlipUpdatesMonthlyLimitWhileLeavingWeeklyBudgetUnchanged() {
+        val zone = ZoneId.systemDefault()
+        val nowMillis = System.currentTimeMillis()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        val prevMonthMidMillis = YearMonth.from(today).minusMonths(1).atDay(10).atStartOfDay(zone).toInstant().toEpochMilli()
+        val todayMorningMillis = today.atStartOfDay(zone).toInstant().toEpochMilli() + 60_000L
+
+        val wallets = listOf(WalletEntity(id = 1L, name = "Bank", currencySymbol = "₹", initialBalance = 50_000.0, initialBalancePaise = 5_000_000L))
+        val categories = listOf(CategoryEntity(id = 10L, name = "Food", isIncome = false))
+        val monthly = BudgetEntity(id = 1L, name = "Monthly Food", limitAmount = 10_000.0, limitAmountPaise = 1_000_000L, categoryId = 10L, periodDays = 30)
+        val weekly = BudgetEntity(id = 2L, name = "Weekly Food", limitAmount = 2_000.0, limitAmountPaise = 200_000L, categoryId = 10L, periodDays = 7)
+        val txs = listOf(
+            TransactionEntity(id = 1L, walletId = 1L, categoryId = 10L, title = "Last mo", amount = 7_000.0, amountPaise = 700_000L, type = TxType.EXPENSE, dateMillis = prevMonthMidMillis),
+            TransactionEntity(id = 2L, walletId = 1L, categoryId = 10L, title = "Today", amount = 1_500.0, amountPaise = 150_000L, type = TxType.EXPENSE, dateMillis = todayMorningMillis)
+        )
+
+        val monthlyOff = BudgetRolloverEngine.compute(monthly, categories, txs, rolloverEnabled = false, wallets = wallets, nowMillis = nowMillis, zoneId = zone)
+        val monthlyOn = BudgetRolloverEngine.compute(monthly, categories, txs, rolloverEnabled = true, wallets = wallets, nowMillis = nowMillis, zoneId = zone)
+        assertEquals(1_000_000L, monthlyOff.effectiveLimitPaise)
+        assertEquals(1_300_000L, monthlyOn.effectiveLimitPaise) // +₹3,000 rollover
+
+        // Weekly (7-day) budget ignores rollover even when flag is ON
+        val weeklyOn = BudgetRolloverEngine.compute(weekly, categories, txs, rolloverEnabled = true, wallets = wallets, nowMillis = nowMillis, zoneId = zone)
+        assertEquals(200_000L, weeklyOn.effectiveLimitPaise)
+        assertEquals(0L, weeklyOn.rolloverPaise)
+    }
 }
