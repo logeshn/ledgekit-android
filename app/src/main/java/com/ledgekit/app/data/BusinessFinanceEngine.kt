@@ -78,6 +78,9 @@ object BusinessFinanceEngine {
         val walletMap = wallets.associateBy { it.id }
         val catMap = categories.associateBy { it.id }
         val hasDedicatedBusinessWallet = wallets.any { isBusinessWallet(it) }
+        val bizCurrency = wallets.firstOrNull { isBusinessWallet(it) }?.currencySymbol
+            ?: LedgerQueries.primaryCurrencySymbol(wallets)
+        val bizCurrencyIso = CurrencyCatalog.resolveIsoCode(bizCurrency)
 
         var sales = 0L
         var expenses = 0L
@@ -89,6 +92,7 @@ object BusinessFinanceEngine {
             if (!tx.isPaid || tx.dateMillis < dayStart || tx.dateMillis >= dayEnd) continue
             if (tx.type != TxType.INCOME && tx.type != TxType.EXPENSE) continue
             val w = walletMap[tx.walletId]
+            if (w != null && CurrencyCatalog.resolveIsoCode(w.currencySymbol) != bizCurrencyIso) continue
             val c = catMap[tx.categoryId]
             val p = c?.parentCategoryId?.let { catMap[it] }
             val isBiz = isBusinessWallet(w) || isBusinessCategory(c, p) ||
@@ -141,12 +145,16 @@ object BusinessFinanceEngine {
         val prevYm = currentYm.minusMonths(1)
 
         val curStart = currentYm.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
-        val curEnd = currentYm.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val rawCurEnd = currentYm.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val curEnd = minOf(rawCurEnd, LedgerQueries.endOfDayExclusiveMillis(nowMillis, zoneId))
         val prevStart = prevYm.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
 
         val walletMap = wallets.associateBy { it.id }
         val catMap = categories.associateBy { it.id }
         val hasDedicatedBusinessWallet = wallets.any { isBusinessWallet(it) }
+        val bizCurrency = wallets.firstOrNull { isBusinessWallet(it) }?.currencySymbol
+            ?: LedgerQueries.primaryCurrencySymbol(wallets)
+        val bizCurrencyIso = CurrencyCatalog.resolveIsoCode(bizCurrency)
 
         var revenue = 0L
         var cogs = 0L
@@ -157,6 +165,8 @@ object BusinessFinanceEngine {
         for (tx in transactions) {
             if (!tx.isPaid || tx.dateMillis < prevStart || tx.dateMillis >= curEnd) continue
             if (tx.type != TxType.INCOME && tx.type != TxType.EXPENSE) continue
+            val txWallet = walletMap[tx.walletId]
+            if (txWallet != null && CurrencyCatalog.resolveIsoCode(txWallet.currencySymbol) != bizCurrencyIso) continue
             val w = walletMap[tx.walletId]
             val c = catMap[tx.categoryId]
             val p = c?.parentCategoryId?.let { catMap[it] }

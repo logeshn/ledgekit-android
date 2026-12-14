@@ -139,7 +139,24 @@ fun CalendarScreen(
     // Global Search, Wallet & Category Filters, Bulk Multi-Select, and Swipe-Delete Undo
     var showSearchBar by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var filterWalletId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var filterWalletId by rememberSaveable { mutableStateOf(state.selectedWalletId) }
+    LaunchedEffect(state.selectedWalletId) {
+        filterWalletId = state.selectedWalletId
+    }
+    val activeCurrencySymbol = remember(filterWalletId, state.wallets) {
+        state.wallets.firstOrNull { it.id == filterWalletId }?.currencySymbol?.ifBlank { null }
+            ?: LedgerQueries.primaryCurrencySymbol(state.wallets)
+    }
+    // Scope directly from state.transactions so switching wallets in Activity never double-filters
+    // against Home's selectedWalletId or primary-currency subset.
+    val walletScopedTxs = remember(state.transactions, state.wallets, filterWalletId) {
+        LedgerQueries.scopeTransactions(
+            transactions = state.transactions,
+            wallets = state.wallets,
+            selectedWalletId = filterWalletId,
+            includeIncomingTransfers = true
+        )
+    }
     var filterCategoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showCategoryFilterDialog by remember { mutableStateOf(false) }
     var selectionMode by remember { mutableStateOf(false) }
@@ -161,8 +178,8 @@ fun CalendarScreen(
     val firstDayOfWeek = cal.get(Calendar.DAY_OF_WEEK) - 1 // 0 = Sun
 
     // Build continuous horizontal month strip (earliest tx or 18 months back -> +2 months ahead)
-    val monthSlots = remember(state.filteredTransactions, currentYear, currentMonth) {
-        val minTxMillis = state.filteredTransactions.minOfOrNull { it.dateMillis }
+    val monthSlots = remember(walletScopedTxs, currentYear, currentMonth) {
+        val minTxMillis = walletScopedTxs.minOfOrNull { it.dateMillis }
         val startCal = Calendar.getInstance().apply {
             if (minTxMillis != null && minTxMillis > 0L) {
                 timeInMillis = minTxMillis
@@ -210,10 +227,10 @@ fun CalendarScreen(
     }
 
     // Build continuous horizontal week strip (Mon..Sun) using DST-safe LedgerQueries.week(LocalDate)
-    val weekSlots = remember(state.filteredTransactions, currentWeekStart, currentYear) {
+    val weekSlots = remember(walletScopedTxs, currentWeekStart, currentYear) {
         val currentMonday = LedgerQueries.localDateOf(currentWeekStart)
             .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        val minTxMillis = state.filteredTransactions.minOfOrNull { it.dateMillis }
+        val minTxMillis = walletScopedTxs.minOfOrNull { it.dateMillis }
         val defaultStartDate = currentMonday.minusWeeks(20)
         val earliestMonday = if (minTxMillis != null && minTxMillis > 0L) {
             val minMonday = LedgerQueries.localDateOf(minTxMillis)
@@ -250,8 +267,8 @@ fun CalendarScreen(
     }
 
     // Build horizontal year strip
-    val yearSlots = remember(state.filteredTransactions, currentYear) {
-        val minYr = state.filteredTransactions
+    val yearSlots = remember(walletScopedTxs, currentYear) {
+        val minYr = walletScopedTxs
             .mapNotNull { tx ->
                 if (tx.dateMillis <= 0L) null
                 else Calendar.getInstance().apply { timeInMillis = tx.dateMillis }.get(Calendar.YEAR)
@@ -263,54 +280,20 @@ fun CalendarScreen(
     }
 
     // Set of months/weeks that contain at least one transaction (for subtle activity dot)
-    val activeMonthKeys = remember(state.filteredTransactions) {
-        state.filteredTransactions.map { tx ->
+    val activeMonthKeys = remember(walletScopedTxs) {
+        walletScopedTxs.map { tx ->
             val c = Calendar.getInstance().apply { timeInMillis = tx.dateMillis }
             c.get(Calendar.YEAR) * 100 + c.get(Calendar.MONTH)
         }.toSet()
     }
-    val activeWeekKeys = remember(state.filteredTransactions) {
-        state.filteredTransactions.map { tx -> startOfWeekMondayMillis(tx.dateMillis) }.toSet()
-    }
-
-    val txsInYear = remember(state.filteredTransactions, year) {
-        state.filteredTransactions.filter { tx ->
-            Calendar.getInstance().apply { timeInMillis = tx.dateMillis }.get(Calendar.YEAR) == year
-        }
-    }
-    val txsInMonth = remember(txsInYear, month) {
-        txsInYear.filter { tx ->
-            Calendar.getInstance().apply { timeInMillis = tx.dateMillis }.get(Calendar.MONTH) == month
-        }
-    }
-    val byDay = remember(txsInMonth) {
-        txsInMonth.groupBy { tx ->
-            Calendar.getInstance().apply { timeInMillis = tx.dateMillis }.get(Calendar.DAY_OF_MONTH)
-        }
+    val activeWeekKeys = remember(walletScopedTxs) {
+        walletScopedTxs.map { tx -> startOfWeekMondayMillis(tx.dateMillis) }.toSet()
     }
 
     val walletMapForFilter = remember(state.wallets) { state.wallets.associateBy { it.id } }
-    val displayedTxs = remember(
-        state.filteredTransactions, rangeMode, year, month, selectedDay, selectedWeekStart,
-        txsInMonth, txsInYear, searchQuery, filterWalletId, filterCategoryId, catMap, walletMapForFilter
-    ) {
-        val base = when (rangeMode) {
-            LedgerRangeMode.DAILY -> {
-                txsInMonth.filter { tx ->
-                    Calendar.getInstance().apply { timeInMillis = tx.dateMillis }.get(Calendar.DAY_OF_MONTH) == selectedDay
-                }
-            }
-            LedgerRangeMode.WEEKLY -> {
-                val weekRange = LedgerQueries.week(LedgerQueries.localDateOf(selectedWeekStart))
-                state.filteredTransactions.filter { it.dateMillis in weekRange }
-            }
-            LedgerRangeMode.MONTHLY -> txsInMonth
-            LedgerRangeMode.YEARLY -> txsInYear
-            LedgerRangeMode.ALL -> state.filteredTransactions
-        }
+    val filteredScopedTxs = remember(walletScopedTxs, searchQuery, filterCategoryId, catMap, walletMapForFilter) {
         val q = searchQuery.trim().lowercase(Locale.US)
-        base.filter { tx ->
-            val wOk = filterWalletId == null || tx.walletId == filterWalletId || tx.toWalletId == filterWalletId
+        walletScopedTxs.filter { tx ->
             val cOk = filterCategoryId == null || tx.categoryId == filterCategoryId ||
                 catMap[tx.categoryId]?.parentCategoryId == filterCategoryId
             val qOk = q.isEmpty() || Money.relaxedSearchMatches(
@@ -320,8 +303,46 @@ fun CalendarScreen(
                 state.categoryDisplayName(tx.categoryId),
                 walletMapForFilter[tx.walletId]?.name.orEmpty()
             )
-            wOk && cOk && qOk
-        }.sortedByDescending { it.dateMillis }
+            cOk && qOk
+        }
+    }
+
+    val txsInYear = remember(filteredScopedTxs, year) {
+        filteredScopedTxs.filter { tx ->
+            Calendar.getInstance().apply { timeInMillis = tx.dateMillis }.get(Calendar.YEAR) == year
+        }
+    }
+    val txsInMonth = remember(txsInYear, month) {
+        txsInYear.filter { tx ->
+            Calendar.getInstance().apply { timeInMillis = tx.dateMillis }.get(Calendar.MONTH) == month
+        }
+    }
+    // Daily calendar grid reflects active wallet, category, and search filters so cells match the list
+    val byDay = remember(txsInMonth) {
+        txsInMonth.groupBy { tx ->
+            Calendar.getInstance().apply { timeInMillis = tx.dateMillis }.get(Calendar.DAY_OF_MONTH)
+        }
+    }
+
+    val displayedTxs = remember(
+        filteredScopedTxs, rangeMode, year, month, selectedDay, selectedWeekStart,
+        txsInMonth, txsInYear
+    ) {
+        val base = when (rangeMode) {
+            LedgerRangeMode.DAILY -> {
+                txsInMonth.filter { tx ->
+                    Calendar.getInstance().apply { timeInMillis = tx.dateMillis }.get(Calendar.DAY_OF_MONTH) == selectedDay
+                }
+            }
+            LedgerRangeMode.WEEKLY -> {
+                val weekRange = LedgerQueries.week(LedgerQueries.localDateOf(selectedWeekStart))
+                filteredScopedTxs.filter { it.dateMillis in weekRange }
+            }
+            LedgerRangeMode.MONTHLY -> txsInMonth
+            LedgerRangeMode.YEARLY -> txsInYear
+            LedgerRangeMode.ALL -> filteredScopedTxs
+        }
+        base.sortedByDescending { it.dateMillis }
     }
 
     // Group displayed transactions by calendar day using canonical LedgerQueries
@@ -697,8 +718,8 @@ fun CalendarScreen(
                                                     color = Color.White,
                                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                                 )
-                                                if (inc > 0) Text("+${formatCompactINR(inc)}", fontSize = 8.sp, color = Color(0xFF10B981), maxLines = 1)
-                                                if (exp > 0) Text("-${formatCompactINR(exp)}", fontSize = 8.sp, color = Color(0xFFEF4444), maxLines = 1)
+                                                if (inc > 0) Text("+${formatCompactINR(inc, activeCurrencySymbol)}", fontSize = 8.sp, color = Color(0xFF10B981), maxLines = 1)
+                                                if (exp > 0) Text("-${formatCompactINR(exp, activeCurrencySymbol)}", fontSize = 8.sp, color = Color(0xFFEF4444), maxLines = 1)
                                             }
                                         }
                                     } else {
@@ -737,7 +758,7 @@ fun CalendarScreen(
                 ) {
                     Text("▾ ", color = Color(0xFFEF4444), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        text = formatINR(periodExpense),
+                        text = formatINR(periodExpense, activeCurrencySymbol),
                         color = Color(0xFFF87171),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
@@ -753,7 +774,7 @@ fun CalendarScreen(
                 ) {
                     Text("▴ ", color = Color(0xFF10B981), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        text = formatINR(periodIncome),
+                        text = formatINR(periodIncome, activeCurrencySymbol),
                         color = Color(0xFF34D399),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
@@ -778,7 +799,7 @@ fun CalendarScreen(
                         else -> Color(0xFF94A3B8)
                     }
                     Text(
-                        text = "$netPrefix${formatINR(kotlin.math.abs(periodNet))}",
+                        text = "$netPrefix${formatINR(kotlin.math.abs(periodNet), activeCurrencySymbol)}",
                         color = netColor,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
@@ -852,7 +873,7 @@ fun CalendarScreen(
                                 else -> Color(0xFF64748B)
                             }
                             Text(
-                                text = "$daySign${formatINR(kotlin.math.abs(group.netTotal))}",
+                                text = "$daySign${formatINR(kotlin.math.abs(group.netTotal), activeCurrencySymbol)}",
                                 color = dayColor,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold

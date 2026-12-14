@@ -45,11 +45,14 @@ object LedgerInvariants {
      */
     fun computeWalletBalancePaise(
         wallet: WalletEntity,
-        transactions: List<TransactionEntity>
+        transactions: List<TransactionEntity>,
+        nowMillis: Long? = null,
+        zoneId: java.time.ZoneId = java.time.ZoneId.systemDefault()
     ): MoneyPaise {
         var balance = wallet.effectiveInitialBalancePaise
         for (tx in transactions) {
             if (!tx.isPaid) continue
+            if (nowMillis != null && !LedgerQueries.isCounted(tx, nowMillis, zoneId)) continue
             val amt = tx.effectiveAmountPaise
             when (tx.type) {
                 TxType.INCOME, TxType.BORROWED -> {
@@ -74,11 +77,13 @@ object LedgerInvariants {
      */
     fun computeTotalLedgerBalancePaise(
         wallets: List<WalletEntity>,
-        transactions: List<TransactionEntity>
+        transactions: List<TransactionEntity>,
+        nowMillis: Long? = null,
+        zoneId: java.time.ZoneId = java.time.ZoneId.systemDefault()
     ): MoneyPaise {
         var total = 0L
         for (w in wallets) {
-            total += computeWalletBalancePaise(w, transactions).minorUnits
+            total += computeWalletBalancePaise(w, transactions, nowMillis, zoneId).minorUnits
         }
         return MoneyPaise(total)
     }

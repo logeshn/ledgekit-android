@@ -447,4 +447,126 @@ class CrossScreenCalculationConsistencyTest {
         val combinedPaise = LedgerQueries.combinedBudgetsSpentPaise(budgets, txs, categories, wallets, nowMillis = nowMillis, zoneId = zone)
         assertEquals(85_000L, combinedPaise)
     }
+
+    @Test
+    fun budgetRolloverEngineMatchesLedgerQueriesForFutureRowsCurrencyAndNestedSubcategories() {
+        val zone = ZoneId.systemDefault()
+        val nowMillis = System.currentTimeMillis()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        val currentYm = YearMonth.from(today)
+        val todayMorningMillis = today.atStartOfDay(zone).toInstant().toEpochMilli() + 60_000L
+        val tomorrowMillis = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() + 60_000L
+
+        val wallets = listOf(
+            WalletEntity(id = 1L, name = "Main Bank", currencySymbol = "₹", initialBalance = 10_000.0, initialBalancePaise = 1_000_000L),
+            WalletEntity(id = 2L, name = "USD Card", currencySymbol = "$", initialBalance = 500.0, initialBalancePaise = 50_000L)
+        )
+        val categories = listOf(
+            CategoryEntity(id = 10L, name = "Food", isIncome = false),
+            CategoryEntity(id = 11L, name = "Delivery", parentCategoryId = 10L, isIncome = false),
+            CategoryEntity(id = 12L, name = "Late Night", parentCategoryId = 11L, isIncome = false)
+        )
+        val budget = BudgetEntity(
+            id = 1L,
+            name = "Food Monthly",
+            limitAmount = 5_000.0,
+            limitAmountPaise = 500_000L,
+            categoryId = 10L,
+            periodDays = 30,
+            walletId = null
+        )
+        val txs = listOf(
+            // Grandchild category expense today (INR) -> MUST count
+            TransactionEntity(id = 1L, walletId = 1L, categoryId = 12L, title = "Swiggy Late", amount = 450.0, amountPaise = 45_000L, type = TxType.EXPENSE, dateMillis = todayMorningMillis),
+            // Future-dated paid expense tomorrow -> MUST NOT count
+            TransactionEntity(id = 2L, walletId = 1L, categoryId = 10L, title = "Future Meal", amount = 900.0, amountPaise = 90_000L, type = TxType.EXPENSE, dateMillis = tomorrowMillis),
+            // Foreign currency expense today -> MUST NOT pollute primary-currency unscoped budget
+            TransactionEntity(id = 3L, walletId = 2L, categoryId = 10L, title = "USD Burger", amount = 25.0, amountPaise = 2_500L, type = TxType.EXPENSE, dateMillis = todayMorningMillis)
+        )
+
+        val rollover = BudgetRolloverEngine.compute(
+            budget = budget,
+            categories = categories,
+            transactions = txs,
+            rolloverEnabled = false,
+            currentMonth = currentYm,
+            zoneId = zone,
+            wallets = wallets,
+            selectedWalletId = null,
+            nowMillis = nowMillis
+        )
+        val canonicalSpent = LedgerQueries.budgetSpentPaise(
+            budget = budget,
+            transactions = txs,
+            categories = categories,
+            wallets = wallets,
+            selectedWalletId = null,
+            nowMillis = nowMillis,
+            zoneId = zone
+        )
+        assertEquals(45_000L, canonicalSpent)
+        assertEquals(canonicalSpent, rollover.currentMonthSpentPaise)
+    }
+
+    @Test
+    fun businessPnLNetWorthAndAskLedgeKitEnforceFutureCutoffCurrencyAndTxTypeSafety() {
+        val zone = ZoneId.systemDefault()
+        val nowMillis = System.currentTimeMillis()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        val todayMorningMillis = today.atStartOfDay(zone).toInstant().toEpochMilli() + 60_000L
+        val tomorrowMillis = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() + 60_000L
+
+        val wallets = listOf(
+            WalletEntity(id = 1L, name = "Kulfi Business", currencySymbol = "₹", initialBalance = 10_000.0, initialBalancePaise = 1_000_000L),
+            WalletEntity(id = 2L, name = "Credit Card", currencySymbol = "₹", initialBalance = 500.0, initialBalancePaise = 50_000L),
+            WalletEntity(id = 3L, name = "USD Business", currencySymbol = "$", initialBalance = 200.0, initialBalancePaise = 20_000L)
+        )
+        val categories = listOf(
+            CategoryEntity(id = 1L, name = "Food", isIncome = false),
+            CategoryEntity(id = 2L, name = "Delivery", parentCategoryId = 1L, isIncome = false),
+            CategoryEntity(id = 3L, name = "Sales", isIncome = true)
+        )
+        val txs = listOf(
+            // Business sales today (INR)
+            TransactionEntity(id = 1L, walletId = 1L, categoryId = 3L, title = "Kulfi Sales", amount = 2_000.0, amountPaise = 200_000L, type = TxType.INCOME, dateMillis = todayMorningMillis),
+            // Future-dated business sales tomorrow -> MUST NOT count in Business Monthly P&L
+            TransactionEntity(id = 2L, walletId = 1L, categoryId = 3L, title = "Future Catering", amount = 5_000.0, amountPaise = 500_000L, type = TxType.INCOME, dateMillis = tomorrowMillis),
+            // USD business sales -> MUST NOT mix raw into INR Business P&L or unscoped Net Worth
+            TransactionEntity(id = 3L, walletId = 3L, categoryId = 3L, title = "USD Export", amount = 100.0, amountPaise = 10_000L, type = TxType.INCOME, dateMillis = todayMorningMillis),
+            // Expense + Income both mentioning "Swiggy" -> Ask LedgeKit expense search MUST NOT add income
+            TransactionEntity(id = 4L, walletId = 1L, categoryId = 2L, title = "Swiggy Order", amount = 300.0, amountPaise = 30_000L, type = TxType.EXPENSE, dateMillis = todayMorningMillis),
+            TransactionEntity(id = 5L, walletId = 1L, categoryId = 3L, title = "Swiggy Cashback", amount = 100.0, amountPaise = 10_000L, type = TxType.INCOME, dateMillis = todayMorningMillis)
+        )
+
+        val pnl = BusinessFinanceEngine.computeMonthlyPnL(wallets, categories, txs, nowMillis = nowMillis, zoneId = zone)
+        assertEquals(210_000L, pnl.revenuePaise) // ₹2,000 + ₹100 cashback (excludes future ₹5,000 and USD $100)
+
+        // Net Worth without displayCurrencyCode restricts to primary currency (INR) and keeps positive Credit Card as asset
+        val nw = NetWorthEngine.compute(wallets, txs, nowMillis = nowMillis, zoneId = zone, displayCurrencyCode = null)
+        // Kulfi Business: 10,000 + 2,000 - 300 + 100 = 11,800; Credit Card: +500 (asset) -> Net Worth = 12,300
+        assertEquals(1_230_000L, nw.netWorthPaise)
+        assertEquals(0L, nw.totalLiabilitiesPaise)
+
+        // Ask LedgeKit keyword search ("Swiggy") counts ONLY the ₹300 expense, not the ₹100 cashback income
+        val swiggyAns = AskLedgeKitEngine.answer("Swiggy", wallets, categories, txs, nowMillis = nowMillis, zoneId = zone)
+        assertEquals("₹300", swiggyAns.primaryValue)
+
+        // Ask LedgeKit category breakdown groups Delivery under parent Food (matching Analytics & PDF)
+        val breakdownAns = AskLedgeKitEngine.answer("Category breakdown this month", wallets, categories, txs, nowMillis = nowMillis, zoneId = zone)
+        assertTrue(breakdownAns.details.any { it.startsWith("Food:") })
+
+        // InsightsEngine with currentCalendarMonth rangeOverride matches LedgerQueries.expensePaise
+        val scoped = LedgerQueries.scopeTransactions(txs, wallets, selectedWalletId = null, includeIncomingTransfers = false)
+        val monthRange = LedgerQueries.currentCalendarMonth(nowMillis, zone)
+        val thisMonthInsights = InsightsEngine.compute(
+            transactions = scoped,
+            categories = categories,
+            rangeDays = null,
+            excludeFixed = false,
+            nowMillis = nowMillis,
+            zoneId = zone,
+            rangeOverride = monthRange
+        )
+        assertEquals(Money.fromPaise(LedgerQueries.expensePaise(scoped, monthRange, nowMillis, zone)), thisMonthInsights.totalSpend, 0.0001)
+    }
 }

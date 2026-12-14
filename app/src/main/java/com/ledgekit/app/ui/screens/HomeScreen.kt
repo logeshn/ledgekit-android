@@ -41,8 +41,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ledgekit.app.data.BudgetRolloverEngine
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.LedgerQueries
+import com.ledgekit.app.data.effectiveAmountPaise
+import com.ledgekit.app.data.effectiveLimitAmountPaise
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
@@ -95,7 +98,13 @@ fun HomeScreen(
     var quickSearch by remember { mutableStateOf("") }
     var sortNewestFirst by remember { mutableStateOf(true) }
     val pagedItems = pagedTransactions?.collectAsLazyPagingItems()
-    val usePagedFeed = pagedItems != null && selectedCategoryFilterId == null && quickSearch.isBlank() && sortNewestFirst
+    // Disable unfiltered paged feed on unscoped multi-currency ledgers so foreign-currency rows
+    // never appear under primary-currency day-net headers.
+    val usePagedFeed = pagedItems != null &&
+        selectedCategoryFilterId == null &&
+        quickSearch.isBlank() &&
+        sortNewestFirst &&
+        !(state.selectedWalletId == null && state.isMultiCurrency)
 
 
     val greetingText = remember {
@@ -116,28 +125,59 @@ fun HomeScreen(
         }
     }
 
-    val calNow = remember { Calendar.getInstance() }
+    val homeContext = LocalContext.current
+    val nowMillis = System.currentTimeMillis()
+    val todayKey = DateTimeFormatters.formatIsoDate(nowMillis)
+    val calNow = remember(todayKey) { Calendar.getInstance().apply { timeInMillis = nowMillis } }
     val dayOfMonth = calNow.get(Calendar.DAY_OF_MONTH)
     val daysInMonth = calNow.getActualMaximum(Calendar.DAY_OF_MONTH)
     val daysRemaining = (daysInMonth - dayOfMonth).coerceAtLeast(1)
-    val startLabel = remember {
-        val c = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }
+    val startLabel = remember(todayKey) {
+        val c = Calendar.getInstance().apply { timeInMillis = nowMillis; set(Calendar.DAY_OF_MONTH, 1) }
         DateTimeFormatters.formatShortDayMonth(c.timeInMillis)
     }
-    val endLabel = remember {
-        val c = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, daysInMonth) }
+    val endLabel = remember(todayKey, daysInMonth) {
+        val c = Calendar.getInstance().apply { timeInMillis = nowMillis; set(Calendar.DAY_OF_MONTH, daysInMonth) }
         DateTimeFormatters.formatShortDayMonth(c.timeInMillis)
     }
 
-    val overallBudgets = remember(state.budgets) { state.budgets.filter { it.categoryId == null } }
-    val activeSummaryBudgets = remember(state.budgets, overallBudgets) {
-        if (overallBudgets.isNotEmpty()) overallBudgets else state.budgets
+    val rolloverEnabled = remember(homeContext, state.budgets, state.transactions) {
+        FeatureFlagsStore.isBudgetRolloverEnabled(homeContext)
     }
-    val totalBudgetLimit = remember(activeSummaryBudgets) {
-        if (activeSummaryBudgets.isNotEmpty()) activeSummaryBudgets.sumOf { it.limitAmount } else 25000.0
+    val walletScopedBudgets = remember(state.budgets, state.selectedWalletId) {
+        if (state.selectedWalletId == null) state.budgets
+        else state.budgets.filter { it.walletId == null || it.walletId == state.selectedWalletId }
+    }
+    val overallBudgets = remember(walletScopedBudgets) { walletScopedBudgets.filter { it.categoryId == null } }
+    val activeSummaryBudgets = remember(walletScopedBudgets, overallBudgets) {
+        if (overallBudgets.isNotEmpty()) overallBudgets else walletScopedBudgets
+    }
+    val totalBudgetLimit = remember(
+        activeSummaryBudgets, state.categories, state.transactions, state.wallets, state.selectedWalletId, rolloverEnabled, todayKey
+    ) {
+        if (activeSummaryBudgets.isEmpty()) {
+            25000.0
+        } else {
+            val totalPaise = activeSummaryBudgets.sumOf { b ->
+                if (rolloverEnabled && b.periodDays == 30) {
+                    BudgetRolloverEngine.compute(
+                        budget = b,
+                        categories = state.categories,
+                        transactions = state.transactions,
+                        rolloverEnabled = true,
+                        wallets = state.wallets,
+                        selectedWalletId = state.selectedWalletId,
+                        nowMillis = nowMillis
+                    ).effectiveLimitPaise
+                } else {
+                    b.effectiveLimitAmountPaise
+                }
+            }
+            Money.fromPaise(totalPaise)
+        }
     }
     val totalBudgetSpent = remember(
-        activeSummaryBudgets, state.transactions, state.categories, state.wallets, state.selectedWalletId
+        activeSummaryBudgets, state.transactions, state.categories, state.wallets, state.selectedWalletId, todayKey
     ) {
         if (activeSummaryBudgets.isNotEmpty()) {
             Money.fromPaise(
@@ -146,7 +186,8 @@ fun HomeScreen(
                     transactions = state.transactions,
                     categories = state.categories,
                     wallets = state.wallets,
-                    selectedWalletId = state.selectedWalletId
+                    selectedWalletId = state.selectedWalletId,
+                    nowMillis = nowMillis
                 )
             )
         } else {
@@ -207,7 +248,7 @@ fun HomeScreen(
         }
     }
 
-    val endOfTodayMillis = remember { LedgerQueries.endOfDayMillis() }
+    val endOfTodayMillis = remember(todayKey) { LedgerQueries.endOfDayMillis(nowMillis) }
 
     val upcomingList = remember(filteredList, endOfTodayMillis) {
         filteredList
@@ -463,6 +504,7 @@ fun HomeScreen(
                                 LedgeKitAnimatedAmount(
                                     amount = wBal,
                                     prefix = if (isNeg) "▾ " else "",
+                                    formatter = { formatINR(it, w.currencySymbol.ifBlank { "₹" }) },
                                     color = if (isNeg) homeCs.textError else homeCs.textSuccess,
                                     style = LedgeKitTextStyles.Body1
                                 )
@@ -504,12 +546,13 @@ fun HomeScreen(
                                     Row(verticalAlignment = Alignment.Bottom) {
                                         LedgeKitAnimatedAmount(
                                             amount = totalBudgetSpent,
+                                            formatter = { formatINR(it, state.totalBalanceCurrencySymbol) },
                                             color = homeCs.textPrimary,
                                             style = LedgeKitTextStyles.Heading5
                                         )
                                         Spacer(Modifier.width(LedgeKitSpacing.S75))
                                         Text(
-                                            text = "of ${formatINR(totalBudgetLimit)}",
+                                            text = "of ${formatINR(totalBudgetLimit, state.totalBalanceCurrencySymbol)}",
                                             style = LedgeKitTextStyles.Caption4,
                                             color = homeCs.textTertiary
                                         )
@@ -598,7 +641,7 @@ fun HomeScreen(
                             }
 
                             Text(
-                                text = "You can spend ${formatINR(dailyAllowance)}/day for $daysRemaining more days",
+                                text = "You can spend ${formatINR(dailyAllowance, state.totalBalanceCurrencySymbol)}/day for $daysRemaining more days",
                                 color = Color(0xFF94A3B8),
                                 fontSize = 12.sp,
                                 modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -631,7 +674,7 @@ fun HomeScreen(
                                 Text("Lent", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
                             Text(
-                                text = formatINR(lentTotal),
+                                text = formatINR(lentTotal, state.totalBalanceCurrencySymbol),
                                 color = Color(0xFF60A5FA),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -666,7 +709,7 @@ fun HomeScreen(
                                 Text("Borrowed", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
                             Text(
-                                text = formatINR(borrowedTotal),
+                                text = formatINR(borrowedTotal, state.totalBalanceCurrencySymbol),
                                 color = Color(0xFF60A5FA),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -689,24 +732,29 @@ fun HomeScreen(
                     color = D3Colors.DarkBgCard,
                     modifier = Modifier.fillMaxWidth().height(110.dp)
                 ) {
-                    val points = remember(state.filteredTransactions, state.selectedWalletId) {
-                        val recent = state.filteredTransactions.filter { it.isPaid }.take(16).reversed()
+                    val points = remember(state.filteredTransactions, state.selectedWalletId, endOfTodayMillis) {
+                        val recent = state.filteredTransactions
+                            .filter { it.isPaid && it.dateMillis <= endOfTodayMillis }
+                            .sortedByDescending { it.dateMillis }
+                            .take(16)
+                            .reversed()
                         if (recent.size < 2) listOf(100.0, 80.0, 65.0, 40.0, 20.0)
                         else {
-                            var running = 0.0
+                            var runningPaise = 0L
                             recent.map { tx ->
-                                running += when (tx.type) {
-                                    TxType.INCOME, TxType.BORROWED -> tx.amount
-                                    TxType.EXPENSE, TxType.LENT -> -tx.amount
+                                val amt = tx.effectiveAmountPaise
+                                runningPaise += when (tx.type) {
+                                    TxType.INCOME, TxType.BORROWED -> amt
+                                    TxType.EXPENSE, TxType.LENT -> -amt
                                     TxType.TRANSFER -> when {
-                                        state.selectedWalletId == null -> 0.0
-                                        tx.walletId == state.selectedWalletId -> -tx.amount
-                                        tx.toWalletId == state.selectedWalletId -> tx.amount
-                                        else -> 0.0
+                                        state.selectedWalletId == null -> 0L
+                                        tx.walletId == state.selectedWalletId -> -amt
+                                        tx.toWalletId == state.selectedWalletId -> amt
+                                        else -> 0L
                                     }
-                                    else -> 0.0
+                                    else -> 0L
                                 }
-                                running
+                                Money.fromPaise(runningPaise)
                             }
                         }
                     }

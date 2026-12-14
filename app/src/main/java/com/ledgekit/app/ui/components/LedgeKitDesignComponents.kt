@@ -290,8 +290,9 @@ fun LedgeKitAnimatedAmount(
         animationSpec = LedgeKitMotion.layoutTween(),
         label = "lkAnimatedAmount"
     )
+    val displayValue = if (kotlin.math.abs(animated - amount.toFloat()) < 0.01f) amount else animated.toDouble()
     Text(
-        text = "$prefix${formatter(animated.toDouble())}",
+        text = "$prefix${formatter(displayValue)}",
         modifier = modifier,
         color = color,
         style = LedgeKitTextStyles.numeric(style),
