@@ -165,9 +165,8 @@ object BusinessFinanceEngine {
         for (tx in transactions) {
             if (!tx.isPaid || tx.dateMillis < prevStart || tx.dateMillis >= curEnd) continue
             if (tx.type != TxType.INCOME && tx.type != TxType.EXPENSE) continue
-            val txWallet = walletMap[tx.walletId]
-            if (txWallet != null && CurrencyCatalog.resolveIsoCode(txWallet.currencySymbol) != bizCurrencyIso) continue
             val w = walletMap[tx.walletId]
+            if (w != null && CurrencyCatalog.resolveIsoCode(w.currencySymbol) != bizCurrencyIso) continue
             val c = catMap[tx.categoryId]
             val p = c?.parentCategoryId?.let { catMap[it] }
             val isBiz = isBusinessWallet(w) || isBusinessCategory(c, p) ||

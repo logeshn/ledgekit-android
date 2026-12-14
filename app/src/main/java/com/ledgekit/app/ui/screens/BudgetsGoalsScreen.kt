@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.BudgetEntity
+import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.BudgetRolloverEngine
 import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.GoalEntity
@@ -48,6 +49,8 @@ fun BudgetsGoalsScreen(
     var showBudgetDialog by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
     var rolloverEnabled by remember(ctx) { mutableStateOf(FeatureFlagsStore.isBudgetRolloverEnabled(ctx)) }
+    val nowMillis = System.currentTimeMillis()
+    val todayKey = DateTimeFormatters.formatIsoDate(nowMillis)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -84,7 +87,7 @@ fun BudgetsGoalsScreen(
             val budgetCurrencySymbol = state.wallets.firstOrNull { it.id == (b.walletId ?: state.selectedWalletId) }
                 ?.currencySymbol?.ifBlank { null }
                 ?: state.totalBalanceCurrencySymbol
-            val rolloverStatus = remember(b, state.categories, state.transactions, state.wallets, state.selectedWalletId, rolloverEnabled) {
+            val rolloverStatus = remember(b, state.categories, state.transactions, state.wallets, state.selectedWalletId, rolloverEnabled, todayKey) {
                 BudgetRolloverEngine.compute(
                     budget = b,
                     categories = state.categories,
@@ -92,7 +95,7 @@ fun BudgetsGoalsScreen(
                     rolloverEnabled = rolloverEnabled,
                     wallets = state.wallets,
                     selectedWalletId = state.selectedWalletId,
-                    nowMillis = System.currentTimeMillis()
+                    nowMillis = nowMillis
                 )
             }
             val spent = rolloverStatus.currentMonthSpentPaise / 100.0
@@ -181,7 +184,7 @@ fun BudgetsGoalsScreen(
                         Text(g.name, style = LedgeKitTextStyles.Title3, color = LedgeKitDesign.colors.textPrimary)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S50)) {
                             LedgeKitButton(
-                                text = "+₹500",
+                                text = "+${state.totalBalanceCurrencySymbol}500",
                                 onClick = { onContributeGoal(g, 500.0) },
                                 type = LedgeKitButtonType.Secondary,
                                 size = LedgeKitButtonSize.Xsm
@@ -195,7 +198,7 @@ fun BudgetsGoalsScreen(
                         progress = pct,
                         color = Color(g.colorHex)
                     )
-                    Text("${formatINR(g.savedAmount)} of ${formatINR(g.targetAmount)} (${(pct * 100).toInt()}%)", style = MaterialTheme.typography.bodySmall)
+                    Text("${formatINR(g.savedAmount, state.totalBalanceCurrencySymbol)} of ${formatINR(g.targetAmount, state.totalBalanceCurrencySymbol)} (${(pct * 100).toInt()}%)", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

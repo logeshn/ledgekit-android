@@ -45,12 +45,6 @@ object NetWorthEngine {
         displayCurrencyCode: String? = null,
         ratesToInr: Map<String, Double> = FxRateStore.DEFAULT_RATES_TO_INR
     ): NetWorthSummary {
-        val endOfTodayMillis = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
-            .plusDays(1)
-            .atStartOfDay(zoneId)
-            .toInstant()
-            .toEpochMilli() - 1L
-
         // When displayCurrencyCode is null (no FX conversion requested), restrict totals to
         // primary-currency wallets so multi-currency balances are never summed raw.
         val includedWalletIds: Set<Long> = if (displayCurrencyCode != null) {

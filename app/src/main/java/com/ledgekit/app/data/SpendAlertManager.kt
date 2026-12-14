@@ -119,27 +119,55 @@ object SpendAlertManager {
         budgets: List<BudgetEntity>,
         categories: List<CategoryEntity>,
         wallets: List<WalletEntity> = emptyList(),
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        rolloverEnabled: Boolean = false
     ): List<SpendAlertItem> {
         val alerts = mutableListOf<SpendAlertItem>()
         val now = nowMillis
         val catMap = categories.associateBy { it.id }
+        val walletMap = wallets.associateBy { it.id }
+        val primarySymbol = LedgerQueries.primaryCurrencySymbol(wallets)
 
         val scoped = LedgerQueries.scopeTransactions(transactions, wallets, selectedWalletId = null, includeIncomingTransfers = false)
         val paidExpenses = scoped.filter { LedgerQueries.isCounted(it, now) && it.type == TxType.EXPENSE }
 
-        // 1. Budget threshold alerts (80% warning & 100% exceeded) using shared calculateBudgetSpent
+        // 1. Budget threshold alerts (80% warning & 100% exceeded) using shared LedgerQueries / BudgetRolloverEngine
         for (budget in budgets) {
-            if (budget.limitAmount <= 0.0) continue
-            val spent = calculateBudgetSpent(budget, transactions, categories, wallets, now)
-            val pct = ((spent / budget.limitAmount) * 100.0).roundToInt()
+            if (budget.effectiveLimitAmountPaise <= 0L) continue
+            val budgetSymbol = budget.walletId?.let { walletMap[it]?.currencySymbol?.ifBlank { null } }
+                ?: primarySymbol
+            val (spentPaise, effectiveLimitPaise) = if (rolloverEnabled && budget.periodDays == 30) {
+                val status = BudgetRolloverEngine.compute(
+                    budget = budget,
+                    categories = categories,
+                    transactions = transactions,
+                    rolloverEnabled = true,
+                    wallets = wallets,
+                    selectedWalletId = null,
+                    nowMillis = now
+                )
+                status.currentMonthSpentPaise to status.effectiveLimitPaise
+            } else {
+                LedgerQueries.budgetSpentPaise(
+                    budget = budget,
+                    transactions = transactions,
+                    categories = categories,
+                    wallets = wallets,
+                    selectedWalletId = null,
+                    nowMillis = now
+                ) to budget.effectiveLimitAmountPaise
+            }
+            if (effectiveLimitPaise <= 0L) continue
+            val spent = Money.fromPaise(spentPaise)
+            val effectiveLimit = Money.fromPaise(effectiveLimitPaise)
+            val pct = ((spentPaise.toDouble() / effectiveLimitPaise.toDouble()) * 100.0).roundToInt()
             val periodLabel = if (budget.periodDays == 30) "this month" else "in the last ${budget.periodDays}d"
             if (pct >= 100) {
                 alerts.add(
                     SpendAlertItem(
                         id = "budget_over_${budget.id}",
                         title = "${budget.name} budget exceeded ($pct%)",
-                        message = "Spent ${formatINR(spent)} of ${formatINR(budget.limitAmount)} $periodLabel.",
+                        message = "Spent ${formatINR(spent, budgetSymbol)} of ${formatINR(effectiveLimit, budgetSymbol)} $periodLabel.",
                         severity = SpendAlertSeverity.CRITICAL
                     )
                 )
@@ -148,7 +176,7 @@ object SpendAlertManager {
                     SpendAlertItem(
                         id = "budget_near_${budget.id}",
                         title = "${budget.name} at $pct% of limit",
-                        message = "${formatINR(budget.limitAmount - spent)} left before hitting ${formatINR(budget.limitAmount)} $periodLabel.",
+                        message = "${formatINR((effectiveLimit - spent).coerceAtLeast(0.0), budgetSymbol)} left before hitting ${formatINR(effectiveLimit, budgetSymbol)} $periodLabel.",
                         severity = SpendAlertSeverity.WARNING
                     )
                 )
@@ -177,7 +205,7 @@ object SpendAlertManager {
                     SpendAlertItem(
                         id = "delivery_spike_week",
                         title = "Food & delivery spend up $spikePct% this week",
-                        message = "${formatINR(thisWeekDelivery)} in the last 7 days vs ${formatINR(prev4WeekAvg)}/wk 4-week average.",
+                        message = "${formatINR(thisWeekDelivery, primarySymbol)} in the last 7 days vs ${formatINR(prev4WeekAvg, primarySymbol)}/wk 4-week average.",
                         severity = SpendAlertSeverity.WARNING
                     )
                 )

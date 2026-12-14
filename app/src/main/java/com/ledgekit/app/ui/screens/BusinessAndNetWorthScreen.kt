@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.AskLedgeKitEngine
 import com.ledgekit.app.data.BusinessFinanceEngine
+import com.ledgekit.app.data.DateTimeFormatters
 import androidx.compose.ui.platform.LocalContext
 import com.ledgekit.app.data.FxRateStore
 import com.ledgekit.app.data.BusinessKhataAndInventoryStore
@@ -68,21 +69,24 @@ fun BusinessAndNetWorthScreen(
     onOpenAskLedgeKit: () -> Unit
 ) {
     val ctx = LocalContext.current
+    val nowMillis = System.currentTimeMillis()
+    val todayKey = DateTimeFormatters.formatIsoDate(nowMillis)
     val displayCode = remember(ctx) { FxRateStore.getDisplayCurrencyCode(ctx) }
     val fxRates = remember(ctx) { FxRateStore.getEffectiveRatesToInr(ctx) }
-    val netWorth = remember(state.wallets, state.transactions, displayCode, fxRates) {
+    val netWorth = remember(state.wallets, state.transactions, displayCode, fxRates, todayKey) {
         NetWorthEngine.compute(
             wallets = state.wallets,
             transactions = state.transactions,
+            nowMillis = nowMillis,
             displayCurrencyCode = displayCode,
             ratesToInr = fxRates
         )
     }
-    val dailyClosing = remember(state.wallets, state.categories, state.transactions) {
-        BusinessFinanceEngine.computeDailyClosing(state.wallets, state.categories, state.transactions)
+    val dailyClosing = remember(state.wallets, state.categories, state.transactions, todayKey) {
+        BusinessFinanceEngine.computeDailyClosing(state.wallets, state.categories, state.transactions, nowMillis = nowMillis)
     }
-    val monthlyPnL = remember(state.wallets, state.categories, state.transactions) {
-        BusinessFinanceEngine.computeMonthlyPnL(state.wallets, state.categories, state.transactions)
+    val monthlyPnL = remember(state.wallets, state.categories, state.transactions, todayKey) {
+        BusinessFinanceEngine.computeMonthlyPnL(state.wallets, state.categories, state.transactions, nowMillis = nowMillis)
     }
     var khataSnap by remember(ctx) { mutableStateOf(BusinessKhataAndInventoryStore.load(ctx)) }
     var showAddKhataDialog by remember { mutableStateOf(false) }

@@ -129,7 +129,9 @@ fun AnalyticsScreen(
     val catMap = remember(state.categories) { state.categories.associateBy { it.id } }
 
     // Direct Room SQL SUM aggregates in exact integer paise for selected period + wallet
-    var sqlPeriodTotalsPaise by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    var sqlPeriodTotalsPaise by remember(activeRange, insightsWalletId, state.transactions) {
+        mutableStateOf<Pair<Long, Long>?>(null)
+    }
     LaunchedEffect(activeRange, insightsWalletId, state.transactions, loadSqlPeriodTotals) {
         if (loadSqlPeriodTotals != null) {
             sqlPeriodTotalsPaise = runCatching {

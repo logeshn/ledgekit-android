@@ -270,10 +270,11 @@ class MainActivity : FragmentActivity() {
                 if (com.ledgekit.app.data.SpendAlertManager.isAlertsEnabled(context)) {
                     val spendAlerts = if (state.transactions.isNotEmpty()) {
                         com.ledgekit.app.data.SpendAlertManager.evaluateAlerts(
-                            state.transactions,
-                            state.budgets,
-                            state.categories,
-                            state.wallets
+                            transactions = state.transactions,
+                            budgets = state.budgets,
+                            categories = state.categories,
+                            wallets = state.wallets,
+                            rolloverEnabled = com.ledgekit.app.data.FeatureFlagsStore.isBudgetRolloverEnabled(context)
                         )
                     } else emptyList()
                     val billAlerts = com.ledgekit.app.data.RecurringBillsStore.evaluateDueBillAlerts(bills)

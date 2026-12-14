@@ -1055,8 +1055,10 @@ fun CalendarScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val deletedSymbol = state.wallets.firstOrNull { it.id == deleted.walletId }
+                        ?.currencySymbol?.ifBlank { null } ?: activeCurrencySymbol
                     Text(
-                        text = "Deleted '${deleted.title.ifBlank { "Transaction" }}' (${formatINR(deleted.amount)})",
+                        text = "Deleted '${deleted.title.ifBlank { "Transaction" }}' (${formatINR(deleted.amount, deletedSymbol)})",
                         color = Color.White,
                         fontSize = 12.sp,
                         maxLines = 1,

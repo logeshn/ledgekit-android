@@ -144,9 +144,14 @@ fun HomeScreen(
     val rolloverEnabled = remember(homeContext, state.budgets, state.transactions) {
         FeatureFlagsStore.isBudgetRolloverEnabled(homeContext)
     }
-    val walletScopedBudgets = remember(state.budgets, state.selectedWalletId) {
-        if (state.selectedWalletId == null) state.budgets
-        else state.budgets.filter { it.walletId == null || it.walletId == state.selectedWalletId }
+    val walletScopedBudgets = remember(state.budgets, state.wallets, state.selectedWalletId) {
+        if (state.selectedWalletId == null) {
+            val primaryIds = LedgerQueries.primaryCurrencyWalletIds(state.wallets)
+            if (primaryIds.isEmpty()) state.budgets
+            else state.budgets.filter { it.walletId == null || it.walletId in primaryIds }
+        } else {
+            state.budgets.filter { it.walletId == null || it.walletId == state.selectedWalletId }
+        }
     }
     val overallBudgets = remember(walletScopedBudgets) { walletScopedBudgets.filter { it.categoryId == null } }
     val activeSummaryBudgets = remember(walletScopedBudgets, overallBudgets) {
@@ -1234,7 +1239,8 @@ fun TransactionRow(
     categoryLabel: String,
     categoryColor: Color,
     onEdit: () -> Unit = {},
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    currencySymbol: String = "₹"
 ) {
     val isPositive = tx.type == TxType.INCOME || tx.type == TxType.BORROWED
     val amtColor = when (tx.type) {
@@ -1273,7 +1279,7 @@ fun TransactionRow(
             Spacer(Modifier.width(10.dp))
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    "${if (tx.type == TxType.TRANSFER) "⇄ " else if (isPositive) "+" else "-"}${formatINR(tx.amount)}",
+                    "${if (tx.type == TxType.TRANSFER) "⇄ " else if (isPositive) "+" else "-"}${formatINR(tx.amount, currencySymbol)}",
                     fontWeight = FontWeight.Bold,
                     color = amtColor
                 )

@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.ledgekit.app.data.AppDatabase
 import com.ledgekit.app.data.BackupAndCsvManager
+import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.RecurringBillsStore
@@ -60,7 +61,13 @@ class LedgeKitBackgroundWorker(
             // 2. Evaluate Daily Smart Spend & Due Bill Alerts
             if (SpendAlertManager.isAlertsEnabled(context)) {
                 val spendAlerts = if (transactions.isNotEmpty()) {
-                    SpendAlertManager.evaluateAlerts(transactions, budgets, categories, wallets)
+                    SpendAlertManager.evaluateAlerts(
+                        transactions = transactions,
+                        budgets = budgets,
+                        categories = categories,
+                        wallets = wallets,
+                        rolloverEnabled = FeatureFlagsStore.isBudgetRolloverEnabled(context)
+                    )
                 } else emptyList()
                 val billAlerts = RecurringBillsStore.evaluateDueBillAlerts(bills)
                 val combined = billAlerts + spendAlerts

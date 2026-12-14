@@ -569,4 +569,46 @@ class CrossScreenCalculationConsistencyTest {
         )
         assertEquals(Money.fromPaise(LedgerQueries.expensePaise(scoped, monthRange, nowMillis, zone)), thisMonthInsights.totalSpend, 0.0001)
     }
+
+    @Test
+    fun spendAlertManagerHonorsBudgetRolloverAndWalletCurrencySymbol() {
+        val zone = ZoneId.systemDefault()
+        val nowMillis = System.currentTimeMillis()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        val prevMonthMidMillis = YearMonth.from(today).minusMonths(1).atDay(10).atStartOfDay(zone).toInstant().toEpochMilli()
+        val todayMorningMillis = today.atStartOfDay(zone).toInstant().toEpochMilli() + 60_000L
+
+        val wallets = listOf(
+            WalletEntity(id = 1L, name = "Main Bank", currencySymbol = "₹", initialBalance = 50_000.0, initialBalancePaise = 5_000_000L),
+            WalletEntity(id = 2L, name = "USD Travel", currencySymbol = "$", initialBalance = 2_000.0, initialBalancePaise = 200_000L)
+        )
+        val categories = listOf(
+            CategoryEntity(id = 10L, name = "Food", isIncome = false),
+            CategoryEntity(id = 20L, name = "Travel", isIncome = false)
+        )
+        val budgets = listOf(
+            // ₹10,000/mo budget; ₹8,000 spent last month -> ₹2,000 rollover (effective ₹12,000)
+            BudgetEntity(id = 1L, name = "Food", limitAmount = 10_000.0, limitAmountPaise = 1_000_000L, categoryId = 10L, periodDays = 30, walletId = 1L),
+            // $100/mo USD-scoped budget
+            BudgetEntity(id = 2L, name = "Trip", limitAmount = 100.0, limitAmountPaise = 10_000L, categoryId = 20L, periodDays = 30, walletId = 2L)
+        )
+        val txs = listOf(
+            TransactionEntity(id = 1L, walletId = 1L, categoryId = 10L, title = "Last Month Food", amount = 8_000.0, amountPaise = 800_000L, type = TxType.EXPENSE, dateMillis = prevMonthMidMillis),
+            TransactionEntity(id = 2L, walletId = 1L, categoryId = 10L, title = "This Month Food", amount = 10_500.0, amountPaise = 1_050_000L, type = TxType.EXPENSE, dateMillis = todayMorningMillis),
+            TransactionEntity(id = 3L, walletId = 2L, categoryId = 20L, title = "Hotel", amount = 110.0, amountPaise = 11_000L, type = TxType.EXPENSE, dateMillis = todayMorningMillis)
+        )
+
+        // Without rollover: Food is 105% (CRITICAL); Trip is 110% formatted in USD ($)
+        val alertsNoRollover = SpendAlertManager.evaluateAlerts(txs, budgets, categories, wallets, nowMillis = nowMillis, rolloverEnabled = false)
+        val foodNoRollover = alertsNoRollover.first { it.id.contains("_1") }
+        assertEquals(SpendAlertSeverity.CRITICAL, foodNoRollover.severity)
+        val tripAlert = alertsNoRollover.first { it.id.contains("_2") }
+        assertTrue("Expected USD symbol in Trip alert: ${tripAlert.message}", tripAlert.message.contains("$"))
+        assertTrue("Expected no INR symbol in Trip alert: ${tripAlert.message}", !tripAlert.message.contains("₹"))
+
+        // With rollover: Food effective limit is ₹12,000 -> ₹10,500 is 88% (WARNING, not CRITICAL)
+        val alertsWithRollover = SpendAlertManager.evaluateAlerts(txs, budgets, categories, wallets, nowMillis = nowMillis, rolloverEnabled = true)
+        val foodWithRollover = alertsWithRollover.first { it.id.contains("_1") }
+        assertEquals(SpendAlertSeverity.WARNING, foodWithRollover.severity)
+    }
 }
