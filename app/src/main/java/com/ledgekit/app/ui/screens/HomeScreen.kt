@@ -53,7 +53,9 @@ import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlinx.coroutines.flow.Flow
+import androidx.compose.ui.platform.LocalContext
 import com.ledgekit.app.data.DateTimeFormatters
+import com.ledgekit.app.data.FeatureFlagsStore
 import java.util.*
 
 @Composable
@@ -280,19 +282,23 @@ fun HomeScreen(
                                 Text("OrderVault", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
-                        Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = Color(0xFF102420),
-                            border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.75f)),
-                            modifier = Modifier.clickable { onOpenMileage() }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        val homeCtx = LocalContext.current
+                        val showMileagePill = remember(homeCtx) { FeatureFlagsStore.isMileageModuleEnabled(homeCtx) }
+                        if (showMileagePill) {
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = Color(0xFF102420),
+                                border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.75f)),
+                                modifier = Modifier.clickable { onOpenMileage() }
                             ) {
-                                Icon(Icons.Default.LocalGasStation, contentDescription = "Mileage", tint = Color(0xFF34D399), modifier = Modifier.size(15.dp))
-                                Text("Mileage", color = Color(0xFF6EE7B7), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(Icons.Default.LocalGasStation, contentDescription = "Mileage", tint = Color(0xFF34D399), modifier = Modifier.size(15.dp))
+                                    Text("Mileage", color = Color(0xFF6EE7B7), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                         Surface(

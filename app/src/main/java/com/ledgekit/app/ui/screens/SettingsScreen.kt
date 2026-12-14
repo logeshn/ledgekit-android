@@ -124,6 +124,10 @@ fun SettingsScreen(
     var showPassphraseDialog by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     var hasCloudPassphrase by remember(ctx) { mutableStateOf(GoogleDriveAuthManager.hasBackupPassphrase(ctx)) }
+    var orderVaultWebCaptureEnabled by remember(ctx) { mutableStateOf(FeatureFlagsStore.isOrderVaultWebCaptureEnabled(ctx)) }
+    var mileageEnabled by remember(ctx) { mutableStateOf(FeatureFlagsStore.isMileageModuleEnabled(ctx)) }
+    var weightEnabled by remember(ctx) { mutableStateOf(FeatureFlagsStore.isWeightTrackerEnabled(ctx)) }
+    var budgetRolloverEnabled by remember(ctx) { mutableStateOf(FeatureFlagsStore.isBudgetRolloverEnabled(ctx)) }
     var autoBackupFreq by remember { mutableStateOf(SpendAlertManager.getAutoBackupFrequency(ctx)) }
     var spendAlertsEnabled by remember { mutableStateOf(SpendAlertManager.isAlertsEnabled(ctx)) }
     val activeAlerts = remember(state.transactions, state.budgets, state.categories) {
@@ -203,7 +207,8 @@ fun SettingsScreen(
             }
         }
 
-        // Mileage Calculator & Fuel Log Card
+        // Mileage Calculator & Fuel Log Card (optional module toggle)
+        if (mileageEnabled) {
         item {
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -226,6 +231,7 @@ fun SettingsScreen(
             }
         }
 
+        }
         // Recurring Bills & Subscriptions Card
         item {
             Surface(
@@ -318,7 +324,8 @@ fun SettingsScreen(
             }
         }
 
-        // Weight Tracker Card
+        // Weight Tracker Card (optional module toggle)
+        if (weightEnabled) {
         item {
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -341,6 +348,7 @@ fun SettingsScreen(
             }
         }
 
+        }
         // Edit, Delete, and Reorder Data Card (opens 6-tile Cashew Edit Data Sheet)
         item {
             Surface(
@@ -693,6 +701,77 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+            }
+        }
+
+        // Feature Modules & Privacy Controls
+        item {
+            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Feature Modules & Kill Switches", fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("OrderVault Live WebView Capture", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("Turn off to run OrderVault in offline archive & import-only mode.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = orderVaultWebCaptureEnabled,
+                            onCheckedChange = {
+                                orderVaultWebCaptureEnabled = it
+                                FeatureFlagsStore.setOrderVaultWebCaptureEnabled(ctx, it)
+                            }
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Monthly Budget Rollover", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("Carry unused budget surplus from last month into this month.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = budgetRolloverEnabled,
+                            onCheckedChange = {
+                                budgetRolloverEnabled = it
+                                FeatureFlagsStore.setBudgetRolloverEnabled(ctx, it)
+                            }
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Mileage Calculator Module", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("Show Mileage shortcut on Home and More.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = mileageEnabled,
+                            onCheckedChange = {
+                                mileageEnabled = it
+                                FeatureFlagsStore.setMileageModuleEnabled(ctx, it)
+                            }
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Weight Tracker Module", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("Show Weight Tracker card in More.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = weightEnabled,
+                            onCheckedChange = {
+                                weightEnabled = it
+                                FeatureFlagsStore.setWeightTrackerEnabled(ctx, it)
+                            }
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            FeatureFlagsStore.clearOrderVaultWebSession {
+                                Toast.makeText(ctx, "OrderVault WebView cookies & storage cleared", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Clear OrderVault WebView Cookies & Cache", fontSize = 12.sp)
                     }
                 }
             }

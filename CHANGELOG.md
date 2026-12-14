@@ -1,3 +1,8 @@
+## [4.10.0] - 2026-12-14 (versionCode 180)
+### Added
+- **Monthly Budget Rollover (`BudgetRolloverEngine.kt` + `BudgetsGoalsScreen.kt`):** Pure integer-paise rollover calculator carrying unused previous-month budget surplus (including subcategories) into the current month's effective limit, toggled via a quick **Rollover** chip on the Budgets screen or in Settings, with unit tests in `BudgetRolloverEngineTest.kt`.
+- **Feature Modules & OrderVault Kill Switch (`FeatureFlagsStore.kt`):** Added a **Feature Modules & Kill Switches** card in `SettingsScreen.kt` with toggles for **OrderVault Live WebView Capture** (clean offline archive/import fallback in `OrderVaultScreen.kt`), **Mileage Calculator Module** (gates Home pill + More card), **Weight Tracker Module** (gates More card), **Monthly Budget Rollover**, plus a 1-tap **Clear OrderVault WebView Cookies & Cache** action.
+
 ## [4.9.1] - 2026-12-14 (versionCode 179)
 ### Fixed
 - Removed duplicate `countTransactionsForWallet` overload in `AppDao.kt` (upgrading the existing query to check `walletId = :walletId OR toWalletId = :walletId`).

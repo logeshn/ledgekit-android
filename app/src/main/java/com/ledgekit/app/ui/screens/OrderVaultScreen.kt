@@ -96,6 +96,7 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateWithYear
 import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.data.DateTimeFormatters
+import com.ledgekit.app.data.FeatureFlagsStore
 import java.util.Date
 import java.util.*
 
@@ -525,8 +526,38 @@ fun OrderVaultScreen(
                     }
                 }
 
-                // Full-height WebView
+                // Full-height WebView (guarded by OrderVault Live Capture Kill Switch)
+                val webCaptureEnabled = remember(context) { FeatureFlagsStore.isOrderVaultWebCaptureEnabled(context) }
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    if (!webCaptureEnabled) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CloudOff,
+                                contentDescription = "Live capture paused",
+                                tint = Color(0xFFF59E0B),
+                                modifier = Modifier.size(44.dp)
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = "Live WebView Capture Paused",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = "OrderVault is running in Offline Archive Mode. Your saved orders, insights, and CSV/JSON imports remain fully available. Re-enable Live WebView Capture anytime in More → Feature Modules.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    } else {
                     OrderVaultWebView(
                         platform = selectedPlatform,
                         onWebViewCreated = { webViewRef = it },
@@ -562,6 +593,7 @@ fun OrderVaultScreen(
                             }
                         }
                     )
+                    }
                 }
 
                 // Compact Bottom Control Dock (Browser nav + Login Page + Auto-Sync + Fetch All)

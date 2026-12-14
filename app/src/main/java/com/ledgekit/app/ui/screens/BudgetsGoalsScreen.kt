@@ -14,8 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.BudgetEntity
+import com.ledgekit.app.data.BudgetRolloverEngine
+import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.GoalEntity
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.viewmodel.FinanceUiState
@@ -29,8 +32,10 @@ fun BudgetsGoalsScreen(
     onContributeGoal: (GoalEntity, Double) -> Unit,
     onDeleteGoal: (GoalEntity) -> Unit
 ) {
+    val ctx = LocalContext.current
     var showBudgetDialog by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
+    var rolloverEnabled by remember(ctx) { mutableStateOf(FeatureFlagsStore.isBudgetRolloverEnabled(ctx)) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -40,33 +45,53 @@ fun BudgetsGoalsScreen(
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Budgets", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                FilledTonalButton(onClick = { showBudgetDialog = true }) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Budget")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FilterChip(
+                        selected = rolloverEnabled,
+                        onClick = {
+                            rolloverEnabled = !rolloverEnabled
+                            FeatureFlagsStore.setBudgetRolloverEnabled(ctx, rolloverEnabled)
+                        },
+                        label = { Text("Rollover") }
+                    )
+                    FilledTonalButton(onClick = { showBudgetDialog = true }) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Budget")
+                    }
                 }
             }
         }
 
         items(state.budgets, key = { "b_${it.id}" }) { b ->
-            val spent = state.budgetSpent(b)
-            val pct = (spent / b.limitAmount.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
+            val rolloverStatus = remember(b, state.categories, state.transactions, rolloverEnabled) {
+                BudgetRolloverEngine.compute(
+                    budget = b,
+                    categories = state.categories,
+                    transactions = state.transactions,
+                    rolloverEnabled = rolloverEnabled
+                )
+            }
+            val spent = rolloverStatus.currentMonthSpentPaise / 100.0
+            val effectiveLimit = rolloverStatus.effectiveLimitPaise / 100.0
+            val rolloverBonus = rolloverStatus.rolloverPaise / 100.0
+            val pct = rolloverStatus.utilizationRatio
             Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(b.name, fontWeight = FontWeight.Bold)
-                            if (b.categoryId == null) {
+                            val scopeLabel = if (b.categoryId == null) "All Categories (unscoped)" else state.categoryDisplayName(b.categoryId)
+                            Text(
+                                text = scopeLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (rolloverStatus.isOverBudget) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (rolloverEnabled && rolloverBonus > 0.0) {
                                 Text(
-                                    text = "All Categories (unscoped)",
+                                    text = "+${formatINR(rolloverBonus)} rolled over from last month (limit ${formatINR(effectiveLimit)})",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (spent > b.limitAmount) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                Text(
-                                    text = state.categoryDisplayName(b.categoryId),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = Color(0xFF10B981)
                                 )
                             }
                         }
@@ -77,11 +102,11 @@ fun BudgetsGoalsScreen(
                     LinearProgressIndicator(
                         progress = { pct },
                         modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(99.dp)),
-                        color = if (spent > b.limitAmount) Color(0xFFEF4444) else Color(b.colorHex)
+                        color = if (rolloverStatus.isOverBudget) Color(0xFFEF4444) else Color(b.colorHex)
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Spent: ${formatINR(spent)}", style = MaterialTheme.typography.bodySmall)
-                        Text("Left: ${formatINR((b.limitAmount - spent).coerceAtLeast(0.0))}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        Text("Left: ${formatINR(rolloverStatus.remainingPaise / 100.0)}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
