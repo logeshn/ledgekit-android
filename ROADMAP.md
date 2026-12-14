@@ -1,8 +1,8 @@
 # LedgeKit Roadmap
 
-> **Current Baseline:** `v4.10.1` (`versionCode = 181`) • `compileSdk/targetSdk = 36` • Room DB `v11` (SQLCipher-encrypted)
+> **Current Baseline:** `v4.11.0` (`versionCode = 182`) • `compileSdk/targetSdk = 36` • Room DB `v11` (SQLCipher-encrypted)
 
-## Completed Milestones (`v4.0.0` – `v4.10.1`)
+## Completed Milestones (`v4.0.0` – `v4.11.0`)
 - **Security & Encryption:** SQLCipher at-rest Room DB encryption wrapped by Android Keystore AES-256-GCM, crash-safe plaintext → encrypted migration, `BiometricPrompt.CryptoObject` unlock, configurable `FLAG_SECURE`, HTTPS-only `network_security_config.xml`, and deep-link/viewer payload size & CSP hardening.
 - **Data Integrity & Schema (`v11`):** Exact integer minor-unit (`*_paise`) columns + `MoneyPaise`, foreign keys (`RESTRICT` / `SET NULL` / `CASCADE`) with `@Upsert` across all DAOs, Room migration of OrderVault + all four secondary stores (`RecurringBills`, `SplitBills`, `Mileage`, `WeightTracker`), committed `10.json` and `11.json` schemas, and instrumented `Migration10To11` + `ForeignKeyUpsertSafety` tests.
 - **Performance & Tooling:** Paging 3 transaction feeds, SQL aggregate P&L totals, cleaned R8/ProGuard rules, AGP `8.10.1` / Kotlin `2.1.21` / Room `2.7.2` / Compose BOM `2025.05.01`, CI `:app:lintRelease`, APK/AAB size reporting, and PR data-layer emulator gating.
@@ -16,7 +16,7 @@
 - [ ] **Dependency Injection & Navigation Compose:** Introduce Hilt or Koin, feature-scoped ViewModels, and `NavHost` routing in place of hand-rolled navigation in `MainActivity`.
 - [x] **Targeted DAO queries in ViewModel:** Replace `dao.getTransactionsOnce()` full-table loads during OrderVault matching with bounded date-window SQL queries.
 - [ ] **Replace remaining `SimpleDateFormat` calls with `java.time`:** Eliminate thread-safety risks across screens and stores.
-- [ ] **Gradle Version Catalog (`gradle/libs.versions.toml`):** Centralize dependencies and enable Gradle configuration cache.
+- [x] **Gradle Version Catalog (`gradle/libs.versions.toml`):** Centralize dependencies and enable Gradle configuration cache.
 
 ### Phase 2 — Security, Reliability & Quality
 - [x] **Portable passphrase-encrypted Drive backups (UI wiring):** Wire `LedgeKitKeystoreManager.encryptBackupWithPassphrase` into Settings/Drive sync with an optional user passphrase so cloud backups are end-to-end encrypted *and* restorable across devices.
@@ -28,9 +28,9 @@
 ### Phase 3 — Product Roadmap
 - [ ] **Transaction search, filters, tags, undo-on-delete, and bulk edit.**
 - [ ] **Receipt photo attachments & bill OCR.**
-- [ ] **UPI / SMS / notification expense auto-capture (opt-in, India).**
-- [ ] **True multi-currency FX table & display currency.**
-- [ ] **Net worth, debts/loans, budget rollover, and PDF/CSV report export.**
+- [x] ~~**UPI / SMS / notification expense auto-capture (opt-in, India).**~~ *(Intentionally removed for Google Play Protect & BHIM compliance.)*
+- [x] **True multi-currency FX table & display currency.**
+- [x] **Net worth, debts/loans, budget rollover, and PDF/CSV report export.**
 - [ ] **Small-business module (optional):** Daily cash/UPI closing, inventory tracking, customer/supplier ledger, and Business P&L.
 - [x] **Scope decision:** Keep Weight Tracker / Mileage behind optional feature toggles or separate modules.
 

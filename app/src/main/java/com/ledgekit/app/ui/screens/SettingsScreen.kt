@@ -128,6 +128,10 @@ fun SettingsScreen(
     var mileageEnabled by remember(ctx) { mutableStateOf(FeatureFlagsStore.isMileageModuleEnabled(ctx)) }
     var weightEnabled by remember(ctx) { mutableStateOf(FeatureFlagsStore.isWeightTrackerEnabled(ctx)) }
     var budgetRolloverEnabled by remember(ctx) { mutableStateOf(FeatureFlagsStore.isBudgetRolloverEnabled(ctx)) }
+    var displayCurrencyCode by remember(ctx) { mutableStateOf(FxRateStore.getDisplayCurrencyCode(ctx)) }
+    var fxRatesVersion by remember { mutableIntStateOf(0) }
+    var showCurrencyPickerDialog by remember { mutableStateOf(false) }
+    var showFxTableDialog by remember { mutableStateOf(false) }
     var autoBackupFreq by remember { mutableStateOf(SpendAlertManager.getAutoBackupFrequency(ctx)) }
     var spendAlertsEnabled by remember { mutableStateOf(SpendAlertManager.isAlertsEnabled(ctx)) }
     val activeAlerts = remember(state.transactions, state.budgets, state.categories) {
@@ -706,6 +710,42 @@ fun SettingsScreen(
             }
         }
 
+        // Display Currency & Multi-Currency FX Rates
+        item {
+            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Display Currency & FX Rates", fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Roll up multi-currency wallets into $displayCurrencyCode (${FxRateStore.symbolForCode(displayCurrencyCode)}) using local offline rates.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(
+                            onClick = { showCurrencyPickerDialog = true },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Currency: $displayCurrencyCode", fontSize = 12.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { showFxTableDialog = true },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Edit FX Rates", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+
         // Feature Modules & Privacy Controls
         item {
             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -1002,6 +1042,115 @@ fun SettingsScreen(
                 }) { Text("Merge") }
             },
             dismissButton = { TextButton(onClick = { showMergeDialog = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showCurrencyPickerDialog) {
+        AlertDialog(
+            onDismissRequest = { showCurrencyPickerDialog = false },
+            title = { Text("Display Currency") },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 320.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(FxRateStore.SUPPORTED_CURRENCIES, key = { it.code }) { cur ->
+                        val selected = cur.code == displayCurrencyCode
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    FxRateStore.setDisplayCurrencyCode(ctx, cur.code)
+                                    displayCurrencyCode = cur.code
+                                    showCurrencyPickerDialog = false
+                                    Toast.makeText(ctx, "Display currency: ${cur.code} (${cur.symbol})", Toast.LENGTH_SHORT).show()
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("${cur.code} (${cur.symbol}) • ${cur.name}", fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, fontSize = 13.sp)
+                                if (selected) {
+                                    Text("Active", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCurrencyPickerDialog = false }) { Text("Close") }
+            }
+        )
+    }
+
+    if (showFxTableDialog) {
+        val currentRates = remember(ctx, fxRatesVersion) { FxRateStore.getEffectiveRatesToInr(ctx) }
+        val nonInrCurrencies = remember { FxRateStore.SUPPORTED_CURRENCIES.filter { it.code != "INR" } }
+        val draftInputs = remember(fxRatesVersion) {
+            mutableStateMapOf<String, String>().apply {
+                nonInrCurrencies.forEach { c ->
+                    put(c.code, String.format(Locale.US, "%.2f", currentRates[c.code] ?: c.defaultRateToInr))
+                }
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { showFxTableDialog = false },
+            title = { Text("Offline FX Rates (1 Unit → ₹)") },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 340.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(nonInrCurrencies, key = { it.code }) { cur ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("1 ${cur.code} (${cur.symbol})", modifier = Modifier.width(86.dp), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            OutlinedTextField(
+                                value = draftInputs[cur.code] ?: "",
+                                onValueChange = { draftInputs[cur.code] = it },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                                prefix = { Text("₹") }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        nonInrCurrencies.forEach { cur ->
+                            val parsed = draftInputs[cur.code]?.trim()?.toDoubleOrNull()
+                            if (parsed != null && parsed > 0.0) {
+                                FxRateStore.setCustomRateToInr(ctx, cur.code, parsed)
+                            }
+                        }
+                        fxRatesVersion++
+                        showFxTableDialog = false
+                        Toast.makeText(ctx, "Offline FX rates saved ✓", Toast.LENGTH_SHORT).show()
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            FxRateStore.resetCustomRates(ctx)
+                            fxRatesVersion++
+                            Toast.makeText(ctx, "FX rates reset to defaults", Toast.LENGTH_SHORT).show()
+                        }
+                    ) { Text("Reset") }
+                    TextButton(onClick = { showFxTableDialog = false }) { Text("Cancel") }
+                }
+            }
         )
     }
 

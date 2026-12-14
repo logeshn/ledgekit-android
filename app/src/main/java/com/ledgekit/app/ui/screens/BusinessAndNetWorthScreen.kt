@@ -33,6 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.AskLedgeKitEngine
 import com.ledgekit.app.data.BusinessFinanceEngine
+import androidx.compose.ui.platform.LocalContext
+import com.ledgekit.app.data.FxRateStore
 import com.ledgekit.app.data.NetWorthEngine
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.util.Locale
@@ -44,8 +46,16 @@ fun BusinessAndNetWorthScreen(
     onBack: () -> Unit,
     onOpenAskLedgeKit: () -> Unit
 ) {
-    val netWorth = remember(state.wallets, state.transactions) {
-        NetWorthEngine.compute(state.wallets, state.transactions)
+    val ctx = LocalContext.current
+    val displayCode = remember(ctx) { FxRateStore.getDisplayCurrencyCode(ctx) }
+    val fxRates = remember(ctx) { FxRateStore.getEffectiveRatesToInr(ctx) }
+    val netWorth = remember(state.wallets, state.transactions, displayCode, fxRates) {
+        NetWorthEngine.compute(
+            wallets = state.wallets,
+            transactions = state.transactions,
+            displayCurrencyCode = displayCode,
+            ratesToInr = fxRates
+        )
     }
     val dailyClosing = remember(state.wallets, state.categories, state.transactions) {
         BusinessFinanceEngine.computeDailyClosing(state.wallets, state.categories, state.transactions)

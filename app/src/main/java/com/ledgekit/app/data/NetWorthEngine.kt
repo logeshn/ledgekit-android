@@ -41,13 +41,22 @@ object NetWorthEngine {
         wallets: List<WalletEntity>,
         transactions: List<TransactionEntity>,
         nowMillis: Long = System.currentTimeMillis(),
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        displayCurrencyCode: String? = null,
+        ratesToInr: Map<String, Double> = FxRateStore.DEFAULT_RATES_TO_INR
     ): NetWorthSummary {
         val endOfTodayMillis = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
             .plusDays(1)
             .atStartOfDay(zoneId)
             .toInstant()
             .toEpochMilli() - 1L
+
+        val walletCodeById = wallets.associate { it.id to FxRateStore.resolveCodeFromSymbol(it.currencySymbol) }
+        fun toDisplay(paise: Long, walletId: Long): Long {
+            val target = displayCurrencyCode ?: return paise
+            val src = walletCodeById[walletId] ?: "INR"
+            return FxRateStore.convertPaise(paise, src, target, ratesToInr)
+        }
 
         val balances = wallets.associate { it.id to it.effectiveInitialBalancePaise }.toMutableMap()
         var lentPaise = 0L
@@ -65,11 +74,11 @@ object NetWorthEngine {
                 }
                 TxType.BORROWED -> {
                     balances[tx.walletId] = (balances[tx.walletId] ?: 0L) + amt
-                    borrowedPaise += amt
+                    borrowedPaise += toDisplay(amt, tx.walletId)
                 }
                 TxType.LENT -> {
                     balances[tx.walletId] = (balances[tx.walletId] ?: 0L) - amt
-                    lentPaise += amt
+                    lentPaise += toDisplay(amt, tx.walletId)
                 }
             }
         }
@@ -77,19 +86,22 @@ object NetWorthEngine {
         var walletAssets = 0L
         var walletLiabilities = 0L
         val rows = wallets.map { w ->
-            val bal = balances[w.id] ?: 0L
-            val liability = isLiabilityWallet(w.name) || bal < 0L
+            val rawBal = balances[w.id] ?: 0L
+            val displayBal = toDisplay(rawBal, w.id)
+            val liability = isLiabilityWallet(w.name) || rawBal < 0L
             if (liability) {
-                walletLiabilities += kotlin.math.abs(bal)
+                walletLiabilities += kotlin.math.abs(displayBal)
             } else {
-                walletAssets += bal
+                walletAssets += displayBal
             }
-            WalletNetWorthRow(wallet = w, balancePaise = bal, isLiability = liability)
+            WalletNetWorthRow(wallet = w, balancePaise = rawBal, isLiability = liability)
         }
 
         val totalAssets = walletAssets + lentPaise
         val totalLiabilities = walletLiabilities + borrowedPaise
-        val currency = wallets.firstOrNull()?.currencySymbol?.ifBlank { "₹" } ?: "₹"
+        val currency = displayCurrencyCode?.let { FxRateStore.symbolForCode(it) }
+            ?: wallets.firstOrNull()?.currencySymbol?.ifBlank { "₹" }
+            ?: "₹"
 
         return NetWorthSummary(
             netWorthPaise = totalAssets - totalLiabilities,

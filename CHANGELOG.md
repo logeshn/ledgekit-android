@@ -1,3 +1,9 @@
+## [4.11.0] - 2026-12-14 (versionCode 182)
+### Added
+- **Multi-Currency FX Table & Display Currency (`FxRateStore.kt`):** Added an offline 13-currency FX catalog (INR, USD, EUR, GBP, AED, SGD, AUD, CAD, JPY, MYR, THB, SAR, CHF) with user-editable INR-pivoted rates, exact integer minor-unit conversion (`convertPaise`), and selectable display currency.
+- **Multi-Currency Net Worth Rollup (`NetWorthEngine.kt` & `BusinessAndNetWorthScreen.kt`):** Net Worth now converts foreign-currency wallets and loans into the user's selected display currency while keeping backward compatibility for existing callers.
+- **Settings UI (`SettingsScreen.kt`):** Added a **Display Currency & FX Rates** card with a currency picker dialog and editable FX rate table (with 1-tap Reset to Defaults), plus unit tests in `FxRateEngineTest.kt`.
+
 ## [4.10.1] - 2026-12-14 (versionCode 181)
 ### Fixed
 - Added missing `Icons.Default.CloudOff` and `TextAlign` imports in `OrderVaultScreen.kt`.
