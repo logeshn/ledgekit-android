@@ -438,6 +438,64 @@ object LedgerQueries {
     }
 
     /**
+     * Deduplicated total spent in paise across multiple [budgets] (e.g., for the Home combined
+     * budget progress bar). If a transaction matches both a parent-category budget and a
+     * child-category budget, it is counted at most once (deduped by [TransactionEntity.id]).
+     */
+    fun combinedBudgetsSpentPaise(
+        budgets: List<BudgetEntity>,
+        transactions: List<TransactionEntity>,
+        categories: List<CategoryEntity>,
+        wallets: List<WalletEntity> = emptyList(),
+        selectedWalletId: Long? = null,
+        nowMillis: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): Long {
+        if (budgets.isEmpty()) return 0L
+        val matched = linkedMapOf<Long, Long>()
+        var syntheticKey = -1L
+        for (budget in budgets) {
+            val window = if (budget.periodDays == 30) {
+                currentCalendarMonth(nowMillis, zoneId)
+            } else {
+                rollingDays(budget.periodDays.coerceAtLeast(1), nowMillis, zoneId)
+            }
+            val effectiveWalletId = budget.walletId ?: selectedWalletId
+            val scoped = scopeTransactions(
+                transactions = transactions,
+                wallets = wallets,
+                selectedWalletId = effectiveWalletId,
+                includeIncomingTransfers = false
+            )
+            val allowedCatIds: Set<Long>? = budget.categoryId?.let { rootId ->
+                val result = mutableSetOf(rootId)
+                val queue = ArrayDeque<Long>()
+                queue.add(rootId)
+                while (queue.isNotEmpty()) {
+                    val cur = queue.removeFirst()
+                    for (cat in categories) {
+                        if (cat.parentCategoryId == cur && result.add(cat.id)) {
+                            queue.add(cat.id)
+                        }
+                    }
+                }
+                result
+            }
+            for (tx in scoped) {
+                if (isCounted(tx, nowMillis, zoneId) &&
+                    tx.type == TxType.EXPENSE &&
+                    tx.dateMillis in window &&
+                    (allowedCatIds == null || tx.categoryId in allowedCatIds)
+                ) {
+                    val key = if (tx.id != 0L) tx.id else syntheticKey--
+                    matched.putIfAbsent(key, tx.effectiveAmountPaise)
+                }
+            }
+        }
+        return matched.values.sum()
+    }
+
+    /**
      * Shared Home-screen widget snapshot calculation (used by both MainActivity and LedgeKitBackgroundWorker).
      * Uses primary-currency scoping and [isCounted] so widget numbers always match Home.
      */

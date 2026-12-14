@@ -77,11 +77,8 @@ private data class CategoryTreeNode(
 @Composable
 fun AnalyticsScreen(
     state: FinanceUiState,
-    loadSqlPeriodTotals: (suspend (Long, Long, Long?) -> Pair<Double, Double>)? = null
+    loadSqlPeriodTotals: (suspend (Long, Long, Long?) -> Pair<Long, Long>)? = null
 ) {
-    fun formatINR(amount: Double): String =
-        com.ledgekit.app.ui.components.formatINR(amount, state.totalBalanceCurrencySymbol)
-
     var selectedRange by remember { mutableStateOf(InsightRange.ALL) }
     var excludeFixed by remember { mutableStateOf(false) }
     var activeTab by remember { mutableIntStateOf(0) } // 0=Overview, 1=Category Tree, 2=Food & Online, 3=Habits & Sim, 4=Health & Forecast
@@ -94,6 +91,12 @@ fun AnalyticsScreen(
 
     // Wallet-Scoped P&L Mode (null = primary-currency wallets, or specific wallet like Kulfi Business / Expense Tracker)
     var insightsWalletId by remember(state.selectedWalletId) { mutableStateOf(state.selectedWalletId) }
+    val activeCurrencySymbol = remember(insightsWalletId, state.wallets) {
+        state.wallets.firstOrNull { it.id == insightsWalletId }?.currencySymbol?.ifBlank { null }
+            ?: LedgerQueries.primaryCurrencySymbol(state.wallets)
+    }
+    fun formatINR(amount: Double): String =
+        com.ledgekit.app.ui.components.formatINR(amount, activeCurrencySymbol)
     val scopedTransactions = remember(state.transactions, state.wallets, insightsWalletId) {
         LedgerQueries.scopeTransactions(
             transactions = state.transactions,
@@ -113,39 +116,37 @@ fun AnalyticsScreen(
 
     val catMap = remember(state.categories) { state.categories.associateBy { it.id } }
 
-    // Direct Room SQL SUM aggregates for selected period + wallet (avoids scanning full ledger in memory)
-    var sqlPeriodTotals by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    // Direct Room SQL SUM aggregates in exact integer paise for selected period + wallet
+    var sqlPeriodTotalsPaise by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     LaunchedEffect(activeRange, insightsWalletId, state.transactions, loadSqlPeriodTotals) {
         if (loadSqlPeriodTotals != null) {
-            sqlPeriodTotals = runCatching {
+            sqlPeriodTotalsPaise = runCatching {
                 loadSqlPeriodTotals(activeRange.startInclusive, activeRange.endExclusive, insightsWalletId)
             }.getOrNull()
         } else {
-            sqlPeriodTotals = null
+            sqlPeriodTotalsPaise = null
         }
     }
 
-    // Wallet-scoped P&L metrics for selected range (backed by SQL aggregates when excludeFixed is off;
+    // Wallet-scoped P&L metrics for selected range (exact integer paise until UI display;
     // when excludeFixed is on, expenses match the filtered category tree & InsightsEngine via LedgerQueries)
-    val pnlSummary = remember(scopedTransactions, state.categories, activeRange, excludeFixed, sqlPeriodTotals) {
-        val income = sqlPeriodTotals?.first
-            ?: Money.fromPaise(LedgerQueries.incomePaise(scopedTransactions, activeRange))
-        val expense = if (excludeFixed) {
-            Money.fromPaise(
-                LedgerQueries.expenseByCategoryPaise(
-                    transactions = scopedTransactions,
-                    categories = state.categories,
-                    range = activeRange,
-                    excludeFixed = true
-                ).values.sum()
-            )
+    val pnlSummary = remember(scopedTransactions, state.categories, activeRange, excludeFixed, sqlPeriodTotalsPaise) {
+        val incomePaise = sqlPeriodTotalsPaise?.first
+            ?: LedgerQueries.incomePaise(scopedTransactions, activeRange)
+        val expensePaise = if (excludeFixed) {
+            LedgerQueries.expenseByCategoryPaise(
+                transactions = scopedTransactions,
+                categories = state.categories,
+                range = activeRange,
+                excludeFixed = true
+            ).values.sum()
         } else {
-            sqlPeriodTotals?.second
-                ?: Money.fromPaise(LedgerQueries.expensePaise(scopedTransactions, activeRange))
+            sqlPeriodTotalsPaise?.second
+                ?: LedgerQueries.expensePaise(scopedTransactions, activeRange)
         }
-        val net = income - expense
-        val marginPct = if (income > 0.0) ((net / income) * 100.0).roundToInt() else null
-        Triple(income, expense, Pair(net, marginPct))
+        val netPaise = incomePaise - expensePaise
+        val marginPct = if (incomePaise > 0L) ((netPaise.toDouble() / incomePaise.toDouble()) * 100.0).roundToInt() else null
+        Triple(Money.fromPaise(incomePaise), Money.fromPaise(expensePaise), Pair(Money.fromPaise(netPaise), marginPct))
     }
 
     // Filtered expense transactions matching current range + excludeFixed for inline drill-downs

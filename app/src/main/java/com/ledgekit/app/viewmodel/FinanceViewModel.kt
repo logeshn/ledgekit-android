@@ -386,7 +386,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         fromMillis: Long,
         toMillis: Long,
         walletId: Long? = null
-    ): Pair<Double, Double> = withContext(Dispatchers.IO) {
+    ): Pair<Long, Long> = withContext(Dispatchers.IO) {
         repository.loadSqlPeriodTotals(fromMillis, toMillis, walletId)
     }
     fun toggleDarkTheme() {

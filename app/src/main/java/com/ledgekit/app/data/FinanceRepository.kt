@@ -69,7 +69,7 @@ class FinanceRepository(
         fromMillis: Long,
         toMillis: Long,
         walletId: Long? = null
-    ): Pair<Double, Double> = computeSqlPeriodTotals(
+    ): Pair<Long, Long> = computeSqlPeriodTotals(
         fromMillis = fromMillis,
         toMillis = toMillis,
         walletId = walletId,
@@ -150,11 +150,11 @@ class FinanceRepository(
             sumForWallet: (type: String, walletId: Long, from: Long, to: Long) -> Long,
             sumForWallets: (type: String, walletIds: List<Long>, from: Long, to: Long) -> Long,
             sumAll: (type: String, from: Long, to: Long) -> Long
-        ): Pair<Double, Double> {
+        ): Pair<Long, Long> {
             // Clamp upper bound to end-of-today exclusive so future-dated paid rows never count in SQL.
             val clampedTo = minOf(toMillis, LedgerQueries.endOfDayExclusiveMillis(nowMillis, zoneId))
             val clampedFrom = minOf(fromMillis, clampedTo)
-            val (incPaise, expPaise) = if (walletId != null) {
+            return if (walletId != null) {
                 sumForWallet(TxType.INCOME, walletId, clampedFrom, clampedTo) to
                     sumForWallet(TxType.EXPENSE, walletId, clampedFrom, clampedTo)
             } else {
@@ -168,7 +168,6 @@ class FinanceRepository(
                         sumAll(TxType.EXPENSE, clampedFrom, clampedTo)
                 }
             }
-            return Money.fromPaise(incPaise) to Money.fromPaise(expPaise)
         }
     }
 }

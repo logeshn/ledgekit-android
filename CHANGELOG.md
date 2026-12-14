@@ -1,3 +1,10 @@
+## [6.0.3] — 2026-12-15 (versionCode 190)
+### Calculation Hardening & UX Clarity
+- **HomeScreen**: Added a subtle `"includes loans"` hint on wallet cards that have counted lent/borrowed transactions, and switched the combined Monthly Budget progress bar to `LedgerQueries.combinedBudgetsSpentPaise` so overlapping parent/child budgets never double-count the same transaction.
+- **FinanceRepository, FinanceViewModel & AnalyticsScreen**: `loadSqlPeriodTotals` now returns exact integer `Pair<Long, Long>` paise all the way to the UI formatting layer instead of converting early to `Double`; `AnalyticsScreen` now derives its currency symbol from the locally selected `insightsWalletId`.
+- **CalendarScreen**: Replaced fixed `7 * 86_400_000L` week math with timezone/DST-safe `LedgerQueries.week(LocalDate)` and `LocalDate.plusWeeks(1)`.
+- **Tests**: Updated SQL parity tests to assert exact `Long` paise equality and added `combinedBudgetsSpentDeduplicatesOverlappingParentAndChildBudgets`.
+
 ## [6.0.2] — 2026-12-15 (versionCode 189)
 ### Financial Calculation Audit Follow-Up
 - **AnalyticsScreen**: `pnlSummary` now honors the `excludeFixed` toggle via `LedgerQueries.expenseByCategoryPaise(..., excludeFixed = true)` so P&L Expense/Net/Margin always match the category tree and `InsightsEngine` when fixed expenses are excluded.

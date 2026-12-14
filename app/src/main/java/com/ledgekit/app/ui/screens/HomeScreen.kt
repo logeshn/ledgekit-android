@@ -136,9 +136,22 @@ fun HomeScreen(
     val totalBudgetLimit = remember(activeSummaryBudgets) {
         if (activeSummaryBudgets.isNotEmpty()) activeSummaryBudgets.sumOf { it.limitAmount } else 25000.0
     }
-    val totalBudgetSpent = remember(activeSummaryBudgets, state.filteredTransactions) {
-        if (activeSummaryBudgets.isNotEmpty()) activeSummaryBudgets.sumOf { state.budgetSpent(it) }
-        else state.monthExpense
+    val totalBudgetSpent = remember(
+        activeSummaryBudgets, state.transactions, state.categories, state.wallets, state.selectedWalletId
+    ) {
+        if (activeSummaryBudgets.isNotEmpty()) {
+            Money.fromPaise(
+                LedgerQueries.combinedBudgetsSpentPaise(
+                    budgets = activeSummaryBudgets,
+                    transactions = state.transactions,
+                    categories = state.categories,
+                    wallets = state.wallets,
+                    selectedWalletId = state.selectedWalletId
+                )
+            )
+        } else {
+            state.monthExpense
+        }
     }
     val budgetPct = ((totalBudgetSpent / totalBudgetLimit.coerceAtLeast(1.0)) * 100.0).toInt().coerceIn(0, 999)
     val remainingBudget = (totalBudgetLimit - totalBudgetSpent).coerceAtLeast(0.0)
@@ -400,6 +413,11 @@ fun HomeScreen(
                     items(state.wallets, key = { it.id }) { w ->
                         val isSelected = state.selectedWalletId == w.id
                         val wTxCount = state.transactions.count { it.walletId == w.id || it.toWalletId == w.id }
+                        val wHasLoans = state.transactions.any {
+                            it.walletId == w.id &&
+                                LedgerQueries.isCounted(it) &&
+                                (it.type == TxType.LENT || it.type == TxType.BORROWED)
+                        }
                         val wBal = state.walletBalance(w)
                         val isNeg = wBal < 0.0
                         Surface(
@@ -449,9 +467,11 @@ fun HomeScreen(
                                     style = LedgeKitTextStyles.Body1
                                 )
                                 Text(
-                                    text = "$wTxCount transactions",
+                                    text = if (wHasLoans) "$wTxCount tx • includes loans" else "$wTxCount transactions",
                                     color = Color(0xFF94A3B8),
-                                    fontSize = 12.sp
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

@@ -45,6 +45,8 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.viewmodel.FinanceUiState
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.LedgerQueries
+import java.time.DayOfWeek
+import java.time.temporal.TemporalAdjusters
 import java.util.*
 
 private enum class LedgerRangeMode(val label: String) {
@@ -207,39 +209,42 @@ fun CalendarScreen(
         out
     }
 
-    // Build continuous horizontal week strip (Mon..Sun)
+    // Build continuous horizontal week strip (Mon..Sun) using DST-safe LedgerQueries.week(LocalDate)
     val weekSlots = remember(state.filteredTransactions, currentWeekStart, currentYear) {
+        val currentMonday = LedgerQueries.localDateOf(currentWeekStart)
+            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         val minTxMillis = state.filteredTransactions.minOfOrNull { it.dateMillis }
-        val defaultStart = currentWeekStart - 20L * 7L * 86_400_000L
-        val earliestWeek = if (minTxMillis != null && minTxMillis > 0L) {
-            minOf(startOfWeekMondayMillis(minTxMillis), defaultStart)
+        val defaultStartDate = currentMonday.minusWeeks(20)
+        val earliestMonday = if (minTxMillis != null && minTxMillis > 0L) {
+            val minMonday = LedgerQueries.localDateOf(minTxMillis)
+                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            if (minMonday.isBefore(defaultStartDate)) minMonday else defaultStartDate
         } else {
-            defaultStart
+            defaultStartDate
         }
-        val latestWeek = currentWeekStart + 2L * 7L * 86_400_000L
+        val latestMonday = currentMonday.plusWeeks(2)
+        val lastWeekMonday = currentMonday.minusWeeks(1)
 
         val out = mutableListOf<WeekSlot>()
-        var cur = earliestWeek
-        while (cur <= latestWeek) {
-            val endExclusive = cur + 7L * 86_400_000L
-            val endInclusive = cur + 6L * 86_400_000L
-            val sCal = Calendar.getInstance().apply { timeInMillis = cur }
-            val eCal = Calendar.getInstance().apply { timeInMillis = endInclusive }
-            val sameMonth = sCal.get(Calendar.MONTH) == eCal.get(Calendar.MONTH) &&
-                sCal.get(Calendar.YEAR) == eCal.get(Calendar.YEAR)
+        var curDate = earliestMonday
+        while (!curDate.isAfter(latestMonday)) {
+            val weekRange = LedgerQueries.week(curDate)
+            val endDate = curDate.plusDays(6)
+            val endDayMillis = LedgerQueries.day(endDate).startInclusive
+            val sameMonth = curDate.month == endDate.month && curDate.year == endDate.year
             val label = if (sameMonth) {
-                "${DateTimeFormatters.formatDayNumber(sCal.timeInMillis)}–${DateTimeFormatters.formatShortDayMonth(eCal.timeInMillis)}"
+                "${DateTimeFormatters.formatDayNumber(weekRange.startInclusive)}–${DateTimeFormatters.formatShortDayMonth(endDayMillis)}"
             } else {
-                "${DateTimeFormatters.formatShortDayMonth(sCal.timeInMillis)}–${DateTimeFormatters.formatShortDayMonth(eCal.timeInMillis)}"
+                "${DateTimeFormatters.formatShortDayMonth(weekRange.startInclusive)}–${DateTimeFormatters.formatShortDayMonth(endDayMillis)}"
             }
             val subLabel = when {
-                cur == currentWeekStart -> "This week"
-                cur == currentWeekStart - 7L * 86_400_000L -> "Last week"
-                sCal.get(Calendar.YEAR) != currentYear -> "${sCal.get(Calendar.YEAR)}"
+                curDate == currentMonday -> "This week"
+                curDate == lastWeekMonday -> "Last week"
+                curDate.year != currentYear -> "${curDate.year}"
                 else -> null
             }
-            out.add(WeekSlot(cur, endExclusive, label, subLabel))
-            cur += 7L * 86_400_000L
+            out.add(WeekSlot(weekRange.startInclusive, weekRange.endExclusive, label, subLabel))
+            curDate = curDate.plusWeeks(1)
         }
         out
     }
@@ -296,8 +301,8 @@ fun CalendarScreen(
                 }
             }
             LedgerRangeMode.WEEKLY -> {
-                val weekEnd = selectedWeekStart + 7L * 86_400_000L
-                state.filteredTransactions.filter { it.dateMillis in selectedWeekStart until weekEnd }
+                val weekRange = LedgerQueries.week(LedgerQueries.localDateOf(selectedWeekStart))
+                state.filteredTransactions.filter { it.dateMillis in weekRange }
             }
             LedgerRangeMode.MONTHLY -> txsInMonth
             LedgerRangeMode.YEARLY -> txsInYear

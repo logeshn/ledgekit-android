@@ -386,7 +386,7 @@ class CrossScreenCalculationConsistencyTest {
 
         for (range in ranges) {
             for (walletId in walletScopes) {
-                val (sqlInc, sqlExp) = FinanceRepository.computeSqlPeriodTotals(
+                val (sqlIncPaise, sqlExpPaise) = FinanceRepository.computeSqlPeriodTotals(
                     fromMillis = range.startInclusive,
                     toMillis = range.endExclusive,
                     walletId = walletId,
@@ -404,12 +404,47 @@ class CrossScreenCalculationConsistencyTest {
                     selectedWalletId = walletId,
                     includeIncomingTransfers = false
                 )
-                val memInc = Money.fromPaise(LedgerQueries.incomePaise(scoped, range, nowMillis, zone))
-                val memExp = Money.fromPaise(LedgerQueries.expensePaise(scoped, range, nowMillis, zone))
+                val memIncPaise = LedgerQueries.incomePaise(scoped, range, nowMillis, zone)
+                val memExpPaise = LedgerQueries.expensePaise(scoped, range, nowMillis, zone)
 
-                assertEquals("Income mismatch for range=$range walletId=$walletId", memInc, sqlInc, 0.0001)
-                assertEquals("Expense mismatch for range=$range walletId=$walletId", memExp, sqlExp, 0.0001)
+                assertEquals("Income paise mismatch for range=$range walletId=$walletId", memIncPaise, sqlIncPaise)
+                assertEquals("Expense paise mismatch for range=$range walletId=$walletId", memExpPaise, sqlExpPaise)
             }
         }
+    }
+
+    @Test
+    fun combinedBudgetsSpentDeduplicatesOverlappingParentAndChildBudgets() {
+        val zone = ZoneId.systemDefault()
+        val nowMillis = System.currentTimeMillis()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        val todayMorningMillis = today.atStartOfDay(zone).toInstant().toEpochMilli() + 60_000L
+
+        val wallets = listOf(
+            WalletEntity(id = 1L, name = "Main Bank", currencySymbol = "₹", initialBalance = 10_000.0, initialBalancePaise = 1_000_000L)
+        )
+        val categories = listOf(
+            CategoryEntity(id = 10L, name = "Food", isIncome = false),
+            CategoryEntity(id = 11L, name = "Delivery", parentCategoryId = 10L, isIncome = false),
+            CategoryEntity(id = 20L, name = "Transport", isIncome = false)
+        )
+        val budgets = listOf(
+            BudgetEntity(id = 1L, name = "All Food", limitAmount = 5_000.0, limitAmountPaise = 500_000L, categoryId = 10L, periodDays = 30),
+            BudgetEntity(id = 2L, name = "Delivery Only", limitAmount = 2_000.0, limitAmountPaise = 200_000L, categoryId = 11L, periodDays = 30),
+            BudgetEntity(id = 3L, name = "Transport", limitAmount = 1_500.0, limitAmountPaise = 150_000L, categoryId = 20L, periodDays = 30)
+        )
+        val txs = listOf(
+            // Matches BOTH "All Food" (parent 10) AND "Delivery Only" (child 11) -> must only count ONCE (₹600)
+            TransactionEntity(id = 1L, walletId = 1L, categoryId = 11L, title = "Swiggy", amount = 600.0, amountPaise = 60_000L, type = TxType.EXPENSE, dateMillis = todayMorningMillis),
+            // Matches "Transport" -> ₹250
+            TransactionEntity(id = 2L, walletId = 1L, categoryId = 20L, title = "Auto", amount = 250.0, amountPaise = 25_000L, type = TxType.EXPENSE, dateMillis = todayMorningMillis)
+        )
+
+        assertEquals(60_000L, LedgerQueries.budgetSpentPaise(budgets[0], txs, categories, wallets, nowMillis = nowMillis, zoneId = zone))
+        assertEquals(60_000L, LedgerQueries.budgetSpentPaise(budgets[1], txs, categories, wallets, nowMillis = nowMillis, zoneId = zone))
+        assertEquals(25_000L, LedgerQueries.budgetSpentPaise(budgets[2], txs, categories, wallets, nowMillis = nowMillis, zoneId = zone))
+
+        val combinedPaise = LedgerQueries.combinedBudgetsSpentPaise(budgets, txs, categories, wallets, nowMillis = nowMillis, zoneId = zone)
+        assertEquals(85_000L, combinedPaise)
     }
 }
