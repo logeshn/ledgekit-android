@@ -1,3 +1,8 @@
+## [5.0.1] - 2026-12-14 (versionCode 184)
+### Fixed
+- Fixed JVM sealed-class companion initialization order in `LedgeKitRoute.ALL_ROUTES` (`by lazy`) so `LedgeKitRouteTest` passes deterministically (119/119 unit tests).
+- Eliminated the remaining deprecated `Icons.Filled.ReceiptLong` warning in `AddTransactionSheet.kt`.
+
 ## [5.0.0] - 2026-12-14 (versionCode 183)
 ### Added
 - **Receipt Photo Attachments & Bill OCR (`ReceiptParser.kt`, `ReceiptAttachmentStore.kt`, `AddTransactionSheet.kt`):** Added 1-tap **Scan Bill / Receipt** inside Add Transaction using ML Kit Text Recognition to extract grand total (exact paise) and merchant name, save a private receipt copy under `filesDir/receipts/`, and attach it to the transaction note.

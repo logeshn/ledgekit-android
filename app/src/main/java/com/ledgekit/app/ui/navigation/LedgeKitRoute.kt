@@ -21,10 +21,12 @@ sealed class LedgeKitRoute(val route: String, val title: String) {
     data object WeightTracker : LedgeKitRoute("weight", "Weight Tracker")
 
     companion object {
-        val ALL_ROUTES: List<LedgeKitRoute> = listOf(
-            Home, Analytics, Budgets, Calendar, Settings,
-            OrderVault, BusinessHub, Mileage, Bills, Splits, WeightTracker
-        )
+        val ALL_ROUTES: List<LedgeKitRoute> by lazy {
+            listOf(
+                Home, Analytics, Budgets, Calendar, Settings,
+                OrderVault, BusinessHub, Mileage, Bills, Splits, WeightTracker
+            )
+        }
 
         fun fromRoute(raw: String?): LedgeKitRoute {
             val key = raw?.trim()?.lowercase(Locale.US).orEmpty()

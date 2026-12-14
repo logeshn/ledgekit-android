@@ -921,7 +921,7 @@ fun AddTransactionSheet(
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                Icons.Default.ReceiptLong,
+                                                Icons.AutoMirrored.Filled.ReceiptLong,
                                                 contentDescription = "Scan bill receipt",
                                                 modifier = Modifier.size(15.dp)
                                             )
