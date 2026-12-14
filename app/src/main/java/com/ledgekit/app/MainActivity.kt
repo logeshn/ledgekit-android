@@ -59,11 +59,13 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.screens.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import com.ledgekit.app.ui.components.d3HairlineBorderColor
+import com.ledgekit.app.ui.components.LedgeKitFloatingNavBar
+import com.ledgekit.app.ui.components.LedgeKitNavItem
 import com.ledgekit.app.ui.components.d3SpringScale
-import com.ledgekit.app.ui.theme.D3Colors
-import com.ledgekit.app.ui.theme.D3SpringPreset
-import com.ledgekit.app.ui.theme.D3Springs
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitMotion
+import com.ledgekit.app.ui.theme.LedgeKitRadius
+import com.ledgekit.app.ui.theme.LedgeKitSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTheme
 import com.ledgekit.app.viewmodel.FinanceViewModel
 
@@ -889,22 +891,24 @@ class MainActivity : FragmentActivity() {
                     Scaffold(
                         snackbarHost = { SnackbarHost(homeSnackbarHostState) },
                         floatingActionButton = {
+                            val cs = LedgeKitDesign.colors
                             AnimatedVisibility(
                                 visible = !isImeVisible && (tab != 0 || homeFabVisible),
-                                enter = fadeIn(D3Springs.spec(D3SpringPreset.FADE)) + scaleIn(initialScale = 0.85f, animationSpec = D3Springs.spec(D3SpringPreset.POP)),
-                                exit = fadeOut(D3Springs.spec(D3SpringPreset.FADE)) + scaleOut(targetScale = 0.85f, animationSpec = D3Springs.spec(D3SpringPreset.FADE))
+                                enter = fadeIn(LedgeKitMotion.stateTween()) + scaleIn(initialScale = 0.94f, animationSpec = LedgeKitMotion.stateTween()),
+                                exit = fadeOut(LedgeKitMotion.stateTween()) + scaleOut(targetScale = 0.94f, animationSpec = LedgeKitMotion.stateTween())
                             ) {
                                 Column(
                                     horizontalAlignment = Alignment.End,
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S100)
                                 ) {
                                     val askInteraction = remember { MutableInteractionSource() }
                                     SmallFloatingActionButton(
                                         onClick = { showAskLedgeKit = true },
                                         interactionSource = askInteraction,
-                                        modifier = Modifier.d3SpringScale(askInteraction, pressedScale = 0.92f),
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = D3Colors.SignalBright
+                                        shape = RoundedCornerShape(LedgeKitRadius.R12),
+                                        modifier = Modifier.d3SpringScale(askInteraction, pressedScale = 0.98f),
+                                        containerColor = cs.surfaceSecondary,
+                                        contentColor = cs.textPrimary
                                     ) {
                                         Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit")
                                     }
@@ -915,9 +919,10 @@ class MainActivity : FragmentActivity() {
                                             showAddSheet = true
                                         },
                                         interactionSource = addInteraction,
-                                        modifier = Modifier.d3SpringScale(addInteraction, pressedScale = 0.92f),
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                        shape = RoundedCornerShape(LedgeKitRadius.R16),
+                                        modifier = Modifier.d3SpringScale(addInteraction, pressedScale = 0.98f),
+                                        containerColor = cs.actionPrimary,
+                                        contentColor = Color.White
                                     ) {
                                         Icon(Icons.Default.Add, contentDescription = "Add Transaction")
                                     }
@@ -926,16 +931,21 @@ class MainActivity : FragmentActivity() {
                         },
                         bottomBar = {
                             if (!isImeVisible) {
-                            Column {
-                                HorizontalDivider(thickness = 1.dp, color = d3HairlineBorderColor())
-                                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                                    NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, contentDescription = "Home") }, label = { Text("Home", maxLines = 1, softWrap = false, fontSize = 11.sp) })
-                                    NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = "Activity") }, label = { Text("Activity", maxLines = 1, softWrap = false, fontSize = 11.sp) })
-                                    NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.PieChart, contentDescription = "Budgets") }, label = { Text("Budgets", maxLines = 1, softWrap = false, fontSize = 11.sp) })
-                                    NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.Analytics, contentDescription = "Insights") }, label = { Text("Insights", maxLines = 1, softWrap = false, fontSize = 11.sp) })
-                                    NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.MoreHoriz, contentDescription = "More") }, label = { Text("More", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                                val navItems = remember {
+                                    listOf(
+                                        LedgeKitNavItem(0, "Home", Icons.Default.Home),
+                                        LedgeKitNavItem(1, "Activity", Icons.AutoMirrored.Filled.ReceiptLong),
+                                        LedgeKitNavItem(2, "Budgets", Icons.Default.PieChart),
+                                        LedgeKitNavItem(3, "Insights", Icons.Default.Analytics),
+                                        LedgeKitNavItem(4, "More", Icons.Default.MoreHoriz)
+                                    )
                                 }
-                            }
+                                LedgeKitFloatingNavBar(
+                                    items = navItems,
+                                    selectedIndex = tab,
+                                    onSelect = { tab = it },
+                                    modifier = Modifier.navigationBarsPadding()
+                                )
                             }
                         }
                     ) { padding ->
@@ -943,11 +953,11 @@ class MainActivity : FragmentActivity() {
                             targetState = tab,
                             modifier = Modifier.padding(padding),
                             transitionSpec = {
-                                (fadeIn(D3Springs.spec(D3SpringPreset.FADE)) +
-                                    scaleIn(initialScale = 0.985f, animationSpec = D3Springs.spec(D3SpringPreset.SOFT)))
-                                    .togetherWith(fadeOut(D3Springs.spec(D3SpringPreset.FADE)))
+                                (fadeIn(LedgeKitMotion.layoutTween()) +
+                                    scaleIn(initialScale = 0.985f, animationSpec = LedgeKitMotion.layoutTween()))
+                                    .togetherWith(fadeOut(LedgeKitMotion.stateTween()))
                             },
-                            label = "d3TabCrossfade"
+                            label = "lkTabTransition"
                         ) { activeTab ->
                             when (activeTab) {
                                 0 -> HomeScreen(

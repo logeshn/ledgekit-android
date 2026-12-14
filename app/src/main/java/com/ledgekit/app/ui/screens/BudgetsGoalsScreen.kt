@@ -20,13 +20,19 @@ import com.ledgekit.app.data.BudgetEntity
 import com.ledgekit.app.data.BudgetRolloverEngine
 import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.GoalEntity
-import com.ledgekit.app.ui.components.D3AnimatedMoneyText
-import com.ledgekit.app.ui.components.D3SectionTag
-import com.ledgekit.app.ui.components.D3SpringProgressBar
-import com.ledgekit.app.ui.components.D3SurfaceCard
+import androidx.compose.material.icons.filled.Savings
+import com.ledgekit.app.ui.components.LedgeKitAnimatedAmount
+import com.ledgekit.app.ui.components.LedgeKitButton
+import com.ledgekit.app.ui.components.LedgeKitButtonSize
+import com.ledgekit.app.ui.components.LedgeKitButtonType
+import com.ledgekit.app.ui.components.LedgeKitCard
+import com.ledgekit.app.ui.components.LedgeKitEmptyState
+import com.ledgekit.app.ui.components.LedgeKitProgressBar
 import com.ledgekit.app.ui.components.formatINR
-import com.ledgekit.app.ui.theme.D3Colors
-import com.ledgekit.app.ui.theme.D3Radii
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitRadius
+import com.ledgekit.app.ui.theme.LedgeKitSpacing
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 
 @Composable
@@ -60,11 +66,13 @@ fun BudgetsGoalsScreen(
                         },
                         label = { Text("Rollover") }
                     )
-                    FilledTonalButton(onClick = { showBudgetDialog = true }) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Budget")
-                    }
+                    LedgeKitButton(
+                        text = "Add budget",
+                        onClick = { showBudgetDialog = true },
+                        type = LedgeKitButtonType.Primary,
+                        size = LedgeKitButtonSize.Sm,
+                        leadingIcon = Icons.Default.Add
+                    )
                 }
             }
         }
@@ -82,8 +90,9 @@ fun BudgetsGoalsScreen(
             val effectiveLimit = rolloverStatus.effectiveLimitPaise / 100.0
             val rolloverBonus = rolloverStatus.rolloverPaise / 100.0
             val pct = rolloverStatus.utilizationRatio
-            D3SurfaceCard(cornerRadius = D3Radii.Panel) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val cs = LedgeKitDesign.colors
+            LedgeKitCard(radius = LedgeKitRadius.R16) {
+                Column(modifier = Modifier.padding(LedgeKitSpacing.S200), verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S75)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(b.name, fontWeight = FontWeight.Bold)
@@ -105,21 +114,22 @@ fun BudgetsGoalsScreen(
                             Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", modifier = Modifier.size(18.dp))
                         }
                     }
-                    D3SpringProgressBar(
+                    LedgeKitProgressBar(
                         progress = pct,
-                        color = if (rolloverStatus.isOverBudget) D3Colors.Error else Color(b.colorHex)
+                        color = if (rolloverStatus.isOverBudget) cs.textError else Color(b.colorHex)
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        D3AnimatedMoneyText(
+                        LedgeKitAnimatedAmount(
                             amount = spent,
-                            prefix = "Spent: ",
-                            style = MaterialTheme.typography.bodySmall
+                            prefix = "Spent ",
+                            color = cs.textSecondary,
+                            style = LedgeKitTextStyles.Caption4
                         )
-                        D3AnimatedMoneyText(
+                        LedgeKitAnimatedAmount(
                             amount = rolloverStatus.remainingPaise / 100.0,
-                            prefix = "Left: ",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold
+                            prefix = "Left ",
+                            color = cs.textPrimary,
+                            style = LedgeKitTextStyles.Caption3
                         )
                     }
                 }
@@ -127,37 +137,50 @@ fun BudgetsGoalsScreen(
         }
 
         item {
-            Spacer(Modifier.height(8.dp))
-            D3SectionTag(text = "Savings Goals")
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(LedgeKitSpacing.S75))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Savings Goals", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                FilledTonalButton(onClick = { showGoalDialog = true }) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Goal")
-                }
+                Text("Savings goals", style = LedgeKitTextStyles.Heading6, color = LedgeKitDesign.colors.textPrimary)
+                LedgeKitButton(
+                    text = "Add goal",
+                    onClick = { showGoalDialog = true },
+                    type = LedgeKitButtonType.Secondary,
+                    size = LedgeKitButtonSize.Sm,
+                    leadingIcon = Icons.Default.Add
+                )
             }
         }
 
         if (state.goals.isEmpty()) {
-            item { Text("No goals yet. Tap + Goal to track a savings target.", style = MaterialTheme.typography.bodySmall) }
+            item {
+                LedgeKitEmptyState(
+                    icon = Icons.Default.Savings,
+                    title = "No savings goals yet",
+                    description = "Set a target amount for an emergency fund, travel plan, or purchase and track contributions each month.",
+                    actionLabel = "Create savings goal",
+                    onAction = { showGoalDialog = true }
+                )
+            }
         }
 
         items(state.goals, key = { "g_${it.id}" }) { g ->
             val pct = (g.savedAmount / g.targetAmount.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
-            D3SurfaceCard(cornerRadius = D3Radii.Panel) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LedgeKitCard(radius = LedgeKitRadius.R16) {
+                Column(modifier = Modifier.padding(LedgeKitSpacing.S200), verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S75)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(g.name, fontWeight = FontWeight.Bold)
-                        Row {
-                            TextButton(onClick = { onContributeGoal(g, 500.0) }) { Text("+₹500") }
-                            IconButton(onClick = { onDeleteGoal(g) }, modifier = Modifier.size(28.dp)) {
+                        Text(g.name, style = LedgeKitTextStyles.Title3, color = LedgeKitDesign.colors.textPrimary)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S50)) {
+                            LedgeKitButton(
+                                text = "+₹500",
+                                onClick = { onContributeGoal(g, 500.0) },
+                                type = LedgeKitButtonType.Secondary,
+                                size = LedgeKitButtonSize.Xsm
+                            )
+                            IconButton(onClick = { onDeleteGoal(g) }, modifier = Modifier.size(44.dp)) {
                                 Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", modifier = Modifier.size(18.dp))
                             }
                         }
                     }
-                    D3SpringProgressBar(
+                    LedgeKitProgressBar(
                         progress = pct,
                         color = Color(g.colorHex)
                     )

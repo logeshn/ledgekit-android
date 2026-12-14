@@ -4,6 +4,7 @@ import com.ledgekit.app.ui.theme.D3Colors
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -1099,13 +1100,10 @@ fun OrderVaultInsightsView(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        colors = listOf(Color(0xFF1E1B4B), D3Colors.DarkBgInput, Color(0xFF064E3B))
-                                    )
-                                )
-                                .padding(18.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(D3Colors.DarkBgCard)
+                                .border(1.dp, D3Colors.DarkBorderStrong, RoundedCornerShape(16.dp))
+                                .padding(16.dp)
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 Row(

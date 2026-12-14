@@ -181,16 +181,9 @@ fun OnboardingScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(82.dp)
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            MaterialTheme.colorScheme.primary,
-                                            Color(0xFF0EA5E9)
-                                        )
-                                    )
-                                ),
+                                .size(80.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.primary),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(

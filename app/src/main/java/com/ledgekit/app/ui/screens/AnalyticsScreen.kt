@@ -603,12 +603,12 @@ fun AnalyticsScreen(
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = D3Colors.DarkBgCard,
-                        border = BorderStroke(1.dp, Color(0xFF4F46E5)),
+                        border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
-                                .background(Brush.verticalGradient(listOf(Color(0xFF1E1B4B), D3Colors.DarkBgCard)))
+                                .background(D3Colors.DarkBgCard)
                                 .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {

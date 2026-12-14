@@ -48,12 +48,18 @@ import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateOnly
-import com.ledgekit.app.ui.components.D3AnimatedMoneyText
+import com.ledgekit.app.ui.components.LedgeKitAnimatedAmount
+import com.ledgekit.app.ui.components.LedgeKitCard
+import com.ledgekit.app.ui.components.LedgeKitHeroTitle
 import com.ledgekit.app.ui.components.d3HairlineBorderColor
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.D3Radii
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitRadius
+import com.ledgekit.app.ui.theme.LedgeKitSpacing
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.ledgekit.app.viewmodel.FinanceUiState
@@ -357,36 +363,32 @@ fun HomeScreen(
                     }
                 }
 
-                Column(modifier = Modifier.padding(horizontal = 4.dp)) {
+                val homeCs = LedgeKitDesign.colors
+                Column(
+                    modifier = Modifier.padding(horizontal = LedgeKitSpacing.S50),
+                    verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S25)
+                ) {
                     if (displayName.isNotBlank()) {
                         Text(
                             text = greetingText,
-                            color = Color(0xFFF1F5F9),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium
+                            style = LedgeKitTextStyles.Title3,
+                            color = homeCs.textTertiary
                         )
-                        Text(
+                        LedgeKitHeroTitle(
                             text = displayName,
-                            color = Color.White,
-                            fontSize = 30.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            style = LedgeKitTextStyles.Heading4,
+                            maxLines = 1
                         )
                     } else {
-                        Text(
+                        LedgeKitHeroTitle(
                             text = greetingText,
-                            color = Color.White,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            style = LedgeKitTextStyles.Heading4,
+                            maxLines = 1
                         )
                         Text(
                             text = "Your financial overview",
-                            color = Color(0xFF94A3B8),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
+                            style = LedgeKitTextStyles.Body6,
+                            color = homeCs.textTertiary
                         )
                     }
                 }
@@ -438,12 +440,11 @@ fun HomeScreen(
                                         )
                                     }
                                 }
-                                D3AnimatedMoneyText(
+                                LedgeKitAnimatedAmount(
                                     amount = wBal,
                                     prefix = if (isNeg) "▾ " else "",
-                                    color = if (isNeg) D3Colors.Error else D3Colors.Success,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold
+                                    color = if (isNeg) homeCs.textError else homeCs.textSuccess,
+                                    style = LedgeKitTextStyles.Body1
                                 )
                                 Text(
                                     text = "$wTxCount transactions",
@@ -455,63 +456,63 @@ fun HomeScreen(
                     }
                 }
 
-                // Monthly Budget Progress Card with "Today" marker & Daily Allowance
-                Surface(
-                    shape = RoundedCornerShape(D3Radii.Sheet),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, d3HairlineBorderColor()),
-                    modifier = Modifier.fillMaxWidth()
+                // Monthly Budget Progress Card — flat surface, full-around 1dp border, zero background gradient
+                LedgeKitCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    radius = LedgeKitRadius.R16
                 ) {
                     Column {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(D3Colors.SignalPrimary, D3Colors.SignalBright)
-                                    )
-                                )
-                                .padding(16.dp)
+                                .background(homeCs.surfaceSecondary)
+                                .padding(LedgeKitSpacing.S200)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column {
+                                Column(verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S50)) {
                                     Text(
-                                        text = "Budget",
-                                        color = Color.White,
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Bold
+                                        text = "Monthly budget",
+                                        style = LedgeKitTextStyles.Title2,
+                                        color = homeCs.textPrimary
                                     )
-                                    Spacer(Modifier.height(2.dp))
                                     Row(verticalAlignment = Alignment.Bottom) {
-                                        D3AnimatedMoneyText(
+                                        LedgeKitAnimatedAmount(
                                             amount = totalBudgetSpent,
-                                            color = Color.White,
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.ExtraBold
+                                            color = homeCs.textPrimary,
+                                            style = LedgeKitTextStyles.Heading5
                                         )
-                                        Spacer(Modifier.width(6.dp))
+                                        Spacer(Modifier.width(LedgeKitSpacing.S75))
                                         Text(
-                                            text = "spent of ${formatINR(totalBudgetLimit)}",
-                                            color = Color.White.copy(alpha = 0.85f),
-                                            fontSize = 12.sp
+                                            text = "of ${formatINR(totalBudgetLimit)}",
+                                            style = LedgeKitTextStyles.Caption4,
+                                            color = homeCs.textTertiary
                                         )
                                     }
                                 }
                                 Surface(
-                                    shape = CircleShape,
-                                    color = Color.White.copy(alpha = 0.22f),
-                                    modifier = Modifier.size(36.dp).clickable { onViewAllTransactions() }
+                                    shape = RoundedCornerShape(LedgeKitRadius.R12),
+                                    color = homeCs.surfacePrimary,
+                                    border = BorderStroke(1.dp, homeCs.borderPrimary),
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .d3SpringPress(pressedScale = 0.96f, onClick = onViewAllTransactions)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.History, contentDescription = "History", tint = Color.White, modifier = Modifier.size(18.dp))
+                                        Icon(
+                                            Icons.Default.History,
+                                            contentDescription = "History",
+                                            tint = homeCs.iconDefault,
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                     }
                                 }
                             }
                         }
+                        HorizontalDivider(thickness = 1.dp, color = homeCs.borderPrimary)
 
                         Column(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),

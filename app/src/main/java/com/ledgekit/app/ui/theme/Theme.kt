@@ -1,98 +1,80 @@
 package com.ledgekit.app.ui.theme
 
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 
-val D3Typography = Typography(
-    displayLarge = TextStyle(
-        fontSize = 36.sp,
-        lineHeight = 42.sp,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = (-0.03).em
-    ),
-    headlineLarge = TextStyle(
-        fontSize = 30.sp,
-        lineHeight = 36.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.028).em
-    ),
-    headlineMedium = TextStyle(
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.025).em
-    ),
-    headlineSmall = TextStyle(
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.02).em
-    ),
-    titleMedium = TextStyle(
-        fontSize = 16.sp,
-        lineHeight = 22.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-0.01).em
-    ),
-    labelSmall = TextStyle(
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.04.em
-    )
+val LedgeKitTypography = Typography(
+    displayLarge = LedgeKitTextStyles.Heading2,
+    displayMedium = LedgeKitTextStyles.Heading3,
+    headlineLarge = LedgeKitTextStyles.Heading4,
+    headlineMedium = LedgeKitTextStyles.Heading5,
+    headlineSmall = LedgeKitTextStyles.Heading6,
+    titleLarge = LedgeKitTextStyles.Title1,
+    titleMedium = LedgeKitTextStyles.Title3,
+    titleSmall = LedgeKitTextStyles.Title4,
+    bodyLarge = LedgeKitTextStyles.Body3,
+    bodyMedium = LedgeKitTextStyles.Body6,
+    bodySmall = LedgeKitTextStyles.Caption5,
+    labelLarge = LedgeKitTextStyles.ButtonSm,
+    labelMedium = LedgeKitTextStyles.Caption3,
+    labelSmall = LedgeKitTextStyles.Caption4
 )
 
 @Composable
 fun LedgeKitTheme(
     darkTheme: Boolean = true,
-    accentHex: Long = 0xFF2563EB,
+    accentHex: Long = 0xFF2F66E8,
     content: @Composable () -> Unit
 ) {
     val accent = Color(accentHex)
-    val colors = if (darkTheme) {
+    val colorSystem = if (darkTheme) darkColorSystem(accent) else lightColorSystem(accent)
+
+    val materialColors = if (darkTheme) {
         darkColorScheme(
-            primary = accent,
+            primary = colorSystem.actionPrimary,
             onPrimary = Color.White,
-            primaryContainer = accent.copy(alpha = 0.16f),
-            onPrimaryContainer = Color(0xFFDBEAFE),
-            secondary = D3Colors.Success,
-            onSecondary = Color(0xFF052E16),
-            background = D3Colors.DarkBgApp,
-            surface = D3Colors.DarkBgCard,
-            surfaceVariant = D3Colors.DarkBgElevated,
-            onBackground = D3Colors.DarkTextPrimary,
-            onSurface = D3Colors.DarkTextPrimary,
-            onSurfaceVariant = D3Colors.DarkTextSecondary,
-            outline = D3Colors.DarkBorderStrong,
-            error = D3Colors.Error
+            primaryContainer = colorSystem.actionPrimary.copy(alpha = 0.16f),
+            onPrimaryContainer = colorSystem.textPrimary,
+            secondary = colorSystem.textSuccess,
+            onSecondary = colorSystem.textInverted,
+            background = colorSystem.background,
+            surface = colorSystem.surfacePrimary,
+            surfaceVariant = colorSystem.surfaceSecondary,
+            onBackground = colorSystem.textPrimary,
+            onSurface = colorSystem.textPrimary,
+            onSurfaceVariant = colorSystem.textTertiary,
+            outline = colorSystem.borderPrimary,
+            error = colorSystem.textError
         )
     } else {
         lightColorScheme(
-            primary = accent,
+            primary = colorSystem.actionPrimary,
             onPrimary = Color.White,
-            primaryContainer = accent.copy(alpha = 0.12f),
-            onPrimaryContainer = Color(0xFF1E3A8A),
-            secondary = D3Colors.Success,
+            primaryContainer = colorSystem.actionPrimary.copy(alpha = 0.12f),
+            onPrimaryContainer = colorSystem.textPrimary,
+            secondary = colorSystem.textSuccess,
             onSecondary = Color.White,
-            background = D3Colors.LightBgApp,
-            surface = D3Colors.LightBgCard,
-            surfaceVariant = D3Colors.LightBgTray,
-            onBackground = D3Colors.LightTextPrimary,
-            onSurface = D3Colors.LightTextPrimary,
-            onSurfaceVariant = D3Colors.LightTextSecondary,
-            outline = D3Colors.LightBorderStrong,
-            error = D3Colors.Error
+            background = colorSystem.background,
+            surface = colorSystem.surfacePrimary,
+            surfaceVariant = colorSystem.surfaceSecondary,
+            onBackground = colorSystem.textPrimary,
+            onSurface = colorSystem.textPrimary,
+            onSurfaceVariant = colorSystem.textSecondary,
+            outline = colorSystem.borderPrimary,
+            error = colorSystem.textError
         )
     }
 
-    MaterialTheme(
-        colorScheme = colors,
-        typography = D3Typography,
-        content = content
-    )
+    CompositionLocalProvider(LocalColorSystem provides colorSystem) {
+        MaterialTheme(
+            colorScheme = materialColors,
+            typography = LedgeKitTypography,
+            content = content
+        )
+    }
 }

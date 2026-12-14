@@ -49,11 +49,14 @@ import com.ledgekit.app.data.KhataEntry
 import com.ledgekit.app.data.KhataPartyType
 import com.ledgekit.app.data.NetWorthEngine
 import kotlin.math.roundToLong
-import com.ledgekit.app.ui.components.D3AnimatedMoneyText
-import com.ledgekit.app.ui.components.D3SectionTag
-import com.ledgekit.app.ui.components.D3SurfaceCard
+import com.ledgekit.app.ui.components.LedgeKitAnimatedAmount
+import com.ledgekit.app.ui.components.LedgeKitCard
+import com.ledgekit.app.ui.components.LedgeKitNestedTile
 import com.ledgekit.app.ui.theme.D3Colors
-import com.ledgekit.app.ui.theme.D3Radii
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitRadius
+import com.ledgekit.app.ui.theme.LedgeKitSpacing
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.util.Locale
 
@@ -116,47 +119,66 @@ fun BusinessAndNetWorthScreen(
         ) {
             Spacer(Modifier.height(4.dp))
 
-            // 1. Net Worth Card
-            D3SurfaceCard(
+            // 1. Net Worth Card — Flat surface, concentric nested tiles, monospace tabular figures
+            val bnCs = LedgeKitDesign.colors
+            LedgeKitCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = D3Radii.Sheet
+                radius = LedgeKitRadius.R16
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(LedgeKitSpacing.S200),
+                    verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S100)
                 ) {
-                    D3SectionTag(
-                        text = "Net Worth • Assets − Liabilities",
-                        accentColor = D3Colors.SignalBright
+                    Text(
+                        text = "Net worth",
+                        style = LedgeKitTextStyles.Title3,
+                        color = bnCs.textTertiary
                     )
-                    D3AnimatedMoneyText(
+                    LedgeKitAnimatedAmount(
                         amount = netWorth.netWorthPaise / 100.0,
                         formatter = { AskLedgeKitEngine.formatMoney((it * 100.0).roundToLong(), netWorth.currencySymbol) },
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (netWorth.netWorthPaise >= 0L) D3Colors.Success else D3Colors.Error
+                        style = LedgeKitTextStyles.Heading4,
+                        color = if (netWorth.netWorthPaise >= 0L) bnCs.textSuccess else bnCs.textError
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S75)
                     ) {
-                        Column {
-                            Text("Total Assets", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            D3AnimatedMoneyText(
-                                amount = netWorth.totalAssetsPaise / 100.0,
-                                formatter = { AskLedgeKitEngine.formatMoney((it * 100.0).roundToLong(), netWorth.currencySymbol) },
-                                fontWeight = FontWeight.Bold,
-                                color = D3Colors.Success
-                            )
+                        LedgeKitNestedTile(
+                            modifier = Modifier.weight(1f),
+                            parentRadius = LedgeKitRadius.R16,
+                            parentGap = LedgeKitSpacing.S75
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(LedgeKitSpacing.S100),
+                                verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S25)
+                            ) {
+                                Text("Total assets", style = LedgeKitTextStyles.Caption4, color = bnCs.textTertiary)
+                                LedgeKitAnimatedAmount(
+                                    amount = netWorth.totalAssetsPaise / 100.0,
+                                    formatter = { AskLedgeKitEngine.formatMoney((it * 100.0).roundToLong(), netWorth.currencySymbol) },
+                                    style = LedgeKitTextStyles.Body1,
+                                    color = bnCs.textSuccess
+                                )
+                            }
                         }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("Total Liabilities", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            D3AnimatedMoneyText(
-                                amount = netWorth.totalLiabilitiesPaise / 100.0,
-                                formatter = { AskLedgeKitEngine.formatMoney((it * 100.0).roundToLong(), netWorth.currencySymbol) },
-                                fontWeight = FontWeight.Bold,
-                                color = D3Colors.Error
-                            )
+                        LedgeKitNestedTile(
+                            modifier = Modifier.weight(1f),
+                            parentRadius = LedgeKitRadius.R16,
+                            parentGap = LedgeKitSpacing.S75
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(LedgeKitSpacing.S100),
+                                verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S25)
+                            ) {
+                                Text("Total liabilities", style = LedgeKitTextStyles.Caption4, color = bnCs.textTertiary)
+                                LedgeKitAnimatedAmount(
+                                    amount = netWorth.totalLiabilitiesPaise / 100.0,
+                                    formatter = { AskLedgeKitEngine.formatMoney((it * 100.0).roundToLong(), netWorth.currencySymbol) },
+                                    style = LedgeKitTextStyles.Body1,
+                                    color = bnCs.textError
+                                )
+                            }
                         }
                     }
                     if (netWorth.lentReceivablesPaise > 0L || netWorth.borrowedPayablesPaise > 0L) {
