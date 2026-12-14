@@ -144,17 +144,25 @@ fun HomeScreen(
     val remainingBudget = (totalBudgetLimit - totalBudgetSpent).coerceAtLeast(0.0)
     val dailyAllowance = remainingBudget / daysRemaining
 
-    val lentTotal = remember(state.filteredTransactions) {
-        Money.fromPaise(LedgerQueries.lentPaise(state.filteredTransactions))
+    val debtScopedTransactions = remember(state.transactions, state.wallets, state.selectedWalletId) {
+        LedgerQueries.scopeTransactions(
+            transactions = state.transactions,
+            wallets = state.wallets,
+            selectedWalletId = state.selectedWalletId,
+            includeIncomingTransfers = false
+        )
     }
-    val lentCount = remember(state.filteredTransactions) {
-        state.filteredTransactions.count { it.type == TxType.LENT && LedgerQueries.isCounted(it) }
+    val lentTotal = remember(debtScopedTransactions) {
+        Money.fromPaise(LedgerQueries.lentPaise(debtScopedTransactions))
     }
-    val borrowedTotal = remember(state.filteredTransactions) {
-        Money.fromPaise(LedgerQueries.borrowedPaise(state.filteredTransactions))
+    val lentCount = remember(debtScopedTransactions) {
+        debtScopedTransactions.count { it.type == TxType.LENT && LedgerQueries.isCounted(it) }
     }
-    val borrowedCount = remember(state.filteredTransactions) {
-        state.filteredTransactions.count { it.type == TxType.BORROWED && LedgerQueries.isCounted(it) }
+    val borrowedTotal = remember(debtScopedTransactions) {
+        Money.fromPaise(LedgerQueries.borrowedPaise(debtScopedTransactions))
+    }
+    val borrowedCount = remember(debtScopedTransactions) {
+        debtScopedTransactions.count { it.type == TxType.BORROWED && LedgerQueries.isCounted(it) }
     }
 
     val topCategories = remember(state.categories) {

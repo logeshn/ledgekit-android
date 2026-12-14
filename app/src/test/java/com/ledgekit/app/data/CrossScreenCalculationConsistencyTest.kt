@@ -268,4 +268,148 @@ class CrossScreenCalculationConsistencyTest {
             violations.isEmpty()
         )
     }
+
+    @Test
+    fun analyticsExcludeFixedKeepsPnlCategoryTreeAndInsightsInSync() {
+        val zone = ZoneId.systemDefault()
+        val nowMillis = System.currentTimeMillis()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        val todayMorningMillis = today.atStartOfDay(zone).toInstant().toEpochMilli() + 60_000L
+
+        val wallets = listOf(
+            WalletEntity(id = 1L, name = "Main Bank", currencySymbol = "₹", initialBalance = 50_000.0, initialBalancePaise = 5_000_000L)
+        )
+        val categories = listOf(
+            CategoryEntity(id = 1L, name = "Food", isIncome = false),
+            CategoryEntity(id = 2L, name = "House Rent", isIncome = false),
+            CategoryEntity(id = 3L, name = "Kulfi Business", isIncome = false),
+            CategoryEntity(id = 4L, name = "Wholesale Stock", parentCategoryId = 3L, isIncome = false)
+        )
+        val txs = listOf(
+            TransactionEntity(id = 1L, walletId = 1L, categoryId = 1L, title = "Lunch", amount = 500.0, amountPaise = 50_000L, type = TxType.EXPENSE, dateMillis = todayMorningMillis),
+            TransactionEntity(id = 2L, walletId = 1L, categoryId = 2L, title = "Monthly Rent", amount = 12_000.0, amountPaise = 1_200_000L, type = TxType.EXPENSE, dateMillis = todayMorningMillis),
+            TransactionEntity(id = 3L, walletId = 1L, categoryId = 4L, title = "Kulfi Moulds", amount = 3_000.0, amountPaise = 300_000L, type = TxType.EXPENSE, dateMillis = todayMorningMillis)
+        )
+
+        val scoped = LedgerQueries.scopeTransactions(txs, wallets, selectedWalletId = null, includeIncomingTransfers = false)
+        val range = LedgerQueries.rollingDays(30, nowMillis, zone)
+
+        // With excludeFixed = false: all 3 expenses count (₹15,500)
+        val allExpPaise = LedgerQueries.expenseByCategoryPaise(scoped, categories, range, excludeFixed = false, nowMillis = nowMillis, zoneId = zone).values.sum()
+        val allInsights = InsightsEngine.compute(scoped, categories, rangeDays = 30, excludeFixed = false, nowMillis = nowMillis, zoneId = zone)
+        assertEquals(1_550_000L, allExpPaise)
+        assertEquals(Money.fromPaise(allExpPaise), allInsights.totalSpend, 0.0001)
+
+        // With excludeFixed = true: Rent and Business child category excluded -> only Food (₹500)
+        val filteredExpPaise = LedgerQueries.expenseByCategoryPaise(scoped, categories, range, excludeFixed = true, nowMillis = nowMillis, zoneId = zone).values.sum()
+        val filteredInsights = InsightsEngine.compute(scoped, categories, rangeDays = 30, excludeFixed = true, nowMillis = nowMillis, zoneId = zone)
+        assertEquals(50_000L, filteredExpPaise)
+        assertEquals(Money.fromPaise(filteredExpPaise), filteredInsights.totalSpend, 0.0001)
+    }
+
+    @Test
+    fun homeLentAndBorrowedAreCurrencyScopedByDefault() {
+        val zone = ZoneId.systemDefault()
+        val nowMillis = System.currentTimeMillis()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        val todayMorningMillis = today.atStartOfDay(zone).toInstant().toEpochMilli() + 60_000L
+
+        val wallets = listOf(
+            WalletEntity(id = 1L, name = "Main Bank", currencySymbol = "₹", initialBalance = 10_000.0, initialBalancePaise = 1_000_000L),
+            WalletEntity(id = 2L, name = "USD Wallet", currencySymbol = "$", initialBalance = 500.0, initialBalancePaise = 50_000L)
+        )
+        val txs = listOf(
+            TransactionEntity(id = 1L, walletId = 1L, categoryId = 1L, title = "INR Lent", amount = 1_000.0, amountPaise = 100_000L, type = TxType.LENT, dateMillis = todayMorningMillis),
+            TransactionEntity(id = 2L, walletId = 1L, categoryId = 1L, title = "INR Borrowed", amount = 400.0, amountPaise = 40_000L, type = TxType.BORROWED, dateMillis = todayMorningMillis),
+            TransactionEntity(id = 3L, walletId = 2L, categoryId = 1L, title = "USD Lent", amount = 250.0, amountPaise = 25_000L, type = TxType.LENT, dateMillis = todayMorningMillis),
+            TransactionEntity(id = 4L, walletId = 2L, categoryId = 1L, title = "USD Borrowed", amount = 100.0, amountPaise = 10_000L, type = TxType.BORROWED, dateMillis = todayMorningMillis)
+        )
+
+        // Default unscoped (selectedWalletId == null): only INR debt rows count
+        val defaultScope = LedgerQueries.scopeTransactions(txs, wallets, selectedWalletId = null, includeIncomingTransfers = false)
+        assertEquals(100_000L, LedgerQueries.lentPaise(defaultScope, nowMillis = nowMillis, zoneId = zone))
+        assertEquals(40_000L, LedgerQueries.borrowedPaise(defaultScope, nowMillis = nowMillis, zoneId = zone))
+
+        // Selecting the USD wallet explicitly scopes to USD debt rows
+        val usdScope = LedgerQueries.scopeTransactions(txs, wallets, selectedWalletId = 2L, includeIncomingTransfers = false)
+        assertEquals(25_000L, LedgerQueries.lentPaise(usdScope, nowMillis = nowMillis, zoneId = zone))
+        assertEquals(10_000L, LedgerQueries.borrowedPaise(usdScope, nowMillis = nowMillis, zoneId = zone))
+    }
+
+    @Test
+    fun sqlPeriodTotalsPathMatchesInMemoryLedgerQueriesAcrossAllScopes() {
+        val zone = ZoneId.systemDefault()
+        val nowMillis = System.currentTimeMillis()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        val todayMorningMillis = today.atStartOfDay(zone).toInstant().toEpochMilli() + 60_000L
+        val fiveDaysAgoMillis = today.minusDays(5).atStartOfDay(zone).toInstant().toEpochMilli() + 60_000L
+        val fortyDaysAgoMillis = today.minusDays(40).atStartOfDay(zone).toInstant().toEpochMilli() + 60_000L
+        val tomorrowStartMillis = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+
+        val wallets = listOf(
+            WalletEntity(id = 1L, name = "Main Bank", currencySymbol = "₹", initialBalance = 10_000.0, initialBalancePaise = 1_000_000L),
+            WalletEntity(id = 2L, name = "Cash", currencySymbol = "₹", initialBalance = 2_000.0, initialBalancePaise = 200_000L),
+            WalletEntity(id = 3L, name = "USD Card", currencySymbol = "$", initialBalance = 500.0, initialBalancePaise = 50_000L)
+        )
+        val txs = listOf(
+            TransactionEntity(id = 1L, walletId = 1L, categoryId = 1L, title = "Salary", amount = 50_000.0, amountPaise = 5_000_000L, type = TxType.INCOME, dateMillis = fiveDaysAgoMillis, isPaid = true),
+            TransactionEntity(id = 2L, walletId = 1L, categoryId = 1L, title = "Dinner", amount = 999.0, amountPaise = 120_050L, type = TxType.EXPENSE, dateMillis = todayMorningMillis, isPaid = true),
+            TransactionEntity(id = 3L, walletId = 2L, categoryId = 1L, title = "Cash Snack", amount = 85.25, amountPaise = 0L, type = TxType.EXPENSE, dateMillis = todayMorningMillis, isPaid = true),
+            TransactionEntity(id = 4L, walletId = 1L, categoryId = 1L, title = "Unpaid", amount = 700.0, amountPaise = 70_000L, type = TxType.EXPENSE, dateMillis = todayMorningMillis, isPaid = false),
+            TransactionEntity(id = 5L, walletId = 1L, categoryId = 1L, title = "Future Paid", amount = 800.0, amountPaise = 80_000L, type = TxType.EXPENSE, dateMillis = tomorrowStartMillis, isPaid = true),
+            TransactionEntity(id = 6L, walletId = 1L, toWalletId = 2L, categoryId = 1L, title = "Transfer", amount = 500.0, amountPaise = 50_000L, type = TxType.TRANSFER, dateMillis = todayMorningMillis, isPaid = true),
+            TransactionEntity(id = 7L, walletId = 1L, categoryId = 1L, title = "Old Expense", amount = 1_500.0, amountPaise = 150_000L, type = TxType.EXPENSE, dateMillis = fortyDaysAgoMillis, isPaid = true),
+            TransactionEntity(id = 8L, walletId = 3L, categoryId = 1L, title = "USD Spend", amount = 45.0, amountPaise = 4_500L, type = TxType.EXPENSE, dateMillis = todayMorningMillis, isPaid = true),
+            TransactionEntity(id = 9L, walletId = 3L, categoryId = 1L, title = "USD Refund", amount = 100.0, amountPaise = 10_000L, type = TxType.INCOME, dateMillis = fiveDaysAgoMillis, isPaid = true)
+        )
+
+        // Mirrors AppDao.kt SQL CASE expression and WHERE predicates verbatim
+        fun sqlPaiseExpr(tx: TransactionEntity): Long =
+            if (tx.amountPaise != 0L) tx.amountPaise else kotlin.math.round(tx.amount * 100.0).toLong()
+
+        fun sqlSum(type: String, from: Long, to: Long, walletFilter: ((Long) -> Boolean)? = null): Long =
+            txs.filter { tx ->
+                tx.isPaid &&
+                    tx.type == type &&
+                    tx.dateMillis >= from &&
+                    tx.dateMillis < to &&
+                    (walletFilter == null || walletFilter(tx.walletId))
+            }.sumOf(::sqlPaiseExpr)
+
+        val ranges = listOf(
+            LedgerQueries.rollingDays(30, nowMillis, zone),
+            LedgerQueries.allTime(nowMillis, zone),
+            // Unclamped upper bound (Long.MAX_VALUE) must still clamp to end-of-today exclusive
+            TimeRange(0L, Long.MAX_VALUE)
+        )
+        val walletScopes = listOf<Long?>(null, 1L, 2L, 3L)
+
+        for (range in ranges) {
+            for (walletId in walletScopes) {
+                val (sqlInc, sqlExp) = FinanceRepository.computeSqlPeriodTotals(
+                    fromMillis = range.startInclusive,
+                    toMillis = range.endExclusive,
+                    walletId = walletId,
+                    nowMillis = nowMillis,
+                    zoneId = zone,
+                    getWallets = { wallets },
+                    sumForWallet = { type, wid, from, to -> sqlSum(type, from, to) { it == wid } },
+                    sumForWallets = { type, wids, from, to -> sqlSum(type, from, to) { it in wids } },
+                    sumAll = { type, from, to -> sqlSum(type, from, to) }
+                )
+
+                val scoped = LedgerQueries.scopeTransactions(
+                    transactions = txs,
+                    wallets = wallets,
+                    selectedWalletId = walletId,
+                    includeIncomingTransfers = false
+                )
+                val memInc = Money.fromPaise(LedgerQueries.incomePaise(scoped, range, nowMillis, zone))
+                val memExp = Money.fromPaise(LedgerQueries.expensePaise(scoped, range, nowMillis, zone))
+
+                assertEquals("Income mismatch for range=$range walletId=$walletId", memInc, sqlInc, 0.0001)
+                assertEquals("Expense mismatch for range=$range walletId=$walletId", memExp, sqlExp, 0.0001)
+            }
+        }
+    }
 }

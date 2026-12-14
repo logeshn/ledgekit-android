@@ -2,6 +2,7 @@ package com.ledgekit.app.data
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
+import java.time.ZoneId
 
 /**
  * Transactional repository facade over [AppDatabase] and [AppDao].
@@ -68,26 +69,21 @@ class FinanceRepository(
         fromMillis: Long,
         toMillis: Long,
         walletId: Long? = null
-    ): Pair<Double, Double> {
-        // Clamp upper bound to end-of-today exclusive so future-dated paid rows never count in SQL.
-        val clampedTo = minOf(toMillis, LedgerQueries.endOfDayExclusiveMillis())
-        val clampedFrom = minOf(fromMillis, clampedTo)
-        val (incPaise, expPaise) = if (walletId != null) {
-            dao.sumAmountPaiseByTypeForWalletInRange(TxType.INCOME, walletId, clampedFrom, clampedTo) to
-                dao.sumAmountPaiseByTypeForWalletInRange(TxType.EXPENSE, walletId, clampedFrom, clampedTo)
-        } else {
-            val wallets = dao.getWalletsOnce()
-            val primaryIds = LedgerQueries.primaryCurrencyWalletIds(wallets).toList()
-            if (primaryIds.isNotEmpty() && primaryIds.size < wallets.size) {
-                dao.sumAmountPaiseByTypeForWalletsInRange(TxType.INCOME, primaryIds, clampedFrom, clampedTo) to
-                    dao.sumAmountPaiseByTypeForWalletsInRange(TxType.EXPENSE, primaryIds, clampedFrom, clampedTo)
-            } else {
-                dao.sumAmountPaiseByTypeInRange(TxType.INCOME, clampedFrom, clampedTo) to
-                    dao.sumAmountPaiseByTypeInRange(TxType.EXPENSE, clampedFrom, clampedTo)
-            }
+    ): Pair<Double, Double> = computeSqlPeriodTotals(
+        fromMillis = fromMillis,
+        toMillis = toMillis,
+        walletId = walletId,
+        getWallets = { dao.getWalletsOnce() },
+        sumForWallet = { type, wid, from, to ->
+            dao.sumAmountPaiseByTypeForWalletInRange(type, wid, from, to)
+        },
+        sumForWallets = { type, wids, from, to ->
+            dao.sumAmountPaiseByTypeForWalletsInRange(type, wids, from, to)
+        },
+        sumAll = { type, from, to ->
+            dao.sumAmountPaiseByTypeInRange(type, from, to)
         }
-        return Money.fromPaise(incPaise) to Money.fromPaise(expPaise)
-    }
+    )
 
     /**
      * Validates and persists a wallet-to-wallet transfer atomically inside a
@@ -135,6 +131,44 @@ class FinanceRepository(
         val txs = dao.getTransactionsOnce()
         return wallets.associate { w ->
             w.id to LedgerInvariants.computeWalletBalancePaise(w, txs)
+        }
+    }
+
+    companion object {
+        /**
+         * Shared SQL-routing & end-of-today clamping logic for [loadSqlPeriodTotals].
+         * Declared `inline` so it works identically with suspend DAO calls in production
+         * and synchronous SQL-predicate verification in JVM unit tests.
+         */
+        internal inline fun computeSqlPeriodTotals(
+            fromMillis: Long,
+            toMillis: Long,
+            walletId: Long?,
+            nowMillis: Long = System.currentTimeMillis(),
+            zoneId: ZoneId = ZoneId.systemDefault(),
+            getWallets: () -> List<WalletEntity>,
+            sumForWallet: (type: String, walletId: Long, from: Long, to: Long) -> Long,
+            sumForWallets: (type: String, walletIds: List<Long>, from: Long, to: Long) -> Long,
+            sumAll: (type: String, from: Long, to: Long) -> Long
+        ): Pair<Double, Double> {
+            // Clamp upper bound to end-of-today exclusive so future-dated paid rows never count in SQL.
+            val clampedTo = minOf(toMillis, LedgerQueries.endOfDayExclusiveMillis(nowMillis, zoneId))
+            val clampedFrom = minOf(fromMillis, clampedTo)
+            val (incPaise, expPaise) = if (walletId != null) {
+                sumForWallet(TxType.INCOME, walletId, clampedFrom, clampedTo) to
+                    sumForWallet(TxType.EXPENSE, walletId, clampedFrom, clampedTo)
+            } else {
+                val wallets = getWallets()
+                val primaryIds = LedgerQueries.primaryCurrencyWalletIds(wallets).toList()
+                if (primaryIds.isNotEmpty() && primaryIds.size < wallets.size) {
+                    sumForWallets(TxType.INCOME, primaryIds, clampedFrom, clampedTo) to
+                        sumForWallets(TxType.EXPENSE, primaryIds, clampedFrom, clampedTo)
+                } else {
+                    sumAll(TxType.INCOME, clampedFrom, clampedTo) to
+                        sumAll(TxType.EXPENSE, clampedFrom, clampedTo)
+                }
+            }
+            return Money.fromPaise(incPaise) to Money.fromPaise(expPaise)
         }
     }
 }

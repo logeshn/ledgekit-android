@@ -125,12 +125,23 @@ fun AnalyticsScreen(
         }
     }
 
-    // Wallet-scoped P&L metrics for selected range (backed by SQL aggregates when available)
-    val pnlSummary = remember(scopedTransactions, activeRange, sqlPeriodTotals) {
-        val (income, expense) = sqlPeriodTotals ?: run {
-            val incPaise = LedgerQueries.incomePaise(scopedTransactions, activeRange)
-            val expPaise = LedgerQueries.expensePaise(scopedTransactions, activeRange)
-            Money.fromPaise(incPaise) to Money.fromPaise(expPaise)
+    // Wallet-scoped P&L metrics for selected range (backed by SQL aggregates when excludeFixed is off;
+    // when excludeFixed is on, expenses match the filtered category tree & InsightsEngine via LedgerQueries)
+    val pnlSummary = remember(scopedTransactions, state.categories, activeRange, excludeFixed, sqlPeriodTotals) {
+        val income = sqlPeriodTotals?.first
+            ?: Money.fromPaise(LedgerQueries.incomePaise(scopedTransactions, activeRange))
+        val expense = if (excludeFixed) {
+            Money.fromPaise(
+                LedgerQueries.expenseByCategoryPaise(
+                    transactions = scopedTransactions,
+                    categories = state.categories,
+                    range = activeRange,
+                    excludeFixed = true
+                ).values.sum()
+            )
+        } else {
+            sqlPeriodTotals?.second
+                ?: Money.fromPaise(LedgerQueries.expensePaise(scopedTransactions, activeRange))
         }
         val net = income - expense
         val marginPct = if (income > 0.0) ((net / income) * 100.0).roundToInt() else null

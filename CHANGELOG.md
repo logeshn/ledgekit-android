@@ -1,3 +1,9 @@
+## [6.0.2] — 2026-12-15 (versionCode 189)
+### Financial Calculation Audit Follow-Up
+- **AnalyticsScreen**: `pnlSummary` now honors the `excludeFixed` toggle via `LedgerQueries.expenseByCategoryPaise(..., excludeFixed = true)` so P&L Expense/Net/Margin always match the category tree and `InsightsEngine` when fixed expenses are excluded.
+- **HomeScreen**: Lent/Borrowed totals and counts now explicitly scope through `LedgerQueries.scopeTransactions(..., includeIncomingTransfers = false)` so multi-currency wallets never mix under one currency symbol.
+- **FinanceRepository & Tests**: Extracted `FinanceRepository.computeSqlPeriodTotals` and added unit tests verifying exact SQL vs. in-memory `LedgerQueries` parity across all wallet scopes (`null`, INR, USD) and ranges (30-day, All Time, unclamped `Long.MAX_VALUE`), plus tests for `excludeFixed` P&L sync and multi-currency Home debt scoping.
+
 ## [6.0.1] — 2026-12-14 (versionCode 188)
 ### Unified Financial Calculation Layer (`LedgerQueries`)
 - Introduced `data/LedgerQueries.kt` as the single pure-Kotlin calculation source of truth: exact integer-paise arithmetic (`effectiveAmountPaise`), canonical `isCounted = isPaid && dateMillis <= endOfDayMillis(now)`, half-open `[startInclusive, endExclusive)` periods, primary-currency default scoping, and consistent Lent/Borrowed handling.
