@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.D3Colors
+
 import kotlinx.coroutines.launch
 import android.app.DatePickerDialog
 import android.widget.Toast
@@ -113,7 +115,7 @@ fun WeightTrackerScreen(
     val entriesDesc = remember(analytics) { analytics.entriesAsc.reversed() }
 
     Scaffold(
-        containerColor = Color(0xFF0B0D12),
+        containerColor = D3Colors.DarkBgApp,
         topBar = {
             TopAppBar(
                 title = {
@@ -142,7 +144,7 @@ fun WeightTrackerScreen(
                 },
                 actions = {
                     IconButton(onClick = { showGuide = true }) {
-                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = "Guide", tint = Color(0xFF818CF8))
+                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = "Guide", tint = D3Colors.SignalBright)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF10131C))
@@ -168,7 +170,7 @@ fun WeightTrackerScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .imePadding()
-                .background(Color(0xFF0B0D12)),
+                .background(D3Colors.DarkBgApp),
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -186,7 +188,7 @@ fun WeightTrackerScreen(
                             val sel = profile.name.equals(selectedPerson, ignoreCase = true)
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (sel) Color(0xFF312E59) else Color(0xFF151922),
+                                color = if (sel) Color(0xFF312E59) else D3Colors.DarkBgCard,
                                 border = BorderStroke(
                                     1.dp,
                                     if (sel) Color(0xFFA78BFA) else Color(0xFF2B344D)
@@ -242,7 +244,7 @@ fun WeightTrackerScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFF151922),
+                    color = D3Colors.DarkBgCard,
                     border = BorderStroke(1.dp, Color(0xFF262D40)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -315,7 +317,7 @@ fun WeightTrackerScreen(
                 val bmi = analytics.bmiResult
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFF151922),
+                    color = D3Colors.DarkBgCard,
                     border = BorderStroke(1.dp, Color(0xFF262D40)),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -337,7 +339,7 @@ fun WeightTrackerScreen(
                                 } else {
                                     "Set Height →"
                                 },
-                                color = Color(0xFF818CF8),
+                                color = D3Colors.SignalBright,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -544,7 +546,7 @@ fun WeightTrackerScreen(
                         val sel = rangeDays == days
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = if (sel) Color(0xFF8B5CF6) else Color(0xFF151922),
+                            color = if (sel) Color(0xFF8B5CF6) else D3Colors.DarkBgCard,
                             border = BorderStroke(1.dp, if (sel) Color(0xFFA78BFA) else Color(0xFF262D40)),
                             modifier = Modifier.clickable { rangeDays = days }
                         ) {
@@ -564,8 +566,8 @@ fun WeightTrackerScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFF151922),
-                    border = BorderStroke(1.dp, Color(0xFF23293A)),
+                    color = D3Colors.DarkBgCard,
+                    border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -645,7 +647,7 @@ fun WeightTrackerScreen(
                                 )
 
                                 coords.forEach { pt ->
-                                    drawCircle(color = Color(0xFF0B0D12), radius = 8f, center = pt)
+                                    drawCircle(color = D3Colors.DarkBgApp, radius = 8f, center = pt)
                                     drawCircle(color = Color(0xFFC4B5FD), radius = 5f, center = pt)
                                 }
                             }
@@ -678,8 +680,8 @@ fun WeightTrackerScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(1.dp, Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -705,8 +707,8 @@ fun WeightTrackerScreen(
 
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(1.dp, Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
@@ -802,7 +804,7 @@ fun WeightTrackerScreen(
                 showLogDialog = false
                 editingEntry = null
             },
-            containerColor = Color(0xFF151922),
+            containerColor = D3Colors.DarkBgCard,
             titleContentColor = Color.White,
             textContentColor = Color(0xFFE2E8F0),
             title = {
@@ -840,7 +842,7 @@ fun WeightTrackerScreen(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = Color(0xFF1E2433),
-                        border = BorderStroke(1.dp, Color(0xFF334155)),
+                        border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
@@ -1062,7 +1064,7 @@ private fun PersonProfileDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF151922),
+        containerColor = D3Colors.DarkBgCard,
         titleContentColor = Color.White,
         textContentColor = Color(0xFFE2E8F0),
         title = { Text(title, fontWeight = FontWeight.Bold) },
@@ -1092,7 +1094,7 @@ private fun PersonProfileDialog(
                             val sel = useFeetInches == isFt
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (sel) Color(0xFF6366F1) else Color(0xFF1E2433),
+                                color = if (sel) D3Colors.SignalPrimary else Color(0xFF1E2433),
                                 modifier = Modifier.clickable { useFeetInches = isFt }
                             ) {
                                 Text(

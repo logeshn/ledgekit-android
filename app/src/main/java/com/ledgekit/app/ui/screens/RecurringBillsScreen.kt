@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.D3Colors
+
 import kotlinx.coroutines.launch
 import android.app.DatePickerDialog
 import android.widget.Toast
@@ -94,7 +96,7 @@ fun RecurringBillsScreen(
     val resolvedWalletId = defaultWalletId ?: wallets.firstOrNull()?.id ?: 1L
 
     Scaffold(
-        containerColor = Color(0xFF0B0D12),
+        containerColor = D3Colors.DarkBgApp,
         topBar = {
             TopAppBar(
                 title = {
@@ -105,7 +107,7 @@ fun RecurringBillsScreen(
                         Icon(
                             imageVector = Icons.Default.EventRepeat,
                             contentDescription = null,
-                            tint = Color(0xFF818CF8),
+                            tint = D3Colors.SignalBright,
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
@@ -123,7 +125,7 @@ fun RecurringBillsScreen(
                 },
                 actions = {
                     IconButton(onClick = { showGuide = true }) {
-                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = "Guide", tint = Color(0xFF818CF8))
+                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = "Guide", tint = D3Colors.SignalBright)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF10131C))
@@ -135,7 +137,7 @@ fun RecurringBillsScreen(
                     editingBill = null
                     showEditDialog = true
                 },
-                containerColor = Color(0xFF6366F1),
+                containerColor = D3Colors.SignalPrimary,
                 contentColor = Color.White
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
@@ -149,7 +151,7 @@ fun RecurringBillsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .imePadding()
-                .background(Color(0xFF0B0D12)),
+                .background(D3Colors.DarkBgApp),
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -162,7 +164,7 @@ fun RecurringBillsScreen(
                     BillKpiCard(
                         label = "Monthly Fixed",
                         value = "₹${"%.0f".format(monthlyTotal)}",
-                        accent = Color(0xFF818CF8),
+                        accent = D3Colors.SignalBright,
                         modifier = Modifier.weight(1.2f)
                     )
                     BillKpiCard(
@@ -197,8 +199,8 @@ fun RecurringBillsScreen(
                         val selected = filterMode == idx
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = if (selected) Color(0xFF6366F1) else Color(0xFF151922),
-                            border = BorderStroke(1.dp, if (selected) Color(0xFF818CF8) else Color(0xFF262D40)),
+                            color = if (selected) D3Colors.SignalPrimary else D3Colors.DarkBgCard,
+                            border = BorderStroke(1.dp, if (selected) D3Colors.SignalBright else Color(0xFF262D40)),
                             modifier = Modifier.clickable { filterMode = idx }
                         ) {
                             Text(
@@ -217,8 +219,8 @@ fun RecurringBillsScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(1.dp, Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -229,7 +231,7 @@ fun RecurringBillsScreen(
                             Icon(
                                 imageVector = Icons.Default.EventRepeat,
                                 contentDescription = null,
-                                tint = Color(0xFF6366F1),
+                                tint = D3Colors.SignalPrimary,
                                 modifier = Modifier.size(36.dp)
                             )
                             Text(
@@ -266,10 +268,10 @@ fun RecurringBillsScreen(
 
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF151922),
+                        color = D3Colors.DarkBgCard,
                         border = BorderStroke(
                             1.dp,
-                            if (bill.isActive && days <= 0) Color(0xFFFB7185).copy(alpha = 0.55f) else Color(0xFF23293A)
+                            if (bill.isActive && days <= 0) Color(0xFFFB7185).copy(alpha = 0.55f) else D3Colors.DarkBorderStrong
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -441,7 +443,7 @@ fun RecurringBillsScreen(
                     whyItExists = "Converts weekly, monthly, quarterly, and yearly bills into one clear Monthly Fixed Cost figure, while counting how many bills are due soon.",
                     howToUse = "Check the top 3 cards anytime to see your fixed monthly commitment and active Auto-Log bills.",
                     icon = Icons.Default.Analytics,
-                    accent = Color(0xFF818CF8)
+                    accent = D3Colors.SignalBright
                 ),
                 WalkthroughStep(
                     title = "Filter Pills (All / Due Soon / Auto-Log / Paused)",
@@ -457,7 +459,7 @@ fun RecurringBillsScreen(
                     whyItExists = "Lets you add EMIs, rent, broadband, OTT, electricity, or insurance with custom due dates and billing cycles.",
                     howToUse = "Tap '+ Add Bill', pick a quick tag chip, enter amount, cycle, wallet, and Next Due Date.",
                     icon = Icons.Default.Add,
-                    accent = Color(0xFF6366F1)
+                    accent = D3Colors.SignalPrimary
                 ),
                 WalkthroughStep(
                     title = "Due Alert Lead Time",
@@ -501,8 +503,8 @@ private fun BillKpiCard(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF151922),
-        border = BorderStroke(1.dp, Color(0xFF23293A)),
+        color = D3Colors.DarkBgCard,
+        border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -538,7 +540,7 @@ private fun AddOrEditBillDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF151922),
+        containerColor = D3Colors.DarkBgCard,
         titleContentColor = Color.White,
         textContentColor = Color(0xFFE2E8F0),
         title = {
@@ -563,7 +565,7 @@ private fun AddOrEditBillDialog(
                         val sel = tag == t
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = if (sel) Color(0xFF6366F1) else Color(0xFF1E2433),
+                            color = if (sel) D3Colors.SignalPrimary else Color(0xFF1E2433),
                             modifier = Modifier.clickable {
                                 tag = t
                                 if (name.isBlank()) name = t.label
@@ -606,7 +608,7 @@ private fun AddOrEditBillDialog(
                         val sel = cycle == c
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (sel) Color(0xFF6366F1) else Color(0xFF1E2433),
+                            color = if (sel) D3Colors.SignalPrimary else Color(0xFF1E2433),
                             modifier = Modifier.clickable { cycle = c }
                         ) {
                             Text(
@@ -624,7 +626,7 @@ private fun AddOrEditBillDialog(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = Color(0xFF1E2433),
-                    border = BorderStroke(1.dp, Color(0xFF334155)),
+                    border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
@@ -692,7 +694,7 @@ private fun AddOrEditBillDialog(
                             val sel = remindDays == d
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (sel) Color(0xFF6366F1) else Color(0xFF1E2433),
+                                color = if (sel) D3Colors.SignalPrimary else Color(0xFF1E2433),
                                 modifier = Modifier.clickable { remindDays = d }
                             ) {
                                 Text(

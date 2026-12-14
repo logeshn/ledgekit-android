@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.D3Colors
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -288,13 +290,13 @@ fun OrderVaultInsightsView(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0B0D12)),
+            .background(D3Colors.DarkBgApp),
         contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (orders.isEmpty()) {
             item {
-                Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF151922), modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(16.dp), color = D3Colors.DarkBgCard, modifier = Modifier.fillMaxWidth()) {
                     Text(
                         "Capture orders first to unlock District, Shop, Item Tree, and Yearly insights.",
                         color = Color(0xFF94A3B8),
@@ -313,8 +315,8 @@ fun OrderVaultInsightsView(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(if (isAllExpanded) 1.4.dp else 0.8.dp, if (isAllExpanded) Color(0xFF6366F1) else Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(if (isAllExpanded) 1.4.dp else 0.8.dp, if (isAllExpanded) D3Colors.SignalPrimary else D3Colors.DarkBorderStrong),
                         modifier = Modifier.weight(1f).clickable {
                             expandedKey = if (isAllExpanded) null else "hero_all"
                         }
@@ -327,13 +329,13 @@ fun OrderVaultInsightsView(
                     }
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("Avg Order • Top District", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                            Text(formatINR(avgOrder), color = Color(0xFF818CF8), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(formatINR(avgOrder), color = D3Colors.SignalBright, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                             Text(
                                 text = districtStats.firstOrNull()?.name ?: "—",
                                 color = Color(0xFF34D399),
@@ -362,8 +364,8 @@ fun OrderVaultInsightsView(
                     val isSel = activeTab == tab
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isSel) Color(0xFF6366F1) else Color(0xFF151922),
-                        border = BorderStroke(1.dp, if (isSel) Color(0xFF818CF8) else Color(0xFF23293A)),
+                        color = if (isSel) D3Colors.SignalPrimary else D3Colors.DarkBgCard,
+                        border = BorderStroke(1.dp, if (isSel) D3Colors.SignalBright else D3Colors.DarkBorderStrong),
                         modifier = Modifier.clickable {
                             activeTabName = tab.name
                             expandedKey = null
@@ -398,8 +400,8 @@ fun OrderVaultInsightsView(
                     }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) Color(0xFF6366F1) else Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) D3Colors.SignalPrimary else D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth().clickable { expandedKey = if (isExp) null else key }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -410,8 +412,8 @@ fun OrderVaultInsightsView(
                                 }
                                 Text(formatINR(yb.total), color = Color(0xFFFF6B6B), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                             }
-                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF23293A))) {
-                                Box(Modifier.fillMaxWidth((yb.total / maxYr).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(Color(0xFF818CF8)))
+                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
+                                Box(Modifier.fillMaxWidth((yb.total / maxYr).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(D3Colors.SignalBright))
                             }
                             if (isExp) {
                                 YearlyStatsDrillDownCard("${yb.year} Stats & Orders", yrOrders) { expandedKey = null }
@@ -436,8 +438,8 @@ fun OrderVaultInsightsView(
                     )
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) pAccent else Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) pAccent else D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth().clickable { expandedKey = if (isExp) null else key }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -451,7 +453,7 @@ fun OrderVaultInsightsView(
                                 }
                                 Text(formatINR(sum), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
-                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF23293A))) {
+                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
                                 Box(Modifier.fillMaxWidth((sum / grand).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(pAccent))
                             }
                             if (isExp) {
@@ -474,8 +476,8 @@ fun OrderVaultInsightsView(
                     val pct = ((d.total / grand) * 100.0).roundToInt()
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) Color(0xFF10B981) else Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) Color(0xFF10B981) else D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth().clickable { expandedKey = if (isExp) null else key }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -492,7 +494,7 @@ fun OrderVaultInsightsView(
                                 }
                                 Text(formatINR(d.total), color = Color(0xFF34D399), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
-                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF23293A))) {
+                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
                                 Box(Modifier.fillMaxWidth((d.total / grand).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(Color(0xFF10B981)))
                             }
                             if (isExp) {
@@ -539,8 +541,8 @@ fun OrderVaultInsightsView(
                     val avg = s.total / s.orders.size.coerceAtLeast(1)
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) Color(0xFFF59E0B) else Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) Color(0xFFF59E0B) else D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth().clickable { expandedKey = if (isExp) null else key }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -576,7 +578,7 @@ fun OrderVaultInsightsView(
                                 Spacer(Modifier.width(8.dp))
                                 Text(formatINR(s.total), color = Color(0xFFFF6B6B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
-                            Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF23293A))) {
+                            Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
                                 Box(Modifier.fillMaxWidth((s.total / maxShop).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(Color(0xFFF59E0B)))
                             }
                             if (isExp) {
@@ -671,8 +673,8 @@ fun OrderVaultInsightsView(
 
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(if (isTreeOpen || isGrpStatsOpen) 1.3.dp else 0.8.dp, if (isTreeOpen || isGrpStatsOpen) grp.accent else Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(if (isTreeOpen || isGrpStatsOpen) 1.3.dp else 0.8.dp, if (isTreeOpen || isGrpStatsOpen) grp.accent else D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -734,7 +736,7 @@ fun OrderVaultInsightsView(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF23293A))) {
+                                Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
                                     Box(Modifier.fillMaxWidth((grp.estimatedSpend / grand).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(grp.accent))
                                 }
                                 Spacer(Modifier.width(10.dp))
@@ -862,8 +864,8 @@ fun OrderVaultInsightsView(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF151922),
-                                border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                                color = D3Colors.DarkBgCard,
+                                border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(Modifier.padding(11.dp)) {
@@ -873,8 +875,8 @@ fun OrderVaultInsightsView(
                             }
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF151922),
-                                border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                                color = D3Colors.DarkBgCard,
+                                border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(Modifier.padding(11.dp)) {
@@ -891,7 +893,7 @@ fun OrderVaultInsightsView(
                             if (topHike != null && topHike.pctChange > 0.5) {
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = Color(0xFF151922),
+                                    color = D3Colors.DarkBgCard,
                                     border = BorderStroke(0.8.dp, Color(0xFFEF4444).copy(alpha = 0.45f)),
                                     modifier = Modifier.weight(1.2f)
                                 ) {
@@ -926,8 +928,8 @@ fun OrderVaultInsightsView(
                     item {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFF151922),
-                            border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                            color = D3Colors.DarkBgCard,
+                            border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
@@ -957,8 +959,8 @@ fun OrderVaultInsightsView(
                         }
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFF151922),
-                            border = BorderStroke(if (isOpen) 1.dp else 0.7.dp, if (isOpen) badgeColor else Color(0xFF23293A)),
+                            color = D3Colors.DarkBgCard,
+                            border = BorderStroke(if (isOpen) 1.dp else 0.7.dp, if (isOpen) badgeColor else D3Colors.DarkBorderStrong),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { expandedKey = if (isOpen) null else stat.key }
@@ -1021,7 +1023,7 @@ fun OrderVaultInsightsView(
                                     )
                                 }
                                 if (isOpen) {
-                                    HorizontalDivider(color = Color(0xFF23293A), thickness = 0.7.dp)
+                                    HorizontalDivider(color = D3Colors.DarkBorderStrong, thickness = 0.7.dp)
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         stat.points.reversed().forEach { pt ->
                                             Row(
@@ -1100,7 +1102,7 @@ fun OrderVaultInsightsView(
                                 .clip(RoundedCornerShape(22.dp))
                                 .background(
                                     Brush.linearGradient(
-                                        colors = listOf(Color(0xFF1E1B4B), Color(0xFF0F172A), Color(0xFF064E3B))
+                                        colors = listOf(Color(0xFF1E1B4B), D3Colors.DarkBgInput, Color(0xFF064E3B))
                                     )
                                 )
                                 .padding(18.dp)

@@ -227,7 +227,7 @@ fun AskLedgeKitSheet(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp),
-                                color = Color(0xFF312E81),
+                                color = D3Colors.SignalSubtle,
                                 modifier = Modifier.widthIn(max = 280.dp)
                             ) {
                                 Text(

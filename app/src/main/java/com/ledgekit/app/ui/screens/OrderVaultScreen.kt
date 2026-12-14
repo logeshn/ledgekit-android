@@ -1,5 +1,9 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.D3Colors
+
+import com.ledgekit.app.ui.components.D3SpringProgressBar
+
 import android.annotation.SuppressLint
 import android.app.DatePickerDialog
 import android.app.Dialog
@@ -295,11 +299,11 @@ fun OrderVaultScreen(
     }
 
     Scaffold(
-        containerColor = Color(0xFF0B0D12),
+        containerColor = D3Colors.DarkBgApp,
         topBar = {
-            Column(modifier = Modifier.background(Color(0xFF141821))) {
+            Column(modifier = Modifier.background(D3Colors.DarkBgWindow)) {
                 TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF141821)),
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = D3Colors.DarkBgWindow),
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
@@ -318,7 +322,7 @@ fun OrderVaultScreen(
                             )
                             Surface(
                                 shape = RoundedCornerShape(99.dp),
-                                color = if (isFetchingAll) Color(0xFF10B981).copy(alpha = 0.25f) else Color(0xFF6366F1).copy(alpha = 0.22f)
+                                color = if (isFetchingAll) Color(0xFF10B981).copy(alpha = 0.25f) else D3Colors.SignalPrimary.copy(alpha = 0.22f)
                             ) {
                                 Text(
                                     text = if (sessionCapturedNew > 0 && isFetchingAll) "${orders.size} (+$sessionCapturedNew)" else "${orders.size}",
@@ -353,10 +357,10 @@ fun OrderVaultScreen(
                         }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF0B0D12),
+                            color = D3Colors.DarkBgApp,
                             border = BorderStroke(
                                 width = if (highlightAnalyze) 1.4.dp else 0.8.dp,
-                                color = if (highlightAnalyze) Color(0xFF34D399).copy(alpha = analyzeGlowAlpha) else Color(0xFF23293A)
+                                color = if (highlightAnalyze) Color(0xFF34D399).copy(alpha = analyzeGlowAlpha) else D3Colors.DarkBorderStrong
                             ),
                             modifier = Modifier.padding(end = 8.dp)
                         ) {
@@ -367,7 +371,7 @@ fun OrderVaultScreen(
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
                                         color = when {
-                                            isSel -> Color(0xFF6366F1)
+                                            isSel -> D3Colors.SignalPrimary
                                             isAnalyzeSpotlight -> Color(0xFF10B981).copy(alpha = 0.25f + 0.35f * analyzeGlowAlpha)
                                             else -> Color.Transparent
                                         },
@@ -398,11 +402,11 @@ fun OrderVaultScreen(
                     }
                 )
                 if (subTab == 0 && pageProgress in 1..99) {
-                    LinearProgressIndicator(
-                        progress = { pageProgress / 100f },
-                        modifier = Modifier.fillMaxWidth().height(2.5.dp),
+                    D3SpringProgressBar(
+                        progress = pageProgress / 100f,
                         color = Color(selectedPlatform.accentHex),
-                        trackColor = Color(0xFF1E2235)
+                        trackColor = D3Colors.DarkBgElevated,
+                        height = 3.dp
                     )
                 }
             }
@@ -412,7 +416,7 @@ fun OrderVaultScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(Color(0xFF0B0D12))
+                .background(D3Colors.DarkBgApp)
         ) {
             // ================= LAYER 1: CAPTURE (WEBVIEW STAYS MOUNTED SO IT NEVER REFRESHES!) =================
             Column(
@@ -600,8 +604,8 @@ fun OrderVaultScreen(
 
                 // Compact Bottom Control Dock (Browser nav + Login Page + Auto-Sync + Fetch All)
                 Surface(
-                    color = Color(0xFF141821),
-                    border = BorderStroke(0.6.dp, Color(0xFF23293A)),
+                    color = D3Colors.DarkBgWindow,
+                    border = BorderStroke(0.6.dp, D3Colors.DarkBorderStrong),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -621,8 +625,8 @@ fun OrderVaultScreen(
                             Spacer(Modifier.width(8.dp))
                             Surface(
                                 shape = RoundedCornerShape(99.dp),
-                                color = if (autoSyncEnabled) Color(0xFF10B981).copy(alpha = 0.18f) else Color(0xFF1E2235),
-                                border = BorderStroke(0.8.dp, if (autoSyncEnabled) Color(0xFF10B981) else Color(0xFF334155)),
+                                color = if (autoSyncEnabled) Color(0xFF10B981).copy(alpha = 0.18f) else D3Colors.DarkBgElevated,
+                                border = BorderStroke(0.8.dp, if (autoSyncEnabled) Color(0xFF10B981) else D3Colors.DarkBorderStrong),
                                 modifier = Modifier.clickable {
                                     autoSyncEnabled = !autoSyncEnabled
                                     OrderVaultStore.setAutoSyncEnabled(context, autoSyncEnabled)
@@ -666,7 +670,7 @@ fun OrderVaultScreen(
                                     },
                                     modifier = Modifier.size(34.dp)
                                 ) {
-                                    Icon(Icons.AutoMirrored.Filled.Login, contentDescription = "Login Page", tint = Color(0xFF818CF8), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.Login, contentDescription = "Login Page", tint = D3Colors.SignalBright, modifier = Modifier.size(18.dp))
                                 }
                                 // Switch Account button (clears session cookies & opens login while keeping saved orders)
                                 IconButton(
@@ -709,7 +713,7 @@ fun OrderVaultScreen(
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isFetchingAll) Color(0xFFEF4444) else Color(0xFF6366F1)
+                                    containerColor = if (isFetchingAll) Color(0xFFEF4444) else D3Colors.SignalPrimary
                                 ),
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
@@ -766,7 +770,7 @@ fun OrderVaultScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .zIndex(2f)
-                        .background(Color(0xFF0B0D12))
+                        .background(D3Colors.DarkBgApp)
                 ) {
                     // Sub-switcher: Rich Insights vs Orders & Sync
                     Row(
@@ -780,8 +784,8 @@ fun OrderVaultScreen(
                             val isSel = analyzeMode == idx
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (isSel) Color(0xFF6366F1) else Color(0xFF181D2B),
-                                border = BorderStroke(1.dp, if (isSel) Color(0xFF818CF8) else Color(0xFF262D40)),
+                                color = if (isSel) D3Colors.SignalPrimary else Color(0xFF181D2B),
+                                border = BorderStroke(1.dp, if (isSel) D3Colors.SignalBright else Color(0xFF262D40)),
                                 modifier = Modifier.weight(1f).clickable { analyzeMode = idx }
                             ) {
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
@@ -869,7 +873,7 @@ fun OrderVaultScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .zIndex(2f)
-                        .background(Color(0xFF0B0D12)),
+                        .background(D3Colors.DarkBgApp),
                     contentPadding = PaddingValues(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -889,7 +893,7 @@ fun OrderVaultScreen(
                             // Sync Controls Summary Card
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFF151922),
+                                color = D3Colors.DarkBgCard,
                                 border = BorderStroke(0.8.dp, Color(0xFF2B3245)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -1065,7 +1069,7 @@ fun OrderVaultScreen(
                                     enabled = unsyncedOlderThan2Years.isNotEmpty(),
                                     shape = RoundedCornerShape(12.dp),
                                     colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = Color(0xFF1E293B),
+                                        containerColor = D3Colors.DarkBgElevated,
                                         contentColor = Color(0xFF38BDF8)
                                     ),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
@@ -1220,8 +1224,8 @@ fun OrderVaultScreen(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFF151922),
-                                border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                                color = D3Colors.DarkBgCard,
+                                border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
@@ -1232,13 +1236,13 @@ fun OrderVaultScreen(
                             }
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFF151922),
-                                border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                                color = D3Colors.DarkBgCard,
+                                border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
                                     Text("Avg Order", color = Color(0xFF94A3B8), fontSize = 11.sp)
-                                    Text(formatINR(avgOrder), color = Color(0xFF818CF8), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text(formatINR(avgOrder), color = D3Colors.SignalBright, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                                     Text("${byPlatform.size} platforms", color = Color(0xFF64748B), fontSize = 11.sp)
                                 }
                             }
@@ -1250,8 +1254,8 @@ fun OrderVaultScreen(
                             val grandTot = orders.sumOf { it.amount }.coerceAtLeast(1.0)
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFF151922),
-                                border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                                color = D3Colors.DarkBgCard,
+                                border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1269,7 +1273,7 @@ fun OrderVaultScreen(
                                                 Text("$plat ($cnt)", color = Color(0xFFCBD5E1), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                                 Text(formatINR(sum), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                             }
-                                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF23293A))) {
+                                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
                                                 Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(pAccent))
                                             }
                                         }
@@ -1287,7 +1291,7 @@ fun OrderVaultScreen(
                                 val unsyncedTotal = orders.count { isOrderMissingFromLedger(it) }
                                 val syncedTotal = orders.size - unsyncedTotal
                                 val syncOpts = listOf(
-                                    Triple("ALL", "All (${orders.size})", Color(0xFF6366F1)),
+                                    Triple("ALL", "All (${orders.size})", D3Colors.SignalPrimary),
                                     Triple("UNSYNCED", "Unsynced ($unsyncedTotal)", Color(0xFFF59E0B)),
                                     Triple("SYNCED", "Synced ($syncedTotal)", Color(0xFF10B981))
                                 )
@@ -1352,7 +1356,7 @@ fun OrderVaultScreen(
 
                     if (filteredOrders.isEmpty()) {
                         item {
-                            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF151922), modifier = Modifier.fillMaxWidth()) {
+                            Surface(shape = RoundedCornerShape(16.dp), color = D3Colors.DarkBgCard, modifier = Modifier.fillMaxWidth()) {
                                 Text(
                                     text = if (orders.isEmpty()) "No orders captured yet. Switch to 'Capture', sign in once, and tap 'Fetch All Orders'."
                                     else "No orders match your filter.",
@@ -1374,8 +1378,8 @@ fun OrderVaultScreen(
                             )
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = if (isSelected) Color(0xFF1A2236) else Color(0xFF151922),
-                                border = BorderStroke(if (isSelected) 1.2.dp else 0.7.dp, if (isSelected) Color(0xFF6366F1) else Color(0xFF23293A)),
+                                color = if (isSelected) Color(0xFF1A2236) else D3Colors.DarkBgCard,
+                                border = BorderStroke(if (isSelected) 1.2.dp else 0.7.dp, if (isSelected) D3Colors.SignalPrimary else D3Colors.DarkBorderStrong),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable(enabled = !isSynced) {

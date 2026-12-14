@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.D3Colors
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -200,7 +202,7 @@ fun AnalyticsScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0B0D12)),
+            .background(D3Colors.DarkBgApp),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -280,8 +282,8 @@ fun AnalyticsScreen(
                         val isSel = activeTab == idx
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSel) Color(0xFF6366F1) else Color(0xFF151922),
-                            border = BorderStroke(1.dp, if (isSel) Color(0xFF818CF8) else Color(0xFF23293A)),
+                            color = if (isSel) D3Colors.SignalPrimary else D3Colors.DarkBgCard,
+                            border = BorderStroke(1.dp, if (isSel) D3Colors.SignalBright else D3Colors.DarkBorderStrong),
                             modifier = Modifier.clickable {
                                 activeTab = idx
                                 expandedTileId = null
@@ -314,7 +316,7 @@ fun AnalyticsScreen(
                         activeWalletName.contains("shop", ignoreCase = true)
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF151922),
+                        color = D3Colors.DarkBgCard,
                         border = BorderStroke(1.dp, if (pnlNet >= 0.0) Color(0xFF10B981).copy(alpha = 0.45f) else Color(0xFFEF4444).copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -396,7 +398,7 @@ fun AnalyticsScreen(
                                 title = "Weekend vs Weekday",
                                 value = "${formatINR(intel.weekendAvg)} / ${formatINR(intel.weekdayAvg)}",
                                 badge = "Avg/Day",
-                                badgeColor = Color(0xFF818CF8),
+                                badgeColor = D3Colors.SignalBright,
                                 modifier = Modifier.weight(1f)
                             )
                             MiniStatCard(
@@ -416,20 +418,20 @@ fun AnalyticsScreen(
                         SectionLabel("Key Totals")
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             KpiCard("Total Spend", formatINR(intel.totalSpend), "${intel.txCount} tx • ${formatINR(intel.avgTx)} avg", Color(0xFFFF6B6B), Modifier.weight(1f))
-                            KpiCard("Avg Daily", formatINR(intel.avgDaily), "${intel.activeDays} active days", Color(0xFF818CF8), Modifier.weight(1f))
+                            KpiCard("Avg Daily", formatINR(intel.avgDaily), "${intel.activeDays} active days", D3Colors.SignalBright, Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            KpiCard("Online Food", formatINR(intel.onlineSpend), "${intel.onlineCount} orders", Color(0xFF6366F1), Modifier.weight(1f))
+                            KpiCard("Online Food", formatINR(intel.onlineSpend), "${intel.onlineCount} orders", D3Colors.SignalPrimary, Modifier.weight(1f))
                             KpiCard("Normal Food", formatINR(intel.normalFoodSpend), "${intel.normalFoodCount} tx", Color(0xFF10B981), Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val topCities = intel.cityTotals.entries.filter { it.key != "Other" }.take(2)
                             topCities.forEachIndexed { index, (city, spend) ->
-                                KpiCard("$city Spend", formatINR(spend), "Tagged $city", if (index == 0) Color(0xFF10B981) else Color(0xFF818CF8), Modifier.weight(1f))
+                                KpiCard("$city Spend", formatINR(spend), "Tagged $city", if (index == 0) Color(0xFF10B981) else D3Colors.SignalBright, Modifier.weight(1f))
                             }
                             if (topCities.isEmpty()) {
                                 KpiCard("City Spend", formatINR(0.0), "No location tags", Color(0xFF10B981), Modifier.weight(1f))
-                                KpiCard("City Spend", formatINR(0.0), "No location tags", Color(0xFF818CF8), Modifier.weight(1f))
+                                KpiCard("City Spend", formatINR(0.0), "No location tags", D3Colors.SignalBright, Modifier.weight(1f))
                             }
                         }
                     }
@@ -439,8 +441,8 @@ fun AnalyticsScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -460,10 +462,10 @@ fun AnalyticsScreen(
                                             Text("${formatINR(tot)} (Online ${formatCompactINR(b.online, state.totalBalanceCurrencySymbol)})", color = Color(0xFF94A3B8), fontSize = 11.sp)
                                         }
                                         Row(
-                                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF23293A))
+                                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)
                                         ) {
                                             if (normFrac > 0f) Box(Modifier.fillMaxWidth(normFrac).fillMaxHeight().background(Color(0xFF475569)))
-                                            if (onFrac > 0f) Box(Modifier.fillMaxWidth(onFrac).fillMaxHeight().background(Color(0xFF6366F1)))
+                                            if (onFrac > 0f) Box(Modifier.fillMaxWidth(onFrac).fillMaxHeight().background(D3Colors.SignalPrimary))
                                         }
                                     }
                                 }
@@ -476,8 +478,8 @@ fun AnalyticsScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -505,10 +507,10 @@ fun AnalyticsScreen(
                                                 .width(18.dp)
                                                 .fillMaxHeight(hFrac * 0.72f)
                                                 .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                                                .background(if (isWknd) Color(0xFF6366F1) else Color(0xFF475569))
+                                                .background(if (isWknd) D3Colors.SignalPrimary else Color(0xFF475569))
                                         )
                                         Spacer(Modifier.height(4.dp))
-                                        Text(lbl, fontSize = 11.sp, color = if (isWknd) Color(0xFF818CF8) else Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
+                                        Text(lbl, fontSize = 11.sp, color = if (isWknd) D3Colors.SignalBright else Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -540,7 +542,7 @@ fun AnalyticsScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SectionLabel("Online vs Normal Food")
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            KpiCard("Online Orders", formatINR(intel.onlineSpend), "${intel.onlineCount} orders", Color(0xFF6366F1), Modifier.weight(1f))
+                            KpiCard("Online Orders", formatINR(intel.onlineSpend), "${intel.onlineCount} orders", D3Colors.SignalPrimary, Modifier.weight(1f))
                             KpiCard("Normal Food", formatINR(intel.normalFoodSpend), "${intel.normalFoodCount} tx", Color(0xFF10B981), Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -562,8 +564,8 @@ fun AnalyticsScreen(
                         }
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF151922),
-                            border = BorderStroke(if (isExp) 1.4.dp else 0.8.dp, if (isExp) Color(0xFF6366F1) else Color(0xFF23293A)),
+                            color = D3Colors.DarkBgCard,
+                            border = BorderStroke(if (isExp) 1.4.dp else 0.8.dp, if (isExp) D3Colors.SignalPrimary else D3Colors.DarkBorderStrong),
                             modifier = Modifier.fillMaxWidth().clickable { expandedTileId = if (isExp) null else tileKey }
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -600,13 +602,13 @@ fun AnalyticsScreen(
 
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFF151922),
+                        color = D3Colors.DarkBgCard,
                         border = BorderStroke(1.dp, Color(0xFF4F46E5)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
-                                .background(Brush.verticalGradient(listOf(Color(0xFF1E1B4B), Color(0xFF151922))))
+                                .background(Brush.verticalGradient(listOf(Color(0xFF1E1B4B), D3Colors.DarkBgCard)))
                                 .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -640,8 +642,8 @@ fun AnalyticsScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -654,8 +656,8 @@ fun AnalyticsScreen(
                                     Text(lbl, color = Color(0xFFCBD5E1), fontSize = 12.sp)
                                     Text(formatINR(tot), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF23293A))) {
-                                    Box(Modifier.fillMaxWidth((tot / maxTod).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().background(Color(0xFF818CF8)))
+                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
+                                    Box(Modifier.fillMaxWidth((tot / maxTod).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().background(D3Colors.SignalBright))
                                 }
                             }
                         }
@@ -665,8 +667,8 @@ fun AnalyticsScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -680,7 +682,7 @@ fun AnalyticsScreen(
                                     Text("$lbl ($cnt tx)", color = Color(0xFFCBD5E1), fontSize = 12.sp)
                                     Text(formatINR(sum), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF23293A))) {
+                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
                                     Box(Modifier.fillMaxWidth((sum / maxB).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().background(Color(0xFF38BDF8)))
                                 }
                             }
@@ -698,8 +700,8 @@ fun AnalyticsScreen(
                     }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(if (isExp) 1.4.dp else 0.7.dp, if (isExp) Color(0xFFF59E0B) else Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(if (isExp) 1.4.dp else 0.7.dp, if (isExp) Color(0xFFF59E0B) else D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth().clickable { expandedTileId = if (isExp) null else tileKey }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -722,8 +724,8 @@ fun AnalyticsScreen(
                 items(intel.largestExpenses.take(10), key = { "big_${it.tx.id}" }) { e ->
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(0.7.dp, Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(0.7.dp, D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -743,7 +745,7 @@ fun AnalyticsScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SectionLabel("Run-Rate & Forecast (Trailing 3 Months)")
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            KpiCard("Lifestyle Run-Rate", "${formatINR(intel.lifestyleRunRateMo)}/mo", "${formatINR(intel.lifestyleRunRateMo * 12)} / yr", Color(0xFF818CF8), Modifier.weight(1f))
+                            KpiCard("Lifestyle Run-Rate", "${formatINR(intel.lifestyleRunRateMo)}/mo", "${formatINR(intel.lifestyleRunRateMo * 12)} / yr", D3Colors.SignalBright, Modifier.weight(1f))
                             KpiCard("Total Run-Rate", "${formatINR(intel.totalRunRateMo)}/mo", "${formatINR(intel.totalRunRateMo * 12)} / yr", Color(0xFFFF6B6B), Modifier.weight(1f))
                         }
                     }
@@ -756,19 +758,19 @@ fun AnalyticsScreen(
                     val discPct = 100 - essPct
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Spend DNA: Essential vs Discretionary", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             Row(modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(99.dp))) {
                                 Box(Modifier.weight(essPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(Color(0xFF10B981)))
-                                Box(Modifier.weight(discPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(Color(0xFF6366F1)))
+                                Box(Modifier.weight(discPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(D3Colors.SignalPrimary))
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Essential $essPct% (${formatCompactINR(intel.essentialSpend, state.totalBalanceCurrencySymbol)})", color = Color(0xFF10B981), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Discretionary $discPct% (${formatCompactINR(intel.discretionarySpend, state.totalBalanceCurrencySymbol)})", color = Color(0xFF818CF8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Discretionary $discPct% (${formatCompactINR(intel.discretionarySpend, state.totalBalanceCurrencySymbol)})", color = D3Colors.SignalBright, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -783,8 +785,8 @@ fun AnalyticsScreen(
                         val isUp = m.changePct > 0
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFF151922),
-                            border = BorderStroke(0.7.dp, Color(0xFF23293A)),
+                            color = D3Colors.DarkBgCard,
+                            border = BorderStroke(0.7.dp, D3Colors.DarkBorderStrong),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -830,8 +832,8 @@ private fun SimSliderRow(label: String, pct: Float, monthlySave: Double, onChang
 private fun MiniStatCard(title: String, value: String, badge: String, badgeColor: Color, modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF151922),
-        border = BorderStroke(0.7.dp, Color(0xFF23293A)),
+        color = D3Colors.DarkBgCard,
+        border = BorderStroke(0.7.dp, D3Colors.DarkBorderStrong),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -848,8 +850,8 @@ private fun MiniStatCard(title: String, value: String, badge: String, badgeColor
 private fun KpiCard(title: String, value: String, sub: String, accent: Color, modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF151922),
-        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+        color = D3Colors.DarkBgCard,
+        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -976,7 +978,7 @@ private fun InlineTxDrillDown(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF151922),
+        color = D3Colors.DarkBgCard,
         border = BorderStroke(0.8.dp, Color(0xFF2B3245)),
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
     ) {
@@ -1006,7 +1008,7 @@ private fun InlineTxDrillDown(
                 }
             }
             if (txs.size > 25) {
-                Text("+ ${txs.size - 25} more transactions", fontSize = 11.sp, color = Color(0xFF818CF8), modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text("+ ${txs.size - 25} more transactions", fontSize = 11.sp, color = D3Colors.SignalBright, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }
@@ -1019,7 +1021,7 @@ private fun SectionLabel(text: String) {
 
 @Composable
 private fun EmptyInsightCard(msg: String = "No expense data in this range.") {
-    Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF151922), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(16.dp), color = D3Colors.DarkBgCard, modifier = Modifier.fillMaxWidth()) {
         Text(msg, color = Color(0xFF94A3B8), modifier = Modifier.padding(16.dp))
     }
 }

@@ -1,5 +1,9 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.D3Colors
+
+import com.ledgekit.app.ui.theme.D3Radii
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -149,7 +153,7 @@ fun SettingsScreen(
             "LedgeKit v${pInfo.versionName ?: "3.5.9"}"
         }.getOrDefault("LedgeKit v3.5.9")
     }
-    val accents = listOf(0xFF6366F1L, 0xFF10B981L, 0xFFEF4444L, 0xFFF59E0BL, 0xFFEC4899L, 0xFF0EA5E9L)
+    val accents = listOf(0xFF2563EBL, 0xFF6366F1L, 0xFF10B981L, 0xFFEF4444L, 0xFFF59E0BL, 0xFFEC4899L, 0xFF0EA5E9L)
 
     val recurringTxs = remember(state.transactions) { state.transactions.filter { it.isRecurring } }
     val upcomingTxs = remember(state.transactions) { state.transactions.filter { !it.isPaid } }
@@ -287,7 +291,7 @@ fun SettingsScreen(
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, Color(0xFF818CF8).copy(alpha = 0.55f)),
+                border = BorderStroke(1.dp, D3Colors.SignalBright.copy(alpha = 0.55f)),
                 modifier = Modifier.fillMaxWidth().clickable { onOpenAskLedgeKit() }
             ) {
                 Row(
@@ -295,7 +299,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit", tint = Color(0xFF818CF8), modifier = Modifier.size(28.dp))
+                    Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit", tint = D3Colors.SignalBright, modifier = Modifier.size(28.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Ask LedgeKit", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("100% offline natural-language answers on spend, net worth & P&L", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -860,7 +864,11 @@ fun SettingsScreen(
 
     // Cashew-style 6-Tile "Edit Data" Bottom Sheet
     if (showEditDataSheet) {
-        ModalBottomSheet(onDismissRequest = { showEditDataSheet = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { showEditDataSheet = false },
+            shape = RoundedCornerShape(topStart = D3Radii.Sheet, topEnd = D3Radii.Sheet),
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -895,7 +903,11 @@ fun SettingsScreen(
 
     // Full Editor Sheet for Selected EditDataSection
     if (activeEditSection != EditDataSection.NONE) {
-        ModalBottomSheet(onDismissRequest = { activeEditSection = EditDataSection.NONE }) {
+        ModalBottomSheet(
+            onDismissRequest = { activeEditSection = EditDataSection.NONE },
+            shape = RoundedCornerShape(topStart = D3Radii.Sheet, topEnd = D3Radii.Sheet),
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
             EditDataDetailContent(
                 section = activeEditSection,
                 state = state,
@@ -921,7 +933,11 @@ fun SettingsScreen(
 
     // Quick Drawer Sheet for Activity Log, Subscriptions, Scheduled & Loans
     if (quickDrawer != QuickDrawerMode.NONE) {
-        ModalBottomSheet(onDismissRequest = { quickDrawer = QuickDrawerMode.NONE }) {
+        ModalBottomSheet(
+            onDismissRequest = { quickDrawer = QuickDrawerMode.NONE },
+            shape = RoundedCornerShape(topStart = D3Radii.Sheet, topEnd = D3Radii.Sheet),
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
             val list = when (quickDrawer) {
                 QuickDrawerMode.ACTIVITY_LOG -> state.transactions.take(100)
                 QuickDrawerMode.SUBSCRIPTIONS -> recurringTxs
@@ -1638,7 +1654,7 @@ private fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                     }
                 }
 
-                HorizontalDivider(color = Color(0xFF1E293B))
+                HorizontalDivider(color = D3Colors.DarkBgElevated)
 
                 if (levelFilter == "CRASH") {
                     val crashBody = lastCrash
@@ -1700,7 +1716,7 @@ private fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(Color(0xFF111622), RoundedCornerShape(8.dp))
+                                        .background(D3Colors.DarkBgWindow, RoundedCornerShape(8.dp))
                                         .padding(8.dp)
                                 ) {
                                     Text(

@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.D3Colors
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,11 +82,11 @@ internal fun InsightsSearchBar(
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = Color.White,
             unfocusedTextColor = Color.White,
-            focusedContainerColor = Color(0xFF151922),
-            unfocusedContainerColor = Color(0xFF151922),
-            focusedBorderColor = Color(0xFF6366F1),
-            unfocusedBorderColor = Color(0xFF23293A),
-            cursorColor = Color(0xFF818CF8)
+            focusedContainerColor = D3Colors.DarkBgCard,
+            unfocusedContainerColor = D3Colors.DarkBgCard,
+            focusedBorderColor = D3Colors.SignalPrimary,
+            unfocusedBorderColor = D3Colors.DarkBorderStrong,
+            cursorColor = D3Colors.SignalBright
         ),
         modifier = Modifier.fillMaxWidth()
     )
@@ -142,7 +144,7 @@ internal fun YearlyStatsDrillDownCard(
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = Color(0xFF10131C),
-        border = BorderStroke(0.9.dp, Color(0xFF334155)),
+        border = BorderStroke(0.9.dp, D3Colors.DarkBorderStrong),
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -174,7 +176,7 @@ internal fun YearlyStatsDrillDownCard(
                         Surface(
                             shape = RoundedCornerShape(9.dp),
                             color = if (isSelectedYr) Color(0xFF1E2642) else Color.Transparent,
-                            border = if (isSelectedYr) BorderStroke(1.dp, Color(0xFF6366F1)) else null,
+                            border = if (isSelectedYr) BorderStroke(1.dp, D3Colors.SignalPrimary) else null,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(9.dp))
@@ -200,12 +202,12 @@ internal fun YearlyStatsDrillDownCard(
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
-                                Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF23293A))) {
+                                Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
                                     Box(
                                         Modifier
                                             .fillMaxWidth((yb.total / maxYr).toFloat().coerceIn(0.04f, 1f))
                                             .fillMaxHeight()
-                                            .background(if (isSelectedYr) Color(0xFF818CF8) else Color(0xFF6366F1))
+                                            .background(if (isSelectedYr) D3Colors.SignalBright else D3Colors.SignalPrimary)
                                     )
                                 }
                             }

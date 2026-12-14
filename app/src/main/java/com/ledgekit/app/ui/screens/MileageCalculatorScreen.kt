@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.D3Colors
+
 import kotlinx.coroutines.launch
 import android.widget.Toast
 import android.net.Uri
@@ -197,7 +199,7 @@ fun MileageCalculatorScreen(
     }
 
     Scaffold(
-        containerColor = Color(0xFF0B0D12),
+        containerColor = D3Colors.DarkBgApp,
         topBar = {
             TopAppBar(
                 title = {
@@ -226,7 +228,7 @@ fun MileageCalculatorScreen(
                 },
                 actions = {
                     IconButton(onClick = { showGuide = true }) {
-                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = "Guide", tint = Color(0xFF818CF8))
+                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = "Guide", tint = D3Colors.SignalBright)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF10131C))
@@ -251,7 +253,7 @@ fun MileageCalculatorScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .imePadding()
-                .background(Color(0xFF0B0D12))
+                .background(D3Colors.DarkBgApp)
         ) {
             // Top Mode Switcher: Quick Calculator | Fuel Log & History
             Row(
@@ -268,8 +270,8 @@ fun MileageCalculatorScreen(
                     val isSel = activeTab == idx
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSel) Color(0xFF6366F1) else Color(0xFF181D2B),
-                        border = BorderStroke(1.dp, if (isSel) Color(0xFF818CF8) else Color(0xFF262D40)),
+                        color = if (isSel) D3Colors.SignalPrimary else Color(0xFF181D2B),
+                        border = BorderStroke(1.dp, if (isSel) D3Colors.SignalBright else Color(0xFF262D40)),
                         modifier = Modifier
                             .weight(1f)
                             .clickable { activeTab = idx }
@@ -334,8 +336,8 @@ fun MileageCalculatorScreen(
                     item {
                         Surface(
                             shape = RoundedCornerShape(18.dp),
-                            color = Color(0xFF151922),
-                            border = BorderStroke(0.9.dp, Color(0xFF23293A)),
+                            color = D3Colors.DarkBgCard,
+                            border = BorderStroke(0.9.dp, D3Colors.DarkBorderStrong),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -497,7 +499,7 @@ fun MileageCalculatorScreen(
                                             Text("COST / KM", color = Color(0xFFA5B4FC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                             Text(
                                                 text = costPerKm?.let { String.format(Locale.US, "₹%.2f/km", it) } ?: "—",
-                                                color = Color(0xFF818CF8),
+                                                color = D3Colors.SignalBright,
                                                 fontSize = 18.sp,
                                                 fontWeight = FontWeight.ExtraBold
                                             )
@@ -526,8 +528,8 @@ fun MileageCalculatorScreen(
 
                         Surface(
                             shape = RoundedCornerShape(18.dp),
-                            color = Color(0xFF151922),
-                            border = BorderStroke(0.9.dp, Color(0xFF23293A)),
+                            color = D3Colors.DarkBgCard,
+                            border = BorderStroke(0.9.dp, D3Colors.DarkBorderStrong),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -538,7 +540,7 @@ fun MileageCalculatorScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Icon(Icons.Default.Route, contentDescription = null, tint = Color(0xFF818CF8), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Route, contentDescription = null, tint = D3Colors.SignalBright, modifier = Modifier.size(18.dp))
                                     Text("Trip Fuel & Cost Estimator", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                                 }
 
@@ -587,7 +589,7 @@ fun MileageCalculatorScreen(
                                             val isSel = ridersCount == cnt
                                             Surface(
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = if (isSel) Color(0xFF6366F1) else Color(0xFF1E2436),
+                                                color = if (isSel) D3Colors.SignalPrimary else Color(0xFF1E2436),
                                                 modifier = Modifier.clickable { ridersCount = cnt }
                                             ) {
                                                 Text(
@@ -605,7 +607,7 @@ fun MileageCalculatorScreen(
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     color = Color(0xFF1A1E30),
-                                    border = BorderStroke(1.dp, Color(0xFF6366F1).copy(alpha = 0.5f)),
+                                    border = BorderStroke(1.dp, D3Colors.SignalPrimary.copy(alpha = 0.5f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
@@ -666,10 +668,10 @@ fun MileageCalculatorScreen(
                                     val isSel = selectedVehicle.equals(v, ignoreCase = true)
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = if (isSel) Color(0xFF312E59) else Color(0xFF151922),
+                                        color = if (isSel) Color(0xFF312E59) else D3Colors.DarkBgCard,
                                         border = BorderStroke(
                                             1.dp,
-                                            if (isSel) Color(0xFF818CF8) else Color(0xFF2B344D)
+                                            if (isSel) D3Colors.SignalBright else Color(0xFF2B344D)
                                         ),
                                         modifier = Modifier.combinedClickable(
                                             onClick = { selectedVehicle = v },
@@ -750,7 +752,7 @@ fun MileageCalculatorScreen(
                                     label = "Latest Fill",
                                     value = summary.latestMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "—",
                                     sub = if (summary.totalDistanceKm > 0.0) String.format(Locale.US, "%.0f km tracked", summary.totalDistanceKm) else "${summary.fillCount} fills",
-                                    accent = Color(0xFF818CF8),
+                                    accent = D3Colors.SignalBright,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -791,7 +793,7 @@ fun MileageCalculatorScreen(
                                     if (selectedTripFilter != null) {
                                         Text(
                                             text = "Show All",
-                                            color = Color(0xFF818CF8),
+                                            color = D3Colors.SignalBright,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.clickable { selectedTripFilter = null }
@@ -803,8 +805,8 @@ fun MileageCalculatorScreen(
                                         val isTripSel = selectedTripFilter.equals(tr.tripName, ignoreCase = true)
                                         Surface(
                                             shape = RoundedCornerShape(14.dp),
-                                            color = if (isTripSel) Color(0xFF1E223B) else Color(0xFF151922),
-                                            border = BorderStroke(if (isTripSel) 1.2.dp else 0.8.dp, if (isTripSel) Color(0xFF818CF8) else Color(0xFF23293A)),
+                                            color = if (isTripSel) Color(0xFF1E223B) else D3Colors.DarkBgCard,
+                                            border = BorderStroke(if (isTripSel) 1.2.dp else 0.8.dp, if (isTripSel) D3Colors.SignalBright else D3Colors.DarkBorderStrong),
                                             modifier = Modifier
                                                 .widthIn(min = 165.dp)
                                                 .clickable {
@@ -856,8 +858,8 @@ fun MileageCalculatorScreen(
                         item {
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFF151922),
-                                border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                                color = D3Colors.DarkBgCard,
+                                border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
@@ -879,8 +881,8 @@ fun MileageCalculatorScreen(
                             val e = m.entry
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFF151922),
-                                border = BorderStroke(0.7.dp, Color(0xFF23293A)),
+                                color = D3Colors.DarkBgCard,
+                                border = BorderStroke(0.7.dp, D3Colors.DarkBorderStrong),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -917,7 +919,7 @@ fun MileageCalculatorScreen(
                                             if (e.tripName.isNotBlank()) {
                                                 Surface(
                                                     shape = RoundedCornerShape(99.dp),
-                                                    color = Color(0xFF6366F1).copy(alpha = 0.22f)
+                                                    color = D3Colors.SignalPrimary.copy(alpha = 0.22f)
                                                 ) {
                                                     Text(
                                                         text = e.tripName,
@@ -1480,7 +1482,7 @@ fun MileageCalculatorScreen(
                     whyItExists = "Quick Calculator computes one-off mileage or trip fuel budgets instantly; Fuel Log tracks your ongoing fill-up history over time.",
                     howToUse = "Switch between the two top tabs anytime—use Fuel Log for regular daily/trip tracking.",
                     icon = Icons.Default.Calculate,
-                    accent = Color(0xFF818CF8)
+                    accent = D3Colors.SignalBright
                 ),
                 WalkthroughStep(
                     title = "Vehicle Selector, Rename & Tank Capacity",
@@ -1867,8 +1869,8 @@ private fun MileageKpiCard(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF151922),
-        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+        color = D3Colors.DarkBgCard,
+        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

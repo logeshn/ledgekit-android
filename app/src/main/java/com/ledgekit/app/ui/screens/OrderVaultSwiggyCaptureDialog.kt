@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.D3Colors
+
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -17,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,7 +53,7 @@ internal fun SwiggyAppCaptureDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF141821),
+        containerColor = D3Colors.DarkBgWindow,
         titleContentColor = Color.White,
         textContentColor = Color(0xFFCBD5E1),
         title = {
@@ -98,8 +100,8 @@ internal fun SwiggyAppCaptureDialog(
                 if (!isServiceEnabled) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF0B0D12),
-                        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                        color = D3Colors.DarkBgApp,
+                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -143,7 +145,7 @@ internal fun SwiggyAppCaptureDialog(
                 if (showAccessibilityDisclosure) {
                     AlertDialog(
                         onDismissRequest = { showAccessibilityDisclosure = false },
-                        containerColor = Color(0xFF151922),
+                        containerColor = D3Colors.DarkBgCard,
                         titleContentColor = Color.White,
                         textContentColor = Color(0xFFE2E8F0),
                         title = { Text("Accessibility Service Disclosure", fontWeight = FontWeight.Bold) },
@@ -207,8 +209,8 @@ internal fun SwiggyAppCaptureDialog(
                 // Live status box
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF0B0D12),
-                    border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                    color = D3Colors.DarkBgApp,
+                    border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(

@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.D3Colors
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -33,7 +35,7 @@ fun FingerprintLockScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0B0D12))
+            .background(D3Colors.DarkBgApp)
             .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -43,14 +45,14 @@ fun FingerprintLockScreen(
         ) {
             Surface(
                 shape = CircleShape,
-                color = Color(0xFF6366F1).copy(alpha = 0.18f),
+                color = D3Colors.SignalPrimary.copy(alpha = 0.18f),
                 modifier = Modifier.size(84.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Fingerprint,
                         contentDescription = "Fingerprint",
-                        tint = Color(0xFF818CF8),
+                        tint = D3Colors.SignalBright,
                         modifier = Modifier.size(48.dp)
                     )
                 }
@@ -98,7 +100,7 @@ fun StartupCrashRecoveryScreen(errorTrace: String) {
     val ctx = LocalContext.current
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = Color(0xFF0B0D12)
+        color = D3Colors.DarkBgApp
     ) {
         Column(
             modifier = Modifier

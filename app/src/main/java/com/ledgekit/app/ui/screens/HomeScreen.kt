@@ -283,7 +283,7 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Icon(Icons.Default.Explore, contentDescription = "Explore", tint = Color(0xFF818CF8), modifier = Modifier.size(15.dp))
+                                Icon(Icons.Default.Explore, contentDescription = "Explore", tint = D3Colors.SignalBright, modifier = Modifier.size(15.dp))
                                 Text("OrderVault", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -526,7 +526,7 @@ fun HomeScreen(
                                 ) {
                                     Text(
                                         text = "Today",
-                                        color = Color(0xFF0F172A),
+                                        color = D3Colors.DarkBgInput,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -591,7 +591,7 @@ fun HomeScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = Color(0xFF151922),
+                        color = D3Colors.DarkBgCard,
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(
@@ -600,7 +600,7 @@ fun HomeScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Box(
-                                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF334155)),
+                                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(D3Colors.DarkBorderStrong),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
@@ -626,7 +626,7 @@ fun HomeScreen(
 
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = Color(0xFF151922),
+                        color = D3Colors.DarkBgCard,
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(
@@ -635,7 +635,7 @@ fun HomeScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Box(
-                                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF334155)),
+                                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(D3Colors.DarkBorderStrong),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
@@ -663,7 +663,7 @@ fun HomeScreen(
                 // Balance / Net Trend Line Card
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF151922),
+                    color = D3Colors.DarkBgCard,
                     modifier = Modifier.fillMaxWidth().height(110.dp)
                 ) {
                     val points = remember(state.filteredTransactions, state.selectedWalletId) {
@@ -721,7 +721,7 @@ fun HomeScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFF151922),
+                    color = D3Colors.DarkBgCard,
                     border = BorderStroke(1.dp, Color(0xFF262D40)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -740,7 +740,7 @@ fun HomeScreen(
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
                                     color = Color(0xFF1E2433),
-                                    border = BorderStroke(0.8.dp, Color(0xFF334155))
+                                    border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -749,7 +749,7 @@ fun HomeScreen(
                                     ) {
                                         Text(
                                             text = sub.isoCode,
-                                            color = Color(0xFF818CF8),
+                                            color = D3Colors.SignalBright,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
@@ -810,7 +810,7 @@ fun HomeScreen(
                     val em = CategoryEmojiHelper.emojiFor(cat.name, null, cat.isIncome)
                     Surface(
                         shape = CircleShape,
-                        color = if (isSelected) Color(0xFF6366F1) else Color(0xFF1F2433),
+                        color = if (isSelected) D3Colors.SignalPrimary else Color(0xFF1F2433),
                         shadowElevation = 4.dp,
                         modifier = Modifier
                             .align(align)
@@ -863,7 +863,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .size(if (dialPage % 2 == p) 7.dp else 5.dp)
                                 .clip(CircleShape)
-                                .background(if (dialPage % 2 == p) Color(0xFF818CF8) else Color(0xFF475569))
+                                .background(if (dialPage % 2 == p) D3Colors.SignalBright else Color(0xFF475569))
                         )
                     }
                 }
@@ -953,8 +953,8 @@ fun HomeScreen(
                     Text("Recent Activity", color = Color(0xFFCBD5E1), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Surface(
                         shape = RoundedCornerShape(99.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                         modifier = Modifier.clickable { sortNewestFirst = !sortNewestFirst }
                     ) {
                         Text(

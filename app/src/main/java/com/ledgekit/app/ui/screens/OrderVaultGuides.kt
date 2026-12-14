@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.D3Colors
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -180,7 +182,7 @@ internal fun OrderVaultGuideOverlay(
                         OutlinedButton(
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f),
-                            border = BorderStroke(1.dp, Color(0xFF334155))
+                            border = BorderStroke(1.dp, D3Colors.DarkBorderStrong)
                         ) {
                             Text("Got it", color = Color(0xFFE2E8F0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
@@ -209,8 +211,8 @@ private fun VaultGuideStepRow(step: String, title: String, body: String) {
     ) {
         Surface(
             shape = CircleShape,
-            color = Color(0xFF6366F1).copy(alpha = 0.25f),
-            border = BorderStroke(1.dp, Color(0xFF818CF8)),
+            color = D3Colors.SignalPrimary.copy(alpha = 0.25f),
+            border = BorderStroke(1.dp, D3Colors.SignalBright),
             modifier = Modifier.size(24.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -358,7 +360,7 @@ internal fun OrdersSyncWalkthroughOverlay(
             SyncWalkthroughStep(
                 title = "Sync Controls",
                 badgeLabel = "Controls",
-                accent = Color(0xFF818CF8),
+                accent = D3Colors.SignalBright,
                 icon = Icons.Default.Tune,
                 whatItDoes = "Configure where and how orders sync: pick your target Wallet, choose Smart Auto-Category or a fixed category, set a Sync Start Date (or include all older orders), and toggle Auto-Sync.",
                 tip = "Smart Auto-Category automatically routes food to Food & Dining and Instamart/Zepto/Blinkit to Home & Groceries."
@@ -473,7 +475,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                         Surface(
                             shape = RoundedCornerShape(99.dp),
                             color = Color(0xFF1E2436),
-                            border = BorderStroke(0.8.dp, Color(0xFF334155)),
+                            border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                             modifier = Modifier.clickable { showAllMode = !showAllMode }
                         ) {
                             Text(
@@ -596,7 +598,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                 if (stepIndex > 0) stepIndex-- else onDismiss()
                             },
                             modifier = Modifier.weight(1f),
-                            border = BorderStroke(1.dp, Color(0xFF334155))
+                            border = BorderStroke(1.dp, D3Colors.DarkBorderStrong)
                         ) {
                             Text(
                                 text = if (stepIndex > 0) "← Back" else "Skip",

@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.components
 
+import com.ledgekit.app.ui.theme.D3Colors
+
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -97,14 +99,14 @@ fun FeatureWalkthroughDialog(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = Color(0xFF6366F1).copy(alpha = 0.2f),
+                            color = D3Colors.SignalPrimary.copy(alpha = 0.2f),
                             modifier = Modifier.size(34.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.HelpOutline,
                                     contentDescription = null,
-                                    tint = Color(0xFF818CF8),
+                                    tint = D3Colors.SignalBright,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -132,11 +134,11 @@ fun FeatureWalkthroughDialog(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = Color(0xFF1A2033),
-                    border = BorderStroke(1.dp, Color(0xFF6366F1).copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, D3Colors.SignalPrimary.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("WHY THIS SCREEN EXISTS", color = Color(0xFF818CF8), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("WHY THIS SCREEN EXISTS", color = D3Colors.SignalBright, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                         Text(screenPurpose, color = Color(0xFFE2E8F0), fontSize = 12.sp, lineHeight = 17.sp)
                     }
                 }
@@ -150,8 +152,8 @@ fun FeatureWalkthroughDialog(
                         val sel = viewAllMode == all
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (sel) Color(0xFF6366F1) else Color(0xFF1A1F2E),
-                            border = BorderStroke(1.dp, if (sel) Color(0xFF818CF8) else Color(0xFF283046)),
+                            color = if (sel) D3Colors.SignalPrimary else Color(0xFF1A1F2E),
+                            border = BorderStroke(1.dp, if (sel) D3Colors.SignalBright else Color(0xFF283046)),
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable { viewAllMode = all }
@@ -176,13 +178,11 @@ fun FeatureWalkthroughDialog(
                     val activeStep = steps[currentIdx]
 
                     // Progress bar
-                    LinearProgressIndicator(
-                        progress = { (currentIdx + 1).toFloat() / steps.size.toFloat() },
+                    D3SpringProgressBar(
+                        progress = (currentIdx + 1).toFloat() / steps.size.toFloat(),
                         color = activeStep.accent,
-                        trackColor = Color(0xFF1E2433),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
+                        trackColor = D3Colors.DarkBgElevated,
+                        height = 5.dp
                     )
 
                     // Swipeable Horizontal Pager for walkthrough banners
@@ -275,7 +275,7 @@ fun FeatureWalkthroughDialog(
                                     .height(7.dp)
                                     .width(if (isSel) 20.dp else 7.dp)
                                     .clip(CircleShape)
-                                    .background(if (isSel) activeStep.accent else Color(0xFF334155))
+                                    .background(if (isSel) activeStep.accent else D3Colors.DarkBorderStrong)
                                     .clickable {
                                         scope.launch { pagerState.animateScrollToPage(idx) }
                                     }

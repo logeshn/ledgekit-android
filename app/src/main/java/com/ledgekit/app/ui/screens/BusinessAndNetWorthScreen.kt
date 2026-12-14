@@ -99,7 +99,7 @@ fun BusinessAndNetWorthScreen(
                         Icon(
                             Icons.Default.AutoAwesome,
                             contentDescription = "Ask LedgeKit",
-                            tint = Color(0xFF818CF8)
+                            tint = D3Colors.SignalBright
                         )
                     }
                 }

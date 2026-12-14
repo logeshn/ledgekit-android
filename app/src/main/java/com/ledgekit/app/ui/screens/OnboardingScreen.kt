@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.D3Colors
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -58,7 +60,7 @@ private val WALKTHROUGH_PAGES = listOf(
         title = "Track Every Rupee Effortlessly",
         description = "Log expenses, income, transfers, and recurring bills in seconds with a fast keypad built for daily use.",
         icon = Icons.Default.AccountBalanceWallet,
-        accent = Color(0xFF6366F1),
+        accent = D3Colors.SignalPrimary,
         highlights = listOf(
             WalkthroughHighlight("Smart Calculator Keypad", "Type amounts or quick expressions like 250+40 directly with Indian number formatting."),
             WalkthroughHighlight("Inline Category & Subcategory Chips", "Pick parent categories and subcategories in one tap without extra dialogs."),

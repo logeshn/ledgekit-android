@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.D3Colors
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -386,7 +388,7 @@ fun CalendarScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0B0D12))
+            .background(D3Colors.DarkBgApp)
     ) {
         // Top Header + View Switcher
         Column(
@@ -413,8 +415,8 @@ fun CalendarScreen(
                     if (!isViewingCurrent && !selectionMode) {
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = Color(0xFF6366F1).copy(alpha = 0.2f),
-                            border = BorderStroke(0.9.dp, Color(0xFF818CF8)),
+                            color = D3Colors.SignalPrimary.copy(alpha = 0.2f),
+                            border = BorderStroke(0.9.dp, D3Colors.SignalBright),
                             modifier = Modifier.clickable {
                                 year = currentYear
                                 month = currentMonth
@@ -441,7 +443,7 @@ fun CalendarScreen(
                         Icon(
                             imageVector = if (showSearchBar) Icons.Default.Close else Icons.Default.Search,
                             contentDescription = "Search Activity",
-                            tint = if (showSearchBar || searchQuery.isNotBlank()) Color(0xFF818CF8) else Color(0xFF94A3B8),
+                            tint = if (showSearchBar || searchQuery.isNotBlank()) D3Colors.SignalBright else Color(0xFF94A3B8),
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -516,8 +518,8 @@ fun CalendarScreen(
                     val isSel = rangeMode == mode
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSel) Color(0xFF6366F1) else Color(0xFF151922),
-                        border = BorderStroke(1.dp, if (isSel) Color(0xFF818CF8) else Color(0xFF23293A)),
+                        color = if (isSel) D3Colors.SignalPrimary else D3Colors.DarkBgCard,
+                        border = BorderStroke(1.dp, if (isSel) D3Colors.SignalBright else D3Colors.DarkBorderStrong),
                         modifier = Modifier.clickable { rangeModeName = mode.name }
                     ) {
                         Text(
@@ -669,10 +671,10 @@ fun CalendarScreen(
                                                 .weight(1f)
                                                 .height(46.dp)
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .background(if (isSel) Color(0xFF6366F1).copy(alpha = 0.24f) else Color(0xFF151922))
+                                                .background(if (isSel) D3Colors.SignalPrimary.copy(alpha = 0.24f) else D3Colors.DarkBgCard)
                                                 .border(
                                                     width = if (isSel) 1.5.dp else 0.5.dp,
-                                                    color = if (isSel) Color(0xFF818CF8) else Color(0xFF23293A),
+                                                    color = if (isSel) D3Colors.SignalBright else D3Colors.DarkBorderStrong,
                                                     shape = RoundedCornerShape(10.dp)
                                                 )
                                                 .clickable { selectedDay = dayNum }
@@ -709,8 +711,8 @@ fun CalendarScreen(
         // ================= CASHEW-STYLE 3-COLUMN SUMMARY PILL BAR =================
         Surface(
             shape = RoundedCornerShape(14.dp),
-            color = Color(0xFF151922),
-            border = BorderStroke(0.8.dp, Color(0xFF23293A)),
+            color = D3Colors.DarkBgCard,
+            border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 10.dp)
@@ -737,7 +739,7 @@ fun CalendarScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Box(Modifier.width(1.dp).height(16.dp).background(Color(0xFF23293A)))
+                Box(Modifier.width(1.dp).height(16.dp).background(D3Colors.DarkBorderStrong))
                 Row(
                     modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.Center,
@@ -753,7 +755,7 @@ fun CalendarScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Box(Modifier.width(1.dp).height(16.dp).background(Color(0xFF23293A)))
+                Box(Modifier.width(1.dp).height(16.dp).background(D3Colors.DarkBorderStrong))
                 Row(
                     modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.Center,
@@ -793,8 +795,8 @@ fun CalendarScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF151922),
-                        border = BorderStroke(0.7.dp, Color(0xFF23293A)),
+                        color = D3Colors.DarkBgCard,
+                        border = BorderStroke(0.7.dp, D3Colors.DarkBorderStrong),
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                     ) {
                         Column(
@@ -962,7 +964,7 @@ fun CalendarScreen(
             }
             Surface(
                 color = Color(0xFF151B2B),
-                border = BorderStroke(1.dp, Color(0xFF334155)),
+                border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -1014,7 +1016,7 @@ fun CalendarScreen(
         // Swipe-Delete Undo Bar
         recentlyDeletedTx?.let { deleted ->
             Surface(
-                color = Color(0xFF1E293B),
+                color = D3Colors.DarkBgElevated,
                 border = BorderStroke(1.dp, Color(0xFF475569)),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
@@ -1170,7 +1172,7 @@ private fun InlinePeriodTabItem(
                     modifier = Modifier
                         .size(5.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF6366F1).copy(alpha = 0.7f))
+                        .background(D3Colors.SignalPrimary.copy(alpha = 0.7f))
                 )
             }
         }

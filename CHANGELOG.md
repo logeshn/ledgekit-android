@@ -1,3 +1,8 @@
+## [5.2.0] (versionCode 186) - 2026-12-14
+### Changed — App-Wide D3 Motion Pro Design System Rollout
+- **Zero Blue-Tint Neutral Obsidian Sweep (All 20+ UI Screens):** Migrated every remaining screen (`AnalyticsScreen`, `CalendarScreen`, `SettingsScreen`, `OrderVault*`, `RecurringBillsScreen`, `SplitBillsScreen`, `MileageCalculatorScreen`, `WeightTrackerScreen`, `OnboardingScreen`, `SecurityAndRecoveryScreens`, `FeatureWalkthroughOverlay`, `AskLedgeKitSheet`, `BusinessAndNetWorthScreen`, `HomeScreen`) off legacy blue-slate dark colors onto `D3Colors` neutral obsidian surfaces (`#09090B` -> `#141417` -> `#1C1C20`), `#27272A` hairline borders, and Royal Signal Blue (`#2563EB` / `#3B82F6`) accents.
+- **Concentric Sheets & Spring Progress Bars:** Upgraded all `ModalBottomSheet`s (`SettingsScreen`, `OrderVaultActionRequiredSheet`) to `D3Radii.Sheet` (`24dp`) concentric corners, replaced remaining `LinearProgressIndicator` bars (`FeatureWalkthroughOverlay`, `OrderVaultScreen`) with `D3SpringProgressBar`, added Royal Signal Blue (`#2563EB`) to the Settings accent color picker, and fixed deprecated `LocalLifecycleOwner` in `OrderVaultSwiggyCaptureDialog`.
+
 ## [5.1.0] (versionCode 185) - 2026-12-14
 ### Added — D3 Motion Pro Design System & Spring Physics UI
 - **Neutral Obsidian & Airy Light Surfaces (`D3MotionTokens.kt`, `Theme.kt`):** Eliminated blue-tinted dark cards in favor of neutral obsidian (`#09090B` -> `#141417` -> `#1C1C20`) and airy warm light surfaces (`#F7F7F5` -> `#FFFFFF`), paired with Royal Signal Blue (`#2563EB` / `#3B82F6`) default hero accent and `D3Typography` with tight negative display tracking.
