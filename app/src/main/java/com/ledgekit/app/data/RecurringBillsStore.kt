@@ -9,6 +9,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.temporal.ChronoUnit
 import java.util.Calendar
 import java.util.UUID
 
@@ -178,9 +179,9 @@ object RecurringBillsStore {
     }
 
     fun daysUntilDue(bill: RecurringBill, nowMillis: Long = System.currentTimeMillis()): Int {
-        val startToday = startOfDayMillis(nowMillis)
-        val startDue = startOfDayMillis(bill.nextDueMillis)
-        return ((startDue - startToday) / 86_400_000L).toInt()
+        val today = LedgerQueries.localDateOf(nowMillis)
+        val due = LedgerQueries.localDateOf(bill.nextDueMillis)
+        return ChronoUnit.DAYS.between(today, due).toInt()
     }
 
     fun monthlyEquivalentTotal(bills: List<RecurringBill>): Double {

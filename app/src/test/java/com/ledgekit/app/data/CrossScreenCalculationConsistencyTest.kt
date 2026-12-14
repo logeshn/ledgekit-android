@@ -611,4 +611,34 @@ class CrossScreenCalculationConsistencyTest {
         val foodWithRollover = alertsWithRollover.first { it.id.contains("_1") }
         assertEquals(SpendAlertSeverity.WARNING, foodWithRollover.severity)
     }
+
+    @Test
+    fun splitBillsStoreTrimsMemberNamesConsistentlyAcrossExpensesAndSettlements() {
+        val group = SplitGroup(
+            name = "Weekend Trip",
+            members = listOf("You", "Alice"),
+            expenses = listOf(
+                SplitExpenseItem(
+                    title = "Dinner",
+                    amount = 1_000.0,
+                    paidBy = " You ",
+                    splitAmong = listOf("You ", " Alice")
+                )
+            ),
+            settlements = listOf(
+                SplitSettlementRecord(
+                    fromMember = " Alice ",
+                    toMember = " You",
+                    amount = 200.0
+                )
+            )
+        )
+        val summary = SplitBillsStore.computeSummary(group)
+        val you = summary.memberBalances.first { it.name == "You" }
+        val alice = summary.memberBalances.first { it.name == "Alice" }
+        assertEquals(1_000.0, you.totalPaid, 0.01)
+        assertEquals(500.0, you.totalShare, 0.01)
+        assertEquals(300.0, you.netBalance, 0.01)
+        assertEquals(-300.0, alice.netBalance, 0.01)
+    }
 }

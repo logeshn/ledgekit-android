@@ -304,19 +304,25 @@ object SplitBillsStore {
         for (e in group.expenses) {
             if (e.amount <= 0.0) continue
             totalSpend += e.amount
-            paidMap[e.paidBy] = (paidMap[e.paidBy] ?: 0.0) + e.amount
-            netMap[e.paidBy] = (netMap[e.paidBy] ?: 0.0) + e.amount
+            val payer = e.paidBy.trim()
+            if (payer.isNotBlank()) {
+                paidMap[payer] = (paidMap[payer] ?: 0.0) + e.amount
+                netMap[payer] = (netMap[payer] ?: 0.0) + e.amount
+            }
 
             if (e.customShares.isNotEmpty()) {
                 val customSum = e.customShares.values.sum()
                 val scale = if (customSum > 0.0) e.amount / customSum else 1.0
-                e.customShares.forEach { (member, share) ->
-                    val normalized = share * scale
-                    shareMap[member] = (shareMap[member] ?: 0.0) + normalized
-                    netMap[member] = (netMap[member] ?: 0.0) - normalized
+                e.customShares.forEach { (rawMember, share) ->
+                    val member = rawMember.trim()
+                    if (member.isNotBlank()) {
+                        val normalized = share * scale
+                        shareMap[member] = (shareMap[member] ?: 0.0) + normalized
+                        netMap[member] = (netMap[member] ?: 0.0) - normalized
+                    }
                 }
             } else {
-                val targets = e.splitAmong.filter { it.isNotBlank() }.ifEmpty { allMembers.toList() }
+                val targets = e.splitAmong.map { it.trim() }.filter { it.isNotBlank() }.ifEmpty { allMembers.toList() }
                 if (targets.isNotEmpty()) {
                     val perPerson = e.amount / targets.size.toDouble()
                     targets.forEach { member ->
@@ -330,8 +336,10 @@ object SplitBillsStore {
         // Apply recorded settlements: if A pays B ₹X, A's net goes +X and B's net goes -X
         for (s in group.settlements) {
             if (s.amount <= 0.0) continue
-            netMap[s.fromMember] = (netMap[s.fromMember] ?: 0.0) + s.amount
-            netMap[s.toMember] = (netMap[s.toMember] ?: 0.0) - s.amount
+            val from = s.fromMember.trim()
+            val to = s.toMember.trim()
+            if (from.isNotBlank()) netMap[from] = (netMap[from] ?: 0.0) + s.amount
+            if (to.isNotBlank()) netMap[to] = (netMap[to] ?: 0.0) - s.amount
         }
 
         val memberBalances = allMembers.map { m ->

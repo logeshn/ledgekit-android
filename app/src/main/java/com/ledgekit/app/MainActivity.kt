@@ -252,7 +252,7 @@ class MainActivity : FragmentActivity() {
             }
 
             // Daily Smart Spend + Due Bills Alerts + Home Screen Widget Snapshot Refresh
-            LaunchedEffect(state.transactions.size, state.budgets.size) {
+            LaunchedEffect(state.transactions, state.budgets, state.wallets) {
                 val bills = com.ledgekit.app.data.RecurringBillsStore.loadBillsSuspend(context)
                 val dueBillsCount = bills.count { it.isActive && com.ledgekit.app.data.RecurringBillsStore.daysUntilDue(it) <= it.remindDaysBefore }
                 val snapshot = com.ledgekit.app.data.LedgerQueries.computeWidgetSnapshot(

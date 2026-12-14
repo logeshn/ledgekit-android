@@ -361,13 +361,13 @@ fun CalendarScreen(
             }
     }
 
-    val periodExpense = remember(displayedTxs) {
+    val periodExpense = remember(displayedTxs, todayStartMillis) {
         Money.fromPaise(LedgerQueries.expensePaise(displayedTxs))
     }
-    val periodIncome = remember(displayedTxs) {
+    val periodIncome = remember(displayedTxs, todayStartMillis) {
         Money.fromPaise(LedgerQueries.incomePaise(displayedTxs))
     }
-    val periodNet = remember(displayedTxs) {
+    val periodNet = remember(displayedTxs, todayStartMillis) {
         Money.fromPaise(LedgerQueries.netPaise(displayedTxs))
     }
 
