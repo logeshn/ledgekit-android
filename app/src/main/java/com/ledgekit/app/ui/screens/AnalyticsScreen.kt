@@ -107,20 +107,23 @@ fun AnalyticsScreen(
         )
     }
 
-    val activeRange = remember(selectedRange, state.transactions) {
+    val nowMillis = System.currentTimeMillis()
+    val todayKey = DateTimeFormatters.formatIsoDate(nowMillis)
+    val activeRange = remember(selectedRange, todayKey) {
         when (selectedRange) {
-            InsightRange.THIS_MONTH -> LedgerQueries.currentCalendarMonth()
-            InsightRange.ALL -> LedgerQueries.allTime()
-            else -> LedgerQueries.rollingDays(selectedRange.days ?: 30)
+            InsightRange.THIS_MONTH -> LedgerQueries.currentCalendarMonth(nowMillis)
+            InsightRange.ALL -> LedgerQueries.allTime(nowMillis)
+            else -> LedgerQueries.rollingDays(selectedRange.days ?: 30, nowMillis)
         }
     }
 
-    val intel = remember(scopedTransactions, state.categories, selectedRange, activeRange, excludeFixed, activeCurrencySymbol) {
+    val intel = remember(scopedTransactions, state.categories, selectedRange, activeRange, excludeFixed, activeCurrencySymbol, todayKey) {
         InsightsEngine.compute(
             transactions = scopedTransactions,
             categories = state.categories,
             rangeDays = selectedRange.days,
             excludeFixed = excludeFixed,
+            nowMillis = nowMillis,
             rangeOverride = activeRange,
             currencySymbol = activeCurrencySymbol
         )
@@ -129,10 +132,10 @@ fun AnalyticsScreen(
     val catMap = remember(state.categories) { state.categories.associateBy { it.id } }
 
     // Direct Room SQL SUM aggregates in exact integer paise for selected period + wallet
-    var sqlPeriodTotalsPaise by remember(activeRange, insightsWalletId, state.transactions) {
+    var sqlPeriodTotalsPaise by remember(activeRange, insightsWalletId, state.transactions, todayKey) {
         mutableStateOf<Pair<Long, Long>?>(null)
     }
-    LaunchedEffect(activeRange, insightsWalletId, state.transactions, loadSqlPeriodTotals) {
+    LaunchedEffect(activeRange, insightsWalletId, state.transactions, loadSqlPeriodTotals, todayKey) {
         if (loadSqlPeriodTotals != null) {
             sqlPeriodTotalsPaise = runCatching {
                 loadSqlPeriodTotals(activeRange.startInclusive, activeRange.endExclusive, insightsWalletId)
@@ -144,19 +147,20 @@ fun AnalyticsScreen(
 
     // Wallet-scoped P&L metrics for selected range (exact integer paise until UI display;
     // when excludeFixed is on, expenses match the filtered category tree & InsightsEngine via LedgerQueries)
-    val pnlSummary = remember(scopedTransactions, state.categories, activeRange, excludeFixed, sqlPeriodTotalsPaise) {
+    val pnlSummary = remember(scopedTransactions, state.categories, activeRange, excludeFixed, sqlPeriodTotalsPaise, todayKey) {
         val incomePaise = sqlPeriodTotalsPaise?.first
-            ?: LedgerQueries.incomePaise(scopedTransactions, activeRange)
+            ?: LedgerQueries.incomePaise(scopedTransactions, activeRange, nowMillis = nowMillis)
         val expensePaise = if (excludeFixed) {
             LedgerQueries.expenseByCategoryPaise(
                 transactions = scopedTransactions,
                 categories = state.categories,
                 range = activeRange,
-                excludeFixed = true
+                excludeFixed = true,
+                nowMillis = nowMillis
             ).values.sum()
         } else {
             sqlPeriodTotalsPaise?.second
-                ?: LedgerQueries.expensePaise(scopedTransactions, activeRange)
+                ?: LedgerQueries.expensePaise(scopedTransactions, activeRange, nowMillis = nowMillis)
         }
         val netPaise = incomePaise - expensePaise
         val marginPct = if (incomePaise > 0L) ((netPaise.toDouble() / incomePaise.toDouble()) * 100.0).roundToInt() else null
@@ -164,9 +168,9 @@ fun AnalyticsScreen(
     }
 
     // Filtered expense transactions matching current range + excludeFixed for inline drill-downs
-    val rangeExpenseTxs = remember(scopedTransactions, activeRange, excludeFixed, catMap) {
+    val rangeExpenseTxs = remember(scopedTransactions, activeRange, excludeFixed, catMap, todayKey) {
         scopedTransactions.filter { tx ->
-            if (!LedgerQueries.isCounted(tx) || tx.type != TxType.EXPENSE || tx.dateMillis !in activeRange) {
+            if (!LedgerQueries.isCounted(tx, nowMillis = nowMillis) || tx.type != TxType.EXPENSE || tx.dateMillis !in activeRange) {
                 return@filter false
             }
             if (excludeFixed) {
