@@ -33,7 +33,7 @@ data class MonthlyReportData(
     val transactionCount: Int,
     val categoryBreakdown: List<CategoryReportRow>,
     val topExpenses: List<TransactionEntity>,
-    val businessPnl: BusinessPnLSummary?
+    val businessPnl: MonthlyBusinessPnL?
 )
 
 /**

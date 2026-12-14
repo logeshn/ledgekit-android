@@ -75,8 +75,6 @@ interface AppDao {
     @Query("SELECT note FROM transactions WHERE note LIKE '%[bill-ref:%'")
     suspend fun getBillRefNotesOnce(): List<String>
 
-    @Query("SELECT COUNT(*) FROM transactions WHERE walletId = :walletId OR toWalletId = :walletId")
-    suspend fun countTransactionsForWallet(walletId: Long): Int
 
     @Query("SELECT COUNT(*) FROM transactions WHERE categoryId = :catId")
     suspend fun countTransactionsForCategory(catId: Long): Int
@@ -199,7 +197,7 @@ interface AppDao {
     ): List<CategoryTotalRow>
 
     @Query(
-        "SELECT COUNT(*) FROM transactions WHERE walletId = :walletId"
+        "SELECT COUNT(*) FROM transactions WHERE walletId = :walletId OR toWalletId = :walletId"
     )
     suspend fun countTransactionsForWallet(walletId: Long): Int
 

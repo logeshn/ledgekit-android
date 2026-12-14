@@ -1,3 +1,8 @@
+## [4.9.1] - 2026-12-14 (versionCode 179)
+### Fixed
+- Removed duplicate `countTransactionsForWallet` overload in `AppDao.kt` (upgrading the existing query to check `walletId = :walletId OR toWalletId = :walletId`).
+- Fixed `MonthlyReportPdfGenerator.kt` to reference `MonthlyBusinessPnL` (matching `BusinessFinanceEngine.computeMonthlyPnL`).
+
 ## [4.9.0] - 2026-12-14 (versionCode 178)
 ### Added
 - **On-Device Monthly Financial Report PDF Export:** Added `MonthlyReportPdfGenerator.kt` (using Android's built-in `PdfDocument` API 26+, zero external dependencies) generating a clean A4 statement with KPI summary cards (Income, Expense, Net Savings & Rate %), proportional Category Breakdown bars, Business P&L snapshot (when business wallets have activity), and Top Expenses table. Wired **This Month PDF** and **Last Month PDF** share buttons in `SettingsScreen.kt` via `FileProvider` (`file_paths.xml`) + unit tests in `MonthlyReportPdfGeneratorTest.kt`.
