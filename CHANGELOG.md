@@ -1,3 +1,14 @@
+## [5.0.0] - 2026-12-14 (versionCode 183)
+### Added
+- **Receipt Photo Attachments & Bill OCR (`ReceiptParser.kt`, `ReceiptAttachmentStore.kt`, `AddTransactionSheet.kt`):** Added 1-tap **Scan Bill / Receipt** inside Add Transaction using ML Kit Text Recognition to extract grand total (exact paise) and merchant name, save a private receipt copy under `filesDir/receipts/`, and attach it to the transaction note.
+- **Portable `#Tags` & Bulk Edit (`TransactionTagEngine.kt`, `AppDao.kt`, `FinanceViewModel.kt`):** Added `#tag` extraction/filtering/quick-chips in `AddTransactionSheet` and SQL-backed bulk category & bulk wallet update methods in `AppDao`/`FinanceViewModel`.
+- **Small-Business Khata & Inventory Tracker (`BusinessKhataAndInventoryStore.kt`, `BusinessAndNetWorthScreen.kt`):** Added Customer/Supplier Khata receivables & payables ledger and Inventory Stock Tracker with low-stock warnings inside the Net Worth & Business hub.
+- **Typed Navigation Contract (`LedgeKitRoute.kt`):** Centralized sealed screen routes and deep-link URI resolution.
+- **Comprehensive Unit Tests:** Added `ReceiptParserTest`, `TransactionTagEngineTest`, `BusinessKhataAndInventoryTest`, `PaiseMigrationAuditTest`, `LedgeKitRouteTest`, and expanded `DateTimeFormattersTest`.
+
+### Changed
+- Migrated `SwiggyOrderParser`'s date-key formatting onto thread-safe `DateTimeFormatters.formatCompactTimestamp`.
+
 ## [4.11.0] - 2026-12-14 (versionCode 182)
 ### Added
 - **Multi-Currency FX Table & Display Currency (`FxRateStore.kt`):** Added an offline 13-currency FX catalog (INR, USD, EUR, GBP, AED, SGD, AUD, CAD, JPY, MYR, THB, SAR, CHF) with user-editable INR-pivoted rates, exact integer minor-unit conversion (`convertPaise`), and selectable display currency.

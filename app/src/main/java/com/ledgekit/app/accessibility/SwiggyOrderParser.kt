@@ -1,5 +1,6 @@
 package com.ledgekit.app.accessibility
 
+import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.VaultOrder
@@ -676,7 +677,7 @@ object SwiggyOrderParser {
         hasTime: Boolean
     ): String {
         val prefix = if (platform.contains("instamart", ignoreCase = true)) "INSTAMART_A11Y" else "SWIGGY_A11Y"
-        val dayKey = SimpleDateFormat(if (hasTime) "yyyyMMdd_HHmm" else "yyyyMMdd", Locale.US).format(Date(dateMillis))
+        val dayKey = DateTimeFormatters.formatCompactTimestamp(dateMillis, hasTime)
         val normRest = restaurant.lowercase().replace(Regex("[^a-z0-9]+"), "").take(24)
         val paise = (Money.sanitize(amount) * 100.0).roundToLong()
         val payload = "$prefix|$normRest|$paise|$dayKey"

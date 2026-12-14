@@ -100,6 +100,12 @@ interface AppDao {
     @Query("DELETE FROM transactions WHERE id IN (:ids)")
     suspend fun deleteTransactionsByIds(ids: List<Long>)
 
+    @Query("UPDATE transactions SET categoryId = :categoryId WHERE id IN (:ids)")
+    suspend fun bulkUpdateCategoryForTransactions(ids: List<Long>, categoryId: Long)
+
+    @Query("UPDATE transactions SET walletId = :walletId WHERE id IN (:ids)")
+    suspend fun bulkUpdateWalletForTransactions(ids: List<Long>, walletId: Long)
+
     @Query("DELETE FROM transactions")
     suspend fun clearTransactions()
 

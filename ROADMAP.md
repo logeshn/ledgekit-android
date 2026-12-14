@@ -1,8 +1,8 @@
 # LedgeKit Roadmap
 
-> **Current Baseline:** `v4.11.0` (`versionCode = 182`) • `compileSdk/targetSdk = 36` • Room DB `v11` (SQLCipher-encrypted)
+> **Current Baseline:** `v5.0.0` (`versionCode = 183`) • `compileSdk/targetSdk = 36` • Room DB `v11` (SQLCipher-encrypted)
 
-## Completed Milestones (`v4.0.0` – `v4.11.0`)
+## Completed Milestones (`v4.0.0` – `v5.0.0`)
 - **Security & Encryption:** SQLCipher at-rest Room DB encryption wrapped by Android Keystore AES-256-GCM, crash-safe plaintext → encrypted migration, `BiometricPrompt.CryptoObject` unlock, configurable `FLAG_SECURE`, HTTPS-only `network_security_config.xml`, and deep-link/viewer payload size & CSP hardening.
 - **Data Integrity & Schema (`v11`):** Exact integer minor-unit (`*_paise`) columns + `MoneyPaise`, foreign keys (`RESTRICT` / `SET NULL` / `CASCADE`) with `@Upsert` across all DAOs, Room migration of OrderVault + all four secondary stores (`RecurringBills`, `SplitBills`, `Mileage`, `WeightTracker`), committed `10.json` and `11.json` schemas, and instrumented `Migration10To11` + `ForeignKeyUpsertSafety` tests.
 - **Performance & Tooling:** Paging 3 transaction feeds, SQL aggregate P&L totals, cleaned R8/ProGuard rules, AGP `8.10.1` / Kotlin `2.1.21` / Room `2.7.2` / Compose BOM `2025.05.01`, CI `:app:lintRelease`, APK/AAB size reporting, and PR data-layer emulator gating.
@@ -20,18 +20,18 @@
 
 ### Phase 2 — Security, Reliability & Quality
 - [x] **Portable passphrase-encrypted Drive backups (UI wiring):** Wire `LedgeKitKeystoreManager.encryptBackupWithPassphrase` into Settings/Drive sync with an optional user passphrase so cloud backups are end-to-end encrypted *and* restorable across devices.
-- [ ] **Per-platform WebView cookie isolation & OrderVault kill switch:** Isolate WebView cookie stores per platform and support clean fallback to exported order data.
+- [x] **Per-platform WebView cookie isolation & OrderVault kill switch:** Isolate WebView cookie stores per platform and support clean fallback to exported order data.
 - [ ] **Test coverage & static analysis:** Add `FinanceViewModel` unit tests, Compose UI tests, Detekt/ktlint checks, and code coverage reporting in CI.
 - [ ] **Localization & TalkBack accessibility:** Extract hard-coded `Text("...")` strings to `strings.xml` and audit `contentDescription` on icon buttons and charts.
 - [ ] **Baseline Profiles & ABI review:** Add Baseline Profiles / Macrobenchmark and verify whether `armeabi-v7a` is needed for budget Android devices.
 
 ### Phase 3 — Product Roadmap
-- [ ] **Transaction search, filters, tags, undo-on-delete, and bulk edit.**
-- [ ] **Receipt photo attachments & bill OCR.**
+- [x] **Transaction search, filters, tags, undo-on-delete, and bulk edit.**
+- [x] **Receipt photo attachments & bill OCR.**
 - [x] ~~**UPI / SMS / notification expense auto-capture (opt-in, India).**~~ *(Intentionally removed for Google Play Protect & BHIM compliance.)*
 - [x] **True multi-currency FX table & display currency.**
 - [x] **Net worth, debts/loans, budget rollover, and PDF/CSV report export.**
-- [ ] **Small-business module (optional):** Daily cash/UPI closing, inventory tracking, customer/supplier ledger, and Business P&L.
+- [x] **Small-business module (optional):** Daily cash/UPI closing, inventory tracking, customer/supplier ledger, and Business P&L.
 - [x] **Scope decision:** Keep Weight Tracker / Mileage behind optional feature toggles or separate modules.
 
 ## Pre-Play-Store Release Sign-Off Checklist

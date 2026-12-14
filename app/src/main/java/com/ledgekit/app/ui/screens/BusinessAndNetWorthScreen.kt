@@ -21,11 +21,20 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,7 +44,12 @@ import com.ledgekit.app.data.AskLedgeKitEngine
 import com.ledgekit.app.data.BusinessFinanceEngine
 import androidx.compose.ui.platform.LocalContext
 import com.ledgekit.app.data.FxRateStore
+import com.ledgekit.app.data.BusinessKhataAndInventoryStore
+import com.ledgekit.app.data.InventoryItem
+import com.ledgekit.app.data.KhataEntry
+import com.ledgekit.app.data.KhataPartyType
 import com.ledgekit.app.data.NetWorthEngine
+import kotlin.math.roundToLong
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.util.Locale
 
@@ -63,6 +77,9 @@ fun BusinessAndNetWorthScreen(
     val monthlyPnL = remember(state.wallets, state.categories, state.transactions) {
         BusinessFinanceEngine.computeMonthlyPnL(state.wallets, state.categories, state.transactions)
     }
+    var khataSnap by remember(ctx) { mutableStateOf(BusinessKhataAndInventoryStore.load(ctx)) }
+    var showAddKhataDialog by remember { mutableStateOf(false) }
+    var showAddInventoryDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -271,8 +288,187 @@ fun BusinessAndNetWorthScreen(
                 }
             }
 
+            // Customer / Supplier Khata Ledger
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Customer & Supplier Khata",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        TextButton(onClick = { showAddKhataDialog = true }) { Text("+ Entry") }
+                    }
+                    MetricRow(
+                        "Receivables (Customers owe you)",
+                        AskLedgeKitEngine.formatMoney(khataSnap.totalReceivablesPaise, monthlyPnL.currencySymbol),
+                        Color(0xFF34D399)
+                    )
+                    MetricRow(
+                        "Payables (You owe suppliers)",
+                        AskLedgeKitEngine.formatMoney(khataSnap.totalPayablesPaise, monthlyPnL.currencySymbol),
+                        Color(0xFFFB7185)
+                    )
+                    if (khataSnap.khataEntries.isEmpty()) {
+                        Text(
+                            text = "No khata entries yet. Tap + Entry to track customer credit or supplier dues.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        HorizontalDivider()
+                        khataSnap.khataEntries.take(8).forEach { entry ->
+                            MetricRow(
+                                "${entry.partyName} (${if (entry.partyType == KhataPartyType.CUSTOMER) "Customer" else "Supplier"})",
+                                AskLedgeKitEngine.formatMoney(entry.balancePaise, monthlyPnL.currencySymbol),
+                                if (entry.balancePaise >= 0L) Color(0xFF34D399) else Color(0xFFFB7185)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Business Inventory Stock Tracker
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Inventory Stock Tracker",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        TextButton(onClick = { showAddInventoryDialog = true }) { Text("+ Item") }
+                    }
+                    MetricRow(
+                        "Total Stock Value (${khataSnap.inventoryItems.size} items)",
+                        AskLedgeKitEngine.formatMoney(khataSnap.totalStockValuePaise, monthlyPnL.currencySymbol),
+                        MaterialTheme.colorScheme.primary
+                    )
+                    if (khataSnap.lowStockItems.isNotEmpty()) {
+                        Text(
+                            text = "Low stock alert: ${khataSnap.lowStockItems.joinToString(", ") { "${it.name} (${it.quantity} ${it.unit})" }}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFF59E0B),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    if (khataSnap.inventoryItems.isEmpty()) {
+                        Text(
+                            text = "No inventory items yet. Tap + Item to track stock quantities and reorder levels.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        HorizontalDivider()
+                        khataSnap.inventoryItems.take(10).forEach { item ->
+                            MetricRow(
+                                "${item.name} • ${item.quantity} ${item.unit}",
+                                AskLedgeKitEngine.formatMoney(item.stockValuePaise, monthlyPnL.currencySymbol),
+                                if (item.isLowStock) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(Modifier.height(20.dp))
         }
+    }
+
+    if (showAddKhataDialog) {
+        var partyName by remember { mutableStateOf("") }
+        var amountStr by remember { mutableStateOf("") }
+        var partyType by remember { mutableStateOf(KhataPartyType.CUSTOMER) }
+        AlertDialog(
+            onDismissRequest = { showAddKhataDialog = false },
+            title = { Text("Add Khata Entry") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = partyType == KhataPartyType.CUSTOMER,
+                            onClick = { partyType = KhataPartyType.CUSTOMER },
+                            label = { Text("Customer (Receivable)") }
+                        )
+                        FilterChip(
+                            selected = partyType == KhataPartyType.SUPPLIER,
+                            onClick = { partyType = KhataPartyType.SUPPLIER },
+                            label = { Text("Supplier (Payable)") }
+                        )
+                    }
+                    OutlinedTextField(value = partyName, onValueChange = { partyName = it }, label = { Text("Party Name") }, singleLine = true)
+                    OutlinedTextField(value = amountStr, onValueChange = { amountStr = it }, label = { Text("Amount") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val amt = amountStr.trim().toDoubleOrNull() ?: 0.0
+                    if (partyName.isNotBlank() && amt > 0.0) {
+                        val paise = (amt * 100.0).roundToLong()
+                        val signed = if (partyType == KhataPartyType.CUSTOMER) paise else -paise
+                        val nextId = (khataSnap.khataEntries.maxOfOrNull { it.id } ?: 0L) + 1L
+                        val updated = khataSnap.copy(
+                            khataEntries = listOf(KhataEntry(nextId, partyName.trim(), partyType, signed)) + khataSnap.khataEntries
+                        )
+                        BusinessKhataAndInventoryStore.save(ctx, updated)
+                        khataSnap = updated
+                        showAddKhataDialog = false
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showAddKhataDialog = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showAddInventoryDialog) {
+        var itemName by remember { mutableStateOf("") }
+        var qtyStr by remember { mutableStateOf("10") }
+        var costStr by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddInventoryDialog = false },
+            title = { Text("Add Stock Item") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = itemName, onValueChange = { itemName = it }, label = { Text("Item Name") }, singleLine = true)
+                    OutlinedTextField(value = qtyStr, onValueChange = { qtyStr = it }, label = { Text("Quantity") }, singleLine = true)
+                    OutlinedTextField(value = costStr, onValueChange = { costStr = it }, label = { Text("Unit Cost") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val qty = qtyStr.trim().toIntOrNull() ?: 0
+                    val cost = costStr.trim().toDoubleOrNull() ?: 0.0
+                    if (itemName.isNotBlank() && qty >= 0 && cost > 0.0) {
+                        val nextId = (khataSnap.inventoryItems.maxOfOrNull { it.id } ?: 0L) + 1L
+                        val updated = khataSnap.copy(
+                            inventoryItems = listOf(
+                                InventoryItem(nextId, itemName.trim(), "pcs", qty, 5, (cost * 100.0).roundToLong())
+                            ) + khataSnap.inventoryItems
+                        )
+                        BusinessKhataAndInventoryStore.save(ctx, updated)
+                        khataSnap = updated
+                        showAddInventoryDialog = false
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showAddInventoryDialog = false }) { Text("Cancel") } }
+        )
     }
 }
 

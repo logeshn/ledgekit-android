@@ -48,6 +48,11 @@ import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateOnly
 import com.ledgekit.app.viewmodel.FinanceUiState
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.ledgekit.app.data.ReceiptAttachmentStore
+import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.DateTimeFormatters
 import java.util.Calendar
 import java.util.Date
@@ -105,6 +110,40 @@ fun AddTransactionSheet(
     var title by remember(initialTx) { mutableStateOf(initialTx?.title ?: "") }
     var note by remember(initialTx) { mutableStateOf(initialTx?.note ?: "") }
     val context = LocalContext.current
+    var isScanningReceipt by remember { mutableStateOf(false) }
+    val receiptPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            isScanningReceipt = true
+            val savedFile = ReceiptAttachmentStore.saveReceiptCopy(context, uri)
+            if (savedFile != null && !note.contains("[receipt:")) {
+                note = (note.trim() + " [receipt:${savedFile.name}]").trim()
+            }
+            ReceiptAttachmentStore.scanReceiptUri(context, uri) { res ->
+                isScanningReceipt = false
+                res.onSuccess { parsed ->
+                    if (parsed.totalAmountPaise != null && parsed.totalAmountPaise > 0L) {
+                        val major = parsed.totalAmountPaise / 100.0
+                        amountText = if (parsed.totalAmountPaise % 100L == 0L) {
+                            (parsed.totalAmountPaise / 100L).toString()
+                        } else {
+                            String.format(Locale.US, "%.2f", major)
+                        }
+                    }
+                    if (title.isBlank() && !parsed.merchantName.isNullOrBlank()) {
+                        title = parsed.merchantName
+                    }
+                    val msg = buildString {
+                        append("Receipt attached")
+                        parsed.totalAmountPaise?.let { append(" • Total ₹${String.format(Locale.US, "%.2f", it / 100.0)}") }
+                        parsed.merchantName?.let { append(" • $it") }
+                    }
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    Toast.makeText(context, "Receipt attached (OCR unavailable)", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
     var txDateMillis by remember(initialTx) { mutableLongStateOf(initialTx?.dateMillis ?: System.currentTimeMillis()) }
     var isPaid by remember(initialTx) { mutableStateOf(initialTx?.isPaid ?: true) }
     var isRecurring by remember(initialTx) { mutableStateOf(initialTx?.isRecurring ?: false) }
@@ -865,6 +904,36 @@ fun AddTransactionSheet(
                                     ),
                                     modifier = Modifier.fillMaxWidth()
                                 )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    AssistChip(
+                                        onClick = { if (!isScanningReceipt) receiptPickerLauncher.launch("image/*") },
+                                        label = {
+                                            Text(
+                                                if (isScanningReceipt) "Scanning bill..." else "Scan Bill / Receipt",
+                                                fontSize = 11.sp
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.ReceiptLong,
+                                                contentDescription = "Scan bill receipt",
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
+                                    )
+                                    listOf("work", "kulfi", "personal").forEach { quickTag ->
+                                        AssistChip(
+                                            onClick = { note = TransactionTagEngine.appendTag(note, quickTag) },
+                                            label = { Text("#$quickTag", fontSize = 11.sp) }
+                                        )
+                                    }
+                                }
                             } else {
                                 Column(
                                     modifier = Modifier.padding(12.dp),

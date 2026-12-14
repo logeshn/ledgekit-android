@@ -54,6 +54,10 @@ object DateTimeFormatters {
         DateTimeFormatter.ofPattern("MMMM", Locale.US)
     private val DAY_NUMBER: DateTimeFormatter =
         DateTimeFormatter.ofPattern("d", Locale.US)
+    private val COMPACT_DATE: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("yyyyMMdd", Locale.US)
+    private val COMPACT_DATE_TIME: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("yyyyMMdd_HHmm", Locale.US)
 
     fun formatShortDate(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochMilli(millis).atZone(zoneId).format(SHORT_DATE_TIME)
@@ -120,6 +124,9 @@ object DateTimeFormatters {
 
     fun formatDayNumber(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochMilli(millis).atZone(zoneId).format(DAY_NUMBER)
+
+    fun formatCompactTimestamp(millis: Long, hasTime: Boolean, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(millis).atZone(zoneId).format(if (hasTime) COMPACT_DATE_TIME else COMPACT_DATE)
 
     fun formatRelativeDateOnly(
         millis: Long,

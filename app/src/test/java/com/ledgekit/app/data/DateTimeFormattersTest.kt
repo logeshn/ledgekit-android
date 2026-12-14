@@ -33,6 +33,8 @@ class DateTimeFormattersTest {
         assertEquals("December 2026", DateTimeFormatters.formatFullMonthYear(dec13Noon, zone))
         assertEquals("December", DateTimeFormatters.formatFullMonthName(dec13Noon, zone))
         assertEquals("13", DateTimeFormatters.formatDayNumber(dec13Noon, zone))
+        assertEquals("20261213", DateTimeFormatters.formatCompactTimestamp(dec13Noon, false, zone))
+        assertEquals("20261213_1430", DateTimeFormatters.formatCompactTimestamp(dec13Noon, true, zone))
     }
 
     @Test

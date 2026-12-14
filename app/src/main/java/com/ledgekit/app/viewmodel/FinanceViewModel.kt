@@ -481,6 +481,20 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun restoreTransaction(tx: TransactionEntity) = viewModelScope.launch {
         repository.insertTransactionSynced(tx)
     }
+    fun bulkUpdateTransactionCategory(txIds: List<Long>, newCategoryId: Long) = viewModelScope.launch {
+        if (txIds.isEmpty()) return@launch
+        withContext(Dispatchers.IO) {
+            txIds.chunked(400).forEach { chunk -> dao.bulkUpdateCategoryForTransactions(chunk, newCategoryId) }
+        }
+    }
+
+    fun bulkUpdateTransactionWallet(txIds: List<Long>, newWalletId: Long) = viewModelScope.launch {
+        if (txIds.isEmpty()) return@launch
+        withContext(Dispatchers.IO) {
+            txIds.chunked(400).forEach { chunk -> dao.bulkUpdateWalletForTransactions(chunk, newWalletId) }
+        }
+    }
+
     fun bulkDeleteTransactions(txs: List<TransactionEntity>) = viewModelScope.launch {
         val ids = txs.map { it.id }
         if (ids.isNotEmpty()) dao.deleteTransactionsByIds(ids)
