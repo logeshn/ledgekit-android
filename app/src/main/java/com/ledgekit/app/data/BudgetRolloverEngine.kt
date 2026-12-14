@@ -31,38 +31,76 @@ object BudgetRolloverEngine {
         transactions: List<TransactionEntity>,
         rolloverEnabled: Boolean,
         currentMonth: YearMonth = YearMonth.now(),
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        wallets: List<WalletEntity> = emptyList(),
+        selectedWalletId: Long? = null,
+        nowMillis: Long? = null
     ): BudgetRolloverStatus {
         val baseLimitPaise = budget.effectiveLimitAmountPaise.coerceAtLeast(0L)
         val prevMonth = currentMonth.minusMonths(1)
 
         val curStart = currentMonth.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
-        val curEnd = currentMonth.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val rawCurEnd = currentMonth.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val curEnd = if (nowMillis != null) {
+            minOf(rawCurEnd, LedgerQueries.endOfDayExclusiveMillis(nowMillis, zoneId))
+        } else {
+            rawCurEnd
+        }
         val prevStart = prevMonth.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
 
+        // Full BFS over descendant categories (matching LedgerQueries.budgetSpentPaise)
         val allowedCategoryIds: Set<Long>? = budget.categoryId?.let { rootId ->
-            buildSet {
-                add(rootId)
-                categories.filter { it.parentCategoryId == rootId }.forEach { add(it.id) }
+            val result = mutableSetOf(rootId)
+            val queue = ArrayDeque<Long>()
+            queue.add(rootId)
+            while (queue.isNotEmpty()) {
+                val curr = queue.removeFirst()
+                for (cat in categories) {
+                    if (cat.parentCategoryId == curr && result.add(cat.id)) {
+                        queue.add(cat.id)
+                    }
+                }
             }
+            result
         }
+
+        // Canonical wallet & primary-currency scoping
+        val effectiveWalletId = budget.walletId ?: selectedWalletId
+        val scopedTxs = LedgerQueries.scopeTransactions(
+            transactions = transactions,
+            wallets = wallets,
+            selectedWalletId = effectiveWalletId,
+            includeIncomingTransfers = false
+        )
 
         var curSpent = 0L
         var prevSpent = 0L
 
-        for (tx in transactions) {
-            if (!tx.isPaid || tx.type != TxType.EXPENSE) continue
-            if (budget.walletId != null && tx.walletId != budget.walletId) continue
-            if (allowedCategoryIds != null && tx.categoryId !in allowedCategoryIds) continue
+        if (budget.periodDays != 30 && nowMillis != null) {
+            curSpent = LedgerQueries.budgetSpentPaise(
+                budget = budget,
+                transactions = transactions,
+                categories = categories,
+                wallets = wallets,
+                selectedWalletId = selectedWalletId,
+                nowMillis = nowMillis,
+                zoneId = zoneId
+            )
+        } else {
+            for (tx in scopedTxs) {
+                if (!tx.isPaid || tx.type != TxType.EXPENSE) continue
+                if (nowMillis != null && !LedgerQueries.isCounted(tx, nowMillis, zoneId)) continue
+                if (allowedCategoryIds != null && tx.categoryId !in allowedCategoryIds) continue
 
-            if (tx.dateMillis in curStart until curEnd) {
-                curSpent += tx.effectiveAmountPaise
-            } else if (tx.dateMillis in prevStart until curStart) {
-                prevSpent += tx.effectiveAmountPaise
+                if (tx.dateMillis in curStart until curEnd) {
+                    curSpent += tx.effectiveAmountPaise
+                } else if (tx.dateMillis in prevStart until curStart) {
+                    prevSpent += tx.effectiveAmountPaise
+                }
             }
         }
 
-        val rolloverPaise = if (rolloverEnabled && prevSpent > 0L) {
+        val rolloverPaise = if (rolloverEnabled && budget.periodDays == 30 && prevSpent > 0L) {
             (baseLimitPaise - prevSpent).coerceAtLeast(0L)
         } else {
             0L

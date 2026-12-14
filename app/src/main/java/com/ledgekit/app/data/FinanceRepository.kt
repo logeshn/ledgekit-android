@@ -129,8 +129,9 @@ class FinanceRepository(
     suspend fun computeWalletBalancesPaise(): Map<Long, MoneyPaise> {
         val wallets = dao.getWalletsOnce()
         val txs = dao.getTransactionsOnce()
+        val now = System.currentTimeMillis()
         return wallets.associate { w ->
-            w.id to LedgerInvariants.computeWalletBalancePaise(w, txs)
+            w.id to LedgerInvariants.computeWalletBalancePaise(w, txs, nowMillis = now)
         }
     }
 

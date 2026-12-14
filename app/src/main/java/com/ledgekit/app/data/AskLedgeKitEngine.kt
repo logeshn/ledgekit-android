@@ -163,10 +163,14 @@ object AskLedgeKitEngine {
         categories: List<CategoryEntity>,
         transactions: List<TransactionEntity>,
         nowMillis: Long = System.currentTimeMillis(),
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        selectedWalletId: Long? = null,
+        displayCurrencyCode: String? = null,
+        ratesToInr: Map<String, Double> = FxRateStore.DEFAULT_RATES_TO_INR
     ): AskLedgeKitAnswer {
         val q = query.trim().lowercase(Locale.US)
-        val currency = LedgerQueries.primaryCurrencySymbol(wallets)
+        val currency = wallets.firstOrNull { it.id == selectedWalletId }?.currencySymbol?.ifBlank { null }
+            ?: LedgerQueries.primaryCurrencySymbol(wallets)
         if (q.isBlank()) {
             return AskLedgeKitAnswer(
                 headline = "Ask anything about your finances",
@@ -200,13 +204,20 @@ object AskLedgeKitEngine {
         val scopedTransactions = LedgerQueries.scopeTransactions(
             transactions = transactions,
             wallets = wallets,
-            selectedWalletId = null,
+            selectedWalletId = selectedWalletId,
             includeIncomingTransfers = false
         )
 
         // 1. Net worth / total balance / assets
         if (q.contains("net worth") || q.contains("networth") || q.contains("total balance") || q.contains("assets") || q.contains("liabilities")) {
-            val nw = NetWorthEngine.compute(wallets, transactions, nowMillis, zoneId)
+            val nw = NetWorthEngine.compute(
+                wallets = wallets,
+                transactions = transactions,
+                nowMillis = nowMillis,
+                zoneId = zoneId,
+                displayCurrencyCode = displayCurrencyCode,
+                ratesToInr = ratesToInr
+            )
             return AskLedgeKitAnswer(
                 headline = "Current Net Worth",
                 primaryValue = formatMoney(nw.netWorthPaise, nw.currencySymbol),
@@ -219,7 +230,14 @@ object AskLedgeKitEngine {
 
         // 2. Wallet / account balances
         if (q.contains("wallet") || q.contains("accounts") || q.contains("balance")) {
-            val nw = NetWorthEngine.compute(wallets, transactions, nowMillis, zoneId)
+            val nw = NetWorthEngine.compute(
+                wallets = wallets,
+                transactions = transactions,
+                nowMillis = nowMillis,
+                zoneId = zoneId,
+                displayCurrencyCode = displayCurrencyCode,
+                ratesToInr = ratesToInr
+            )
             val balancesByWallet = LedgerQueries.walletBalancesPaise(wallets, transactions, nowMillis, zoneId)
             val walletLines = wallets.map { w ->
                 val bal = balancesByWallet[w.id] ?: w.effectiveInitialBalancePaise
@@ -227,15 +245,16 @@ object AskLedgeKitEngine {
             }
             return AskLedgeKitAnswer(
                 headline = "Wallet Balances",
-                primaryValue = formatMoney(nw.walletAssetsPaise - nw.walletLiabilitiesPaise, currency),
+                primaryValue = formatMoney(nw.walletAssetsPaise - nw.walletLiabilitiesPaise, nw.currencySymbol),
                 details = walletLines.ifEmpty { listOf("No wallets found.") }
             )
         }
 
-        // 3. Debts / owe / lent / borrowed / IOU
+        // 3. Debts / owe / lent / borrowed / IOU (same wallet/currency scope as Home)
         if (q.contains("owe") || q.contains("debt") || q.contains("borrow") || q.contains("lent") || q.contains("loan") || q.contains("iou") || q.contains("receiv")) {
-            val nw = NetWorthEngine.compute(wallets, transactions, nowMillis, zoneId)
-            val netDebtPosition = nw.lentReceivablesPaise - nw.borrowedPayablesPaise
+            val lentPaise = LedgerQueries.lentPaise(scopedTransactions, nowMillis = nowMillis, zoneId = zoneId)
+            val borrowedPaise = LedgerQueries.borrowedPaise(scopedTransactions, nowMillis = nowMillis, zoneId = zoneId)
+            val netDebtPosition = lentPaise - borrowedPaise
             val debtTxs = scopedTransactions.filter {
                 LedgerQueries.isCounted(it, nowMillis, zoneId) &&
                     (it.type == TxType.BORROWED || it.type == TxType.LENT)
@@ -250,8 +269,8 @@ object AskLedgeKitEngine {
                     "${formatMoney(netDebtPosition, currency)} net payable"
                 },
                 details = listOf(
-                    "Others owe you (Lent): ${formatMoney(nw.lentReceivablesPaise, currency)}",
-                    "You owe others (Borrowed): ${formatMoney(nw.borrowedPayablesPaise, currency)}"
+                    "Others owe you (Lent): ${formatMoney(lentPaise, currency)}",
+                    "You owe others (Borrowed): ${formatMoney(borrowedPaise, currency)}"
                 ),
                 matchingTransactions = debtTxs
             )
@@ -359,18 +378,25 @@ object AskLedgeKitEngine {
             )
         }
 
-        // 8. Category breakdown
+        // 8. Category breakdown (grouped by parent category to match Analytics & LedgerQueries)
         if (q.contains("breakdown") || q.contains("categories") || q.contains("by category")) {
-            val expenses = periodTxs.filter { it.type == TxType.EXPENSE }
-            val totalExp = expenses.sumOf { it.effectiveAmountPaise }.coerceAtLeast(1L)
-            val byCat = expenses.groupBy { catMap[it.categoryId]?.name ?: "Uncategorized" }
-                .map { (name, list) -> name to list.sumOf { it.effectiveAmountPaise } }
+            val byParent = LedgerQueries.expenseByCategoryPaise(
+                transactions = scopedTransactions,
+                categories = categories,
+                range = periodRange,
+                nowMillis = nowMillis,
+                zoneId = zoneId
+            )
+            val totalExpPaise = byParent.values.sum()
+            val totalExpDenom = totalExpPaise.coerceAtLeast(1L)
+            val byCat = byParent.entries
+                .map { (parentId, sum) -> (catMap[parentId]?.name ?: "Uncategorized") to sum }
                 .sortedByDescending { it.second }
             return AskLedgeKitAnswer(
                 headline = "Category Breakdown ($periodLabel)",
-                primaryValue = formatMoney(expenses.sumOf { it.effectiveAmountPaise }, currency),
+                primaryValue = formatMoney(totalExpPaise, currency),
                 details = byCat.take(5).map { (name, amt) ->
-                    val pct = (amt * 100.0) / totalExp
+                    val pct = (amt * 100.0) / totalExpDenom
                     "$name: ${formatMoney(amt, currency)} (${String.format(Locale.US, "%.0f%%", pct)})"
                 }.ifEmpty { listOf("No paid expenses in $periodLabel.") }
             )
@@ -402,15 +428,25 @@ object AskLedgeKitEngine {
             .maxByOrNull { it.name.length }
 
         if (matchedCategory != null) {
-            val catIds = buildSet {
-                add(matchedCategory.id)
-                categories.filter { it.parentCategoryId == matchedCategory.id }.forEach { add(it.id) }
+            val catIds = mutableSetOf(matchedCategory.id)
+            val queue = ArrayDeque<Long>()
+            queue.add(matchedCategory.id)
+            while (queue.isNotEmpty()) {
+                val curr = queue.removeFirst()
+                for (cat in categories) {
+                    if (cat.parentCategoryId == curr && catIds.add(cat.id)) {
+                        queue.add(cat.id)
+                    }
+                }
             }
-            var matches = periodTxs.filter { it.categoryId in catIds }.sortedByDescending { it.dateMillis }
+            val targetType = if (matchedCategory.isIncome) TxType.INCOME else TxType.EXPENSE
+            var matches = periodTxs
+                .filter { it.type == targetType && it.categoryId in catIds }
+                .sortedByDescending { it.dateMillis }
             var effectiveLabel = periodLabel
             if (matches.isEmpty() && !period.wasExplicit) {
                 matches = scopedTransactions.filter {
-                    LedgerQueries.isCounted(it, nowMillis, zoneId) && it.categoryId in catIds
+                    LedgerQueries.isCounted(it, nowMillis, zoneId) && it.type == targetType && it.categoryId in catIds
                 }.sortedByDescending { it.dateMillis }
                 if (matches.isNotEmpty()) effectiveLabel = "All Time"
             }
@@ -433,7 +469,10 @@ object AskLedgeKitEngine {
             .toList()
 
         if (searchTokens.isNotEmpty()) {
+            val wantsIncomeSearch = q.contains("income") || q.contains("earned") || q.contains("salary") || q.contains("received")
+            val targetSearchType = if (wantsIncomeSearch) TxType.INCOME else TxType.EXPENSE
             fun matchesTokens(tx: TransactionEntity): Boolean {
+                if (tx.type != targetSearchType) return false
                 val hay = "${tx.title} ${tx.note} ${catMap[tx.categoryId]?.name.orEmpty()}".lowercase(Locale.US)
                 return searchTokens.all { tok -> hay.contains(tok) }
             }
@@ -509,8 +548,14 @@ object AskLedgeKitEngine {
         val expTxs = periodTxs.filter { it.type == TxType.EXPENSE }
         val totalExp = LedgerQueries.expensePaise(scopedTransactions, periodRange, nowMillis, zoneId)
         val totalInc = LedgerQueries.incomePaise(scopedTransactions, periodRange, nowMillis, zoneId)
-        val topCats = expTxs.groupBy { catMap[it.categoryId]?.name ?: "Uncategorized" }
-            .map { (n, l) -> n to l.sumOf { it.effectiveAmountPaise } }
+        val topCats = LedgerQueries.expenseByCategoryPaise(
+            transactions = scopedTransactions,
+            categories = categories,
+            range = periodRange,
+            nowMillis = nowMillis,
+            zoneId = zoneId
+        ).entries
+            .map { (parentId, sum) -> (catMap[parentId]?.name ?: "Uncategorized") to sum }
             .sortedByDescending { it.second }
             .take(3)
             .joinToString(", ") { (n, a) -> "$n (${formatMoney(a, currency)})" }

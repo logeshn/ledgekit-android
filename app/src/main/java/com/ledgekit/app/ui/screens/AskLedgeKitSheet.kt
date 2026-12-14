@@ -56,8 +56,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import com.ledgekit.app.data.AskLedgeKitAnswer
 import com.ledgekit.app.data.AskLedgeKitEngine
+import com.ledgekit.app.data.FxRateStore
 import com.ledgekit.app.data.effectiveAmountPaise
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.D3Radii
@@ -81,7 +83,10 @@ fun AskLedgeKitSheet(
     val chatTurns = remember { mutableStateListOf<AskChatTurn>() }
     val listState = rememberLazyListState()
 
-    val sym = state.wallets.firstOrNull()?.currencySymbol ?: "₹"
+    val ctx = LocalContext.current
+    val displayCurrencyCode = remember(ctx) { FxRateStore.getDisplayCurrencyCode(ctx) }
+    val fxRates = remember(ctx) { FxRateStore.getEffectiveRatesToInr(ctx) }
+    val sym = state.totalBalanceCurrencySymbol
 
     fun sendQuestion(raw: String) {
         val cleaned = raw.trim()
@@ -90,7 +95,10 @@ fun AskLedgeKitSheet(
             query = cleaned,
             wallets = state.wallets,
             categories = state.categories,
-            transactions = state.transactions
+            transactions = state.transactions,
+            selectedWalletId = state.selectedWalletId,
+            displayCurrencyCode = displayCurrencyCode,
+            ratesToInr = fxRates
         )
         chatTurns.add(AskChatTurn(id = nextTurnId++, question = cleaned, answer = answer))
         draftQuery = ""

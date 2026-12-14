@@ -72,11 +72,19 @@ object MonthlyReportPdfGenerator {
         val savingsRate = if (totalInc > 0L) (netSavings * 100.0) / totalInc else 0.0
 
         val expDenom = totalExp.coerceAtLeast(1L)
-        val catRows = expenses
-            .groupBy { catMap[it.categoryId]?.name ?: "Uncategorized" }
-            .map { (name, list) ->
-                val sum = list.sumOf { it.effectiveAmountPaise }
-                CategoryReportRow(name = name, amountPaise = sum, percent = (sum * 100.0) / expDenom)
+        val catRows = LedgerQueries.expenseByCategoryPaise(
+            transactions = scopedTxs,
+            categories = categories,
+            range = monthRange,
+            nowMillis = nowMillis,
+            zoneId = zoneId
+        ).entries
+            .map { (parentId, sum) ->
+                CategoryReportRow(
+                    name = catMap[parentId]?.name ?: "Uncategorized",
+                    amountPaise = sum,
+                    percent = (sum * 100.0) / expDenom
+                )
             }
             .sortedByDescending { it.amountPaise }
             .take(8)
@@ -86,8 +94,10 @@ object MonthlyReportPdfGenerator {
         val monthName = yearMonth.month.getDisplayName(TextStyle.FULL, Locale.US)
         val monthLabel = "$monthName ${yearMonth.year}"
 
-        val midMonthMillis = yearMonth.atDay(15).atStartOfDay(zoneId).toInstant().toEpochMilli()
-        val bizPnl = BusinessFinanceEngine.computeMonthlyPnL(wallets, categories, transactions, midMonthMillis, zoneId)
+        // Clamp to end of requested month or `nowMillis` so past months include full days 1..31
+        // while the current month still excludes future-dated rows.
+        val bizAnchorMillis = minOf(nowMillis, monthRange.endExclusive - 1L)
+        val bizPnl = BusinessFinanceEngine.computeMonthlyPnL(wallets, categories, transactions, bizAnchorMillis, zoneId)
             .takeIf { it.revenuePaise > 0L || it.cogsPaise > 0L || it.operatingExpensePaise > 0L }
 
         return MonthlyReportData(

@@ -107,10 +107,12 @@ object InsightsEngine {
         rangeDays: Int?,
         excludeFixed: Boolean,
         nowMillis: Long = System.currentTimeMillis(),
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        rangeOverride: TimeRange? = null,
+        currencySymbol: String = "₹"
     ): ExpenseIntelligence {
         val catMap = categories.associateBy { it.id }
-        val range = if (rangeDays != null) {
+        val range = rangeOverride ?: if (rangeDays != null) {
             LedgerQueries.rollingDays(rangeDays, nowMillis, zoneId)
         } else {
             LedgerQueries.allTime(nowMillis, zoneId)
@@ -249,7 +251,7 @@ object InsightsEngine {
 
         val byDay = enriched.groupBy { it.dateKey }.mapValues { (_, l) -> sumMajor(l) }
         val peakEntry = byDay.maxByOrNull { it.value }
-        val peakDayLabel = if (peakEntry != null) "${peakEntry.key} · ₹${peakEntry.value.toInt()}" else "—"
+        val peakDayLabel = if (peakEntry != null) "${peakEntry.key} · $currencySymbol${peakEntry.value.toInt()}" else "—"
 
         val wkndRows = enriched.filter { it.dow >= 5 }
         val wkdayRows = enriched.filter { it.dow < 5 }
@@ -264,9 +266,9 @@ object InsightsEngine {
             val spanDays = ((maxT - minT) / 86_400_000.0).coerceAtLeast(1.0)
             val every = spanDays / (onlineRows.size - 1).coerceAtLeast(1)
             val avgO = sumMajor(onlineRows) / onlineRows.size
-            "1 order / ${String.format(Locale.US, "%.1f", every)}d · ₹${avgO.toInt()} avg"
+            "1 order / ${String.format(Locale.US, "%.1f", every)}d · $currencySymbol${avgO.toInt()} avg"
         } else if (onlineRows.size == 1) {
-            "1 order · ₹${Money.fromPaise(onlineRows.first().tx.effectiveAmountPaise).toInt()}"
+            "1 order · $currencySymbol${Money.fromPaise(onlineRows.first().tx.effectiveAmountPaise).toInt()}"
         } else "No online orders"
 
         val dowTotalsPaise = LongArray(7)

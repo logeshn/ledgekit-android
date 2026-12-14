@@ -77,13 +77,22 @@ fun BudgetsGoalsScreen(
             }
         }
 
-        items(state.budgets, key = { "b_${it.id}" }) { b ->
-            val rolloverStatus = remember(b, state.categories, state.transactions, rolloverEnabled) {
+        val visibleBudgets = state.budgets.filter { b ->
+            state.selectedWalletId == null || b.walletId == null || b.walletId == state.selectedWalletId
+        }
+        items(visibleBudgets, key = { "b_${it.id}" }) { b ->
+            val budgetCurrencySymbol = state.wallets.firstOrNull { it.id == (b.walletId ?: state.selectedWalletId) }
+                ?.currencySymbol?.ifBlank { null }
+                ?: state.totalBalanceCurrencySymbol
+            val rolloverStatus = remember(b, state.categories, state.transactions, state.wallets, state.selectedWalletId, rolloverEnabled) {
                 BudgetRolloverEngine.compute(
                     budget = b,
                     categories = state.categories,
                     transactions = state.transactions,
-                    rolloverEnabled = rolloverEnabled
+                    rolloverEnabled = rolloverEnabled,
+                    wallets = state.wallets,
+                    selectedWalletId = state.selectedWalletId,
+                    nowMillis = System.currentTimeMillis()
                 )
             }
             val spent = rolloverStatus.currentMonthSpentPaise / 100.0
@@ -104,7 +113,7 @@ fun BudgetsGoalsScreen(
                             )
                             if (rolloverEnabled && rolloverBonus > 0.0) {
                                 Text(
-                                    text = "+${formatINR(rolloverBonus)} rolled over from last month (limit ${formatINR(effectiveLimit)})",
+                                    text = "+${formatINR(rolloverBonus, budgetCurrencySymbol)} rolled over from last month (limit ${formatINR(effectiveLimit, budgetCurrencySymbol)})",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color(0xFF10B981)
                                 )
@@ -122,12 +131,14 @@ fun BudgetsGoalsScreen(
                         LedgeKitAnimatedAmount(
                             amount = spent,
                             prefix = "Spent ",
+                            formatter = { formatINR(it, budgetCurrencySymbol) },
                             color = cs.textSecondary,
                             style = LedgeKitTextStyles.Caption4
                         )
                         LedgeKitAnimatedAmount(
                             amount = rolloverStatus.remainingPaise / 100.0,
                             prefix = "Left ",
+                            formatter = { formatINR(it, budgetCurrencySymbol) },
                             color = cs.textPrimary,
                             style = LedgeKitTextStyles.Caption3
                         )

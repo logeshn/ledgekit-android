@@ -45,6 +45,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private enum class InsightRange(val label: String, val days: Int?) {
+    THIS_MONTH("This Month", null),
     DAYS_7("Last 7 days", 7),
     DAYS_30("Last 30 days", 30),
     DAYS_90("Last 90 days", 90),
@@ -107,11 +108,22 @@ fun AnalyticsScreen(
     }
 
     val activeRange = remember(selectedRange, state.transactions) {
-        selectedRange.days?.let { LedgerQueries.rollingDays(it) } ?: LedgerQueries.allTime()
+        when (selectedRange) {
+            InsightRange.THIS_MONTH -> LedgerQueries.currentCalendarMonth()
+            InsightRange.ALL -> LedgerQueries.allTime()
+            else -> LedgerQueries.rollingDays(selectedRange.days ?: 30)
+        }
     }
 
-    val intel = remember(scopedTransactions, state.categories, selectedRange, excludeFixed) {
-        InsightsEngine.compute(scopedTransactions, state.categories, selectedRange.days, excludeFixed)
+    val intel = remember(scopedTransactions, state.categories, selectedRange, activeRange, excludeFixed, activeCurrencySymbol) {
+        InsightsEngine.compute(
+            transactions = scopedTransactions,
+            categories = state.categories,
+            rangeDays = selectedRange.days,
+            excludeFixed = excludeFixed,
+            rangeOverride = activeRange,
+            currencySymbol = activeCurrencySymbol
+        )
     }
 
     val catMap = remember(state.categories) { state.categories.associateBy { it.id } }
@@ -481,7 +493,7 @@ fun AnalyticsScreen(
                                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                             Text(b.monthKey, color = Color(0xFFCBD5E1), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                            Text("${formatINR(tot)} (Online ${formatCompactINR(b.online, state.totalBalanceCurrencySymbol)})", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                            Text("${formatINR(tot)} (Online ${formatCompactINR(b.online, activeCurrencySymbol)})", color = Color(0xFF94A3B8), fontSize = 11.sp)
                                         }
                                         Row(
                                             modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)
@@ -522,7 +534,7 @@ fun AnalyticsScreen(
                                         verticalArrangement = Arrangement.Bottom,
                                         modifier = Modifier.weight(1f).fillMaxHeight()
                                     ) {
-                                        Text(formatCompactINR(v, state.totalBalanceCurrencySymbol), fontSize = 9.sp, color = Color(0xFF94A3B8), maxLines = 1)
+                                        Text(formatCompactINR(v, activeCurrencySymbol), fontSize = 9.sp, color = Color(0xFF94A3B8), maxLines = 1)
                                         Spacer(Modifier.height(4.dp))
                                         Box(
                                             modifier = Modifier
@@ -552,7 +564,8 @@ fun AnalyticsScreen(
                             node = catNode,
                             expandedTileId = expandedTileId,
                             onToggleTile = { id -> expandedTileId = if (expandedTileId == id) null else id },
-                            state = state
+                            state = state,
+                            currencySymbol = activeCurrencySymbol
                         )
                     }
                 }
@@ -603,6 +616,7 @@ fun AnalyticsScreen(
                                         title = "${r.name} Orders (${matchingTxs.size})",
                                         txs = matchingTxs,
                                         state = state,
+                                        currencySymbol = activeCurrencySymbol,
                                         onHide = { expandedTileId = null }
                                     )
                                 }
@@ -645,9 +659,9 @@ fun AnalyticsScreen(
                                 }
                             }
 
-                            SimSliderRow("Cut Online Food Orders", cutOnlinePct, saveOnline) { cutOnlinePct = it }
-                            SimSliderRow("Cut Snacks & Tea/Coffee", cutSnacksPct, saveSnacks) { cutSnacksPct = it }
-                            SimSliderRow("Cut Shopping & Entertainment", cutShopPct, saveShop) { cutShopPct = it }
+                            SimSliderRow("Cut Online Food Orders", cutOnlinePct, saveOnline, activeCurrencySymbol) { cutOnlinePct = it }
+                            SimSliderRow("Cut Snacks & Tea/Coffee", cutSnacksPct, saveSnacks, activeCurrencySymbol) { cutSnacksPct = it }
+                            SimSliderRow("Cut Shopping & Entertainment", cutShopPct, saveShop, activeCurrencySymbol) { cutShopPct = it }
 
                             Text(
                                 text = "Total Monthly Savings: ${formatINR(monthlySave)} / mo",
@@ -735,7 +749,7 @@ fun AnalyticsScreen(
                                 Text(formatINR(h.total), color = Color(0xFFF59E0B), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                             if (isExp) {
-                                InlineTxDrillDown("${h.title} (${matchingTxs.size})", matchingTxs, state) { expandedTileId = null }
+                                InlineTxDrillDown("${h.title} (${matchingTxs.size})", matchingTxs, state, activeCurrencySymbol) { expandedTileId = null }
                             }
                         }
                     }
@@ -791,8 +805,8 @@ fun AnalyticsScreen(
                                 Box(Modifier.weight(discPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(D3Colors.SignalPrimary))
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Essential $essPct% (${formatCompactINR(intel.essentialSpend, state.totalBalanceCurrencySymbol)})", color = Color(0xFF10B981), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Discretionary $discPct% (${formatCompactINR(intel.discretionarySpend, state.totalBalanceCurrencySymbol)})", color = D3Colors.SignalBright, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Essential $essPct% (${formatCompactINR(intel.essentialSpend, activeCurrencySymbol)})", color = Color(0xFF10B981), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Discretionary $discPct% (${formatCompactINR(intel.discretionarySpend, activeCurrencySymbol)})", color = D3Colors.SignalBright, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -840,11 +854,11 @@ fun AnalyticsScreen(
 }
 
 @Composable
-private fun SimSliderRow(label: String, pct: Float, monthlySave: Double, onChange: (Float) -> Unit) {
+private fun SimSliderRow(label: String, pct: Float, monthlySave: Double, currencySymbol: String = "₹", onChange: (Float) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, color = Color(0xFFE2E8F0), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text("${pct.roundToInt()}% (Saves ${formatINR(monthlySave)}/mo)", color = Color(0xFFA5B4FC), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("${pct.roundToInt()}% (Saves ${formatINR(monthlySave, currencySymbol)}/mo)", color = Color(0xFFA5B4FC), fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
         Slider(value = pct, onValueChange = onChange, valueRange = 0f..100f, steps = 19)
     }
@@ -889,7 +903,8 @@ private fun CategoryTreeSection(
     node: CategoryTreeNode,
     expandedTileId: String?,
     onToggleTile: (String) -> Unit,
-    state: FinanceUiState
+    state: FinanceUiState,
+    currencySymbol: String = "₹"
 ) {
     val isParentExpanded = expandedTileId == node.id
 
@@ -922,13 +937,13 @@ private fun CategoryTreeSection(
             }
 
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("▾ ${formatINR(node.amount)}", color = Color(0xFFFF6B6B), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("▾ ${formatINR(node.amount, currencySymbol)}", color = Color(0xFFFF6B6B), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text("${node.txCount} transactions", color = Color(0xFF94A3B8), fontSize = 12.sp)
             }
         }
 
         if (isParentExpanded) {
-            InlineTxDrillDown("${node.name} Transactions (${node.txs.size})", node.txs, state) { onToggleTile(node.id) }
+            InlineTxDrillDown("${node.name} Transactions (${node.txs.size})", node.txs, state, currencySymbol) { onToggleTile(node.id) }
         }
 
         node.subcategories.forEachIndexed { idx, sub ->
@@ -975,7 +990,7 @@ private fun CategoryTreeSection(
                         }
                         Spacer(Modifier.width(8.dp))
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("▾ ${formatINR(sub.amount)}", color = Color(0xFFFF6B6B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("▾ ${formatINR(sub.amount, currencySymbol)}", color = Color(0xFFFF6B6B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             Text("${sub.txCount} transactions", color = Color(0xFF94A3B8), fontSize = 12.sp)
                         }
                     }
@@ -983,7 +998,7 @@ private fun CategoryTreeSection(
 
                 if (isSubExpanded) {
                     Box(modifier = Modifier.padding(start = 54.dp, bottom = 6.dp)) {
-                        InlineTxDrillDown("${sub.name} (${sub.txs.size})", sub.txs, state) { onToggleTile(sub.id) }
+                        InlineTxDrillDown("${sub.name} (${sub.txs.size})", sub.txs, state, currencySymbol) { onToggleTile(sub.id) }
                     }
                 }
             }
@@ -996,6 +1011,7 @@ private fun InlineTxDrillDown(
     title: String,
     txs: List<TransactionEntity>,
     state: FinanceUiState,
+    currencySymbol: String = "₹",
     onHide: () -> Unit
 ) {
     Surface(
@@ -1026,7 +1042,7 @@ private fun InlineTxDrillDown(
                         if (tx.note.isNotBlank()) Text(tx.note, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(formatINR(Money.fromPaise(tx.effectiveAmountPaise)), color = if (tx.type == TxType.INCOME) Color(0xFF22C55E) else Color(0xFFFF6B6B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(formatINR(Money.fromPaise(tx.effectiveAmountPaise), currencySymbol), color = if (tx.type == TxType.INCOME) Color(0xFF22C55E) else Color(0xFFFF6B6B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
             if (txs.size > 25) {

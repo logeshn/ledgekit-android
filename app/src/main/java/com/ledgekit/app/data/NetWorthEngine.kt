@@ -51,6 +51,15 @@ object NetWorthEngine {
             .toInstant()
             .toEpochMilli() - 1L
 
+        // When displayCurrencyCode is null (no FX conversion requested), restrict totals to
+        // primary-currency wallets so multi-currency balances are never summed raw.
+        val includedWalletIds: Set<Long> = if (displayCurrencyCode != null) {
+            wallets.map { it.id }.toSet()
+        } else {
+            LedgerQueries.primaryCurrencyWalletIds(wallets)
+        }
+        val scopedWallets = if (includedWalletIds.isEmpty()) wallets else wallets.filter { it.id in includedWalletIds }
+
         val walletCodeById = wallets.associate { it.id to FxRateStore.resolveCodeFromSymbol(it.currencySymbol) }
         fun toDisplay(paise: Long, walletId: Long): Long {
             val target = displayCurrencyCode ?: return paise
@@ -58,37 +67,28 @@ object NetWorthEngine {
             return FxRateStore.convertPaise(paise, src, target, ratesToInr)
         }
 
-        val balances = wallets.associate { it.id to it.effectiveInitialBalancePaise }.toMutableMap()
+        val balances = LedgerQueries.walletBalancesPaise(wallets, transactions, nowMillis, zoneId)
         var lentPaise = 0L
         var borrowedPaise = 0L
 
         for (tx in transactions) {
-            if (!tx.isPaid || tx.dateMillis > endOfTodayMillis) continue
+            if (!LedgerQueries.isCounted(tx, nowMillis, zoneId)) continue
+            if (includedWalletIds.isNotEmpty() && tx.walletId !in includedWalletIds) continue
             val amt = tx.effectiveAmountPaise
             when (tx.type) {
-                TxType.INCOME -> balances[tx.walletId] = (balances[tx.walletId] ?: 0L) + amt
-                TxType.EXPENSE -> balances[tx.walletId] = (balances[tx.walletId] ?: 0L) - amt
-                TxType.TRANSFER -> {
-                    balances[tx.walletId] = (balances[tx.walletId] ?: 0L) - amt
-                    tx.toWalletId?.let { balances[it] = (balances[it] ?: 0L) + amt }
-                }
-                TxType.BORROWED -> {
-                    balances[tx.walletId] = (balances[tx.walletId] ?: 0L) + amt
-                    borrowedPaise += toDisplay(amt, tx.walletId)
-                }
-                TxType.LENT -> {
-                    balances[tx.walletId] = (balances[tx.walletId] ?: 0L) - amt
-                    lentPaise += toDisplay(amt, tx.walletId)
-                }
+                TxType.BORROWED -> borrowedPaise += toDisplay(amt, tx.walletId)
+                TxType.LENT -> lentPaise += toDisplay(amt, tx.walletId)
             }
         }
 
         var walletAssets = 0L
         var walletLiabilities = 0L
-        val rows = wallets.map { w ->
-            val rawBal = balances[w.id] ?: 0L
+        val rows = scopedWallets.map { w ->
+            val rawBal = balances[w.id] ?: w.effectiveInitialBalancePaise
             val displayBal = toDisplay(rawBal, w.id)
-            val liability = isLiabilityWallet(w.name) || rawBal < 0L
+            // Negative balance is always a liability; a named credit/loan wallet with a positive
+            // balance (overpayment/credit) is treated as an asset so Home & Net Worth never flip signs.
+            val liability = rawBal < 0L || (isLiabilityWallet(w.name) && rawBal <= 0L)
             if (liability) {
                 walletLiabilities += kotlin.math.abs(displayBal)
             } else {
