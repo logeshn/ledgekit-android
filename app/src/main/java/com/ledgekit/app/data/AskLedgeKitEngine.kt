@@ -286,8 +286,8 @@ object AskLedgeKitEngine {
         if (q.contains("increase") || q.contains("compare") || q.contains("spike") || q.contains("vs last")) {
             val curRange = LedgerQueries.calendarMonth(currentYm, zoneId)
             val prevRange = LedgerQueries.calendarMonth(prevYm, zoneId)
-            val curByCat = LedgerQueries.expenseByCategoryPaise(scopedTransactions, curRange, nowMillis, zoneId)
-            val prevByCat = LedgerQueries.expenseByCategoryPaise(scopedTransactions, prevRange, nowMillis, zoneId)
+            val curByCat = LedgerQueries.expenseByCategoryPaise(scopedTransactions, categories, curRange, nowMillis = nowMillis, zoneId = zoneId)
+            val prevByCat = LedgerQueries.expenseByCategoryPaise(scopedTransactions, categories, prevRange, nowMillis = nowMillis, zoneId = zoneId)
 
             val allCatIds = (curByCat.keys + prevByCat.keys).distinct()
             val deltas = allCatIds.map { cid ->

@@ -215,7 +215,7 @@ class CrossScreenCalculationConsistencyTest {
         // 7. Analytics range total == sum of category tree == InsightsEngine.totalSpend
         val last30Range = LedgerQueries.rollingDays(30, nowMillis, zone)
         val analyticsRangeExpPaise = LedgerQueries.expensePaise(scoped, last30Range, nowMillis, zone)
-        val categoryBreakdownSumPaise = LedgerQueries.expenseByCategoryPaise(scoped, last30Range, nowMillis, zone).values.sum()
+        val categoryBreakdownSumPaise = LedgerQueries.expenseByCategoryPaise(scoped, categories, last30Range, nowMillis = nowMillis, zoneId = zone).values.sum()
         val insights30 = InsightsEngine.compute(
             transactions = scoped,
             categories = categories,
