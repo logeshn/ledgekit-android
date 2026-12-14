@@ -48,19 +48,26 @@ object MonthlyReportPdfGenerator {
         categories: List<CategoryEntity>,
         transactions: List<TransactionEntity>,
         yearMonth: YearMonth = YearMonth.now(),
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        nowMillis: Long = System.currentTimeMillis()
     ): MonthlyReportData {
-        val currency = wallets.firstOrNull()?.currencySymbol?.ifBlank { "₹" } ?: "₹"
-        val startMillis = yearMonth.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
-        val endMillis = yearMonth.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val currency = LedgerQueries.primaryCurrencySymbol(wallets)
+        val monthRange = LedgerQueries.calendarMonth(yearMonth, zoneId)
         val catMap = categories.associateBy { it.id }
 
-        val monthTxs = transactions.filter { it.isPaid && it.dateMillis in startMillis until endMillis }
+        val scopedTxs = LedgerQueries.scopeTransactions(
+            transactions = transactions,
+            wallets = wallets,
+            selectedWalletId = null,
+            includeIncomingTransfers = false
+        )
+        val monthTxs = scopedTxs.filter {
+            LedgerQueries.isCounted(it, nowMillis, zoneId) && it.dateMillis in monthRange
+        }
         val expenses = monthTxs.filter { it.type == TxType.EXPENSE }
-        val incomes = monthTxs.filter { it.type == TxType.INCOME }
 
-        val totalInc = incomes.sumOf { it.effectiveAmountPaise }
-        val totalExp = expenses.sumOf { it.effectiveAmountPaise }
+        val totalInc = LedgerQueries.incomePaise(scopedTxs, monthRange, nowMillis, zoneId)
+        val totalExp = LedgerQueries.expensePaise(scopedTxs, monthRange, nowMillis, zoneId)
         val netSavings = totalInc - totalExp
         val savingsRate = if (totalInc > 0L) (netSavings * 100.0) / totalInc else 0.0
 
@@ -103,9 +110,10 @@ object MonthlyReportPdfGenerator {
         categories: List<CategoryEntity>,
         transactions: List<TransactionEntity>,
         yearMonth: YearMonth = YearMonth.now(),
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        nowMillis: Long = System.currentTimeMillis()
     ): File {
-        val data = buildMonthlyReportData(wallets, categories, transactions, yearMonth, zoneId)
+        val data = buildMonthlyReportData(wallets, categories, transactions, yearMonth, zoneId, nowMillis)
         val catMap = categories.associateBy { it.id }
 
         val pageWidth = 595

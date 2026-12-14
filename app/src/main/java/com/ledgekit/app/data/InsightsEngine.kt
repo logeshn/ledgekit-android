@@ -98,26 +98,37 @@ object InsightsEngine {
         return out
     }
 
+    private fun sumMajor(rows: List<EnrichedExpense>): Double =
+        Money.fromPaise(rows.sumOf { it.tx.effectiveAmountPaise })
+
     fun compute(
         transactions: List<TransactionEntity>,
         categories: List<CategoryEntity>,
         rangeDays: Int?,
-        excludeFixed: Boolean
+        excludeFixed: Boolean,
+        nowMillis: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
     ): ExpenseIntelligence {
         val catMap = categories.associateBy { it.id }
-        val cutoffMillis = if (rangeDays != null) {
-            System.currentTimeMillis() - rangeDays.toLong() * 86_400_000L
-        } else 0L
+        val range = if (rangeDays != null) {
+            LedgerQueries.rollingDays(rangeDays, nowMillis, zoneId)
+        } else {
+            LedgerQueries.allTime(nowMillis, zoneId)
+        }
 
         val enriched = transactions
-            .filter { it.isPaid && it.type == TxType.EXPENSE && it.dateMillis >= cutoffMillis }
+            .filter { tx ->
+                LedgerQueries.isCounted(tx, nowMillis, zoneId) &&
+                    tx.type == TxType.EXPENSE &&
+                    tx.dateMillis in range
+            }
             .map { tx ->
                 val cat = catMap[tx.categoryId]
                 val parent = cat?.parentCategoryId?.let { catMap[it] }
                 val parentName = parent?.name ?: cat?.name ?: "Other"
                 val subName = if (parent != null) (cat?.name ?: "") else ""
 
-                val zdt = Instant.ofEpochMilli(tx.dateMillis).atZone(ZoneId.systemDefault())
+                val zdt = Instant.ofEpochMilli(tx.dateMillis).atZone(zoneId)
                 val dKey = dateFmt.format(zdt)
                 val mKey = monthFmt.format(zdt)
                 val dow = zdt.dayOfWeek.value - 1
@@ -182,13 +193,11 @@ object InsightsEngine {
             }
             .filter { e ->
                 if (!excludeFixed) true
-                else {
-                    val fixedRe = Regex("\\b(?:rent|business)\\b", RegexOption.IGNORE_CASE)
-                    !fixedRe.containsMatchIn(e.parentCategory) && !fixedRe.containsMatchIn(e.subCategory)
-                }
+                else !LedgerQueries.isFixedExpenseCategory(e.parentCategory, e.subCategory)
             }
 
-        val totalSpend = enriched.sumOf { it.tx.amount }
+        val totalSpendPaise = enriched.sumOf { it.tx.effectiveAmountPaise }
+        val totalSpend = Money.fromPaise(totalSpendPaise)
         val txCount = enriched.size
         val activeDays = enriched.map { it.dateKey }.toSet().size
         val avgDaily = if (activeDays > 0) totalSpend / activeDays else 0.0
@@ -200,16 +209,16 @@ object InsightsEngine {
         val zomatoRows = onlineRows.filter { it.platform == "Zomato" }
 
         val cityTotals = enriched.groupBy { it.city }
-            .mapValues { (_, list) -> list.sumOf { it.tx.amount } }
+            .mapValues { (_, list) -> sumMajor(list) }
             .toList()
             .sortedByDescending { it.second }
             .toMap()
 
         val karurSpend = cityTotals["Karur"] ?: 0.0
         val chennaiSpend = cityTotals["Chennai"] ?: 0.0
-        val otherCitySpend = enriched.filter { it.city != "Karur" && it.city != "Chennai" }.sumOf { it.tx.amount }
+        val otherCitySpend = sumMajor(enriched.filter { it.city != "Karur" && it.city != "Chennai" })
 
-        val currentMonthKey = monthFmt.format(Instant.now().atZone(ZoneId.systemDefault()))
+        val currentMonthKey = monthFmt.format(Instant.ofEpochMilli(nowMillis).atZone(zoneId))
         val rawByMonth = enriched.groupBy { it.monthKey }.toSortedMap()
         val contiguousKeys = buildContiguousMonths(rawByMonth.keys.toList(), currentMonthKey)
 
@@ -217,8 +226,8 @@ object InsightsEngine {
             val list = rawByMonth[m].orEmpty()
             MonthlyBar(
                 monthKey = m,
-                normal = list.filter { !it.isOnline }.sumOf { it.tx.amount },
-                online = list.filter { it.isOnline }.sumOf { it.tx.amount }
+                normal = sumMajor(list.filter { !it.isOnline }),
+                online = sumMajor(list.filter { it.isOnline })
             )
         }
 
@@ -230,15 +239,15 @@ object InsightsEngine {
         if (momKeys.size >= 2) {
             val curM = momKeys.last()
             val prevM = momKeys[momKeys.size - 2]
-            val curV = rawByMonth[curM]?.sumOf { it.tx.amount } ?: 0.0
-            val prevV = rawByMonth[prevM]?.sumOf { it.tx.amount } ?: 0.0
+            val curV = rawByMonth[curM]?.let { sumMajor(it) } ?: 0.0
+            val prevV = rawByMonth[prevM]?.let { sumMajor(it) } ?: 0.0
             momLabel = curM
             momPct = if (prevV > 0) ((curV - prevV) / prevV) * 100.0 else 0.0
         } else if (momKeys.size == 1) {
             momLabel = momKeys.first()
         }
 
-        val byDay = enriched.groupBy { it.dateKey }.mapValues { (_, l) -> l.sumOf { it.tx.amount } }
+        val byDay = enriched.groupBy { it.dateKey }.mapValues { (_, l) -> sumMajor(l) }
         val peakEntry = byDay.maxByOrNull { it.value }
         val peakDayLabel = if (peakEntry != null) "${peakEntry.key} · ₹${peakEntry.value.toInt()}" else "—"
 
@@ -246,25 +255,26 @@ object InsightsEngine {
         val wkdayRows = enriched.filter { it.dow < 5 }
         val wkndDays = wkndRows.map { it.dateKey }.toSet().size.coerceAtLeast(1)
         val wkdayDays = wkdayRows.map { it.dateKey }.toSet().size.coerceAtLeast(1)
-        val weekendAvg = wkndRows.sumOf { it.tx.amount } / wkndDays
-        val weekdayAvg = wkdayRows.sumOf { it.tx.amount } / wkdayDays
+        val weekendAvg = sumMajor(wkndRows) / wkndDays
+        val weekdayAvg = sumMajor(wkdayRows) / wkdayDays
 
         val onlineCadenceText = if (onlineRows.size >= 2) {
             val minT = onlineRows.minOf { it.tx.dateMillis }
             val maxT = onlineRows.maxOf { it.tx.dateMillis }
             val spanDays = ((maxT - minT) / 86_400_000.0).coerceAtLeast(1.0)
             val every = spanDays / (onlineRows.size - 1).coerceAtLeast(1)
-            val avgO = onlineRows.sumOf { it.tx.amount } / onlineRows.size
+            val avgO = sumMajor(onlineRows) / onlineRows.size
             "1 order / ${String.format(Locale.US, "%.1f", every)}d · ₹${avgO.toInt()} avg"
         } else if (onlineRows.size == 1) {
-            "1 order · ₹${onlineRows.first().tx.amount.toInt()}"
+            "1 order · ₹${Money.fromPaise(onlineRows.first().tx.effectiveAmountPaise).toInt()}"
         } else "No online orders"
 
-        val dowTotals = MutableList(7) { 0.0 }
-        enriched.forEach { dowTotals[it.dow] += it.tx.amount }
+        val dowTotalsPaise = LongArray(7)
+        enriched.forEach { dowTotalsPaise[it.dow] += it.tx.effectiveAmountPaise }
+        val dowTotals = dowTotalsPaise.map { Money.fromPaise(it) }
 
-        val todNorm = MutableList(4) { 0.0 }
-        val todOn = MutableList(4) { 0.0 }
+        val todNormPaise = LongArray(4)
+        val todOnPaise = LongArray(4)
         enriched.forEach { e ->
             val idx = when (e.hour) {
                 in 5..10 -> 0
@@ -272,23 +282,26 @@ object InsightsEngine {
                 in 16..19 -> 2
                 else -> 3
             }
-            if (e.isOnline) todOn[idx] += e.tx.amount else todNorm[idx] += e.tx.amount
+            if (e.isOnline) todOnPaise[idx] += e.tx.effectiveAmountPaise else todNormPaise[idx] += e.tx.effectiveAmountPaise
         }
+        val todNorm = todNormPaise.map { Money.fromPaise(it) }
+        val todOn = todOnPaise.map { Money.fromPaise(it) }
 
-        val bSums = MutableList(5) { 0.0 }
+        val bSumsPaise = LongArray(5)
         val bCnts = MutableList(5) { 0 }
         enriched.forEach { e ->
-            val a = e.tx.amount
+            val p = e.tx.effectiveAmountPaise
             val idx = when {
-                a < 50 -> 0
-                a < 150 -> 1
-                a < 500 -> 2
-                a < 2000 -> 3
+                p < 5_000L -> 0
+                p < 15_000L -> 1
+                p < 50_000L -> 2
+                p < 200_000L -> 3
                 else -> 4
             }
-            bSums[idx] += a
+            bSumsPaise[idx] += p
             bCnts[idx] += 1
         }
+        val bSums = bSumsPaise.map { Money.fromPaise(it) }
 
         val topRestaurants = onlineRows
             .filter { it.restaurant.isNotBlank() }
@@ -298,7 +311,7 @@ object InsightsEngine {
                     name = name,
                     platform = list.first().platform,
                     orders = list.size,
-                    total = list.sumOf { it.tx.amount }
+                    total = sumMajor(list)
                 )
             }
             .sortedByDescending { it.total }
@@ -306,20 +319,20 @@ object InsightsEngine {
 
         val topHabits = enriched
             .groupBy { it.tx.title.ifBlank { it.subCategory.ifBlank { it.parentCategory } } }
-            .map { (title, list) -> HabitStat(title, list.size, list.sumOf { it.tx.amount }) }
+            .map { (title, list) -> HabitStat(title, list.size, sumMajor(list)) }
             .sortedByDescending { it.count }
             .take(10)
 
-        val largestExpenses = enriched.sortedByDescending { it.tx.amount }.take(10)
+        val largestExpenses = enriched.sortedByDescending { it.tx.effectiveAmountPaise }.take(10)
 
         val monthCount = contiguousKeys.size.coerceAtLeast(1)
-        val avgMoOnline = onlineRows.sumOf { it.tx.amount } / monthCount
-        val avgMoSnacksTea = enriched.filter {
+        val avgMoOnline = sumMajor(onlineRows) / monthCount
+        val avgMoSnacksTea = sumMajor(enriched.filter {
             it.parentCategory.contains("snack", true) || it.parentCategory.contains("tea", true) || it.parentCategory.contains("coffee", true)
-        }.sumOf { it.tx.amount } / monthCount
-        val avgMoShopEnt = enriched.filter {
+        }) / monthCount
+        val avgMoShopEnt = sumMajor(enriched.filter {
             it.parentCategory.contains("shop", true) || it.parentCategory.contains("entertain", true) || it.parentCategory.contains("trip", true)
-        }.sumOf { it.tx.amount } / monthCount
+        }) / monthCount
 
         // Use contiguous completed months (if available) for 3-Month Run Rate & Momentum
         val runRatePoolKeys = if (completedKeys.isNotEmpty()) completedKeys else contiguousKeys
@@ -330,23 +343,24 @@ object InsightsEngine {
         val l3Div = last3Months.size.coerceAtLeast(1)
         val p3Div = prior3Months.size.coerceAtLeast(1)
 
-        val totalRunRateMo = last3Rows.sumOf { it.tx.amount } / l3Div
-        val lifestyleRunRateMo = last3Rows.filter {
-            !it.parentCategory.contains("rent", true) && !it.parentCategory.contains("business", true)
-        }.sumOf { it.tx.amount } / l3Div
+        val totalRunRateMo = sumMajor(last3Rows) / l3Div
+        val lifestyleRunRateMo = sumMajor(last3Rows.filter {
+            !LedgerQueries.isFixedExpenseCategory(it.parentCategory, it.subCategory)
+        }) / l3Div
 
-        val essentialSpend = enriched.filter {
+        val essentialSpendPaise = enriched.filter {
             val p = it.parentCategory.lowercase()
             p.contains("rent") || p.contains("bill") || p.contains("housing") || p.contains("grocer") ||
                 p.contains("home") || p.contains("medical") || p.contains("health") || p.contains("transport") || p.contains("vehicle")
-        }.sumOf { it.tx.amount }
-        val discretionarySpend = (totalSpend - essentialSpend).coerceAtLeast(0.0)
+        }.sumOf { it.tx.effectiveAmountPaise }
+        val essentialSpend = Money.fromPaise(essentialSpendPaise)
+        val discretionarySpend = Money.fromPaise((totalSpendPaise - essentialSpendPaise).coerceAtLeast(0L))
 
         val allCats = (last3Rows.map { it.parentCategory } + prior3Rows.map { it.parentCategory }).toSet()
         val momentum = if (prior3Months.isNotEmpty()) {
             allCats.map { cat ->
-                val pAvg = prior3Rows.filter { it.parentCategory == cat }.sumOf { it.tx.amount } / p3Div
-                val rAvg = last3Rows.filter { it.parentCategory == cat }.sumOf { it.tx.amount } / l3Div
+                val pAvg = sumMajor(prior3Rows.filter { it.parentCategory == cat }) / p3Div
+                val rAvg = sumMajor(last3Rows.filter { it.parentCategory == cat }) / l3Div
                 val pct = if (pAvg > 0) ((rAvg - pAvg) / pAvg) * 100.0 else if (rAvg > 0) 100.0 else 0.0
                 MomentumRow(cat, pAvg, rAvg, pct)
             }.filter { it.recentAvg > 200 || it.priorAvg > 200 }
@@ -360,13 +374,13 @@ object InsightsEngine {
             activeDays = activeDays,
             avgDaily = avgDaily,
             avgTx = avgTx,
-            onlineSpend = onlineRows.sumOf { it.tx.amount },
+            onlineSpend = sumMajor(onlineRows),
             onlineCount = onlineRows.size,
-            normalFoodSpend = normalFoodRows.sumOf { it.tx.amount },
+            normalFoodSpend = sumMajor(normalFoodRows),
             normalFoodCount = normalFoodRows.size,
-            swiggySpend = swiggyRows.sumOf { it.tx.amount },
+            swiggySpend = sumMajor(swiggyRows),
             swiggyCount = swiggyRows.size,
-            zomatoSpend = zomatoRows.sumOf { it.tx.amount },
+            zomatoSpend = sumMajor(zomatoRows),
             zomatoCount = zomatoRows.size,
             cityTotals = cityTotals,
             karurSpend = karurSpend,

@@ -166,7 +166,7 @@ object AskLedgeKitEngine {
         zoneId: ZoneId = ZoneId.systemDefault()
     ): AskLedgeKitAnswer {
         val q = query.trim().lowercase(Locale.US)
-        val currency = wallets.firstOrNull()?.currencySymbol?.ifBlank { "₹" } ?: "₹"
+        val currency = LedgerQueries.primaryCurrencySymbol(wallets)
         if (q.isBlank()) {
             return AskLedgeKitAnswer(
                 headline = "Ask anything about your finances",
@@ -195,9 +195,14 @@ object AskLedgeKitEngine {
         val prevYm = currentYm.minusMonths(1)
         val period = resolvePeriod(q, today, zoneId)
         val periodLabel = period.label
-        val periodStart = period.startMillis
-        val periodEnd = period.endMillis
+        val periodRange = TimeRange(period.startMillis, period.endMillis)
         val catMap = categories.associateBy { it.id }
+        val scopedTransactions = LedgerQueries.scopeTransactions(
+            transactions = transactions,
+            wallets = wallets,
+            selectedWalletId = null,
+            includeIncomingTransfers = false
+        )
 
         // 1. Net worth / total balance / assets
         if (q.contains("net worth") || q.contains("networth") || q.contains("total balance") || q.contains("assets") || q.contains("liabilities")) {
@@ -215,22 +220,9 @@ object AskLedgeKitEngine {
         // 2. Wallet / account balances
         if (q.contains("wallet") || q.contains("accounts") || q.contains("balance")) {
             val nw = NetWorthEngine.compute(wallets, transactions, nowMillis, zoneId)
+            val balancesByWallet = LedgerQueries.walletBalancesPaise(wallets, transactions, nowMillis, zoneId)
             val walletLines = wallets.map { w ->
-                var bal = w.effectiveInitialBalancePaise
-                for (tx in transactions) {
-                    if (!tx.isPaid) continue
-                    val amt = tx.effectiveAmountPaise
-                    when (tx.type) {
-                        TxType.INCOME -> if (tx.walletId == w.id) bal += amt
-                        TxType.EXPENSE -> if (tx.walletId == w.id) bal -= amt
-                        TxType.TRANSFER -> {
-                            if (tx.walletId == w.id) bal -= amt
-                            if (tx.toWalletId == w.id) bal += amt
-                        }
-                        TxType.BORROWED -> if (tx.walletId == w.id) bal += amt
-                        TxType.LENT -> if (tx.walletId == w.id) bal -= amt
-                    }
-                }
+                val bal = balancesByWallet[w.id] ?: w.effectiveInitialBalancePaise
                 "${w.name}: ${formatMoney(bal, w.currencySymbol.ifBlank { currency })}"
             }
             return AskLedgeKitAnswer(
@@ -244,7 +236,10 @@ object AskLedgeKitEngine {
         if (q.contains("owe") || q.contains("debt") || q.contains("borrow") || q.contains("lent") || q.contains("loan") || q.contains("iou") || q.contains("receiv")) {
             val nw = NetWorthEngine.compute(wallets, transactions, nowMillis, zoneId)
             val netDebtPosition = nw.lentReceivablesPaise - nw.borrowedPayablesPaise
-            val debtTxs = transactions.filter { it.isPaid && (it.type == TxType.BORROWED || it.type == TxType.LENT) }
+            val debtTxs = scopedTransactions.filter {
+                LedgerQueries.isCounted(it, nowMillis, zoneId) &&
+                    (it.type == TxType.BORROWED || it.type == TxType.LENT)
+            }
                 .sortedByDescending { it.dateMillis }
                 .take(10)
             return AskLedgeKitAnswer(
@@ -289,21 +284,10 @@ object AskLedgeKitEngine {
 
         // 5. Category increase / comparison vs last month
         if (q.contains("increase") || q.contains("compare") || q.contains("spike") || q.contains("vs last")) {
-            val curStart = currentYm.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
-            val curEnd = currentYm.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
-            val prevStart = prevYm.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
-
-            val curByCat = mutableMapOf<Long, Long>()
-            val prevByCat = mutableMapOf<Long, Long>()
-
-            for (tx in transactions) {
-                if (!tx.isPaid || tx.type != TxType.EXPENSE) continue
-                if (tx.dateMillis in curStart until curEnd) {
-                    curByCat[tx.categoryId] = (curByCat[tx.categoryId] ?: 0L) + tx.effectiveAmountPaise
-                } else if (tx.dateMillis in prevStart until curStart) {
-                    prevByCat[tx.categoryId] = (prevByCat[tx.categoryId] ?: 0L) + tx.effectiveAmountPaise
-                }
-            }
+            val curRange = LedgerQueries.calendarMonth(currentYm, zoneId)
+            val prevRange = LedgerQueries.calendarMonth(prevYm, zoneId)
+            val curByCat = LedgerQueries.expenseByCategoryPaise(scopedTransactions, curRange, nowMillis, zoneId)
+            val prevByCat = LedgerQueries.expenseByCategoryPaise(scopedTransactions, prevRange, nowMillis, zoneId)
 
             val allCatIds = (curByCat.keys + prevByCat.keys).distinct()
             val deltas = allCatIds.map { cid ->
@@ -333,14 +317,9 @@ object AskLedgeKitEngine {
 
         // 6. Spending forecast / cash-flow prediction
         if (q.contains("forecast") || q.contains("predict") || q.contains("projection") || q.contains("cash flow") || q.contains("burn rate")) {
-            val curStart = currentYm.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
-            val curEnd = currentYm.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
-            val curExp = transactions
-                .filter { it.isPaid && it.type == TxType.EXPENSE && it.dateMillis in curStart until curEnd }
-                .sumOf { it.effectiveAmountPaise }
-            val curInc = transactions
-                .filter { it.isPaid && it.type == TxType.INCOME && it.dateMillis in curStart until curEnd }
-                .sumOf { it.effectiveAmountPaise }
+            val curRange = LedgerQueries.calendarMonth(currentYm, zoneId)
+            val curExp = LedgerQueries.expensePaise(scopedTransactions, curRange, nowMillis, zoneId)
+            val curInc = LedgerQueries.incomePaise(scopedTransactions, curRange, nowMillis, zoneId)
 
             val daysElapsed = today.dayOfMonth.coerceAtLeast(1)
             val daysInMonth = currentYm.lengthOfMonth()
@@ -359,7 +338,9 @@ object AskLedgeKitEngine {
             )
         }
 
-        val periodTxs = transactions.filter { it.isPaid && it.dateMillis in periodStart until periodEnd }
+        val periodTxs = scopedTransactions.filter {
+            LedgerQueries.isCounted(it, nowMillis, zoneId) && it.dateMillis in periodRange
+        }
 
         // 7. Top merchants
         if (q.contains("merchant") || q.contains("where did i spend") || q.contains("most spent at")) {
@@ -428,7 +409,9 @@ object AskLedgeKitEngine {
             var matches = periodTxs.filter { it.categoryId in catIds }.sortedByDescending { it.dateMillis }
             var effectiveLabel = periodLabel
             if (matches.isEmpty() && !period.wasExplicit) {
-                matches = transactions.filter { it.isPaid && it.categoryId in catIds }.sortedByDescending { it.dateMillis }
+                matches = scopedTransactions.filter {
+                    LedgerQueries.isCounted(it, nowMillis, zoneId) && it.categoryId in catIds
+                }.sortedByDescending { it.dateMillis }
                 if (matches.isNotEmpty()) effectiveLabel = "All Time"
             }
             val totalPaise = matches.sumOf { it.effectiveAmountPaise }
@@ -457,7 +440,9 @@ object AskLedgeKitEngine {
             var matches = periodTxs.filter(::matchesTokens).sortedByDescending { it.dateMillis }
             var effectiveLabel = periodLabel
             if (matches.isEmpty() && !period.wasExplicit) {
-                matches = transactions.filter { it.isPaid && matchesTokens(it) }.sortedByDescending { it.dateMillis }
+                matches = scopedTransactions.filter {
+                    LedgerQueries.isCounted(it, nowMillis, zoneId) && matchesTokens(it)
+                }.sortedByDescending { it.dateMillis }
                 if (matches.isNotEmpty()) effectiveLabel = "All Time"
             }
             if (matches.isNotEmpty()) {
@@ -478,7 +463,7 @@ object AskLedgeKitEngine {
         // 12. Dedicated Income summary for the requested period
         if (q.contains("income") || q.contains("earned") || q.contains("salary") || q.contains("earning")) {
             val incTxs = periodTxs.filter { it.type == TxType.INCOME }.sortedByDescending { it.dateMillis }
-            val totalInc = incTxs.sumOf { it.effectiveAmountPaise }
+            val totalInc = LedgerQueries.incomePaise(scopedTransactions, periodRange, nowMillis, zoneId)
             val topSources = incTxs.groupBy { catMap[it.categoryId]?.name ?: "Income" }
                 .map { (n, l) -> n to l.sumOf { it.effectiveAmountPaise } }
                 .sortedByDescending { it.second }
@@ -522,8 +507,8 @@ object AskLedgeKitEngine {
 
         // 13. Rich overall Expense & Cash-Flow Summary for the requested period (including top 3 categories!)
         val expTxs = periodTxs.filter { it.type == TxType.EXPENSE }
-        val totalExp = expTxs.sumOf { it.effectiveAmountPaise }
-        val totalInc = periodTxs.filter { it.type == TxType.INCOME }.sumOf { it.effectiveAmountPaise }
+        val totalExp = LedgerQueries.expensePaise(scopedTransactions, periodRange, nowMillis, zoneId)
+        val totalInc = LedgerQueries.incomePaise(scopedTransactions, periodRange, nowMillis, zoneId)
         val topCats = expTxs.groupBy { catMap[it.categoryId]?.name ?: "Uncategorized" }
             .map { (n, l) -> n to l.sumOf { it.effectiveAmountPaise } }
             .sortedByDescending { it.second }

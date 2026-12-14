@@ -255,29 +255,16 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(state.transactions.size, state.budgets.size) {
                 val bills = com.ledgekit.app.data.RecurringBillsStore.loadBillsSuspend(context)
                 val dueBillsCount = bills.count { it.isActive && com.ledgekit.app.data.RecurringBillsStore.daysUntilDue(it) <= it.remindDaysBefore }
-                val calNow = java.util.Calendar.getInstance()
-                val curYear = calNow.get(java.util.Calendar.YEAR)
-                val curMonth = calNow.get(java.util.Calendar.MONTH)
-                val curDay = calNow.get(java.util.Calendar.DAY_OF_YEAR)
-                var todaySpend = 0.0
-                var monthSpend = 0.0
-                for (tx in state.transactions) {
-                    if (tx.isPaid && tx.type == TxType.EXPENSE) {
-                        val c = java.util.Calendar.getInstance().apply { timeInMillis = tx.dateMillis }
-                        if (c.get(java.util.Calendar.YEAR) == curYear && c.get(java.util.Calendar.MONTH) == curMonth) {
-                            monthSpend += tx.amount
-                            if (c.get(java.util.Calendar.DAY_OF_YEAR) == curDay) {
-                                todaySpend += tx.amount
-                            }
-                        }
-                    }
-                }
+                val snapshot = com.ledgekit.app.data.LedgerQueries.computeWidgetSnapshot(
+                    transactions = state.transactions,
+                    wallets = state.wallets
+                )
                 com.ledgekit.app.widget.LedgeKitWidgetProvider.updateSnapshotAndRefresh(
                     context = context,
-                    todaySpend = todaySpend,
-                    monthSpend = monthSpend,
+                    todaySpend = snapshot.todaySpend,
+                    monthSpend = snapshot.monthSpend,
                     dueBillsCount = dueBillsCount,
-                    currencySymbol = state.wallets.firstOrNull()?.currencySymbol ?: "₹"
+                    currencySymbol = snapshot.currencySymbol
                 )
 
                 if (com.ledgekit.app.data.SpendAlertManager.isAlertsEnabled(context)) {

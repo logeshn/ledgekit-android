@@ -144,24 +144,6 @@ interface AppDao {
     fun pagingTransactionsAll(): PagingSource<Int, TransactionEntity>
 
     @Query(
-        "SELECT COALESCE(SUM(amount), 0.0) FROM transactions " +
-            "WHERE isPaid = 1 AND type = :type AND dateMillis >= :fromMillis AND dateMillis < :toMillis"
-    )
-    suspend fun sumAmountByTypeInRange(type: String, fromMillis: Long, toMillis: Long): Double
-
-    @Query(
-        "SELECT COALESCE(SUM(amount), 0.0) FROM transactions " +
-            "WHERE isPaid = 1 AND type = :type AND walletId = :walletId " +
-            "AND dateMillis >= :fromMillis AND dateMillis < :toMillis"
-    )
-    suspend fun sumAmountByTypeForWalletInRange(
-        type: String,
-        walletId: Long,
-        fromMillis: Long,
-        toMillis: Long
-    ): Double
-
-    @Query(
         "SELECT COALESCE(SUM(CASE WHEN amountPaise != 0 THEN amountPaise ELSE CAST(ROUND(amount * 100.0) AS INTEGER) END), 0) " +
             "FROM transactions WHERE isPaid = 1 AND type = :type AND dateMillis >= :fromMillis AND dateMillis < :toMillis"
     )
@@ -190,17 +172,6 @@ interface AppDao {
         fromMillis: Long,
         toMillis: Long
     ): Long
-
-    @Query(
-        "SELECT categoryId AS categoryId, COALESCE(SUM(amount), 0.0) AS total " +
-            "FROM transactions WHERE isPaid = 1 AND type = 'EXPENSE' " +
-            "AND dateMillis >= :fromMillis AND dateMillis < :toMillis " +
-            "GROUP BY categoryId ORDER BY total DESC"
-    )
-    suspend fun expenseTotalsByCategoryInRange(
-        fromMillis: Long,
-        toMillis: Long
-    ): List<CategoryTotalRow>
 
     @Query(
         "SELECT COUNT(*) FROM transactions WHERE walletId = :walletId OR toWalletId = :walletId"
@@ -322,4 +293,3 @@ interface AppDao {
     }
 }
 
-data class CategoryTotalRow(val categoryId: Long, val total: Double)

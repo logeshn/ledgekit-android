@@ -1,0 +1,189 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v5
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Decode Keystore & Enforce Signing Gate on Release Tags
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          GITHUB_REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > ledgekit.jks
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Release keystore decoded: artifacts will be SIGNED."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+              echo "::error::Tagged release requires KEYSTORE_BASE64 signing secrets. Failing closed."
+              exit 1
+            fi
+            echo "::warning::KEYSTORE_BASE64 not set; CI build will produce UNSIGNED artifacts."
+          fi
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Lint (Debug & Release)
+        run: ./gradlew :app:lintDebug :app:lintRelease --no-daemon
+
+      - name: Build Release APK & AAB
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease bundleRelease --no-daemon
+
+      - name: Report Release APK/AAB Sizes & DEX Method Count
+        run: |
+          APK_FILE=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          AAB_FILE=$(ls app/build/outputs/bundle/release/*.aab | head -n 1)
+          APK_BYTES=$(stat -c%s "$APK_FILE")
+          AAB_BYTES=$(stat -c%s "$AAB_FILE")
+          APK_MB=$(awk "BEGIN {printf \"%.2f\", $APK_BYTES/1048576}")
+          AAB_MB=$(awk "BEGIN {printf \"%.2f\", $AAB_BYTES/1048576}")
+          APKANALYZER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -name apkanalyzer 2>/dev/null | head -n 1 || true)
+          DEX_SUMMARY="apkanalyzer unavailable"
+          if [ -n "$APKANALYZER" ]; then
+            DEX_SUMMARY=$("$APKANALYZER" dex references "$APK_FILE" 2>/dev/null | tr '\n' ' ' || echo "unavailable")
+          fi
+          {
+            echo "### Release Artifact Metrics"
+            echo "- **APK:** \`$(basename "$APK_FILE")\` — **${APK_MB} MB** (${APK_BYTES} bytes)"
+            echo "- **AAB:** \`$(basename "$AAB_FILE")\` — **${AAB_MB} MB** (${AAB_BYTES} bytes)"
+            echo "- **DEX Method References:** \`${DEX_SUMMARY}\`"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.signing.outputs.signed == 'true' && 'LedgeKit-Release-APK' || 'LedgeKit-Unsigned-CI-APK' }}
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Upload Release AAB artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.signing.outputs.signed == 'true' && 'LedgeKit-Release-AAB' || 'LedgeKit-Unsigned-CI-AAB' }}
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
+      - name: Upload R8 Mapping & Shrinker Reports
+        uses: actions/upload-artifact@v6
+        with:
+          name: LedgeKit-Release-Mapping
+          path: |
+            app/build/outputs/mapping/release/mapping.txt
+            app/build/outputs/mapping/release/usage.txt
+            app/build/outputs/mapping/release/configuration.txt
+          if-no-files-found: ignore
+
+      - name: Upload lint reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: lint-report
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-release.html
+          if-no-files-found: ignore
+
+  detect-data-changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      data_changed: ${{ steps.filter.outputs.data_changed }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Check if PR touches Room data layer, schemas, or instrumented tests
+        id: filter
+        run: |
+          if git diff --name-only "origin/${GITHUB_BASE_REF}...HEAD" | grep -qE '^(app/src/main/java/com/ledgekit/app/data/|app/schemas/|app/src/androidTest/)'; then
+            echo "data_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "data_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  android-test:
+    needs: [detect-data-changes]
+    if: >-
+      always() && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'pull_request' && needs.detect-data-changes.outputs.data_changed == 'true')
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v5
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Enable KVM for fast x86_64 emulator boot
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run instrumented tests on API 34 x86_64 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: ./gradlew :app:connectedDebugAndroidTest --no-daemon
+
+      - name: Upload instrumented test report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-test-report
+          path: app/build/reports/androidTests/connected/
+          if-no-files-found: ignore

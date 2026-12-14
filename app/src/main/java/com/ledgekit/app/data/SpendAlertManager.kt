@@ -100,66 +100,19 @@ object SpendAlertManager {
         budget: BudgetEntity,
         transactions: List<TransactionEntity>,
         categories: List<CategoryEntity>,
-        wallets: List<WalletEntity>,
-        nowMillis: Long = System.currentTimeMillis()
-    ): Double {
-        val childIds = if (budget.categoryId != null) {
-            val result = mutableSetOf(budget.categoryId)
-            val queue = ArrayDeque<Long>()
-            queue.add(budget.categoryId)
-            while (queue.isNotEmpty()) {
-                val curr = queue.removeFirst()
-                for (cat in categories) {
-                    if (cat.parentCategoryId == curr && result.add(cat.id)) {
-                        queue.add(cat.id)
-                    }
-                }
-            }
-            result
-        } else emptySet()
-
-        val windowStart = if (budget.periodDays == 30) {
-            Calendar.getInstance().apply {
-                timeInMillis = nowMillis
-                set(Calendar.DAY_OF_MONTH, 1)
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }.timeInMillis
-        } else {
-            nowMillis - budget.periodDays.coerceAtLeast(1).toLong() * 86_400_000L
-        }
-
-        val endOfToday = Calendar.getInstance().apply {
-            timeInMillis = nowMillis
-            set(Calendar.HOUR_OF_DAY, 23)
-            set(Calendar.MINUTE, 59)
-            set(Calendar.SECOND, 59)
-            set(Calendar.MILLISECOND, 999)
-        }.timeInMillis
-
-        val effectiveWalletId = budget.walletId
-        val scopedTxs = when {
-            effectiveWalletId != null -> transactions.filter { it.walletId == effectiveWalletId }
-            wallets.isNotEmpty() -> {
-                val primarySymbol = wallets.firstOrNull()?.currencySymbol ?: "₹"
-                val walletIds = wallets.filter { it.currencySymbol == primarySymbol }.map { it.id }.toSet()
-                transactions.filter { it.walletId in walletIds }
-            }
-            else -> transactions
-        }
-
-        return scopedTxs
-            .filter { tx ->
-                val isUpcoming = !tx.isPaid || tx.dateMillis > endOfToday
-                !isUpcoming &&
-                    tx.type == TxType.EXPENSE &&
-                    tx.dateMillis in windowStart..nowMillis &&
-                    (budget.categoryId == null || tx.categoryId in childIds)
-            }
-            .let { list -> Money.sumExact(list.map { it.amount }) }
-    }
+        wallets: List<WalletEntity> = emptyList(),
+        nowMillis: Long = System.currentTimeMillis(),
+        selectedWalletId: Long? = null
+    ): Double = Money.fromPaise(
+        LedgerQueries.budgetSpentPaise(
+            budget = budget,
+            transactions = transactions,
+            categories = categories,
+            wallets = wallets,
+            selectedWalletId = selectedWalletId,
+            nowMillis = nowMillis
+        )
+    )
 
     fun evaluateAlerts(
         transactions: List<TransactionEntity>,
@@ -172,7 +125,8 @@ object SpendAlertManager {
         val now = nowMillis
         val catMap = categories.associateBy { it.id }
 
-        val paidExpenses = transactions.filter { it.isPaid && it.type == TxType.EXPENSE }
+        val scoped = LedgerQueries.scopeTransactions(transactions, wallets, selectedWalletId = null, includeIncomingTransfers = false)
+        val paidExpenses = scoped.filter { LedgerQueries.isCounted(it, now) && it.type == TxType.EXPENSE }
 
         // 1. Budget threshold alerts (80% warning & 100% exceeded) using shared calculateBudgetSpent
         for (budget in budgets) {
@@ -211,8 +165,10 @@ object SpendAlertManager {
             val blob = "${tx.title} ${tx.note} $catName $parentName".lowercase(Locale.US)
             DELIVERY_KEYWORDS.any { blob.contains(it) }
         }
-        val thisWeekDelivery = deliveryTxs.filter { it.dateMillis in last7Cutoff..now }.sumOf { it.amount }
-        val prev4WeeksTotal = deliveryTxs.filter { it.dateMillis in prev4WeeksStart until last7Cutoff }.sumOf { it.amount }
+        val thisWeekRange = TimeRange(last7Cutoff, LedgerQueries.endOfDayExclusiveMillis(now))
+        val prev4WeeksRange = TimeRange(prev4WeeksStart, last7Cutoff)
+        val thisWeekDelivery = Money.fromPaise(LedgerQueries.expensePaise(deliveryTxs, thisWeekRange, now))
+        val prev4WeeksTotal = Money.fromPaise(LedgerQueries.expensePaise(deliveryTxs, prev4WeeksRange, now))
         val prev4WeekAvg = prev4WeeksTotal / 4.0
         if (thisWeekDelivery >= 500.0 && prev4WeekAvg >= 200.0) {
             val spikePct = (((thisWeekDelivery - prev4WeekAvg) / prev4WeekAvg) * 100.0).roundToInt()

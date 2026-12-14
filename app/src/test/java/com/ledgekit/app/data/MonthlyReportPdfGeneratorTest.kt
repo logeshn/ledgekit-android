@@ -38,7 +38,8 @@ class MonthlyReportPdfGeneratorTest {
             categories = categories,
             transactions = txs,
             yearMonth = YearMonth.of(2026, 12),
-            zoneId = zone
+            zoneId = zone,
+            nowMillis = dec13
         )
 
         assertEquals("December 2026", report.monthLabel)

@@ -49,34 +49,13 @@ data class FinanceUiState(
         categories.associateBy { it.id }
     }
 
-    private fun endOfTodayMillis(): Long = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 23)
-        set(Calendar.MINUTE, 59)
-        set(Calendar.SECOND, 59)
-        set(Calendar.MILLISECOND, 999)
-    }.timeInMillis
+    private fun endOfTodayMillis(): Long = LedgerQueries.endOfDayMillis()
 
     fun isUpcoming(tx: TransactionEntity, cutoffMillis: Long = endOfTodayMillis()): Boolean =
         !tx.isPaid || tx.dateMillis > cutoffMillis
 
     private val walletBalancesPaise: Map<Long, Long> by lazy {
-        val cutoff = endOfTodayMillis()
-        val balances = wallets.associate { it.id to it.effectiveInitialBalancePaise }.toMutableMap()
-        for (tx in transactions) {
-            if (isUpcoming(tx, cutoff)) continue
-            val amtPaise = tx.effectiveAmountPaise
-            when (tx.type) {
-                TxType.INCOME -> balances[tx.walletId] = (balances[tx.walletId] ?: 0L) + amtPaise
-                TxType.EXPENSE -> balances[tx.walletId] = (balances[tx.walletId] ?: 0L) - amtPaise
-                TxType.TRANSFER -> {
-                    balances[tx.walletId] = (balances[tx.walletId] ?: 0L) - amtPaise
-                    tx.toWalletId?.let { balances[it] = (balances[it] ?: 0L) + amtPaise }
-                }
-                TxType.BORROWED -> balances[tx.walletId] = (balances[tx.walletId] ?: 0L) + amtPaise
-                TxType.LENT -> balances[tx.walletId] = (balances[tx.walletId] ?: 0L) - amtPaise
-            }
-        }
-        balances
+        LedgerQueries.walletBalancesPaise(wallets, transactions)
     }
 
     private val walletBalances: Map<Long, Double> by lazy {
@@ -84,16 +63,10 @@ data class FinanceUiState(
     }
 
     val filteredTransactions: List<TransactionEntity>
-        get() = if (selectedWalletId == null) transactions
-        else transactions.filter { it.walletId == selectedWalletId || it.toWalletId == selectedWalletId }
+        get() = LedgerQueries.scopeTransactions(transactions, wallets, selectedWalletId)
 
     val analyticsTransactions: List<TransactionEntity>
-        get() = if (selectedWalletId != null) filteredTransactions
-        else {
-            val primarySymbol = wallets.firstOrNull()?.currencySymbol ?: "₹"
-            val walletIds = wallets.filter { it.currencySymbol == primarySymbol }.map { it.id }.toSet()
-            transactions.filter { it.walletId in walletIds || it.toWalletId?.let { destId -> destId in walletIds } == true }
-        }
+        get() = filteredTransactions
 
     fun categoryEmoji(catId: Long): String {
         val cat = categoryById[catId] ?: return "🏷️"
@@ -135,37 +108,23 @@ data class FinanceUiState(
         get() = wallets.firstOrNull { it.id == selectedWalletId }?.currencySymbol
             ?: wallets.firstOrNull()?.currencySymbol ?: "₹"
 
-    private fun isCurrentMonth(millis: Long): Boolean {
-        val now = Calendar.getInstance()
-        val cal = Calendar.getInstance().apply { timeInMillis = millis }
-        return now.get(Calendar.YEAR) == cal.get(Calendar.YEAR) &&
-            now.get(Calendar.MONTH) == cal.get(Calendar.MONTH)
-    }
-
     val monthIncome: Double
-        get() {
-            val cutoff = endOfTodayMillis()
-            val paise = analyticsTransactions
-                .filter { !isUpcoming(it, cutoff) && it.type == TxType.INCOME && isCurrentMonth(it.dateMillis) }
-                .sumOf { it.effectiveAmountPaise }
-            return Money.fromPaise(paise)
-        }
+        get() = Money.fromPaise(
+            LedgerQueries.incomePaise(analyticsTransactions, LedgerQueries.currentCalendarMonth())
+        )
 
     val monthExpense: Double
-        get() {
-            val cutoff = endOfTodayMillis()
-            val paise = analyticsTransactions
-                .filter { !isUpcoming(it, cutoff) && it.type == TxType.EXPENSE && isCurrentMonth(it.dateMillis) }
-                .sumOf { it.effectiveAmountPaise }
-            return Money.fromPaise(paise)
-        }
+        get() = Money.fromPaise(
+            LedgerQueries.expensePaise(analyticsTransactions, LedgerQueries.currentCalendarMonth())
+        )
 
     fun budgetSpent(budget: BudgetEntity): Double =
         SpendAlertManager.calculateBudgetSpent(
             budget = budget,
             transactions = transactions,
             categories = categories,
-            wallets = wallets
+            wallets = wallets,
+            selectedWalletId = selectedWalletId
         )
 }
 

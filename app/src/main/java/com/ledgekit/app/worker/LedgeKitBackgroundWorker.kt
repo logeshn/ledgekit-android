@@ -11,6 +11,7 @@ import androidx.work.WorkerParameters
 import com.ledgekit.app.data.AppDatabase
 import com.ledgekit.app.data.BackupAndCsvManager
 import com.ledgekit.app.data.GoogleDriveAuthManager
+import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.RecurringBillsStore
 import com.ledgekit.app.data.SpendAlertManager
 import com.ledgekit.app.data.TxType
@@ -47,29 +48,13 @@ class LedgeKitBackgroundWorker(
             val dueBillsCount = bills.count {
                 it.isActive && RecurringBillsStore.daysUntilDue(it) <= it.remindDaysBefore
             }
-            val calNow = Calendar.getInstance()
-            val curYear = calNow.get(Calendar.YEAR)
-            val curMonth = calNow.get(Calendar.MONTH)
-            val curDay = calNow.get(Calendar.DAY_OF_YEAR)
-            var todaySpend = 0.0
-            var monthSpend = 0.0
-            for (tx in transactions) {
-                if (tx.isPaid && tx.type == TxType.EXPENSE) {
-                    val c = Calendar.getInstance().apply { timeInMillis = tx.dateMillis }
-                    if (c.get(Calendar.YEAR) == curYear && c.get(Calendar.MONTH) == curMonth) {
-                        monthSpend += tx.amount
-                        if (c.get(Calendar.DAY_OF_YEAR) == curDay) {
-                            todaySpend += tx.amount
-                        }
-                    }
-                }
-            }
+            val snapshot = LedgerQueries.computeWidgetSnapshot(transactions, wallets)
             LedgeKitWidgetProvider.updateSnapshotAndRefresh(
                 context = context,
-                todaySpend = todaySpend,
-                monthSpend = monthSpend,
+                todaySpend = snapshot.todaySpend,
+                monthSpend = snapshot.monthSpend,
                 dueBillsCount = dueBillsCount,
-                currencySymbol = wallets.firstOrNull()?.currencySymbol ?: "₹"
+                currencySymbol = snapshot.currencySymbol
             )
 
             // 2. Evaluate Daily Smart Spend & Due Bill Alerts

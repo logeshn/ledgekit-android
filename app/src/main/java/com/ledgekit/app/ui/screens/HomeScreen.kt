@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEmojiHelper
+import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
@@ -144,16 +145,16 @@ fun HomeScreen(
     val dailyAllowance = remainingBudget / daysRemaining
 
     val lentTotal = remember(state.filteredTransactions) {
-        state.filteredTransactions.filter { it.type == TxType.LENT }.sumOf { it.amount }
+        Money.fromPaise(LedgerQueries.lentPaise(state.filteredTransactions))
     }
     val lentCount = remember(state.filteredTransactions) {
-        state.filteredTransactions.count { it.type == TxType.LENT }
+        state.filteredTransactions.count { it.type == TxType.LENT && LedgerQueries.isCounted(it) }
     }
     val borrowedTotal = remember(state.filteredTransactions) {
-        state.filteredTransactions.filter { it.type == TxType.BORROWED }.sumOf { it.amount }
+        Money.fromPaise(LedgerQueries.borrowedPaise(state.filteredTransactions))
     }
     val borrowedCount = remember(state.filteredTransactions) {
-        state.filteredTransactions.count { it.type == TxType.BORROWED }
+        state.filteredTransactions.count { it.type == TxType.BORROWED && LedgerQueries.isCounted(it) }
     }
 
     val topCategories = remember(state.categories) {
@@ -185,14 +186,7 @@ fun HomeScreen(
         }
     }
 
-    val endOfTodayMillis = remember {
-        Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 23)
-            set(Calendar.MINUTE, 59)
-            set(Calendar.SECOND, 59)
-            set(Calendar.MILLISECOND, 999)
-        }.timeInMillis
-    }
+    val endOfTodayMillis = remember { LedgerQueries.endOfDayMillis() }
 
     val upcomingList = remember(filteredList, endOfTodayMillis) {
         filteredList
@@ -897,13 +891,7 @@ fun HomeScreen(
         }
 
         if (upcomingList.isNotEmpty()) {
-            val upcomingNet = upcomingList.sumOf { tx ->
-                when (tx.type) {
-                    TxType.INCOME, TxType.BORROWED -> tx.amount
-                    TxType.EXPENSE, TxType.LENT -> -tx.amount
-                    else -> 0.0
-                }
-            }
+            val upcomingNet = Money.fromPaise(LedgerQueries.upcomingNetPaise(upcomingList))
             val upcomingNetFmt = if (upcomingNet < 0) "-${formatINR(kotlin.math.abs(upcomingNet), state.totalBalanceCurrencySymbol)}" else formatINR(upcomingNet, state.totalBalanceCurrencySymbol)
             item(key = "hdr_upcoming") {
                 Row(
@@ -991,13 +979,7 @@ fun HomeScreen(
             }
         } else if (usePagedFeed && pagedItems != null && pagedItems.itemCount > 0) {
             val dayTotalsByKey = groupedByDay.associate { (k, txs) ->
-                k to txs.sumOf { tx ->
-                    when (tx.type) {
-                        TxType.INCOME, TxType.BORROWED -> tx.amount
-                        TxType.EXPENSE, TxType.LENT -> -tx.amount
-                        else -> 0.0
-                    }
-                }
+                k to Money.fromPaise(LedgerQueries.dayNetPaise(txs))
             }
             items(
                 count = pagedItems.itemCount,
@@ -1056,13 +1038,7 @@ fun HomeScreen(
             groupedByDay.forEach { (dayKey, dayTxs) ->
                 val sampleMillis = dayTxs.first().dateMillis
                 val headerDate = DateTimeFormatters.formatFullDayHeader(sampleMillis)
-                val dayNet = dayTxs.sumOf { tx ->
-                    when (tx.type) {
-                        TxType.INCOME, TxType.BORROWED -> tx.amount
-                        TxType.EXPENSE, TxType.LENT -> -tx.amount
-                        else -> 0.0
-                    }
-                }
+                val dayNet = Money.fromPaise(LedgerQueries.dayNetPaise(dayTxs))
                 val netFormatted = if (dayNet < 0) "-${formatINR(kotlin.math.abs(dayNet), state.totalBalanceCurrencySymbol)}" else formatINR(dayNet, state.totalBalanceCurrencySymbol)
 
                 item(key = "hdr_$dayKey") {

@@ -69,21 +69,21 @@ class FinanceRepository(
         toMillis: Long,
         walletId: Long? = null
     ): Pair<Double, Double> {
+        // Clamp upper bound to end-of-today exclusive so future-dated paid rows never count in SQL.
+        val clampedTo = minOf(toMillis, LedgerQueries.endOfDayExclusiveMillis())
+        val clampedFrom = minOf(fromMillis, clampedTo)
         val (incPaise, expPaise) = if (walletId != null) {
-            dao.sumAmountPaiseByTypeForWalletInRange(TxType.INCOME, walletId, fromMillis, toMillis) to
-                dao.sumAmountPaiseByTypeForWalletInRange(TxType.EXPENSE, walletId, fromMillis, toMillis)
+            dao.sumAmountPaiseByTypeForWalletInRange(TxType.INCOME, walletId, clampedFrom, clampedTo) to
+                dao.sumAmountPaiseByTypeForWalletInRange(TxType.EXPENSE, walletId, clampedFrom, clampedTo)
         } else {
             val wallets = dao.getWalletsOnce()
-            val primaryIso = CurrencyCatalog.resolveIsoCode(wallets.firstOrNull()?.currencySymbol ?: "₹")
-            val primaryIds = wallets
-                .filter { CurrencyCatalog.resolveIsoCode(it.currencySymbol) == primaryIso }
-                .map { it.id }
+            val primaryIds = LedgerQueries.primaryCurrencyWalletIds(wallets).toList()
             if (primaryIds.isNotEmpty() && primaryIds.size < wallets.size) {
-                dao.sumAmountPaiseByTypeForWalletsInRange(TxType.INCOME, primaryIds, fromMillis, toMillis) to
-                    dao.sumAmountPaiseByTypeForWalletsInRange(TxType.EXPENSE, primaryIds, fromMillis, toMillis)
+                dao.sumAmountPaiseByTypeForWalletsInRange(TxType.INCOME, primaryIds, clampedFrom, clampedTo) to
+                    dao.sumAmountPaiseByTypeForWalletsInRange(TxType.EXPENSE, primaryIds, clampedFrom, clampedTo)
             } else {
-                dao.sumAmountPaiseByTypeInRange(TxType.INCOME, fromMillis, toMillis) to
-                    dao.sumAmountPaiseByTypeInRange(TxType.EXPENSE, fromMillis, toMillis)
+                dao.sumAmountPaiseByTypeInRange(TxType.INCOME, clampedFrom, clampedTo) to
+                    dao.sumAmountPaiseByTypeInRange(TxType.EXPENSE, clampedFrom, clampedTo)
             }
         }
         return Money.fromPaise(incPaise) to Money.fromPaise(expPaise)

@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.InsightsEngine
+import com.ledgekit.app.data.LedgerQueries
+import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatCompactINR
@@ -42,10 +44,10 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private enum class InsightRange(val label: String, val days: Int?) {
-    DAYS_7("7D", 7),
-    DAYS_30("30D", 30),
-    DAYS_90("90D", 90),
-    YEAR_1("1Y", 365),
+    DAYS_7("Last 7 days", 7),
+    DAYS_30("Last 30 days", 30),
+    DAYS_90("Last 90 days", 90),
+    YEAR_1("Last 365 days", 365),
     ALL("All Time", null)
 }
 
@@ -89,11 +91,19 @@ fun AnalyticsScreen(
     var cutSnacksPct by remember { mutableFloatStateOf(20f) }
     var cutShopPct by remember { mutableFloatStateOf(15f) }
 
-    // Wallet-Scoped P&L Mode (null = All Wallets, or specific wallet like Kulfi Business / Expense Tracker)
+    // Wallet-Scoped P&L Mode (null = primary-currency wallets, or specific wallet like Kulfi Business / Expense Tracker)
     var insightsWalletId by remember(state.selectedWalletId) { mutableStateOf(state.selectedWalletId) }
-    val scopedTransactions = remember(state.transactions, insightsWalletId) {
-        if (insightsWalletId == null) state.transactions
-        else state.transactions.filter { it.walletId == insightsWalletId }
+    val scopedTransactions = remember(state.transactions, state.wallets, insightsWalletId) {
+        LedgerQueries.scopeTransactions(
+            transactions = state.transactions,
+            wallets = state.wallets,
+            selectedWalletId = insightsWalletId,
+            includeIncomingTransfers = false
+        )
+    }
+
+    val activeRange = remember(selectedRange, state.transactions) {
+        selectedRange.days?.let { LedgerQueries.rollingDays(it) } ?: LedgerQueries.allTime()
     }
 
     val intel = remember(scopedTransactions, state.categories, selectedRange, excludeFixed) {
@@ -104,11 +114,10 @@ fun AnalyticsScreen(
 
     // Direct Room SQL SUM aggregates for selected period + wallet (avoids scanning full ledger in memory)
     var sqlPeriodTotals by remember { mutableStateOf<Pair<Double, Double>?>(null) }
-    LaunchedEffect(selectedRange, insightsWalletId, state.transactions, loadSqlPeriodTotals) {
+    LaunchedEffect(activeRange, insightsWalletId, state.transactions, loadSqlPeriodTotals) {
         if (loadSqlPeriodTotals != null) {
-            val cutoff = selectedRange.days?.let { System.currentTimeMillis() - it.toLong() * 86_400_000L } ?: 0L
             sqlPeriodTotals = runCatching {
-                loadSqlPeriodTotals(cutoff, Long.MAX_VALUE, insightsWalletId)
+                loadSqlPeriodTotals(activeRange.startInclusive, activeRange.endExclusive, insightsWalletId)
             }.getOrNull()
         } else {
             sqlPeriodTotals = null
@@ -116,13 +125,11 @@ fun AnalyticsScreen(
     }
 
     // Wallet-scoped P&L metrics for selected range (backed by SQL aggregates when available)
-    val pnlSummary = remember(scopedTransactions, selectedRange, sqlPeriodTotals) {
+    val pnlSummary = remember(scopedTransactions, activeRange, sqlPeriodTotals) {
         val (income, expense) = sqlPeriodTotals ?: run {
-            val cutoff = selectedRange.days?.let { System.currentTimeMillis() - it.toLong() * 86_400_000L } ?: 0L
-            val paidInRange = scopedTransactions.filter { it.isPaid && it.dateMillis >= cutoff }
-            val inc = paidInRange.filter { it.type == TxType.INCOME }.sumOf { it.amount }
-            val exp = paidInRange.filter { it.type == TxType.EXPENSE }.sumOf { it.amount }
-            inc to exp
+            val incPaise = LedgerQueries.incomePaise(scopedTransactions, activeRange)
+            val expPaise = LedgerQueries.expensePaise(scopedTransactions, activeRange)
+            Money.fromPaise(incPaise) to Money.fromPaise(expPaise)
         }
         val net = income - expense
         val marginPct = if (income > 0.0) ((net / income) * 100.0).roundToInt() else null
@@ -130,16 +137,16 @@ fun AnalyticsScreen(
     }
 
     // Filtered expense transactions matching current range + excludeFixed for inline drill-downs
-    val fixedCategoryRegex = remember { Regex("\\b(?:rent|business)\\b", RegexOption.IGNORE_CASE) }
-    val rangeExpenseTxs = remember(scopedTransactions, selectedRange, excludeFixed, catMap) {
-        val cutoff = selectedRange.days?.let { System.currentTimeMillis() - it.toLong() * 86_400_000L } ?: 0L
+    val rangeExpenseTxs = remember(scopedTransactions, activeRange, excludeFixed, catMap) {
         scopedTransactions.filter { tx ->
-            if (!tx.isPaid || tx.type != TxType.EXPENSE || tx.dateMillis < cutoff) return@filter false
+            if (!LedgerQueries.isCounted(tx) || tx.type != TxType.EXPENSE || tx.dateMillis !in activeRange) {
+                return@filter false
+            }
             if (excludeFixed) {
                 val c = catMap[tx.categoryId]
                 val cName = c?.name.orEmpty()
                 val pName = c?.parentCategoryId?.let { catMap[it]?.name } ?: cName
-                if (fixedCategoryRegex.containsMatchIn(pName) || fixedCategoryRegex.containsMatchIn(cName)) {
+                if (LedgerQueries.isFixedExpenseCategory(pName, cName)) {
                     return@filter false
                 }
             }
@@ -147,9 +154,9 @@ fun AnalyticsScreen(
         }
     }
 
-    // Hierarchical Category -> Subcategory Tree
+    // Hierarchical Category -> Subcategory Tree (exact paise)
     val categoryTree = remember(rangeExpenseTxs, catMap) {
-        val totalExp = rangeExpenseTxs.sumOf { it.amount }
+        val totalExpPaise = rangeExpenseTxs.sumOf { it.effectiveAmountPaise }
         val groupedByParent = rangeExpenseTxs.groupBy { tx ->
             val c = catMap[tx.categoryId]
             c?.parentCategoryId ?: tx.categoryId
@@ -157,8 +164,9 @@ fun AnalyticsScreen(
         groupedByParent.map { (parentId, parentList) ->
             val pCat = catMap[parentId]
             val pName = pCat?.name ?: "Other"
-            val pSum = parentList.sumOf { it.amount }
-            val pFrac = if (totalExp > 0) (pSum / totalExp).toFloat() else 0f
+            val pSumPaise = parentList.sumOf { it.effectiveAmountPaise }
+            val pSum = Money.fromPaise(pSumPaise)
+            val pFrac = if (totalExpPaise > 0L) (pSumPaise.toDouble() / totalExpPaise.toDouble()).toFloat() else 0f
             val pPct = (pFrac * 100f).roundToInt()
 
             val subGroups = parentList
@@ -168,8 +176,9 @@ fun AnalyticsScreen(
             val subNodes = subGroups.map { (subId, subList) ->
                 val sCat = catMap[subId]
                 val sName = sCat?.name ?: "Subcategory"
-                val sSum = subList.sumOf { it.amount }
-                val sPct = if (pSum > 0) ((sSum / pSum) * 100.0).roundToInt() else 0
+                val sSumPaise = subList.sumOf { it.effectiveAmountPaise }
+                val sSum = Money.fromPaise(sSumPaise)
+                val sPct = if (pSumPaise > 0L) ((sSumPaise.toDouble() / pSumPaise.toDouble()) * 100.0).roundToInt() else 0
                 SubcategoryTreeNode(
                     id = "tree_sub_${parentId}_$subId",
                     name = sName,
@@ -733,7 +742,7 @@ fun AnalyticsScreen(
                                 Text(e.tx.title.ifBlank { e.parentCategory }, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${e.parentCategory} • ${e.dateKey}", color = Color(0xFF94A3B8), fontSize = 11.sp)
                             }
-                            Text(formatINR(e.tx.amount), color = Color(0xFFFF5A5F), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(formatINR(Money.fromPaise(e.tx.effectiveAmountPaise)), color = Color(0xFFFF5A5F), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1004,7 +1013,7 @@ private fun InlineTxDrillDown(
                         if (tx.note.isNotBlank()) Text(tx.note, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(formatINR(tx.amount), color = if (tx.type == TxType.INCOME) Color(0xFF22C55E) else Color(0xFFFF6B6B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(formatINR(Money.fromPaise(tx.effectiveAmountPaise)), color = if (tx.type == TxType.INCOME) Color(0xFF22C55E) else Color(0xFFFF6B6B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
             if (txs.size > 25) {

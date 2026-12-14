@@ -1,3 +1,10 @@
+## [6.0.1] — 2026-12-14 (versionCode 188)
+### Unified Financial Calculation Layer (`LedgerQueries`)
+- Introduced `data/LedgerQueries.kt` as the single pure-Kotlin calculation source of truth: exact integer-paise arithmetic (`effectiveAmountPaise`), canonical `isCounted = isPaid && dateMillis <= endOfDayMillis(now)`, half-open `[startInclusive, endExclusive)` periods, primary-currency default scoping, and consistent Lent/Borrowed handling.
+- Refactored `FinanceViewModel`, `SpendAlertManager`, `LedgeKitBackgroundWorker`, `MainActivity`, `HomeScreen`, `CalendarScreen`, `AnalyticsScreen`, `InsightsEngine`, `FinanceRepository`, `MonthlyReportPdfGenerator`, and `AskLedgeKitEngine` to delegate all totals, day nets, category breakdowns, budgets, and widget snapshots to `LedgerQueries`.
+- Updated Analytics rolling range chips to explicit `"Last 7 days"`, `"Last 30 days"`, `"Last 90 days"`, `"Last 365 days"` labels, clamped SQL period upper bounds to end-of-today exclusive, and removed 3 dead Double aggregate queries (`sumAmountByTypeInRange`, `sumAmountByTypeForWalletInRange`, `expenseTotalsByCategoryInRange`) + `CategoryTotalRow` from `AppDao.kt`.
+- Added `LedgerQueriesTest.kt` and `CrossScreenCalculationConsistencyTest.kt` (including a static audit test blocking legacy Double `sumOf { it.amount }` in calculation files).
+
 ## [6.0.0] (versionCode 187) - 2026-12-15
 ### Changed — Complete Architectural UI Redesign (Two-Layer Token System, Floating Navigation, Unified Component Kit)
 - **Two-Layer Design System (`DesignSystemTokens.kt`, `Theme.kt`):** Implemented Layer 1 `CoreColors` (strict dark palette `#000000`, `#181818`, `#1F1F1F`, `#272727`, `#313131`) and Layer 2 `ColorSystem` semantic Light/Dark modes via `CompositionLocalProvider`, plus exact Tailwind type scale (`12..60sp`, zero italics, weights capped at `SemiBold`), exact 13-step spacing scale (`0..96dp`), exact Tailwind radius scale with nested formula (`inner = snap(outer - gap)`), and weighted `cubic-bezier(0.22, 1, 0.36, 1)` motion tokens (`500ms` layout / `300ms` state).

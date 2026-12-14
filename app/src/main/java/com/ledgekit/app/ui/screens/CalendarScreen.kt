@@ -44,6 +44,7 @@ import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.viewmodel.FinanceUiState
 import com.ledgekit.app.data.DateTimeFormatters
+import com.ledgekit.app.data.LedgerQueries
 import java.util.*
 
 private enum class LedgerRangeMode(val label: String) {
@@ -318,31 +319,31 @@ fun CalendarScreen(
         }.sortedByDescending { it.dateMillis }
     }
 
-    // Group displayed transactions by calendar day (just like Cashew!)
+    // Group displayed transactions by calendar day using canonical LedgerQueries
     val groupedByDay = remember(displayedTxs, todayStartMillis, currentYear) {
         displayedTxs
             .groupBy { startOfDayMillis(it.dateMillis) }
             .entries
             .sortedByDescending { it.key }
             .map { (dayStart, dayTxs) ->
-                val dayInc = dayTxs.filter { it.isPaid && it.type == TxType.INCOME }.sumOf { it.amount }
-                val dayExp = dayTxs.filter { it.isPaid && it.type == TxType.EXPENSE }.sumOf { it.amount }
                 DayTxGroup(
                     dayKey = dayStart,
                     headerTitle = formatDayGroupHeader(dayStart, todayStartMillis, currentYear),
-                    netTotal = dayInc - dayExp,
+                    netTotal = Money.fromPaise(LedgerQueries.dayNetPaise(dayTxs)),
                     txs = dayTxs.sortedByDescending { it.dateMillis }
                 )
             }
     }
 
     val periodExpense = remember(displayedTxs) {
-        displayedTxs.filter { it.isPaid && it.type == TxType.EXPENSE }.sumOf { it.amount }
+        Money.fromPaise(LedgerQueries.expensePaise(displayedTxs))
     }
     val periodIncome = remember(displayedTxs) {
-        displayedTxs.filter { it.isPaid && it.type == TxType.INCOME }.sumOf { it.amount }
+        Money.fromPaise(LedgerQueries.incomePaise(displayedTxs))
     }
-    val periodNet = periodIncome - periodExpense
+    val periodNet = remember(displayedTxs) {
+        Money.fromPaise(LedgerQueries.netPaise(displayedTxs))
+    }
 
     val isViewingCurrent = when (rangeMode) {
         LedgerRangeMode.MONTHLY -> year == currentYear && month == currentMonth
@@ -662,8 +663,8 @@ fun CalendarScreen(
                                     val dayNum = r * 7 + c - firstDayOfWeek + 1
                                     if (dayNum in 1..daysInMonth) {
                                         val dayList = byDay[dayNum].orEmpty()
-                                        val exp = dayList.filter { it.isPaid && it.type == TxType.EXPENSE }.sumOf { it.amount }
-                                        val inc = dayList.filter { it.isPaid && it.type == TxType.INCOME }.sumOf { it.amount }
+                                        val exp = Money.fromPaise(LedgerQueries.expensePaise(dayList))
+                                        val inc = Money.fromPaise(LedgerQueries.incomePaise(dayList))
                                         val isSel = dayNum == selectedDay
 
                                         Box(
