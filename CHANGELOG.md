@@ -1,3 +1,7 @@
+## [4.8.1] - 2026-12-14 (versionCode 177)
+### Fixed
+- Declared `val ctx = LocalContext.current` before `hasCloudPassphrase` in `SettingsScreen.kt` so `:app:compileDebugKotlin` resolves `ctx`.
+
 ## [4.8.0] - 2026-12-14 (versionCode 176)
 ### Added
 - **Portable Passphrase-Encrypted Drive Backups (E2E Cloud Encryption):** Wired `LedgeKitKeystoreManager.encryptBackupWithPassphrase` / `decryptBackupWithPassphrase` into `GoogleDriveAuthManager`, `FinanceViewModel`, `LedgeKitBackgroundWorker`, and `SettingsScreen` with an optional user passphrase dialog (min 6 characters, stored locally via Keystore-backed `SecurePrefsHelper`, preserved across Google sign-outs, and applied to both manual and scheduled WorkManager Drive backups).
