@@ -75,6 +75,7 @@ object ReceiptAttachmentStore {
             }
             .addOnCanceledListener {
                 recognizer.close()
+                onResult(Result.failure(IllegalStateException("Receipt scan canceled")))
             }
     }
 }

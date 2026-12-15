@@ -30,17 +30,20 @@ object BudgetRolloverEngine {
         categories: List<CategoryEntity>,
         transactions: List<TransactionEntity>,
         rolloverEnabled: Boolean,
-        currentMonth: YearMonth = YearMonth.now(),
+        currentMonth: YearMonth? = null,
         zoneId: ZoneId = ZoneId.systemDefault(),
         wallets: List<WalletEntity> = emptyList(),
         selectedWalletId: Long? = null,
         nowMillis: Long? = null
     ): BudgetRolloverStatus {
+        val effectiveMonth = currentMonth ?: YearMonth.from(
+            LedgerQueries.localDateOf(nowMillis ?: System.currentTimeMillis(), zoneId)
+        )
         val baseLimitPaise = budget.effectiveLimitAmountPaise.coerceAtLeast(0L)
-        val prevMonth = currentMonth.minusMonths(1)
+        val prevMonth = effectiveMonth.minusMonths(1)
 
-        val curStart = currentMonth.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
-        val rawCurEnd = currentMonth.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val curStart = effectiveMonth.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val rawCurEnd = effectiveMonth.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
         val curEnd = if (nowMillis != null) {
             minOf(rawCurEnd, LedgerQueries.endOfDayExclusiveMillis(nowMillis, zoneId))
         } else {

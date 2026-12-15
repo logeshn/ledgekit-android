@@ -97,9 +97,10 @@ private fun startOfWeekMondayMillis(millis: Long): Long {
 }
 
 private fun formatDayGroupHeader(dayStartMillis: Long, todayStartMillis: Long, currentYear: Int): String {
-    val diffDays = ((todayStartMillis - dayStartMillis) / 86_400_000L).toInt()
-    val cal = Calendar.getInstance().apply { timeInMillis = dayStartMillis }
-    val yr = cal.get(Calendar.YEAR)
+    val dayDate = LedgerQueries.localDateOf(dayStartMillis)
+    val todayDate = LedgerQueries.localDateOf(todayStartMillis)
+    val diffDays = java.time.temporal.ChronoUnit.DAYS.between(dayDate, todayDate).toInt()
+    val yr = dayDate.year
     return when (diffDays) {
         0 -> "Today, ${DateTimeFormatters.formatDayFullMonth(dayStartMillis)}"
         1 -> "Yesterday, ${DateTimeFormatters.formatDayFullMonth(dayStartMillis)}"
@@ -121,11 +122,13 @@ fun CalendarScreen(
     onBulkDeleteTx: (List<TransactionEntity>) -> Unit = {},
     onBulkUpdateCategory: (List<TransactionEntity>, Long) -> Unit = { _, _ -> }
 ) {
-    val nowCal = remember { Calendar.getInstance() }
-    val currentYear = remember { nowCal.get(Calendar.YEAR) }
-    val currentMonth = remember { nowCal.get(Calendar.MONTH) }
-    val todayStartMillis = remember { startOfDayMillis(System.currentTimeMillis()) }
-    val currentWeekStart = remember { startOfWeekMondayMillis(System.currentTimeMillis()) }
+    val nowMillis = System.currentTimeMillis()
+    val todayKey = DateTimeFormatters.formatIsoDate(nowMillis)
+    val nowCal = remember(todayKey) { Calendar.getInstance().apply { timeInMillis = nowMillis } }
+    val currentYear = remember(todayKey) { nowCal.get(Calendar.YEAR) }
+    val currentMonth = remember(todayKey) { nowCal.get(Calendar.MONTH) }
+    val todayStartMillis = remember(todayKey) { startOfDayMillis(nowMillis) }
+    val currentWeekStart = remember(todayKey) { startOfWeekMondayMillis(nowMillis) }
 
     var rangeModeName by rememberSaveable { mutableStateOf(LedgerRangeMode.MONTHLY.name) }
     val rangeMode = remember(rangeModeName) {

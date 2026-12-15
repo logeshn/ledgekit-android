@@ -249,7 +249,11 @@ class MainActivity : FragmentActivity() {
                 return@setContent
             }
             if (!dbReady) {
-                LedgeKitTheme {
+                val (splashDarkTheme, splashAccentHex) = remember {
+                    val prefs = applicationContext.getSharedPreferences("ledgekit_prefs", Context.MODE_PRIVATE)
+                    prefs.getBoolean("dark_theme", true) to prefs.getLong("accent_hex", 0xFF6366F1L)
+                }
+                LedgeKitTheme(darkTheme = splashDarkTheme, accentHex = splashAccentHex) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()

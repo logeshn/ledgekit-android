@@ -89,6 +89,9 @@ object AtomicShadowBackup {
                 }
             }
             true
+        }.onFailure { err ->
+            AppLogger.warn("AtomicShadowBackup write failed for $key: ${err.message}", err, tag = "ShadowBackup")
+            CrashReporter.recordNonFatal(context, "ShadowBackup.$key", err)
         }.getOrDefault(false)
     }
 

@@ -54,6 +54,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import com.ledgekit.app.data.ReceiptAttachmentStore
 import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.DateTimeFormatters
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -110,40 +113,8 @@ fun AddTransactionSheet(
     var title by remember(initialTx) { mutableStateOf(initialTx?.title ?: "") }
     var note by remember(initialTx) { mutableStateOf(initialTx?.note ?: "") }
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var isScanningReceipt by remember { mutableStateOf(false) }
-    val receiptPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
-            isScanningReceipt = true
-            val savedFile = ReceiptAttachmentStore.saveReceiptCopy(context, uri)
-            if (savedFile != null && !note.contains("[receipt:")) {
-                note = (note.trim() + " [receipt:${savedFile.name}]").trim()
-            }
-            ReceiptAttachmentStore.scanReceiptUri(context, uri) { res ->
-                isScanningReceipt = false
-                res.onSuccess { parsed ->
-                    if (parsed.totalAmountPaise != null && parsed.totalAmountPaise > 0L) {
-                        val major = parsed.totalAmountPaise / 100.0
-                        amountText = if (parsed.totalAmountPaise % 100L == 0L) {
-                            (parsed.totalAmountPaise / 100L).toString()
-                        } else {
-                            String.format(Locale.US, "%.2f", major)
-                        }
-                    }
-                    if (title.isBlank() && !parsed.merchantName.isNullOrBlank()) {
-                        title = parsed.merchantName
-                    }
-                    val msg = buildString {
-                        append("Receipt attached")
-                        parsed.totalAmountPaise?.let { append(" • Total ₹${String.format(Locale.US, "%.2f", it / 100.0)}") }
-                        parsed.merchantName?.let { append(" • $it") }
-                    }
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                }.onFailure {
-                    Toast.makeText(context, "Receipt attached (OCR unavailable)", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-    }
     var txDateMillis by remember(initialTx) { mutableLongStateOf(initialTx?.dateMillis ?: System.currentTimeMillis()) }
     var isPaid by remember(initialTx) { mutableStateOf(initialTx?.isPaid ?: true) }
     var isRecurring by remember(initialTx) { mutableStateOf(initialTx?.isRecurring ?: false) }
@@ -189,6 +160,49 @@ fun AddTransactionSheet(
 
     val activeWallet = state.wallets.firstOrNull { it.id == fromWalletId }
     val activeCurrencySymbol = activeWallet?.currencySymbol ?: "₹"
+
+    val receiptPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            isScanningReceipt = true
+            val alreadyHasReceipt = note.contains("[receipt:")
+            coroutineScope.launch {
+                val savedFile = if (!alreadyHasReceipt) {
+                    withContext(Dispatchers.IO) {
+                        ReceiptAttachmentStore.saveReceiptCopy(context, uri)
+                    }
+                } else {
+                    null
+                }
+                if (savedFile != null && !note.contains("[receipt:")) {
+                    note = (note.trim() + " [receipt:${savedFile.name}]").trim()
+                }
+                ReceiptAttachmentStore.scanReceiptUri(context, uri) { res ->
+                    isScanningReceipt = false
+                    res.onSuccess { parsed ->
+                        if (parsed.totalAmountPaise != null && parsed.totalAmountPaise > 0L) {
+                            val major = parsed.totalAmountPaise / 100.0
+                            amountText = if (parsed.totalAmountPaise % 100L == 0L) {
+                                (parsed.totalAmountPaise / 100L).toString()
+                            } else {
+                                String.format(Locale.US, "%.2f", major)
+                            }
+                        }
+                        if (title.isBlank() && !parsed.merchantName.isNullOrBlank()) {
+                            title = parsed.merchantName
+                        }
+                        val msg = buildString {
+                            append(if (alreadyHasReceipt) "Receipt scanned" else "Receipt attached")
+                            parsed.totalAmountPaise?.let { append(" • Total $activeCurrencySymbol${String.format(Locale.US, "%.2f", it / 100.0)}") }
+                            parsed.merchantName?.let { append(" • $it") }
+                        }
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    }.onFailure {
+                        Toast.makeText(context, "Receipt attached (OCR unavailable)", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
 
     val isInc = txType == TxType.INCOME
     val filteredCats = remember(state.categories, isInc) {

@@ -206,4 +206,67 @@ object BusinessFinanceEngine {
             currencySymbol = currency
         )
     }
+
+    fun computePeriodPnL(
+        wallets: List<WalletEntity>,
+        categories: List<CategoryEntity>,
+        transactions: List<TransactionEntity>,
+        startMillis: Long,
+        endMillisInclusive: Long,
+        periodLabel: String,
+        nowMillis: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): MonthlyBusinessPnL {
+        val effectiveEnd = minOf(endMillisInclusive, LedgerQueries.endOfDayMillis(nowMillis, zoneId))
+        val walletMap = wallets.associateBy { it.id }
+        val catMap = categories.associateBy { it.id }
+        val hasDedicatedBusinessWallet = wallets.any { isBusinessWallet(it) }
+        val bizCurrency = wallets.firstOrNull { isBusinessWallet(it) }?.currencySymbol
+            ?: LedgerQueries.primaryCurrencySymbol(wallets)
+        val bizCurrencyIso = CurrencyCatalog.resolveIsoCode(bizCurrency)
+
+        var revenue = 0L
+        var cogs = 0L
+        var opEx = 0L
+
+        for (tx in transactions) {
+            if (!tx.isPaid || tx.dateMillis < startMillis || tx.dateMillis > effectiveEnd) continue
+            if (tx.type != TxType.INCOME && tx.type != TxType.EXPENSE) continue
+            val w = walletMap[tx.walletId]
+            if (w != null && CurrencyCatalog.resolveIsoCode(w.currencySymbol) != bizCurrencyIso) continue
+            val c = catMap[tx.categoryId]
+            val p = c?.parentCategoryId?.let { catMap[it] }
+            val isBiz = isBusinessWallet(w) || isBusinessCategory(c, p) ||
+                (!hasDedicatedBusinessWallet && BUSINESS_KEYWORDS.any { tx.title.lowercase().contains(it) })
+            if (!isBiz) continue
+
+            val amt = tx.effectiveAmountPaise
+            if (tx.type == TxType.INCOME) {
+                revenue += amt
+            } else if (isCogsTransaction(tx, c, p)) {
+                cogs += amt
+            } else {
+                opEx += amt
+            }
+        }
+
+        val gross = revenue - cogs
+        val net = gross - opEx
+        val margin = if (revenue > 0L) (net.toDouble() / revenue.toDouble()) * 100.0 else 0.0
+        val currency = wallets.firstOrNull { isBusinessWallet(it) }?.currencySymbol
+            ?: wallets.firstOrNull()?.currencySymbol
+            ?: "₹"
+
+        return MonthlyBusinessPnL(
+            monthLabel = periodLabel,
+            revenuePaise = revenue,
+            cogsPaise = cogs,
+            operatingExpensePaise = opEx,
+            grossProfitPaise = gross,
+            netProfitPaise = net,
+            prevMonthNetProfitPaise = 0L,
+            marginPercent = margin,
+            currencySymbol = currency
+        )
+    }
 }

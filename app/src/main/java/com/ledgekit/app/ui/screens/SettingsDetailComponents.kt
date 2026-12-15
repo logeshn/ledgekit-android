@@ -135,13 +135,17 @@ internal fun EditDataDetailContent(
     ) {
         Text("Manage ${section.label}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
 
+        val displaySym = state.totalBalanceCurrencySymbol.ifBlank { "₹" }
+        val walletCurrencyById = remember(state.wallets) {
+            state.wallets.associate { it.id to it.currencySymbol.ifBlank { displaySym } }
+        }
         when (section) {
             EditDataSection.ACCOUNTS -> {
                 var newName by remember { mutableStateOf("") }
                 var newBal by remember { mutableStateOf("0") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text("Account Name") }, singleLine = true, modifier = Modifier.weight(1.4f))
-                    OutlinedTextField(value = newBal, onValueChange = { newBal = it }, label = { Text("Init ₹") }, singleLine = true, modifier = Modifier.weight(0.8f))
+                    OutlinedTextField(value = newBal, onValueChange = { newBal = it }, label = { Text("Init $displaySym") }, singleLine = true, modifier = Modifier.weight(0.8f))
                     Button(onClick = {
                         if (newName.isNotBlank()) {
                             onAddWallet(newName.trim(), newBal.toDoubleOrNull() ?: 0.0, 0xFF6366F1L)
@@ -151,7 +155,7 @@ internal fun EditDataDetailContent(
                 }
                 LazyColumn(modifier = Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.wallets, key = { "w_${it.id}" }) { w ->
-                        var editName by remember(w.id) { mutableStateOf(w.name) }
+                        var editName by remember(w.id, w.name) { mutableStateOf(w.name) }
                         Card(shape = RoundedCornerShape(12.dp)) {
                             Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedTextField(value = editName, onValueChange = { editName = it }, singleLine = true, modifier = Modifier.weight(1f))
@@ -192,7 +196,7 @@ internal fun EditDataDetailContent(
                 var selectedCatId by remember { mutableStateOf(state.categories.firstOrNull()?.id ?: 1L) }
                 OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, label = { Text("Title keyword (e.g. Mani's Dum Biryani)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(state.categories.take(15)) { c ->
+                    items(state.categories, key = { "at_cat_${it.id}" }) { c ->
                         FilterChip(selected = selectedCatId == c.id, onClick = { selectedCatId = c.id }, label = { Text(c.name, fontSize = 11.sp) })
                     }
                 }
@@ -221,7 +225,7 @@ internal fun EditDataDetailContent(
                 var bLimit by remember { mutableStateOf("") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(value = bName, onValueChange = { bName = it }, label = { Text("Budget Name") }, singleLine = true, modifier = Modifier.weight(1.2f))
-                    OutlinedTextField(value = bLimit, onValueChange = { bLimit = it }, label = { Text("Limit ₹") }, singleLine = true, modifier = Modifier.weight(0.9f))
+                    OutlinedTextField(value = bLimit, onValueChange = { bLimit = it }, label = { Text("Limit $displaySym") }, singleLine = true, modifier = Modifier.weight(0.9f))
                     Button(onClick = {
                         val amt = bLimit.toDoubleOrNull() ?: 0.0
                         if (bName.isNotBlank() && amt > 0) {
@@ -236,7 +240,7 @@ internal fun EditDataDetailContent(
                             Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column {
                                     Text(b.name, fontWeight = FontWeight.Bold)
-                                    Text("Limit: ${formatINR(b.limitAmount)}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Limit: ${formatINR(b.limitAmount, displaySym)}", style = MaterialTheme.typography.bodySmall)
                                 }
                                 IconButton(onClick = { onDeleteBudget(b) }) { Icon(Icons.Default.DeleteOutline, contentDescription = "Delete") }
                             }
@@ -249,7 +253,7 @@ internal fun EditDataDetailContent(
                 var gTarget by remember { mutableStateOf("") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(value = gName, onValueChange = { gName = it }, label = { Text("Goal Name") }, singleLine = true, modifier = Modifier.weight(1.2f))
-                    OutlinedTextField(value = gTarget, onValueChange = { gTarget = it }, label = { Text("Target ₹") }, singleLine = true, modifier = Modifier.weight(0.9f))
+                    OutlinedTextField(value = gTarget, onValueChange = { gTarget = it }, label = { Text("Target $displaySym") }, singleLine = true, modifier = Modifier.weight(0.9f))
                     Button(onClick = {
                         val amt = gTarget.toDoubleOrNull() ?: 0.0
                         if (gName.isNotBlank() && amt > 0) {
@@ -264,7 +268,7 @@ internal fun EditDataDetailContent(
                             Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column {
                                     Text(g.name, fontWeight = FontWeight.Bold)
-                                    Text("${formatINR(g.savedAmount)} / ${formatINR(g.targetAmount)}", style = MaterialTheme.typography.bodySmall)
+                                    Text("${formatINR(g.savedAmount, displaySym)} / ${formatINR(g.targetAmount, displaySym)}", style = MaterialTheme.typography.bodySmall)
                                 }
                                 IconButton(onClick = { onDeleteGoal(g) }) { Icon(Icons.Default.DeleteOutline, contentDescription = "Delete") }
                             }
@@ -289,7 +293,7 @@ internal fun EditDataDetailContent(
                                         Text(tx.title, fontWeight = FontWeight.SemiBold)
                                         Text("${tx.type} • ${formatShortDate(tx.dateMillis)}", style = MaterialTheme.typography.labelSmall)
                                     }
-                                    Text(formatINR(tx.amount), fontWeight = FontWeight.Bold)
+                                    Text(formatINR(tx.amount, walletCurrencyById[tx.walletId] ?: displaySym), fontWeight = FontWeight.Bold)
                                 }
                             }
                         }

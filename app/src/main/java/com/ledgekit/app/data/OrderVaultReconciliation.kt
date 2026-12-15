@@ -168,13 +168,14 @@ internal object OrderVaultReconciliation {
     ): List<TransactionEntity> {
         if (!order.hasValidDate || order.dateMillis <= 0L) return emptyList()
         val maxDayDist = windowDays.coerceAtLeast(0)
+        val orderPaise = Money.toPaise(order.amount)
         return existingTransactions
             .filter { tx ->
                 tx.type == TxType.EXPENSE &&
                     tx.dateMillis > 0L &&
                     OrderVaultStore.calendarDayDistance(tx.dateMillis, order.dateMillis) <= maxDayDist
             }
-            .sortedBy { tx -> abs(tx.amount - order.amount) }
+            .sortedBy { tx -> abs(tx.effectiveAmountPaise - orderPaise) }
     }
 
     fun buildCleanLedgerTitle(
@@ -327,9 +328,11 @@ internal object OrderVaultReconciliation {
             val linkedOrders = linkedIds.mapNotNull { vaultByCanon[it] }
             if (linkedOrders.size != linkedIds.size) continue
             val linkedSumPaise = linkedOrders.sumOf { Money.toPaise(it.amount) }
-            val remaining = Money.fromPaise(Money.toPaise(tx.amount) - linkedSumPaise)
-            val tol = 1.50 * (linkedIds.size + 1)
-            if (remaining > 1.50 && abs(order.amount - remaining) <= tol) {
+            val remainingPaise = tx.effectiveAmountPaise - linkedSumPaise
+            val orderPaise = Money.toPaise(order.amount)
+            val tolPaise = 150L * (linkedIds.size + 1)
+            val remaining = Money.fromPaise(remainingPaise)
+            if (remainingPaise > 150L && abs(orderPaise - remainingPaise) <= tolPaise) {
                 seenTxIds.add(tx.id)
                 results.add(
                     ConsolidatedMatchCandidate(
@@ -351,15 +354,17 @@ internal object OrderVaultReconciliation {
                 OrderVaultStore.calendarDayDistance(peer.dateMillis, order.dateMillis) <= maxDayDist
         }
         if (validPeers.isNotEmpty()) {
+            val orderPaise = Money.toPaise(order.amount)
             for (tx in nearbyExpenses) {
                 if (tx.id in seenTxIds || !tx.sourceOrderId.isNullOrBlank()) continue
-                if (tx.amount <= order.amount + 1.50) continue
+                val txPaise = tx.effectiveAmountPaise
+                if (txPaise <= orderPaise + 150L) continue
                 val bestPeer = validPeers
                     .filter { peer ->
                         OrderVaultStore.calendarDayDistance(tx.dateMillis, peer.dateMillis) <= maxDayDist &&
-                            abs((order.amount + peer.amount) - tx.amount) <= 3.00
+                            abs((orderPaise + Money.toPaise(peer.amount)) - txPaise) <= 300L
                     }
-                    .minByOrNull { peer -> abs((order.amount + peer.amount) - tx.amount) }
+                    .minByOrNull { peer -> abs((orderPaise + Money.toPaise(peer.amount)) - txPaise) }
                 if (bestPeer != null) {
                     seenTxIds.add(tx.id)
                     results.add(

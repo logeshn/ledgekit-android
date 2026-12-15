@@ -126,18 +126,12 @@ object OrderVaultStore {
         return cal.get(Calendar.YEAR) * 1000L + cal.get(Calendar.DAY_OF_YEAR)
     }
 
-    /** Days difference between two timestamps using calendar dates (handles year boundaries cleanly). */
+    /** Days difference between two timestamps using calendar dates (DST-safe and year-boundary-safe). */
     internal fun calendarDayDistance(aMillis: Long, bMillis: Long): Int {
         if (aMillis <= 0L || bMillis <= 0L) return Int.MAX_VALUE
-        val ca = Calendar.getInstance().apply {
-            timeInMillis = aMillis
-            set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }
-        val cb = Calendar.getInstance().apply {
-            timeInMillis = bMillis
-            set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }
-        return kotlin.math.round(abs(ca.timeInMillis - cb.timeInMillis) / 86_400_000.0).toInt()
+        val da = LedgerQueries.localDateOf(aMillis)
+        val db = LedgerQueries.localDateOf(bMillis)
+        return abs(java.time.temporal.ChronoUnit.DAYS.between(da, db)).toInt()
     }
 
     fun findMatchingLedgerTx(
@@ -155,10 +149,10 @@ object OrderVaultStore {
                 }
             }
         }
-        private val expensesByDay = ledgerTxs
+        private val expensesByEpochDay = ledgerTxs
             .asSequence()
             .filter { it.type == TxType.EXPENSE && it.dateMillis > 0L }
-            .groupBy { dayIndex(it.dateMillis) }
+            .groupBy { LedgerQueries.localDateOf(it.dateMillis).toEpochDay() }
 
         fun findMatchingLedgerTx(order: VaultOrder, excludedTxIds: Set<Long> = emptySet()): TransactionEntity? {
             val canonId = canonicalOrderId(order.id)
@@ -167,7 +161,8 @@ object OrderVaultStore {
             }
             if (!order.hasValidDate || order.dateMillis <= 0L) return null
 
-            val orderDayIdx = dayIndex(order.dateMillis)
+            val orderEpochDay = LedgerQueries.localDateOf(order.dateMillis).toEpochDay()
+            val orderAmountPaise = Money.toPaise(order.amount)
             val platLow = order.platform.lowercase().trim()
             val platTokens = when {
                 platLow.contains("instamart") -> listOf("instamart", "swiggy")
@@ -179,9 +174,9 @@ object OrderVaultStore {
                 it.length >= 4 && it !in setOf("swiggy", "zomato", "zepto", "blinkit", "instamart", "food", "restaurant", "mess", "hotel")
             }
 
-            fun matchInDay(dayKey: Long): TransactionEntity? {
-                val candidates = expensesByDay[dayKey].orEmpty().filter { tx ->
-                    tx.id !in excludedTxIds && abs(tx.amount - order.amount) <= 1.50
+            fun matchInDay(epochDay: Long): TransactionEntity? {
+                val candidates = expensesByEpochDay[epochDay].orEmpty().filter { tx ->
+                    tx.id !in excludedTxIds && abs(tx.effectiveAmountPaise - orderAmountPaise) <= 150L
                 }
                 if (candidates.isEmpty()) return null
                 return candidates.firstOrNull { tx ->
@@ -193,9 +188,9 @@ object OrderVaultStore {
                 }
             }
 
-            return matchInDay(orderDayIdx)
-                ?: matchInDay(dayIndex(order.dateMillis - 86_400_000L))
-                ?: matchInDay(dayIndex(order.dateMillis + 86_400_000L))
+            return matchInDay(orderEpochDay)
+                ?: matchInDay(orderEpochDay - 1L)
+                ?: matchInDay(orderEpochDay + 1L)
         }
 
         fun existsInLedger(order: VaultOrder): Boolean = findMatchingLedgerTx(order) != null
@@ -228,25 +223,9 @@ object OrderVaultStore {
 
     suspend fun loadOrdersSuspend(context: Context): List<VaultOrder> = withContext(Dispatchers.IO) {
         ensureMigratedToRoomSuspend(context)
-        val database = db(context)
-        val appDao = database.dao()
-        val rawRows = appDao.getVaultOrdersOnce()
+        val rawRows = db(context).dao().getVaultOrdersOnce()
         val rawOrders = rawRows.map { it.toVaultOrder() }.filterNot { isOrderCancelledOrFailed(it) }
-        val deduped = deduplicateOrders(rawOrders)
-        if (deduped.size < rawRows.size) {
-            val now = System.currentTimeMillis()
-            val keepIds = deduped.map { it.id }.toSet()
-            val dropIds = rawRows.map { it.canonicalId }.filter { it !in keepIds }
-            val capturedById = rawRows.associate { it.canonicalId to it.capturedAtMillis }
-            database.withTransaction {
-                if (dropIds.isNotEmpty()) {
-                    dropIds.chunked(400).forEach { chunk -> appDao.deleteVaultOrdersByIds(chunk) }
-                }
-                val healed = deduped.map { it.toEntity(capturedAt = capturedById[it.id] ?: now) }
-                healed.chunked(400).forEach { chunk -> appDao.upsertVaultOrders(chunk) }
-            }
-        }
-        deduped
+        deduplicateOrders(rawOrders)
     }
 
     fun canonicalOrderId(rawId: String): String {
@@ -286,11 +265,12 @@ object OrderVaultStore {
             }
             if (exactIdx >= 0) return exactIdx
         }
+        val txPaise = tx.effectiveAmountPaise
         return remainingVault.indexOfFirst { vo ->
             vo.platform.equals(plat, ignoreCase = true) &&
                 vo.restaurant.equals(merchant, ignoreCase = true) &&
-                kotlin.math.abs(vo.amount - tx.amount) <= 1.50 &&
-                (!vo.hasValidDate || kotlin.math.abs(vo.dateMillis - tx.dateMillis) <= 86_400_000L)
+                abs(Money.toPaise(vo.amount) - txPaise) <= 150L &&
+                (!vo.hasValidDate || calendarDayDistance(vo.dateMillis, tx.dateMillis) <= 1)
         }
     }
 

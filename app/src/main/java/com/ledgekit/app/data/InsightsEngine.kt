@@ -244,7 +244,7 @@ object InsightsEngine {
             val curV = rawByMonth[curM]?.let { sumMajor(it) } ?: 0.0
             val prevV = rawByMonth[prevM]?.let { sumMajor(it) } ?: 0.0
             momLabel = curM
-            momPct = if (prevV > 0) ((curV - prevV) / prevV) * 100.0 else 0.0
+            momPct = if (prevV > 0.0) ((curV - prevV) / prevV) * 100.0 else null
         } else if (momKeys.size == 1) {
             momLabel = momKeys.first()
         }

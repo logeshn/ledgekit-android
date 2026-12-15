@@ -3,6 +3,7 @@ package com.ledgekit.app.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -300,6 +301,9 @@ fun HomeScreen(
             }
     }
 
+    val homeCs = LedgeKitDesign.colors
+    val isLightSurface = !state.darkTheme
+
     LazyColumn(
         state = listState,
         modifier = Modifier
@@ -316,7 +320,6 @@ fun HomeScreen(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                val homeCs = LedgeKitDesign.colors
                 val todayHeadingDate = remember(todayKey) { DateTimeFormatters.formatShortDayMonth(nowMillis) }
                 val homeCtx = LocalContext.current
                 val showMileagePill = remember(homeCtx) { FeatureFlagsStore.isMileageModuleEnabled(homeCtx) }
@@ -444,7 +447,7 @@ fun HomeScreen(
                                 ) {
                                     Text(
                                         text = w.name,
-                                        color = Color.White,
+                                        color = homeCs.textPrimary,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
@@ -456,7 +459,7 @@ fun HomeScreen(
                                             modifier = Modifier
                                                 .size(16.dp)
                                                 .clip(CircleShape)
-                                                .background(Color(0xFF94A3B8))
+                                                .background(homeCs.textSecondary)
                                         )
                                     }
                                 }
@@ -469,7 +472,7 @@ fun HomeScreen(
                                 )
                                 Text(
                                     text = if (wHasLoans) "$wTxCount tx • includes loans" else "$wTxCount transactions",
-                                    color = Color(0xFF94A3B8),
+                                    color = homeCs.textTertiary,
                                     fontSize = 12.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -676,7 +679,8 @@ fun HomeScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = D3Colors.DarkBgCard,
+                        color = homeCs.surfaceSecondary,
+                        border = BorderStroke(1.dp, homeCs.borderPrimary),
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(
@@ -685,16 +689,16 @@ fun HomeScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Box(
-                                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(D3Colors.DarkBorderStrong),
+                                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(homeCs.borderPrimary),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = homeCs.textPrimary, modifier = Modifier.size(14.dp))
                                 }
-                                Text("Lent", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text("Lent", color = homeCs.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
                             Text(
                                 text = formatINR(lentTotal, state.totalBalanceCurrencySymbol),
-                                color = Color(0xFF60A5FA),
+                                color = MaterialTheme.colorScheme.primary,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier.align(Alignment.End)
@@ -703,15 +707,16 @@ fun HomeScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("x$lentCount", color = Color(0xFF64748B), fontSize = 11.sp)
-                                Text("All Time", color = Color(0xFF64748B), fontSize = 11.sp)
+                                Text("x$lentCount", color = homeCs.textTertiary, fontSize = 11.sp)
+                                Text("All Time", color = homeCs.textTertiary, fontSize = 11.sp)
                             }
                         }
                     }
 
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = D3Colors.DarkBgCard,
+                        color = homeCs.surfaceSecondary,
+                        border = BorderStroke(1.dp, homeCs.borderPrimary),
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(
@@ -720,16 +725,16 @@ fun HomeScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Box(
-                                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(D3Colors.DarkBorderStrong),
+                                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(homeCs.borderPrimary),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = homeCs.textPrimary, modifier = Modifier.size(14.dp))
                                 }
-                                Text("Borrowed", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text("Borrowed", color = homeCs.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
                             Text(
                                 text = formatINR(borrowedTotal, state.totalBalanceCurrencySymbol),
-                                color = Color(0xFF60A5FA),
+                                color = MaterialTheme.colorScheme.primary,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier.align(Alignment.End)
@@ -738,8 +743,8 @@ fun HomeScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("x$borrowedCount", color = Color(0xFF64748B), fontSize = 11.sp)
-                                Text("All Time", color = Color(0xFF64748B), fontSize = 11.sp)
+                                Text("x$borrowedCount", color = homeCs.textTertiary, fontSize = 11.sp)
+                                Text("All Time", color = homeCs.textTertiary, fontSize = 11.sp)
                             }
                         }
                     }
@@ -748,7 +753,8 @@ fun HomeScreen(
                 // Balance / Net Trend Line Card
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = D3Colors.DarkBgCard,
+                    color = homeCs.surfaceSecondary,
+                    border = BorderStroke(1.dp, homeCs.borderPrimary),
                     modifier = Modifier.fillMaxWidth().height(110.dp)
                 ) {
                     val points = remember(state.filteredTransactions, state.selectedWalletId, endOfTodayMillis) {
@@ -778,9 +784,10 @@ fun HomeScreen(
                         }
                     }
                     Box(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+                        val trendStrokeColor = homeCs.textSecondary
                         Text(
                             text = formatCompactINR(state.totalBalance, state.totalBalanceCurrencySymbol),
-                            color = Color(0xFF94A3B8),
+                            color = homeCs.textSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.align(Alignment.CenterStart)
@@ -797,7 +804,7 @@ fun HomeScreen(
                             }
                             drawPath(
                                 path = path,
-                                color = Color(0xFF94A3B8),
+                                color = trendStrokeColor,
                                 style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
                             )
                         }
@@ -811,9 +818,9 @@ fun HomeScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = D3Colors.DarkBgCard,
-                    border = BorderStroke(1.dp, Color(0xFF262D40)),
-                    modifier = Modifier.fillMaxWidth()
+                    color = homeCs.surfaceSecondary,
+                    border = BorderStroke(1.dp, homeCs.borderPrimary),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
@@ -821,7 +828,7 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = "BALANCES BY CURRENCY (NO FX CONVERSION)",
-                            color = Color(0xFF94A3B8),
+                            color = homeCs.textTertiary,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -829,8 +836,8 @@ fun HomeScreen(
                             items(state.currencySubtotals, key = { it.isoCode }) { sub ->
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFF1E2433),
-                                    border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong)
+                                    color = homeCs.surfacePrimary,
+                                    border = BorderStroke(0.8.dp, homeCs.borderPrimary)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -839,13 +846,13 @@ fun HomeScreen(
                                     ) {
                                         Text(
                                             text = sub.isoCode,
-                                            color = D3Colors.SignalBright,
+                                            color = MaterialTheme.colorScheme.primary,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                         Text(
                                             text = formatINR(sub.totalBalance, sub.symbol),
-                                            color = Color.White,
+                                            color = homeCs.textPrimary,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -860,26 +867,36 @@ fun HomeScreen(
 
         // Radial Category Dial Header
         item {
+            val dialRingColors = if (isLightSurface) {
+                listOf(
+                    Color(0xFFE6EAF2),
+                    Color(0xFFEBE7F5),
+                    Color(0xFFE2EBF4),
+                    Color(0xFFEEF1F6)
+                )
+            } else {
+                listOf(
+                    Color(0xFF232838),
+                    Color(0xFF2D2542),
+                    Color(0xFF25324B),
+                    Color(0xFF1A1E2B)
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 4.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xFF161922))
+                    .background(homeCs.surfaceSecondary)
+                    .border(1.dp, homeCs.borderPrimary, RoundedCornerShape(24.dp))
                     .height(196.dp)
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val center = Offset(size.width * 0.56f, size.height * 0.14f)
                     val radii = listOf(190.dp.toPx(), 145.dp.toPx(), 102.dp.toPx(), 62.dp.toPx())
-                    val ringColors = listOf(
-                        Color(0xFF232838),
-                        Color(0xFF2D2542),
-                        Color(0xFF25324B),
-                        Color(0xFF1A1E2B)
-                    )
                     radii.forEachIndexed { i, r ->
                         drawCircle(
-                            color = ringColors[i],
+                            color = dialRingColors[i],
                             radius = r,
                             center = center,
                             style = Stroke(width = 24.dp.toPx())
@@ -900,8 +917,9 @@ fun HomeScreen(
                     val em = CategoryEmojiHelper.emojiFor(cat.name, null, cat.isIncome)
                     Surface(
                         shape = CircleShape,
-                        color = if (isSelected) D3Colors.SignalPrimary else Color(0xFF1F2433),
-                        shadowElevation = 4.dp,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else homeCs.surfacePrimary,
+                        border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else homeCs.borderPrimary),
+                        shadowElevation = 3.dp,
                         modifier = Modifier
                             .align(align)
                             .padding(pad)
@@ -923,12 +941,13 @@ fun HomeScreen(
                     },
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
                 ) {
-                    Icon(Icons.Default.Search, contentDescription = "Search", tint = Color(0xFF94A3B8))
+                    Icon(Icons.Default.Search, contentDescription = "Search", tint = homeCs.textSecondary)
                 }
 
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF22283A),
+                    color = homeCs.surfacePrimary,
+                    border = BorderStroke(1.dp, homeCs.borderPrimary),
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .padding(end = 10.dp)
@@ -936,7 +955,7 @@ fun HomeScreen(
                 ) {
                     Text(
                         text = "›‹",
-                        color = Color(0xFFCBD5E1),
+                        color = homeCs.textPrimary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
@@ -953,7 +972,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .size(if (dialPage % 2 == p) 7.dp else 5.dp)
                                 .clip(CircleShape)
-                                .background(if (dialPage % 2 == p) D3Colors.SignalBright else Color(0xFF475569))
+                                .background(if (dialPage % 2 == p) MaterialTheme.colorScheme.primary else homeCs.borderPrimary)
                         )
                     }
                 }

@@ -228,29 +228,7 @@ object AskLedgeKitEngine {
             )
         }
 
-        // 2. Wallet / account balances
-        if (q.contains("wallet") || q.contains("accounts") || q.contains("balance")) {
-            val nw = NetWorthEngine.compute(
-                wallets = wallets,
-                transactions = transactions,
-                nowMillis = nowMillis,
-                zoneId = zoneId,
-                displayCurrencyCode = displayCurrencyCode,
-                ratesToInr = ratesToInr
-            )
-            val balancesByWallet = LedgerQueries.walletBalancesPaise(wallets, transactions, nowMillis, zoneId)
-            val walletLines = wallets.map { w ->
-                val bal = balancesByWallet[w.id] ?: w.effectiveInitialBalancePaise
-                "${w.name}: ${formatMoney(bal, w.currencySymbol.ifBlank { currency })}"
-            }
-            return AskLedgeKitAnswer(
-                headline = "Wallet Balances",
-                primaryValue = formatMoney(nw.walletAssetsPaise - nw.walletLiabilitiesPaise, nw.currencySymbol),
-                details = walletLines.ifEmpty { listOf("No wallets found.") }
-            )
-        }
-
-        // 3. Debts / owe / lent / borrowed / IOU (same wallet/currency scope as Home)
+        // 2. Debts / owe / lent / borrowed / IOU (checked before generic balance queries so "loan balance" works)
         if (q.contains("owe") || q.contains("debt") || q.contains("borrow") || q.contains("lent") || q.contains("loan") || q.contains("iou") || q.contains("receiv")) {
             val lentPaise = LedgerQueries.lentPaise(scopedTransactions, nowMillis = nowMillis, zoneId = zoneId)
             val borrowedPaise = LedgerQueries.borrowedPaise(scopedTransactions, nowMillis = nowMillis, zoneId = zoneId)
@@ -276,7 +254,7 @@ object AskLedgeKitEngine {
             )
         }
 
-        // 4. Business profit / sales / closing / P&L
+        // 3. Business profit / sales / closing / P&L (honors explicit resolved period)
         if (q.contains("business") || q.contains("profit") || q.contains("p&l") || q.contains("sales") || q.contains("kulfi") || q.contains("closing")) {
             if (q.contains("today") || q.contains("closing")) {
                 val daily = BusinessFinanceEngine.computeDailyClosing(wallets, categories, transactions, nowMillis, zoneId)
@@ -289,6 +267,27 @@ object AskLedgeKitEngine {
                     )
                 )
             }
+            if (period.wasExplicit) {
+                val pnl = BusinessFinanceEngine.computePeriodPnL(
+                    wallets = wallets,
+                    categories = categories,
+                    transactions = transactions,
+                    startMillis = period.startMillis,
+                    endMillisInclusive = period.endMillis,
+                    periodLabel = periodLabel,
+                    nowMillis = nowMillis,
+                    zoneId = zoneId
+                )
+                return AskLedgeKitAnswer(
+                    headline = "Business P&L (${pnl.monthLabel})",
+                    primaryValue = "${formatMoney(pnl.netProfitPaise, pnl.currencySymbol)} net",
+                    details = listOf(
+                        "Revenue: ${formatMoney(pnl.revenuePaise, pnl.currencySymbol)} • COGS/Stock: ${formatMoney(pnl.cogsPaise, pnl.currencySymbol)}",
+                        "Operating Expenses: ${formatMoney(pnl.operatingExpensePaise, pnl.currencySymbol)} • Gross Profit: ${formatMoney(pnl.grossProfitPaise, pnl.currencySymbol)}",
+                        "Net Margin: ${String.format(Locale.US, "%.1f%%", pnl.marginPercent)}"
+                    )
+                )
+            }
             val pnl = BusinessFinanceEngine.computeMonthlyPnL(wallets, categories, transactions, nowMillis, zoneId)
             return AskLedgeKitAnswer(
                 headline = "Business P&L (${pnl.monthLabel})",
@@ -298,6 +297,29 @@ object AskLedgeKitEngine {
                     "Operating Expenses: ${formatMoney(pnl.operatingExpensePaise, pnl.currencySymbol)} • Gross Profit: ${formatMoney(pnl.grossProfitPaise, pnl.currencySymbol)}",
                     "Net Margin: ${String.format(Locale.US, "%.1f%%", pnl.marginPercent)} (Last month net: ${formatMoney(pnl.prevMonthNetProfitPaise, pnl.currencySymbol)})"
                 )
+            )
+        }
+
+        // 4. Wallet / account balances (guarded against spending/merchant queries like "Swiggy spend from HDFC wallet")
+        val hasSpendIntent = q.contains("spend") || q.contains("spent") || q.contains("expense") || q.contains("paid") || q.contains("from ")
+        if ((q.contains("wallet") || q.contains("accounts") || q.contains("balance")) && !hasSpendIntent) {
+            val nw = NetWorthEngine.compute(
+                wallets = wallets,
+                transactions = transactions,
+                nowMillis = nowMillis,
+                zoneId = zoneId,
+                displayCurrencyCode = displayCurrencyCode,
+                ratesToInr = ratesToInr
+            )
+            val balancesByWallet = LedgerQueries.walletBalancesPaise(wallets, transactions, nowMillis, zoneId)
+            val walletLines = wallets.map { w ->
+                val bal = balancesByWallet[w.id] ?: w.effectiveInitialBalancePaise
+                "${w.name}: ${formatMoney(bal, w.currencySymbol.ifBlank { currency })}"
+            }
+            return AskLedgeKitAnswer(
+                headline = "Wallet Balances",
+                primaryValue = formatMoney(nw.walletAssetsPaise - nw.walletLiabilitiesPaise, nw.currencySymbol),
+                details = walletLines.ifEmpty { listOf("No wallets found.") }
             )
         }
 
@@ -343,7 +365,7 @@ object AskLedgeKitEngine {
             val daysElapsed = today.dayOfMonth.coerceAtLeast(1)
             val daysInMonth = currentYm.lengthOfMonth()
             val dailyRunRate = curExp / daysElapsed
-            val projectedMonthSpend = dailyRunRate * daysInMonth
+            val projectedMonthSpend = (curExp * daysInMonth) / daysElapsed
             val projectedNet = curInc - projectedMonthSpend
 
             return AskLedgeKitAnswer(
