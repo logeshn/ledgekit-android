@@ -1,6 +1,7 @@
 package com.ledgekit.app.data
 
-import java.util.Calendar
+import java.time.Instant
+import java.time.ZoneId
 
 fun nextRecurringDateMillis(
     anchorMillis: Long,
@@ -8,21 +9,16 @@ fun nextRecurringDateMillis(
     step: Int,
     anchorDayOfMonth: Int
 ): Long {
-    return when (recurringDays) {
-        30 -> Calendar.getInstance().apply {
-            timeInMillis = anchorMillis
-            set(Calendar.DAY_OF_MONTH, 1)
-            add(Calendar.MONTH, step)
-            val maxDay = getActualMaximum(Calendar.DAY_OF_MONTH)
-            set(Calendar.DAY_OF_MONTH, anchorDayOfMonth.coerceIn(1, maxDay))
-        }.timeInMillis
-        365 -> Calendar.getInstance().apply {
-            timeInMillis = anchorMillis
-            add(Calendar.YEAR, step)
-        }.timeInMillis
-        else -> Calendar.getInstance().apply {
-            timeInMillis = anchorMillis
-            add(Calendar.DAY_OF_YEAR, recurringDays * step)
-        }.timeInMillis
+    val zone = ZoneId.systemDefault()
+    val zdt = Instant.ofEpochMilli(anchorMillis).atZone(zone)
+    val next = when (recurringDays) {
+        30 -> {
+            val targetMonth = zdt.withDayOfMonth(1).plusMonths(step.toLong())
+            val maxDay = targetMonth.toLocalDate().lengthOfMonth()
+            targetMonth.withDayOfMonth(anchorDayOfMonth.coerceIn(1, maxDay))
+        }
+        365 -> zdt.plusYears(step.toLong())
+        else -> zdt.plusDays(recurringDays.toLong() * step.toLong())
     }
+    return next.toInstant().toEpochMilli()
 }

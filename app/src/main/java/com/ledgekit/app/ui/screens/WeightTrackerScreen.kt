@@ -54,7 +54,9 @@ import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
 import com.ledgekit.app.data.DateTimeFormatters
-import java.util.Calendar
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
@@ -853,19 +855,20 @@ fun WeightTrackerScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                val cal = Calendar.getInstance().apply { timeInMillis = pickedDateMillis }
+                                val zone = ZoneId.systemDefault()
+                                val current = Instant.ofEpochMilli(pickedDateMillis).atZone(zone).toLocalDate()
                                 DatePickerDialog(
                                     context,
                                     { _, y, m, d ->
-                                        val picked = Calendar.getInstance().apply {
-                                            set(y, m, d, 8, 0, 0)
-                                            set(Calendar.MILLISECOND, 0)
-                                        }
-                                        pickedDateMillis = picked.timeInMillis
+                                        pickedDateMillis = LocalDate.of(y, m + 1, d)
+                                            .atTime(8, 0)
+                                            .atZone(zone)
+                                            .toInstant()
+                                            .toEpochMilli()
                                     },
-                                    cal.get(Calendar.YEAR),
-                                    cal.get(Calendar.MONTH),
-                                    cal.get(Calendar.DAY_OF_MONTH)
+                                    current.year,
+                                    current.monthValue - 1,
+                                    current.dayOfMonth
                                 ).show()
                             }
                     ) {

@@ -10,7 +10,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.temporal.ChronoUnit
-import java.util.Calendar
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
 
@@ -21,27 +22,25 @@ enum class BillCycle(val label: String, val shortLabel: String, val monthlyFacto
     YEARLY("Yearly", "/yr", 1.0 / 12.0);
 
     fun advanceDateMillis(fromMillis: Long, anchorDayOfMonth: Int? = null): Long {
-        val cal = Calendar.getInstance().apply { timeInMillis = fromMillis }
-        val targetDay = (anchorDayOfMonth?.takeIf { it in 1..31 } ?: cal.get(Calendar.DAY_OF_MONTH))
-        when (this) {
-            WEEKLY -> cal.add(Calendar.DAY_OF_YEAR, 7)
+        val zone = ZoneId.systemDefault()
+        val zdt = Instant.ofEpochMilli(fromMillis).atZone(zone)
+        val targetDay = anchorDayOfMonth?.takeIf { it in 1..31 } ?: zdt.dayOfMonth
+        val next = when (this) {
+            WEEKLY -> zdt.plusDays(7)
             MONTHLY -> {
-                cal.set(Calendar.DAY_OF_MONTH, 1)
-                cal.add(Calendar.MONTH, 1)
-                cal.set(Calendar.DAY_OF_MONTH, targetDay.coerceAtMost(cal.getActualMaximum(Calendar.DAY_OF_MONTH)))
+                val m = zdt.withDayOfMonth(1).plusMonths(1)
+                m.withDayOfMonth(targetDay.coerceAtMost(m.toLocalDate().lengthOfMonth()))
             }
             QUARTERLY -> {
-                cal.set(Calendar.DAY_OF_MONTH, 1)
-                cal.add(Calendar.MONTH, 3)
-                cal.set(Calendar.DAY_OF_MONTH, targetDay.coerceAtMost(cal.getActualMaximum(Calendar.DAY_OF_MONTH)))
+                val m = zdt.withDayOfMonth(1).plusMonths(3)
+                m.withDayOfMonth(targetDay.coerceAtMost(m.toLocalDate().lengthOfMonth()))
             }
             YEARLY -> {
-                cal.set(Calendar.DAY_OF_MONTH, 1)
-                cal.add(Calendar.YEAR, 1)
-                cal.set(Calendar.DAY_OF_MONTH, targetDay.coerceAtMost(cal.getActualMaximum(Calendar.DAY_OF_MONTH)))
+                val m = zdt.withDayOfMonth(1).plusYears(1)
+                m.withDayOfMonth(targetDay.coerceAtMost(m.toLocalDate().lengthOfMonth()))
             }
         }
-        return cal.timeInMillis
+        return next.toInstant().toEpochMilli()
     }
 }
 
@@ -255,7 +254,7 @@ object RecurringBillsStore {
                 updatedList.add(bill)
                 continue
             }
-            val anchorDay = Calendar.getInstance().apply { timeInMillis = bill.nextDueMillis }.get(Calendar.DAY_OF_MONTH)
+            val anchorDay = Instant.ofEpochMilli(bill.nextDueMillis).atZone(ZoneId.systemDefault()).dayOfMonth
             var current = bill
             var cyclesLogged = 0
             while (current.nextDueMillis <= todayEnd && cyclesLogged < 3) {
@@ -318,14 +317,8 @@ object RecurringBillsStore {
     }
 
     private fun startOfDayMillis(millis: Long): Long {
-        val cal = Calendar.getInstance().apply {
-            timeInMillis = millis
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        return cal.timeInMillis
+        val zone = ZoneId.systemDefault()
+        return Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
     }
 
     internal fun serializeBillsJson(bills: List<RecurringBill>): String {

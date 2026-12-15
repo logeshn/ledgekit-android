@@ -1,3 +1,7 @@
+## [6.0.32] - 2026-12-15
+- **Detekt Static Analysis Hardening**: Enabled `empty-blocks` and `exceptions.SwallowedException` rules (`maxIssues: 0`) in `config/detekt/detekt.yml`, and replaced empty date-fallback catch blocks in `BackupAndCsvManager.kt` with explicit `DateTimeParseException` handling.
+- **Full `java.time` Migration**: Replaced all remaining `Calendar.getInstance()` calls across `app/src/main` (`SwiggyOrderParser`, `OrderVaultJsonParser`, `OrderVaultReconciliation`, `OrderVaultStore`, `RecurringBillsStore`, `RecurringSchedule`, `FinanceViewModel`, and UI screens/dialogs) with `java.time` (`Instant`, `ZonedDateTime`, `LocalDate`, `LocalTime`, `YearMonth`, `ZoneId`), bringing `java.util.Calendar` usage in production code to zero.
+
 ## [6.0.31] - 2026-12-15 (`versionCode = 218`)
 - **Coordinator Mutex & Paise Deduplication:** Wrapped `FinanceOrderVaultCoordinator.repairAlreadySyncedData` and `removeAllSyncedTransactions` in `syncMutex.withLock` to prevent concurrent read/write races against OrderVault capture/import, and switched repair dedup rounding from `Double` `tx.amount` to `tx.effectiveAmountPaise`.
 - **DI Hygiene & Main-Thread IO:** Removed all 7 direct `AppDatabase.getInstance(getApplication())` bypasses in `FinanceViewModel` in favor of `LedgeKitAppContainer`'s `db`; offloaded `OrderVaultScreen` `onDismissOrder` SharedPreferences write/read onto `Dispatchers.IO`.

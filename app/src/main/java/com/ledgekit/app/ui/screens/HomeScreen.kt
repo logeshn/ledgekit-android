@@ -76,6 +76,9 @@ import kotlinx.coroutines.flow.Flow
 import androidx.compose.ui.platform.LocalContext
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.FeatureFlagsStore
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
 import java.util.*
 
 @Composable
@@ -113,7 +116,7 @@ fun HomeScreen(
 
 
     val greetingText = remember {
-        when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+        when (LocalTime.now(ZoneId.systemDefault()).hour) {
             in 0..11 -> "Good morning"
             in 12..16 -> "Good afternoon"
             else -> "Good evening"
@@ -133,18 +136,17 @@ fun HomeScreen(
     val homeContext = LocalContext.current
     val nowMillis = System.currentTimeMillis()
     val todayKey = DateTimeFormatters.formatIsoDate(nowMillis)
-    val calNow = remember(todayKey) { Calendar.getInstance().apply { timeInMillis = nowMillis } }
-    val dayOfMonth = calNow.get(Calendar.DAY_OF_MONTH)
-    val daysInMonth = calNow.getActualMaximum(Calendar.DAY_OF_MONTH)
+    val zone = ZoneId.systemDefault()
+    val todayDate = remember(todayKey) { Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate() }
+    val dayOfMonth = todayDate.dayOfMonth
+    val daysInMonth = todayDate.lengthOfMonth()
     // Calendar-month days remaining inclusive of today (e.g. 31 on day 1 of a 31-day month, 1 on the last day)
     val daysRemaining = (daysInMonth - dayOfMonth + 1).coerceAtLeast(1)
     val startLabel = remember(todayKey) {
-        val c = Calendar.getInstance().apply { timeInMillis = nowMillis; set(Calendar.DAY_OF_MONTH, 1) }
-        DateTimeFormatters.formatShortDayMonth(c.timeInMillis)
+        DateTimeFormatters.formatShortDayMonth(todayDate.withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli())
     }
     val endLabel = remember(todayKey, daysInMonth) {
-        val c = Calendar.getInstance().apply { timeInMillis = nowMillis; set(Calendar.DAY_OF_MONTH, daysInMonth) }
-        DateTimeFormatters.formatShortDayMonth(c.timeInMillis)
+        DateTimeFormatters.formatShortDayMonth(todayDate.withDayOfMonth(daysInMonth).atStartOfDay(zone).toInstant().toEpochMilli())
     }
 
     val rolloverEnabled by remember(homeContext) {

@@ -21,7 +21,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.util.Calendar
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import kotlin.math.round
@@ -91,7 +92,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
         for (tpl in recurringTemplates) {
             val anchorDay = tpl.recurringAnchorDay?.takeIf { it in 1..31 }
-                ?: Calendar.getInstance().apply { timeInMillis = tpl.dateMillis }.get(Calendar.DAY_OF_MONTH)
+                ?: Instant.ofEpochMilli(tpl.dateMillis).atZone(ZoneId.systemDefault()).dayOfMonth
             var step = 1
             var nextDue = nextRecurringDateMillis(tpl.dateMillis, tpl.recurringDays, step, anchorDay)
             val generatedForTpl = mutableListOf<TransactionEntity>()

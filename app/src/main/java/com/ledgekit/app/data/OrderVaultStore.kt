@@ -12,7 +12,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.*
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
 import kotlin.math.abs
 
 
@@ -101,13 +104,8 @@ object OrderVaultStore {
     fun getSyncStartDateMillis(context: Context): Long {
         val saved = prefs(context).getLong("sync_start_date_millis", -1L)
         if (saved > 0L) return saved
-        return Calendar.getInstance().apply {
-            add(Calendar.DAY_OF_YEAR, -30)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
+        val zone = ZoneId.systemDefault()
+        return LocalDate.now(zone).minusDays(30).atStartOfDay(zone).toInstant().toEpochMilli()
     }
 
     fun setSyncStartDateMillis(context: Context, millis: Long) {
@@ -122,8 +120,8 @@ object OrderVaultStore {
     /** Timezone-safe calendar day key (YYYY * 1000 + dayOfYear). */
     internal fun dayIndex(millis: Long): Long {
         if (millis <= 0L) return Long.MIN_VALUE
-        val cal = Calendar.getInstance().apply { timeInMillis = millis }
-        return cal.get(Calendar.YEAR) * 1000L + cal.get(Calendar.DAY_OF_YEAR)
+        val d = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+        return d.year * 1000L + d.dayOfYear
     }
 
     /** Days difference between two timestamps using calendar dates (DST-safe and year-boundary-safe). */

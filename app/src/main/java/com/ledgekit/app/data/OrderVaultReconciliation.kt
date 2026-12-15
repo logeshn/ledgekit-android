@@ -1,6 +1,7 @@
 package com.ledgekit.app.data
 
-import java.util.Calendar
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
@@ -41,9 +42,9 @@ internal object OrderVaultReconciliation {
             if (!order.hasTimeComponent || !order.hasValidDate) {
                 return findByName("Food Delivery", "Food")
             }
-            val cal = Calendar.getInstance().apply { timeInMillis = order.dateMillis }
-            val hour = cal.get(Calendar.HOUR_OF_DAY)
-            val totalMinutes = hour * 60 + cal.get(Calendar.MINUTE)
+            val zdt = Instant.ofEpochMilli(order.dateMillis).atZone(ZoneId.systemDefault())
+            val hour = zdt.hour
+            val totalMinutes = hour * 60 + zdt.minute
             return when (hour) {
                 in 5..10 -> findByName("Breakfast", parentName = "Food") ?: findByName("Breakfast")
                 in 11..15 -> findByName("Lunch", parentName = "Food") ?: findByName("Lunch")
@@ -133,8 +134,7 @@ internal object OrderVaultReconciliation {
             return findByName("Food Delivery", "Food") ?: fallbackCategoryId ?: expenseCats.first().id
         }
 
-        val cal = Calendar.getInstance().apply { timeInMillis = order.dateMillis }
-        val hour = cal.get(Calendar.HOUR_OF_DAY)
+        val hour = Instant.ofEpochMilli(order.dateMillis).atZone(ZoneId.systemDefault()).hour
         val mealSub = when (hour) {
             in 5..10 -> findByName("Breakfast", parentName = "Food") ?: findByName("Breakfast")
             in 11..15 -> findByName("Lunch", parentName = "Food") ?: findByName("Lunch")
@@ -194,9 +194,9 @@ internal object OrderVaultReconciliation {
         // infer Breakfast/Lunch/Dinner using the meal cutoff (never "Snacks" for Food).
         val effectiveLabel = if (lower == "food" || lower == "food delivery") {
             if (order.hasTimeComponent && order.hasValidDate) {
-                val cal = Calendar.getInstance().apply { timeInMillis = order.dateMillis }
-                val hour = cal.get(Calendar.HOUR_OF_DAY)
-                val totalMin = hour * 60 + cal.get(Calendar.MINUTE)
+                val zdt = Instant.ofEpochMilli(order.dateMillis).atZone(ZoneId.systemDefault())
+                val hour = zdt.hour
+                val totalMin = hour * 60 + zdt.minute
                 when (hour) {
                     in 5..10 -> "Breakfast"
                     in 11..15 -> "Lunch"

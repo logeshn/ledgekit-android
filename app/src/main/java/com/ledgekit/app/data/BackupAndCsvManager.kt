@@ -12,6 +12,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
+import java.time.format.DateTimeParseException
 import java.time.format.ResolverStyle
 import java.util.Locale
 
@@ -703,7 +704,9 @@ object BackupAndCsvManager {
                     .withResolverStyle(ResolverStyle.STRICT)
                 val ldt = LocalDateTime.parse(s, dtf)
                 return ldt.atZone(zone).toInstant().toEpochMilli()
-            } catch (_: Exception) {}
+            } catch (_: DateTimeParseException) {
+                continue
+            }
         }
         val dateOnlyPatterns = listOf(
             "uuuu-MM-dd",
@@ -721,7 +724,9 @@ object BackupAndCsvManager {
                     .withResolverStyle(ResolverStyle.STRICT)
                 val ld = LocalDate.parse(s, dtf)
                 return ld.atStartOfDay(zone).toInstant().toEpochMilli()
-            } catch (_: Exception) {}
+            } catch (_: DateTimeParseException) {
+                continue
+            }
         }
         return null
     }

@@ -31,7 +31,9 @@ import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.WalletEntity
-import java.util.Calendar
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 @Composable
 internal fun OrderVaultSyncControlsDialog(
@@ -87,20 +89,21 @@ internal fun OrderVaultSyncControlsDialog(
                         OutlinedButton(
                             enabled = !includeAllOlder,
                             onClick = {
-                                val cal = Calendar.getInstance().apply { timeInMillis = syncStartDateMillis }
+                                val zone = ZoneId.systemDefault()
+                                val current = Instant.ofEpochMilli(syncStartDateMillis).atZone(zone).toLocalDate()
                                 DatePickerDialog(
                                     context,
                                     { _, y, m, d ->
-                                        val picked = Calendar.getInstance().apply {
-                                            set(y, m, d, 0, 0, 0)
-                                            set(Calendar.MILLISECOND, 0)
-                                        }.timeInMillis
+                                        val picked = LocalDate.of(y, m + 1, d)
+                                            .atStartOfDay(zone)
+                                            .toInstant()
+                                            .toEpochMilli()
                                         onSyncStartDateChange(picked)
                                         OrderVaultStore.setSyncStartDateMillis(context, picked)
                                     },
-                                    cal.get(Calendar.YEAR),
-                                    cal.get(Calendar.MONTH),
-                                    cal.get(Calendar.DAY_OF_MONTH)
+                                    current.year,
+                                    current.monthValue - 1,
+                                    current.dayOfMonth
                                 ).show()
                             },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
@@ -117,13 +120,12 @@ internal fun OrderVaultSyncControlsDialog(
                                 FilterChip(
                                     selected = false,
                                     onClick = {
-                                        val c = Calendar.getInstance().apply {
-                                            add(Calendar.DAY_OF_YEAR, -daysBack)
-                                            set(Calendar.HOUR_OF_DAY, 0)
-                                            set(Calendar.MINUTE, 0)
-                                            set(Calendar.SECOND, 0)
-                                            set(Calendar.MILLISECOND, 0)
-                                        }.timeInMillis
+                                        val zone = ZoneId.systemDefault()
+                                        val c = LocalDate.now(zone)
+                                            .minusDays(daysBack.toLong())
+                                            .atStartOfDay(zone)
+                                            .toInstant()
+                                            .toEpochMilli()
                                         onSyncStartDateChange(c)
                                         OrderVaultStore.setSyncStartDateMillis(context, c)
                                     },

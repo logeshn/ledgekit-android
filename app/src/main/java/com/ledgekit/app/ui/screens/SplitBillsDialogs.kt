@@ -54,7 +54,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import com.ledgekit.app.data.DateTimeFormatters
-import java.util.Calendar
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
@@ -320,19 +322,20 @@ internal fun AddSplitExpenseDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            val cal = Calendar.getInstance().apply { timeInMillis = selectedDateMillis }
+                            val zone = ZoneId.systemDefault()
+                            val current = Instant.ofEpochMilli(selectedDateMillis).atZone(zone).toLocalDate()
                             DatePickerDialog(
                                 context,
                                 { _, y, m, d ->
-                                    val picked = Calendar.getInstance().apply {
-                                        set(y, m, d, 12, 0, 0)
-                                        set(Calendar.MILLISECOND, 0)
-                                    }
-                                    selectedDateMillis = picked.timeInMillis
+                                    selectedDateMillis = LocalDate.of(y, m + 1, d)
+                                        .atTime(12, 0)
+                                        .atZone(zone)
+                                        .toInstant()
+                                        .toEpochMilli()
                                 },
-                                cal.get(Calendar.YEAR),
-                                cal.get(Calendar.MONTH),
-                                cal.get(Calendar.DAY_OF_MONTH)
+                                current.year,
+                                current.monthValue - 1,
+                                current.dayOfMonth
                             ).show()
                         }
                 ) {

@@ -5,6 +5,7 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.VaultOrder
 import java.security.MessageDigest
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -12,7 +13,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatterBuilder
 import java.time.format.ResolverStyle
 import java.time.temporal.ChronoField
-import java.util.Calendar
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -573,28 +573,31 @@ object SwiggyOrderParser {
         val relMatch = Regex("^(today|yesterday)(?:[,\\s]+(\\d{1,2}:\\d{2}(?:\\s*[ap]m)?))?$", RegexOption.IGNORE_CASE)
             .find(stripped)
         if (relMatch != null) {
-            val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+            val zone = ZoneId.systemDefault()
+            var baseZdt = Instant.ofEpochMilli(nowMillis).atZone(zone)
             if (relMatch.groupValues[1].equals("yesterday", ignoreCase = true)) {
-                cal.add(Calendar.DAY_OF_YEAR, -1)
+                baseZdt = baseZdt.minusDays(1)
             }
             val timePart = relMatch.groupValues[2].trim()
             return if (timePart.isNotEmpty()) {
                 val parsedTime = parseTimeOfDay(timePart)
                 if (parsedTime != null) {
-                    cal.set(Calendar.HOUR_OF_DAY, parsedTime.first)
-                    cal.set(Calendar.MINUTE, parsedTime.second)
-                    cal.set(Calendar.SECOND, 0)
-                    cal.set(Calendar.MILLISECOND, 0)
-                    ParsedUiDate(cal.timeInMillis, hasTime = true)
+                    val millis = baseZdt.toLocalDate()
+                        .atTime(parsedTime.first, parsedTime.second)
+                        .atZone(zone)
+                        .toInstant()
+                        .toEpochMilli()
+                    ParsedUiDate(millis, hasTime = true)
                 } else {
-                    ParsedUiDate(cal.timeInMillis, hasTime = false)
+                    ParsedUiDate(baseZdt.toInstant().toEpochMilli(), hasTime = false)
                 }
             } else {
-                cal.set(Calendar.HOUR_OF_DAY, 12)
-                cal.set(Calendar.MINUTE, 0)
-                cal.set(Calendar.SECOND, 0)
-                cal.set(Calendar.MILLISECOND, 0)
-                ParsedUiDate(cal.timeInMillis, hasTime = false)
+                val millis = baseZdt.toLocalDate()
+                    .atTime(12, 0)
+                    .atZone(zone)
+                    .toInstant()
+                    .toEpochMilli()
+                ParsedUiDate(millis, hasTime = false)
             }
         }
 
@@ -613,8 +616,7 @@ object SwiggyOrderParser {
         }
 
         // Yearless date + time (roll back year monotonically against reverse-chronological anchor)
-        val anchorCal = Calendar.getInstance().apply { timeInMillis = anchorMillis }
-        val anchorYear = anchorCal.get(Calendar.YEAR)
+        val anchorYear = Instant.ofEpochMilli(anchorMillis).atZone(ZoneId.systemDefault()).year
         for (pattern in YEARLESS_TIME_FORMATS) {
             tryParseFormat(stripped, pattern)?.let { rawMillis ->
                 val adjusted = applyInferredYear(rawMillis, anchorYear, anchorMillis)
@@ -676,20 +678,18 @@ object SwiggyOrderParser {
     }
 
     private fun applyInferredYear(rawMillis: Long, anchorYear: Int, anchorMillis: Long): Long {
-        val cal = Calendar.getInstance().apply {
-            timeInMillis = rawMillis
-            set(Calendar.YEAR, anchorYear)
-        }
+        val zone = ZoneId.systemDefault()
+        var zdt = Instant.ofEpochMilli(rawMillis).atZone(zone).withYear(anchorYear)
         var guard = 0
-        while (cal.timeInMillis > anchorMillis + 2L * 86_400_000L && guard < 15) {
-            cal.add(Calendar.YEAR, -1)
+        while (zdt.toInstant().toEpochMilli() > anchorMillis + 2L * 86_400_000L && guard < 15) {
+            zdt = zdt.minusYears(1)
             guard++
         }
-        return cal.timeInMillis
+        return zdt.toInstant().toEpochMilli()
     }
 
     private fun isPlausibleYear(millis: Long): Boolean {
-        val y = Calendar.getInstance().apply { timeInMillis = millis }.get(Calendar.YEAR)
+        val y = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).year
         return y in 2015..2035
     }
 

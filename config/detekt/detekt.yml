@@ -26,12 +26,12 @@ coroutines:
     active: true
 
 empty-blocks:
-  active: false
+  active: true
 
 exceptions:
   active: true
   SwallowedException:
-    active: false
+    active: true
   TooGenericExceptionCaught:
     active: false
   TooGenericExceptionThrown:

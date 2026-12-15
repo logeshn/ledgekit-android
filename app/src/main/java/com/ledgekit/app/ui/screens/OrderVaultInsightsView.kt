@@ -60,6 +60,8 @@ import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateWithYear
 import com.ledgekit.app.data.DateTimeFormatters
+import java.time.Instant
+import java.time.ZoneId
 import java.util.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -253,7 +255,7 @@ fun OrderVaultInsightsView(
         if (wrappedYear == 0) orders
         else orders.filter { o ->
             o.hasValidDate && o.dateMillis > 0L &&
-                Calendar.getInstance().apply { timeInMillis = o.dateMillis }.get(Calendar.YEAR) == wrappedYear
+                Instant.ofEpochMilli(o.dateMillis).atZone(ZoneId.systemDefault()).year == wrappedYear
         }
     }
     val wrappedTotal = remember(wrappedOrders) { Money.fromPaise(wrappedOrders.sumOf { Money.toPaise(it.amount) }) }
@@ -282,7 +284,7 @@ fun OrderVaultInsightsView(
     }
     val peakHour = remember(wrappedOrders) {
         wrappedOrders.filter { it.hasValidDate && it.hasTimeComponent && it.dateMillis > 0L }
-            .groupBy { Calendar.getInstance().apply { timeInMillis = it.dateMillis }.get(Calendar.HOUR_OF_DAY) }
+            .groupBy { Instant.ofEpochMilli(it.dateMillis).atZone(ZoneId.systemDefault()).hour }
             .maxByOrNull { it.value.size }?.key
     }
     val topCity = remember(wrappedOrders) {
@@ -404,7 +406,7 @@ fun OrderVaultInsightsView(
                     val isExp = expandedKey == key
                     val yrOrders = remember(orders, yb.year) {
                         orders.filter {
-                            Calendar.getInstance().apply { timeInMillis = it.dateMillis }.get(Calendar.YEAR) == yb.year
+                            Instant.ofEpochMilli(it.dateMillis).atZone(ZoneId.systemDefault()).year == yb.year
                         }.sortedByDescending { it.dateMillis }
                     }
                     Surface(

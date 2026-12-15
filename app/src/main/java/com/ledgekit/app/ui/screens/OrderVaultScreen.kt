@@ -105,6 +105,8 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.ui.text.style.TextAlign
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.FeatureFlagsStore
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.Date
 import java.util.*
 
@@ -1018,7 +1020,7 @@ fun OrderVaultScreen(
 
                             // One-click insert for all unsynced OrderVault records from the last 2 years
                             val twoYearsCutoffMillis = remember {
-                                Calendar.getInstance().apply { add(Calendar.YEAR, -2) }.timeInMillis
+                                ZonedDateTime.now(ZoneId.systemDefault()).minusYears(2).toInstant().toEpochMilli()
                             }
                             val unsyncedLast2Years = remember(filteredOrders, existingTransactions, twoYearsCutoffMillis) {
                                 filteredOrders.filter { o ->

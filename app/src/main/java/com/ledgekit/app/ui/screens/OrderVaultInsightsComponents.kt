@@ -55,6 +55,8 @@ import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateWithYear
 import com.ledgekit.app.data.DateTimeFormatters
+import java.time.Instant
+import java.time.ZoneId
 import java.util.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -126,7 +128,7 @@ internal fun YearlyStatsDrillDownCard(
             sorted
         } else {
             sorted.filter { o ->
-                Calendar.getInstance().apply { timeInMillis = o.dateMillis }.get(Calendar.YEAR) == selectedYear
+                Instant.ofEpochMilli(o.dateMillis).atZone(ZoneId.systemDefault()).year == selectedYear
             }
         }
     }

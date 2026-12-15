@@ -64,7 +64,8 @@ import com.ledgekit.app.data.DateTimeFormatters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Calendar
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
@@ -73,10 +74,10 @@ internal fun evaluateCalcExpression(expr: String): Double? =
     AmountInputHelper.evaluateCalcExpression(expr)
 
 private fun isSameDay(aMillis: Long, bMillis: Long): Boolean {
-    val ca = Calendar.getInstance().apply { timeInMillis = aMillis }
-    val cb = Calendar.getInstance().apply { timeInMillis = bMillis }
-    return ca.get(Calendar.YEAR) == cb.get(Calendar.YEAR) &&
-        ca.get(Calendar.DAY_OF_YEAR) == cb.get(Calendar.DAY_OF_YEAR)
+    val zone = ZoneId.systemDefault()
+    val da = Instant.ofEpochMilli(aMillis).atZone(zone).toLocalDate()
+    val db = Instant.ofEpochMilli(bMillis).atZone(zone).toLocalDate()
+    return da == db
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
@@ -323,32 +324,29 @@ fun AddTransactionSheet(
     }
 
     fun openDatePicker() {
-        val cal = Calendar.getInstance().apply { timeInMillis = txDateMillis }
+        val zone = ZoneId.systemDefault()
+        val zdt = Instant.ofEpochMilli(txDateMillis).atZone(zone)
         DatePickerDialog(
             context,
             { _, y, m, d ->
-                cal.set(Calendar.YEAR, y)
-                cal.set(Calendar.MONTH, m)
-                cal.set(Calendar.DAY_OF_MONTH, d)
-                txDateMillis = cal.timeInMillis
+                txDateMillis = zdt.withYear(y).withMonth(m + 1).withDayOfMonth(d).toInstant().toEpochMilli()
             },
-            cal.get(Calendar.YEAR),
-            cal.get(Calendar.MONTH),
-            cal.get(Calendar.DAY_OF_MONTH)
+            zdt.year,
+            zdt.monthValue - 1,
+            zdt.dayOfMonth
         ).show()
     }
 
     fun openTimePicker() {
-        val cal = Calendar.getInstance().apply { timeInMillis = txDateMillis }
+        val zone = ZoneId.systemDefault()
+        val zdt = Instant.ofEpochMilli(txDateMillis).atZone(zone)
         TimePickerDialog(
             context,
             { _, h, min ->
-                cal.set(Calendar.HOUR_OF_DAY, h)
-                cal.set(Calendar.MINUTE, min)
-                txDateMillis = cal.timeInMillis
+                txDateMillis = zdt.withHour(h).withMinute(min).toInstant().toEpochMilli()
             },
-            cal.get(Calendar.HOUR_OF_DAY),
-            cal.get(Calendar.MINUTE),
+            zdt.hour,
+            zdt.minute,
             false
         ).show()
     }

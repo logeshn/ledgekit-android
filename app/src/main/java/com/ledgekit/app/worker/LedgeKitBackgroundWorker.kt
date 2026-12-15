@@ -22,7 +22,6 @@ import com.ledgekit.app.data.SpendAlertManager
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.widget.LedgeKitWidgetProvider
 import kotlinx.coroutines.suspendCancellableCoroutine
-import java.util.Calendar
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 

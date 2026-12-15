@@ -46,6 +46,10 @@ import com.ledgekit.app.viewmodel.FinanceUiState
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.LedgerQueries
 import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import java.util.*
 
@@ -79,21 +83,17 @@ private data class DayTxGroup(
 )
 
 private fun startOfDayMillis(millis: Long): Long {
-    return Calendar.getInstance().apply {
-        timeInMillis = millis
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
+    val zone = ZoneId.systemDefault()
+    return Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
 }
 
 private fun startOfWeekMondayMillis(millis: Long): Long {
-    return Calendar.getInstance().apply {
-        timeInMillis = startOfDayMillis(millis)
-        val diffFromMon = (get(Calendar.DAY_OF_WEEK) + 5) % 7
-        add(Calendar.DAY_OF_MONTH, -diffFromMon)
-    }.timeInMillis
+    val zone = ZoneId.systemDefault()
+    return Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
+        .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        .atStartOfDay(zone)
+        .toInstant()
+        .toEpochMilli()
 }
 
 private fun formatDayGroupHeader(dayStartMillis: Long, todayStartMillis: Long, currentYear: Int): String {
@@ -124,9 +124,9 @@ fun CalendarScreen(
 ) {
     val nowMillis = System.currentTimeMillis()
     val todayKey = DateTimeFormatters.formatIsoDate(nowMillis)
-    val nowCal = remember(todayKey) { Calendar.getInstance().apply { timeInMillis = nowMillis } }
-    val currentYear = remember(todayKey) { nowCal.get(Calendar.YEAR) }
-    val currentMonth = remember(todayKey) { nowCal.get(Calendar.MONTH) }
+    val nowDate = remember(todayKey) { LedgerQueries.localDateOf(nowMillis) }
+    val currentYear = remember(todayKey) { nowDate.year }
+    val currentMonth = remember(todayKey) { nowDate.monthValue - 1 }
     val todayStartMillis = remember(todayKey) { startOfDayMillis(nowMillis) }
     val currentWeekStart = remember(todayKey) { startOfWeekMondayMillis(nowMillis) }
 
@@ -136,7 +136,7 @@ fun CalendarScreen(
     }
     var year by rememberSaveable { mutableIntStateOf(currentYear) }
     var month by rememberSaveable { mutableIntStateOf(currentMonth) }
-    var selectedDay by rememberSaveable { mutableIntStateOf(nowCal.get(Calendar.DAY_OF_MONTH)) }
+    var selectedDay by rememberSaveable { mutableIntStateOf(nowDate.dayOfMonth) }
     var selectedWeekStart by rememberSaveable { mutableLongStateOf(currentWeekStart) }
 
     // Global Search, Wallet & Category Filters, Bulk Multi-Select, and Swipe-Delete Undo
@@ -169,62 +169,44 @@ fun CalendarScreen(
     var recentlyDeletedTx by remember { mutableStateOf<TransactionEntity?>(null) }
     val catMap = remember(state.categories) { state.categories.associateBy { it.id } }
 
-    val cal = remember(year, month) {
-        Calendar.getInstance().apply {
-            set(Calendar.YEAR, year)
-            set(Calendar.MONTH, month)
-            set(Calendar.DAY_OF_MONTH, 1)
-        }
+    val firstOfMonth = remember(year, month) { LocalDate.of(year, month + 1, 1) }
+    val monthTitle = remember(year, month) {
+        DateTimeFormatters.formatFullMonthYear(firstOfMonth.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli())
     }
-    val monthTitle = remember(year, month) { DateTimeFormatters.formatFullMonthYear(cal.timeInMillis) }
-    val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-    val firstDayOfWeek = cal.get(Calendar.DAY_OF_WEEK) - 1 // 0 = Sun
+    val daysInMonth = firstOfMonth.lengthOfMonth()
+    val firstDayOfWeek = firstOfMonth.dayOfWeek.value % 7 // 0 = Sun
 
     // Build continuous horizontal month strip (earliest tx or 18 months back -> +2 months ahead)
     val monthSlots = remember(walletScopedTxs, currentYear, currentMonth) {
+        val zone = ZoneId.systemDefault()
+        val currentYm = YearMonth.of(currentYear, currentMonth + 1)
         val minTxMillis = walletScopedTxs.minOfOrNull { it.dateMillis }
-        val startCal = Calendar.getInstance().apply {
-            if (minTxMillis != null && minTxMillis > 0L) {
-                timeInMillis = minTxMillis
-                add(Calendar.MONTH, -1)
-            } else {
-                set(Calendar.YEAR, currentYear)
-                set(Calendar.MONTH, currentMonth)
-                add(Calendar.MONTH, -18)
-            }
-            set(Calendar.DAY_OF_MONTH, 1)
+        var startYm = if (minTxMillis != null && minTxMillis > 0L) {
+            YearMonth.from(LedgerQueries.localDateOf(minTxMillis)).minusMonths(1)
+        } else {
+            currentYm.minusMonths(18)
         }
-        val defaultStart = Calendar.getInstance().apply {
-            set(Calendar.YEAR, currentYear)
-            set(Calendar.MONTH, currentMonth)
-            set(Calendar.DAY_OF_MONTH, 1)
-            add(Calendar.MONTH, -12)
+        val defaultStart = currentYm.minusMonths(12)
+        if (startYm.isAfter(defaultStart)) {
+            startYm = defaultStart
         }
-        if (startCal.after(defaultStart)) {
-            startCal.timeInMillis = defaultStart.timeInMillis
-        }
-
-        val endCal = Calendar.getInstance().apply {
-            set(Calendar.YEAR, currentYear)
-            set(Calendar.MONTH, currentMonth)
-            set(Calendar.DAY_OF_MONTH, 1)
-            add(Calendar.MONTH, 2)
-        }
+        val endYm = currentYm.plusMonths(2)
 
         val out = mutableListOf<MonthSlot>()
-        val iter = startCal.clone() as Calendar
-        while (!iter.after(endCal)) {
-            val y = iter.get(Calendar.YEAR)
-            val m = iter.get(Calendar.MONTH)
+        var iter = startYm
+        while (!iter.isAfter(endYm)) {
+            val y = iter.year
+            val m = iter.monthValue - 1
+            val millis = iter.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
             out.add(
                 MonthSlot(
                     year = y,
                     month = m,
-                    label = DateTimeFormatters.formatFullMonthName(iter.timeInMillis),
+                    label = DateTimeFormatters.formatFullMonthName(millis),
                     yearLabel = if (y != currentYear) "$y" else null
                 )
             )
-            iter.add(Calendar.MONTH, 1)
+            iter = iter.plusMonths(1)
         }
         out
     }
@@ -274,7 +256,7 @@ fun CalendarScreen(
         val minYr = walletScopedTxs
             .mapNotNull { tx ->
                 if (tx.dateMillis <= 0L) null
-                else Calendar.getInstance().apply { timeInMillis = tx.dateMillis }.get(Calendar.YEAR)
+                else LedgerQueries.localDateOf(tx.dateMillis).year
             }
             .minOrNull()
             ?.coerceAtMost(currentYear - 2)
@@ -285,8 +267,8 @@ fun CalendarScreen(
     // Set of months/weeks that contain at least one transaction (for subtle activity dot)
     val activeMonthKeys = remember(walletScopedTxs) {
         walletScopedTxs.map { tx ->
-            val c = Calendar.getInstance().apply { timeInMillis = tx.dateMillis }
-            c.get(Calendar.YEAR) * 100 + c.get(Calendar.MONTH)
+            val d = LedgerQueries.localDateOf(tx.dateMillis)
+            d.year * 100 + (d.monthValue - 1)
         }.toSet()
     }
     val activeWeekKeys = remember(walletScopedTxs) {
@@ -312,18 +294,18 @@ fun CalendarScreen(
 
     val txsInYear = remember(filteredScopedTxs, year) {
         filteredScopedTxs.filter { tx ->
-            Calendar.getInstance().apply { timeInMillis = tx.dateMillis }.get(Calendar.YEAR) == year
+            LedgerQueries.localDateOf(tx.dateMillis).year == year
         }
     }
     val txsInMonth = remember(txsInYear, month) {
         txsInYear.filter { tx ->
-            Calendar.getInstance().apply { timeInMillis = tx.dateMillis }.get(Calendar.MONTH) == month
+            (LedgerQueries.localDateOf(tx.dateMillis).monthValue - 1) == month
         }
     }
     // Daily calendar grid reflects active wallet, category, and search filters so cells match the list
     val byDay = remember(txsInMonth) {
         txsInMonth.groupBy { tx ->
-            Calendar.getInstance().apply { timeInMillis = tx.dateMillis }.get(Calendar.DAY_OF_MONTH)
+            LedgerQueries.localDateOf(tx.dateMillis).dayOfMonth
         }
     }
 
@@ -334,7 +316,7 @@ fun CalendarScreen(
         val base = when (rangeMode) {
             LedgerRangeMode.DAILY -> {
                 txsInMonth.filter { tx ->
-                    Calendar.getInstance().apply { timeInMillis = tx.dateMillis }.get(Calendar.DAY_OF_MONTH) == selectedDay
+                    LedgerQueries.localDateOf(tx.dateMillis).dayOfMonth == selectedDay
                 }
             }
             LedgerRangeMode.WEEKLY -> {
@@ -378,7 +360,7 @@ fun CalendarScreen(
         LedgerRangeMode.MONTHLY -> year == currentYear && month == currentMonth
         LedgerRangeMode.WEEKLY -> selectedWeekStart == currentWeekStart
         LedgerRangeMode.YEARLY -> year == currentYear
-        LedgerRangeMode.DAILY -> year == currentYear && month == currentMonth && selectedDay == nowCal.get(Calendar.DAY_OF_MONTH)
+        LedgerRangeMode.DAILY -> year == currentYear && month == currentMonth && selectedDay == nowDate.dayOfMonth
         LedgerRangeMode.ALL -> true
     }
 
@@ -450,7 +432,7 @@ fun CalendarScreen(
                             modifier = Modifier.clickable {
                                 year = currentYear
                                 month = currentMonth
-                                selectedDay = nowCal.get(Calendar.DAY_OF_MONTH)
+                                selectedDay = nowDate.dayOfMonth
                                 selectedWeekStart = currentWeekStart
                             }
                         ) {

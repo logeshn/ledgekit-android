@@ -10,7 +10,6 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatterBuilder
 import java.time.format.ResolverStyle
-import java.util.Calendar
 import java.util.Locale
 
 internal object OrderVaultJsonParser {
@@ -664,9 +663,10 @@ internal object OrderVaultJsonParser {
                     // Handle "Today, 8:15 PM" / "Yesterday, 8:15 PM"
                     val relMatch = Regex("^(today|yesterday)(?:[,\\s]+(?:at\\s+)?(\\d{1,2}:\\d{2}\\s*(?:AM|PM)?))?$", RegexOption.IGNORE_CASE).find(s)
                     if (relMatch != null) {
-                        val cal = Calendar.getInstance()
+                        val zone = ZoneId.systemDefault()
+                        var baseDate = LocalDate.now(zone)
                         if (relMatch.groupValues[1].equals("yesterday", ignoreCase = true)) {
-                            cal.add(Calendar.DAY_OF_YEAR, -1)
+                            baseDate = baseDate.minusDays(1)
                         }
                         val timePart = relMatch.groupValues[2].trim()
                         if (timePart.isNotBlank()) {
@@ -677,14 +677,15 @@ internal object OrderVaultJsonParser {
                                 }.getOrNull()
                             }
                             if (parsedTime != null) {
-                                cal.set(Calendar.HOUR_OF_DAY, parsedTime.hour)
-                                cal.set(Calendar.MINUTE, parsedTime.minute)
-                                cal.set(Calendar.SECOND, 0)
-                                return ParsedTimestampResult(cal.timeInMillis, true)
+                                val millis = baseDate.atTime(parsedTime.hour, parsedTime.minute)
+                                    .atZone(zone)
+                                    .toInstant()
+                                    .toEpochMilli()
+                                return ParsedTimestampResult(millis, true)
                             }
                         }
-                        cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0); cal.set(Calendar.SECOND, 0)
-                        return ParsedTimestampResult(cal.timeInMillis, false)
+                        val millis = baseDate.atStartOfDay(zone).toInstant().toEpochMilli()
+                        return ParsedTimestampResult(millis, false)
                     }
 
                     // Normalize fractional seconds on ISO strings (with or without TZ)

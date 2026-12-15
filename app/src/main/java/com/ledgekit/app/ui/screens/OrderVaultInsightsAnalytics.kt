@@ -53,6 +53,8 @@ import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateWithYear
 import com.ledgekit.app.data.DateTimeFormatters
+import java.time.Instant
+import java.time.ZoneId
 import java.util.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -392,7 +394,7 @@ internal fun parseOrderItems(order: VaultOrder): List<Pair<String, Int>> {
 internal fun buildYearlyStats(orders: List<VaultOrder>): List<YearlyBucket> {
     if (orders.isEmpty()) return emptyList()
     return orders.groupBy { o ->
-        Calendar.getInstance().apply { timeInMillis = o.dateMillis }.get(Calendar.YEAR)
+        Instant.ofEpochMilli(o.dateMillis).atZone(ZoneId.systemDefault()).year
     }.filterKeys { it >= 2015 }
         .map { (yr, list) ->
             val tot = Money.fromPaise(list.sumOf { Money.toPaise(it.amount) })
