@@ -310,11 +310,16 @@ internal object OrderVaultJsonParser {
             billObj?.optString("currencyUnit")
         ).uppercase()
         val isZeptoApiOrder = platform == VaultPlatform.ZEPTO && !id.startsWith("DOM_", ignoreCase = true)
-        val isPaiseUnit = currencyUnit == "PAISE" || isZeptoApiOrder
+        val isExplicitPaise = currencyUnit == "PAISE"
+        val isExplicitRupee = currencyUnit == "INR" || currencyUnit == "RUPEE" || currencyUnit == "RUPEES"
 
         val zeptoGrandRaw = extractDoubleField(obj, "grandTotalAmount")
         val zeptoAmt = if (zeptoGrandRaw > 0.0) {
-            if (isPaiseUnit && zeptoGrandRaw >= 100.0 && zeptoGrandRaw % 1.0 == 0.0) zeptoGrandRaw / 100.0 else zeptoGrandRaw
+            when {
+                isExplicitPaise && zeptoGrandRaw % 1.0 == 0.0 -> zeptoGrandRaw / 100.0
+                !isExplicitRupee && isZeptoApiOrder && zeptoGrandRaw >= 100.0 && zeptoGrandRaw % 1.0 == 0.0 -> zeptoGrandRaw / 100.0
+                else -> zeptoGrandRaw
+            }
         } else -1.0
 
         val rawAmount = firstPositiveDouble(
@@ -363,8 +368,8 @@ internal object OrderVaultJsonParser {
         )
         val nestedFallbackAmount = if (rawAmount > 0.0) rawAmount else extractNestedOrderAmount(obj)
 
-        // If Zepto/other platform uses currencyUnit=PAISE on non-grandTotalAmount fallback fields
-        val amount = if (nestedFallbackAmount > 0.0 && isPaiseUnit && zeptoAmt <= 0.0 && nestedFallbackAmount >= 100.0 && nestedFallbackAmount % 1.0 == 0.0) {
+        // Only scale non-grandTotalAmount fallback fields when currencyUnit is explicitly PAISE
+        val amount = if (nestedFallbackAmount > 0.0 && isExplicitPaise && zeptoAmt <= 0.0 && nestedFallbackAmount % 1.0 == 0.0) {
             nestedFallbackAmount / 100.0
         } else nestedFallbackAmount
 

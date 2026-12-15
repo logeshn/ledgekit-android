@@ -112,7 +112,7 @@ fun RecurringBillsScreen(
                         )
                         Text(
                             text = "Recurring Bills & Subs",
-                            color = Color.White,
+                            color = D3Colors.DarkTextPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -120,7 +120,7 @@ fun RecurringBillsScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = D3Colors.DarkTextPrimary)
                     }
                 },
                 actions = {
@@ -236,7 +236,7 @@ fun RecurringBillsScreen(
                             )
                             Text(
                                 text = if (bills.isEmpty()) "No recurring bills yet" else "No bills match this filter",
-                                color = Color.White,
+                                color = D3Colors.DarkTextPrimary,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -298,7 +298,7 @@ fun RecurringBillsScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = bill.name,
-                                            color = if (bill.isActive) Color.White else Color(0xFF94A3B8),
+                                            color = if (bill.isActive) D3Colors.DarkTextPrimary else Color(0xFF94A3B8),
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
@@ -316,7 +316,7 @@ fun RecurringBillsScreen(
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
                                         text = "₹${"%.0f".format(bill.amount)}",
-                                        color = Color.White,
+                                        color = D3Colors.DarkTextPrimary,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -541,7 +541,7 @@ private fun AddOrEditBillDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = D3Colors.DarkBgCard,
-        titleContentColor = Color.White,
+        titleContentColor = D3Colors.DarkTextPrimary,
         textContentColor = Color(0xFFE2E8F0),
         title = {
             Text(
@@ -652,7 +652,7 @@ private fun AddOrEditBillDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("Next Due Date", color = Color(0xFF94A3B8), fontSize = 12.sp)
-                        Text(DateTimeFormatters.formatDayMonthYear(nextDueMillis), color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(DateTimeFormatters.formatDayMonthYear(nextDueMillis), color = D3Colors.DarkTextPrimary, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -714,7 +714,7 @@ private fun AddOrEditBillDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Auto-Log on Due Date", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Auto-Log on Due Date", color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text("Automatically adds expense to ledger when due", color = Color(0xFF94A3B8), fontSize = 11.sp)
                     }
                     Switch(checked = autoLog, onCheckedChange = { autoLog = it })
@@ -726,7 +726,7 @@ private fun AddOrEditBillDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Active", color = Color.White, fontSize = 13.sp)
+                        Text("Active", color = D3Colors.DarkTextPrimary, fontSize = 13.sp)
                         Switch(checked = isActive, onCheckedChange = { isActive = it })
                     }
                 }

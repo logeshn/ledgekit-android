@@ -131,7 +131,7 @@ fun WeightTrackerScreen(
                         )
                         Text(
                             text = "Weight & BMI Tracker",
-                            color = Color.White,
+                            color = D3Colors.DarkTextPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -139,7 +139,7 @@ fun WeightTrackerScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = D3Colors.DarkTextPrimary)
                     }
                 },
                 actions = {
@@ -261,7 +261,7 @@ fun WeightTrackerScreen(
                                 Text("${selectedPerson.uppercase()} • CURRENT WEIGHT", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text(
                                     text = analytics.currentWeightKg?.let { String.format(Locale.US, "%.1f kg", it) } ?: "— kg",
-                                    color = Color.White,
+                                    color = D3Colors.DarkTextPrimary,
                                     fontSize = 32.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
@@ -390,7 +390,7 @@ fun WeightTrackerScreen(
                                 ) {
                                     Text(
                                         text = String.format(Locale.US, "%.1f", bmi.bmi),
-                                        color = Color.White,
+                                        color = D3Colors.DarkTextPrimary,
                                         fontSize = 28.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -588,6 +588,7 @@ fun WeightTrackerScreen(
                             val maxVal = pts.maxOf { it.weightKg } + 1.0
                             val span = (maxVal - minVal).coerceAtLeast(1.0)
 
+                            val chartDotBg = D3Colors.DarkBgApp
                             Canvas(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -647,7 +648,7 @@ fun WeightTrackerScreen(
                                 )
 
                                 coords.forEach { pt ->
-                                    drawCircle(color = D3Colors.DarkBgApp, radius = 8f, center = pt)
+                                    drawCircle(color = chartDotBg, radius = 8f, center = pt)
                                     drawCircle(color = Color(0xFFC4B5FD), radius = 5f, center = pt)
                                 }
                             }
@@ -690,7 +691,7 @@ fun WeightTrackerScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Default.MonitorWeight, contentDescription = null, tint = Color(0xFFA78BFA), modifier = Modifier.size(36.dp))
-                            Text("No weight entries for $selectedPerson", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("No weight entries for $selectedPerson", color = D3Colors.DarkTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             Text(
                                 "Tap '+ Log Weight' anytime, pick a date from the calendar, and enter weight in kg.",
                                 color = Color(0xFF94A3B8),
@@ -724,7 +725,7 @@ fun WeightTrackerScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = DateTimeFormatters.formatDayMonthYear(entry.dateMillis),
-                                    color = Color.White,
+                                    color = D3Colors.DarkTextPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -748,7 +749,7 @@ fun WeightTrackerScreen(
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
                                         text = String.format(Locale.US, "%.1f kg", entry.weightKg),
-                                        color = Color.White,
+                                        color = D3Colors.DarkTextPrimary,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -805,8 +806,8 @@ fun WeightTrackerScreen(
                 editingEntry = null
             },
             containerColor = D3Colors.DarkBgCard,
-            titleContentColor = Color.White,
-            textContentColor = Color(0xFFE2E8F0),
+            titleContentColor = D3Colors.DarkTextPrimary,
+            textContentColor = D3Colors.DarkTextSecondary,
             title = {
                 Text(
                     text = if (editingEntry == null) "Log Weight ($selectedPerson)" else "Edit Entry ($selectedPerson)",
@@ -874,7 +875,7 @@ fun WeightTrackerScreen(
                                 Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = Color(0xFFA78BFA), modifier = Modifier.size(18.dp))
                                 Text("Date", color = Color(0xFF94A3B8), fontSize = 13.sp)
                             }
-                            Text(DateTimeFormatters.formatDayMonthYear(pickedDateMillis), color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(DateTimeFormatters.formatDayMonthYear(pickedDateMillis), color = D3Colors.DarkTextPrimary, fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -1065,8 +1066,8 @@ private fun PersonProfileDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = D3Colors.DarkBgCard,
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFE2E8F0),
+        titleContentColor = D3Colors.DarkTextPrimary,
+        textContentColor = D3Colors.DarkTextSecondary,
         title = { Text(title, fontWeight = FontWeight.Bold) },
         text = {
             Column(
@@ -1238,7 +1239,7 @@ private fun WeightStatChip(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = valueKg?.let { String.format(Locale.US, "%.1f", it) } ?: "—",
-                color = Color.White,
+                color = D3Colors.DarkTextPrimary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )

@@ -220,7 +220,7 @@ fun MileageCalculatorScreen(
                         )
                         Text(
                             text = "Mileage Calculator",
-                            color = Color.White,
+                            color = D3Colors.DarkTextPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -228,7 +228,7 @@ fun MileageCalculatorScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = D3Colors.DarkTextPrimary)
                     }
                 },
                 actions = {
@@ -356,7 +356,7 @@ fun MileageCalculatorScreen(
                                 ) {
                                     Text(
                                         text = "Mileage & Cost / km",
-                                        color = Color.White,
+                                        color = D3Colors.DarkTextPrimary,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -488,7 +488,7 @@ fun MileageCalculatorScreen(
                                             Text("MILEAGE", color = Color(0xFF6EE7B7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                             Text(
                                                 text = mileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "— km/L",
-                                                color = Color.White,
+                                                color = D3Colors.DarkTextPrimary,
                                                 fontSize = 22.sp,
                                                 fontWeight = FontWeight.ExtraBold
                                             )
@@ -546,7 +546,7 @@ fun MileageCalculatorScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(Icons.Default.Route, contentDescription = null, tint = D3Colors.SignalBright, modifier = Modifier.size(18.dp))
-                                    Text("Trip Fuel & Cost Estimator", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("Trip Fuel & Cost Estimator", color = D3Colors.DarkTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                                 }
 
                                 Row(
@@ -626,7 +626,7 @@ fun MileageCalculatorScreen(
                                             Text("ESTIMATED COST", color = Color(0xFFA5B4FC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                             Text(
                                                 text = if (estCost > 0.0) formatINR(estCost, currencySymbol) else "—",
-                                                color = Color.White,
+                                                color = D3Colors.DarkTextPrimary,
                                                 fontSize = 20.sp,
                                                 fontWeight = FontWeight.ExtraBold
                                             )
@@ -821,7 +821,7 @@ fun MileageCalculatorScreen(
                                             Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                 Text(
                                                     text = tr.tripName,
-                                                    color = Color.White,
+                                                    color = D3Colors.DarkTextPrimary,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     maxLines = 1,
@@ -871,7 +871,7 @@ fun MileageCalculatorScreen(
                                     modifier = Modifier.padding(18.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text("No fill-ups logged for $selectedVehicle yet", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("No fill-ups logged for $selectedVehicle yet", color = D3Colors.DarkTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                     Text(
                                         "Tap '+ Log Fill-Up' below whenever you refuel. Log at least 2 odometer readings to track tank-to-tank mileage & cost/km automatically.",
                                         color = Color(0xFF94A3B8),
@@ -902,7 +902,7 @@ fun MileageCalculatorScreen(
                                         ) {
                                             Text(
                                                 text = String.format(Locale.US, "Odo: %.0f km", e.odometerKm),
-                                                color = Color.White,
+                                                color = D3Colors.DarkTextPrimary,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -1751,7 +1751,7 @@ private fun OdometerScanResultDialog(
                         )
                         Text(
                             text = "${parsedKm ?: resolvedKm} km",
-                            color = Color.White,
+                            color = D3Colors.DarkTextPrimary,
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold
                         )

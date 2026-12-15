@@ -434,7 +434,7 @@ fun CalendarScreen(
             ) {
                 Text(
                     text = if (selectionMode) "${selectedTxIds.size} Selected" else "Activity",
-                    color = Color.White,
+                    color = D3Colors.DarkTextPrimary,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -836,7 +836,7 @@ fun CalendarScreen(
                         ) {
                             Text(
                                 text = "No transactions here",
-                                color = Color.White,
+                                color = D3Colors.DarkTextPrimary,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -1194,7 +1194,7 @@ private fun InlinePeriodTabItem(
         ) {
             Text(
                 text = title,
-                color = if (isSelected) Color.White else Color(0xFF64748B),
+                color = if (isSelected) D3Colors.DarkTextPrimary else Color(0xFF64748B),
                 fontSize = 15.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1
@@ -1224,7 +1224,7 @@ private fun InlinePeriodTabItem(
                 .width(if (isSelected) 54.dp else 0.dp)
                 .height(3.dp)
                 .clip(RoundedCornerShape(99.dp))
-                .background(if (isSelected) Color.White else Color.Transparent)
+                .background(if (isSelected) D3Colors.DarkTextPrimary else Color.Transparent)
         )
     }
 }

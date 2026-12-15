@@ -307,14 +307,14 @@ fun OrderVaultScreen(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = D3Colors.DarkBgWindow),
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = D3Colors.DarkTextPrimary)
                         }
                     },
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 text = "OrderVault",
-                                color = Color.White,
+                                color = D3Colors.DarkTextPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
                                 maxLines = 1,
@@ -906,7 +906,7 @@ fun OrderVaultScreen(
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
                                             text = "Sync Target: $activeWalletLabel • $activeCatLabel",
-                                            color = Color.White,
+                                            color = D3Colors.DarkTextPrimary,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
@@ -1260,7 +1260,7 @@ fun OrderVaultScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("Spend by Platform", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text("Spend by Platform", color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                     byPlatform.forEach { (plat, cnt, sum) ->
                                         val frac = (sum / grandTot).toFloat().coerceIn(0.03f, 1f)
                                         val pAccent = Color(
@@ -1272,7 +1272,7 @@ fun OrderVaultScreen(
                                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                                 Text("$plat ($cnt)", color = Color(0xFFCBD5E1), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                                Text(formatINR(sum), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                Text(formatINR(sum), color = D3Colors.DarkTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                             }
                                             Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
                                                 Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(pAccent))
@@ -1407,7 +1407,7 @@ fun OrderVaultScreen(
                                             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(pColor))
                                             Text(
                                                 text = o.restaurant,
-                                                color = Color.White,
+                                                color = D3Colors.DarkTextPrimary,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,

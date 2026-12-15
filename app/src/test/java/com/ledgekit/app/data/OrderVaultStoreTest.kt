@@ -291,6 +291,21 @@ class OrderVaultStoreTest {
     }
 
     @Test
+    fun zeptoOrder_explicitSubRupeePaiseAndRupeeFallbackFields_handledAccurately() {
+        val json = """
+            {"orders":[
+              {"id":"z-sub-1","grandTotalAmount":50,"currencyUnit":"PAISE","placedAt":"2025-03-10T18:30:00Z","status":"DELIVERED","storeName":"Zepto"},
+              {"id":"z-rupee-1","order_total":150,"placedAt":"2025-03-11T18:30:00Z","status":"DELIVERED","storeName":"Zepto"}
+            ]}
+        """.trimIndent()
+        val orders = OrderVaultStore.extractOrdersFromJson(VaultPlatform.ZEPTO, json, "https://api.zeptonow.com/api/v1/orders")
+        assertEquals(2, orders.size)
+        val byId = orders.associateBy { it.id }
+        assertEquals(0.50, requireNotNull(byId["ZEPTO_z-sub-1"]).amount, 0.001)
+        assertEquals(150.0, requireNotNull(byId["ZEPTO_z-rupee-1"]).amount, 0.001)
+    }
+
+    @Test
     fun planAutoMatchReconciliation_matchesAdjacentDayAndTieBreaksSameDaySwiggy() {
         val lateNight = Calendar.getInstance().apply { set(2025, Calendar.MARCH, 10, 23, 50, 0) }.timeInMillis
         val nextMorning = Calendar.getInstance().apply { set(2025, Calendar.MARCH, 11, 0, 15, 0) }.timeInMillis

@@ -123,7 +123,7 @@ fun SplitBillsScreen(
                         )
                         Text(
                             text = "Split Bills & IOUs",
-                            color = Color.White,
+                            color = D3Colors.DarkTextPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -131,7 +131,7 @@ fun SplitBillsScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = D3Colors.DarkTextPrimary)
                     }
                 },
                 actions = {
@@ -231,7 +231,7 @@ fun SplitBillsScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(40.dp))
-                            Text("Split Trips, Dinners & Shared Bills", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text("Split Trips, Dinners & Shared Bills", color = D3Colors.DarkTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Text(
                                 "Create a group, add who paid what, share a live link with friends, and settle balances directly into your LedgeKit wallet.",
                                 color = Color(0xFF94A3B8),
@@ -273,7 +273,7 @@ fun SplitBillsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(selectedGroup.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text(selectedGroup.name, color = D3Colors.DarkTextPrimary, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                                     Text(
                                         "${selectedGroup.members.size} people",
                                         color = Color(0xFF94A3B8),
@@ -387,7 +387,7 @@ fun SplitBillsScreen(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = "${t.from} → ${t.to}",
-                                                color = Color.White,
+                                                color = D3Colors.DarkTextPrimary,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -448,7 +448,7 @@ fun SplitBillsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(exp.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(exp.title, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                     val splitInfo = if (exp.customShares.isNotEmpty()) {
                                         "Custom split"
                                     } else {
@@ -466,7 +466,7 @@ fun SplitBillsScreen(
                                 ) {
                                     Text(
                                         "₹${"%.0f".format(exp.amount)}",
-                                        color = Color.White,
+                                        color = D3Colors.DarkTextPrimary,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -681,8 +681,8 @@ private fun CreateSplitGroupDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = D3Colors.DarkBgCard,
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFE2E8F0),
+        titleContentColor = D3Colors.DarkTextPrimary,
+        textContentColor = D3Colors.DarkTextSecondary,
         title = { Text("Create Split Group", fontWeight = FontWeight.Bold) },
         text = {
             Column(
@@ -720,7 +720,7 @@ private fun CreateSplitGroupDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text(person, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                Text(person, color = D3Colors.DarkTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                 if (members.size > 1) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
@@ -813,8 +813,8 @@ private fun AddPersonToGroupDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = D3Colors.DarkBgCard,
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFE2E8F0),
+        titleContentColor = D3Colors.DarkTextPrimary,
+        textContentColor = D3Colors.DarkTextSecondary,
         title = { Text("Add Person", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -882,8 +882,8 @@ private fun AddSplitExpenseDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = D3Colors.DarkBgCard,
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFE2E8F0),
+        titleContentColor = D3Colors.DarkTextPrimary,
+        textContentColor = D3Colors.DarkTextSecondary,
         title = { Text("Add Shared Expense", fontWeight = FontWeight.Bold) },
         text = {
             Column(
@@ -949,7 +949,7 @@ private fun AddSplitExpenseDialog(
                             )
                             Text(
                                 text = DateTimeFormatters.formatDayMonthYear(selectedDateMillis),
-                                color = Color.White,
+                                color = D3Colors.DarkTextPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -1074,7 +1074,7 @@ private fun AddSplitExpenseDialog(
                                                 tint = if (sel) Color(0xFF34D399) else Color(0xFF64748B),
                                                 modifier = Modifier.size(18.dp)
                                             )
-                                            Text(m, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                            Text(m, color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                         }
                                         val share = if (sel && totalAmount > 0.0 && selectedMembers.isNotEmpty()) {
                                             totalAmount / selectedMembers.size
@@ -1119,7 +1119,7 @@ private fun AddSplitExpenseDialog(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(m, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                    Text(m, color = D3Colors.DarkTextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
                                     OutlinedTextField(
                                         value = exactInputs[m] ?: "",
                                         onValueChange = { v ->
@@ -1167,7 +1167,7 @@ private fun AddSplitExpenseDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(m, color = Color.White, fontSize = 13.sp)
+                                        Text(m, color = D3Colors.DarkTextPrimary, fontSize = 13.sp)
                                         if (totalAmount > 0.0) {
                                             Text(
                                                 text = "₹${String.format(Locale.US, "%.0f", rupeePreview)}",
@@ -1295,8 +1295,8 @@ private fun SettleTransferDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = D3Colors.DarkBgCard,
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFE2E8F0),
+        titleContentColor = D3Colors.DarkTextPrimary,
+        textContentColor = D3Colors.DarkTextSecondary,
         title = { Text("Settle ₹${"%.0f".format(transfer.amount)}", fontWeight = FontWeight.Bold) },
         text = {
             Column(
@@ -1313,7 +1313,7 @@ private fun SettleTransferDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Sync to Main Wallet", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Sync to Main Wallet", color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 if (transfer.to.equals("You", ignoreCase = true)) "Logs ₹${"%.0f".format(transfer.amount)} as Income" else "Logs ₹${"%.0f".format(transfer.amount)} as Expense",
                                 color = Color(0xFF94A3B8),
@@ -1377,8 +1377,8 @@ private fun ShareSplitDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = D3Colors.DarkBgCard,
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFE2E8F0),
+        titleContentColor = D3Colors.DarkTextPrimary,
+        textContentColor = D3Colors.DarkTextSecondary,
         title = { Text("Share '${group.name}'", fontWeight = FontWeight.Bold) },
         text = {
             Column(
@@ -1483,8 +1483,8 @@ private fun ImportSplitLinkDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = D3Colors.DarkBgCard,
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFE2E8F0),
+        titleContentColor = D3Colors.DarkTextPrimary,
+        textContentColor = D3Colors.DarkTextSecondary,
         title = { Text("Import Split Link", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

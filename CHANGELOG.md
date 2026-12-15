@@ -1,3 +1,8 @@
+## [6.0.18] - 2026-12-15 (versionCode 205)
+### Fixed
+- **Full Light Mode Theming Across Secondary Screens**: Converted `D3Colors.DarkBg*`, `DarkBorder*`, and `DarkText*` tokens in `D3MotionTokens.kt` to `@Composable` getters backed by `LedgeKitDesign.colors` (preserving exact dark grayscale surfaces in Dark Mode while adapting seamlessly to Light Mode), hoisted `WeightTrackerScreen`'s Canvas dot color, and migrated surface/dialog `Color.White` text and `AddTransactionSheet` surfaces across `AnalyticsScreen`, `CalendarScreen`, `RecurringBillsScreen`, `WeightTrackerScreen`, `OrderVaultScreen`, `OrderVaultInsightsView`, `SplitBillsScreen`, `MileageCalculatorScreen`, and `AddTransactionSheet`.
+- **Zepto Paise-vs-Rupee Parsing (`OrderVaultJsonParser`)**: Explicitly honored `currencyUnit == "PAISE"` for any positive integer (including sub-rupee amounts like `50` -> `₹0.50`), honored explicit `INR`/`RUPEE` units, and stopped scaling non-`grandTotalAmount` rupee fallback fields down by 100x, with new unit test coverage in `OrderVaultStoreTest`.
+
 ## [6.0.17] - 2026-12-15 (versionCode 204)
 ### Fixed
 - **Main-Thread Crypto & File I/O Offloading**: Offloaded `BusinessKhataAndInventoryStore.load`/`save` (Keystore AES-256-GCM + fsync) to `Dispatchers.IO` in `BusinessAndNetWorthScreen`, offloaded This Month / Last Month PDF generation in `SettingsScreen` to `Dispatchers.IO` with double-tap protection, and offloaded standalone HTML report generation in `SplitBillsScreen` to `Dispatchers.IO`.

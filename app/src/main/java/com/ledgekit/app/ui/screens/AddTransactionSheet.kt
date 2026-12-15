@@ -47,6 +47,7 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateOnly
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -460,9 +461,10 @@ fun AddTransactionSheet(
     }
 
     // Cashew-inspired dark palette
-    val bgDark = Color(0xFF0E1015)
-    val sheetDark = Color(0xFF232533)
-    val cardDark = Color(0xFF2C2F3E)
+    val sheetCs = LedgeKitDesign.colors
+    val bgDark = sheetCs.background
+    val sheetDark = sheetCs.surfacePrimary
+    val cardDark = sheetCs.surfaceSecondary
     val fieldDark = Color(0xFF393D4E)
     val pillAccent = Color(0xFFADB6E6)
     val pillAccentText = Color(0xFF1A1E33)
@@ -506,12 +508,12 @@ fun AddTransactionSheet(
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Back",
-                                tint = Color.White
+                                tint = sheetCs.textPrimary
                             )
                         }
                         Text(
                             if (initialTx != null) "Edit Transaction" else "Add Transaction",
-                            color = Color.White,
+                            color = sheetCs.textPrimary,
                             fontSize = 21.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -532,7 +534,7 @@ fun AddTransactionSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFF151821))
+                        .background(sheetCs.surfacePrimary)
                 ) {
                     val tabs = listOf(
                         Triple(TxType.EXPENSE, "Expense", Color(0xFFEF4444)),
@@ -545,7 +547,7 @@ fun AddTransactionSheet(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .weight(1f)
-                                .background(if (selected) Color(0xFF1E222F) else Color.Transparent)
+                                .background(if (selected) sheetCs.surfaceSecondary else Color.Transparent)
                                 .clickable {
                                     txType = typeKey
                                     if (typeKey == TxType.TRANSFER) categorySelected = true
@@ -568,7 +570,7 @@ fun AddTransactionSheet(
                                 )
                                 Text(
                                     label,
-                                    color = if (selected) Color.White else Color(0xFF7B8499),
+                                    color = if (selected) sheetCs.textPrimary else Color(0xFF7B8499),
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                     fontSize = 14.sp
                                 )
@@ -608,7 +610,7 @@ fun AddTransactionSheet(
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(
                                     if (categorySelected) Color(selCat?.colorHex ?: 0xFF6366F1L).copy(alpha = 0.25f)
-                                    else Color(0xFF1E2028)
+                                    else sheetCs.surfaceSecondary
                                 )
                         ) {
                             Text(
@@ -694,7 +696,7 @@ fun AddTransactionSheet(
                             ) {
                                 Icon(Icons.Default.CalendarMonth, contentDescription = "Pick Date", tint = pillAccent, modifier = Modifier.size(20.dp))
                             }
-                            Text(dateLabel, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text(dateLabel, color = sheetCs.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
 
                         Row(
@@ -702,13 +704,13 @@ fun AddTransactionSheet(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF1A1D27))
+                                .background(sheetCs.surfaceSecondary)
                                 .clickable { openTimePicker() }
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
-                            Text(DateTimeFormatters.formatHour12(txDateMillis), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(DateTimeFormatters.formatHour12(txDateMillis), color = sheetCs.textPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Text(":", color = Color(0xFF94A3B8), fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text(DateTimeFormatters.formatMinutePadded(txDateMillis), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(DateTimeFormatters.formatMinutePadded(txDateMillis), color = sheetCs.textPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Spacer(Modifier.width(2.dp))
                             Text(DateTimeFormatters.formatAmPm(txDateMillis), color = pillAccent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         }
@@ -864,8 +866,8 @@ fun AddTransactionSheet(
                             unfocusedContainerColor = fieldDark,
                             focusedBorderColor = pillAccent,
                             unfocusedBorderColor = Color.Transparent,
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
+                            focusedTextColor = sheetCs.textPrimary,
+                            unfocusedTextColor = sheetCs.textPrimary
                         ),
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -913,8 +915,8 @@ fun AddTransactionSheet(
                                         unfocusedContainerColor = Color.Transparent,
                                         focusedBorderColor = Color.Transparent,
                                         unfocusedBorderColor = Color.Transparent,
-                                        focusedTextColor = Color.White,
-                                        unfocusedTextColor = Color.White
+                                        focusedTextColor = sheetCs.textPrimary,
+                                        unfocusedTextColor = sheetCs.textPrimary
                                     ),
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -1002,7 +1004,7 @@ fun AddTransactionSheet(
                                     Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
                                     Text(
                                         if (isOnlineOrder) "Online Order Template (Active)" else "Online Order Template",
-                                        color = Color.White,
+                                        color = sheetCs.textPrimary,
                                         fontSize = 14.sp
                                     )
                                 }
@@ -1019,7 +1021,7 @@ fun AddTransactionSheet(
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Surface(
                             shape = RoundedCornerShape(20.dp),
-                            color = Color(0xFF1E222E),
+                            color = sheetCs.surfaceSecondary,
                             modifier = Modifier.clickable { showMoreOptions = !showMoreOptions }
                         ) {
                             Text(
@@ -1142,7 +1144,7 @@ fun AddTransactionSheet(
                                     ) {
                                         Text(
                                             "Enter Title",
-                                            color = Color.White,
+                                            color = sheetCs.textPrimary,
                                             fontSize = 24.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
@@ -1187,8 +1189,8 @@ fun AddTransactionSheet(
                                             unfocusedContainerColor = fieldDark,
                                             focusedBorderColor = pillAccent,
                                             unfocusedBorderColor = Color.Transparent,
-                                            focusedTextColor = Color.White,
-                                            unfocusedTextColor = Color.White
+                                            focusedTextColor = sheetCs.textPrimary,
+                                            unfocusedTextColor = sheetCs.textPrimary
                                         ),
                                         shape = RoundedCornerShape(16.dp),
                                         modifier = Modifier
@@ -1298,7 +1300,7 @@ fun AddTransactionSheet(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("Select Category", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                                        Text("Select Category", color = sheetCs.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                                         TextButton(onClick = {
                                             step = if (amtVal <= 0.0) CashewAddStep.ENTER_AMOUNT else CashewAddStep.FULL_FORM
                                         }) {
@@ -1317,8 +1319,8 @@ fun AddTransactionSheet(
                                             unfocusedContainerColor = fieldDark,
                                             focusedBorderColor = pillAccent,
                                             unfocusedBorderColor = Color.Transparent,
-                                            focusedTextColor = Color.White,
-                                            unfocusedTextColor = Color.White
+                                            focusedTextColor = sheetCs.textPrimary,
+                                            unfocusedTextColor = sheetCs.textPrimary
                                         ),
                                         shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier.fillMaxWidth()
@@ -1465,7 +1467,7 @@ fun AddTransactionSheet(
                                     ) {
                                         Text(
                                             "Enter Amount",
-                                            color = Color.White,
+                                            color = sheetCs.textPrimary,
                                             fontSize = 24.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
@@ -1499,7 +1501,7 @@ fun AddTransactionSheet(
                                         )
                                         Text(
                                             text = liveResultText,
-                                            color = if (liveResultText == "—") Color(0xFFF87171) else Color.White,
+                                            color = if (liveResultText == "—") Color(0xFFF87171) else sheetCs.textPrimary,
                                             fontSize = resultFontSize,
                                             fontWeight = FontWeight.ExtraBold,
                                             textAlign = TextAlign.End,
@@ -1576,13 +1578,13 @@ fun AddTransactionSheet(
                                                                 Icon(
                                                                     Icons.AutoMirrored.Filled.Backspace,
                                                                     contentDescription = "Backspace (hold to clear)",
-                                                                    tint = Color.White,
+                                                                    tint = sheetCs.textPrimary,
                                                                     modifier = Modifier.size(22.dp)
                                                                 )
                                                             } else {
                                                                 Text(
                                                                     key,
-                                                                    color = Color.White,
+                                                                    color = sheetCs.textPrimary,
                                                                     fontSize = 22.sp,
                                                                     fontWeight = FontWeight.Medium
                                                                 )

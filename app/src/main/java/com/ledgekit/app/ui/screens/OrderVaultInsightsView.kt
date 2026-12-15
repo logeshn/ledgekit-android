@@ -410,7 +410,7 @@ fun OrderVaultInsightsView(
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column {
-                                    Text("${yb.year}", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Text("${yb.year}", color = D3Colors.DarkTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                     Text("${yb.count} orders • Avg ${formatINR(yb.avg)}", color = Color(0xFF94A3B8), fontSize = 11.sp)
                                 }
                                 Text(formatINR(yb.total), color = Color(0xFFFF6B6B), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
@@ -450,11 +450,11 @@ fun OrderVaultInsightsView(
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Box(Modifier.size(10.dp).clip(CircleShape).background(pAccent))
                                     Column {
-                                        Text(plat, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(plat, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                         Text("${list.size} orders • $pct% share", color = Color(0xFF94A3B8), fontSize = 11.sp)
                                     }
                                 }
-                                Text(formatINR(sum), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text(formatINR(sum), color = D3Colors.DarkTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
                             Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
                                 Box(Modifier.fillMaxWidth((sum / grand).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(pAccent))
@@ -486,7 +486,7 @@ fun OrderVaultInsightsView(
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("📍 ${d.name}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text("📍 ${d.name}", color = D3Colors.DarkTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                     Text(
                                         "${d.orders.size} orders ($pct%) • Top: ${d.topShop}",
                                         color = Color(0xFF94A3B8),
@@ -568,7 +568,7 @@ fun OrderVaultInsightsView(
                                         )
                                     }
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(s.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(s.name, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
                                             "${s.platforms.joinToString("/")} • ${s.orders.size} orders • Avg ${formatCompactINR(avg)}",
                                             color = Color(0xFF94A3B8),
@@ -708,7 +708,7 @@ fun OrderVaultInsightsView(
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(
                                             grp.groupName,
-                                            color = Color.White,
+                                            color = D3Colors.DarkTextPrimary,
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
@@ -806,7 +806,7 @@ fun OrderVaultInsightsView(
                                                         )
                                                     }
                                                     Spacer(Modifier.width(8.dp))
-                                                    Text(formatINR(sub.estimatedSpend), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                                    Text(formatINR(sub.estimatedSpend), color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                                 }
                                                 if (subOpen) {
                                                     YearlyStatsDrillDownCard("${sub.name} • Yearly Breakdown", sub.orders) { expandedKey = null }
@@ -873,7 +873,7 @@ fun OrderVaultInsightsView(
                             ) {
                                 Column(Modifier.padding(11.dp)) {
                                     Text("Tracked Dishes", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                                    Text("${inflationStats.size}", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("${inflationStats.size}", color = D3Colors.DarkTextPrimary, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
                                 }
                             }
                             Surface(
@@ -977,7 +977,7 @@ fun OrderVaultInsightsView(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = stat.dishName,
-                                            color = Color.White,
+                                            color = D3Colors.DarkTextPrimary,
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
@@ -1040,7 +1040,7 @@ fun OrderVaultInsightsView(
                                                 )
                                                 Text(
                                                     text = "${formatINR(pt.unitPrice)} / unit",
-                                                    color = Color.White,
+                                                    color = D3Colors.DarkTextPrimary,
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.SemiBold
                                                 )

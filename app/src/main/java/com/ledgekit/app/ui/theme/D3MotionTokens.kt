@@ -2,6 +2,7 @@ package com.ledgekit.app.ui.theme
 
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -12,19 +13,32 @@ import kotlin.math.sqrt
  * allowed dark palette (#000000, #181818, #1F1F1F, #272727, #313131).
  */
 object D3Colors {
-    val DarkBgApp: Color = CoreColors.Grayscale1000      // #000000
-    val DarkBgWindow: Color = CoreColors.Grayscale870    // #181818
-    val DarkBgCard: Color = CoreColors.Grayscale870      // #181818
-    val DarkBgElevated: Color = CoreColors.Grayscale850  // #1F1F1F
-    val DarkBgInput: Color = CoreColors.Grayscale800     // #272727
+    // Theme-aware surface, border, and text tokens backed by LedgeKitDesign.colors
+    // (preserves exact dark grayscale palette in Dark Mode while adapting seamlessly to Light Mode).
+    val DarkBgApp: Color
+        @Composable get() = LedgeKitDesign.colors.background
+    val DarkBgWindow: Color
+        @Composable get() = LedgeKitDesign.colors.surfacePrimary
+    val DarkBgCard: Color
+        @Composable get() = LedgeKitDesign.colors.surfacePrimary
+    val DarkBgElevated: Color
+        @Composable get() = LedgeKitDesign.colors.surfaceSecondary
+    val DarkBgInput: Color
+        @Composable get() = LedgeKitDesign.colors.surfacePrimaryHover
 
-    val DarkBorderSubtle: Color = CoreColors.Grayscale750 // #313131
-    val DarkBorderMedium: Color = CoreColors.Grayscale700 // #3D3D3D
-    val DarkBorderStrong: Color = CoreColors.Grayscale750 // #313131
+    val DarkBorderSubtle: Color
+        @Composable get() = LedgeKitDesign.colors.borderPrimary
+    val DarkBorderMedium: Color
+        @Composable get() = LedgeKitDesign.colors.borderSecondary
+    val DarkBorderStrong: Color
+        @Composable get() = LedgeKitDesign.colors.borderPrimary
 
-    val DarkTextPrimary: Color = CoreColors.Grayscale50
-    val DarkTextSecondary: Color = CoreColors.Grayscale200
-    val DarkTextMuted: Color = CoreColors.Grayscale400
+    val DarkTextPrimary: Color
+        @Composable get() = LedgeKitDesign.colors.textPrimary
+    val DarkTextSecondary: Color
+        @Composable get() = LedgeKitDesign.colors.textSecondary
+    val DarkTextMuted: Color
+        @Composable get() = LedgeKitDesign.colors.textTertiary
 
     val LightBgApp: Color = CoreColors.Grayscale50
     val LightBgTray: Color = CoreColors.Grayscale100
