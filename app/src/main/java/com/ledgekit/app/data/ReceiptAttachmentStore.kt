@@ -19,6 +19,7 @@ import java.util.UUID
 object ReceiptAttachmentStore {
     private const val RECEIPTS_DIR = "receipts"
     private const val MAX_RECEIPT_BYTES = 15L * 1024L * 1024L
+    internal const val DEFAULT_ORPHAN_GRACE_MILLIS = 15L * 60L * 1000L
 
     private val RECEIPT_TAG_REGEX = Regex("""\[receipt:([^\]]+)\]""")
 
@@ -76,8 +77,22 @@ object ReceiptAttachmentStore {
             .toList()
     }
 
-    fun pruneOrphanReceipts(context: Context, activeNotes: Collection<String>): Int {
+    fun pruneOrphanReceipts(
+        context: Context,
+        activeNotes: Collection<String>,
+        minAgeMillis: Long = DEFAULT_ORPHAN_GRACE_MILLIS,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Int {
         val dir = File(context.filesDir, RECEIPTS_DIR)
+        return pruneOrphanReceiptsInDir(dir, activeNotes, minAgeMillis, nowMillis)
+    }
+
+    internal fun pruneOrphanReceiptsInDir(
+        dir: File,
+        activeNotes: Collection<String>,
+        minAgeMillis: Long = DEFAULT_ORPHAN_GRACE_MILLIS,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Int {
         if (!dir.exists() || !dir.isDirectory) return 0
         val referenced = HashSet<String>()
         for (note in activeNotes) {
@@ -86,7 +101,10 @@ object ReceiptAttachmentStore {
         var deleted = 0
         dir.listFiles()?.forEach { f ->
             if (f.isFile && f.name !in referenced) {
-                if (runCatching { f.delete() }.getOrDefault(false)) deleted++
+                val ageMillis = nowMillis - f.lastModified()
+                if (ageMillis >= minAgeMillis && runCatching { f.delete() }.getOrDefault(false)) {
+                    deleted++
+                }
             }
         }
         return deleted

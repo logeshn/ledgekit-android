@@ -1,3 +1,11 @@
+## [6.0.22] - 2026-12-15 (versionCode 209)
+### Fixed
+- **Light Mode Contrast (`CalendarScreen`, `OrderVaultInsightsComponents`, `OrderVaultGuides`)**: Replaced remaining `Color.White` text/input literals and dark-only hex surfaces/chevrons on theme-aware surfaces with `D3Colors.DarkTextPrimary`, `D3Colors.DarkTextSecondary`, `D3Colors.DarkBgCard`, `D3Colors.DarkBgElevated`, `D3Colors.DarkBgWindow`, `D3Colors.DarkBorder`, and `D3Colors.DarkBorderStrong`.
+- **Orphan Receipt GC Grace Window (`ReceiptAttachmentStore`)**: Added a 15-minute `lastModified` grace window (`DEFAULT_ORPHAN_GRACE_MILLIS`) to `pruneOrphanReceipts` (delegating to `pruneOrphanReceiptsInDir`) so background workers or bulk deletes cannot prune freshly attached unsaved receipts or recently swipe-deleted receipts awaiting Undo, with unit tests in `ReceiptAttachmentStoreTest`.
+- **Main-Thread Offloading (`OrderVaultScreen`)**: Moved `OrderVaultStore.loadDismissedOrderIds` into `LaunchedEffect` + `withContext(Dispatchers.IO)` and offloaded `exportCsv` / `exportJson` serialization to `Dispatchers.IO` via `vaultScope.launch`.
+- **Google Drive Auth Cancel Safety (`MainActivity`)**: Added `.addOnCanceledListener { authLoading = false }` to `GoogleDriveAuthManager.getAuthorizationClient(context).authorize(req)` so canceled Play Services tasks never leave `authLoading` stuck.
+- **Timezone-Safe Day Grouping (`OrderVaultInsightsView`)**: Replaced `dateMillis / 86_400_000L` UTC day bucketing in `DishInflationStat` calculation with `LedgerQueries.localDateOf(it.third.dateMillis).toEpochDay()`.
+
 ## [6.0.21] - 2026-12-15 (versionCode 208)
 ### Improved
 - **Zero Dark-Only Card/Border Hexes Across Secondary Screens**: Replaced all remaining hardcoded dark surface and border hexes (`0xFF10131C`, `0xFF181D2B`, `0xFF1E2436`, `0xFF1E2433`, `0xFF1D2333`, `0xFF1B2030`, `0xFF1F2638`, `0xFF121A24`, `0xFF151B2B`, `0xFF262D40`, `0xFF2B344D`, `0xFF1F2433`) across `MileageCalculatorScreen`, `OrderVaultScreen`, `OrderVaultInsightsView`, `RecurringBillsScreen`, `WeightTrackerScreen`, and `CalendarScreen` with theme-aware `D3Colors` tokens.

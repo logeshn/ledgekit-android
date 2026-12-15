@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.Money
 
 import com.ledgekit.app.ui.theme.D3Colors
@@ -215,7 +216,7 @@ fun OrderVaultInsightsView(
         }
         grouped.mapNotNull { (k, list) ->
             val sorted = list.sortedBy { it.third.dateMillis }
-            val byDay = sorted.groupBy { it.third.dateMillis / 86_400_000L }
+            val byDay = sorted.groupBy { LedgerQueries.localDateOf(it.third.dateMillis).toEpochDay() }
                 .values.map { dayEntries -> dayEntries.last().third }
                 .sortedBy { it.dateMillis }
             if (byDay.size < 2) return@mapNotNull null

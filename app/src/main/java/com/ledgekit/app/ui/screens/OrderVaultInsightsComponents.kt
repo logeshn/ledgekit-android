@@ -82,8 +82,8 @@ internal fun InsightsSearchBar(
         singleLine = true,
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Color.White,
-            unfocusedTextColor = Color.White,
+            focusedTextColor = D3Colors.DarkTextPrimary,
+            unfocusedTextColor = D3Colors.DarkTextPrimary,
             focusedContainerColor = D3Colors.DarkBgCard,
             unfocusedContainerColor = D3Colors.DarkBgCard,
             focusedBorderColor = D3Colors.SignalPrimary,
@@ -98,7 +98,7 @@ internal fun InsightsSearchBar(
 internal fun CompactMetricBadge(label: String, accent: Color? = null) {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = accent?.copy(alpha = 0.16f) ?: Color(0xFF1F2536)
+        color = accent?.copy(alpha = 0.16f) ?: D3Colors.DarkBgElevated
     ) {
         Text(
             text = label,
@@ -145,7 +145,7 @@ internal fun YearlyStatsDrillDownCard(
 
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF10131C),
+        color = D3Colors.DarkBgWindow,
         border = BorderStroke(0.9.dp, D3Colors.DarkBorderStrong),
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
     ) {
@@ -177,7 +177,7 @@ internal fun YearlyStatsDrillDownCard(
                         val isSelectedYr = selectedYear == yb.year
                         Surface(
                             shape = RoundedCornerShape(9.dp),
-                            color = if (isSelectedYr) Color(0xFF1E2642) else Color.Transparent,
+                            color = if (isSelectedYr) D3Colors.SignalPrimary.copy(alpha = 0.18f) else Color.Transparent,
                             border = if (isSelectedYr) BorderStroke(1.dp, D3Colors.SignalPrimary) else null,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -193,7 +193,7 @@ internal fun YearlyStatsDrillDownCard(
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(
                                         "${yb.year} • ${yb.count} orders",
-                                        color = if (isSelectedYr) Color.White else Color(0xFFE2E8F0),
+                                        color = if (isSelectedYr) D3Colors.DarkTextPrimary else D3Colors.DarkTextSecondary,
                                         fontSize = 12.sp,
                                         fontWeight = if (isSelectedYr) FontWeight.Bold else FontWeight.SemiBold
                                     )
@@ -233,12 +233,12 @@ internal fun YearlyStatsDrillDownCard(
                     )
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFF1F263B),
+                        color = D3Colors.DarkBgElevated,
                         modifier = Modifier.clickable { selectedYear = null }
                     ) {
                         Text(
                             "Show All",
-                            color = Color.White,
+                            color = D3Colors.DarkTextPrimary,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -254,7 +254,7 @@ internal fun YearlyStatsDrillDownCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF181D2B))
+                        .background(D3Colors.DarkBgCard)
                         .padding(horizontal = 9.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -262,7 +262,7 @@ internal fun YearlyStatsDrillDownCard(
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             o.restaurant.ifBlank { o.platform },
-                            color = Color.White,
+                            color = D3Colors.DarkTextPrimary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,

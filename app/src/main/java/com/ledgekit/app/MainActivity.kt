@@ -567,6 +567,9 @@ class MainActivity : FragmentActivity() {
                         authLoading = false
                         authError = "Auth error: ${e.message}. Ensure Android OAuth Client ID (SHA-1 + package com.ledgekit.app) is configured in Google Cloud Console."
                     }
+                    .addOnCanceledListener {
+                        authLoading = false
+                    }
             }
 
             val cashewSqlLauncher = rememberLauncherForActivityResult(

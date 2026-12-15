@@ -130,7 +130,7 @@ internal fun OrderVaultGuideOverlay(
 
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF151925),
+                color = D3Colors.DarkBgCard,
                 border = BorderStroke(1.3.dp, Color(0xFF34D399)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -145,7 +145,7 @@ internal fun OrderVaultGuideOverlay(
                     ) {
                         Text(
                             text = "How OrderVault Works",
-                            color = Color.White,
+                            color = D3Colors.DarkTextPrimary,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -184,7 +184,7 @@ internal fun OrderVaultGuideOverlay(
                             modifier = Modifier.weight(1f),
                             border = BorderStroke(1.dp, D3Colors.DarkBorderStrong)
                         ) {
-                            Text("Got it", color = Color(0xFFE2E8F0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Got it", color = D3Colors.DarkTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                         if (orderCount > 0) {
                             Button(
@@ -220,7 +220,7 @@ private fun VaultGuideStepRow(step: String, title: String, body: String) {
             }
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Text(body, color = Color(0xFF94A3B8), fontSize = 11.sp, lineHeight = 15.sp)
         }
     }
@@ -304,7 +304,7 @@ internal fun AnalyzeReadyCoachmark(
                     }
                     Text(
                         text = "$orderCount orders are ready. Tap Analyze right above ↑ to explore Yearly Spend, Top Shops, Districts & Dish Tree.",
-                        color = Color(0xFFE2E8F0),
+                        color = D3Colors.DarkTextPrimary,
                         fontSize = 12.sp,
                         lineHeight = 16.sp
                     )
@@ -438,7 +438,7 @@ internal fun OrdersSyncWalkthroughOverlay(
     ) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = Color(0xFF141824),
+            color = D3Colors.DarkBgCard,
             border = BorderStroke(1.2.dp, Color(0xFF34D399).copy(alpha = 0.75f)),
             modifier = Modifier
                 .fillMaxWidth()
@@ -458,7 +458,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Orders & Sync Walkthrough",
-                            color = Color.White,
+                            color = D3Colors.DarkTextPrimary,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -474,7 +474,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = Color(0xFF1E2436),
+                            color = D3Colors.DarkBgElevated,
                             border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
                             modifier = Modifier.clickable { showAllMode = !showAllMode }
                         ) {
@@ -513,7 +513,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                         when {
                                             idx == stepIndex -> Color(0xFF34D399)
                                             idx < stepIndex -> Color(0xFF34D399).copy(alpha = 0.45f)
-                                            else -> Color(0xFF262D40)
+                                            else -> D3Colors.DarkBorderStrong
                                         }
                                     )
                                     .clickable { stepIndex = idx }
@@ -524,7 +524,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                     // Active Step Card
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF1B2132),
+                        color = D3Colors.DarkBgElevated,
                         border = BorderStroke(1.dp, current.accent.copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -551,7 +551,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                     )
                                     Text(
                                         text = current.badgeLabel,
-                                        color = Color.White,
+                                        color = D3Colors.DarkTextPrimary,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -560,21 +560,21 @@ internal fun OrdersSyncWalkthroughOverlay(
 
                             Text(
                                 text = current.title,
-                                color = Color.White,
+                                color = D3Colors.DarkTextPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text(
                                 text = current.whatItDoes,
-                                color = Color(0xFFCBD5E1),
+                                color = D3Colors.DarkTextSecondary,
                                 fontSize = 12.5.sp,
                                 lineHeight = 18.sp
                             )
 
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF111827),
-                                border = BorderStroke(0.7.dp, Color(0xFF263044)),
+                                color = D3Colors.DarkBgWindow,
+                                border = BorderStroke(0.7.dp, D3Colors.DarkBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
@@ -602,7 +602,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                         ) {
                             Text(
                                 text = if (stepIndex > 0) "← Back" else "Skip",
-                                color = Color(0xFFE2E8F0),
+                                color = D3Colors.DarkTextPrimary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -633,7 +633,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                         steps.forEachIndexed { idx, step ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF1B2132),
+                                color = D3Colors.DarkBgElevated,
                                 border = BorderStroke(0.8.dp, step.accent.copy(alpha = 0.35f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -658,7 +658,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                         )
                                         Text(
                                             text = "${idx + 1}. ${step.badgeLabel}",
-                                            color = Color.White,
+                                            color = D3Colors.DarkTextPrimary,
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold
                                         )

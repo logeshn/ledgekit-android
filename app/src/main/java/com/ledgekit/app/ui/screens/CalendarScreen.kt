@@ -656,19 +656,19 @@ fun CalendarScreen(
                         IconButton(onClick = {
                             if (month == 0) { month = 11; year -= 1 } else month -= 1
                             selectedDay = 1
-                        }) { Icon(Icons.Default.ChevronLeft, contentDescription = "Previous", tint = Color(0xFFE2E8F0)) }
+                        }) { Icon(Icons.Default.ChevronLeft, contentDescription = "Previous", tint = D3Colors.DarkTextSecondary) }
 
                         Text(
                             text = monthTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = D3Colors.DarkTextPrimary
                         )
 
                         IconButton(onClick = {
                             if (month == 11) { month = 0; year += 1 } else month += 1
                             selectedDay = 1
-                        }) { Icon(Icons.Default.ChevronRight, contentDescription = "Next", tint = Color(0xFFE2E8F0)) }
+                        }) { Icon(Icons.Default.ChevronRight, contentDescription = "Next", tint = D3Colors.DarkTextSecondary) }
                     }
 
                     Row(modifier = Modifier.fillMaxWidth()) {
@@ -718,7 +718,7 @@ fun CalendarScreen(
                                                 Text(
                                                     "$dayNum",
                                                     fontSize = 11.sp,
-                                                    color = Color.White,
+                                                    color = D3Colors.DarkTextPrimary,
                                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                                 )
                                                 if (inc > 0) Text("+${formatCompactINR(inc, activeCurrencySymbol)}", fontSize = 8.sp, color = Color(0xFF10B981), maxLines = 1)
@@ -1047,7 +1047,7 @@ fun CalendarScreen(
         recentlyDeletedTx?.let { deleted ->
             Surface(
                 color = D3Colors.DarkBgElevated,
-                border = BorderStroke(1.dp, Color(0xFF475569)),
+                border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1062,7 +1062,7 @@ fun CalendarScreen(
                         ?.currencySymbol?.ifBlank { null } ?: activeCurrencySymbol
                     Text(
                         text = "Deleted '${deleted.title.ifBlank { "Transaction" }}' (${formatINR(deleted.amount, deletedSymbol)})",
-                        color = Color.White,
+                        color = D3Colors.DarkTextPrimary,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

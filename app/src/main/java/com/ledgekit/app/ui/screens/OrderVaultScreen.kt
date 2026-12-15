@@ -68,6 +68,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -196,7 +197,12 @@ fun OrderVaultScreen(
         if (canonId.isNotBlank() && canonId in ledgerSourceIdSet) return false
         return !ledgerMatcher.existsInLedger(o)
     }
-    var dismissedOrderIds by remember { mutableStateOf(OrderVaultStore.loadDismissedOrderIds(context)) }
+    var dismissedOrderIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(context) {
+        dismissedOrderIds = withContext(Dispatchers.IO) {
+            OrderVaultStore.loadDismissedOrderIds(context)
+        }
+    }
     var showActionRequiredSheet by remember { mutableStateOf(false) }
     val actionRequiredOrders = remember(orders, existingTransactions, dismissedOrderIds) {
         orders.filter { o ->
@@ -1193,7 +1199,13 @@ fun OrderVaultScreen(
 
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilledTonalButton(
-                                    onClick = { onDownloadCsv(OrderVaultStore.exportCsv(filteredOrders)) },
+                                    onClick = {
+                                        val snapshot = filteredOrders.toList()
+                                        vaultScope.launch {
+                                            val csv = withContext(Dispatchers.IO) { OrderVaultStore.exportCsv(snapshot) }
+                                            onDownloadCsv(csv)
+                                        }
+                                    },
                                     enabled = filteredOrders.isNotEmpty(),
                                     modifier = Modifier.weight(1f)
                                 ) {
@@ -1202,7 +1214,13 @@ fun OrderVaultScreen(
                                     Text("CSV", fontSize = 12.sp)
                                 }
                                 FilledTonalButton(
-                                    onClick = { onDownloadJson(OrderVaultStore.exportJson(filteredOrders)) },
+                                    onClick = {
+                                        val snapshot = filteredOrders.toList()
+                                        vaultScope.launch {
+                                            val json = withContext(Dispatchers.IO) { OrderVaultStore.exportJson(snapshot) }
+                                            onDownloadJson(json)
+                                        }
+                                    },
                                     enabled = filteredOrders.isNotEmpty(),
                                     modifier = Modifier.weight(1f)
                                 ) {
