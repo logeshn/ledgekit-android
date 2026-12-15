@@ -177,7 +177,16 @@ class MainActivity : FragmentActivity() {
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                         super.onAuthenticationSucceeded(result)
-                        onSuccess()
+                        val verified = runCatching {
+                            val cipher = result.cryptoObject?.cipher ?: error("Missing authenticated cipher")
+                            cipher.doFinal("ledgekit_unlock".toByteArray(Charsets.UTF_8))
+                            true
+                        }.getOrDefault(false)
+                        if (verified) {
+                            onSuccess()
+                        } else {
+                            onError("Biometric cryptographic verification failed. Try again.")
+                        }
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
@@ -214,17 +223,40 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         extractIncomingIntent(intent)
         setContent {
-            val startupError = remember {
-                runCatching {
-                    com.ledgekit.app.data.AppDatabase.getInstance(applicationContext)
-                    null
-                }.getOrElse { err ->
-                    com.ledgekit.app.data.CrashReporter.recordNonFatal(applicationContext, "STARTUP", err)
-                    com.ledgekit.app.data.CrashReporter.formatThrowable(err, prefix = "STARTUP")
+            var dbReady by remember { mutableStateOf(false) }
+            var startupError by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(Unit) {
+                val errTrace = withContext(Dispatchers.IO) {
+                    runCatching {
+                        com.ledgekit.app.data.AppDatabase.getInstance(applicationContext)
+                        null
+                    }.getOrElse { err ->
+                        com.ledgekit.app.data.CrashReporter.recordNonFatal(applicationContext, "STARTUP", err)
+                        com.ledgekit.app.data.CrashReporter.formatThrowable(err, prefix = "STARTUP")
+                    }
+                }
+                if (errTrace != null) {
+                    startupError = errTrace
+                } else {
+                    dbReady = true
                 }
             }
-            if (startupError != null) {
-                StartupCrashRecoveryScreen(errorTrace = startupError)
+            val currentStartupError = startupError
+            if (currentStartupError != null) {
+                StartupCrashRecoveryScreen(errorTrace = currentStartupError)
+                return@setContent
+            }
+            if (!dbReady) {
+                LedgeKitTheme {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
                 return@setContent
             }
             val vm: FinanceViewModel = viewModel()

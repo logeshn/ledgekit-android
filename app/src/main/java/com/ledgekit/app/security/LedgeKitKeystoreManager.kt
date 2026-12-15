@@ -1,7 +1,9 @@
 package com.ledgekit.app.security
 
 import android.content.Context
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import org.json.JSONObject
@@ -30,6 +32,7 @@ import javax.crypto.spec.GCMParameterSpec
 object LedgeKitKeystoreManager {
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     private const val MASTER_KEY_ALIAS = "ledgekit_db_master_key_v1"
+    private const val BIOMETRIC_KEY_ALIAS = "ledgekit_biometric_auth_key_v1"
     private const val VAULT_PREFS = "ledgekit_keystore_vault"
     private const val KEY_WRAPPED_DB_PASS_CT = "wrapped_db_pass_ct_v1"
     private const val KEY_WRAPPED_DB_PASS_IV = "wrapped_db_pass_iv_v1"
@@ -147,15 +150,45 @@ object LedgeKitKeystoreManager {
         return String(plainBytes, Charsets.UTF_8)
     }
 
+    private fun getOrCreateBiometricAuthKey(forceRecreate: Boolean = false): SecretKey {
+        val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        if (forceRecreate && ks.containsAlias(BIOMETRIC_KEY_ALIAS)) {
+            ks.deleteEntry(BIOMETRIC_KEY_ALIAS)
+        }
+        val existing = ks.getKey(BIOMETRIC_KEY_ALIAS, null) as? SecretKey
+        if (existing != null) return existing
+
+        val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        val builder = KeyGenParameterSpec.Builder(
+            BIOMETRIC_KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .setRandomizedEncryptionRequired(true)
+            .setUserAuthenticationRequired(true)
+            .setInvalidatedByBiometricEnrollment(true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            builder.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
+        }
+        keyGen.init(builder.build())
+        return keyGen.generateKey()
+    }
+
     /**
-     * Creates an initialized AES-256-GCM Cipher backed by Android Keystore for
-     * BiometricPrompt.CryptoObject, or returns null if unavailable on this device.
+     * Creates an initialized AES-256-GCM Cipher backed by a dedicated user-auth-bound
+     * Android Keystore key for BiometricPrompt.CryptoObject, regenerating the key
+     * cleanly if biometric enrollment changed, or returning null if unavailable.
      */
     fun createBiometricCryptoCipher(): Cipher? = runCatching {
-        val key = getOrCreateMasterKey()
-        Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(Cipher.ENCRYPT_MODE, key)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        try {
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateBiometricAuthKey())
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateBiometricAuthKey(forceRecreate = true))
         }
+        cipher
     }.getOrNull()
 
     private fun wrapBytes(plain: ByteArray): Pair<ByteArray, ByteArray> {

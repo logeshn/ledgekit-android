@@ -1,3 +1,9 @@
+## [6.0.12] — 2026-12-15 (versionCode 199)
+### Async Cold-Start DB Init, Auth-Bound Biometric Key & Encryption Status UI
+- **Offloaded Cold-Start DB Init (`MainActivity`)**: Moved `AppDatabase.getInstance(applicationContext)` off the main thread into `LaunchedEffect(Unit)` on `Dispatchers.IO` with a lightweight loading screen so SQLCipher native loading, Keystore IPC, and migrations never block the UI thread.
+- **Auth-Bound Biometric Key & Crypto Verification (`LedgeKitKeystoreManager`, `MainActivity`)**: Switched `createBiometricCryptoCipher()` to a dedicated `setUserAuthenticationRequired(true)` Keystore key (`ledgekit_biometric_auth_key_v1`, `AUTH_BIOMETRIC_STRONG` on API 30+, `setInvalidatedByBiometricEnrollment(true)` with automatic regeneration on `KeyPermanentlyInvalidatedException`), and verified `result.cryptoObject?.cipher?.doFinal(...)` on biometric unlock.
+- **Database Encryption Visibility (`SettingsScreen`)**: Surfaced `AppDatabase.isEncryptionActive` directly in the Security card, showing an active SQLCipher AES-256 indicator or an explicit warning if the database fell back to unencrypted mode.
+
 ## [6.0.11] — 2026-12-15 (versionCode 198)
 ### Encrypted Shadow Vault, UPI Validation & Store Hardening
 - **Encrypted Atomic Shadow Backups (`AtomicShadowBackup`, `BackupAndCsvManager`)**: Encrypted shadow vault files at rest with `LedgeKitKeystoreManager.encryptBackupEnvelope` (with transparent legacy plaintext read fallback), added `fos.fd.sync()` before atomic rename, and added `writeShadow = false` during pre-restore rollback snapshots.

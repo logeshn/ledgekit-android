@@ -664,8 +664,26 @@ fun SettingsScreen(
         item {
             var screenPrivacyEnabled by remember { mutableStateOf(SpendAlertManager.isScreenPrivacyEnabled(ctx)) }
             val lastBgRun = remember { SpendAlertManager.getLastBackgroundRunMillis(ctx) }
+            val dbEncrypted = remember { com.ledgekit.app.data.AppDatabase.isEncryptionActive }
             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = if (dbEncrypted) "Database Encryption: SQLCipher AES-256 Active" else "Database Encryption: Unencrypted Fallback",
+                            fontWeight = FontWeight.Bold,
+                            color = if (dbEncrypted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                        )
+                        Text(
+                            text = if (dbEncrypted) {
+                                "Your local ledger and shadow backups are encrypted at rest with Android Keystore."
+                            } else {
+                                "Warning: SQLCipher or Android Keystore could not initialize. Your local ledger is currently stored unencrypted on this device."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (dbEncrypted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
