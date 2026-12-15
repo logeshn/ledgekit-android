@@ -263,7 +263,7 @@ internal fun AnalyzeReadyCoachmark(
             )
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF13221F),
+                color = D3Colors.DarkBgCard,
                 border = BorderStroke(1.3.dp, Color(0xFF34D399)),
                 shadowElevation = 10.dp
             ) {

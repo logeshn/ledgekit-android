@@ -1,3 +1,9 @@
+## [6.0.24] - 2026-12-15 (versionCode 211)
+### Fixed
+- **Main-Thread PNG & Prefs Offloading (`OrderVaultInsightsView`, `OrderVaultScreen`)**: Offloaded `saveWrappedCardPng` bitmap rendering and PNG file writes to `Dispatchers.IO` with double-tap protection (`isSavingWrappedPng`), and moved `order_vault_prefs` reads/writes off initial composition and the Main thread into `Dispatchers.IO`.
+- **Finite Numeric Input Guards (`RecurringBillsScreen`, `SettingsDetailComponents`, `SplitBillsDialogs`, `SettingsScreen`)**: Guarded `toDoubleOrNull()` inputs across recurring bills, wallet/budget/goal creation, split-bill exact/percentage entries, and custom FX rates with `Money.isValidAmount(...)` / `isFinite()` so `Infinity`/`NaN` cannot corrupt balances or totals.
+- **Theme-Aware Pills & Cards (`AddTransactionSheet`, `MileageCalculatorScreen`, `OrderVaultGuides`, `OrderVaultInsightsComponents`, `OrderVaultInsightsView`, `OrderVaultScreen`)**: Replaced remaining dark-only hexes in `CashewPillChip` and secondary cards/badges with `D3Colors` tokens.
+
 ## [6.0.23] - 2026-12-15 (versionCode 210)
 ### Added & Fixed
 - **Encrypted Receipt Viewer (`AddTransactionSheet`)**: Added an in-app `"View Receipt"` chip when a transaction note contains `[receipt:...]`, decrypting `ReceiptAttachmentStore.readReceiptBytes` on `Dispatchers.IO` with bounded `BitmapFactory` downsampling and displaying a preview dialog.

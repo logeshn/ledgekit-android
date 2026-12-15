@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.data.Money
 import com.ledgekit.app.ui.theme.D3Colors
 
 import kotlinx.coroutines.launch
@@ -50,7 +51,6 @@ import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import com.ledgekit.app.data.DateTimeFormatters
@@ -601,7 +601,7 @@ internal fun AddSplitExpenseDialog(
             Button(
                 onClick = {
                     val amt = amountText.toDoubleOrNull() ?: 0.0
-                    if (title.isBlank() || amt <= 0.0) {
+                    if (title.isBlank() || !Money.isValidAmount(amt)) {
                         Toast.makeText(context, "Enter description and valid amount", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
@@ -623,7 +623,7 @@ internal fun AddSplitExpenseDialog(
                         }
                         SplitMode.EXACT -> {
                             val shares = group.members.associateWith {
-                                (exactInputs[it]?.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                                (exactInputs[it]?.toDoubleOrNull()?.takeIf { v -> v.isFinite() } ?: 0.0).coerceAtLeast(0.0)
                             }.filterValues { it > 0.0 }
                             val sum = shares.values.sum()
                             if (shares.isEmpty() || abs(sum - amt) > 1.0) {
@@ -647,7 +647,7 @@ internal fun AddSplitExpenseDialog(
                         }
                         SplitMode.PERCENT -> {
                             val pcts = group.members.associateWith {
-                                (percentInputs[it]?.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                                (percentInputs[it]?.toDoubleOrNull()?.takeIf { v -> v.isFinite() } ?: 0.0).coerceAtLeast(0.0)
                             }.filterValues { it > 0.0 }
                             val pctSum = pcts.values.sum()
                             if (pcts.isEmpty() || abs(pctSum - 100.0) > 0.5) {

@@ -217,8 +217,13 @@ fun OrderVaultScreen(
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var showSwiggyAppCaptureDialog by remember { mutableStateOf(false) }
     val swiggyCaptureState by SwiggyCaptureController.state.collectAsStateWithLifecycle()
-    val vaultPrefs = remember(context) { context.getSharedPreferences("order_vault_prefs", Context.MODE_PRIVATE) }
-    var showVaultGuideOverlay by remember { mutableStateOf(!vaultPrefs.getBoolean("seen_vault_guide", false)) }
+    var showVaultGuideOverlay by remember { mutableStateOf(false) }
+    LaunchedEffect(context) {
+        showVaultGuideOverlay = withContext(Dispatchers.IO) {
+            !context.getSharedPreferences("order_vault_prefs", Context.MODE_PRIVATE)
+                .getBoolean("seen_vault_guide", false)
+        }
+    }
     var showFetchDoneAnalyzeHint by remember { mutableStateOf(false) }
     var wasSwiggyCapturing by remember { mutableStateOf(false) }
     LaunchedEffect(swiggyCaptureState.isCapturing, swiggyCaptureState.capturedThisSession) {
@@ -240,7 +245,10 @@ fun OrderVaultScreen(
     )
     fun dismissVaultGuide() {
         showVaultGuideOverlay = false
-        vaultPrefs.edit().putBoolean("seen_vault_guide", true).apply()
+        vaultScope.launch(Dispatchers.IO) {
+            context.getSharedPreferences("order_vault_prefs", Context.MODE_PRIVATE)
+                .edit().putBoolean("seen_vault_guide", true).apply()
+        }
     }
 
     // Analyze tab filters + sort
@@ -248,11 +256,18 @@ fun OrderVaultScreen(
     var showOrdersSyncWalkthrough by remember { mutableStateOf(false) }
     fun dismissOrdersSyncWalkthrough() {
         showOrdersSyncWalkthrough = false
-        vaultPrefs.edit().putBoolean("seen_orders_sync_walkthrough", true).apply()
+        vaultScope.launch(Dispatchers.IO) {
+            context.getSharedPreferences("order_vault_prefs", Context.MODE_PRIVATE)
+                .edit().putBoolean("seen_orders_sync_walkthrough", true).apply()
+        }
     }
     LaunchedEffect(subTab, analyzeMode) {
-        if (subTab == 1 && analyzeMode == 0 && !vaultPrefs.getBoolean("seen_orders_sync_walkthrough", false)) {
-            showOrdersSyncWalkthrough = true
+        if (subTab == 1 && analyzeMode == 0) {
+            val seen = withContext(Dispatchers.IO) {
+                context.getSharedPreferences("order_vault_prefs", Context.MODE_PRIVATE)
+                    .getBoolean("seen_orders_sync_walkthrough", false)
+            }
+            if (!seen) showOrdersSyncWalkthrough = true
         }
     }
     var filterPlatform by rememberSaveable { mutableStateOf("ALL") }
@@ -1397,7 +1412,7 @@ fun OrderVaultScreen(
                             )
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = if (isSelected) Color(0xFF1A2236) else D3Colors.DarkBgCard,
+                                color = if (isSelected) D3Colors.SignalPrimary.copy(alpha = 0.16f) else D3Colors.DarkBgCard,
                                 border = BorderStroke(if (isSelected) 1.2.dp else 0.7.dp, if (isSelected) D3Colors.SignalPrimary else D3Colors.DarkBorderStrong),
                                 modifier = Modifier
                                     .fillMaxWidth()

@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.data.Money
 import com.ledgekit.app.ui.theme.D3Colors
 
 import com.ledgekit.app.ui.theme.D3Radii
@@ -148,7 +149,8 @@ internal fun EditDataDetailContent(
                     OutlinedTextField(value = newBal, onValueChange = { newBal = it }, label = { Text("Init $displaySym") }, singleLine = true, modifier = Modifier.weight(0.8f))
                     Button(onClick = {
                         if (newName.isNotBlank()) {
-                            onAddWallet(newName.trim(), newBal.toDoubleOrNull() ?: 0.0, 0xFF6366F1L)
+                            val parsedBal = newBal.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
+                            onAddWallet(newName.trim(), parsedBal, 0xFF6366F1L)
                             newName = ""; newBal = "0"
                         }
                     }) { Text("Add") }
@@ -228,7 +230,7 @@ internal fun EditDataDetailContent(
                     OutlinedTextField(value = bLimit, onValueChange = { bLimit = it }, label = { Text("Limit $displaySym") }, singleLine = true, modifier = Modifier.weight(0.9f))
                     Button(onClick = {
                         val amt = bLimit.toDoubleOrNull() ?: 0.0
-                        if (bName.isNotBlank() && amt > 0) {
+                        if (bName.isNotBlank() && Money.isValidAmount(amt)) {
                             onAddBudget(bName.trim(), amt, null, 0xFF10B981L)
                             bName = ""; bLimit = ""
                         }
@@ -256,7 +258,7 @@ internal fun EditDataDetailContent(
                     OutlinedTextField(value = gTarget, onValueChange = { gTarget = it }, label = { Text("Target $displaySym") }, singleLine = true, modifier = Modifier.weight(0.9f))
                     Button(onClick = {
                         val amt = gTarget.toDoubleOrNull() ?: 0.0
-                        if (gName.isNotBlank() && amt > 0) {
+                        if (gName.isNotBlank() && Money.isValidAmount(amt)) {
                             onAddGoal(gName.trim(), amt, 0.0, 0xFF3B82F6L)
                             gName = ""; gTarget = ""
                         }

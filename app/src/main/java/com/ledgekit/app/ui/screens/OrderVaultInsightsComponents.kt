@@ -291,7 +291,7 @@ internal fun YearlyStatsDrillDownCard(
             if (filteredOrders.size > 6) {
                 Surface(
                     shape = RoundedCornerShape(9.dp),
-                    color = Color(0xFF1E2538),
+                    color = D3Colors.DarkBgElevated,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showAllOrders = !showAllOrders }

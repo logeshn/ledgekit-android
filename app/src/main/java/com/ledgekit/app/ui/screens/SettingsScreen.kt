@@ -1201,7 +1201,7 @@ fun SettingsScreen(
                     onClick = {
                         nonInrCurrencies.forEach { cur ->
                             val parsed = draftInputs[cur.code]?.trim()?.toDoubleOrNull()
-                            if (parsed != null && parsed > 0.0) {
+                            if (parsed != null && parsed.isFinite() && parsed > 0.0) {
                                 FxRateStore.setCustomRateToInr(ctx, cur.code, parsed)
                             }
                         }

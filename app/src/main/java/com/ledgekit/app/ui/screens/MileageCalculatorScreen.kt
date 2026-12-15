@@ -810,7 +810,7 @@ fun MileageCalculatorScreen(
                                         val isTripSel = selectedTripFilter.equals(tr.tripName, ignoreCase = true)
                                         Surface(
                                             shape = RoundedCornerShape(14.dp),
-                                            color = if (isTripSel) Color(0xFF1E223B) else D3Colors.DarkBgCard,
+                                            color = if (isTripSel) D3Colors.SignalPrimary.copy(alpha = 0.18f) else D3Colors.DarkBgCard,
                                             border = BorderStroke(if (isTripSel) 1.2.dp else 0.8.dp, if (isTripSel) D3Colors.SignalBright else D3Colors.DarkBorderStrong),
                                             modifier = Modifier
                                                 .widthIn(min = 165.dp)
@@ -1178,7 +1178,7 @@ fun MileageCalculatorScreen(
 
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF102420),
+                            color = Color(0xFF10B981).copy(alpha = 0.14f),
                             border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.45f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {

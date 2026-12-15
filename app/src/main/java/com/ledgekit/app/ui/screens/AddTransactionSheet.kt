@@ -47,6 +47,7 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateOnly
+import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import android.graphics.Bitmap
@@ -1743,10 +1744,10 @@ private fun CashewPillChip(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = if (selected) Color(0xFF42475C) else Color(0xFF1A1D27),
+        color = if (selected) D3Colors.SignalPrimary.copy(alpha = 0.20f) else D3Colors.DarkBgElevated,
         border = BorderStroke(
             width = 1.dp,
-            color = if (selected) Color(0xFFADB6E6) else Color(0xFF3A3F52)
+            color = if (selected) D3Colors.SignalPrimary else D3Colors.DarkBorderStrong
         ),
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
@@ -1754,7 +1755,7 @@ private fun CashewPillChip(
     ) {
         Text(
             text = label,
-            color = if (selected) Color.White else Color(0xFFCBD5E1),
+            color = if (selected) D3Colors.DarkTextPrimary else D3Colors.DarkTextSecondary,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,

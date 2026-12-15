@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.data.Money
 import com.ledgekit.app.ui.theme.D3Colors
 
 import kotlinx.coroutines.launch
@@ -744,7 +745,7 @@ private fun AddOrEditBillDialog(
             Button(
                 onClick = {
                     val amt = amountText.toDoubleOrNull() ?: 0.0
-                    if (name.isBlank() || amt <= 0.0) {
+                    if (name.isBlank() || !Money.isValidAmount(amt)) {
                         Toast.makeText(context, "Enter a bill name and valid amount", Toast.LENGTH_SHORT).show()
                         return@Button
                     }

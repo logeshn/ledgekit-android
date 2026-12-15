@@ -24,6 +24,9 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +81,8 @@ fun OrderVaultInsightsView(
     var expandedDishGroupId by remember { mutableStateOf<String?>(null) }
     var expandedAllVarietiesGroupId by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    val insightsScope = rememberCoroutineScope()
+    var isSavingWrappedPng by remember { mutableStateOf(false) }
     var shopSearchQuery by rememberSaveable { mutableStateOf("") }
     var priceSearchQuery by rememberSaveable { mutableStateOf("") }
     var wrappedYear by rememberSaveable { mutableIntStateOf(0) } // 0 = All Time
@@ -558,7 +563,7 @@ fun OrderVaultInsightsView(
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (idx < 3 && shopSearchQuery.isBlank()) Color(0xFFF59E0B).copy(alpha = 0.2f) else Color(0xFF1E2433)
+                                        color = if (idx < 3 && shopSearchQuery.isBlank()) Color(0xFFF59E0B).copy(alpha = 0.2f) else D3Colors.DarkBgElevated
                                     ) {
                                         Text(
                                             text = "#${idx + 1}",
@@ -1176,27 +1181,41 @@ fun OrderVaultInsightsView(
                                 WrappedStatRow("📍 Top City", topCity, biggestOrder?.let { "Biggest order: ${formatINR(it.amount)} at ${it.restaurant}" } ?: "")
 
                                 Button(
+                                    enabled = !isSavingWrappedPng,
                                     onClick = {
-                                        val ok = saveWrappedCardPng(
-                                            context = context,
-                                            periodLabel = periodLabel,
-                                            persona = foodiePersona,
-                                            totalSpend = formatINR(wrappedTotal),
-                                            orderCount = wrappedOrders.size,
-                                            avgOrder = formatINR(wrappedAvg),
-                                            topShop = topShopName,
-                                            topShopSub = if (topShopCount > 0) "$topShopCount orders • ${formatINR(topShopSpend)}" else "",
-                                            topDish = topDishName,
-                                            topDishSub = if (topDishCount > 0) "Ordered $topDishCount times" else "",
-                                            peakHour = peakHourLabel,
-                                            topCity = topCity,
-                                            topPlatform = topPlatform?.let { "${it.key} (${it.value} orders)" } ?: "—"
-                                        )
-                                        Toast.makeText(
-                                            context,
-                                            if (ok) "Saved $periodLabel PNG to Pictures/LedgeKit!" else "Could not save Wrapped PNG",
-                                            Toast.LENGTH_LONG
-                                        ).show()
+                                        if (isSavingWrappedPng) return@Button
+                                        isSavingWrappedPng = true
+                                        val totalSpendStr = formatINR(wrappedTotal)
+                                        val orderCnt = wrappedOrders.size
+                                        val avgOrderStr = formatINR(wrappedAvg)
+                                        val topShopSubStr = if (topShopCount > 0) "$topShopCount orders • ${formatINR(topShopSpend)}" else ""
+                                        val topDishSubStr = if (topDishCount > 0) "Ordered $topDishCount times" else ""
+                                        val topPlatformStr = topPlatform?.let { "${it.key} (${it.value} orders)" } ?: "—"
+                                        insightsScope.launch {
+                                            val ok = withContext(Dispatchers.IO) {
+                                                saveWrappedCardPng(
+                                                    context = context,
+                                                    periodLabel = periodLabel,
+                                                    persona = foodiePersona,
+                                                    totalSpend = totalSpendStr,
+                                                    orderCount = orderCnt,
+                                                    avgOrder = avgOrderStr,
+                                                    topShop = topShopName,
+                                                    topShopSub = topShopSubStr,
+                                                    topDish = topDishName,
+                                                    topDishSub = topDishSubStr,
+                                                    peakHour = peakHourLabel,
+                                                    topCity = topCity,
+                                                    topPlatform = topPlatformStr
+                                                )
+                                            }
+                                            isSavingWrappedPng = false
+                                            Toast.makeText(
+                                                context,
+                                                if (ok) "Saved $periodLabel PNG to Pictures/LedgeKit!" else "Could not save Wrapped PNG",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
                                     shape = RoundedCornerShape(12.dp),
