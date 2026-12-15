@@ -120,6 +120,9 @@ class LedgeKitBackgroundWorker(
                     .addOnFailureListener {
                         if (cont.isActive) cont.resume(null)
                     }
+                    .addOnCanceledListener {
+                        if (cont.isActive) cont.resume(null)
+                    }
             }.onFailure {
                 if (cont.isActive) cont.resume(null)
             }

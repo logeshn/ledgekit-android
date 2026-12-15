@@ -490,11 +490,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             }
         }
     }
-    fun bulkUpdateCategory(txs: List<TransactionEntity>, categoryId: Long) = viewModelScope.launch {
-        if (txs.isNotEmpty()) {
-            dao.updateTransactions(txs.map { it.copy(categoryId = categoryId) })
-        }
-    }
+    fun bulkUpdateCategory(txs: List<TransactionEntity>, categoryId: Long) =
+        bulkUpdateTransactionCategory(txs.map { it.id }, categoryId)
 
     private val orderVaultSyncMutex = Mutex()
 

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEntity
+import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.FuelEntryMetrics
 import com.ledgekit.app.data.FuelFillEntry
 import com.ledgekit.app.data.MileageStore
@@ -76,6 +77,10 @@ fun MileageCalculatorScreen(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val currencySymbol = remember(wallets, defaultWalletId) {
+        wallets.firstOrNull { it.id == defaultWalletId }?.currencySymbol?.ifBlank { null }
+            ?: LedgerQueries.primaryCurrencySymbol(wallets)
+    }
     var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Calculator, 1 = Fuel Log
 
     // Stored fuel logs & vehicle profiles (name, tank capacity, reserve capacity)
@@ -505,7 +510,7 @@ fun MileageCalculatorScreen(
                                             )
                                             if (computedSpend > 0.0) {
                                                 Text(
-                                                    text = "Total ${formatINR(computedSpend)}",
+                                                    text = "Total ${formatINR(computedSpend, currencySymbol)}",
                                                     color = Color(0xFF94A3B8),
                                                     fontSize = 11.sp
                                                 )
@@ -620,7 +625,7 @@ fun MileageCalculatorScreen(
                                         Column {
                                             Text("ESTIMATED COST", color = Color(0xFFA5B4FC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                             Text(
-                                                text = if (estCost > 0.0) formatINR(estCost) else "—",
+                                                text = if (estCost > 0.0) formatINR(estCost, currencySymbol) else "—",
                                                 color = Color.White,
                                                 fontSize = 20.sp,
                                                 fontWeight = FontWeight.ExtraBold
@@ -635,7 +640,7 @@ fun MileageCalculatorScreen(
                                             Column(horizontalAlignment = Alignment.End) {
                                                 Text("PER PERSON ($ridersCount)", color = Color(0xFF6EE7B7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                                 Text(
-                                                    text = formatINR(perRiderCost),
+                                                    text = formatINR(perRiderCost, currencySymbol),
                                                     color = Color(0xFF34D399),
                                                     fontSize = 18.sp,
                                                     fontWeight = FontWeight.ExtraBold
@@ -766,7 +771,7 @@ fun MileageCalculatorScreen(
                                 )
                                 MileageKpiCard(
                                     label = "Total Fuel Spend",
-                                    value = formatINR(summary.totalSpend),
+                                    value = formatINR(summary.totalSpend, currencySymbol),
                                     sub = "${summary.fillCount} fill-ups",
                                     accent = Color(0xFFF87171),
                                     modifier = Modifier.weight(1f)
@@ -829,7 +834,7 @@ fun MileageCalculatorScreen(
                                                     fontWeight = FontWeight.ExtraBold
                                                 )
                                                 Text(
-                                                    text = "${tr.fillCount} refill${if (tr.fillCount == 1) "" else "s"} • ${formatINR(tr.totalSpend)}",
+                                                    text = "${tr.fillCount} refill${if (tr.fillCount == 1) "" else "s"} • ${formatINR(tr.totalSpend, currencySymbol)}",
                                                     color = Color(0xFF94A3B8),
                                                     fontSize = 10.sp
                                                 )
@@ -1013,7 +1018,7 @@ fun MileageCalculatorScreen(
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
                                         Text(
-                                            text = formatINR(e.amountPaid),
+                                            text = formatINR(e.amountPaid, currencySymbol),
                                             color = Color(0xFFF87171),
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold
@@ -1636,10 +1641,10 @@ fun MileageCalculatorScreen(
                                 e.liters,
                                 m.rawUnadjustedMileage ?: 0.0,
                                 m.autoDetectedMissedLiters,
-                                formatINR(suggestedRupees)
+                                formatINR(suggestedRupees, currencySymbol)
                             )
                         } else {
-                            "Enter the approximate ₹ spent on the missed fill-up so LedgeKit can adapt this segment's mileage & spend."
+                            "Enter the approximate $currencySymbol spent on the missed fill-up so LedgeKit can adapt this segment's mileage & spend."
                         },
                         fontSize = 12.sp,
                         color = Color(0xFF94A3B8)
@@ -1647,7 +1652,7 @@ fun MileageCalculatorScreen(
                     OutlinedTextField(
                         value = estSpendInput,
                         onValueChange = { estSpendInput = it },
-                        label = { Text("Approx. Missed Fuel Spend (₹)") },
+                        label = { Text("Approx. Missed Fuel Spend ($currencySymbol)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()

@@ -2,8 +2,13 @@ package com.ledgekit.app.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import com.ledgekit.app.data.LedgerQueries
+import com.ledgekit.app.data.Money
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -80,8 +85,12 @@ fun BudgetsGoalsScreen(
             }
         }
 
-        val visibleBudgets = state.budgets.filter { b ->
-            state.selectedWalletId == null || b.walletId == null || b.walletId == state.selectedWalletId
+        val visibleBudgets = if (state.selectedWalletId == null) {
+            val primaryIds = LedgerQueries.primaryCurrencyWalletIds(state.wallets)
+            if (primaryIds.isEmpty()) state.budgets
+            else state.budgets.filter { it.walletId == null || it.walletId in primaryIds }
+        } else {
+            state.budgets.filter { it.walletId == null || it.walletId == state.selectedWalletId }
         }
         items(visibleBudgets, key = { "b_${it.id}" }) { b ->
             val budgetCurrencySymbol = state.wallets.firstOrNull { it.id == (b.walletId ?: state.selectedWalletId) }
@@ -122,7 +131,7 @@ fun BudgetsGoalsScreen(
                                 )
                             }
                         }
-                        IconButton(onClick = { onDeleteBudget(b) }, modifier = Modifier.size(24.dp)) {
+                        IconButton(onClick = { onDeleteBudget(b) }, modifier = Modifier.size(44.dp)) {
                             Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", modifier = Modifier.size(18.dp))
                         }
                     }
@@ -204,23 +213,49 @@ fun BudgetsGoalsScreen(
         }
     }
 
+    val activeSym = state.totalBalanceCurrencySymbol.ifBlank { "₹" }
     if (showBudgetDialog) {
         var name by remember { mutableStateOf("") }
         var limit by remember { mutableStateOf("") }
+        var selectedCategoryId by remember { mutableStateOf<Long?>(null) }
+        val expenseCategories = remember(state.categories) { state.categories.filter { !it.isIncome } }
         AlertDialog(
             onDismissRequest = { showBudgetDialog = false },
             title = { Text("New Monthly Budget") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Budget Name") })
-                    OutlinedTextField(value = limit, onValueChange = { limit = it }, label = { Text("Limit (₹)") })
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Budget Name") }, singleLine = true)
+                    OutlinedTextField(
+                        value = limit,
+                        onValueChange = { limit = it },
+                        label = { Text("Limit ($activeSym)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true
+                    )
+                    Text("Category scope", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item(key = "cat_all") {
+                            FilterChip(
+                                selected = selectedCategoryId == null,
+                                onClick = { selectedCategoryId = null },
+                                label = { Text("All Categories") }
+                            )
+                        }
+                        items(expenseCategories, key = { "bcat_${it.id}" }) { cat ->
+                            FilterChip(
+                                selected = selectedCategoryId == cat.id,
+                                onClick = { selectedCategoryId = cat.id },
+                                label = { Text(cat.name) }
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = {
                 Button(onClick = {
-                    val amt = limit.toDoubleOrNull() ?: 0.0
-                    if (name.isNotBlank() && amt > 0) {
-                        onAddBudget(name.trim(), amt, null, 0xFF10B981)
+                    val amt = limit.trim().toDoubleOrNull()
+                    if (name.isNotBlank() && amt != null && amt > 0.0 && Money.isValidAmount(amt)) {
+                        onAddBudget(name.trim(), amt, selectedCategoryId, 0xFF10B981)
                         showBudgetDialog = false
                     }
                 }) { Text("Save") }
@@ -237,14 +272,20 @@ fun BudgetsGoalsScreen(
             title = { Text("New Savings Goal") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Goal Name") })
-                    OutlinedTextField(value = target, onValueChange = { target = it }, label = { Text("Target Amount (₹)") })
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Goal Name") }, singleLine = true)
+                    OutlinedTextField(
+                        value = target,
+                        onValueChange = { target = it },
+                        label = { Text("Target Amount ($activeSym)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true
+                    )
                 }
             },
             confirmButton = {
                 Button(onClick = {
-                    val amt = target.toDoubleOrNull() ?: 0.0
-                    if (name.isNotBlank() && amt > 0) {
+                    val amt = target.trim().toDoubleOrNull()
+                    if (name.isNotBlank() && amt != null && amt > 0.0 && Money.isValidAmount(amt)) {
                         onAddGoal(name.trim(), amt, 0.0, 0xFF3B82F6)
                         showGoalDialog = false
                     }

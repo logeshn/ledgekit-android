@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,10 +33,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
+import com.ledgekit.app.data.Money
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,6 +55,7 @@ import com.ledgekit.app.data.DateTimeFormatters
 import androidx.compose.ui.platform.LocalContext
 import com.ledgekit.app.data.FxRateStore
 import com.ledgekit.app.data.BusinessKhataAndInventoryStore
+import com.ledgekit.app.data.BusinessKhataInventorySnapshot
 import com.ledgekit.app.data.InventoryItem
 import com.ledgekit.app.data.KhataEntry
 import com.ledgekit.app.data.KhataPartyType
@@ -88,7 +99,13 @@ fun BusinessAndNetWorthScreen(
     val monthlyPnL = remember(state.wallets, state.categories, state.transactions, todayKey) {
         BusinessFinanceEngine.computeMonthlyPnL(state.wallets, state.categories, state.transactions, nowMillis = nowMillis)
     }
-    var khataSnap by remember(ctx) { mutableStateOf(BusinessKhataAndInventoryStore.load(ctx)) }
+    val scope = rememberCoroutineScope()
+    var khataSnap by remember { mutableStateOf(BusinessKhataInventorySnapshot()) }
+    LaunchedEffect(ctx) {
+        khataSnap = withContext(Dispatchers.IO) { BusinessKhataAndInventoryStore.load(ctx) }
+    }
+    var showAllKhata by remember { mutableStateOf(false) }
+    var showAllInventory by remember { mutableStateOf(false) }
     var showAddKhataDialog by remember { mutableStateOf(false) }
     var showAddInventoryDialog by remember { mutableStateOf(false) }
 
@@ -353,12 +370,43 @@ fun BusinessAndNetWorthScreen(
                         )
                     } else {
                         HorizontalDivider()
-                        khataSnap.khataEntries.take(8).forEach { entry ->
-                            MetricRow(
-                                "${entry.partyName} (${if (entry.partyType == KhataPartyType.CUSTOMER) "Customer" else "Supplier"})",
-                                AskLedgeKitEngine.formatMoney(entry.balancePaise, monthlyPnL.currencySymbol),
-                                if (entry.balancePaise >= 0L) Color(0xFF34D399) else Color(0xFFFB7185)
-                            )
+                        val visibleKhata = if (showAllKhata) khataSnap.khataEntries else khataSnap.khataEntries.take(8)
+                        visibleKhata.forEach { entry ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${entry.partyName} (${if (entry.partyType == KhataPartyType.CUSTOMER) "Customer" else "Supplier"})",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = AskLedgeKitEngine.formatMoney(entry.balancePaise, monthlyPnL.currencySymbol),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (entry.balancePaise >= 0L) Color(0xFF34D399) else Color(0xFFFB7185)
+                                )
+                                IconButton(
+                                    onClick = {
+                                        val updated = khataSnap.copy(
+                                            khataEntries = khataSnap.khataEntries.filterNot { it.id == entry.id }
+                                        )
+                                        khataSnap = updated
+                                        scope.launch(Dispatchers.IO) { BusinessKhataAndInventoryStore.save(ctx, updated) }
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Delete Khata entry", modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                        if (khataSnap.khataEntries.size > 8) {
+                            TextButton(onClick = { showAllKhata = !showAllKhata }) {
+                                Text(if (showAllKhata) "Show less" else "View all (${khataSnap.khataEntries.size})")
+                            }
                         }
                     }
                 }
@@ -404,12 +452,43 @@ fun BusinessAndNetWorthScreen(
                         )
                     } else {
                         HorizontalDivider()
-                        khataSnap.inventoryItems.take(10).forEach { item ->
-                            MetricRow(
-                                "${item.name} • ${item.quantity} ${item.unit}",
-                                AskLedgeKitEngine.formatMoney(item.stockValuePaise, monthlyPnL.currencySymbol),
-                                if (item.isLowStock) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurface
-                            )
+                        val visibleInventory = if (showAllInventory) khataSnap.inventoryItems else khataSnap.inventoryItems.take(10)
+                        visibleInventory.forEach { item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${item.name} • ${item.quantity} ${item.unit}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = AskLedgeKitEngine.formatMoney(item.stockValuePaise, monthlyPnL.currencySymbol),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (item.isLowStock) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurface
+                                )
+                                IconButton(
+                                    onClick = {
+                                        val updated = khataSnap.copy(
+                                            inventoryItems = khataSnap.inventoryItems.filterNot { it.id == item.id }
+                                        )
+                                        khataSnap = updated
+                                        scope.launch(Dispatchers.IO) { BusinessKhataAndInventoryStore.save(ctx, updated) }
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Delete inventory item", modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                        if (khataSnap.inventoryItems.size > 10) {
+                            TextButton(onClick = { showAllInventory = !showAllInventory }) {
+                                Text(if (showAllInventory) "Show less" else "View all (${khataSnap.inventoryItems.size})")
+                            }
                         }
                     }
                 }
@@ -441,21 +520,27 @@ fun BusinessAndNetWorthScreen(
                         )
                     }
                     OutlinedTextField(value = partyName, onValueChange = { partyName = it }, label = { Text("Party Name") }, singleLine = true)
-                    OutlinedTextField(value = amountStr, onValueChange = { amountStr = it }, label = { Text("Amount") }, singleLine = true)
+                    OutlinedTextField(
+                        value = amountStr,
+                        onValueChange = { amountStr = it },
+                        label = { Text("Amount (${monthlyPnL.currencySymbol})") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true
+                    )
                 }
             },
             confirmButton = {
                 Button(onClick = {
-                    val amt = amountStr.trim().toDoubleOrNull() ?: 0.0
-                    if (partyName.isNotBlank() && amt > 0.0) {
-                        val paise = (amt * 100.0).roundToLong()
+                    val amt = amountStr.trim().toDoubleOrNull()
+                    if (partyName.isNotBlank() && amt != null && amt > 0.0 && Money.isValidAmount(amt)) {
+                        val paise = Money.toPaise(amt)
                         val signed = if (partyType == KhataPartyType.CUSTOMER) paise else -paise
                         val nextId = (khataSnap.khataEntries.maxOfOrNull { it.id } ?: 0L) + 1L
                         val updated = khataSnap.copy(
                             khataEntries = listOf(KhataEntry(nextId, partyName.trim(), partyType, signed)) + khataSnap.khataEntries
                         )
-                        BusinessKhataAndInventoryStore.save(ctx, updated)
                         khataSnap = updated
+                        scope.launch(Dispatchers.IO) { BusinessKhataAndInventoryStore.save(ctx, updated) }
                         showAddKhataDialog = false
                     }
                 }) { Text("Save") }
@@ -474,23 +559,35 @@ fun BusinessAndNetWorthScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = itemName, onValueChange = { itemName = it }, label = { Text("Item Name") }, singleLine = true)
-                    OutlinedTextField(value = qtyStr, onValueChange = { qtyStr = it }, label = { Text("Quantity") }, singleLine = true)
-                    OutlinedTextField(value = costStr, onValueChange = { costStr = it }, label = { Text("Unit Cost") }, singleLine = true)
+                    OutlinedTextField(
+                        value = qtyStr,
+                        onValueChange = { qtyStr = it },
+                        label = { Text("Quantity") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = costStr,
+                        onValueChange = { costStr = it },
+                        label = { Text("Unit Cost (${monthlyPnL.currencySymbol})") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true
+                    )
                 }
             },
             confirmButton = {
                 Button(onClick = {
-                    val qty = qtyStr.trim().toIntOrNull() ?: 0
-                    val cost = costStr.trim().toDoubleOrNull() ?: 0.0
-                    if (itemName.isNotBlank() && qty >= 0 && cost > 0.0) {
+                    val qty = qtyStr.trim().toIntOrNull() ?: -1
+                    val cost = costStr.trim().toDoubleOrNull()
+                    if (itemName.isNotBlank() && qty >= 0 && cost != null && cost > 0.0 && Money.isValidAmount(cost)) {
                         val nextId = (khataSnap.inventoryItems.maxOfOrNull { it.id } ?: 0L) + 1L
                         val updated = khataSnap.copy(
                             inventoryItems = listOf(
-                                InventoryItem(nextId, itemName.trim(), "pcs", qty, 5, (cost * 100.0).roundToLong())
+                                InventoryItem(nextId, itemName.trim(), "pcs", qty, 5, Money.toPaise(cost))
                             ) + khataSnap.inventoryItems
                         )
-                        BusinessKhataAndInventoryStore.save(ctx, updated)
                         khataSnap = updated
+                        scope.launch(Dispatchers.IO) { BusinessKhataAndInventoryStore.save(ctx, updated) }
                         showAddInventoryDialog = false
                     }
                 }) { Text("Save") }

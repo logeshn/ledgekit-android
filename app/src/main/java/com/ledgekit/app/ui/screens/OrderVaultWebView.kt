@@ -50,6 +50,8 @@ internal fun OrderVaultWebView(
     val currentFinished by rememberUpdatedState(onSyncFinished)
     val currentProgress by rememberUpdatedState(onProgressChanged)
 
+    val webViewCleanupRef = remember { java.util.concurrent.atomic.AtomicReference<(() -> Unit)?>(null) }
+
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { ctx ->
@@ -83,6 +85,18 @@ internal fun OrderVaultWebView(
                 settings.userAgentString = if (shouldUseDesktopUa(platform)) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
 
                 val activeMainFrameUrl = java.util.concurrent.atomic.AtomicReference(platform.ordersUrl)
+                val isReleased = java.util.concurrent.atomic.AtomicBoolean(false)
+                val pendingCallbacks = java.util.Collections.synchronizedList(mutableListOf<Runnable>())
+                fun scheduleDelayed(target: WebView?, delayMs: Long, block: (WebView) -> Unit) {
+                    if (target == null || isReleased.get()) return
+                    lateinit var r: Runnable
+                    r = Runnable {
+                        pendingCallbacks.remove(r)
+                        if (!isReleased.get()) block(target)
+                    }
+                    pendingCallbacks.add(r)
+                    target.postDelayed(r, delayMs)
+                }
                 addJavascriptInterface(
                     OrderVaultJsBridge(
                         appContext = ctx.applicationContext,
@@ -135,6 +149,8 @@ internal fun OrderVaultWebView(
                             settings.setSupportMultipleWindows(false)
                             settings.allowContentAccess = false
                             settings.allowFileAccess = false
+                            settings.allowFileAccessFromFileURLs = false
+                            settings.allowUniversalAccessFromFileURLs = false
                             settings.safeBrowsingEnabled = true
                             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             settings.useWideViewPort = true
@@ -143,6 +159,13 @@ internal fun OrderVaultWebView(
                             settings.userAgentString = view.settings.userAgentString
 
                             webChromeClient = object : WebChromeClient() {
+                                override fun onGeolocationPermissionsShowPrompt(
+                                    origin: String?,
+                                    callback: GeolocationPermissions.Callback?
+                                ) {
+                                    callback?.invoke(origin, false, false)
+                                }
+
                                 override fun onCloseWindow(window: WebView?) {
                                     CookieManager.getInstance().flush()
                                     if (dialog.isShowing) dialog.dismiss()
@@ -213,12 +236,12 @@ internal fun OrderVaultWebView(
                         if (url != null && url.contains("swiggy.com/my-account", ignoreCase = true) &&
                             currentPlatform == VaultPlatform.INSTAMART
                         ) {
-                            view?.postDelayed({
-                                view.evaluateJavascript(
+                            scheduleDelayed(view, 900L) { wv ->
+                                wv.evaluateJavascript(
                                     "(function(){ const els=Array.from(document.querySelectorAll('div,button,span,a')); for(const el of els){ const t=(el.innerText||'').trim().toLowerCase(); if(t==='instamart & more'||t.startsWith('instamart &')){ el.click(); break; } } })();",
                                     null
                                 )
-                            }, 900L)
+                            }
                         }
                         // Zomato: avoid dead /users/orders & /login 404s and auto-open Sign-In modal when logged out
                         if (url != null && url.contains("zomato.com", ignoreCase = true)) {
@@ -235,12 +258,12 @@ internal fun OrderVaultWebView(
                                 post { currentStatus("Zomato signed in! Tap 'Fetch All Orders' below.") }
                             } else {
                                 post { currentStatus("Opening Zomato Sign-In…") }
-                                view?.postDelayed({
-                                    view.evaluateJavascript(
+                                scheduleDelayed(view, 950L) { wv ->
+                                    wv.evaluateJavascript(
                                         """(function(){ try { const body = (document.body && document.body.innerText || '').toLowerCase(); if (body.includes('this is a 404 page')) { location.href = 'https://www.zomato.com/'; return; } if (document.querySelector('input[type="tel"], input[placeholder*="Phone" i], input[placeholder*="Email" i]')) return; const els = Array.from(document.querySelectorAll('a,button,span,li')); for (const el of els) { const t = (el.innerText || '').trim().toLowerCase(); if (t === 'log in' || t === 'login' || t === 'sign in') { el.click(); break; } } } catch(e) {} })();""",
                                         null
                                     )
-                                }, 950L)
+                                }
                             }
                         }
 
@@ -248,40 +271,49 @@ internal fun OrderVaultWebView(
                         if (url != null && url.contains("swiggy.com", ignoreCase = true)) {
                             val cookies = CookieManager.getInstance().getCookie(url).orEmpty()
                             val isSwiggyLoggedIn = cookies.contains("_is_logged_in=1") || cookies.contains("user_id=")
-                            view?.postDelayed({
-                                view.evaluateJavascript(
+                            scheduleDelayed(view, 1000L) { wv ->
+                                wv.evaluateJavascript(
                                     "(function(){ try { const t = (document.body && document.body.innerText || '').toLowerCase(); if (t.includes('temporary glitch') || t.includes('be back shortly')) return 'GLITCH'; return 'OK'; } catch(e) { return 'OK'; } })();"
                                 ) { res ->
+                                    if (isReleased.get()) return@evaluateJavascript
                                     val clean = res?.trim('"') ?: "OK"
                                     if (clean == "GLITCH") {
-                                        val lastRetry = (view.tag as? Long) ?: 0L
+                                        val lastRetry = (wv.tag as? Long) ?: 0L
                                         val now = System.currentTimeMillis()
                                         if (now - lastRetry > 8000L) {
-                                            view.tag = now
-                                            view.settings.userAgentString = DESKTOP_CHROME_UA
+                                            wv.tag = now
+                                            wv.settings.userAgentString = DESKTOP_CHROME_UA
                                             post { currentStatus("Bypassing Swiggy web glitch… (or tap Swiggy App above)") }
-                                            view.loadUrl("https://www.swiggy.com/")
+                                            wv.loadUrl("https://www.swiggy.com/")
                                         } else {
                                             post { currentStatus("Swiggy web glitched • Tap 'Swiggy App' above for reliable capture") }
                                         }
                                     } else if (!isSwiggyLoggedIn && (url.equals("https://www.swiggy.com/", ignoreCase = true) || url.equals("https://www.swiggy.com", ignoreCase = true))) {
-                                        view.evaluateJavascript(
+                                        wv.evaluateJavascript(
                                             "(function(){ try { const els = Array.from(document.querySelectorAll('a,button,span,div')); for (const el of els) { const t = (el.innerText || '').trim().toLowerCase(); if (t === 'sign in' || t === 'login') { el.click(); break; } } } catch(e) {} })();",
                                             null
                                         )
                                     }
                                 }
-                            }, 1000L)
+                            }
                         }
                     }
                 }
 
+                webViewCleanupRef.set {
+                    isReleased.set(true)
+                    synchronized(pendingCallbacks) {
+                        pendingCallbacks.forEach { removeCallbacks(it) }
+                        pendingCallbacks.clear()
+                    }
+                }
                 loadUrl(initialVaultUrl(platform))
                 onWebViewCreated(this)
             }
         },
         onRelease = { webView ->
             runCatching {
+                webViewCleanupRef.getAndSet(null)?.invoke()
                 webView.removeJavascriptInterface("OrderVaultBridge")
                 webView.stopLoading()
                 webView.destroy()

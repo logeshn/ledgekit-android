@@ -1,3 +1,12 @@
+## [6.0.17] - 2026-12-15 (versionCode 204)
+### Fixed
+- **Main-Thread Crypto & File I/O Offloading**: Offloaded `BusinessKhataAndInventoryStore.load`/`save` (Keystore AES-256-GCM + fsync) to `Dispatchers.IO` in `BusinessAndNetWorthScreen`, offloaded This Month / Last Month PDF generation in `SettingsScreen` to `Dispatchers.IO` with double-tap protection, and offloaded standalone HTML report generation in `SplitBillsScreen` to `Dispatchers.IO`.
+- **WorkManager Drive Token Hang**: Added `.addOnCanceledListener` to `LedgeKitBackgroundWorker.fetchSilentDriveToken` so canceled Play Services tasks resume cleanly instead of hanging until WorkManager timeout.
+- **Khata & Inventory Input Validation & Controls**: Guarded Khata/Inventory numeric inputs with `Money.isValidAmount(...)` + `Money.toPaise(...)` (blocking `Infinity`/`NaN`), added expandable "View all" toggles past 8/10 items, and added delete actions for Khata and Inventory rows.
+- **OrderVault WebView Lifecycle & Popup Hardening**: Tracked and canceled all `postDelayed` WebView Runnables in `OrderVaultWebView.onRelease` with a release flag guard, and disabled file/universal URL access and geolocation auto-grant on `popupWebView`.
+- **Budgets & Goals Multi-Currency & Controls**: Scoped `BudgetsGoalsScreen` to `primaryCurrencyWalletIds` when viewing All Wallets on multi-currency ledgers (matching `HomeScreen`), added category-scope selection + numeric keyboards + dynamic currency labels to the New Budget/Goal dialogs, and increased the budget delete touch target to `44.dp`.
+- **Atomic Bulk Category Update & Mileage Currency**: Consolidated `FinanceViewModel.bulkUpdateCategory` onto the atomic chunked SQL path `bulkUpdateTransactionCategory`, and passed the active wallet/primary currency symbol into all `formatINR(...)` calls in `MileageCalculatorScreen`.
+
 ## [6.0.16] - 2026-12-14 (versionCode 203)
 ### Fixed
 - **Light Mode Contrast & Cold-Start Theme**: Replaced hardcoded dark surfaces and `Color.White` text on `HomeScreen` (wallet cards, Lent/Borrowed cards, Balance Trend card, Multi-Currency strip, and Radial Category Dial) with `LedgeKitDesign.colors` tokens, and read saved `dark_theme` + `accent_hex` in `MainActivity` so Light Mode users no longer see a dark splash flash.

@@ -49,6 +49,9 @@ import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import com.ledgekit.app.data.DateTimeFormatters
 import java.util.Calendar
@@ -1362,6 +1365,7 @@ private fun ShareSplitDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val shareScope = rememberCoroutineScope()
     var viewerBaseUrl by remember { mutableStateOf(SplitBillsStore.getViewerBaseUrl(context)) }
     val webShareUrl = remember(group, viewerBaseUrl) {
         SplitBillsStore.buildWebShareUrl(group, viewerBaseUrl)
@@ -1432,21 +1436,26 @@ private fun ShareSplitDialog(
 
                 OutlinedButton(
                     onClick = {
-                        runCatching {
-                            val dir = File(context.cacheDir, "split_shares").apply { mkdirs() }
-                            val safeName = group.name.replace(Regex("[^A-Za-z0-9_-]"), "_").take(30).ifBlank { "split" }
-                            val htmlFile = File(dir, "${safeName}_summary.html")
-                            htmlFile.writeText(SplitBillsStore.buildStandaloneHtmlReport(group))
-                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", htmlFile)
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/html"
-                                putExtra(Intent.EXTRA_STREAM, uri)
-                                putExtra(Intent.EXTRA_SUBJECT, "${group.name} — Split Summary")
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        shareScope.launch {
+                            runCatching {
+                                val htmlFile = withContext(Dispatchers.IO) {
+                                    val dir = File(context.cacheDir, "split_shares").apply { mkdirs() }
+                                    val safeName = group.name.replace(Regex("[^A-Za-z0-9_-]"), "_").take(30).ifBlank { "split" }
+                                    val f = File(dir, "${safeName}_summary.html")
+                                    f.writeText(SplitBillsStore.buildStandaloneHtmlReport(group))
+                                    f
+                                }
+                                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", htmlFile)
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/html"
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    putExtra(Intent.EXTRA_SUBJECT, "${group.name} — Split Summary")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(Intent.createChooser(shareIntent, "Share Offline HTML Card"))
+                            }.onFailure { err ->
+                                Toast.makeText(context, "Export failed: ${err.message}", Toast.LENGTH_SHORT).show()
                             }
-                            context.startActivity(Intent.createChooser(shareIntent, "Share Offline HTML Card"))
-                        }.onFailure { err ->
-                            Toast.makeText(context, "Export failed: ${err.message}", Toast.LENGTH_SHORT).show()
                         }
                     },
                     modifier = Modifier.fillMaxWidth()

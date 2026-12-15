@@ -46,6 +46,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.MonthlyReportPdfGenerator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.YearMonth
 import java.util.Date
 import java.util.Locale
@@ -128,6 +131,8 @@ fun SettingsScreen(
     var showEditNameDialog by remember { mutableStateOf(false) }
     var showPassphraseDialog by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
+    val settingsScope = rememberCoroutineScope()
+    var isExportingPdf by remember { mutableStateOf(false) }
     var hasCloudPassphrase by remember(ctx) { mutableStateOf(GoogleDriveAuthManager.hasBackupPassphrase(ctx)) }
     var orderVaultWebCaptureEnabled by remember(ctx) { mutableStateOf(FeatureFlagsStore.isOrderVaultWebCaptureEnabled(ctx)) }
     var mileageEnabled by remember(ctx) { mutableStateOf(FeatureFlagsStore.isMileageModuleEnabled(ctx)) }
@@ -440,41 +445,73 @@ fun SettingsScreen(
                     Text("Monthly Financial Report (.pdf)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton(
+                            enabled = !isExportingPdf,
                             onClick = {
-                                runCatching {
-                                    val ym = YearMonth.now()
-                                    val file = MonthlyReportPdfGenerator.generatePdfFile(
-                                        context = ctx,
-                                        wallets = state.wallets,
-                                        categories = state.categories,
-                                        transactions = state.transactions,
-                                        yearMonth = ym
-                                    )
-                                    MonthlyReportPdfGenerator.sharePdfFile(ctx, file, "${ym.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${ym.year}")
-                                }.onFailure {
-                                    Toast.makeText(ctx, "PDF export failed: ${it.message}", Toast.LENGTH_LONG).show()
+                                isExportingPdf = true
+                                val ym = YearMonth.now()
+                                val walletsSnap = state.wallets
+                                val categoriesSnap = state.categories
+                                val txsSnap = state.transactions
+                                settingsScope.launch {
+                                    val res = runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            MonthlyReportPdfGenerator.generatePdfFile(
+                                                context = ctx,
+                                                wallets = walletsSnap,
+                                                categories = categoriesSnap,
+                                                transactions = txsSnap,
+                                                yearMonth = ym
+                                            )
+                                        }
+                                    }
+                                    isExportingPdf = false
+                                    res.onSuccess { file ->
+                                        runCatching {
+                                            MonthlyReportPdfGenerator.sharePdfFile(ctx, file, "${ym.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${ym.year}")
+                                        }.onFailure {
+                                            Toast.makeText(ctx, "PDF share failed: ${it.message}", Toast.LENGTH_LONG).show()
+                                        }
+                                    }.onFailure {
+                                        Toast.makeText(ctx, "PDF export failed: ${it.message}", Toast.LENGTH_LONG).show()
+                                    }
                                 }
                             },
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("This Month PDF", fontSize = 12.sp)
+                            Text(if (isExportingPdf) "Exporting…" else "This Month PDF", fontSize = 12.sp)
                         }
                         OutlinedButton(
+                            enabled = !isExportingPdf,
                             onClick = {
-                                runCatching {
-                                    val ym = YearMonth.now().minusMonths(1)
-                                    val file = MonthlyReportPdfGenerator.generatePdfFile(
-                                        context = ctx,
-                                        wallets = state.wallets,
-                                        categories = state.categories,
-                                        transactions = state.transactions,
-                                        yearMonth = ym
-                                    )
-                                    MonthlyReportPdfGenerator.sharePdfFile(ctx, file, "${ym.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${ym.year}")
-                                }.onFailure {
-                                    Toast.makeText(ctx, "PDF export failed: ${it.message}", Toast.LENGTH_LONG).show()
+                                isExportingPdf = true
+                                val ym = YearMonth.now().minusMonths(1)
+                                val walletsSnap = state.wallets
+                                val categoriesSnap = state.categories
+                                val txsSnap = state.transactions
+                                settingsScope.launch {
+                                    val res = runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            MonthlyReportPdfGenerator.generatePdfFile(
+                                                context = ctx,
+                                                wallets = walletsSnap,
+                                                categories = categoriesSnap,
+                                                transactions = txsSnap,
+                                                yearMonth = ym
+                                            )
+                                        }
+                                    }
+                                    isExportingPdf = false
+                                    res.onSuccess { file ->
+                                        runCatching {
+                                            MonthlyReportPdfGenerator.sharePdfFile(ctx, file, "${ym.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${ym.year}")
+                                        }.onFailure {
+                                            Toast.makeText(ctx, "PDF share failed: ${it.message}", Toast.LENGTH_LONG).show()
+                                        }
+                                    }.onFailure {
+                                        Toast.makeText(ctx, "PDF export failed: ${it.message}", Toast.LENGTH_LONG).show()
+                                    }
                                 }
                             },
                             modifier = Modifier.weight(1f)
