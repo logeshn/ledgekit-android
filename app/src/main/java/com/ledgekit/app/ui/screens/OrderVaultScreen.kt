@@ -861,11 +861,11 @@ fun OrderVaultScreen(
                         VaultSortMode.AMOUNT_ASC -> filtered.sortedBy { it.amount }
                     }
                 }
-                val totalSpend = remember(filteredOrders) { filteredOrders.sumOf { it.amount } }
+                val totalSpend = remember(filteredOrders) { Money.fromPaise(filteredOrders.sumOf { Money.toPaise(it.amount) }) }
                 val avgOrder = if (filteredOrders.isNotEmpty()) totalSpend / filteredOrders.size else 0.0
                 val byPlatform = remember(orders) {
                     orders.groupBy { it.platform }
-                        .map { (p, list) -> Triple(p, list.size, list.sumOf { it.amount }) }
+                        .map { (p, list) -> Triple(p, list.size, Money.fromPaise(list.sumOf { Money.toPaise(it.amount) })) }
                         .sortedByDescending { it.third }
                 }
                 val pendingUnsynced = remember(orders, syncedIds) { orders.filter { it.id !in syncedIds } }
@@ -1252,7 +1252,7 @@ fun OrderVaultScreen(
 
                     if (byPlatform.isNotEmpty()) {
                         item {
-                            val grandTot = orders.sumOf { it.amount }.coerceAtLeast(1.0)
+                            val grandTot = Money.fromPaise(orders.sumOf { Money.toPaise(it.amount) }).coerceAtLeast(1.0)
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = D3Colors.DarkBgCard,

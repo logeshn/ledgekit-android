@@ -198,7 +198,8 @@ object RecurringBillsStore {
     }
 
     fun monthlyEquivalentTotal(bills: List<RecurringBill>): Double {
-        return bills.filter { it.isActive }.sumOf { it.amount * it.cycle.monthlyFactor }
+        val totalPaise = bills.filter { it.isActive }.sumOf { Money.toPaise(it.amount * it.cycle.monthlyFactor) }
+        return Money.fromPaise(totalPaise)
     }
 
     fun markBillPaid(

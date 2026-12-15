@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.data.Money
+
 import com.ledgekit.app.ui.theme.D3Colors
 
 import androidx.compose.foundation.BorderStroke
@@ -129,7 +131,7 @@ internal fun YearlyStatsDrillDownCard(
         }
     }
 
-    val total = remember(filteredOrders) { filteredOrders.sumOf { it.amount } }
+    val total = remember(filteredOrders) { Money.fromPaise(filteredOrders.sumOf { Money.toPaise(it.amount) }) }
     val avg = if (filteredOrders.isNotEmpty()) total / filteredOrders.size else 0.0
     val maxAmt = remember(filteredOrders) { filteredOrders.maxOfOrNull { it.amount } ?: 0.0 }
     val minAmt = remember(filteredOrders) { filteredOrders.minOfOrNull { it.amount } ?: 0.0 }
@@ -137,8 +139,8 @@ internal fun YearlyStatsDrillDownCard(
         filteredOrders
             .filter { it.dateMillis > 0L }
             .groupBy { DateTimeFormatters.formatMonthYear(it.dateMillis) }
-            .maxByOrNull { it.value.sumOf { o -> o.amount } }
-            ?.let { "${it.key} (${formatCompactINR(it.value.sumOf { o -> o.amount })})" } ?: "—"
+            .maxByOrNull { it.value.sumOf { o -> Money.toPaise(o.amount) } }
+            ?.let { "${it.key} (${formatCompactINR(Money.fromPaise(it.value.sumOf { o -> Money.toPaise(o.amount) }))})" } ?: "—"
     }
 
     Surface(

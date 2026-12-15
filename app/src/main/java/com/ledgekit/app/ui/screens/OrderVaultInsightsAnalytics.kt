@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.data.Money
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -393,7 +395,7 @@ internal fun buildYearlyStats(orders: List<VaultOrder>): List<YearlyBucket> {
         Calendar.getInstance().apply { timeInMillis = o.dateMillis }.get(Calendar.YEAR)
     }.filterKeys { it >= 2015 }
         .map { (yr, list) ->
-            val tot = list.sumOf { it.amount }
+            val tot = Money.fromPaise(list.sumOf { Money.toPaise(it.amount) })
             YearlyBucket(yr, list.size, tot, tot / list.size.coerceAtLeast(1))
         }.sortedByDescending { it.year }
 }
@@ -404,7 +406,7 @@ internal fun csvEscape(value: String): String {
 }
 
 internal fun buildItemsTreeCsv(groups: List<DishGroupStat>): String {
-    val grand = groups.sumOf { it.estimatedSpend }.coerceAtLeast(1.0)
+    val grand = Money.fromPaise(groups.sumOf { Money.toPaise(it.estimatedSpend) }).coerceAtLeast(1.0)
     val sb = StringBuilder()
     sb.appendLine("Dish Group,Item Name,Quantity Ordered,Orders Count,Estimated Spend (INR),Group Share %,Overall Share %,Yearly Breakdown")
     groups.forEach { grp ->
@@ -452,11 +454,12 @@ internal fun buildItemsTreeCsv(groups: List<DishGroupStat>): String {
 }
 
 internal fun buildItemsTreeJson(groups: List<DishGroupStat>): String {
-    val grand = groups.sumOf { it.estimatedSpend }.coerceAtLeast(1.0)
+    val totalEst = Money.fromPaise(groups.sumOf { Money.toPaise(it.estimatedSpend) })
+    val grand = totalEst.coerceAtLeast(1.0)
     val root = JSONObject()
     root.put("exportedAt", DateTimeFormatters.formatIsoLocal(System.currentTimeMillis()))
     root.put("totalGroups", groups.size)
-    root.put("totalEstimatedSpend", String.format(Locale.US, "%.2f", groups.sumOf { it.estimatedSpend }).toDouble())
+    root.put("totalEstimatedSpend", totalEst)
 
     val groupsArr = JSONArray()
     groups.forEach { grp ->

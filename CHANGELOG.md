@@ -1,3 +1,7 @@
+## [6.0.13] — 2026-12-15 (versionCode 200)
+### Exact Integer-Paise Summation Across OrderVault & Recurring Bills
+- Eliminated all 18 remaining floating-point `Double` money `.sumOf` accumulations across `OrderVaultReconciliation`, `RecurringBillsStore`, `OrderVaultInsightsAnalytics`, `OrderVaultInsightsComponents`, `OrderVaultInsightsView`, and `OrderVaultScreen`, routing them through exact integer-paise `Money.toPaise` / `Money.fromPaise` arithmetic.
+
 ## [6.0.12] — 2026-12-15 (versionCode 199)
 ### Async Cold-Start DB Init, Auth-Bound Biometric Key & Encryption Status UI
 - **Offloaded Cold-Start DB Init (`MainActivity`)**: Moved `AppDatabase.getInstance(applicationContext)` off the main thread into `LaunchedEffect(Unit)` on `Dispatchers.IO` with a lightweight loading screen so SQLCipher native loading, Keystore IPC, and migrations never block the UI thread.

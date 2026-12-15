@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.data.Money
+
 import com.ledgekit.app.ui.theme.D3Colors
 
 import androidx.compose.foundation.BorderStroke
@@ -81,13 +83,13 @@ fun OrderVaultInsightsView(
     var itemSearchQuery by rememberSaveable { mutableStateOf("") }
     var showAllShops by remember { mutableStateOf(false) }
 
-    val totalSpend = remember(orders) { orders.sumOf { it.amount } }
+    val totalSpend = remember(orders) { Money.fromPaise(orders.sumOf { Money.toPaise(it.amount) }) }
     val avgOrder = if (orders.isNotEmpty()) totalSpend / orders.size else 0.0
     val yearlyAll = remember(orders) { buildYearlyStats(orders) }
 
     val byPlatform = remember(orders) {
         orders.groupBy { it.platform }
-            .map { (p, list) -> Triple(p, list, list.sumOf { it.amount }) }
+            .map { (p, list) -> Triple(p, list, Money.fromPaise(list.sumOf { Money.toPaise(it.amount) })) }
             .sortedByDescending { it.third }
     }
 
@@ -95,8 +97,8 @@ fun OrderVaultInsightsView(
         orders.groupBy { OrderVaultStore.inferDistrict(it) }
             .map { (dist, list) ->
                 val topShop = list.groupBy { it.restaurant }
-                    .maxByOrNull { it.value.sumOf { o -> o.amount } }?.key ?: "—"
-                DistrictStat(dist, list.sortedByDescending { it.dateMillis }, list.sumOf { it.amount }, topShop)
+                    .maxByOrNull { it.value.sumOf { o -> Money.toPaise(o.amount) } }?.key ?: "—"
+                DistrictStat(dist, list.sortedByDescending { it.dateMillis }, Money.fromPaise(list.sumOf { Money.toPaise(it.amount) }), topShop)
             }
             .sortedByDescending { it.total }
     }
@@ -118,7 +120,7 @@ fun OrderVaultInsightsView(
                 platforms = list.map { it.platform }.toSet(),
                 district = dist,
                 orders = list.sortedByDescending { it.dateMillis },
-                total = list.sumOf { it.amount }
+                total = Money.fromPaise(list.sumOf { Money.toPaise(it.amount) })
             )
         }.sortedByDescending { it.total }
     }
@@ -248,7 +250,7 @@ fun OrderVaultInsightsView(
                 Calendar.getInstance().apply { timeInMillis = o.dateMillis }.get(Calendar.YEAR) == wrappedYear
         }
     }
-    val wrappedTotal = remember(wrappedOrders) { wrappedOrders.sumOf { it.amount } }
+    val wrappedTotal = remember(wrappedOrders) { Money.fromPaise(wrappedOrders.sumOf { Money.toPaise(it.amount) }) }
     val wrappedAvg = if (wrappedOrders.isNotEmpty()) wrappedTotal / wrappedOrders.size else 0.0
     val topShopEntry = remember(wrappedOrders) {
         wrappedOrders.filter { it.restaurant.isNotBlank() }
@@ -665,7 +667,7 @@ fun OrderVaultInsightsView(
                         }
                     }
                 }
-                val grand = dishGroupStats.sumOf { it.estimatedSpend }.coerceAtLeast(1.0)
+                val grand = Money.fromPaise(dishGroupStats.sumOf { Money.toPaise(it.estimatedSpend) }).coerceAtLeast(1.0)
                 items(filteredGroups, key = { it.id }) { grp ->
                     val isTreeOpen = expandedDishGroupId == grp.id || query.isNotBlank()
                     val isGrpStatsOpen = expandedKey == grp.id
@@ -1057,7 +1059,7 @@ fun OrderVaultInsightsView(
                 val availableYears = availableWrappedYears
                 val topShopName = topShopEntry?.firstOrNull()?.restaurant ?: "—"
                 val topShopCount = topShopEntry?.size ?: 0
-                val topShopSpend = topShopEntry?.sumOf { it.amount } ?: 0.0
+                val topShopSpend = topShopEntry?.let { Money.fromPaise(it.sumOf { o -> Money.toPaise(o.amount) }) } ?: 0.0
                 val topDishName = topDishPair?.key ?: "—"
                 val topDishCount = topDishPair?.value ?: 0
                 val peakHourLabel = when {

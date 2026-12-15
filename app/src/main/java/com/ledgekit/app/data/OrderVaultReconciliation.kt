@@ -326,8 +326,8 @@ internal object OrderVaultReconciliation {
             if (linkedIds.isEmpty() || (orderCanon.isNotBlank() && orderCanon in linkedIds)) continue
             val linkedOrders = linkedIds.mapNotNull { vaultByCanon[it] }
             if (linkedOrders.size != linkedIds.size) continue
-            val linkedSum = linkedOrders.sumOf { it.amount }
-            val remaining = tx.amount - linkedSum
+            val linkedSumPaise = linkedOrders.sumOf { Money.toPaise(it.amount) }
+            val remaining = Money.fromPaise(Money.toPaise(tx.amount) - linkedSumPaise)
             val tol = 1.50 * (linkedIds.size + 1)
             if (remaining > 1.50 && abs(order.amount - remaining) <= tol) {
                 seenTxIds.add(tx.id)
@@ -375,8 +375,8 @@ internal object OrderVaultReconciliation {
         }
 
         return results.sortedBy { cand ->
-            val targetAmt = if (cand.alreadyLinkedCount > 0) cand.remainingAmount else cand.transaction.amount
-            abs(cand.orders.sumOf { it.amount } - targetAmt)
+            val targetPaise = Money.toPaise(if (cand.alreadyLinkedCount > 0) cand.remainingAmount else cand.transaction.amount)
+            abs(cand.orders.sumOf { Money.toPaise(it.amount) } - targetPaise)
         }
     }
 
@@ -505,7 +505,7 @@ internal object OrderVaultReconciliation {
                     if (linkedIds.isEmpty() || (canonId.isNotBlank() && canonId in linkedIds)) return@filter false
                     val linkedOrders = linkedIds.mapNotNull { vaultByCanon[it] }
                     if (linkedOrders.size != linkedIds.size) return@filter false
-                    val remaining = tx.amount - linkedOrders.sumOf { it.amount }
+                    val remaining = Money.fromPaise(Money.toPaise(tx.amount) - linkedOrders.sumOf { Money.toPaise(it.amount) })
                     val tol = 1.50 * (linkedIds.size + 1)
                     remaining > 1.50 && abs(o.amount - remaining) <= tol
                 }
