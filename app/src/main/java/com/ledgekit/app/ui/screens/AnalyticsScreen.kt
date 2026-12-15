@@ -1,6 +1,9 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.TactileFloatingPillBadge
+import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -240,39 +243,68 @@ fun AnalyticsScreen(
         state.wallets.firstOrNull { it.id == insightsWalletId }?.name ?: "All Wallets • Intelligence"
     }
 
+    val cs = LedgeKitDesign.colors
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(D3Colors.DarkBgApp),
+            .background(cs.background),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Header + Range Chips + Exclude Fixed Toggle + Section Tabs
+        // Tactile Sky-Blue Velocity Insights Hero + Range Pills + Section Tabs
         item {
+            val heroInk = TactileVelocityTokens.skyHeroInk()
+            val heroMuted = TactileVelocityTokens.skyHeroMutedInk()
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column {
-                        Text(
-                            text = activeWalletName,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = D3Colors.DarkTextPrimary
-                        )
-                        Text(
-                            text = "${intel.txCount} expenses • ${intel.activeDays} active days",
-                            fontSize = 12.sp,
-                            color = Color(0xFF94A3B8)
-                        )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(TactileVelocityTokens.skyHeroBrush())
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = activeWalletName,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = heroInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${intel.txCount} expenses • ${intel.activeDays} active days",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = heroMuted
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (excludeFixed) cs.surfaceInverted else TactileVelocityTokens.skyInnerCardBg(),
+                                modifier = Modifier.clickable { excludeFixed = !excludeFixed }
+                            ) {
+                                Text(
+                                    text = if (excludeFixed) "Excl. Rent/Biz ✓" else "Excl. Rent/Biz",
+                                    color = if (excludeFixed) cs.textInverted else heroInk,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
                     }
-                    FilterChip(
-                        selected = excludeFixed,
-                        onClick = { excludeFixed = !excludeFixed },
-                        label = { Text("Excl. Rent/Biz", fontSize = 11.sp) }
-                    )
                 }
 
                 // Wallet Scope Switcher (Personal vs Business P&L Mode)
@@ -316,15 +348,15 @@ fun AnalyticsScreen(
                     }
                 }
 
-                // 5 Clean User-Friendly Navigation Tabs
+                // 5 Clean Tactile Dark-Ink Segmented Navigation Pills
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val tabs = listOf("Overview", "Category Tree", "Food & Online", "Habits & Sim", "Health & Forecast")
                     items(tabs.indices.toList()) { idx ->
                         val isSel = activeTab == idx
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSel) D3Colors.SignalPrimary else D3Colors.DarkBgCard,
-                            border = BorderStroke(1.dp, if (isSel) D3Colors.SignalBright else D3Colors.DarkBorderStrong),
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (isSel) cs.surfaceInverted else cs.surfacePrimary,
+                            border = BorderStroke(1.dp, if (isSel) cs.surfaceInverted else cs.borderPrimary),
                             modifier = Modifier.clickable {
                                 activeTab = idx
                                 expandedTileId = null
@@ -332,10 +364,10 @@ fun AnalyticsScreen(
                         ) {
                             Text(
                                 text = tabs[idx],
-                                color = if (isSel) Color.White else Color(0xFF94A3B8),
+                                color = if (isSel) cs.textInverted else cs.textSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                             )
                         }
                     }
@@ -356,8 +388,8 @@ fun AnalyticsScreen(
                         activeWalletName.contains("kulfi", ignoreCase = true) ||
                         activeWalletName.contains("shop", ignoreCase = true)
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = D3Colors.DarkBgCard,
+                        shape = RoundedCornerShape(20.dp),
+                        color = cs.surfacePrimary,
                         border = BorderStroke(1.dp, if (pnlNet >= 0.0) Color(0xFF10B981).copy(alpha = 0.45f) else Color(0xFFEF4444).copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -369,7 +401,7 @@ fun AnalyticsScreen(
                             ) {
                                 Text(
                                     text = if (isBizWallet) "$activeWalletName • P&L" else "$activeWalletName • Cashflow",
-                                    color = D3Colors.DarkTextPrimary,
+                                    color = cs.textPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold
                                 )

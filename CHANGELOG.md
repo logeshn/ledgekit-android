@@ -1,3 +1,10 @@
+## [6.0.35] - 2026-12-15 (`versionCode = 222`)
+- **Full-App Tactile Velocity Rollout**: Extended the Tactile Velocity design language across all remaining screens and shared chrome:
+  - **Floating NavBar & Add Transaction Sheet**: Upgraded `LedgeKitFloatingNavBar` active pill and `AddTransactionSheet` `Expense | Income | Transfer` tabs to dark-ink segmented pills (`999.dp`), and updated the Add/Update Transaction CTA to a royal-blue tactile pill.
+  - **Budgets, Net Worth, Analytics, Split Bills & Weight Tracker**: Added Sky-Blue Velocity hero cards with frosted inner stat tiles, floating status pill badges, and 6-segment `TactileChunkedProgressBar` meters across Budgets, Goals, Net Worth, Insights, Split Bills, and Weight & BMI Tracker.
+  - **More Hub & Recurring Bills**: Added Lime-Green Tactile hero cards with deep forest-green pill CTAs and a 14-block `TactileChunkedSquareMeter` auto-log coverage meter on Recurring Bills, plus `18–20.dp` floating `MoreHubTile` cards with pastel count badges.
+  - **Mileage & OrderVault Switchers**: Upgraded Mileage (`Quick Calculator | Fuel Log`) and OrderVault (`Capture | Analyze`, `Rich Insights | Orders & Sync`) switchers to dark-ink segmented pill bars.
+
 ## [6.0.34] - 2026-12-15
 - **Tactile Velocity Visual Refresh**: Added `TactileMotionComponents.kt` (`TactileVelocityTokens`, `TactileChunkedProgressBar`, `TactileChunkedSquareMeter`, `TactileFloatingPillBadge`) and refined Light Mode surfaces (`#F6F7FA` cool off-white canvas, `#FFFFFF` cards, `#E5E9F0` hairline borders).
 - **Home Sky-Blue Velocity Hero & Tactile Feed**: Upgraded Home's Monthly Budget card to a Sky-Blue gradient velocity hero with a spring-animated 6-segment chunked progress bar, floating status pill, and frosted inner safe-spend CTA card; upgraded quick module pills and `DayGroupedTransactionRow` to floating tactile cards with 3.5dp colored left accent bars and pastel category pills.

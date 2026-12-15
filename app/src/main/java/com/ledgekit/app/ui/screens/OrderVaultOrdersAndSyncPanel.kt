@@ -44,6 +44,7 @@ import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatDateWithYear
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -146,9 +147,9 @@ internal fun OrderVaultOrdersAndSyncPanel(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Sync Controls Summary Card
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = D3Colors.DarkBgCard,
-                    border = BorderStroke(0.8.dp, Color(0xFF2B3245)),
+                    shape = RoundedCornerShape(20.dp),
+                    color = LedgeKitDesign.colors.surfacePrimary,
+                    border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(

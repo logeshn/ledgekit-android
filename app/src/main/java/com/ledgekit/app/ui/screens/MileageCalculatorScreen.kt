@@ -52,6 +52,7 @@ import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.VehicleProfile
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
 import com.ledgekit.app.ui.components.formatDateWithYear
@@ -205,8 +206,9 @@ fun MileageCalculatorScreen(
         }?.id ?: categories.firstOrNull { !it.isIncome }?.id ?: 1L
     }
 
+    val cs = LedgeKitDesign.colors
     Scaffold(
-        containerColor = D3Colors.DarkBgApp,
+        containerColor = cs.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -260,47 +262,52 @@ fun MileageCalculatorScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .imePadding()
-                .background(D3Colors.DarkBgApp)
+                .background(cs.background)
         ) {
-            // Top Mode Switcher: Quick Calculator | Fuel Log & History
-            Row(
+            // Top Mode Switcher: Tactile Dark-Ink Segmented Pill Bar
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = cs.surfacePrimary,
+                border = BorderStroke(1.dp, cs.borderPrimary),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(D3Colors.DarkBgWindow)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
-                listOf(
-                    Triple("Quick Calculator", Icons.Default.Calculate, 0),
-                    Triple("Fuel Log (${entries.size})", Icons.Default.LocalGasStation, 1)
-                ).forEach { (label, icon, idx) ->
-                    val isSel = activeTab == idx
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isSel) D3Colors.SignalPrimary else D3Colors.DarkBgCard,
-                        border = BorderStroke(1.dp, if (isSel) D3Colors.SignalBright else D3Colors.DarkBorderSubtle),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { activeTab = idx }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(vertical = 9.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
+                Row(
+                    modifier = Modifier.padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(
+                        Triple("Quick Calculator", Icons.Default.Calculate, 0),
+                        Triple("Fuel Log (${entries.size})", Icons.Default.LocalGasStation, 1)
+                    ).forEach { (label, icon, idx) ->
+                        val isSel = activeTab == idx
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (isSel) cs.surfaceInverted else Color.Transparent,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { activeTab = idx }
                         ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = if (isSel) Color.White else Color(0xFF94A3B8),
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = label,
-                                color = if (isSel) Color.White else Color(0xFF94A3B8),
-                                fontSize = 12.sp,
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
-                            )
+                            Row(
+                                modifier = Modifier.padding(vertical = 9.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (isSel) cs.textInverted else cs.textSecondary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = label,
+                                    color = if (isSel) cs.textInverted else cs.textSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
                         }
                     }
                 }

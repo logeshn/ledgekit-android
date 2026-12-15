@@ -53,6 +53,8 @@ import java.time.YearMonth
 import java.util.Date
 import java.util.Locale
 import com.ledgekit.app.data.*
+import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.viewmodel.FinanceUiState
@@ -176,25 +178,52 @@ fun SettingsScreen(
             Text("More", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
         }
 
-        // Top Banner: All Spending Summary (Cashew-style)
+        // Top Banner: Lime-Green Tactile Spending Summary Hero
         item {
+            val limeInk = TactileVelocityTokens.limeHeroInk()
+            val limeSub = TactileVelocityTokens.limeHeroSubInk()
             Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth().clickable { onNavigateToInsights() }
+                shape = RoundedCornerShape(24.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, TactileVelocityTokens.limeHeroBorder()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .d3SpringPress(pressedScale = 0.98f) { onNavigateToInsights() }
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(TactileVelocityTokens.limeHeroBrush())
+                        .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(Icons.Default.BarChart, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("All Spending Summary", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text("Your spending statistics all in one place", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = TactileVelocityTokens.limeFloatingStripBg(),
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.BarChart, contentDescription = null, tint = limeInk, modifier = Modifier.size(24.dp))
+                        }
                     }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("All Spending Summary", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = limeInk)
+                        Text("Your spending statistics all in one place", fontSize = 12.sp, color = limeSub)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = TactileVelocityTokens.limeActiveDayBg()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text("Open", color = TactileVelocityTokens.limeActiveDayText(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = TactileVelocityTokens.limeActiveDayText(), modifier = Modifier.size(16.dp))
+                        }
+                    }
                 }
             }
         }

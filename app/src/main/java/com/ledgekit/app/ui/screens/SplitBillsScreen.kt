@@ -47,6 +47,9 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
+import com.ledgekit.app.ui.components.TactileFloatingPillBadge
+import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
 import kotlinx.coroutines.Dispatchers
@@ -110,8 +113,9 @@ fun SplitBillsScreen(
             ?: "₹"
     }
 
+    val cs = LedgeKitDesign.colors
     Scaffold(
-        containerColor = D3Colors.DarkBgApp,
+        containerColor = cs.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -173,7 +177,7 @@ fun SplitBillsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .imePadding()
-                .background(D3Colors.DarkBgApp),
+                .background(cs.background),
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -204,17 +208,17 @@ fun SplitBillsScreen(
                     groups.forEach { g ->
                         val sel = g.id == selectedGroup?.id
                         Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = if (sel) D3Colors.SignalPrimary else D3Colors.DarkBgCard,
-                            border = BorderStroke(1.dp, if (sel) D3Colors.SignalBright else D3Colors.DarkBorderSubtle),
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (sel) cs.surfaceInverted else cs.surfacePrimary,
+                            border = BorderStroke(1.dp, if (sel) cs.surfaceInverted else cs.borderPrimary),
                             modifier = Modifier.clickable { selectedGroupId = g.id }
                         ) {
                             Text(
                                 text = g.name,
-                                color = if (sel) Color.White else D3Colors.DarkTextSecondary,
+                                color = if (sel) cs.textInverted else cs.textSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
                             )
                         }
                     }
@@ -261,15 +265,20 @@ fun SplitBillsScreen(
                         yourNet < -0.5 -> Color(0xFFFB7185)
                         else -> Color(0xFF94A3B8)
                     }
+                    val heroInk = TactileVelocityTokens.skyHeroInk()
+                    val heroMuted = TactileVelocityTokens.skyHeroMutedInk()
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(1.dp, D3Colors.DarkBorderSubtle),
+                        shape = RoundedCornerShape(24.dp),
+                        color = Color.Transparent,
+                        border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(TactileVelocityTokens.skyHeroBrush())
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -277,18 +286,18 @@ fun SplitBillsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(selectedGroup.name, color = D3Colors.DarkTextPrimary, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text(selectedGroup.name, color = heroInk, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                                     Text(
-                                        "${selectedGroup.members.size} people",
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 12.sp
+                                        "${selectedGroup.members.size} people • $netLabel",
+                                        color = heroMuted,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium
                                     )
                                 }
-                                Text(
+                                TactileFloatingPillBadge(
                                     text = "$activeCurrencySymbol${String.format(Locale.US, "%.0f", summary.totalSpend)}",
-                                    color = Color(0xFF34D399),
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.ExtraBold
+                                    containerColor = TactileVelocityTokens.skyInnerCardBg(),
+                                    contentColor = netColor
                                 )
                             }
                             // Members chips + Add Person button

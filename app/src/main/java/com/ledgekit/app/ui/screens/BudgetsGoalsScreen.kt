@@ -1,5 +1,8 @@
 package com.ledgekit.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -22,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.BudgetEntity
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.BudgetRolloverEngine
@@ -35,6 +39,10 @@ import com.ledgekit.app.ui.components.LedgeKitButtonType
 import com.ledgekit.app.ui.components.LedgeKitCard
 import com.ledgekit.app.ui.components.LedgeKitEmptyState
 import com.ledgekit.app.ui.components.LedgeKitProgressBar
+import com.ledgekit.app.ui.components.TactileChunkedProgressBar
+import com.ledgekit.app.ui.components.TactileFloatingPillBadge
+import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitRadius
@@ -63,34 +71,123 @@ fun BudgetsGoalsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Budgets", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(
-                        selected = rolloverEnabled,
-                        onClick = {
-                            FeatureFlagsStore.setBudgetRolloverEnabled(ctx, !rolloverEnabled)
-                        },
-                        label = { Text("Monthly rollover") }
-                    )
-                    LedgeKitButton(
-                        text = "Add budget",
-                        onClick = { showBudgetDialog = true },
-                        type = LedgeKitButtonType.Primary,
-                        size = LedgeKitButtonSize.Sm,
-                        leadingIcon = Icons.Default.Add
-                    )
-                }
-            }
-        }
-
         val visibleBudgets = if (state.selectedWalletId == null) {
             val primaryIds = LedgerQueries.primaryCurrencyWalletIds(state.wallets)
             if (primaryIds.isEmpty()) state.budgets
             else state.budgets.filter { it.walletId == null || it.walletId in primaryIds }
         } else {
             state.budgets.filter { it.walletId == null || it.walletId == state.selectedWalletId }
+        }
+
+        item {
+            val heroStatuses = remember(visibleBudgets, state.categories, state.transactions, state.wallets, state.selectedWalletId, rolloverEnabled, todayKey) {
+                visibleBudgets.map { b ->
+                    BudgetRolloverEngine.compute(
+                        budget = b,
+                        categories = state.categories,
+                        transactions = state.transactions,
+                        rolloverEnabled = rolloverEnabled,
+                        wallets = state.wallets,
+                        selectedWalletId = state.selectedWalletId,
+                        nowMillis = nowMillis
+                    )
+                }
+            }
+            val totalSpent = heroStatuses.sumOf { it.currentMonthSpentPaise } / 100.0
+            val totalLimit = heroStatuses.sumOf { it.effectiveLimitPaise } / 100.0
+            val overallPct = if (totalLimit > 0.0) (totalSpent / totalLimit).toFloat().coerceIn(0f, 1f) else 0f
+            val overCount = heroStatuses.count { it.isOverBudget }
+            val heroInk = TactileVelocityTokens.skyHeroInk()
+            val heroMuted = TactileVelocityTokens.skyHeroMutedInk()
+
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(TactileVelocityTokens.skyHeroBrush())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Budgets & Goals", color = heroInk, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(
+                                text = if (visibleBudgets.isEmpty()) "No monthly limits yet"
+                                else "${formatINR(totalSpent, state.totalBalanceCurrencySymbol)} of ${formatINR(totalLimit, state.totalBalanceCurrencySymbol)}",
+                                color = heroMuted,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        TactileFloatingPillBadge(
+                            text = if (overCount > 0) "$overCount over limit" else "${(overallPct * 100).toInt()}% used",
+                            containerColor = if (overCount > 0) TactileVelocityTokens.pastelRoseBg() else TactileVelocityTokens.skyInnerCardBg(),
+                            contentColor = if (overCount > 0) TactileVelocityTokens.pastelRoseText() else heroInk
+                        )
+                    }
+
+                    TactileChunkedProgressBar(
+                        progress = overallPct,
+                        segments = 6,
+                        activeColor = if (overCount > 0) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta,
+                        trackColor = Color.White.copy(alpha = 0.72f),
+                        height = 9.dp
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = TactileVelocityTokens.skyInnerCardBg(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (rolloverEnabled) LedgeKitDesign.colors.surfaceInverted else LedgeKitDesign.colors.surfaceSecondary,
+                                modifier = Modifier.clickable {
+                                    FeatureFlagsStore.setBudgetRolloverEnabled(ctx, !rolloverEnabled)
+                                }
+                            ) {
+                                Text(
+                                    text = if (rolloverEnabled) "Rollover: ON" else "Rollover: OFF",
+                                    color = if (rolloverEnabled) LedgeKitDesign.colors.textInverted else LedgeKitDesign.colors.textSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = TactileVelocityTokens.royalBlueCta,
+                                modifier = Modifier.d3SpringPress(pressedScale = 0.96f) { showBudgetDialog = true }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    Text("Add budget", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         items(visibleBudgets, key = { "b_${it.id}" }) { b ->
             val budgetCurrencySymbol = state.wallets.firstOrNull { it.id == (b.walletId ?: state.selectedWalletId) }
@@ -112,7 +209,7 @@ fun BudgetsGoalsScreen(
             val rolloverBonus = rolloverStatus.rolloverPaise / 100.0
             val pct = rolloverStatus.utilizationRatio
             val cs = LedgeKitDesign.colors
-            LedgeKitCard(radius = LedgeKitRadius.R16) {
+            LedgeKitCard(radius = 20.dp) {
                 Column(modifier = Modifier.padding(LedgeKitSpacing.S200), verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S75)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -135,9 +232,12 @@ fun BudgetsGoalsScreen(
                             Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", modifier = Modifier.size(18.dp))
                         }
                     }
-                    LedgeKitProgressBar(
+                    TactileChunkedProgressBar(
                         progress = pct,
-                        color = if (rolloverStatus.isOverBudget) cs.textError else Color(b.colorHex)
+                        segments = 6,
+                        activeColor = if (rolloverStatus.isOverBudget) cs.textError else Color(b.colorHex),
+                        trackColor = cs.surfaceSecondary,
+                        height = 8.dp
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         LedgeKitAnimatedAmount(
@@ -187,10 +287,17 @@ fun BudgetsGoalsScreen(
 
         items(state.goals, key = { "g_${it.id}" }) { g ->
             val pct = (g.savedAmount / g.targetAmount.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
-            LedgeKitCard(radius = LedgeKitRadius.R16) {
+            LedgeKitCard(radius = 20.dp) {
                 Column(modifier = Modifier.padding(LedgeKitSpacing.S200), verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S75)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(g.name, style = LedgeKitTextStyles.Title3, color = LedgeKitDesign.colors.textPrimary)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(g.name, style = LedgeKitTextStyles.Title3, color = LedgeKitDesign.colors.textPrimary)
+                            TactileFloatingPillBadge(
+                                text = "${(pct * 100).toInt()}%",
+                                containerColor = TactileVelocityTokens.pastelBlueBg(),
+                                contentColor = TactileVelocityTokens.pastelBlueText()
+                            )
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S50)) {
                             LedgeKitButton(
                                 text = "+${state.totalBalanceCurrencySymbol}500",
@@ -203,9 +310,12 @@ fun BudgetsGoalsScreen(
                             }
                         }
                     }
-                    LedgeKitProgressBar(
+                    TactileChunkedProgressBar(
                         progress = pct,
-                        color = Color(g.colorHex)
+                        segments = 6,
+                        activeColor = Color(g.colorHex),
+                        trackColor = LedgeKitDesign.colors.surfaceSecondary,
+                        height = 8.dp
                     )
                     Text("${formatINR(g.savedAmount, state.totalBalanceCurrencySymbol)} of ${formatINR(g.targetAmount, state.totalBalanceCurrencySymbol)} (${(pct * 100).toInt()}%)", style = MaterialTheme.typography.bodySmall)
                 }

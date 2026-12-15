@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +67,8 @@ import kotlin.math.roundToLong
 import com.ledgekit.app.ui.components.LedgeKitAnimatedAmount
 import com.ledgekit.app.ui.components.LedgeKitCard
 import com.ledgekit.app.ui.components.LedgeKitNestedTile
+import com.ledgekit.app.ui.components.TactileFloatingPillBadge
+import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitRadius
@@ -140,35 +145,53 @@ fun BusinessAndNetWorthScreen(
         ) {
             Spacer(Modifier.height(4.dp))
 
-            // 1. Net Worth Card — Flat surface, concentric nested tiles, monospace tabular figures
+            // 1. Net Worth Card — Tactile Sky-Blue Velocity Hero with frosted inner asset/liability tiles
             val bnCs = LedgeKitDesign.colors
-            LedgeKitCard(
+            val heroInk = TactileVelocityTokens.skyHeroInk()
+            val heroMuted = TactileVelocityTokens.skyHeroMutedInk()
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                radius = LedgeKitRadius.R16
+                shape = RoundedCornerShape(24.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder())
             ) {
                 Column(
-                    modifier = Modifier.padding(LedgeKitSpacing.S200),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(TactileVelocityTokens.skyHeroBrush())
+                        .padding(LedgeKitSpacing.S200),
                     verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S100)
                 ) {
-                    Text(
-                        text = "Net worth",
-                        style = LedgeKitTextStyles.Title3,
-                        color = bnCs.textTertiary
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Net worth",
+                            style = LedgeKitTextStyles.Title3,
+                            color = heroMuted
+                        )
+                        TactileFloatingPillBadge(
+                            text = "${netWorth.walletRows.size} accounts",
+                            containerColor = TactileVelocityTokens.skyInnerCardBg(),
+                            contentColor = heroInk
+                        )
+                    }
                     LedgeKitAnimatedAmount(
                         amount = netWorth.netWorthPaise / 100.0,
                         formatter = { AskLedgeKitEngine.formatMoney((it * 100.0).roundToLong(), netWorth.currencySymbol) },
                         style = LedgeKitTextStyles.Heading4,
-                        color = if (netWorth.netWorthPaise >= 0L) bnCs.textSuccess else bnCs.textError
+                        color = heroInk
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S75)
                     ) {
-                        LedgeKitNestedTile(
+                        Surface(
                             modifier = Modifier.weight(1f),
-                            parentRadius = LedgeKitRadius.R16,
-                            parentGap = LedgeKitSpacing.S75
+                            shape = RoundedCornerShape(16.dp),
+                            color = TactileVelocityTokens.skyInnerCardBg()
                         ) {
                             Column(
                                 modifier = Modifier.padding(LedgeKitSpacing.S100),
@@ -183,10 +206,10 @@ fun BusinessAndNetWorthScreen(
                                 )
                             }
                         }
-                        LedgeKitNestedTile(
+                        Surface(
                             modifier = Modifier.weight(1f),
-                            parentRadius = LedgeKitRadius.R16,
-                            parentGap = LedgeKitSpacing.S75
+                            shape = RoundedCornerShape(16.dp),
+                            color = TactileVelocityTokens.skyInnerCardBg()
                         ) {
                             Column(
                                 modifier = Modifier.padding(LedgeKitSpacing.S100),

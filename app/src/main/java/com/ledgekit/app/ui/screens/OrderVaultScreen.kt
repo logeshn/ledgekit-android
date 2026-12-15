@@ -1,6 +1,7 @@
 package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import com.ledgekit.app.ui.components.D3SpringProgressBar
 
@@ -372,23 +373,24 @@ fun OrderVaultScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
+                        val ovCs = LedgeKitDesign.colors
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = D3Colors.DarkBgApp,
+                            shape = RoundedCornerShape(999.dp),
+                            color = ovCs.surfacePrimary,
                             border = BorderStroke(
-                                width = if (highlightAnalyze) 1.4.dp else 0.8.dp,
-                                color = if (highlightAnalyze) Color(0xFF34D399).copy(alpha = analyzeGlowAlpha) else D3Colors.DarkBorderStrong
+                                width = if (highlightAnalyze) 1.4.dp else 1.dp,
+                                color = if (highlightAnalyze) Color(0xFF34D399).copy(alpha = analyzeGlowAlpha) else ovCs.borderPrimary
                             ),
                             modifier = Modifier.padding(end = 8.dp)
                         ) {
-                            Row(modifier = Modifier.padding(2.dp)) {
+                            Row(modifier = Modifier.padding(3.dp)) {
                                 listOf("Capture" to 0, "Analyze" to 1).forEach { (lbl, idx) ->
                                     val isSel = subTab == idx
                                     val isAnalyzeSpotlight = idx == 1 && highlightAnalyze && !isSel
                                     Surface(
-                                        shape = RoundedCornerShape(8.dp),
+                                        shape = RoundedCornerShape(999.dp),
                                         color = when {
-                                            isSel -> D3Colors.SignalPrimary
+                                            isSel -> ovCs.surfaceInverted
                                             isAnalyzeSpotlight -> Color(0xFF10B981).copy(alpha = 0.25f + 0.35f * analyzeGlowAlpha)
                                             else -> Color.Transparent
                                         },
@@ -405,7 +407,11 @@ fun OrderVaultScreen(
                                     ) {
                                         Text(
                                             text = lbl,
-                                            color = if (isSel || isAnalyzeSpotlight) Color.White else Color(0xFF94A3B8),
+                                            color = when {
+                                                isSel -> ovCs.textInverted
+                                                isAnalyzeSpotlight -> Color(0xFF10B981)
+                                                else -> ovCs.textSecondary
+                                            },
                                             fontSize = 11.sp,
                                             fontWeight = if (isSel || isAnalyzeSpotlight) FontWeight.Bold else FontWeight.SemiBold,
                                             maxLines = 1,
@@ -789,29 +795,35 @@ fun OrderVaultScreen(
                         .zIndex(2f)
                         .background(D3Colors.DarkBgApp)
                 ) {
-                    // Sub-switcher: Rich Insights vs Orders & Sync
-                    Row(
+                    // Sub-switcher: Tactile Dark-Ink Segmented Pill Bar
+                    val ovSubCs = LedgeKitDesign.colors
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = ovSubCs.surfacePrimary,
+                        border = BorderStroke(1.dp, ovSubCs.borderPrimary),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(D3Colors.DarkBgWindow)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        listOf("Rich Insights" to 1, "Orders & Sync (${orders.size})" to 0).forEach { (lbl, idx) ->
-                            val isSel = analyzeMode == idx
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (isSel) D3Colors.SignalPrimary else D3Colors.DarkBgCard,
-                                border = BorderStroke(1.dp, if (isSel) D3Colors.SignalBright else D3Colors.DarkBorderSubtle),
-                                modifier = Modifier.weight(1f).clickable { analyzeMode = idx }
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
-                                    Text(
-                                        text = lbl,
-                                        color = if (isSel) Color.White else Color(0xFF94A3B8),
-                                        fontSize = 12.sp,
-                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
-                                    )
+                        Row(
+                            modifier = Modifier.padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf("Rich Insights" to 1, "Orders & Sync (${orders.size})" to 0).forEach { (lbl, idx) ->
+                                val isSel = analyzeMode == idx
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (isSel) ovSubCs.surfaceInverted else Color.Transparent,
+                                    modifier = Modifier.weight(1f).clickable { analyzeMode = idx }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
+                                        Text(
+                                            text = lbl,
+                                            color = if (isSel) ovSubCs.textInverted else ovSubCs.textSecondary,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -51,6 +51,9 @@ import com.ledgekit.app.data.WeightPersonProfile
 import com.ledgekit.app.data.WeightTrackerSnapshot
 import com.ledgekit.app.data.WeightTrackerStore
 import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
+import com.ledgekit.app.ui.components.TactileFloatingPillBadge
+import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
 import com.ledgekit.app.data.DateTimeFormatters
@@ -121,8 +124,9 @@ fun WeightTrackerScreen(
     }
     val entriesDesc = remember(analytics) { analytics.entriesAsc.reversed() }
 
+    val cs = LedgeKitDesign.colors
     Scaffold(
-        containerColor = D3Colors.DarkBgApp,
+        containerColor = cs.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -177,7 +181,7 @@ fun WeightTrackerScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .imePadding()
-                .background(D3Colors.DarkBgApp),
+                .background(cs.background),
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -194,11 +198,11 @@ fun WeightTrackerScreen(
                         snapshot.profiles.forEach { profile ->
                             val sel = profile.name.equals(selectedPerson, ignoreCase = true)
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (sel) Color(0xFF312E59) else D3Colors.DarkBgCard,
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (sel) cs.surfaceInverted else cs.surfacePrimary,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (sel) Color(0xFFA78BFA) else D3Colors.DarkBorderSubtle
+                                    if (sel) cs.surfaceInverted else cs.borderPrimary
                                 ),
                                 modifier = Modifier.combinedClickable(
                                     onClick = { selectedPerson = profile.name },
@@ -213,19 +217,19 @@ fun WeightTrackerScreen(
                                 )
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Person,
                                         contentDescription = null,
-                                        tint = if (sel) Color(0xFFDDD6FE) else Color(0xFF94A3B8),
+                                        tint = if (sel) cs.textInverted else cs.textSecondary,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Text(
                                         text = profile.name,
-                                        color = if (sel) Color.White else Color(0xFFCBD5E1),
+                                        color = if (sel) cs.textInverted else cs.textSecondary,
                                         fontSize = 12.sp,
                                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
                                     )
@@ -247,16 +251,21 @@ fun WeightTrackerScreen(
                 }
             }
 
-            // Current Weight + Change Hero Card
+            // Current Weight + Change Sky-Blue Velocity Hero Card
             item {
+                val heroInk = TactileVelocityTokens.skyHeroInk()
+                val heroMuted = TactileVelocityTokens.skyHeroMutedInk()
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = D3Colors.DarkBgCard,
-                    border = BorderStroke(1.dp, D3Colors.DarkBorderSubtle),
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(TactileVelocityTokens.skyHeroBrush())
+                            .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
@@ -265,10 +274,10 @@ fun WeightTrackerScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text("${selectedPerson.uppercase()} • CURRENT WEIGHT", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("${selectedPerson.uppercase()} • CURRENT WEIGHT", color = heroMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text(
                                     text = analytics.currentWeightKg?.let { String.format(Locale.US, "%.1f kg", it) } ?: "— kg",
-                                    color = D3Colors.DarkTextPrimary,
+                                    color = heroInk,
                                     fontSize = 32.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )

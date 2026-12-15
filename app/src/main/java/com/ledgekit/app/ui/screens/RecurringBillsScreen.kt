@@ -41,6 +41,10 @@ import com.ledgekit.app.data.RecurringBillsStore
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
+import com.ledgekit.app.ui.components.TactileChunkedSquareMeter
+import com.ledgekit.app.ui.components.TactileFloatingPillBadge
+import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
 import com.ledgekit.app.data.DateTimeFormatters
@@ -107,8 +111,9 @@ fun RecurringBillsScreen(
     }
     val resolvedWalletId = defaultWalletId ?: wallets.firstOrNull()?.id ?: 1L
 
+    val cs = LedgeKitDesign.colors
     Scaffold(
-        containerColor = D3Colors.DarkBgApp,
+        containerColor = cs.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -163,38 +168,69 @@ fun RecurringBillsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .imePadding()
-                .background(D3Colors.DarkBgApp),
+                .background(cs.background),
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // KPI Summary Row
+            // Lime-Green Tactile Bills Hero Card + 14-block Auto-Log Coverage Meter
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                val activeCount = bills.count { it.isActive }.coerceAtLeast(1)
+                val autoRatio = (autoLogCount.toFloat() / activeCount.toFloat()).coerceIn(0f, 1f)
+                val limeInk = TactileVelocityTokens.limeHeroInk()
+                val limeSub = TactileVelocityTokens.limeHeroSubInk()
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, TactileVelocityTokens.limeHeroBorder()),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    BillKpiCard(
-                        label = "Monthly Fixed",
-                        value = "$defaultCurrencySymbol${String.format(Locale.US, "%.0f", monthlyTotal)}",
-                        accent = D3Colors.SignalBright,
-                        modifier = Modifier.weight(1.2f)
-                    )
-                    BillKpiCard(
-                        label = "Due Soon",
-                        value = "$dueSoonCount",
-                        accent = if (dueSoonCount > 0) Color(0xFFFBBF24) else Color(0xFF34D399),
-                        modifier = Modifier.weight(0.9f)
-                    )
-                    BillKpiCard(
-                        label = "Auto-Log",
-                        value = "$autoLogCount",
-                        accent = Color(0xFF34D399),
-                        modifier = Modifier.weight(0.9f)
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(TactileVelocityTokens.limeHeroBrush())
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("MONTHLY FIXED", color = limeSub, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = "$defaultCurrencySymbol${String.format(Locale.US, "%.0f", monthlyTotal)}",
+                                    color = limeInk,
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                TactileFloatingPillBadge(
+                                    text = "$dueSoonCount due soon",
+                                    containerColor = if (dueSoonCount > 0) TactileVelocityTokens.pastelAmberBg() else TactileVelocityTokens.limeFloatingStripBg(),
+                                    contentColor = if (dueSoonCount > 0) TactileVelocityTokens.pastelAmberText() else limeInk
+                                )
+                                TactileFloatingPillBadge(
+                                    text = "$autoLogCount auto",
+                                    containerColor = TactileVelocityTokens.limeActiveDayBg(),
+                                    contentColor = TactileVelocityTokens.limeActiveDayText()
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Auto-Log Coverage", color = limeSub, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            TactileChunkedSquareMeter(fillFraction = autoRatio)
+                        }
+                    }
                 }
             }
 
-            // Filter Pills
+            // Dark-Ink Segmented Filter Pills
             item {
                 Row(
                     modifier = Modifier
@@ -210,17 +246,17 @@ fun RecurringBillsScreen(
                     ).forEach { (label, idx) ->
                         val selected = filterMode == idx
                         Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = if (selected) D3Colors.SignalPrimary else D3Colors.DarkBgCard,
-                            border = BorderStroke(1.dp, if (selected) D3Colors.SignalBright else D3Colors.DarkBorderSubtle),
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (selected) cs.surfaceInverted else cs.surfacePrimary,
+                            border = BorderStroke(1.dp, if (selected) cs.surfaceInverted else cs.borderPrimary),
                             modifier = Modifier.clickable { filterMode = idx }
                         ) {
                             Text(
                                 text = label,
-                                color = if (selected) Color.White else Color(0xFF94A3B8),
+                                color = if (selected) cs.textInverted else cs.textSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
                             )
                         }
                     }

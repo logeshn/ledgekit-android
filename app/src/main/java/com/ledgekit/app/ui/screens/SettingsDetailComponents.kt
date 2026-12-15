@@ -51,7 +51,11 @@ import java.time.YearMonth
 import java.util.Date
 import java.util.Locale
 import com.ledgekit.app.data.*
+import com.ledgekit.app.ui.components.TactileFloatingPillBadge
+import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.viewmodel.FinanceUiState
 
@@ -64,21 +68,26 @@ internal fun MoreHubTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val cs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.height(58.dp).clickable { onClick() }
+        shape = RoundedCornerShape(18.dp),
+        color = cs.surfacePrimary,
+        border = BorderStroke(1.dp, cs.borderPrimary),
+        modifier = modifier.height(60.dp).d3SpringPress(pressedScale = 0.97f, onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-            Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Icon(icon, contentDescription = null, tint = TactileVelocityTokens.royalBlueCta, modifier = Modifier.size(20.dp))
+            Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = cs.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (!badge.isNullOrBlank() && badge != "0") {
-                Text(badge, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                TactileFloatingPillBadge(
+                    text = badge,
+                    containerColor = TactileVelocityTokens.pastelBlueBg(),
+                    contentColor = TactileVelocityTokens.pastelBlueText()
+                )
             }
         }
     }
@@ -91,11 +100,12 @@ internal fun EditDataGridTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val cs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.height(104.dp).clickable { onClick() }
+        shape = RoundedCornerShape(20.dp),
+        color = cs.surfacePrimary,
+        border = BorderStroke(1.dp, cs.borderPrimary),
+        modifier = modifier.height(104.dp).d3SpringPress(pressedScale = 0.97f, onClick = onClick)
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(10.dp),

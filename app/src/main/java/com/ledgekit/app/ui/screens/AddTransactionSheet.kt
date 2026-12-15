@@ -45,6 +45,8 @@ import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
+import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateOnly
 import com.ledgekit.app.ui.theme.D3Colors
@@ -519,55 +521,64 @@ fun AddTransactionSheet(
                     }
                 }
 
-                // Segmented Type Tabs: Expense | Income | Transfer (Cashew style)
+                // Floating Tactile Segmented Type Pills: Expense | Income | Transfer
                 val primaryType = when (txType) {
                     TxType.INCOME -> TxType.INCOME
                     TxType.TRANSFER -> TxType.TRANSFER
                     else -> TxType.EXPENSE
                 }
-                Row(
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = sheetCs.surfacePrimary,
+                    border = BorderStroke(1.dp, sheetCs.borderPrimary),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(sheetCs.surfacePrimary)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    val tabs = listOf(
-                        Triple(TxType.EXPENSE, "Expense", Color(0xFFEF4444)),
-                        Triple(TxType.INCOME, "Income", Color(0xFF10B981)),
-                        Triple(TxType.TRANSFER, "Transfer", Color(0xFF60A5FA))
-                    )
-                    tabs.forEach { (typeKey, label, dotColor) ->
-                        val selected = primaryType == typeKey
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .background(if (selected) sheetCs.surfaceSecondary else Color.Transparent)
-                                .clickable {
-                                    txType = typeKey
-                                    if (typeKey == TxType.TRANSFER) categorySelected = true
-                                }
-                                .padding(vertical = 13.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Row(
+                        modifier = Modifier.padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val tabs = listOf(
+                            Triple(TxType.EXPENSE, "Expense", Color(0xFFEF4444)),
+                            Triple(TxType.INCOME, "Income", Color(0xFF10B981)),
+                            Triple(TxType.TRANSFER, "Transfer", Color(0xFF60A5FA))
+                        )
+                        tabs.forEach { (typeKey, label, dotColor) ->
+                            val selected = primaryType == typeKey
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (selected) sheetCs.surfaceInverted else Color.Transparent)
+                                    .clickable {
+                                        txType = typeKey
+                                        if (typeKey == TxType.TRANSFER) categorySelected = true
+                                    }
+                                    .padding(vertical = 10.dp)
                             ) {
-                                Icon(
-                                    imageVector = when (typeKey) {
-                                        TxType.EXPENSE -> Icons.Default.ArrowDropDown
-                                        TxType.INCOME -> Icons.Default.ArrowDropUp
-                                        else -> Icons.Default.SwapHoriz
-                                    },
-                                    contentDescription = null,
-                                    tint = if (selected) dotColor else Color(0xFF64748B),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    label,
-                                    color = if (selected) sheetCs.textPrimary else Color(0xFF7B8499),
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                    fontSize = 14.sp
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = when (typeKey) {
+                                            TxType.EXPENSE -> Icons.Default.ArrowDropDown
+                                            TxType.INCOME -> Icons.Default.ArrowDropUp
+                                            else -> Icons.Default.SwapHoriz
+                                        },
+                                        contentDescription = null,
+                                        tint = if (selected) dotColor else sheetCs.textTertiary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        label,
+                                        color = if (selected) sheetCs.textInverted else sheetCs.textSecondary,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 13.sp
+                                    )
+                                }
                             }
                         }
                     }
@@ -1096,7 +1107,7 @@ fun AddTransactionSheet(
                     Spacer(Modifier.height(12.dp))
                 }
 
-                // Bottom Full-Width CTA Bar (Cashew style)
+                // Bottom Tactile Royal-Blue Pill CTA
                 val bottomCtaLabel = when {
                     txType != TxType.TRANSFER && !categorySelected -> "Select Category"
                     amtVal <= 0.0 -> "Enter Amount"
@@ -1104,28 +1115,37 @@ fun AddTransactionSheet(
                     else -> "Add Transaction"
                 }
                 Box(
-                    contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            if (transferInvalid) Color(0xFF333745) else Color(0xFFD5B7D6),
-                            RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
-                        )
-                        .clickable(enabled = !transferInvalid) {
-                            when {
-                                txType != TxType.TRANSFER && !categorySelected -> step = CashewAddStep.SELECT_CATEGORY
-                                amtVal <= 0.0 -> step = CashewAddStep.ENTER_AMOUNT
-                                else -> commitTransaction()
-                            }
-                        }
-                        .padding(vertical = 18.dp)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
-                    Text(
-                        bottomCtaLabel,
-                        color = if (transferInvalid) Color(0xFF94A3B8) else Color(0xFF231829),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (transferInvalid) sheetCs.surfaceSecondary else TactileVelocityTokens.royalBlueCta,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .d3SpringPress(pressedScale = 0.98f) {
+                                if (!transferInvalid) {
+                                    when {
+                                        txType != TxType.TRANSFER && !categorySelected -> step = CashewAddStep.SELECT_CATEGORY
+                                        amtVal <= 0.0 -> step = CashewAddStep.ENTER_AMOUNT
+                                        else -> commitTransaction()
+                                    }
+                                }
+                            }
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(vertical = 15.dp)
+                        ) {
+                            Text(
+                                bottomCtaLabel,
+                                color = if (transferInvalid) sheetCs.textDisabled else Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                        }
+                    }
                 }
             }
 

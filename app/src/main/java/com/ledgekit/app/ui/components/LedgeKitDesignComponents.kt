@@ -422,9 +422,10 @@ fun LedgeKitFloatingNavBar(
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            shape = RoundedCornerShape(LedgeKitRadius.R24),
-            color = cs.surfacePrimary.copy(alpha = 0.94f),
+            shape = RoundedCornerShape(999.dp),
+            color = cs.surfacePrimary.copy(alpha = 0.96f),
             border = BorderStroke(1.dp, cs.borderPrimary),
+            shadowElevation = 6.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -437,12 +438,12 @@ fun LedgeKitFloatingNavBar(
                 items.forEach { item ->
                     val selected = item.index == selectedIndex
                     val pillColor by animateColorAsState(
-                        targetValue = if (selected) cs.surfaceSecondary else Color.Transparent,
+                        targetValue = if (selected) cs.surfaceInverted else Color.Transparent,
                         animationSpec = LedgeKitMotion.stateTween(),
                         label = "lkNavPill"
                     )
                     val tint by animateColorAsState(
-                        targetValue = if (selected) cs.textPrimary else cs.textTertiary,
+                        targetValue = if (selected) cs.textInverted else cs.textTertiary,
                         animationSpec = LedgeKitMotion.stateTween(),
                         label = "lkNavTint"
                     )
@@ -453,7 +454,6 @@ fun LedgeKitFloatingNavBar(
                         animationSpec = LedgeKitMotion.stateTween(),
                         label = "lkNavScale"
                     )
-                    val itemRadius = LedgeKitRadius.nested(LedgeKitRadius.R24, LedgeKitSpacing.S75)
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -462,7 +462,7 @@ fun LedgeKitFloatingNavBar(
                                 scaleX = scale
                                 scaleY = scale
                             }
-                            .clip(RoundedCornerShape(itemRadius))
+                            .clip(RoundedCornerShape(999.dp))
                             .background(pillColor)
                             .clickable(
                                 interactionSource = interaction,
