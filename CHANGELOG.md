@@ -1,3 +1,8 @@
+## [6.0.21] - 2026-12-15 (versionCode 208)
+### Improved
+- **Zero Dark-Only Card/Border Hexes Across Secondary Screens**: Replaced all remaining hardcoded dark surface and border hexes (`0xFF10131C`, `0xFF181D2B`, `0xFF1E2436`, `0xFF1E2433`, `0xFF1D2333`, `0xFF1B2030`, `0xFF1F2638`, `0xFF121A24`, `0xFF151B2B`, `0xFF262D40`, `0xFF2B344D`, `0xFF1F2433`) across `MileageCalculatorScreen`, `OrderVaultScreen`, `OrderVaultInsightsView`, `RecurringBillsScreen`, `WeightTrackerScreen`, and `CalendarScreen` with theme-aware `D3Colors` tokens.
+- **Screen Modularization (`MileageCalculatorDialogs.kt`, `WeightTrackerDialogs.kt`)**: Extracted `OdometerScanResultDialog` / `MileageKpiCard` from `MileageCalculatorScreen.kt` and `PersonProfileDialog` / `WeightStatChip` from `WeightTrackerScreen.kt` into dedicated files.
+
 ## [6.0.20] - 2026-12-15 (versionCode 207)
 ### Improved
 - **Theme-Aware TopAppBars & Home Cards**: Replaced remaining hardcoded dark `TopAppBar` container colors (`0xFF10131C`) in `MileageCalculatorScreen`, `RecurringBillsScreen`, `SplitBillsScreen`, and `WeightTrackerScreen` with `D3Colors.DarkBgWindow`, and updated `HomeScreen`'s empty-state card and `TxRow` cards from `0xFF161922` to `D3Colors.DarkBgCard` + `D3Colors.DarkTextPrimary`.

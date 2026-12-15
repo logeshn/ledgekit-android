@@ -264,7 +264,7 @@ fun MileageCalculatorScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF10131C))
+                    .background(D3Colors.DarkBgWindow)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -275,8 +275,8 @@ fun MileageCalculatorScreen(
                     val isSel = activeTab == idx
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSel) D3Colors.SignalPrimary else Color(0xFF181D2B),
-                        border = BorderStroke(1.dp, if (isSel) D3Colors.SignalBright else Color(0xFF262D40)),
+                        color = if (isSel) D3Colors.SignalPrimary else D3Colors.DarkBgCard,
+                        border = BorderStroke(1.dp, if (isSel) D3Colors.SignalBright else D3Colors.DarkBorderSubtle),
                         modifier = Modifier
                             .weight(1f)
                             .clickable { activeTab = idx }
@@ -473,7 +473,7 @@ fun MileageCalculatorScreen(
                                 // Result Highlight Card
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
-                                    color = Color(0xFF0E1B1A),
+                                    color = D3Colors.DarkBgElevated,
                                     border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.55f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -594,7 +594,7 @@ fun MileageCalculatorScreen(
                                             val isSel = ridersCount == cnt
                                             Surface(
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = if (isSel) D3Colors.SignalPrimary else Color(0xFF1E2436),
+                                                color = if (isSel) D3Colors.SignalPrimary else D3Colors.DarkBgElevated,
                                                 modifier = Modifier.clickable { ridersCount = cnt }
                                             ) {
                                                 Text(
@@ -676,7 +676,7 @@ fun MileageCalculatorScreen(
                                         color = if (isSel) Color(0xFF312E59) else D3Colors.DarkBgCard,
                                         border = BorderStroke(
                                             1.dp,
-                                            if (isSel) D3Colors.SignalBright else Color(0xFF2B344D)
+                                            if (isSel) D3Colors.SignalBright else D3Colors.DarkBorderSubtle
                                         ),
                                         modifier = Modifier.combinedClickable(
                                             onClick = { selectedVehicle = v },
@@ -1687,201 +1687,5 @@ fun MileageCalculatorScreen(
                 TextButton(onClick = { adaptingMetric = null }) { Text("Cancel") }
             }
         )
-    }
-}
-
-@Composable
-private fun OdometerScanResultDialog(
-    result: OdometerScanResult,
-    onDismiss: () -> Unit,
-    onPickKm: (Long) -> Unit
-) {
-    var selectedIdx by remember(result) { mutableIntStateOf(0) }
-    var meterMode by remember(result) {
-        mutableStateOf(
-            if (result.detectedAnalogDial) SpeedometerMode.ANALOG else SpeedometerMode.AUTO
-        )
-    }
-    var manualDropOverride by remember(result, selectedIdx, meterMode) { mutableStateOf<Boolean?>(null) }
-
-    val activeCandidate: OdometerCandidate = result.candidates[selectedIdx.coerceIn(0, result.candidates.lastIndex)]
-    val effectiveDrop = manualDropOverride ?: when (meterMode) {
-        SpeedometerMode.AUTO -> activeCandidate.defaultDropLastDigit
-        SpeedometerMode.ANALOG -> !activeCandidate.hadDecimalTenth && activeCandidate.droppedLastDigitKm != null
-        SpeedometerMode.DIGITAL -> false
-    }
-    val resolvedKm = activeCandidate.resolvedKm(meterMode, manualDropOverride)
-    var editableKmText by remember(result, selectedIdx, meterMode, manualDropOverride) {
-        mutableStateOf(resolvedKm.toString())
-    }
-    val parsedKm = editableKmText.trim().toLongOrNull()?.takeIf { it > 0L }
-    val isManuallyEdited = parsedKm != null && parsedKm != resolvedKm
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Column {
-                Text("Picked Odometer Reading", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-                Text(
-                    text = if (result.detectedAnalogDial) "Analog speedometer dial detected" else "Digital / cluster meter detected",
-                    fontSize = 11.sp,
-                    color = Color(0xFF94A3B8)
-                )
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Big Detected KM preview card
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFF0E1B1A),
-                    border = BorderStroke(1.2.dp, Color(0xFF10B981)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "${activeCandidate.label.uppercase(Locale.US)} READING",
-                            color = Color(0xFF6EE7B7),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "${parsedKm ?: resolvedKm} km",
-                            color = D3Colors.DarkTextPrimary,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = if (isManuallyEdited) {
-                                "Edited from scanned ${activeCandidate.rawToken}"
-                            } else if (effectiveDrop && activeCandidate.droppedLastDigitKm != null) {
-                                "Raw ${activeCandidate.rawToken} → ignored last 1/10th digit"
-                            } else if (activeCandidate.hadDecimalTenth) {
-                                "Raw ${activeCandidate.rawToken} → stripped decimal tenth"
-                            } else {
-                                "Raw ${activeCandidate.rawToken} (full km)"
-                            },
-                            color = Color(0xFF94A3B8),
-                            fontSize = 11.sp
-                        )
-                    }
-                }
-
-                // Direct manual edit field so misread digits can be corrected in place
-                OutlinedTextField(
-                    value = editableKmText,
-                    onValueChange = { raw ->
-                        val digitsOnly = raw.filter { it.isDigit() }.take(7)
-                        editableKmText = digitsOnly
-                    },
-                    label = { Text("Edit scanned reading (km)") },
-                    suffix = { Text("km", color = Color(0xFF94A3B8), fontSize = 12.sp) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // Meter Type Presets: Auto | Analog (Drop Last) | Digital (Full km)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(SpeedometerMode.entries) { mode ->
-                        FilterChip(
-                            selected = meterMode == mode,
-                            onClick = {
-                                meterMode = mode
-                                manualDropOverride = null
-                            },
-                            label = { Text(mode.label, fontSize = 11.sp) }
-                        )
-                    }
-                }
-
-                // Explicit toggle for ignoring last digit (1/10th km wheel)
-                if (activeCandidate.droppedLastDigitKm != null && !activeCandidate.hadDecimalTenth) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { manualDropOverride = !effectiveDrop },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Ignore last digit (1/10th km)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "Turn ON for analog white/red tenth digit (${activeCandidate.fullKm} → ${activeCandidate.droppedLastDigitKm} km)",
-                                fontSize = 10.sp,
-                                color = Color(0xFF94A3B8)
-                            )
-                        }
-                        Switch(
-                            checked = effectiveDrop,
-                            onCheckedChange = { manualDropOverride = it }
-                        )
-                    }
-                }
-
-                // Other detected numbers from the photo
-                if (result.candidates.size > 1) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Other numbers found in photo:", fontSize = 11.sp, color = Color(0xFF94A3B8))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(result.candidates.indices.toList()) { idx ->
-                                val c = result.candidates[idx]
-                                val preview = c.resolvedKm(meterMode, null)
-                                FilterChip(
-                                    selected = selectedIdx == idx,
-                                    onClick = {
-                                        selectedIdx = idx
-                                        manualDropOverride = null
-                                    },
-                                    label = { Text("${c.label}: $preview km", fontSize = 11.sp) }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { parsedKm?.let { onPickKm(it) } },
-                enabled = parsedKm != null,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
-            ) {
-                Text(
-                    text = if (parsedKm != null) "Use $parsedKm km" else "Enter valid km",
-                    color = Color(0xFF052E16),
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
-    )
-}
-
-@Composable
-private fun MileageKpiCard(
-    label: String,
-    value: String,
-    sub: String,
-    accent: Color,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = D3Colors.DarkBgCard,
-        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
-        modifier = modifier
-    ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, color = Color(0xFF94A3B8), fontSize = 11.sp)
-            Text(value, color = accent, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
     }
 }

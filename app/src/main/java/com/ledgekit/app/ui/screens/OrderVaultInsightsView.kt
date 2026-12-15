@@ -745,7 +745,7 @@ fun OrderVaultInsightsView(
                                 Spacer(Modifier.width(10.dp))
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = if (isGrpStatsOpen) grp.accent.copy(alpha = 0.2f) else Color(0xFF1D2333),
+                                    color = if (isGrpStatsOpen) grp.accent.copy(alpha = 0.2f) else D3Colors.DarkBgElevated,
                                     modifier = Modifier.clickable {
                                         expandedKey = if (isGrpStatsOpen) null else grp.id
                                     }
@@ -778,7 +778,7 @@ fun OrderVaultInsightsView(
                                         val subPct = if (grp.estimatedSpend > 0) ((sub.estimatedSpend / grp.estimatedSpend) * 100.0).roundToInt() else 0
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = Color(0xFF1B2030),
+                                            color = D3Colors.DarkBgCard,
                                             border = BorderStroke(if (subOpen) 1.dp else 0.5.dp, if (subOpen) grp.accent else Color(0xFF2B3245)),
                                             modifier = Modifier.fillMaxWidth().clickable {
                                                 expandedKey = if (subOpen) null else sub.id
@@ -818,7 +818,7 @@ fun OrderVaultInsightsView(
                                     if (grp.subItems.size > 15 && query.isBlank()) {
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = Color(0xFF1F2638),
+                                            color = D3Colors.DarkBgElevated,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clickable {

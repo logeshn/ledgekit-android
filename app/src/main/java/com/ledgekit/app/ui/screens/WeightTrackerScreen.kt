@@ -191,7 +191,7 @@ fun WeightTrackerScreen(
                                 color = if (sel) Color(0xFF312E59) else D3Colors.DarkBgCard,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (sel) Color(0xFFA78BFA) else Color(0xFF2B344D)
+                                    if (sel) Color(0xFFA78BFA) else D3Colors.DarkBorderSubtle
                                 ),
                                 modifier = Modifier.combinedClickable(
                                     onClick = { selectedPerson = profile.name },
@@ -245,7 +245,7 @@ fun WeightTrackerScreen(
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = D3Colors.DarkBgCard,
-                    border = BorderStroke(1.dp, Color(0xFF262D40)),
+                    border = BorderStroke(1.dp, D3Colors.DarkBorderSubtle),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -318,7 +318,7 @@ fun WeightTrackerScreen(
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = D3Colors.DarkBgCard,
-                    border = BorderStroke(1.dp, Color(0xFF262D40)),
+                    border = BorderStroke(1.dp, D3Colors.DarkBorderSubtle),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showEditPersonDialog = true }
@@ -461,8 +461,8 @@ fun WeightTrackerScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFF121A24),
-                    border = BorderStroke(1.dp, Color(0xFF1E3A5F)),
+                    color = D3Colors.DarkBgElevated,
+                    border = BorderStroke(1.dp, D3Colors.DarkBorderSubtle),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -547,7 +547,7 @@ fun WeightTrackerScreen(
                         Surface(
                             shape = RoundedCornerShape(99.dp),
                             color = if (sel) Color(0xFF8B5CF6) else D3Colors.DarkBgCard,
-                            border = BorderStroke(1.dp, if (sel) Color(0xFFA78BFA) else Color(0xFF262D40)),
+                            border = BorderStroke(1.dp, if (sel) Color(0xFFA78BFA) else D3Colors.DarkBorderSubtle),
                             modifier = Modifier.clickable { rangeDays = days }
                         ) {
                             Text(
@@ -589,6 +589,7 @@ fun WeightTrackerScreen(
                             val span = (maxVal - minVal).coerceAtLeast(1.0)
 
                             val chartDotBg = D3Colors.DarkBgApp
+                            val chartGridColor = D3Colors.DarkBorderSubtle
                             Canvas(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -605,7 +606,7 @@ fun WeightTrackerScreen(
                                 for (i in 0..2) {
                                     val gy = padY + usableH * (i / 2f)
                                     drawLine(
-                                        color = Color(0xFF262D40),
+                                        color = chartGridColor,
                                         start = Offset(padX, gy),
                                         end = Offset(w - padX, gy),
                                         strokeWidth = 1.5f
@@ -842,7 +843,7 @@ fun WeightTrackerScreen(
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF1E2433),
+                        color = D3Colors.DarkBgElevated,
                         border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1023,226 +1024,5 @@ fun WeightTrackerScreen(
                 showGuide = false
             }
         )
-    }
-}
-
-@Composable
-private fun PersonProfileDialog(
-    title: String,
-    initialProfile: WeightPersonProfile,
-    canDelete: Boolean,
-    onDismiss: () -> Unit,
-    onSave: (WeightPersonProfile) -> Unit,
-    onDelete: () -> Unit
-) {
-    val context = LocalContext.current
-    var name by remember(initialProfile) { mutableStateOf(initialProfile.name) }
-    var useFeetInches by remember { mutableStateOf(false) }
-    var heightCmStr by remember(initialProfile) {
-        mutableStateOf(if (initialProfile.heightCm > 0.0) String.format(Locale.US, "%.0f", initialProfile.heightCm) else "")
-    }
-    var feetStr by remember(initialProfile) {
-        mutableStateOf(
-            if (initialProfile.heightCm > 0.0) {
-                ((initialProfile.heightCm / 2.54) / 12.0).toInt().toString()
-            } else ""
-        )
-    }
-    var inchesStr by remember(initialProfile) {
-        mutableStateOf(
-            if (initialProfile.heightCm > 0.0) {
-                String.format(Locale.US, "%.0f", (initialProfile.heightCm / 2.54) % 12.0)
-            } else ""
-        )
-    }
-    var goalWeightStr by remember(initialProfile) {
-        mutableStateOf(if (initialProfile.goalWeightKg > 0.0) String.format(Locale.US, "%.1f", initialProfile.goalWeightKg) else "")
-    }
-    var ageStr by remember(initialProfile) {
-        mutableStateOf(if (initialProfile.age > 0) initialProfile.age.toString() else "")
-    }
-    var gender by remember(initialProfile) { mutableStateOf(initialProfile.gender) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = D3Colors.DarkBgCard,
-        titleContentColor = D3Colors.DarkTextPrimary,
-        textContentColor = D3Colors.DarkTextSecondary,
-        title = { Text(title, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Name (e.g., Me, Spouse, Mom)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Height (for BMI)", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("cm" to false, "ft / in" to true).forEach { (label, isFt) ->
-                            val sel = useFeetInches == isFt
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (sel) D3Colors.SignalPrimary else Color(0xFF1E2433),
-                                modifier = Modifier.clickable { useFeetInches = isFt }
-                            ) {
-                                Text(
-                                    text = label,
-                                    color = if (sel) Color.White else Color(0xFFCBD5E1),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (!useFeetInches) {
-                    OutlinedTextField(
-                        value = heightCmStr,
-                        onValueChange = { heightCmStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text("Height (cm, e.g. 172)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = feetStr,
-                            onValueChange = { feetStr = it.filter { ch -> ch.isDigit() } },
-                            label = { Text("Feet (e.g. 5)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = inchesStr,
-                            onValueChange = { inchesStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                            label = { Text("Inches (e.g. 8)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = goalWeightStr,
-                        onValueChange = { goalWeightStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text("Goal kg (opt)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = ageStr,
-                        onValueChange = { ageStr = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("Age (opt)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(0.8f)
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Male", "Female", "Other").forEach { g ->
-                        val sel = gender.equals(g, ignoreCase = true)
-                        Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = if (sel) Color(0xFF8B5CF6) else Color(0xFF1E2433),
-                            modifier = Modifier.clickable { gender = if (sel) "" else g }
-                        ) {
-                            Text(
-                                text = g,
-                                color = if (sel) Color.White else Color(0xFFCBD5E1),
-                                fontSize = 11.sp,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val cleanName = name.trim()
-                    if (cleanName.isBlank()) {
-                        Toast.makeText(context, "Enter a name", Toast.LENGTH_SHORT).show()
-                        return@Button
-                    }
-                    val resolvedCm = if (useFeetInches) {
-                        val ft = feetStr.toIntOrNull() ?: 0
-                        val inc = inchesStr.toDoubleOrNull() ?: 0.0
-                        if (ft > 0) WeightTrackerStore.feetInchesToCm(ft, inc) else 0.0
-                    } else {
-                        heightCmStr.toDoubleOrNull() ?: 0.0
-                    }
-                    onSave(
-                        WeightPersonProfile(
-                            name = cleanName,
-                            heightCm = resolvedCm.coerceAtLeast(0.0),
-                            goalWeightKg = (goalWeightStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
-                            age = (ageStr.toIntOrNull() ?: 0).coerceAtLeast(0),
-                            gender = gender
-                        )
-                    )
-                }
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (canDelete) {
-                    TextButton(onClick = onDelete) {
-                        Text("Delete", color = Color(0xFFFB7185))
-                    }
-                }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-            }
-        }
-    )
-}
-
-@Composable
-private fun WeightStatChip(
-    label: String,
-    valueKg: Double?,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = Color(0xFF0E121B),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(label, color = Color(0xFF64748B), fontSize = 10.sp)
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = valueKg?.let { String.format(Locale.US, "%.1f", it) } ?: "—",
-                color = D3Colors.DarkTextPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
     }
 }

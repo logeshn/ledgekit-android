@@ -589,7 +589,7 @@ fun CalendarScreen(
                             )
                         }
                     }
-                    HorizontalDivider(color = Color(0xFF1F2433), thickness = 1.dp)
+                    HorizontalDivider(color = D3Colors.DarkBorderSubtle, thickness = 1.dp)
                 }
             }
 
@@ -613,7 +613,7 @@ fun CalendarScreen(
                             )
                         }
                     }
-                    HorizontalDivider(color = Color(0xFF1F2433), thickness = 1.dp)
+                    HorizontalDivider(color = D3Colors.DarkBorderSubtle, thickness = 1.dp)
                 }
             }
 
@@ -636,7 +636,7 @@ fun CalendarScreen(
                             )
                         }
                     }
-                    HorizontalDivider(color = Color(0xFF1F2433), thickness = 1.dp)
+                    HorizontalDivider(color = D3Colors.DarkBorderSubtle, thickness = 1.dp)
                 }
             }
 
@@ -993,7 +993,7 @@ fun CalendarScreen(
                 displayedTxs.filter { it.id in selectedTxIds }
             }
             Surface(
-                color = Color(0xFF151B2B),
+                color = D3Colors.DarkBgElevated,
                 border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
                 modifier = Modifier.fillMaxWidth()
             ) {

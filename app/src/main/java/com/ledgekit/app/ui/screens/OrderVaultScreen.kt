@@ -430,7 +430,7 @@ fun OrderVaultScreen(
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFF10131C))
+                        .background(D3Colors.DarkBgWindow)
                         .padding(horizontal = 10.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
@@ -439,8 +439,8 @@ fun OrderVaultScreen(
                         val brandColor = Color(platform.accentHex)
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = if (isSel) brandColor.copy(alpha = 0.2f) else Color(0xFF181D2B),
-                            border = BorderStroke(1.dp, if (isSel) brandColor else Color(0xFF262D40)),
+                            color = if (isSel) brandColor.copy(alpha = 0.2f) else D3Colors.DarkBgCard,
+                            border = BorderStroke(1.dp, if (isSel) brandColor else D3Colors.DarkBorderSubtle),
                             modifier = Modifier.clickable {
                                 isFetchingAll = false
                                 selectedPlatformName = platform.name
@@ -500,7 +500,7 @@ fun OrderVaultScreen(
 
                 if (swiggyCaptureState.isCapturing) {
                     Surface(
-                        color = Color(0xFF0F2922),
+                        color = D3Colors.DarkBgElevated,
                         border = BorderStroke(0.8.dp, Color(0xFF10B981)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -777,7 +777,7 @@ fun OrderVaultScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF10131C))
+                            .background(D3Colors.DarkBgWindow)
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -785,8 +785,8 @@ fun OrderVaultScreen(
                             val isSel = analyzeMode == idx
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (isSel) D3Colors.SignalPrimary else Color(0xFF181D2B),
-                                border = BorderStroke(1.dp, if (isSel) D3Colors.SignalBright else Color(0xFF262D40)),
+                                color = if (isSel) D3Colors.SignalPrimary else D3Colors.DarkBgCard,
+                                border = BorderStroke(1.dp, if (isSel) D3Colors.SignalBright else D3Colors.DarkBorderSubtle),
                                 modifier = Modifier.weight(1f).clickable { analyzeMode = idx }
                             ) {
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {

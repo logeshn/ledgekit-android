@@ -200,7 +200,7 @@ fun RecurringBillsScreen(
                         Surface(
                             shape = RoundedCornerShape(99.dp),
                             color = if (selected) D3Colors.SignalPrimary else D3Colors.DarkBgCard,
-                            border = BorderStroke(1.dp, if (selected) D3Colors.SignalBright else Color(0xFF262D40)),
+                            border = BorderStroke(1.dp, if (selected) D3Colors.SignalBright else D3Colors.DarkBorderSubtle),
                             modifier = Modifier.clickable { filterMode = idx }
                         ) {
                             Text(
@@ -357,7 +357,7 @@ fun RecurringBillsScreen(
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(99.dp),
-                                        color = Color(0xFF1E2433)
+                                        color = D3Colors.DarkBgElevated
                                     ) {
                                         Text(
                                             text = "Alert ${bill.remindDaysBefore}d before",
@@ -565,7 +565,7 @@ private fun AddOrEditBillDialog(
                         val sel = tag == t
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = if (sel) D3Colors.SignalPrimary else Color(0xFF1E2433),
+                            color = if (sel) D3Colors.SignalPrimary else D3Colors.DarkBgElevated,
                             modifier = Modifier.clickable {
                                 tag = t
                                 if (name.isBlank()) name = t.label
@@ -608,7 +608,7 @@ private fun AddOrEditBillDialog(
                         val sel = cycle == c
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (sel) D3Colors.SignalPrimary else Color(0xFF1E2433),
+                            color = if (sel) D3Colors.SignalPrimary else D3Colors.DarkBgElevated,
                             modifier = Modifier.clickable { cycle = c }
                         ) {
                             Text(
@@ -625,7 +625,7 @@ private fun AddOrEditBillDialog(
                 // Due date picker button
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF1E2433),
+                    color = D3Colors.DarkBgElevated,
                     border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -667,7 +667,7 @@ private fun AddOrEditBillDialog(
                             val sel = walletId == w.id
                             Surface(
                                 shape = RoundedCornerShape(99.dp),
-                                color = if (sel) Color(0xFF10B981) else Color(0xFF1E2433),
+                                color = if (sel) Color(0xFF10B981) else D3Colors.DarkBgElevated,
                                 modifier = Modifier.clickable { walletId = w.id }
                             ) {
                                 Text(
@@ -694,7 +694,7 @@ private fun AddOrEditBillDialog(
                             val sel = remindDays == d
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (sel) D3Colors.SignalPrimary else Color(0xFF1E2433),
+                                color = if (sel) D3Colors.SignalPrimary else D3Colors.DarkBgElevated,
                                 modifier = Modifier.clickable { remindDays = d }
                             ) {
                                 Text(
