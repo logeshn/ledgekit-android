@@ -1,3 +1,8 @@
+## [6.0.37] - 2026-12-15 (`versionCode = 224`)
+- **Data-Layer `*_paise` Cutover & Unit Tests**:
+  - Migrated `BackupAndCsvManager` (JSON export, CSV export, and CSV deduplication fingerprints), `CashewSqlExporter`, `CurrencyCatalog`, `OrderVaultReconciliation`, `FinanceViewModel.contributeToGoal`, and `FinanceOrderVaultCoordinator` onto exact integer `effective*Paise` fields instead of legacy `Double` columns.
+  - Added `PaiseConsistencyTest` verifying CSV export/deduplication, currency subtotals, and OrderVault auto-match tolerance against `effective*Paise` values.
+
 ## [6.0.36] - 2026-12-15 (`versionCode = 223`)
 - **Final Tactile Velocity Screen Pass (100% UI Coverage)**:
   - **OrderVault Insights (`OrderVaultInsightsView.kt`)**: Upgraded top spending KPIs to a Sky-Blue Velocity Hero card with frosted inner stat tiles and dark-ink segmented (`999.dp`) insight tab pills.

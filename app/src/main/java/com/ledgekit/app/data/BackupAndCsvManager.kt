@@ -107,7 +107,7 @@ object BackupAndCsvManager {
         snap.wallets.forEach { w ->
             wArr.put(JSONObject().apply {
                 put("id", w.id); put("name", w.name); put("currencySymbol", w.currencySymbol)
-                put("initialBalance", w.initialBalance); put("initialBalancePaise", w.effectiveInitialBalancePaise); put("colorHex", w.colorHex)
+                put("initialBalance", Money.fromPaise(w.effectiveInitialBalancePaise)); put("initialBalancePaise", w.effectiveInitialBalancePaise); put("colorHex", w.colorHex)
             })
         }
         root.put("wallets", wArr)
@@ -126,7 +126,7 @@ object BackupAndCsvManager {
             tArr.put(JSONObject().apply {
                 put("id", t.id); put("walletId", t.walletId); put("toWalletId", t.toWalletId ?: JSONObject.NULL)
                 put("categoryId", t.categoryId); put("title", t.title); put("note", t.note)
-                put("amount", t.amount); put("amountPaise", t.effectiveAmountPaise); put("type", t.type); put("dateMillis", t.dateMillis)
+                put("amount", Money.fromPaise(t.effectiveAmountPaise)); put("amountPaise", t.effectiveAmountPaise); put("type", t.type); put("dateMillis", t.dateMillis)
                 put("isPaid", t.isPaid); put("isRecurring", t.isRecurring); put("recurringDays", t.recurringDays)
                 put("sourceOrderId", t.sourceOrderId ?: JSONObject.NULL)
                 put("recurringAnchorDay", t.recurringAnchorDay ?: JSONObject.NULL)
@@ -137,7 +137,7 @@ object BackupAndCsvManager {
         val bArr = JSONArray()
         snap.budgets.forEach { b ->
             bArr.put(JSONObject().apply {
-                put("id", b.id); put("name", b.name); put("limitAmount", b.limitAmount); put("limitAmountPaise", b.effectiveLimitAmountPaise)
+                put("id", b.id); put("name", b.name); put("limitAmount", Money.fromPaise(b.effectiveLimitAmountPaise)); put("limitAmountPaise", b.effectiveLimitAmountPaise)
                 put("categoryId", b.categoryId ?: JSONObject.NULL); put("colorHex", b.colorHex)
                 put("periodDays", b.periodDays); put("walletId", b.walletId ?: JSONObject.NULL)
             })
@@ -147,8 +147,8 @@ object BackupAndCsvManager {
         val gArr = JSONArray()
         snap.goals.forEach { g ->
             gArr.put(JSONObject().apply {
-                put("id", g.id); put("name", g.name); put("targetAmount", g.targetAmount)
-                put("targetAmountPaise", g.effectiveTargetAmountPaise); put("savedAmount", g.savedAmount)
+                put("id", g.id); put("name", g.name); put("targetAmount", Money.fromPaise(g.effectiveTargetAmountPaise))
+                put("targetAmountPaise", g.effectiveTargetAmountPaise); put("savedAmount", Money.fromPaise(g.effectiveSavedAmountPaise))
                 put("savedAmountPaise", g.effectiveSavedAmountPaise); put("colorHex", g.colorHex)
             })
         }
@@ -531,7 +531,7 @@ object BackupAndCsvManager {
             val cat = categories[tx.categoryId]
             val parentName = cat?.parentCategoryId?.let { categories[it]?.name }
             val catLabel = if (parentName != null) "$parentName > ${cat.name}" else (cat?.name ?: "Other")
-            val formattedAmt = String.format(Locale.US, "%.2f", Money.sanitize(tx.amount))
+            val formattedAmt = String.format(Locale.US, "%.2f", Money.fromPaise(tx.effectiveAmountPaise))
             sb.append(
                 listOf(dateStr, tx.type, walletName, toWalletName, catLabel, tx.title, formattedAmt, tx.isPaid.toString(), tx.note)
                     .joinToString(",") { escape(it) }
@@ -565,7 +565,7 @@ object BackupAndCsvManager {
         val defaultIncCatId = categories.firstOrNull { it.isIncome }?.id ?: defaultExpCatId
 
         val existingFingerprints = existingTransactions.map { tx ->
-            "${tx.dateMillis / 1000L}|${tx.type}|${tx.walletId}|${tx.toWalletId ?: -1L}|${kotlin.math.round(tx.amount * 100).toLong()}|${tx.title.trim().lowercase()}"
+            "${tx.dateMillis / 1000L}|${tx.type}|${tx.walletId}|${tx.toWalletId ?: -1L}|${tx.effectiveAmountPaise}|${tx.title.trim().lowercase()}"
         }.toMutableSet()
 
         val out = mutableListOf<TransactionEntity>()
@@ -613,7 +613,7 @@ object BackupAndCsvManager {
                     isPaid = true,
                     sourceOrderId = "CSV_$orderId"
                 )
-                val fp = "${candidate.dateMillis / 1000L}|${candidate.type}|${candidate.walletId}|-1|${kotlin.math.round(candidate.amount * 100).toLong()}|${candidate.title.trim().lowercase()}"
+                val fp = "${candidate.dateMillis / 1000L}|${candidate.type}|${candidate.walletId}|-1|${candidate.effectiveAmountPaise}|${candidate.title.trim().lowercase()}"
                 if (fp in existingFingerprints) continue
                 existingFingerprints.add(fp)
                 out.add(candidate)
@@ -674,7 +674,7 @@ object BackupAndCsvManager {
                     dateMillis = parsedDate,
                     isPaid = paidVal
                 )
-                val fp = "${candidate.dateMillis / 1000L}|${candidate.type}|${candidate.walletId}|${candidate.toWalletId ?: -1L}|${kotlin.math.round(candidate.amount * 100).toLong()}|${candidate.title.trim().lowercase()}"
+                val fp = "${candidate.dateMillis / 1000L}|${candidate.type}|${candidate.walletId}|${candidate.toWalletId ?: -1L}|${candidate.effectiveAmountPaise}|${candidate.title.trim().lowercase()}"
                 if (fp in existingFingerprints) continue
                 existingFingerprints.add(fp)
                 out.add(candidate)

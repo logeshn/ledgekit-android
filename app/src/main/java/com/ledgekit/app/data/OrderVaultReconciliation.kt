@@ -380,7 +380,7 @@ internal object OrderVaultReconciliation {
         }
 
         return results.sortedBy { cand ->
-            val targetPaise = Money.toPaise(if (cand.alreadyLinkedCount > 0) cand.remainingAmount else cand.transaction.amount)
+            val targetPaise = if (cand.alreadyLinkedCount > 0) Money.toPaise(cand.remainingAmount) else cand.transaction.effectiveAmountPaise
             abs(cand.orders.sumOf { Money.toPaise(it.amount) } - targetPaise)
         }
     }
@@ -442,7 +442,7 @@ internal object OrderVaultReconciliation {
                 .filter { tx ->
                     tx.id !in claimedTxIds &&
                         tx.sourceOrderId.isNullOrBlank() &&
-                        abs(tx.amount - o.amount) <= 1.50
+                        abs(tx.effectiveAmountPaise - Money.toPaise(o.amount)) <= 150L
                 }
             val chosen = when {
                 exactMatches.size == 1 -> exactMatches.first()
@@ -470,7 +470,7 @@ internal object OrderVaultReconciliation {
                 .filter { tx ->
                     tx.id !in claimedTxIds &&
                         tx.sourceOrderId.isNullOrBlank() &&
-                        abs(tx.amount - o.amount) <= 1.50
+                        abs(tx.effectiveAmountPaise - Money.toPaise(o.amount)) <= 150L
                 }
             val chosen = when {
                 adjMatches.size == 1 -> {

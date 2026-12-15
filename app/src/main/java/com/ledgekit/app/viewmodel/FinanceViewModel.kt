@@ -682,8 +682,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
     fun contributeToGoal(goal: GoalEntity, amount: Double) = viewModelScope.launch {
         if (!Money.isValidAmount(amount)) return@launch
+        val updatedPaise = (goal.effectiveSavedAmountPaise + Money.toPaise(amount)).coerceAtLeast(0L)
         repository.updateGoalSynced(
-            goal.copy(savedAmount = Money.sanitize((goal.savedAmount + amount).coerceAtLeast(0.0)))
+            goal.copy(
+                savedAmount = Money.fromPaise(updatedPaise),
+                savedAmountPaise = updatedPaise
+            )
         )
     }
     fun deleteGoal(g: GoalEntity) = viewModelScope.launch { dao.deleteGoal(g) }

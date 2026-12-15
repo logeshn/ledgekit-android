@@ -328,7 +328,7 @@ class FinanceOrderVaultCoordinator(
                 id = "TX_${tx.id}",
                 platform = plat,
                 restaurant = merchant,
-                amount = tx.amount,
+                amount = Money.fromPaise(tx.effectiveAmountPaise),
                 dateMillis = targetDate,
                 itemsSummary = tx.note,
                 hasValidDate = true
@@ -357,7 +357,7 @@ class FinanceOrderVaultCoordinator(
                 id = "TX_${tx.id}",
                 platform = plat,
                 restaurant = merchant,
-                amount = tx.amount,
+                amount = Money.fromPaise(tx.effectiveAmountPaise),
                 dateMillis = targetDate,
                 itemsSummary = tx.note,
                 hasValidDate = true

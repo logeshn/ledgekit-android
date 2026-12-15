@@ -204,7 +204,7 @@ object CashewSqlExporter {
                     }
                     val defaultCatPk = catIdToPk.values.firstOrNull() ?: "uncategorized"
                     val walletsWithOpening = wallets.mapNotNull { w ->
-                        val initBal = Money.sanitize(w.initialBalance)
+                        val initBal = Money.fromPaise(w.effectiveInitialBalancePaise)
                         if (kotlin.math.abs(initBal) >= 0.01) w to initBal else null
                     }
                     if (walletsWithOpening.isNotEmpty()) {
@@ -255,18 +255,20 @@ object CashewSqlExporter {
                         if (tx.type == TxType.TRANSFER && tx.toWalletId != null) {
                             val destPk = UUID.randomUUID().toString()
                             val toWPk = walletIdToPk[tx.toWalletId] ?: defaultWalletPk
+                            val absAmt = kotlin.math.abs(Money.fromPaise(tx.effectiveAmountPaise))
                             db.execSQL(
                                 "INSERT INTO transactions (transaction_pk, paired_transaction_fk, name, amount, note, category_fk, sub_category_fk, wallet_fk, date_created, date_time_modified, income, type, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?)",
-                                arrayOf<Any?>(txPk, destPk, tx.title, -kotlin.math.abs(tx.amount), tx.note, mainCatPk, subCatPk, wPk, dateSec, dateSec, paidInt)
+                                arrayOf<Any?>(txPk, destPk, tx.title, -absAmt, tx.note, mainCatPk, subCatPk, wPk, dateSec, dateSec, paidInt)
                             )
                             db.execSQL(
                                 "INSERT INTO transactions (transaction_pk, paired_transaction_fk, name, amount, note, category_fk, sub_category_fk, wallet_fk, date_created, date_time_modified, income, type, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NULL, ?)",
-                                arrayOf<Any?>(destPk, txPk, tx.title, kotlin.math.abs(tx.amount), tx.note, mainCatPk, subCatPk, toWPk, dateSec, dateSec, paidInt)
+                                arrayOf<Any?>(destPk, txPk, tx.title, absAmt, tx.note, mainCatPk, subCatPk, toWPk, dateSec, dateSec, paidInt)
                             )
                         } else {
+                            val absAmt = kotlin.math.abs(Money.fromPaise(tx.effectiveAmountPaise))
                             val signedAmt = when (tx.type) {
-                                TxType.INCOME, TxType.BORROWED -> kotlin.math.abs(tx.amount)
-                                else -> -kotlin.math.abs(tx.amount)
+                                TxType.INCOME, TxType.BORROWED -> absAmt
+                                else -> -absAmt
                             }
                             val isIncFlag = if (tx.type == TxType.INCOME || tx.type == TxType.BORROWED) 1 else 0
                             val cashewType = when (tx.type) {
@@ -297,7 +299,7 @@ object CashewSqlExporter {
                         }
                         db.execSQL(
                             "INSERT INTO budgets (budget_pk, name, amount, colour, start_date, end_date, wallet_fks, category_fks, income, archived, period_length, reoccurrence, date_created, date_time_modified, pinned, \"order\", wallet_fk) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, 1, ?, ?)",
-                            arrayOf<Any?>(bPk, b.name, b.limitAmount, hexToCashewColour(b.colorHex), nowSec, nowSec + days * 86_400L, walletFks, categoryFks, periodLength, reoccurrence, nowSec, nowSec, idx, budgetWalletPk)
+                            arrayOf<Any?>(bPk, b.name, Money.fromPaise(b.effectiveLimitAmountPaise), hexToCashewColour(b.colorHex), nowSec, nowSec + days * 86_400L, walletFks, categoryFks, periodLength, reoccurrence, nowSec, nowSec, idx, budgetWalletPk)
                         )
                     }
 
@@ -305,7 +307,7 @@ object CashewSqlExporter {
                         val gPk = UUID.randomUUID().toString()
                         db.execSQL(
                             "INSERT INTO objectives (objective_pk, type, name, amount, \"order\", colour, date_created, date_time_modified, income, pinned, archived, wallet_fk) VALUES (?, 0, ?, ?, ?, ?, ?, ?, 0, 1, 0, ?)",
-                            arrayOf<Any?>(gPk, g.name, g.targetAmount, idx, hexToCashewColour(g.colorHex), nowSec, nowSec, defaultWalletPk)
+                            arrayOf<Any?>(gPk, g.name, Money.fromPaise(g.effectiveTargetAmountPaise), idx, hexToCashewColour(g.colorHex), nowSec, nowSec, defaultWalletPk)
                         )
                     }
 

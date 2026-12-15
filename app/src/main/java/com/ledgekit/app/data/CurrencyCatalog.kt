@@ -43,7 +43,7 @@ object CurrencyCatalog {
         }
         return grouped.map { (iso, list) ->
             val symbol = list.first().currencySymbol.ifBlank { iso }
-            val sum = list.sumOf { w -> balanceByWalletId[w.id] ?: w.initialBalance }
+            val sum = list.sumOf { w -> balanceByWalletId[w.id] ?: Money.fromPaise(w.effectiveInitialBalancePaise) }
             CurrencySubtotal(
                 isoCode = iso,
                 symbol = symbol,
