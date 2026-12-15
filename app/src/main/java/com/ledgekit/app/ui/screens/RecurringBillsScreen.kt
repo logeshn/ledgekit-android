@@ -315,11 +315,11 @@ fun RecurringBillsScreen(
                     val walletName = wallets.firstOrNull { it.id == bill.walletId }?.name ?: "Wallet"
 
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = D3Colors.DarkBgCard,
+                        shape = RoundedCornerShape(20.dp),
+                        color = cs.surfacePrimary,
                         border = BorderStroke(
                             1.dp,
-                            if (bill.isActive && days <= 0) Color(0xFFFB7185).copy(alpha = 0.55f) else D3Colors.DarkBorderStrong
+                            if (bill.isActive && days <= 0) Color(0xFFFB7185).copy(alpha = 0.55f) else cs.borderPrimary
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -328,10 +328,17 @@ fun RecurringBillsScreen(
                                 showEditDialog = true
                             }
                     ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.5.dp)
+                                    .fillMaxHeight()
+                                    .background(dueBadgeColor)
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f).padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -445,6 +452,7 @@ fun RecurringBillsScreen(
                                         )
                                     }
                                 }
+                            }
                             }
                         }
                     }

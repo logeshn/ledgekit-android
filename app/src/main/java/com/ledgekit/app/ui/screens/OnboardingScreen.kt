@@ -1,6 +1,10 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.TactileChunkedProgressBar
+import com.ledgekit.app.ui.components.TactileFloatingPillBadge
+import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -138,19 +142,11 @@ fun OnboardingScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(99.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
-                ) {
-                    Text(
-                        text = if (currentStep == 0) "Step 1 of $totalSteps • Welcome" else "Step ${currentStep + 1} of $totalSteps",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                    )
-                }
+                TactileFloatingPillBadge(
+                    text = if (currentStep == 0) "Step 1 of $totalSteps • Welcome" else "Step ${currentStep + 1} of $totalSteps",
+                    containerColor = TactileVelocityTokens.pastelBlueBg(),
+                    contentColor = TactileVelocityTokens.pastelBlueText()
+                )
                 TextButton(
                     onClick = {
                         keyboard?.hide()
@@ -372,26 +368,14 @@ fun OnboardingScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    repeat(totalSteps) { idx ->
-                        val active = idx == currentStep
-                        Box(
-                            modifier = Modifier
-                                .padding(horizontal = 4.dp)
-                                .height(7.dp)
-                                .width(if (active) 24.dp else 7.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (active) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                                )
-                        )
-                    }
-                }
+                TactileChunkedProgressBar(
+                    progress = (currentStep + 1).toFloat() / totalSteps.toFloat(),
+                    segments = totalSteps,
+                    activeColor = TactileVelocityTokens.royalBlueCta,
+                    trackColor = LedgeKitDesign.colors.surfaceSecondary,
+                    height = 7.dp,
+                    modifier = Modifier.padding(horizontal = 24.dp)
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -401,7 +385,7 @@ fun OnboardingScreen(
                     if (currentStep > 0) {
                         OutlinedButton(
                             onClick = { currentStep-- },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(999.dp),
                             modifier = Modifier.weight(0.9f).height(50.dp)
                         ) {
                             Text("Back", fontWeight = FontWeight.SemiBold)
@@ -416,7 +400,11 @@ fun OnboardingScreen(
                                 onFinish(cleanedName)
                             }
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = TactileVelocityTokens.royalBlueCta,
+                            contentColor = Color.White
+                        ),
                         modifier = Modifier.weight(1.4f).height(50.dp)
                     ) {
                         Text(

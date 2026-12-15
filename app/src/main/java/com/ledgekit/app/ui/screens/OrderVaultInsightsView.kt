@@ -3,7 +3,10 @@ package com.ledgekit.app.ui.screens
 import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.Money
 
+import com.ledgekit.app.ui.components.TactileFloatingPillBadge
+import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -319,41 +322,61 @@ fun OrderVaultInsightsView(
             return@LazyColumn
         }
 
-        // Top Clickable Spending Hero Cards
+        // Top Clickable Sky-Blue Velocity Spending Hero
         item {
             val isAllExpanded = expandedKey == "hero_all"
+            val heroInk = TactileVelocityTokens.skyHeroInk()
+            val heroMuted = TactileVelocityTokens.skyHeroMutedInk()
+            val ovCs = LedgeKitDesign.colors
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(if (isAllExpanded) 1.4.dp else 0.8.dp, if (isAllExpanded) D3Colors.SignalPrimary else D3Colors.DarkBorderStrong),
-                        modifier = Modifier.weight(1f).clickable {
-                            expandedKey = if (isAllExpanded) null else "hero_all"
-                        }
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(if (isAllExpanded) 1.5.dp else 1.dp, TactileVelocityTokens.skyHeroBorder()),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(TactileVelocityTokens.skyHeroBrush())
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Total Spend (Tap for Yearly)", color = Color(0xFFA5B4FC), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                            Text(formatINR(totalSpend), color = Color(0xFFFF6B6B), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("${orders.size} orders • ${yearlyAll.size} yrs", color = Color(0xFF64748B), fontSize = 11.sp)
-                        }
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Avg Order • Top District", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                            Text(formatINR(avgOrder), color = D3Colors.SignalBright, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                            Text(
-                                text = districtStats.firstOrNull()?.name ?: "—",
-                                color = Color(0xFF34D399),
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("OrderVault Insights", color = heroInk, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                            TactileFloatingPillBadge(
+                                text = "${orders.size} orders • ${yearlyAll.size} yrs",
+                                containerColor = TactileVelocityTokens.skyInnerCardBg(),
+                                contentColor = heroInk
                             )
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = TactileVelocityTokens.skyInnerCardBg(),
+                                modifier = Modifier.weight(1f).clickable {
+                                    expandedKey = if (isAllExpanded) null else "hero_all"
+                                }
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Total Spend (Tap)", color = ovCs.textTertiary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(formatINR(totalSpend), color = Color(0xFFEF4444), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = TactileVelocityTokens.skyInnerCardBg(),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Avg • ${districtStats.firstOrNull()?.name ?: "—"}", color = ovCs.textTertiary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(formatINR(avgOrder), color = TactileVelocityTokens.royalBlueCta, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
                         }
                     }
                 }
@@ -368,15 +391,16 @@ fun OrderVaultInsightsView(
             }
         }
 
-        // Sub-Tab Switcher: Yearly & Platforms | Districts | Shops | Items Tree
+        // Sub-Tab Switcher: Dark-Ink Tactile Segmented Pills
         item {
+            val tabCs = LedgeKitDesign.colors
             LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 items(VaultInsightTab.entries) { tab ->
                     val isSel = activeTab == tab
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSel) D3Colors.SignalPrimary else D3Colors.DarkBgCard,
-                        border = BorderStroke(1.dp, if (isSel) D3Colors.SignalBright else D3Colors.DarkBorderStrong),
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (isSel) tabCs.surfaceInverted else tabCs.surfacePrimary,
+                        border = BorderStroke(1.dp, if (isSel) tabCs.surfaceInverted else tabCs.borderPrimary),
                         modifier = Modifier.clickable {
                             activeTabName = tab.name
                             expandedKey = null
@@ -384,10 +408,10 @@ fun OrderVaultInsightsView(
                     ) {
                         Text(
                             text = tab.label,
-                            color = if (isSel) Color.White else Color(0xFF94A3B8),
+                            color = if (isSel) tabCs.textInverted else tabCs.textSecondary,
                             fontSize = 12.sp,
                             fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                         )
                     }
                 }

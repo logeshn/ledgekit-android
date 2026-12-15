@@ -1,3 +1,10 @@
+## [6.0.36] - 2026-12-15 (`versionCode = 223`)
+- **Final Tactile Velocity Screen Pass (100% UI Coverage)**:
+  - **OrderVault Insights (`OrderVaultInsightsView.kt`)**: Upgraded top spending KPIs to a Sky-Blue Velocity Hero card with frosted inner stat tiles and dark-ink segmented (`999.dp`) insight tab pills.
+  - **Ask LedgeKit (`AskLedgeKitSheet.kt`)**: Upgraded sheet header to a Sky-Blue Velocity banner with a frosted sparkles badge and royal-blue Send button.
+  - **Onboarding, Sign-In & Biometric Lock (`OnboardingScreen.kt`, `SignInScreen.kt`, `SecurityAndRecoveryScreens.kt`)**: Replaced onboarding step dots with a 5-segment `TactileChunkedProgressBar` + pastel pill step counter and royal-blue full-pill CTAs; added Sky-Blue Velocity hero cards to Sign-In and Fingerprint Lock screens.
+  - **Recurring Bills (`RecurringBillsScreen.kt`)**: Upgraded bill rows to `20.dp` floating tactile cards with `3.5.dp` status-colored left accent bars matching the Home feed.
+
 ## [6.0.35] - 2026-12-15 (`versionCode = 222`)
 - **Full-App Tactile Velocity Rollout**: Extended the Tactile Velocity design language across all remaining screens and shared chrome:
   - **Floating NavBar & Add Transaction Sheet**: Upgraded `LedgeKitFloatingNavBar` active pill and `AddTransactionSheet` `Expense | Income | Transfer` tabs to dark-ink segmented pills (`999.dp`), and updated the Add/Update Transaction CTA to a royal-blue tactile pill.

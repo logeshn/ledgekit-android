@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Lock
@@ -21,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ledgekit.app.ui.components.LedgeKitButton
@@ -30,6 +34,7 @@ import com.ledgekit.app.ui.components.LedgeKitCard
 import com.ledgekit.app.ui.components.LedgeKitHeroTitle
 import com.ledgekit.app.ui.components.LedgeKitNestedTile
 import com.ledgekit.app.ui.components.LedgeKitScrollReveal
+import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitRadius
 import com.ledgekit.app.ui.theme.LedgeKitSpacing
@@ -93,27 +98,34 @@ fun SignInScreen(
             Spacer(Modifier.height(LedgeKitSpacing.S300))
 
             LedgeKitScrollReveal(delayMillis = 180) {
-                LedgeKitCard(
+                val heroInk = TactileVelocityTokens.skyHeroInk()
+                val heroMuted = TactileVelocityTokens.skyHeroMutedInk()
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    radius = LedgeKitRadius.R16
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder())
                 ) {
                     Row(
-                        modifier = Modifier.padding(LedgeKitSpacing.S200),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(TactileVelocityTokens.skyHeroBrush())
+                            .padding(LedgeKitSpacing.S200),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S100)
                     ) {
-                        LedgeKitNestedTile(
-                            parentRadius = LedgeKitRadius.R16,
-                            parentGap = LedgeKitSpacing.S75
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = TactileVelocityTokens.skyInnerCardBg()
                         ) {
                             Box(
-                                modifier = Modifier.size(40.dp),
+                                modifier = Modifier.size(42.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Lock,
                                     contentDescription = null,
-                                    tint = cs.iconDefault,
+                                    tint = TactileVelocityTokens.royalBlueCta,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -122,12 +134,12 @@ fun SignInScreen(
                             Text(
                                 text = "Private local storage",
                                 style = LedgeKitTextStyles.Title4,
-                                color = cs.textPrimary
+                                color = heroInk
                             )
                             Text(
                                 text = "Encrypted on device with zero third party servers. Optional backup writes only to your private Drive App Data folder.",
                                 style = LedgeKitTextStyles.Caption5,
-                                color = cs.textTertiary
+                                color = heroMuted
                             )
                         }
                     }

@@ -1,11 +1,13 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.D3Colors
 
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -39,56 +41,75 @@ fun FingerprintLockScreen(
             .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        val heroInk = TactileVelocityTokens.skyHeroInk()
+        val heroMuted = TactileVelocityTokens.skyHeroMutedInk()
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Surface(
-                shape = CircleShape,
-                color = D3Colors.SignalPrimary.copy(alpha = 0.18f),
-                modifier = Modifier.size(84.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(TactileVelocityTokens.skyHeroBrush())
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Fingerprint,
-                        contentDescription = "Fingerprint",
-                        tint = D3Colors.SignalBright,
-                        modifier = Modifier.size(48.dp)
+                Surface(
+                    shape = CircleShape,
+                    color = TactileVelocityTokens.skyInnerCardBg(),
+                    modifier = Modifier.size(80.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Fingerprint,
+                            contentDescription = "Fingerprint",
+                            tint = TactileVelocityTokens.royalBlueCta,
+                            modifier = Modifier.size(44.dp)
+                        )
+                    }
+                }
+
+                Text(
+                    text = "LedgeKit is Locked",
+                    color = heroInk,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+
+                Text(
+                    text = "Authenticate with your fingerprint or screen lock to view your finances.",
+                    color = heroMuted,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center
+                )
+
+                if (!errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = errorMessage,
+                        color = Color(0xFFEF4444),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
-            }
 
-            Text(
-                text = "LedgeKit is Locked",
-                color = D3Colors.DarkTextPrimary,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                text = "Authenticate with your fingerprint or screen lock to view your finances.",
-                color = Color(0xFF94A3B8),
-                fontSize = 13.sp
-            )
-
-            if (!errorMessage.isNullOrBlank()) {
-                Text(
-                    text = errorMessage,
-                    color = Color(0xFFFF6B6B),
-                    fontSize = 12.sp
-                )
-            }
-
-            Button(
-                onClick = onUnlockClick,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth(0.75f)
-                    .height(50.dp)
-            ) {
-                Icon(Icons.Default.Fingerprint, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Unlock with Fingerprint", fontWeight = FontWeight.SemiBold)
+                Button(
+                    onClick = onUnlockClick,
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = TactileVelocityTokens.royalBlueCta,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    Icon(Icons.Default.Fingerprint, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Unlock with Fingerprint", fontWeight = FontWeight.Bold)
+                }
             }
         }
     }

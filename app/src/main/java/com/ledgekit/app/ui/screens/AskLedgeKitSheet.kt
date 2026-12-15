@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +62,7 @@ import com.ledgekit.app.data.AskLedgeKitAnswer
 import com.ledgekit.app.data.AskLedgeKitEngine
 import com.ledgekit.app.data.FxRateStore
 import com.ledgekit.app.data.effectiveAmountPaise
+import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.D3Radii
 import com.ledgekit.app.viewmodel.FinanceUiState
@@ -136,54 +138,67 @@ fun AskLedgeKitSheet(
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 12.dp)
         ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+            // Tactile Sky-Blue Velocity Header
+            val askInk = TactileVelocityTokens.skyHeroInk()
+            val askMuted = TactileVelocityTokens.skyHeroMutedInk()
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(TactileVelocityTokens.skyHeroBrush())
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .background(D3Colors.SignalSubtle, CircleShape),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = "Ask LedgeKit",
-                            tint = D3Colors.SignalBright,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = "Ask LedgeKit",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Offline ledger assistant • live local data",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (chatTurns.isNotEmpty()) {
-                        IconButton(onClick = { chatTurns.clear() }) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .background(TactileVelocityTokens.skyInnerCardBg(), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Icon(
-                                imageVector = Icons.Default.DeleteSweep,
-                                contentDescription = "Clear chat",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = "Ask LedgeKit",
+                                tint = TactileVelocityTokens.royalBlueCta,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = "Ask LedgeKit",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = askInk
+                            )
+                            Text(
+                                text = "Offline ledger assistant • live local data",
+                                fontSize = 11.sp,
+                                color = askMuted
                             )
                         }
                     }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close Ask LedgeKit")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (chatTurns.isNotEmpty()) {
+                            IconButton(onClick = { chatTurns.clear() }) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteSweep,
+                                    contentDescription = "Clear chat",
+                                    tint = askMuted
+                                )
+                            }
+                        }
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Default.Close, contentDescription = "Close Ask LedgeKit", tint = askInk)
+                        }
                     }
                 }
             }
@@ -356,7 +371,7 @@ fun AskLedgeKitSheet(
                 )
                 Surface(
                     shape = CircleShape,
-                    color = if (draftQuery.isNotBlank()) Color(0xFF4F46E5) else MaterialTheme.colorScheme.surfaceVariant,
+                    color = if (draftQuery.isNotBlank()) TactileVelocityTokens.royalBlueCta else MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.size(48.dp)
                 ) {
                     IconButton(
