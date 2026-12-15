@@ -1,3 +1,8 @@
+## [6.0.31] - 2026-12-15 (`versionCode = 218`)
+- **Coordinator Mutex & Paise Deduplication:** Wrapped `FinanceOrderVaultCoordinator.repairAlreadySyncedData` and `removeAllSyncedTransactions` in `syncMutex.withLock` to prevent concurrent read/write races against OrderVault capture/import, and switched repair dedup rounding from `Double` `tx.amount` to `tx.effectiveAmountPaise`.
+- **DI Hygiene & Main-Thread IO:** Removed all 7 direct `AppDatabase.getInstance(getApplication())` bypasses in `FinanceViewModel` in favor of `LedgeKitAppContainer`'s `db`; offloaded `OrderVaultScreen` `onDismissOrder` SharedPreferences write/read onto `Dispatchers.IO`.
+- **Drive Auto-Backup Diagnostics:** Added `addOnFailureListener` and `addOnCanceledListener` logging to the silent scheduled Google Drive backup authorization call in `MainActivity`.
+
 ## [6.0.30] - 2026-12-15 (`versionCode = 217`)
 - **Phase 2 Static Analysis (Detekt CI Gate):** Added Detekt `1.23.8` (`config/detekt/detekt.yml`) enforcing zero `!!` unsafe calls, coroutine hygiene (`GlobalCoroutineUsage`, `SleepInsteadOfDelay`, `SuspendFunWithFlowReturnType`), and potential-bug checks on every GitHub Actions build.
 - **Phase 2 Unit Test Coverage (40 test suites):** Added `FinanceUiStateTest` (multi-wallet balances, transfers, multi-currency subtotals, category paths, upcoming & budget math), `DateParserJavaTimeTest` (`java.time` strict date parsing regression tests), and `SplitBillsShareFormatTest` (multi-currency WhatsApp share & HTML escaping).

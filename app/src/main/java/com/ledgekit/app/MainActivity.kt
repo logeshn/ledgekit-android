@@ -346,6 +346,12 @@ class MainActivity : FragmentActivity() {
                                     vm.backupToSignedInDrive(token) {}
                                 }
                             }
+                            .addOnFailureListener { err ->
+                                com.ledgekit.app.data.AppLogger.warn("Silent Drive auto-backup auth failed: ${err.message}", tag = "DriveSync")
+                            }
+                            .addOnCanceledListener {
+                                com.ledgekit.app.data.AppLogger.warn("Silent Drive auto-backup auth canceled", tag = "DriveSync")
+                            }
                     }
                 }
             }

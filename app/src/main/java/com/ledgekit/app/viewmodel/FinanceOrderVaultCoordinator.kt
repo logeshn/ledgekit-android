@@ -11,11 +11,11 @@ import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.VaultOrder
+import com.ledgekit.app.data.effectiveAmountPaise
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlin.math.round
 
 /**
  * Coordinates OrderVault → Room ledger imports, reconciliation, merging, repair, and cleanup.
@@ -269,6 +269,7 @@ class FinanceOrderVaultCoordinator(
     }
 
     suspend fun repairAlreadySyncedData(): SyncedRepairSummary = withContext(Dispatchers.IO) {
+        syncMutex.withLock {
         val allTxs = dao.getTransactionsOnce()
         val allCats = dao.getCategoriesOnce()
         val vaultOrders = OrderVaultStore.loadOrdersSuspend(appContext)
@@ -300,7 +301,7 @@ class FinanceOrderVaultCoordinator(
                 continue
             }
             val (plat, merchant) = OrderVaultStore.extractPlatformAndMerchant(tx)
-            val txAmtRounded = round(tx.amount).toLong()
+            val txAmtRounded = (tx.effectiveAmountPaise + 50L) / 100L
             val matchedIdx = OrderVaultStore.findRepairVaultOrderIndex(tx, plat, merchant, remainingVault)
             val matchedVo = if (matchedIdx >= 0) remainingVault.removeAt(matchedIdx) else null
             if (matchedVo != null && OrderVaultStore.isOrderCancelledOrFailed(matchedVo)) {
@@ -423,24 +424,27 @@ class FinanceOrderVaultCoordinator(
             removedInvalidDates = removedInvalid,
             removedFailed = removedFailed
         )
+        }
     }
 
     suspend fun removeAllSyncedTransactions(): Int = withContext(Dispatchers.IO) {
-        val linkedTxs = dao.getOrderVaultLinkedTransactionsOnce()
-        val (mergedManualTxs, appCreatedOvTxs) = linkedTxs.partition { tx ->
-            OrderVaultStore.isMergedManualTransaction(tx.sourceOrderId) ||
-                OrderVaultStore.parseSourceOrderIds(tx.sourceOrderId).size > 1
-        }
-        db.withTransaction {
-            if (mergedManualTxs.isNotEmpty()) {
-                dao.updateTransactions(mergedManualTxs.map { it.copy(sourceOrderId = null) })
+        syncMutex.withLock {
+            val linkedTxs = dao.getOrderVaultLinkedTransactionsOnce()
+            val (mergedManualTxs, appCreatedOvTxs) = linkedTxs.partition { tx ->
+                OrderVaultStore.isMergedManualTransaction(tx.sourceOrderId) ||
+                    OrderVaultStore.parseSourceOrderIds(tx.sourceOrderId).size > 1
             }
-            val ovIds = appCreatedOvTxs.map { it.id }
-            if (ovIds.isNotEmpty()) {
-                ovIds.chunked(400).forEach { chunk -> dao.deleteTransactionsByIds(chunk) }
+            db.withTransaction {
+                if (mergedManualTxs.isNotEmpty()) {
+                    dao.updateTransactions(mergedManualTxs.map { it.copy(sourceOrderId = null) })
+                }
+                val ovIds = appCreatedOvTxs.map { it.id }
+                if (ovIds.isNotEmpty()) {
+                    ovIds.chunked(400).forEach { chunk -> dao.deleteTransactionsByIds(chunk) }
+                }
             }
+            OrderVaultStore.clearSyncedIds(appContext)
+            appCreatedOvTxs.size
         }
-        OrderVaultStore.clearSyncedIds(appContext)
-        appCreatedOvTxs.size
     }
 }

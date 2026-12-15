@@ -81,7 +81,6 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private suspend fun processDueRecurringTransactions() = recurringMutex.withLock {
-        val db = AppDatabase.getInstance(getApplication())
         val now = System.currentTimeMillis()
         val allTxs = dao.getTransactionsOnce()
         val recurringTemplates = allTxs.filter { it.isRecurring && it.recurringDays > 0 }
@@ -244,7 +243,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun backupToSignedInDrive(accessToken: String, onDone: (Result<Unit>) -> Unit) = viewModelScope.launch {
         val result = runCatchingNonCancellation {
             val now = withContext(Dispatchers.IO) {
-                val plainJson = BackupAndCsvManager.exportFullBackupJson(dao, getApplication(), AppDatabase.getInstance(getApplication()))
+                val plainJson = BackupAndCsvManager.exportFullBackupJson(dao, getApplication(), db)
                 val payload = GoogleDriveAuthManager.prepareUploadPayload(getApplication(), plainJson)
                 GoogleDriveAuthManager.uploadBackupToDrive(accessToken, payload)
                 val ts = System.currentTimeMillis()
@@ -269,7 +268,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             val rawPayload = GoogleDriveAuthManager.downloadBackupFromDrive(accessToken)
             withContext(Dispatchers.IO) {
                 val json = GoogleDriveAuthManager.unwrapDownloadedPayload(getApplication(), rawPayload)
-                val count = BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, json, getApplication())
+                val count = BackupAndCsvManager.restoreFullBackupJson(db, dao, json, getApplication())
                 resetOrderVaultPrefsAfterRestore()
                 count
             }
@@ -576,7 +575,6 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             onResult(false, "Cannot merge a parent category with subcategories into a subcategory.")
             return@launch
         }
-        val db = AppDatabase.getInstance(getApplication())
         db.withTransaction {
             dao.reassignTransactionsCategory(fromCategoryId, toCategoryId)
             dao.reassignSubcategoriesParent(fromCategoryId, toCategoryId)
@@ -692,7 +690,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun importCashewSql(uri: Uri, onResult: (Result<CashewImportSummary>) -> Unit) = viewModelScope.launch {
         val result = withContext(Dispatchers.IO) {
             runCatchingNonCancellation {
-                val summary = CashewSqlImporter.importFromUri(getApplication(), AppDatabase.getInstance(getApplication()), uri)
+                val summary = CashewSqlImporter.importFromUri(getApplication(), db, uri)
                 resetOrderVaultPrefsAfterRestore()
                 summary
             }
@@ -738,7 +736,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun exportDriveJson(onReady: (Result<String>) -> Unit) = viewModelScope.launch {
         val result = withContext(Dispatchers.Default) {
-            runCatchingNonCancellation { BackupAndCsvManager.exportFullBackupJson(dao, getApplication(), AppDatabase.getInstance(getApplication())) }
+            runCatchingNonCancellation { BackupAndCsvManager.exportFullBackupJson(dao, getApplication(), db) }
         }
         onReady(result)
     }
@@ -748,7 +746,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             runCatchingNonCancellation {
                 if (jsonStr.isBlank()) throw IllegalArgumentException("Backup file is empty or unreadable.")
                 val unwrappedJson = GoogleDriveAuthManager.unwrapDownloadedPayload(getApplication(), jsonStr)
-                val count = BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, unwrappedJson, getApplication())
+                val count = BackupAndCsvManager.restoreFullBackupJson(db, dao, unwrappedJson, getApplication())
                 resetOrderVaultPrefsAfterRestore()
                 count
             }

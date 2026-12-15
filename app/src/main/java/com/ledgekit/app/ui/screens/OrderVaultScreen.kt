@@ -1553,8 +1553,13 @@ fun OrderVaultScreen(
             onMergeOrderIntoTx = onMergeOrderIntoTx,
             onImportToLedger = onImportToLedger,
             onDismissOrder = { orderId ->
-                OrderVaultStore.dismissOrder(context, orderId)
-                dismissedOrderIds = OrderVaultStore.loadDismissedOrderIds(context)
+                vaultScope.launch {
+                    val updated = withContext(Dispatchers.IO) {
+                        OrderVaultStore.dismissOrder(context, orderId)
+                        OrderVaultStore.loadDismissedOrderIds(context)
+                    }
+                    dismissedOrderIds = updated
+                }
             }
         )
     }
