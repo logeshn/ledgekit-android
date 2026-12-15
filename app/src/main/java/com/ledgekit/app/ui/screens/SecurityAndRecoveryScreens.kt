@@ -60,7 +60,7 @@ fun FingerprintLockScreen(
 
             Text(
                 text = "LedgeKit is Locked",
-                color = Color.White,
+                color = D3Colors.DarkTextPrimary,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -118,7 +118,7 @@ fun StartupCrashRecoveryScreen(errorTrace: String) {
             )
             Text(
                 text = "The database could not initialize safely. Your data was not deleted. Tap Copy Error below and share it so we can fix it immediately.",
-                color = Color(0xFFCBD5E1),
+                color = D3Colors.DarkTextSecondary,
                 fontSize = 13.sp
             )
             Button(
@@ -138,7 +138,7 @@ fun StartupCrashRecoveryScreen(errorTrace: String) {
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .background(Color(0xFF141824), RoundedCornerShape(10.dp))
+                    .background(D3Colors.DarkBgCard, RoundedCornerShape(10.dp))
                     .padding(10.dp)
                     .verticalScroll(rememberScrollState())
             ) {

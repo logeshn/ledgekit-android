@@ -11,6 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.temporal.ChronoUnit
 import java.util.Calendar
+import java.util.Locale
 import java.util.UUID
 
 enum class BillCycle(val label: String, val shortLabel: String, val monthlyFactor: Double) {
@@ -289,7 +290,7 @@ object RecurringBillsStore {
                     SpendAlertItem(
                         id = "bill_overdue_${bill.id}",
                         title = "${bill.tag.emoji} ${bill.name} overdue ($overdueDays d)",
-                        message = "Amount: ₹${"%.0f".format(bill.amount)} (${bill.cycle.label}). Mark paid in Recurring Bills.",
+                        message = "Amount: ₹${String.format(Locale.US, "%.0f", bill.amount)} (${bill.cycle.label}). Mark paid in Recurring Bills.",
                         severity = SpendAlertSeverity.CRITICAL
                     )
                 )
@@ -298,7 +299,7 @@ object RecurringBillsStore {
                     SpendAlertItem(
                         id = "bill_today_${bill.id}",
                         title = "${bill.tag.emoji} ${bill.name} due today",
-                        message = "Amount: ₹${"%.0f".format(bill.amount)} (${bill.cycle.label}).",
+                        message = "Amount: ₹${String.format(Locale.US, "%.0f", bill.amount)} (${bill.cycle.label}).",
                         severity = SpendAlertSeverity.WARNING
                     )
                 )
@@ -307,7 +308,7 @@ object RecurringBillsStore {
                     SpendAlertItem(
                         id = "bill_soon_${bill.id}",
                         title = "${bill.tag.emoji} ${bill.name} due in $days day${if (days == 1) "" else "s"}",
-                        message = "Amount: ₹${"%.0f".format(bill.amount)} (${bill.cycle.label}).",
+                        message = "Amount: ₹${String.format(Locale.US, "%.0f", bill.amount)} (${bill.cycle.label}).",
                         severity = SpendAlertSeverity.INFO
                     )
                 )

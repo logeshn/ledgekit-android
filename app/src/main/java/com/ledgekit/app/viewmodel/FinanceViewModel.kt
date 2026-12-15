@@ -14,6 +14,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import com.ledgekit.app.data.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -324,11 +325,16 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         onboardingCompletedFlow.value = false
     }
 
+    private inline fun <T> runCatchingNonCancellation(block: () -> T): Result<T> =
+        runCatching(block).onFailure { if (it is CancellationException) throw it }
+
     fun completeGoogleSignIn(accessToken: String, onDone: (Result<String>) -> Unit) = viewModelScope.launch {
-        val result = runCatching {
+        val result = runCatchingNonCancellation {
             val (email, name) = GoogleDriveAuthManager.fetchUserProfile(accessToken)
             cachedAccessToken = accessToken
-            GoogleDriveAuthManager.saveSignedInUser(getApplication(), email, name)
+            withContext(Dispatchers.IO) {
+                GoogleDriveAuthManager.saveSignedInUser(getApplication(), email, name)
+            }
             userEmailFlow.value = email
             userNameFlow.value = name
             email
@@ -352,12 +358,15 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun backupToSignedInDrive(accessToken: String, onDone: (Result<Unit>) -> Unit) = viewModelScope.launch {
-        val result = runCatching {
-            val plainJson = BackupAndCsvManager.exportFullBackupJson(dao, getApplication(), AppDatabase.getInstance(getApplication()))
-            val payload = GoogleDriveAuthManager.prepareUploadPayload(getApplication(), plainJson)
-            GoogleDriveAuthManager.uploadBackupToDrive(accessToken, payload)
-            val now = System.currentTimeMillis()
-            GoogleDriveAuthManager.saveLastSyncTime(getApplication(), now)
+        val result = runCatchingNonCancellation {
+            val now = withContext(Dispatchers.IO) {
+                val plainJson = BackupAndCsvManager.exportFullBackupJson(dao, getApplication(), AppDatabase.getInstance(getApplication()))
+                val payload = GoogleDriveAuthManager.prepareUploadPayload(getApplication(), plainJson)
+                GoogleDriveAuthManager.uploadBackupToDrive(accessToken, payload)
+                val ts = System.currentTimeMillis()
+                GoogleDriveAuthManager.saveLastSyncTime(getApplication(), ts)
+                ts
+            }
             lastSyncFlow.value = now
         }
         onDone(result)
@@ -372,14 +381,14 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun restoreFromSignedInDrive(accessToken: String, onDone: (Result<Int>) -> Unit) = viewModelScope.launch {
-        val result = runCatching {
+        val result = runCatchingNonCancellation {
             val rawPayload = GoogleDriveAuthManager.downloadBackupFromDrive(accessToken)
-            val json = GoogleDriveAuthManager.unwrapDownloadedPayload(getApplication(), rawPayload)
-            val count = withContext(Dispatchers.Default) {
-                BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, json, getApplication())
+            withContext(Dispatchers.IO) {
+                val json = GoogleDriveAuthManager.unwrapDownloadedPayload(getApplication(), rawPayload)
+                val count = BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, json, getApplication())
+                resetOrderVaultPrefsAfterRestore()
+                count
             }
-            resetOrderVaultPrefsAfterRestore()
-            count
         }
         onDone(result)
     }
@@ -1012,7 +1021,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun importCashewSql(uri: Uri, onResult: (Result<CashewImportSummary>) -> Unit) = viewModelScope.launch {
         val result = withContext(Dispatchers.IO) {
-            runCatching {
+            runCatchingNonCancellation {
                 val summary = CashewSqlImporter.importFromUri(getApplication(), AppDatabase.getInstance(getApplication()), uri)
                 resetOrderVaultPrefsAfterRestore()
                 summary
@@ -1023,7 +1032,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun exportCashewSqlBytes(onReady: (Result<ByteArray>) -> Unit) = viewModelScope.launch {
         val result = withContext(Dispatchers.IO) {
-            runCatching { CashewSqlExporter.buildCashewSqliteBytes(getApplication(), dao) }
+            runCatchingNonCancellation { CashewSqlExporter.buildCashewSqliteBytes(getApplication(), dao) }
         }
         onReady(result)
     }
@@ -1031,7 +1040,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun buildExportCsv(onReady: (Result<String>) -> Unit) = viewModelScope.launch {
         val state = uiState.value
         val result = withContext(Dispatchers.Default) {
-            runCatching {
+            runCatchingNonCancellation {
                 BackupAndCsvManager.exportTransactionsCsv(
                     transactions = state.filteredTransactions,
                     wallets = state.wallets.associateBy { it.id },
@@ -1046,7 +1055,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         val state = uiState.value
         val targetWalletId = state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L
         val result = withContext(Dispatchers.Default) {
-            runCatching {
+            runCatchingNonCancellation {
                 if (csvText.isBlank()) throw IllegalArgumentException("CSV file is empty.")
                 val parsed = BackupAndCsvManager.parseCsvToTransactions(csvText, targetWalletId, state.categories, state.wallets, state.transactions)
                 if (parsed.isNotEmpty()) {
@@ -1059,14 +1068,14 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun exportDriveJson(onReady: (Result<String>) -> Unit) = viewModelScope.launch {
         val result = withContext(Dispatchers.Default) {
-            runCatching { BackupAndCsvManager.exportFullBackupJson(dao, getApplication(), AppDatabase.getInstance(getApplication())) }
+            runCatchingNonCancellation { BackupAndCsvManager.exportFullBackupJson(dao, getApplication(), AppDatabase.getInstance(getApplication())) }
         }
         onReady(result)
     }
 
     fun restoreDriveJson(jsonStr: String, onDone: (Result<Int>) -> Unit) = viewModelScope.launch {
         val result = withContext(Dispatchers.Default) {
-            runCatching {
+            runCatchingNonCancellation {
                 if (jsonStr.isBlank()) throw IllegalArgumentException("Backup file is empty or unreadable.")
                 val unwrappedJson = GoogleDriveAuthManager.unwrapDownloadedPayload(getApplication(), jsonStr)
                 val count = BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, unwrappedJson, getApplication())

@@ -702,7 +702,7 @@ internal fun SettleTransferDialog(
         containerColor = D3Colors.DarkBgCard,
         titleContentColor = D3Colors.DarkTextPrimary,
         textContentColor = D3Colors.DarkTextSecondary,
-        title = { Text("Settle $currencySymbol${"%.0f".format(transfer.amount)}", fontWeight = FontWeight.Bold) },
+        title = { Text("Settle $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)}", fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier
@@ -720,7 +720,7 @@ internal fun SettleTransferDialog(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Sync to Main Wallet", color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             Text(
-                                if (transfer.to.equals("You", ignoreCase = true)) "Logs $currencySymbol${"%.0f".format(transfer.amount)} as Income" else "Logs $currencySymbol${"%.0f".format(transfer.amount)} as Expense",
+                                if (transfer.to.equals("You", ignoreCase = true)) "Logs $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)} as Income" else "Logs $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)} as Expense",
                                 color = Color(0xFF94A3B8),
                                 fontSize = 11.sp
                             )
@@ -767,6 +767,7 @@ internal fun SettleTransferDialog(
 @Composable
 internal fun ShareSplitDialog(
     group: SplitGroup,
+    currencySymbol: String = "₹",
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -776,7 +777,7 @@ internal fun ShareSplitDialog(
         SplitBillsStore.buildWebShareUrl(group, viewerBaseUrl)
     }
     val whatsAppText = remember(group, webShareUrl) {
-        SplitBillsStore.buildWhatsAppShareText(group, webShareUrl)
+        SplitBillsStore.buildWhatsAppShareText(group, webShareUrl, currencySymbol)
     }
 
     AlertDialog(
@@ -847,7 +848,7 @@ internal fun ShareSplitDialog(
                                     val dir = File(context.cacheDir, "split_shares").apply { mkdirs() }
                                     val safeName = group.name.replace(Regex("[^A-Za-z0-9_-]"), "_").take(30).ifBlank { "split" }
                                     val f = File(dir, "${safeName}_summary.html")
-                                    f.writeText(SplitBillsStore.buildStandaloneHtmlReport(group))
+                                    f.writeText(SplitBillsStore.buildStandaloneHtmlReport(group, currencySymbol))
                                     f
                                 }
                                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", htmlFile)

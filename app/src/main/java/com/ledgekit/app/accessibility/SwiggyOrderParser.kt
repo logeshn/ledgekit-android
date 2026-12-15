@@ -5,10 +5,14 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.VaultOrder
 import java.security.MessageDigest
-import java.text.ParsePosition
-import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatterBuilder
+import java.time.format.ResolverStyle
+import java.time.temporal.ChronoField
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -632,23 +636,43 @@ object SwiggyOrderParser {
     private fun parseTimeOfDay(rawTime: String): Pair<Int, Int>? {
         val norm = rawTime.uppercase(Locale.US).replace(Regex("\\s+"), " ").trim()
         for (fmt in listOf("h:mm a", "h:mma", "HH:mm")) {
-            val sdf = SimpleDateFormat(fmt, Locale.US).apply { isLenient = false }
-            val pos = ParsePosition(0)
-            val d = sdf.parse(norm, pos)
-            if (d != null && pos.index == norm.length) {
-                val c = Calendar.getInstance().apply { time = d }
-                return c.get(Calendar.HOUR_OF_DAY) to c.get(Calendar.MINUTE)
-            }
+            val parsed = runCatching {
+                val dtf = DateTimeFormatterBuilder()
+                    .parseCaseInsensitive()
+                    .appendPattern(fmt)
+                    .toFormatter(Locale.US)
+                    .withResolverStyle(ResolverStyle.STRICT)
+                LocalTime.parse(norm, dtf)
+            }.getOrNull()
+            if (parsed != null) return parsed.hour to parsed.minute
         }
         return null
     }
 
     private fun tryParseFormat(input: String, pattern: String): Long? {
-        val sdf = SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }
-        val pos = ParsePosition(0)
-        val date = sdf.parse(input, pos) ?: return null
-        if (pos.index != input.length) return null
-        return date.time
+        val zone = ZoneId.systemDefault()
+        val hasYear = pattern.contains("y")
+        val hasTime = pattern.contains("H") || pattern.contains("h")
+        val effectiveInput = if (!hasYear && pattern.startsWith("EEE, ")) {
+            input.replaceFirst(Regex("^[A-Za-z]{3},\\s*"), "")
+        } else input
+        val effectivePattern = (if (!hasYear && pattern.startsWith("EEE, ")) {
+            pattern.removePrefix("EEE, ")
+        } else pattern).replace("yyyy", "uuuu")
+        return runCatching {
+            val builder = DateTimeFormatterBuilder()
+                .parseCaseInsensitive()
+                .appendPattern(effectivePattern)
+            if (!hasYear) {
+                builder.parseDefaulting(ChronoField.YEAR, 2000L)
+            }
+            val dtf = builder.toFormatter(Locale.US).withResolverStyle(ResolverStyle.SMART)
+            if (hasTime) {
+                LocalDateTime.parse(effectiveInput, dtf).atZone(zone).toInstant().toEpochMilli()
+            } else {
+                LocalDate.parse(effectiveInput, dtf).atStartOfDay(zone).toInstant().toEpochMilli()
+            }
+        }.getOrNull()
     }
 
     private fun applyInferredYear(rawMillis: Long, anchorYear: Int, anchorMillis: Long): Long {

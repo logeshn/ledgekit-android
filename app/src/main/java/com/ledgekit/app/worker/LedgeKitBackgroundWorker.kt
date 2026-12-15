@@ -99,6 +99,8 @@ class LedgeKitBackgroundWorker(
             // 4. Garbage-collect orphaned receipt attachments whose transactions were deleted
             runCatching {
                 ReceiptAttachmentStore.pruneOrphanReceipts(context, transactions.map { it.note })
+            }.onFailure { err ->
+                if (err is CancellationException) throw err
             }
 
             SpendAlertManager.recordBackgroundRun(context)

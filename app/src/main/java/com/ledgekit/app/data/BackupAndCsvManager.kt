@@ -7,9 +7,12 @@ import com.ledgekit.app.security.LedgeKitKeystoreManager
 import org.json.JSONArray
 import java.security.MessageDigest
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.text.ParsePosition
-import java.util.Date
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+import java.time.format.ResolverStyle
 import java.util.Locale
 
 object BackupAndCsvManager {
@@ -682,23 +685,42 @@ object BackupAndCsvManager {
     fun parseStrictDateOrNull(raw: String?): Long? {
         if (raw.isNullOrBlank()) return null
         val s = raw.trim().replace(Regex("\\s+"), " ")
-        val formats = listOf(
-            "yyyy-MM-dd HH:mm:ss",
-            "yyyy-MM-dd HH:mm",
-            "yyyy-MM-dd",
-            "dd/MM/yyyy HH:mm:ss",
-            "dd/MM/yyyy",
-            "MM/dd/yyyy HH:mm:ss",
-            "MM/dd/yyyy",
-            "dd MMM yyyy, hh:mm a",
-            "dd MMM yyyy"
+        val zone = ZoneId.systemDefault()
+        val dateTimePatterns = listOf(
+            "uuuu-MM-dd HH:mm:ss",
+            "uuuu-MM-dd HH:mm",
+            "dd/MM/uuuu HH:mm:ss",
+            "MM/dd/uuuu HH:mm:ss",
+            "dd MMM uuuu, hh:mm a",
+            "d MMM uuuu, h:mm a"
         )
-        for (f in formats) {
+        for (pattern in dateTimePatterns) {
             try {
-                val sdf = SimpleDateFormat(f, Locale.US).apply { isLenient = false }
-                val position = ParsePosition(0)
-                val parsed = sdf.parse(s, position)
-                if (parsed != null && position.index == s.length) return parsed.time
+                val dtf = DateTimeFormatterBuilder()
+                    .parseCaseInsensitive()
+                    .appendPattern(pattern)
+                    .toFormatter(Locale.US)
+                    .withResolverStyle(ResolverStyle.STRICT)
+                val ldt = LocalDateTime.parse(s, dtf)
+                return ldt.atZone(zone).toInstant().toEpochMilli()
+            } catch (_: Exception) {}
+        }
+        val dateOnlyPatterns = listOf(
+            "uuuu-MM-dd",
+            "dd/MM/uuuu",
+            "MM/dd/uuuu",
+            "dd MMM uuuu",
+            "d MMM uuuu"
+        )
+        for (pattern in dateOnlyPatterns) {
+            try {
+                val dtf = DateTimeFormatterBuilder()
+                    .parseCaseInsensitive()
+                    .appendPattern(pattern)
+                    .toFormatter(Locale.US)
+                    .withResolverStyle(ResolverStyle.STRICT)
+                val ld = LocalDate.parse(s, dtf)
+                return ld.atStartOfDay(zone).toInstant().toEpochMilli()
             } catch (_: Exception) {}
         }
         return null

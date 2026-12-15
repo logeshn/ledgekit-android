@@ -1,3 +1,10 @@
+## [6.0.27] - 2026-12-15 (versionCode 214)
+### Hardened & Completed
+- **Zero `SimpleDateFormat` Remaining (`BackupAndCsvManager`, `SwiggyOrderParser`, `OrderVaultJsonParser`)**: Replaced every remaining `java.text.SimpleDateFormat` call across the entire repository with thread-safe `java.time.format.DateTimeFormatter` (`LocalDate`, `LocalDateTime`, `LocalTime`, `Instant`, `OffsetDateTime`), completing the Phase 1 thread-safety milestone in `ROADMAP.md`.
+- **Coroutine Cancellation Safety & Drive IO Offloading (`FinanceViewModel`, `LedgeKitBackgroundWorker`)**: Added `runCatchingNonCancellation` in `FinanceViewModel` so `CancellationException` is never swallowed across backup, restore, Cashew SQL, and CSV operations, moved Drive backup/restore crypto & DB export/unwrap onto `Dispatchers.IO`, and preserved `CancellationException` propagation in `LedgeKitBackgroundWorker` receipt GC.
+- **Final Dark-Only Surface Cleanup (`SecurityAndRecoveryScreens`, `AnalyticsScreen`, `WeightTrackerDialogs`)**: Migrated remaining `Color.White` lockscreen heading and `0xFF141824` / `0xFF1D2230` / `0xFF0E121B` surfaces to theme-aware `D3Colors` tokens.
+- **Locale-Safe Numeric Formatting & Multi-Currency Split Exports (`RecurringBillsStore`, `SplitBillsStore`, `RecurringBillsScreen`, `SplitBillsScreen`, `SplitBillsDialogs`)**: Replaced all 23 locale-dependent `"%.0f".format(...)` calls with `String.format(Locale.US, "%.0f", ...)` and propagated `activeCurrencySymbol` into `SplitBillsStore.buildWhatsAppShareText` and `buildStandaloneHtmlReport`.
+
 ## [6.0.26] - 2026-12-15 (versionCode 213)
 ### Fixed
 - **Multi-Currency Consistency Across Trackers & Analytics (`MileageCalculatorScreen`, `RecurringBillsScreen`, `SplitBillsScreen`, `SplitBillsDialogs`, `AnalyticsScreen`)**: Replaced remaining hardcoded `₹` labels, prefixes, quick-fill chips, KPIs, transaction-size buckets, and toasts with the active/bill wallet's `currencySymbol`.

@@ -253,8 +253,8 @@ fun SplitBillsScreen(
                 item {
                     val yourNet = summary.yourNetBalance
                     val netLabel = when {
-                        yourNet > 0.5 -> "Friends owe you $activeCurrencySymbol${"%.0f".format(yourNet)}"
-                        yourNet < -0.5 -> "You owe $activeCurrencySymbol${"%.0f".format(abs(yourNet))}"
+                        yourNet > 0.5 -> "Friends owe you $activeCurrencySymbol${String.format(Locale.US, "%.0f", yourNet)}"
+                        yourNet < -0.5 -> "You owe $activeCurrencySymbol${String.format(Locale.US, "%.0f", abs(yourNet))}"
                         else -> "You are all settled!"
                     }
                     val netColor = when {
@@ -286,7 +286,7 @@ fun SplitBillsScreen(
                                     )
                                 }
                                 Text(
-                                    text = "$activeCurrencySymbol${"%.0f".format(summary.totalSpend)}",
+                                    text = "$activeCurrencySymbol${String.format(Locale.US, "%.0f", summary.totalSpend)}",
                                     color = Color(0xFF34D399),
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.ExtraBold
@@ -397,7 +397,7 @@ fun SplitBillsScreen(
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Text(
-                                                text = "$activeCurrencySymbol${"%.0f".format(t.amount)}",
+                                                text = "$activeCurrencySymbol${String.format(Locale.US, "%.0f", t.amount)}",
                                                 color = Color(0xFFFBBF24),
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold
@@ -470,7 +470,7 @@ fun SplitBillsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(
-                                        "$activeCurrencySymbol${"%.0f".format(exp.amount)}",
+                                        "$activeCurrencySymbol${String.format(Locale.US, "%.0f", exp.amount)}",
                                         color = D3Colors.DarkTextPrimary,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold
@@ -569,6 +569,7 @@ fun SplitBillsScreen(
     if (showShareDialog && selectedGroup != null) {
         ShareSplitDialog(
             group = selectedGroup,
+            currencySymbol = activeCurrencySymbol,
             onDismiss = { showShareDialog = false }
         )
     }

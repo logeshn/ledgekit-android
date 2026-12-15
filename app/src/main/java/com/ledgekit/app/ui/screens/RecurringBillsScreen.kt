@@ -173,7 +173,7 @@ fun RecurringBillsScreen(
                 ) {
                     BillKpiCard(
                         label = "Monthly Fixed",
-                        value = "$defaultCurrencySymbol${"%.0f".format(monthlyTotal)}",
+                        value = "$defaultCurrencySymbol${String.format(Locale.US, "%.0f", monthlyTotal)}",
                         accent = D3Colors.SignalBright,
                         modifier = Modifier.weight(1.2f)
                     )
@@ -326,7 +326,7 @@ fun RecurringBillsScreen(
                                 val billSym = walletSymbolMap[bill.walletId] ?: defaultCurrencySymbol
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
-                                        text = "$billSym${"%.0f".format(bill.amount)}",
+                                        text = "$billSym${String.format(Locale.US, "%.0f", bill.amount)}",
                                         color = D3Colors.DarkTextPrimary,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.ExtraBold
@@ -390,7 +390,7 @@ fun RecurringBillsScreen(
                                             val paidSym = walletSymbolMap[bill.walletId] ?: defaultCurrencySymbol
                                             Toast.makeText(
                                                 context,
-                                                "Logged $paidSym${"%.0f".format(bill.amount)} & moved next due to ${DateTimeFormatters.formatDayMonthYear(updatedBill.nextDueMillis)}",
+                                                "Logged $paidSym${String.format(Locale.US, "%.0f", bill.amount)} & moved next due to ${DateTimeFormatters.formatDayMonthYear(updatedBill.nextDueMillis)}",
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         },
@@ -540,7 +540,7 @@ private fun AddOrEditBillDialog(
 ) {
     val context = LocalContext.current
     var name by remember { mutableStateOf(initialBill?.name ?: "") }
-    var amountText by remember { mutableStateOf(initialBill?.amount?.let { if (it > 0) "%.0f".format(it) else "" } ?: "") }
+    var amountText by remember { mutableStateOf(initialBill?.amount?.let { if (it > 0) String.format(Locale.US, "%.0f", it) else "" } ?: "") }
     var cycle by remember { mutableStateOf(initialBill?.cycle ?: BillCycle.MONTHLY) }
     var tag by remember { mutableStateOf(initialBill?.tag ?: BillTag.EMI) }
     var nextDueMillis by remember { mutableLongStateOf(initialBill?.nextDueMillis ?: System.currentTimeMillis()) }

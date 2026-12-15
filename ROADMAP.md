@@ -1,6 +1,6 @@
 # LedgeKit Roadmap
 
-> **Current Baseline:** `v5.0.1` (`versionCode = 184`) • `compileSdk/targetSdk = 36` • Room DB `v11` (SQLCipher-encrypted)
+> **Current Baseline:** `v6.0.27` (`versionCode = 214`) • `compileSdk/targetSdk = 36` • Room DB `v11` (SQLCipher-encrypted)
 
 ## Completed Milestones (`v4.0.0` – `v5.0.1`)
 - **Security & Encryption:** SQLCipher at-rest Room DB encryption wrapped by Android Keystore AES-256-GCM, crash-safe plaintext → encrypted migration, `BiometricPrompt.CryptoObject` unlock, configurable `FLAG_SECURE`, HTTPS-only `network_security_config.xml`, and deep-link/viewer payload size & CSP hardening.
@@ -15,7 +15,7 @@
 - [ ] **Break down remaining large files:** Modularize `OrderVaultInsightsView.kt` (~2,044 lines), `MileageCalculatorScreen.kt` (~1,878), `AddTransactionSheet.kt` (~1,584), `FinanceViewModel.kt` (~1,243), and `MainActivity.kt` (~1,211).
 - [ ] **Dependency Injection & Navigation Compose:** Introduce Hilt or Koin, feature-scoped ViewModels, and `NavHost` routing in place of hand-rolled navigation in `MainActivity`.
 - [x] **Targeted DAO queries in ViewModel:** Replace `dao.getTransactionsOnce()` full-table loads during OrderVault matching with bounded date-window SQL queries.
-- [ ] **Replace remaining `SimpleDateFormat` calls with `java.time`:** Eliminate thread-safety risks across screens and stores.
+- [x] **Replace remaining `SimpleDateFormat` calls with `java.time`:** Eliminate thread-safety risks across screens and stores.
 - [x] **Gradle Version Catalog (`gradle/libs.versions.toml`):** Centralize dependencies and enable Gradle configuration cache.
 
 ### Phase 2 — Security, Reliability & Quality

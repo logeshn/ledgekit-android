@@ -2,10 +2,16 @@ package com.ledgekit.app.data
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatterBuilder
+import java.time.format.ResolverStyle
 import java.util.Calendar
 import java.util.Locale
-import java.util.TimeZone
 
 internal object OrderVaultJsonParser {
     fun extractOrdersFromJson(
@@ -665,12 +671,14 @@ internal object OrderVaultJsonParser {
                         val timePart = relMatch.groupValues[2].trim()
                         if (timePart.isNotBlank()) {
                             val parsedTime = listOf("hh:mm a", "h:mm a", "HH:mm").firstNotNullOfOrNull { pat ->
-                                runCatching { SimpleDateFormat(pat, Locale.US).apply { isLenient = false }.parse(timePart) }.getOrNull()
+                                runCatching {
+                                    val dtf = DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pat).toFormatter(Locale.US).withResolverStyle(ResolverStyle.STRICT)
+                                    LocalTime.parse(timePart, dtf)
+                                }.getOrNull()
                             }
                             if (parsedTime != null) {
-                                val tCal = Calendar.getInstance().apply { time = parsedTime }
-                                cal.set(Calendar.HOUR_OF_DAY, tCal.get(Calendar.HOUR_OF_DAY))
-                                cal.set(Calendar.MINUTE, tCal.get(Calendar.MINUTE))
+                                cal.set(Calendar.HOUR_OF_DAY, parsedTime.hour)
+                                cal.set(Calendar.MINUTE, parsedTime.minute)
                                 cal.set(Calendar.SECOND, 0)
                                 return ParsedTimestampResult(cal.timeInMillis, true)
                             }
@@ -715,14 +723,24 @@ internal object OrderVaultJsonParser {
                         "dd-MM-yyyy HH:mm:ss",
                         "dd-MM-yyyy HH:mm"
                     )
+                    val zone = ZoneId.systemDefault()
                     for (pattern in timedPatterns) {
                         val candidate = if (pattern.contains("'T'")) cleanedIso else s
-                        val parsed = runCatching {
-                            val sdf = SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }
-                            if (pattern.endsWith("'Z'")) sdf.timeZone = TimeZone.getTimeZone("UTC")
-                            sdf.parse(candidate)
+                        val parsedMillis = runCatching {
+                            when {
+                                pattern.endsWith("'Z'") -> Instant.parse(candidate).toEpochMilli()
+                                pattern.endsWith("XXX") -> OffsetDateTime.parse(candidate).toInstant().toEpochMilli()
+                                else -> {
+                                    val dtf = DateTimeFormatterBuilder()
+                                        .parseCaseInsensitive()
+                                        .appendPattern(pattern.replace("yyyy", "uuuu"))
+                                        .toFormatter(Locale.US)
+                                        .withResolverStyle(ResolverStyle.SMART)
+                                    LocalDateTime.parse(candidate, dtf).atZone(zone).toInstant().toEpochMilli()
+                                }
+                            }
                         }.getOrNull()
-                        if (parsed != null) return ParsedTimestampResult(parsed.time, true)
+                        if (parsedMillis != null) return ParsedTimestampResult(parsedMillis, true)
                     }
 
                     val dateOnlyPatterns = listOf(
@@ -731,41 +749,56 @@ internal object OrderVaultJsonParser {
                         "dd/MM/yyyy", "dd-MM-yyyy"
                     )
                     for (pattern in dateOnlyPatterns) {
-                        val parsed = runCatching {
-                            SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(s)
+                        val parsedMillis = runCatching {
+                            val dtf = DateTimeFormatterBuilder()
+                                .parseCaseInsensitive()
+                                .appendPattern(pattern.replace("yyyy", "uuuu"))
+                                .toFormatter(Locale.US)
+                                .withResolverStyle(ResolverStyle.SMART)
+                            LocalDate.parse(s, dtf).atStartOfDay(zone).toInstant().toEpochMilli()
                         }.getOrNull()
-                        if (parsed != null) return ParsedTimestampResult(parsed.time, false)
+                        if (parsedMillis != null) return ParsedTimestampResult(parsedMillis, false)
                     }
 
-                    val currentYear = Calendar.getInstance().get(Calendar.YEAR)
+                    val currentYear = LocalDate.now(zone).year
                     val yearlessTimed = listOf(
-                        "dd MMM, hh:mm a yyyy", "d MMM, h:mm a yyyy", "dd MMM hh:mm a yyyy",
-                        "dd MMM 'at' hh:mm a yyyy", "MMM dd, hh:mm a yyyy", "MMM d, h:mm a yyyy"
+                        "dd MMM, hh:mm a uuuu", "d MMM, h:mm a uuuu", "dd MMM hh:mm a uuuu",
+                        "dd MMM 'at' hh:mm a uuuu", "MMM dd, hh:mm a uuuu", "MMM d, h:mm a uuuu"
                     )
                     for (pattern in yearlessTimed) {
-                        val parsed = runCatching {
-                            SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse("$s $currentYear")
+                        val parsedLdt = runCatching {
+                            val dtf = DateTimeFormatterBuilder()
+                                .parseCaseInsensitive()
+                                .appendPattern(pattern)
+                                .toFormatter(Locale.US)
+                                .withResolverStyle(ResolverStyle.SMART)
+                            LocalDateTime.parse("$s $currentYear", dtf)
                         }.getOrNull()
-                        if (parsed != null) {
-                            val cal = Calendar.getInstance().apply { time = parsed }
-                            if (cal.timeInMillis > System.currentTimeMillis() + 86_400_000L) {
-                                cal.add(Calendar.YEAR, -1)
+                        if (parsedLdt != null) {
+                            var ms = parsedLdt.atZone(zone).toInstant().toEpochMilli()
+                            if (ms > System.currentTimeMillis() + 86_400_000L) {
+                                ms = parsedLdt.minusYears(1).atZone(zone).toInstant().toEpochMilli()
                             }
-                            return ParsedTimestampResult(cal.timeInMillis, true)
+                            return ParsedTimestampResult(ms, true)
                         }
                     }
 
-                    val yearlessDateOnly = listOf("dd MMM yyyy", "MMM dd yyyy").firstNotNullOfOrNull { pat ->
+                    val yearlessDateOnly = listOf("dd MMM uuuu", "MMM dd uuuu").firstNotNullOfOrNull { pat ->
                         runCatching {
-                            SimpleDateFormat(pat, Locale.US).apply { isLenient = false }.parse("$s $currentYear")
+                            val dtf = DateTimeFormatterBuilder()
+                                .parseCaseInsensitive()
+                                .appendPattern(pat)
+                                .toFormatter(Locale.US)
+                                .withResolverStyle(ResolverStyle.SMART)
+                            LocalDate.parse("$s $currentYear", dtf)
                         }.getOrNull()
                     }
                     if (yearlessDateOnly != null) {
-                        val cal = Calendar.getInstance().apply { time = yearlessDateOnly }
-                        if (cal.timeInMillis > System.currentTimeMillis() + 86_400_000L) {
-                            cal.add(Calendar.YEAR, -1)
+                        var ms = yearlessDateOnly.atStartOfDay(zone).toInstant().toEpochMilli()
+                        if (ms > System.currentTimeMillis() + 86_400_000L) {
+                            ms = yearlessDateOnly.minusYears(1).atStartOfDay(zone).toInstant().toEpochMilli()
                         }
-                        return ParsedTimestampResult(cal.timeInMillis, false)
+                        return ParsedTimestampResult(ms, false)
                     }
                 }
             }

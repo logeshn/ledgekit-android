@@ -259,7 +259,7 @@ internal fun WeightStatChip(
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = Color(0xFF0E121B),
+        color = D3Colors.DarkBgElevated,
         modifier = modifier
     ) {
         Column(
