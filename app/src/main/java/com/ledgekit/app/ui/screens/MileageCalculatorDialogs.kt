@@ -73,7 +73,7 @@ import com.ledgekit.app.data.FuelEntryMetrics
 import com.ledgekit.app.data.FuelFillEntry
 import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.MileageStore
-import com.ledgekit.app.data.MileageSummary
+import com.ledgekit.app.data.VehicleMileageSummary
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.OdometerCandidate
 import com.ledgekit.app.data.OdometerScanResult
@@ -97,7 +97,7 @@ internal fun LogFuelFillDialog(
     context: Context,
     selectedVehicle: String,
     selectedProfile: VehicleProfile,
-    summary: MileageSummary,
+    summary: VehicleMileageSummary,
     selectedTripFilter: String?,
     logFillOdoInput: String,
     onLogFillOdoChange: (String) -> Unit,

@@ -9,6 +9,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.ledgekit.app.data.AppDatabase
+import com.ledgekit.app.data.ReceiptAttachmentStore
 import com.ledgekit.app.data.AppLogger
 import com.ledgekit.app.data.BackupAndCsvManager
 import com.ledgekit.app.data.CrashReporter

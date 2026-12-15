@@ -574,7 +574,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = D3Colors.DarkBgWindow,
-                                border = BorderStroke(0.7.dp, D3Colors.DarkBorder),
+                                border = BorderStroke(0.7.dp, D3Colors.DarkBorderSubtle),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(

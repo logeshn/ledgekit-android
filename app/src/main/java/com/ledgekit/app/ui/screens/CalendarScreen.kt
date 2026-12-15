@@ -1085,146 +1085,41 @@ fun CalendarScreen(
         }
     }
 
-    // Category Filter Picker Dialog
+    // Dialogs (Extracted to CalendarDialogs.kt)
     if (showCategoryFilterDialog) {
-        AlertDialog(
-            onDismissRequest = { showCategoryFilterDialog = false },
-            title = { Text("Filter by Category") },
-            text = {
-                LazyColumn(modifier = Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    item {
-                        ListItem(
-                            headlineContent = { Text("All Categories", fontWeight = FontWeight.Bold) },
-                            modifier = Modifier.clickable {
-                                filterCategoryId = null
-                                showCategoryFilterDialog = false
-                            }
-                        )
-                    }
-                    items(state.categories.sortedBy { state.categoryDisplayName(it.id) }, key = { "cf_${it.id}" }) { cat ->
-                        ListItem(
-                            headlineContent = { Text(state.categoryDisplayName(cat.id), fontSize = 13.sp) },
-                            modifier = Modifier.clickable {
-                                filterCategoryId = cat.id
-                                showCategoryFilterDialog = false
-                            }
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showCategoryFilterDialog = false }) { Text("Close") }
-            }
+        CalendarCategoryFilterDialog(
+            state = state,
+            onSelectCategory = { filterCategoryId = it },
+            onDismiss = { showCategoryFilterDialog = false }
         )
     }
 
-    // Bulk Move Category Dialog
     if (showBulkCategoryDialog) {
         val chosen = displayedTxs.filter { it.id in selectedTxIds }
-        AlertDialog(
-            onDismissRequest = { showBulkCategoryDialog = false },
-            title = { Text("Move ${chosen.size} Transactions") },
-            text = {
-                LazyColumn(modifier = Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    items(state.categories.sortedBy { state.categoryDisplayName(it.id) }, key = { "bc_${it.id}" }) { cat ->
-                        ListItem(
-                            headlineContent = { Text(state.categoryDisplayName(cat.id), fontSize = 13.sp) },
-                            modifier = Modifier.clickable {
-                                onBulkUpdateCategory(chosen, cat.id)
-                                showBulkCategoryDialog = false
-                                selectionMode = false
-                                selectedTxIds = emptySet()
-                            }
-                        )
-                    }
-                }
+        CalendarBulkCategoryDialog(
+            state = state,
+            selectedCount = chosen.size,
+            onSelectCategory = { catId ->
+                onBulkUpdateCategory(chosen, catId)
+                showBulkCategoryDialog = false
+                selectionMode = false
+                selectedTxIds = emptySet()
             },
-            confirmButton = {
-                TextButton(onClick = { showBulkCategoryDialog = false }) { Text("Cancel") }
-            }
+            onDismiss = { showBulkCategoryDialog = false }
         )
     }
 
-    // Bulk Delete Confirm Dialog
     if (showBulkDeleteConfirm) {
         val chosen = displayedTxs.filter { it.id in selectedTxIds }
-        AlertDialog(
-            onDismissRequest = { showBulkDeleteConfirm = false },
-            title = { Text("Delete ${chosen.size} Transactions?") },
-            text = { Text("This will permanently remove the ${chosen.size} selected transactions from your ledger.") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onBulkDeleteTx(chosen)
-                        showBulkDeleteConfirm = false
-                        selectionMode = false
-                        selectedTxIds = emptySet()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
-                ) {
-                    Text("Delete All")
-                }
+        CalendarBulkDeleteDialog(
+            selectedCount = chosen.size,
+            onConfirmDelete = {
+                onBulkDeleteTx(chosen)
+                showBulkDeleteConfirm = false
+                selectionMode = false
+                selectedTxIds = emptySet()
             },
-            dismissButton = {
-                TextButton(onClick = { showBulkDeleteConfirm = false }) { Text("Cancel") }
-            }
-        )
-    }
-}
-
-@Composable
-private fun InlinePeriodTabItem(
-    title: String,
-    subtitle: String?,
-    isSelected: Boolean,
-    hasActivity: Boolean,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = title,
-                color = if (isSelected) D3Colors.DarkTextPrimary else Color(0xFF64748B),
-                fontSize = 15.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 1
-            )
-            if (hasActivity && !isSelected) {
-                Box(
-                    modifier = Modifier
-                        .size(5.dp)
-                        .clip(CircleShape)
-                        .background(D3Colors.SignalPrimary.copy(alpha = 0.7f))
-                )
-            }
-        }
-        if (subtitle != null) {
-            Text(
-                text = subtitle,
-                color = if (isSelected) Color(0xFFA5B4FC) else Color(0xFF475569),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1
-            )
-        } else {
-            Spacer(Modifier.height(13.dp))
-        }
-        Box(
-            modifier = Modifier
-                .width(if (isSelected) 54.dp else 0.dp)
-                .height(3.dp)
-                .clip(RoundedCornerShape(99.dp))
-                .background(if (isSelected) D3Colors.DarkTextPrimary else Color.Transparent)
+            onDismiss = { showBulkDeleteConfirm = false }
         )
     }
 }

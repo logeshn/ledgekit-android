@@ -101,7 +101,7 @@ internal fun AddTransactionReceiptPreviewDialog(
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = sheetCs.surfacePrimary,
-            border = BorderStroke(1.dp, sheetCs.border),
+            border = BorderStroke(1.dp, sheetCs.borderPrimary),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -154,7 +154,7 @@ internal fun AddTransactionStepSheetsOverlay(
     step: CashewAddStep,
     onStepChange: (CashewAddStep) -> Unit,
     state: FinanceUiState,
-    txType: TxType,
+    txType: String,
     title: String,
     onTitleChange: (String) -> Unit,
     filteredTitleSuggestions: List<TitleSuggestion>,
@@ -237,7 +237,7 @@ internal fun AddTransactionStepSheetsOverlay(
                         OutlinedTextField(
                             value = title,
                             onValueChange = onTitleChange,
-                            placeholder = { Text("Title", color = sheetCs.textMuted) },
+                            placeholder = { Text("Title", color = sheetCs.textTertiary) },
                             singleLine = true,
                             trailingIcon = {
                                 if (title.isNotEmpty()) {
@@ -278,7 +278,7 @@ internal fun AddTransactionStepSheetsOverlay(
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
                                         color = cardDark,
-                                        border = BorderStroke(1.dp, sheetCs.border),
+                                        border = BorderStroke(1.dp, sheetCs.borderPrimary),
                                         modifier = Modifier.clickable {
                                             onTitleChange(sug.title)
                                             onPickCategory(sug.categoryId, true)
@@ -376,9 +376,9 @@ internal fun AddTransactionStepSheetsOverlay(
                         OutlinedTextField(
                             value = categorySearch,
                             onValueChange = onCategorySearchChange,
-                            placeholder = { Text("Search category or subcategory", color = sheetCs.textMuted) },
+                            placeholder = { Text("Search category or subcategory", color = sheetCs.textTertiary) },
                             singleLine = true,
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = sheetCs.textMuted) },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = sheetCs.textTertiary) },
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = fieldDark,
                                 unfocusedContainerColor = fieldDark,
@@ -392,7 +392,7 @@ internal fun AddTransactionStepSheetsOverlay(
                         )
 
                         if (searchQ.isNotBlank() && matchingSubs.isNotEmpty()) {
-                            Text("Matching Subcategories", color = sheetCs.textMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Matching Subcategories", color = sheetCs.textTertiary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -435,10 +435,10 @@ internal fun AddTransactionStepSheetsOverlay(
                         }
 
                         if (subCats.isNotEmpty()) {
-                            HorizontalDivider(color = sheetCs.border)
+                            HorizontalDivider(color = sheetCs.borderPrimary)
                             Text(
                                 text = if (activeParentName.isNotBlank()) "Subcategory of $activeParentName" else "Subcategory",
-                                color = sheetCs.textMuted,
+                                color = sheetCs.textTertiary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -542,7 +542,7 @@ internal fun AddTransactionStepSheetsOverlay(
                         ) {
                             Text(
                                 text = groupedExpr.ifBlank { " " },
-                                color = sheetCs.textMuted,
+                                color = sheetCs.textTertiary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium,
                                 textAlign = TextAlign.End,
