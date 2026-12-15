@@ -140,9 +140,9 @@ jobs:
           fi
 
   android-test:
-    needs: [detect-data-changes]
+    needs: [build, detect-data-changes]
     if: >-
-      always() && (
+      always() && needs.build.result == 'success' && (
         github.event_name == 'workflow_dispatch' ||
         (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
         (github.event_name == 'pull_request' && needs.detect-data-changes.outputs.data_changed == 'true')

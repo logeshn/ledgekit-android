@@ -1,3 +1,37 @@
+## [6.0.10] — 2026-12-15 (versionCode 197)
+### Backup Integrity, Bounded Imports & Resource Safety
+- **Local Encrypted Restore (`FinanceViewModel`)**: `restoreDriveJson` now unwraps passphrase-encrypted payloads via `GoogleDriveAuthManager.unwrapDownloadedPayload` before restoring.
+- **Bounded File Imports (`MainActivity`)**: Replaced unbounded `readText()` in Local JSON and CSV import launchers with a 25 MB streaming cap (`readUriTextBounded`) to prevent OOM errors.
+- **Atomic Chunked Bulk Ops (`FinanceViewModel`)**: Wrapped `bulkDeleteTransactions`, `bulkUpdateTransactionCategory`, and `bulkUpdateTransactionWallet` in `db.withTransaction` on `Dispatchers.IO` with `chunked(400)` to stay under SQLite's 999 bind-parameter limit.
+- **Backup Checksum (`BackupAndCsvManager`, `BackupChecksumTest`)**: Added `businessKhataInventory` to `optionalSecondaryKeys` in `computeBackupChecksum()` with tamper-detection test coverage.
+- **Startup Hydration & Resource Cleanup (`FinanceViewModel`, `MainActivity`, `ReceiptAttachmentStore`, `MonthlyReportPdfGenerator`)**: Added `authHydrated` to prevent double-firing auto-backup checks on launch; added UUID suffix, 15 MB copy cap, and ML Kit `addOnCanceledListener` to receipt storage; wrapped `PdfDocument` in `try/finally { doc.close() }`.
+
+## [6.0.9] — 2026-12-15 (versionCode 196)
+### Security, Encrypted Khata Backups & Main-Thread Offloading
+- **Business Khata & Inventory (`BusinessKhataAndInventoryStore`, `BackupAndCsvManager`)**: Migrated storage to AES-GCM encrypted atomic temp-file writes and included Khata/Inventory in full JSON backup export/restore.
+- **Main-Thread & Lifecycle Hygiene (`MainActivity`, `FinanceViewModel`, all UI screens)**: Offloaded Keystore auth hydration and debounced widget/alert evaluation to `Dispatchers.IO`, made `FinanceUiState` lookups `by lazy`, switched `collectAsState()` to `collectAsStateWithLifecycle()`, and used monotonic `SystemClock.elapsedRealtime()` for the biometric grace timer.
+- **WebView, Worker & Packaging (`OrderVaultWebView`, `LedgeKitBackgroundWorker`, `GoogleDriveAuthManager`, `docs/split.html`)**: Added origin guards and 200-char payload caps to JS callbacks, rethrew `CancellationException` in background work, cleared backup passphrases on session sign-out, hardened `docs/split.html`, and removed duplicate root `github/` and `gitignore` files.
+
+## [6.0.8] — 2026-12-15 (versionCode 195)
+### Analytics Boundary Freshness
+- **AnalyticsScreen**: Keyed `activeRange`, P&L, and insights calculations on `todayKey` so "This Month" updates cleanly across midnight and month boundaries.
+
+## [6.0.7] — 2026-12-15 (versionCode 194)
+### Budget Deduplication & Reactive Rollover
+- **HomeScreen & LedgerQueries**: Added `LedgerQueries.dedupeOverlappingBudgets` so overlapping parent/child or global/wallet budgets don't inflate the combined Home budget limit; switched to reactive `FeatureFlagsStore.budgetRolloverFlow`, inclusive `daysRemaining`, `"Monthly rollover"` clarity label, and added unit tests.
+
+## [6.0.6] — 2026-12-15 (versionCode 193)
+### Widgets, Splits & Recurring Bills
+- **MainActivity, SplitBillsStore, CalendarScreen & RecurringBillsStore**: Refreshed widgets/alerts on transaction edits, trimmed SplitBills member keys, keyed Calendar on `todayStartMillis`, and made `daysUntilDue` DST-safe.
+
+## [6.0.5] — 2026-12-15 (versionCode 192)
+### Multi-Currency & Rollover Alignment
+- **HomeScreen, SpendAlertManager, AnalyticsScreen & Budgets/NetWorth**: Aligned multi-currency Home budgets, rollover/currency-aware spend alerts, keyed Analytics SQL state, and midnight `todayKey` refresh across Budgets and Net Worth.
+
+## [6.0.4] — 2026-12-15 (versionCode 191)
+### Cross-Screen Calculation Unification
+- Unified Budgets rollover (recursive child categories, 30-day calendar-month scope, future-date cut-off), Calendar filters, Analytics "This Month", Net Worth (primary-currency scoping and credit-wallet sign handling), Monthly PDF category grouping, and Ask LedgeKit answers under `LedgerQueries`.
+
 ## [6.0.3] — 2026-12-15 (versionCode 190)
 ### Calculation Hardening & UX Clarity
 - **HomeScreen**: Added a subtle `"includes loans"` hint on wallet cards that have counted lent/borrowed transactions, and switched the combined Monthly Budget progress bar to `LedgerQueries.combinedBudgetsSpentPaise` so overlapping parent/child budgets never double-count the same transaction.
