@@ -68,4 +68,24 @@ class SplitBillsStoreTest {
         assertEquals(1, decoded.expenses.size)
         assertEquals(800.0, decoded.expenses.first().amount, 0.01)
     }
+
+    @Test
+    fun buildUpiPayUrl_rejectsInjectedQueryParamsAndEscapesHtmlQuotes() {
+        assertEquals(null, SplitBillsStore.buildUpiPayUrl("attacker@upi&am=99999&pn=Fake", "Trip", 500.0, "Dinner"))
+        assertEquals(null, SplitBillsStore.buildUpiPayUrl("not-a-upi", "Trip", 500.0, "Dinner"))
+        val valid = SplitBillsStore.buildUpiPayUrl("alice.pay_1@okhdfcbank", "Trip", 500.0, "Dinner")
+        assertNotNull(valid)
+        assertTrue(valid!!.startsWith("upi://pay?pa=alice.pay_1%40okhdfcbank&pn="))
+
+        val html = SplitBillsStore.buildStandaloneHtmlReport(
+            SplitGroup(
+                id = "g2",
+                name = "O'Brien's Trip",
+                members = listOf("You", "O'Brien"),
+                upiId = "alice@okaxis",
+                expenses = listOf(SplitExpenseItem(id = "e1", title = "Chef's Special", amount = 200.0, paidBy = "You", splitAmong = listOf("You", "O'Brien")))
+            )
+        )
+        assertTrue(html.contains("O&#39;Brien&#39;s Trip"))
+    }
 }

@@ -19,6 +19,7 @@ object FxRateStore {
     private const val PREFS_NAME = "ledgekit_fx_rates"
     private const val KEY_DISPLAY_CURRENCY = "display_currency_code"
     private const val KEY_RATE_PREFIX = "fx_rate_inr_"
+    private const val KEY_RATE_DOUBLE_PREFIX = "fx_rate_inr_d_"
 
     val SUPPORTED_CURRENCIES: List<FxCurrency> = listOf(
         FxCurrency("INR", "₹", "Indian Rupee", 1.0),
@@ -98,9 +99,14 @@ object FxRateStore {
         val out = DEFAULT_RATES_TO_INR.toMutableMap()
         for (c in SUPPORTED_CURRENCIES) {
             if (c.code == "INR") continue
-            val saved = prefs.getFloat(KEY_RATE_PREFIX + c.code, -1f)
-            if (saved > 0f) {
-                out[c.code] = saved.toDouble()
+            val savedDouble = prefs.getString(KEY_RATE_DOUBLE_PREFIX + c.code, null)?.toDoubleOrNull()
+            if (savedDouble != null && savedDouble > 0.0 && savedDouble.isFinite()) {
+                out[c.code] = savedDouble
+            } else {
+                val savedLegacy = prefs.getFloat(KEY_RATE_PREFIX + c.code, -1f)
+                if (savedLegacy > 0f) {
+                    out[c.code] = savedLegacy.toDouble()
+                }
             }
         }
         return out
@@ -111,7 +117,8 @@ object FxRateStore {
         if (clean == "INR" || rateToInr <= 0.0 || !rateToInr.isFinite()) return
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putFloat(KEY_RATE_PREFIX + clean, rateToInr.toFloat())
+            .putString(KEY_RATE_DOUBLE_PREFIX + clean, rateToInr.toString())
+            .remove(KEY_RATE_PREFIX + clean)
             .apply()
     }
 
@@ -119,6 +126,7 @@ object FxRateStore {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val editor = prefs.edit()
         for (c in SUPPORTED_CURRENCIES) {
+            editor.remove(KEY_RATE_DOUBLE_PREFIX + c.code)
             editor.remove(KEY_RATE_PREFIX + c.code)
         }
         editor.apply()

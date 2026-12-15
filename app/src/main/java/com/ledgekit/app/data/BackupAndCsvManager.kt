@@ -74,7 +74,12 @@ object BackupAndCsvManager {
     )
 
     // Full JSON Snapshot (reads all Room tables inside a single consistent transaction when db is provided)
-    suspend fun exportFullBackupJson(dao: AppDao, context: Context? = null, db: AppDatabase? = null): String {
+    suspend fun exportFullBackupJson(
+        dao: AppDao,
+        context: Context? = null,
+        db: AppDatabase? = null,
+        writeShadow: Boolean = true
+    ): String {
         val readSnapshot: suspend () -> SnapshotBundle = {
             SnapshotBundle(
                 wallets = dao.getWalletsOnce(),
@@ -200,7 +205,7 @@ object BackupAndCsvManager {
 
         root.put("checksumSha256", computeBackupChecksum(root))
         val outJson = root.toString(2)
-        if (context != null) {
+        if (context != null && writeShadow) {
             AtomicShadowBackup.writeAtomic(context, "full_ledger_backup", outJson)
         }
         return outJson
@@ -418,7 +423,7 @@ object BackupAndCsvManager {
         // Retain a local pre-restore rollback snapshot before mutating Room tables
         if (context != null) {
             runCatching {
-                val rollbackJson = exportFullBackupJson(dao, context, db)
+                val rollbackJson = exportFullBackupJson(dao, context, db, writeShadow = false)
                 AtomicShadowBackup.writeAtomic(context, "pre_restore_rollback", rollbackJson)
             }
         }

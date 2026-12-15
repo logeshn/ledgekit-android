@@ -19,13 +19,26 @@ enum class BillCycle(val label: String, val shortLabel: String, val monthlyFacto
     QUARTERLY("Quarterly", "/qtr", 1.0 / 3.0),
     YEARLY("Yearly", "/yr", 1.0 / 12.0);
 
-    fun advanceDateMillis(fromMillis: Long): Long {
+    fun advanceDateMillis(fromMillis: Long, anchorDayOfMonth: Int? = null): Long {
         val cal = Calendar.getInstance().apply { timeInMillis = fromMillis }
+        val targetDay = (anchorDayOfMonth?.takeIf { it in 1..31 } ?: cal.get(Calendar.DAY_OF_MONTH))
         when (this) {
             WEEKLY -> cal.add(Calendar.DAY_OF_YEAR, 7)
-            MONTHLY -> cal.add(Calendar.MONTH, 1)
-            QUARTERLY -> cal.add(Calendar.MONTH, 3)
-            YEARLY -> cal.add(Calendar.YEAR, 1)
+            MONTHLY -> {
+                cal.set(Calendar.DAY_OF_MONTH, 1)
+                cal.add(Calendar.MONTH, 1)
+                cal.set(Calendar.DAY_OF_MONTH, targetDay.coerceAtMost(cal.getActualMaximum(Calendar.DAY_OF_MONTH)))
+            }
+            QUARTERLY -> {
+                cal.set(Calendar.DAY_OF_MONTH, 1)
+                cal.add(Calendar.MONTH, 3)
+                cal.set(Calendar.DAY_OF_MONTH, targetDay.coerceAtMost(cal.getActualMaximum(Calendar.DAY_OF_MONTH)))
+            }
+            YEARLY -> {
+                cal.set(Calendar.DAY_OF_MONTH, 1)
+                cal.add(Calendar.YEAR, 1)
+                cal.set(Calendar.DAY_OF_MONTH, targetDay.coerceAtMost(cal.getActualMaximum(Calendar.DAY_OF_MONTH)))
+            }
         }
         return cal.timeInMillis
     }
@@ -190,9 +203,10 @@ object RecurringBillsStore {
 
     fun markBillPaid(
         bill: RecurringBill,
-        paidAtMillis: Long = System.currentTimeMillis()
+        paidAtMillis: Long = System.currentTimeMillis(),
+        anchorDayOfMonth: Int? = null
     ): Pair<RecurringBill, TransactionEntity> {
-        val nextDue = bill.cycle.advanceDateMillis(bill.nextDueMillis)
+        val nextDue = bill.cycle.advanceDateMillis(bill.nextDueMillis, anchorDayOfMonth)
         val updated = bill.copy(
             nextDueMillis = nextDue,
             lastPaidMillis = paidAtMillis
@@ -229,7 +243,7 @@ object RecurringBillsStore {
         bills: List<RecurringBill>,
         nowMillis: Long = System.currentTimeMillis()
     ): AutoLogBillsResult {
-        val todayEnd = startOfDayMillis(nowMillis) + 86_399_999L
+        val todayEnd = LedgerQueries.endOfDayMillis(nowMillis)
         val updatedList = mutableListOf<RecurringBill>()
         val createdTxs = mutableListOf<TransactionEntity>()
         val loggedNames = mutableListOf<String>()
@@ -239,12 +253,13 @@ object RecurringBillsStore {
                 updatedList.add(bill)
                 continue
             }
+            val anchorDay = Calendar.getInstance().apply { timeInMillis = bill.nextDueMillis }.get(Calendar.DAY_OF_MONTH)
             var current = bill
             var cyclesLogged = 0
             while (current.nextDueMillis <= todayEnd && cyclesLogged < 3) {
                 val dueKey = startOfDayMillis(current.nextDueMillis)
                 val txDate = current.nextDueMillis.coerceAtMost(nowMillis)
-                val (advanced, tx) = markBillPaid(current, txDate)
+                val (advanced, tx) = markBillPaid(current, txDate, anchorDayOfMonth = anchorDay)
                 current = advanced
                 createdTxs.add(tx.copy(note = "${tx.note} (Auto-logged) [bill-ref:${bill.id}:$dueKey]"))
                 loggedNames.add(bill.name)

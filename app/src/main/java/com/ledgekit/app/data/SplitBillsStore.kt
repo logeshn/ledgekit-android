@@ -442,13 +442,16 @@ object SplitBillsStore {
         return "ledgekit://split?d=${encodeSharePayload(group)}"
     }
 
+    private val UPI_ID_REGEX = Regex("^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$")
+
     fun buildUpiPayUrl(upiId: String, payeeName: String, amount: Double, note: String): String? {
         val cleanUpi = upiId.trim()
-        if (cleanUpi.isBlank() || !cleanUpi.contains("@")) return null
+        if (!UPI_ID_REGEX.matches(cleanUpi)) return null
+        val encUpi = URLEncoder.encode(cleanUpi, "UTF-8")
         val encName = URLEncoder.encode(payeeName.ifBlank { "Split Settlement" }, "UTF-8")
         val encNote = URLEncoder.encode(note.take(40), "UTF-8")
         val amtStr = "%.2f".format(Locale.US, amount)
-        return "upi://pay?pa=$cleanUpi&pn=$encName&am=$amtStr&cu=INR&tn=$encNote"
+        return "upi://pay?pa=$encUpi&pn=$encName&am=$amtStr&cu=INR&tn=$encNote"
     }
 
     fun buildWhatsAppShareText(group: SplitGroup, webShareUrl: String): String {
@@ -488,7 +491,11 @@ object SplitBillsStore {
     fun buildStandaloneHtmlReport(group: SplitGroup): String {
         val summary = computeSummary(group)
         val esc = { s: String ->
-            s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+            s.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;")
         }
         val transfersHtml = if (summary.suggestedTransfers.isEmpty()) {
             "<div class='settled'>✅ All settled! Everyone is square.</div>"

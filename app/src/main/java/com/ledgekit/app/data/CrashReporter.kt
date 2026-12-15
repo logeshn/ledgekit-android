@@ -15,6 +15,7 @@ import java.util.Locale
  */
 object CrashReporter {
     private const val FILE_NAME = "last_crash.txt"
+    private const val NON_FATAL_FILE_NAME = "last_nonfatal.txt"
     private const val MAX_CHARS = 8_000
 
     @Volatile
@@ -60,20 +61,34 @@ object CrashReporter {
 
     fun recordNonFatal(context: Context, tag: String, throwable: Throwable) {
         runCatching {
-            File(context.applicationContext.filesDir, FILE_NAME)
+            File(context.applicationContext.filesDir, NON_FATAL_FILE_NAME)
                 .writeText(formatThrowable(throwable, prefix = tag))
         }
     }
 
+    fun readLastNonFatal(context: Context): String? =
+        runCatching {
+            val f = File(context.applicationContext.filesDir, NON_FATAL_FILE_NAME)
+            if (f.exists()) f.readText().take(MAX_CHARS) else null
+        }.getOrNull()
+
     fun readLastCrash(context: Context): String? =
         runCatching {
-            val f = File(context.applicationContext.filesDir, FILE_NAME)
-            if (f.exists()) f.readText().take(MAX_CHARS) else null
+            val dir = context.applicationContext.filesDir
+            val fatal = File(dir, FILE_NAME).takeIf { it.exists() }?.readText()?.take(MAX_CHARS)
+            val nonFatal = File(dir, NON_FATAL_FILE_NAME).takeIf { it.exists() }?.readText()?.take(MAX_CHARS)
+            when {
+                fatal != null && nonFatal != null -> "$fatal\n--- Recent Non-Fatal ---\n$nonFatal".take(MAX_CHARS * 2)
+                fatal != null -> fatal
+                else -> nonFatal
+            }
         }.getOrNull()
 
     fun clearLastCrash(context: Context) {
         runCatching {
-            File(context.applicationContext.filesDir, FILE_NAME).delete()
+            val dir = context.applicationContext.filesDir
+            File(dir, FILE_NAME).delete()
+            File(dir, NON_FATAL_FILE_NAME).delete()
         }
     }
 }

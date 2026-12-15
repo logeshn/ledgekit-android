@@ -1,3 +1,10 @@
+## [6.0.11] — 2026-12-15 (versionCode 198)
+### Encrypted Shadow Vault, UPI Validation & Store Hardening
+- **Encrypted Atomic Shadow Backups (`AtomicShadowBackup`, `BackupAndCsvManager`)**: Encrypted shadow vault files at rest with `LedgeKitKeystoreManager.encryptBackupEnvelope` (with transparent legacy plaintext read fallback), added `fos.fd.sync()` before atomic rename, and added `writeShadow = false` during pre-restore rollback snapshots.
+- **UPI Parameter Injection & HTML Escaping (`SplitBillsStore`, `SplitBillsStoreTest`)**: Enforced strict UPI ID regex (`^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$`) + URL encoding in `buildUpiPayUrl`, and escaped single quotes (`&#39;`) in `buildStandaloneHtmlReport`.
+- **Spend Alert Notifications (`SpendAlertManager`)**: Returned the real `runCatching` delivery result instead of unconditional `true`, and attached an immutable `PendingIntent` launching `MainActivity`.
+- **Recurring Bills, Crash Diagnostics & FX Precision (`RecurringBillsStore`, `CrashReporter`, `FxRateStore`)**: Switched `todayEnd` to DST-safe `LedgerQueries.endOfDayMillis`, preserved month-end anchor days across multi-cycle advances, separated `last_nonfatal.txt` from fatal `last_crash.txt`, and stored custom FX rates as exact `Double` strings with legacy `Float` fallback.
+
 ## [6.0.10] — 2026-12-15 (versionCode 197)
 ### Backup Integrity, Bounded Imports & Resource Safety
 - **Local Encrypted Restore (`FinanceViewModel`)**: `restoreDriveJson` now unwraps passphrase-encrypted payloads via `GoogleDriveAuthManager.unwrapDownloadedPayload` before restoring.

@@ -1,9 +1,11 @@
 package com.ledgekit.app.data
 
 import android.content.Context
+import com.ledgekit.app.security.LedgeKitKeystoreManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 
 /**
  * Crash-proof atomic write-ahead local shadow mirror.
@@ -36,6 +38,15 @@ object AtomicShadowBackup {
         }.getOrDefault(false)
     }
 
+    private fun writeSynced(file: File, payload: String) {
+        val bytes = payload.toByteArray(Charsets.UTF_8)
+        FileOutputStream(file).use { fos ->
+            fos.write(bytes)
+            fos.flush()
+            fos.fd.sync()
+        }
+    }
+
     fun writeAtomic(context: Context, key: String, jsonPayload: String): Boolean {
         if (!isValidJson(jsonPayload)) return false
         return runCatching {
@@ -44,12 +55,16 @@ object AtomicShadowBackup {
             val latestFile = File(dir, "${key}_latest.json")
             val prevFile = File(dir, "${key}_prev.json")
 
-            // 1. Write & flush temp file
-            tmpFile.writeText(jsonPayload, Charsets.UTF_8)
+            // Encrypt at rest with device Keystore AES-256-GCM so shadow backups never mirror plaintext
+            val diskPayload = LedgeKitKeystoreManager.encryptBackupEnvelope(jsonPayload)
+
+            // 1. Write, flush & fsync temp file
+            writeSynced(tmpFile, diskPayload)
 
             // 2. Verify temp file integrity before touching existing backups
-            val verifyRead = tmpFile.readText(Charsets.UTF_8)
-            if (!isValidJson(verifyRead)) {
+            val verifyRaw = tmpFile.readText(Charsets.UTF_8)
+            val verifyPlain = LedgeKitKeystoreManager.decryptBackupEnvelopeIfEncrypted(verifyRaw)
+            if (!isValidJson(verifyPlain)) {
                 tmpFile.delete()
                 return false
             }
@@ -63,7 +78,7 @@ object AtomicShadowBackup {
             // 4. Promote tmp -> latest
             val promoted = tmpFile.renameTo(latestFile)
             if (!promoted) {
-                latestFile.writeText(jsonPayload, Charsets.UTF_8)
+                writeSynced(latestFile, diskPayload)
                 tmpFile.delete()
             }
 
@@ -80,6 +95,8 @@ object AtomicShadowBackup {
     /**
      * Reads the healthiest available shadow copy: prefers _latest.json,
      * falls back automatically to _prev.json if _latest is missing or corrupted.
+     * Transparently decrypts encrypted envelopes while remaining backward-compatible
+     * with legacy plaintext shadow files.
      */
     fun readHealthyJson(context: Context, key: String): String? {
         val dir = vaultDir(context)
@@ -89,8 +106,9 @@ object AtomicShadowBackup {
         )
         for (file in candidates) {
             if (!file.exists()) continue
-            val content = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: continue
-            if (isValidJson(content)) return content
+            val raw = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: continue
+            val plain = runCatching { LedgeKitKeystoreManager.decryptBackupEnvelopeIfEncrypted(raw) }.getOrNull() ?: continue
+            if (isValidJson(plain)) return plain
         }
         return null
     }

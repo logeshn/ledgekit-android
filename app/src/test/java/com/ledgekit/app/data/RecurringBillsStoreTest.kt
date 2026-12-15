@@ -67,4 +67,18 @@ class RecurringBillsStoreTest {
         assertEquals(SpendAlertSeverity.CRITICAL, alerts[0].severity)
         assertEquals(SpendAlertSeverity.INFO, alerts[1].severity)
     }
+
+    @Test
+    fun advanceDateMillis_preservesMonthEndAnchorAcrossFebruary() {
+        val jan31 = java.util.Calendar.getInstance().apply {
+            set(2026, java.util.Calendar.JANUARY, 31, 9, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val feb = BillCycle.MONTHLY.advanceDateMillis(jan31, anchorDayOfMonth = 31)
+        val mar = BillCycle.MONTHLY.advanceDateMillis(feb, anchorDayOfMonth = 31)
+        val febCal = java.util.Calendar.getInstance().apply { timeInMillis = feb }
+        val marCal = java.util.Calendar.getInstance().apply { timeInMillis = mar }
+        assertEquals(28, febCal.get(java.util.Calendar.DAY_OF_MONTH))
+        assertEquals(31, marCal.get(java.util.Calendar.DAY_OF_MONTH))
+    }
 }
