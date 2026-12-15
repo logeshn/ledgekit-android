@@ -282,9 +282,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             onboardingCompleted = prefs[4] as Boolean,
             authHydrated = auth[3] as Boolean
         )
-    }.stateIn(
+    }.distinctUntilChanged().stateIn(
         viewModelScope,
-        SharingStarted.Eagerly,
+        SharingStarted.WhileSubscribed(5_000),
         FinanceUiState(
             userEmail = initialEmail,
             userName = initialName,

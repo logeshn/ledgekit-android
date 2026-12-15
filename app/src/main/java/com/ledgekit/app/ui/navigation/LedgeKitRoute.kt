@@ -7,18 +7,23 @@ import java.util.Locale
  * Centralizes route paths, screen titles, and deep-link parsing cleanly ahead of
  * full Navigation Compose migration.
  */
-sealed class LedgeKitRoute(val route: String, val title: String) {
-    data object Home : LedgeKitRoute("home", "Home")
-    data object Analytics : LedgeKitRoute("analytics", "Analytics")
-    data object Budgets : LedgeKitRoute("budgets", "Budgets & Goals")
-    data object Calendar : LedgeKitRoute("calendar", "Calendar")
-    data object Settings : LedgeKitRoute("settings", "More")
-    data object OrderVault : LedgeKitRoute("ordervault", "OrderVault")
-    data object BusinessHub : LedgeKitRoute("business", "Net Worth & Business")
-    data object Mileage : LedgeKitRoute("mileage", "Mileage Calculator")
-    data object Bills : LedgeKitRoute("bills", "Recurring Bills")
-    data object Splits : LedgeKitRoute("splits", "Split Bills")
-    data object WeightTracker : LedgeKitRoute("weight", "Weight Tracker")
+sealed class LedgeKitRoute(
+    val route: String,
+    val title: String,
+    val tabIndex: Int? = null,
+    val isOverlay: Boolean = false
+) {
+    data object Home : LedgeKitRoute("home", "Home", tabIndex = 0)
+    data object Calendar : LedgeKitRoute("calendar", "Calendar", tabIndex = 1)
+    data object Budgets : LedgeKitRoute("budgets", "Budgets & Goals", tabIndex = 2)
+    data object Analytics : LedgeKitRoute("analytics", "Analytics", tabIndex = 3)
+    data object Settings : LedgeKitRoute("settings", "More", tabIndex = 4)
+    data object OrderVault : LedgeKitRoute("ordervault", "OrderVault", isOverlay = true)
+    data object BusinessHub : LedgeKitRoute("business", "Net Worth & Business", isOverlay = true)
+    data object Mileage : LedgeKitRoute("mileage", "Mileage Calculator", isOverlay = true)
+    data object Bills : LedgeKitRoute("bills", "Recurring Bills", isOverlay = true)
+    data object Splits : LedgeKitRoute("splits", "Split Bills", isOverlay = true)
+    data object WeightTracker : LedgeKitRoute("weight", "Weight Tracker", isOverlay = true)
 
     companion object {
         val ALL_ROUTES: List<LedgeKitRoute> by lazy {
@@ -32,6 +37,9 @@ sealed class LedgeKitRoute(val route: String, val title: String) {
             val key = raw?.trim()?.lowercase(Locale.US).orEmpty()
             return ALL_ROUTES.firstOrNull { it.route == key } ?: Home
         }
+
+        fun fromTabIndex(index: Int): LedgeKitRoute =
+            ALL_ROUTES.firstOrNull { it.tabIndex == index } ?: Home
 
         fun fromDeepLink(uriString: String?): LedgeKitRoute {
             if (uriString.isNullOrBlank()) return Home

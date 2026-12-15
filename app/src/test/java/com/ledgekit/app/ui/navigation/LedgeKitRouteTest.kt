@@ -16,5 +16,9 @@ class LedgeKitRouteTest {
         assertEquals(LedgeKitRoute.Mileage, LedgeKitRoute.fromDeepLink("ledgekit://mileage"))
         assertEquals(LedgeKitRoute.Budgets, LedgeKitRoute.fromDeepLink("ledgekit://budgets"))
         assertEquals(LedgeKitRoute.Home, LedgeKitRoute.fromDeepLink(null))
+        assertEquals(LedgeKitRoute.Calendar, LedgeKitRoute.fromTabIndex(1))
+        assertEquals(LedgeKitRoute.Settings, LedgeKitRoute.fromTabIndex(4))
+        assertEquals(true, LedgeKitRoute.OrderVault.isOverlay)
+        assertEquals(false, LedgeKitRoute.Home.isOverlay)
     }
 }

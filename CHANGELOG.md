@@ -1,3 +1,9 @@
+## [6.0.15] — 2026-12-15 (versionCode 202)
+### Typed Route Navigation, Lifecycle-Aware StateFlow & Settings Modularization
+- **Typed `LedgeKitRoute` Navigation (`MainActivity`, `LedgeKitRoute`, `LedgeKitRouteTest`)**: Replaced 6 separate overlay boolean flags with a single typed `LedgeKitRoute` state, added `BackHandler` support so system back dismisses overlays cleanly, and added tab/overlay route tests.
+- **Lifecycle-Aware Room Collection (`FinanceViewModel`)**: Switched `uiState` to `distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ...)` so Room observers pause cleanly when backgrounded and skip redundant emissions.
+- **Modular Settings Decomposition (`SettingsScreen`, `SettingsDetailComponents`)**: Extracted `MoreHubTile`, `EditDataGridTile`, `EditDataDetailContent`, and `DeveloperTerminalDialog` (~470 LOC) into `SettingsDetailComponents.kt`.
+
 ## [6.0.14] — 2026-12-15 (versionCode 201)
 ### Home Header & Monthly Budget Pace Ruler Redesign
 - **Editorial Home Header (`HomeScreen`)**: Reordered hierarchy so date + solid-ink greeting lead the screen with a dedicated 44dp history button, and unified the 6 quick-access module pills below into a quiet monochrome surface strip with restrained semantic icon tints.

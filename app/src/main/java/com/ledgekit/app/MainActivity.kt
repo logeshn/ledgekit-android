@@ -9,7 +9,9 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import com.ledgekit.app.ui.navigation.LedgeKitRoute
 import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -346,13 +348,9 @@ class MainActivity : FragmentActivity() {
             val lifecycleOwner = LocalLifecycleOwner.current
 
             var tab by rememberSaveable { mutableIntStateOf(0) }
-            var showExploreVault by rememberSaveable { mutableStateOf(false) }
-            var showMileageCalculator by rememberSaveable { mutableStateOf(false) }
+            var activeOverlayRouteKey by rememberSaveable { mutableStateOf<String?>(null) }
+            val activeOverlayRoute: LedgeKitRoute? = activeOverlayRouteKey?.let { LedgeKitRoute.fromRoute(it) }
             var autoOpenOdometerScanner by remember { mutableStateOf(false) }
-            var showRecurringBills by rememberSaveable { mutableStateOf(false) }
-            var showSplitBills by rememberSaveable { mutableStateOf(false) }
-            var showWeightTracker by rememberSaveable { mutableStateOf(false) }
-            var showBusinessHub by rememberSaveable { mutableStateOf(false) }
             var showAskLedgeKit by rememberSaveable { mutableStateOf(false) }
             var deepLinkedSplitGroupId by remember { mutableStateOf<String?>(null) }
             var pendingVaultCsv by remember { mutableStateOf("") }
@@ -401,36 +399,24 @@ class MainActivity : FragmentActivity() {
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
 
-            // Consume Home Screen Widget quick actions
+            // Consume Home Screen Widget quick actions via typed LedgeKitRoute
             val incomingWidgetAction by pendingWidgetAction
             LaunchedEffect(incomingWidgetAction) {
                 when (incomingWidgetAction) {
                     com.ledgekit.app.widget.LedgeKitWidgetProvider.ACTION_ADD_EXPENSE -> {
-                        showExploreVault = false
-                        showMileageCalculator = false
-                        showRecurringBills = false
-                        showSplitBills = false
+                        activeOverlayRouteKey = null
                         editingTx = null
                         showAddSheet = true
                     }
                     com.ledgekit.app.widget.LedgeKitWidgetProvider.ACTION_SCAN_ODOMETER -> {
-                        showExploreVault = false
-                        showRecurringBills = false
-                        showSplitBills = false
                         autoOpenOdometerScanner = true
-                        showMileageCalculator = true
+                        activeOverlayRouteKey = LedgeKitRoute.Mileage.route
                     }
                     com.ledgekit.app.widget.LedgeKitWidgetProvider.ACTION_OPEN_BILLS -> {
-                        showExploreVault = false
-                        showMileageCalculator = false
-                        showSplitBills = false
-                        showRecurringBills = true
+                        activeOverlayRouteKey = LedgeKitRoute.Bills.route
                     }
                     com.ledgekit.app.widget.LedgeKitWidgetProvider.ACTION_OPEN_SPLITS -> {
-                        showExploreVault = false
-                        showMileageCalculator = false
-                        showRecurringBills = false
-                        showSplitBills = true
+                        activeOverlayRouteKey = LedgeKitRoute.Splits.route
                     }
                 }
                 if (incomingWidgetAction != null) {
@@ -447,10 +433,7 @@ class MainActivity : FragmentActivity() {
                     if (decoded != null) {
                         com.ledgekit.app.data.SplitBillsStore.upsertGroupSuspend(context, decoded)
                         deepLinkedSplitGroupId = decoded.id
-                        showExploreVault = false
-                        showMileageCalculator = false
-                        showRecurringBills = false
-                        showSplitBills = true
+                        activeOverlayRouteKey = LedgeKitRoute.Splits.route
                         Toast.makeText(context, "Opened shared split: ${decoded.name}", Toast.LENGTH_LONG).show()
                     }
                     pendingSplitDeepLinkData.value = null
@@ -801,14 +784,20 @@ class MainActivity : FragmentActivity() {
                     )
                 } else {
                     val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                    BackHandler(enabled = activeOverlayRoute != null) {
+                        activeOverlayRouteKey = null
+                        autoOpenOdometerScanner = false
+                        deepLinkedSplitGroupId = null
+                    }
                     Box(modifier = Modifier.fillMaxSize().imePadding()) {
-                        if (showExploreVault) {
+                        when (activeOverlayRoute) {
+                        LedgeKitRoute.OrderVault -> {
                     OrderVaultScreen(
                         wallets = state.wallets,
                         categories = state.categories,
                         existingTransactions = state.transactions,
                         defaultWalletId = state.selectedWalletId,
-                        onBack = { showExploreVault = false },
+                        onBack = { activeOverlayRouteKey = null },
                         onDownloadCsv = { csv ->
                             pendingVaultCsv = csv
                             suppressNextRelock = true
@@ -867,51 +856,57 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                     )
-                        } else if (showMileageCalculator) {
+                        }
+                        LedgeKitRoute.Mileage -> {
                     MileageCalculatorScreen(
                         wallets = state.wallets,
                         categories = state.categories,
                         defaultWalletId = state.selectedWalletId,
                         autoOpenOdometerScanner = autoOpenOdometerScanner,
                         onBack = {
-                            showMileageCalculator = false
+                            activeOverlayRouteKey = null
                             autoOpenOdometerScanner = false
                         },
                         onLogFuelExpenseToLedger = { tx -> vm.addTransactions(listOf(tx)) }
                     )
-                        } else if (showRecurringBills) {
+                        }
+                        LedgeKitRoute.Bills -> {
                     RecurringBillsScreen(
                         wallets = state.wallets,
                         categories = state.categories,
                         defaultWalletId = state.selectedWalletId,
-                        onBack = { showRecurringBills = false },
+                        onBack = { activeOverlayRouteKey = null },
                         onLogBillToLedger = { tx -> vm.addTransactions(listOf(tx)) }
                     )
-                        } else if (showSplitBills) {
+                        }
+                        LedgeKitRoute.Splits -> {
                     SplitBillsScreen(
                         wallets = state.wallets,
                         categories = state.categories,
                         defaultWalletId = state.selectedWalletId,
                         initialSelectedGroupId = deepLinkedSplitGroupId,
                         onBack = {
-                            showSplitBills = false
+                            activeOverlayRouteKey = null
                             deepLinkedSplitGroupId = null
                         },
                         onLogSettlementToLedger = { tx -> vm.addTransactions(listOf(tx)) }
                     )
-                        } else if (showWeightTracker) {
+                        }
+                        LedgeKitRoute.WeightTracker -> {
                     WeightTrackerScreen(
                         isDriveConnected = !state.userEmail.isNullOrBlank() && !state.userEmail.equals("offline@local", ignoreCase = true),
-                        onBack = { showWeightTracker = false },
+                        onBack = { activeOverlayRouteKey = null },
                         onBackupDriveNow = { requestGoogleAuth(DriveAction.BACKUP) }
                     )
-                        } else if (showBusinessHub) {
+                        }
+                        LedgeKitRoute.BusinessHub -> {
                     BusinessAndNetWorthScreen(
                         state = state,
-                        onBack = { showBusinessHub = false },
+                        onBack = { activeOverlayRouteKey = null },
                         onOpenAskLedgeKit = { showAskLedgeKit = true }
                     )
-                        } else {
+                        }
+                        else -> {
                     var homeFabVisible by remember { mutableStateOf(true) }
                     val homeSnackbarHostState = remember { SnackbarHostState() }
                     val homeSnackbarScope = rememberCoroutineScope()
@@ -1016,13 +1011,13 @@ class MainActivity : FragmentActivity() {
                                         cashewSqlLauncher.launch(arrayOf("*/*"))
                                     },
                                     onViewAllTransactions = { tab = 1 },
-                                    onOpenExplore = { showExploreVault = true },
-                                    onOpenMileage = { showMileageCalculator = true },
-                                    onOpenBills = { showRecurringBills = true },
-                                    onOpenSplits = { showSplitBills = true },
-                                    onOpenWeight = { showWeightTracker = true },
+                                    onOpenExplore = { activeOverlayRouteKey = LedgeKitRoute.OrderVault.route },
+                                    onOpenMileage = { activeOverlayRouteKey = LedgeKitRoute.Mileage.route },
+                                    onOpenBills = { activeOverlayRouteKey = LedgeKitRoute.Bills.route },
+                                    onOpenSplits = { activeOverlayRouteKey = LedgeKitRoute.Splits.route },
+                                    onOpenWeight = { activeOverlayRouteKey = LedgeKitRoute.WeightTracker.route },
                                     onOpenAskLedgeKit = { showAskLedgeKit = true },
-                                    onOpenBusinessHub = { showBusinessHub = true },
+                                    onOpenBusinessHub = { activeOverlayRouteKey = LedgeKitRoute.BusinessHub.route },
                                     onFabVisibleChange = { homeFabVisible = it }
                                 )
                                 1 -> CalendarScreen(
@@ -1050,12 +1045,12 @@ class MainActivity : FragmentActivity() {
                                     onToggleDark = vm::toggleDarkTheme,
                                     onUpdateDisplayName = vm::updateDisplayName,
                                     onReplayWalkthrough = vm::replayOnboarding,
-                                    onOpenMileage = { showMileageCalculator = true },
-                                    onOpenBills = { showRecurringBills = true },
-                                    onOpenSplits = { showSplitBills = true },
-                                    onOpenWeight = { showWeightTracker = true },
+                                    onOpenMileage = { activeOverlayRouteKey = LedgeKitRoute.Mileage.route },
+                                    onOpenBills = { activeOverlayRouteKey = LedgeKitRoute.Bills.route },
+                                    onOpenSplits = { activeOverlayRouteKey = LedgeKitRoute.Splits.route },
+                                    onOpenWeight = { activeOverlayRouteKey = LedgeKitRoute.WeightTracker.route },
                                     onOpenAskLedgeKit = { showAskLedgeKit = true },
-                                    onOpenBusinessHub = { showBusinessHub = true },
+                                    onOpenBusinessHub = { activeOverlayRouteKey = LedgeKitRoute.BusinessHub.route },
                                     onToggleBiometricLock = { enable ->
                                         if (enable) {
                                             if (!canUseBiometricAuth()) {
@@ -1169,6 +1164,7 @@ class MainActivity : FragmentActivity() {
                             )
                         }
                     }
+                        }
                         }
 
                         if (showAskLedgeKit) {
