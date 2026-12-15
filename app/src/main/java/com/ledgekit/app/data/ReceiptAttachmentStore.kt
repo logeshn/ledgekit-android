@@ -7,6 +7,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
 import java.io.FileOutputStream
+import java.util.UUID
 
 /**
  * Local receipt photo attachment & ML Kit OCR scanner.
@@ -15,17 +16,35 @@ import java.io.FileOutputStream
  */
 object ReceiptAttachmentStore {
     private const val RECEIPTS_DIR = "receipts"
+    private const val MAX_RECEIPT_BYTES = 15L * 1024L * 1024L
 
     fun saveReceiptCopy(context: Context, sourceUri: Uri): File? = runCatching {
         val dir = File(context.filesDir, RECEIPTS_DIR).apply { mkdirs() }
-        val fileName = "rcpt_${DateTimeFormatters.formatFileTimestamp(System.currentTimeMillis())}.jpg"
+        val suffix = UUID.randomUUID().toString().take(8)
+        val fileName = "rcpt_${DateTimeFormatters.formatFileTimestamp(System.currentTimeMillis())}_$suffix.jpg"
         val dest = File(dir, fileName)
-        context.contentResolver.openInputStream(sourceUri)?.use { input ->
-            FileOutputStream(dest).use { output ->
-                input.copyTo(output)
+        try {
+            val input = context.contentResolver.openInputStream(sourceUri) ?: return null
+            input.use { stream ->
+                FileOutputStream(dest).use { output ->
+                    val buffer = ByteArray(8 * 1024)
+                    var totalBytes = 0L
+                    while (true) {
+                        val read = stream.read(buffer)
+                        if (read < 0) break
+                        totalBytes += read
+                        if (totalBytes > MAX_RECEIPT_BYTES) {
+                            throw IllegalArgumentException("Receipt image exceeds 15 MB limit")
+                        }
+                        output.write(buffer, 0, read)
+                    }
+                }
             }
-        } ?: return null
-        dest
+            dest
+        } catch (t: Throwable) {
+            runCatching { dest.delete() }
+            throw t
+        }
     }.getOrNull()
 
     fun getReceiptFile(context: Context, fileName: String): File? {
@@ -53,6 +72,9 @@ object ReceiptAttachmentStore {
             .addOnFailureListener { err ->
                 recognizer.close()
                 onResult(Result.failure(err))
+            }
+            .addOnCanceledListener {
+                recognizer.close()
             }
     }
 }

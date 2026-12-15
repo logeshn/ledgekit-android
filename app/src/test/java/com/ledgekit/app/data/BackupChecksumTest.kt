@@ -33,4 +33,32 @@ class BackupChecksumTest {
             BackupAndCsvManager.verifyBackupChecksumIfPresent(root)
         }
     }
+
+    @Test
+    fun verifyBackupChecksum_coversBusinessKhataInventoryWhenPresent() {
+        val root = JSONObject().apply {
+            put("app", "LedgeKit")
+            put("version", 4)
+            put("schemaVersion", 11)
+            put("wallets", JSONArray())
+            put("categories", JSONArray())
+            put("transactions", JSONArray())
+            put("budgets", JSONArray())
+            put("goals", JSONArray())
+            put("associatedTitles", JSONArray())
+            put("vaultOrders", JSONArray())
+            put("businessKhataInventory", JSONObject().put("parties", JSONArray().put(JSONObject().put("name", "Supplier A"))))
+        }
+        val checksum = BackupAndCsvManager.computeBackupChecksum(root)
+        root.put("checksumSha256", checksum)
+        BackupAndCsvManager.verifyBackupChecksumIfPresent(root)
+
+        root.getJSONObject("businessKhataInventory")
+            .getJSONArray("parties")
+            .getJSONObject(0)
+            .put("name", "Tampered Supplier")
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupAndCsvManager.verifyBackupChecksumIfPresent(root)
+        }
+    }
 }

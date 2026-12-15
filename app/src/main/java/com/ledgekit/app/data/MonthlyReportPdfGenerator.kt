@@ -132,6 +132,7 @@ object MonthlyReportPdfGenerator {
         val contentWidth = pageWidth - margin * 2
 
         val doc = PdfDocument()
+        try {
         val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create()
         val page = doc.startPage(pageInfo)
         val canvas = page.canvas
@@ -310,8 +311,10 @@ object MonthlyReportPdfGenerator {
         FileOutputStream(outFile).use { fos ->
             doc.writeTo(fos)
         }
-        doc.close()
         return outFile
+        } finally {
+            doc.close()
+        }
     }
 
     fun sharePdfFile(context: Context, pdfFile: File, monthLabel: String) {

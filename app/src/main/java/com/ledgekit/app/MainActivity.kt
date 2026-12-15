@@ -295,7 +295,8 @@ class MainActivity : FragmentActivity() {
             }
 
             // Silent Auto-Scheduled Google Drive Backup (Daily / Weekly) when already signed in
-            LaunchedEffect(state.userEmail) {
+            LaunchedEffect(state.userEmail, state.authHydrated) {
+                if (!state.authHydrated) return@LaunchedEffect
                 if (com.ledgekit.app.data.SpendAlertManager.isAutoBackupDue(context)) {
                     runCatching {
                         val req = com.ledgekit.app.data.GoogleDriveAuthManager.buildAuthorizationRequest()
@@ -708,8 +709,7 @@ class MainActivity : FragmentActivity() {
                 if (uri != null) {
                     lifecycleScope.launch(Dispatchers.IO) {
                         val readRes = runCatching {
-                            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                                ?: error("Unable to read selected file")
+                            readUriTextBounded(context, uri)
                         }
                         withContext(Dispatchers.Main) {
                             readRes.onSuccess { jsonText ->
@@ -735,8 +735,7 @@ class MainActivity : FragmentActivity() {
                 if (uri != null) {
                     lifecycleScope.launch(Dispatchers.IO) {
                         val readRes = runCatching {
-                            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                                ?: error("Unable to read selected CSV file")
+                            readUriTextBounded(context, uri)
                         }
                         withContext(Dispatchers.Main) {
                             readRes.onSuccess { text ->
@@ -1165,6 +1164,32 @@ class MainActivity : FragmentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    private fun readUriTextBounded(
+        context: Context,
+        uri: android.net.Uri,
+        maxBytes: Long = 25L * 1024L * 1024L
+    ): String {
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw IllegalArgumentException("Unable to read selected file")
+        return input.use { stream ->
+            val buffer = ByteArray(16 * 1024)
+            val out = java.io.ByteArrayOutputStream()
+            var total = 0L
+            while (true) {
+                val n = stream.read(buffer)
+                if (n < 0) break
+                total += n
+                if (total > maxBytes) {
+                    throw IllegalArgumentException(
+                        "File exceeds maximum supported size (${maxBytes / (1024 * 1024)} MB)."
+                    )
+                }
+                out.write(buffer, 0, n)
+            }
+            out.toString(Charsets.UTF_8.name())
         }
     }
 }

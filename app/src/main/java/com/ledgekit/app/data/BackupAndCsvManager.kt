@@ -220,7 +220,7 @@ object BackupAndCsvManager {
             digest.update('\n'.code.toByte())
         }
         // Include v11 secondary stores in checksum when present while staying backward-compatible with v4 backups
-        val optionalSecondaryKeys = listOf("recurringBills", "splitBills", "mileage")
+        val optionalSecondaryKeys = listOf("recurringBills", "splitBills", "mileage", "businessKhataInventory")
         for (k in optionalSecondaryKeys) {
             if (root.has(k)) {
                 val v = root.opt(k)?.toString() ?: ""

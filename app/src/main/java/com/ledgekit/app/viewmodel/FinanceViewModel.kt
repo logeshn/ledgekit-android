@@ -39,7 +39,8 @@ data class FinanceUiState(
     val userName: String? = null,
     val lastDriveSyncMillis: Long = 0L,
     val biometricLockEnabled: Boolean = false,
-    val onboardingCompleted: Boolean = true
+    val onboardingCompleted: Boolean = true,
+    val authHydrated: Boolean = false
 ) {
     // Cached lookups: built once per state emission instead of per row.
     // Previously categoryEmoji()/categoryDisplayName() rebuilt
@@ -165,20 +166,25 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     private val userEmailFlow = MutableStateFlow(initialEmail)
     private val userNameFlow = MutableStateFlow(initialName)
     private val lastSyncFlow = MutableStateFlow(initialLastSync)
+    private val authHydratedFlow = MutableStateFlow(false)
     private var cachedAccessToken: String? = null
     private val recurringMutex = Mutex()
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            val app = getApplication<Application>()
-            val savedEmail = GoogleDriveAuthManager.getSavedEmail(app) ?: "offline@local"
-            val savedName = GoogleDriveAuthManager.getSavedName(app)
-                ?.takeUnless { it.equals("Local User", ignoreCase = true) }
-                ?: ""
-            val savedLastSync = GoogleDriveAuthManager.getLastSyncTime(app)
-            userEmailFlow.value = savedEmail
-            userNameFlow.value = savedName
-            lastSyncFlow.value = savedLastSync
+            try {
+                val app = getApplication<Application>()
+                val savedEmail = GoogleDriveAuthManager.getSavedEmail(app) ?: "offline@local"
+                val savedName = GoogleDriveAuthManager.getSavedName(app)
+                    ?.takeUnless { it.equals("Local User", ignoreCase = true) }
+                    ?: ""
+                val savedLastSync = GoogleDriveAuthManager.getLastSyncTime(app)
+                userEmailFlow.value = savedEmail
+                userNameFlow.value = savedName
+                lastSyncFlow.value = savedLastSync
+            } finally {
+                authHydratedFlow.value = true
+            }
             processDueRecurringTransactions()
         }
     }
@@ -245,7 +251,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         dao.observeGoals()
     ) { w, c, t, b, g -> arrayOf(w, c, t, b, g) }
 
-    private val authFlow = combine(userEmailFlow, userNameFlow, lastSyncFlow) { e, n, s -> Triple(e, n, s) }
+    private val authFlow = combine(userEmailFlow, userNameFlow, lastSyncFlow, authHydratedFlow) { e, n, s, h ->
+        arrayOf<Any?>(e, n, s, h)
+    }
     private val prefsFlow = combine(selectedWalletId, darkTheme, accentHex, biometricLockFlow, onboardingCompletedFlow) { w, d, a, bio, onb ->
         arrayOf<Any?>(w, d, a, bio, onb)
     }
@@ -267,11 +275,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             selectedWalletId = prefs[0] as Long?,
             darkTheme = prefs[1] as Boolean,
             accentHex = prefs[2] as Long,
-            userEmail = auth.first,
-            userName = auth.second,
-            lastDriveSyncMillis = auth.third,
+            userEmail = auth[0] as String?,
+            userName = auth[1] as String?,
+            lastDriveSyncMillis = auth[2] as Long,
             biometricLockEnabled = prefs[3] as Boolean,
-            onboardingCompleted = prefs[4] as Boolean
+            onboardingCompleted = prefs[4] as Boolean,
+            authHydrated = auth[3] as Boolean
         )
     }.stateIn(
         viewModelScope,
@@ -457,20 +466,29 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun bulkUpdateTransactionCategory(txIds: List<Long>, newCategoryId: Long) = viewModelScope.launch {
         if (txIds.isEmpty()) return@launch
         withContext(Dispatchers.IO) {
-            txIds.chunked(400).forEach { chunk -> dao.bulkUpdateCategoryForTransactions(chunk, newCategoryId) }
+            db.withTransaction {
+                txIds.chunked(400).forEach { chunk -> dao.bulkUpdateCategoryForTransactions(chunk, newCategoryId) }
+            }
         }
     }
 
     fun bulkUpdateTransactionWallet(txIds: List<Long>, newWalletId: Long) = viewModelScope.launch {
         if (txIds.isEmpty()) return@launch
         withContext(Dispatchers.IO) {
-            txIds.chunked(400).forEach { chunk -> dao.bulkUpdateWalletForTransactions(chunk, newWalletId) }
+            db.withTransaction {
+                txIds.chunked(400).forEach { chunk -> dao.bulkUpdateWalletForTransactions(chunk, newWalletId) }
+            }
         }
     }
 
     fun bulkDeleteTransactions(txs: List<TransactionEntity>) = viewModelScope.launch {
         val ids = txs.map { it.id }
-        if (ids.isNotEmpty()) dao.deleteTransactionsByIds(ids)
+        if (ids.isEmpty()) return@launch
+        withContext(Dispatchers.IO) {
+            db.withTransaction {
+                ids.chunked(400).forEach { chunk -> dao.deleteTransactionsByIds(chunk) }
+            }
+        }
     }
     fun bulkUpdateCategory(txs: List<TransactionEntity>, categoryId: Long) = viewModelScope.launch {
         if (txs.isNotEmpty()) {
@@ -1049,7 +1067,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         val result = withContext(Dispatchers.Default) {
             runCatching {
                 if (jsonStr.isBlank()) throw IllegalArgumentException("Backup file is empty or unreadable.")
-                val count = BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, jsonStr, getApplication())
+                val unwrappedJson = GoogleDriveAuthManager.unwrapDownloadedPayload(getApplication(), jsonStr)
+                val count = BackupAndCsvManager.restoreFullBackupJson(AppDatabase.getInstance(getApplication()), dao, unwrappedJson, getApplication())
                 resetOrderVaultPrefsAfterRestore()
                 count
             }
