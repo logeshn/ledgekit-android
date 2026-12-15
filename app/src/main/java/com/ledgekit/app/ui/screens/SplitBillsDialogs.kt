@@ -255,13 +255,14 @@ internal fun AddPersonToGroupDialog(
 
 internal enum class SplitMode(val label: String) {
     EQUAL("Equal"),
-    EXACT("Exact ₹"),
+    EXACT("Exact"),
     PERCENT("Percent %")
 }
 
 @Composable
 internal fun AddSplitExpenseDialog(
     group: SplitGroup,
+    currencySymbol: String = "₹",
     onDismiss: () -> Unit,
     onSave: (SplitExpenseItem) -> Unit
 ) {
@@ -305,7 +306,7 @@ internal fun AddSplitExpenseDialog(
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    label = { Text("Total Amount (₹)") },
+                    label = { Text("Total Amount ($currencySymbol)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
@@ -429,7 +430,7 @@ internal fun AddSplitExpenseDialog(
                         ) {
                             Text(
                                 text = if (totalAmount > 0.0 && selectedMembers.isNotEmpty()) {
-                                    "₹${String.format(Locale.US, "%.2f", totalAmount / selectedMembers.size)} / person"
+                                    "$currencySymbol${String.format(Locale.US, "%.2f", totalAmount / selectedMembers.size)} / person"
                                 } else {
                                     "Select people to include"
                                 },
@@ -483,7 +484,7 @@ internal fun AddSplitExpenseDialog(
                                             totalAmount / selectedMembers.size
                                         } else 0.0
                                         Text(
-                                            text = if (sel) "₹${String.format(Locale.US, "%.0f", share)}" else "Skipped",
+                                            text = if (sel) "$currencySymbol${String.format(Locale.US, "%.0f", share)}" else "Skipped",
                                             color = if (sel) Color(0xFF34D399) else Color(0xFF64748B),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold
@@ -503,13 +504,13 @@ internal fun AddSplitExpenseDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Assigned ₹${String.format(Locale.US, "%.0f", assigned)} / ₹${String.format(Locale.US, "%.0f", totalAmount)}",
+                                text = "Assigned $currencySymbol${String.format(Locale.US, "%.0f", assigned)} / $currencySymbol${String.format(Locale.US, "%.0f", totalAmount)}",
                                 color = if (abs(remaining) <= 0.5 && totalAmount > 0.0) Color(0xFF34D399) else Color(0xFFFBBF24),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = if (abs(remaining) <= 0.5) "✓ Balanced" else "Left: ₹${String.format(Locale.US, "%.0f", remaining)}",
+                                text = if (abs(remaining) <= 0.5) "✓ Balanced" else "Left: $currencySymbol${String.format(Locale.US, "%.0f", remaining)}",
                                 color = if (abs(remaining) <= 0.5) Color(0xFF34D399) else Color(0xFFFB7185),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
@@ -529,7 +530,7 @@ internal fun AddSplitExpenseDialog(
                                             exactInputs = exactInputs + (m to v.filter { ch -> ch.isDigit() || ch == '.' })
                                         },
                                         placeholder = { Text("0") },
-                                        prefix = { Text("₹") },
+                                        prefix = { Text(currencySymbol) },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         modifier = Modifier.width(120.dp)
@@ -573,7 +574,7 @@ internal fun AddSplitExpenseDialog(
                                         Text(m, color = D3Colors.DarkTextPrimary, fontSize = 13.sp)
                                         if (totalAmount > 0.0) {
                                             Text(
-                                                text = "₹${String.format(Locale.US, "%.0f", rupeePreview)}",
+                                                text = "$currencySymbol${String.format(Locale.US, "%.0f", rupeePreview)}",
                                                 color = Color(0xFF94A3B8),
                                                 fontSize = 11.sp
                                             )
@@ -629,7 +630,7 @@ internal fun AddSplitExpenseDialog(
                             if (shares.isEmpty() || abs(sum - amt) > 1.0) {
                                 Toast.makeText(
                                     context,
-                                    "Exact amounts (₹${String.format(Locale.US, "%.0f", sum)}) must match total (₹${String.format(Locale.US, "%.0f", amt)})",
+                                    "Exact amounts ($currencySymbol${String.format(Locale.US, "%.0f", sum)}) must match total ($currencySymbol${String.format(Locale.US, "%.0f", amt)})",
                                     Toast.LENGTH_SHORT
                                 ).show()
                                 return@Button
@@ -686,6 +687,7 @@ internal fun AddSplitExpenseDialog(
 internal fun SettleTransferDialog(
     groupName: String,
     transfer: SuggestedTransfer,
+    currencySymbol: String = "₹",
     wallets: List<WalletEntity>,
     defaultWalletId: Long,
     onDismiss: () -> Unit,
@@ -700,7 +702,7 @@ internal fun SettleTransferDialog(
         containerColor = D3Colors.DarkBgCard,
         titleContentColor = D3Colors.DarkTextPrimary,
         textContentColor = D3Colors.DarkTextSecondary,
-        title = { Text("Settle ₹${"%.0f".format(transfer.amount)}", fontWeight = FontWeight.Bold) },
+        title = { Text("Settle $currencySymbol${"%.0f".format(transfer.amount)}", fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier
@@ -718,7 +720,7 @@ internal fun SettleTransferDialog(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Sync to Main Wallet", color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             Text(
-                                if (transfer.to.equals("You", ignoreCase = true)) "Logs ₹${"%.0f".format(transfer.amount)} as Income" else "Logs ₹${"%.0f".format(transfer.amount)} as Expense",
+                                if (transfer.to.equals("You", ignoreCase = true)) "Logs $currencySymbol${"%.0f".format(transfer.amount)} as Income" else "Logs $currencySymbol${"%.0f".format(transfer.amount)} as Expense",
                                 color = Color(0xFF94A3B8),
                                 fontSize = 11.sp
                             )

@@ -1,3 +1,7 @@
+## [6.0.26] - 2026-12-15 (versionCode 213)
+### Fixed
+- **Multi-Currency Consistency Across Trackers & Analytics (`MileageCalculatorScreen`, `RecurringBillsScreen`, `SplitBillsScreen`, `SplitBillsDialogs`, `AnalyticsScreen`)**: Replaced remaining hardcoded `₹` labels, prefixes, quick-fill chips, KPIs, transaction-size buckets, and toasts with the active/bill wallet's `currencySymbol`.
+
 ## [6.0.25] - 2026-12-15 (versionCode 212)
 ### Fixed
 - **Walkthrough & Shadow Prefs IO Offloading (`FeatureWalkthroughOverlay`, `MileageCalculatorScreen`, `RecurringBillsScreen`, `SplitBillsScreen`, `WeightTrackerScreen`)**: Added `WalkthroughPrefs.hasSeenSuspend` / `markSeenSuspend` on `Dispatchers.IO`, migrated all four walkthrough screens off synchronous initial-composition SharedPreferences reads, and moved `WeightTrackerStore.lastShadowBackupMillis` and `SpendAlertManager.getAutoBackupFrequency` reads in `WeightTrackerScreen` onto `Dispatchers.IO`.

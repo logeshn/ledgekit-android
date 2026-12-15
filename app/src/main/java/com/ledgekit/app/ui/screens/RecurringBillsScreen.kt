@@ -85,6 +85,14 @@ fun RecurringBillsScreen(
         }.sortedWith(compareBy<RecurringBill> { !it.isActive }.thenBy { it.nextDueMillis })
     }
 
+    val defaultCurrencySymbol = remember(wallets, defaultWalletId) {
+        val w = wallets.firstOrNull { it.id == defaultWalletId } ?: wallets.firstOrNull()
+        w?.currencySymbol?.ifBlank { null } ?: "₹"
+    }
+    val walletSymbolMap = remember(wallets, defaultCurrencySymbol) {
+        wallets.associate { it.id to (it.currencySymbol.ifBlank { null } ?: defaultCurrencySymbol) }
+    }
+
     val defaultExpenseCatId = remember(categories) {
         categories.firstOrNull {
             !it.isIncome && (
@@ -165,7 +173,7 @@ fun RecurringBillsScreen(
                 ) {
                     BillKpiCard(
                         label = "Monthly Fixed",
-                        value = "₹${"%.0f".format(monthlyTotal)}",
+                        value = "$defaultCurrencySymbol${"%.0f".format(monthlyTotal)}",
                         accent = D3Colors.SignalBright,
                         modifier = Modifier.weight(1.2f)
                     )
@@ -315,9 +323,10 @@ fun RecurringBillsScreen(
                                         )
                                     }
                                 }
+                                val billSym = walletSymbolMap[bill.walletId] ?: defaultCurrencySymbol
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
-                                        text = "₹${"%.0f".format(bill.amount)}",
+                                        text = "$billSym${"%.0f".format(bill.amount)}",
                                         color = D3Colors.DarkTextPrimary,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.ExtraBold
@@ -378,9 +387,10 @@ fun RecurringBillsScreen(
                                                 bills = RecurringBillsStore.upsertBillSuspend(context, updatedBill)
                                             }
                                             onLogBillToLedger(tx)
+                                            val paidSym = walletSymbolMap[bill.walletId] ?: defaultCurrencySymbol
                                             Toast.makeText(
                                                 context,
-                                                "Logged ₹${"%.0f".format(bill.amount)} & moved next due to ${DateTimeFormatters.formatDayMonthYear(updatedBill.nextDueMillis)}",
+                                                "Logged $paidSym${"%.0f".format(bill.amount)} & moved next due to ${DateTimeFormatters.formatDayMonthYear(updatedBill.nextDueMillis)}",
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         },
@@ -591,10 +601,11 @@ private fun AddOrEditBillDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                val dialogSym = wallets.firstOrNull { it.id == walletId }?.currencySymbol?.ifBlank { null } ?: "₹"
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    label = { Text("Amount (₹)") },
+                    label = { Text("Amount ($dialogSym)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()

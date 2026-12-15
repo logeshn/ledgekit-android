@@ -716,7 +716,7 @@ fun AnalyticsScreen(
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Transaction Size Distribution", color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            val bLabels = listOf("< ₹50", "₹50–150", "₹150–500", "₹500–2K", "₹2K+")
+                            val bLabels = listOf("< ${activeCurrencySymbol}50", "${activeCurrencySymbol}50–150", "${activeCurrencySymbol}150–500", "${activeCurrencySymbol}500–2K", "${activeCurrencySymbol}2K+")
                             val maxB = intel.ticketBucketSums.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
                             bLabels.forEachIndexed { i, lbl ->
                                 val sum = intel.ticketBucketSums.getOrElse(i) { 0.0 }

@@ -105,6 +105,11 @@ fun SplitBillsScreen(
         categories.firstOrNull { it.isIncome }?.id ?: defaultExpenseCatId
     }
     val resolvedWalletId = defaultWalletId ?: wallets.firstOrNull()?.id ?: 1L
+    val activeCurrencySymbol = remember(wallets, resolvedWalletId) {
+        wallets.firstOrNull { it.id == resolvedWalletId }?.currencySymbol?.ifBlank { null }
+            ?: wallets.firstOrNull()?.currencySymbol?.ifBlank { null }
+            ?: "₹"
+    }
 
     Scaffold(
         containerColor = D3Colors.DarkBgApp,
@@ -248,8 +253,8 @@ fun SplitBillsScreen(
                 item {
                     val yourNet = summary.yourNetBalance
                     val netLabel = when {
-                        yourNet > 0.5 -> "Friends owe you ₹${"%.0f".format(yourNet)}"
-                        yourNet < -0.5 -> "You owe ₹${"%.0f".format(abs(yourNet))}"
+                        yourNet > 0.5 -> "Friends owe you $activeCurrencySymbol${"%.0f".format(yourNet)}"
+                        yourNet < -0.5 -> "You owe $activeCurrencySymbol${"%.0f".format(abs(yourNet))}"
                         else -> "You are all settled!"
                     }
                     val netColor = when {
@@ -281,7 +286,7 @@ fun SplitBillsScreen(
                                     )
                                 }
                                 Text(
-                                    text = "₹${"%.0f".format(summary.totalSpend)}",
+                                    text = "$activeCurrencySymbol${"%.0f".format(summary.totalSpend)}",
                                     color = Color(0xFF34D399),
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.ExtraBold
@@ -392,7 +397,7 @@ fun SplitBillsScreen(
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Text(
-                                                text = "₹${"%.0f".format(t.amount)}",
+                                                text = "$activeCurrencySymbol${"%.0f".format(t.amount)}",
                                                 color = Color(0xFFFBBF24),
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold
@@ -465,7 +470,7 @@ fun SplitBillsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(
-                                        "₹${"%.0f".format(exp.amount)}",
+                                        "$activeCurrencySymbol${"%.0f".format(exp.amount)}",
                                         color = D3Colors.DarkTextPrimary,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold
@@ -506,6 +511,7 @@ fun SplitBillsScreen(
     if (showAddExpenseDialog && selectedGroup != null) {
         AddSplitExpenseDialog(
             group = selectedGroup,
+            currencySymbol = activeCurrencySymbol,
             onDismiss = { showAddExpenseDialog = false },
             onSave = { item ->
                 val updated = selectedGroup.copy(expenses = selectedGroup.expenses + item)
@@ -522,6 +528,7 @@ fun SplitBillsScreen(
         SettleTransferDialog(
             groupName = selectedGroup.name,
             transfer = transfer,
+            currencySymbol = activeCurrencySymbol,
             wallets = wallets,
             defaultWalletId = resolvedWalletId,
             onDismiss = { settlingTransfer = null },

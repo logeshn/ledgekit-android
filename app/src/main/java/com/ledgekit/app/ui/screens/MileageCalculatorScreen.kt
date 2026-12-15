@@ -427,7 +427,7 @@ fun MileageCalculatorScreen(
                                     FilterChip(
                                         selected = fuelInputMode == 0,
                                         onClick = { fuelInputMode = 0 },
-                                        label = { Text("By ₹ Paid & Price/L", fontSize = 11.sp) }
+                                        label = { Text("By $activeCurrencySymbol Paid & Price/L", fontSize = 11.sp) }
                                     )
                                     FilterChip(
                                         selected = fuelInputMode == 1,
@@ -444,7 +444,7 @@ fun MileageCalculatorScreen(
                                         OutlinedTextField(
                                             value = amountInput,
                                             onValueChange = { amountInput = it },
-                                            label = { Text("Amount Paid (₹)", fontSize = 12.sp) },
+                                            label = { Text("Amount Paid ($activeCurrencySymbol)", fontSize = 12.sp) },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                             singleLine = true,
                                             shape = RoundedCornerShape(12.dp),
@@ -464,7 +464,7 @@ fun MileageCalculatorScreen(
                                     OutlinedTextField(
                                         value = pricePerLiterInput,
                                         onValueChange = { pricePerLiterInput = it },
-                                        label = { Text("Price / L (₹)", fontSize = 12.sp) },
+                                        label = { Text("Price / L ($activeCurrencySymbol)", fontSize = 12.sp) },
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         singleLine = true,
                                         shape = RoundedCornerShape(12.dp),
@@ -505,7 +505,7 @@ fun MileageCalculatorScreen(
                                         Column(horizontalAlignment = Alignment.End) {
                                             Text("COST / KM", color = Color(0xFFA5B4FC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                             Text(
-                                                text = costPerKm?.let { String.format(Locale.US, "₹%.2f/km", it) } ?: "—",
+                                                text = costPerKm?.let { String.format(Locale.US, "%s%.2f/km", activeCurrencySymbol, it) } ?: "—",
                                                 color = D3Colors.SignalBright,
                                                 fontSize = 18.sp,
                                                 fontWeight = FontWeight.ExtraBold
@@ -576,7 +576,7 @@ fun MileageCalculatorScreen(
                                     OutlinedTextField(
                                         value = tripFuelPriceInput,
                                         onValueChange = { tripFuelPriceInput = it },
-                                        label = { Text("₹/L", fontSize = 11.sp) },
+                                        label = { Text("$activeCurrencySymbol/L", fontSize = 11.sp) },
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         singleLine = true,
                                         shape = RoundedCornerShape(12.dp),
@@ -766,7 +766,7 @@ fun MileageCalculatorScreen(
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 MileageKpiCard(
                                     label = "Cost per km",
-                                    value = summary.avgCostPerKm?.let { String.format(Locale.US, "₹%.2f/km", it) } ?: "—",
+                                    value = summary.avgCostPerKm?.let { String.format(Locale.US, "%s%.2f/km", activeCurrencySymbol, it) } ?: "—",
                                     sub = String.format(Locale.US, "%.1f L total", summary.totalLiters),
                                     accent = Color(0xFF38BDF8),
                                     modifier = Modifier.weight(1f)
@@ -842,7 +842,7 @@ fun MileageCalculatorScreen(
                                                 )
                                                 if (tr.totalDistanceKm > 0.0) {
                                                     Text(
-                                                        text = String.format(Locale.US, "%.0f km • ₹%.2f/km", tr.totalDistanceKm, tr.avgCostPerKm ?: 0.0),
+                                                        text = String.format(Locale.US, "%.0f km • %s%.2f/km", tr.totalDistanceKm, activeCurrencySymbol, tr.avgCostPerKm ?: 0.0),
                                                         color = Color(0xFF64748B),
                                                         fontSize = 10.sp
                                                     )
@@ -976,14 +976,14 @@ fun MileageCalculatorScreen(
                                                     append(String.format(Locale.US, " • +%.0f km", m.distanceSincePrevKm))
                                                 }
                                                 if (m.costPerKm != null) {
-                                                    append(String.format(Locale.US, " • ₹%.2f/km", m.costPerKm))
+                                                    append(String.format(Locale.US, " • %s%.2f/km", activeCurrencySymbol, m.costPerKm))
                                                 }
                                             },
                                             color = Color(0xFF94A3B8),
                                             fontSize = 11.sp
                                         )
                                         Text(
-                                            text = String.format(Locale.US, "%.2f L @ ₹%.2f/L", e.liters, e.pricePerLiter) +
+                                            text = String.format(Locale.US, "%.2f L @ %s%.2f/L", e.liters, activeCurrencySymbol, e.pricePerLiter) +
                                                 (if (e.estimatedMissedLiters > 0.0) String.format(Locale.US, " (+%.1f L missed)", e.estimatedMissedLiters) else "") +
                                                 if (e.note.isNotBlank()) " • ${e.note}" else "",
                                             color = Color(0xFF64748B),
@@ -1102,7 +1102,7 @@ fun MileageCalculatorScreen(
                         OutlinedTextField(
                             value = amtStr,
                             onValueChange = { amtStr = it },
-                            label = { Text("Amount (₹)") },
+                            label = { Text("Amount ($activeCurrencySymbol)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -1110,7 +1110,7 @@ fun MileageCalculatorScreen(
                         OutlinedTextField(
                             value = priceStr,
                             onValueChange = { priceStr = it },
-                            label = { Text("Price/L (₹)") },
+                            label = { Text("Price/L ($activeCurrencySymbol)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -1159,11 +1159,11 @@ fun MileageCalculatorScreen(
                             )
                             AssistChip(
                                 onClick = { amtStr = "500" },
-                                label = { Text("₹500", fontSize = 11.sp) }
+                                label = { Text("${activeCurrencySymbol}500", fontSize = 11.sp) }
                             )
                             AssistChip(
                                 onClick = { amtStr = "300" },
-                                label = { Text("₹300", fontSize = 11.sp) }
+                                label = { Text("${activeCurrencySymbol}300", fontSize = 11.sp) }
                             )
                         }
                     }
@@ -1237,7 +1237,7 @@ fun MileageCalculatorScreen(
                         OutlinedTextField(
                             value = missedAmtStr,
                             onValueChange = { missedAmtStr = it },
-                            label = { Text("Approx. missed fuel ₹ (leave blank to reset)") },
+                            label = { Text("Approx. missed fuel $activeCurrencySymbol (leave blank to reset)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
