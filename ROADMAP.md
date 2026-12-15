@@ -1,6 +1,6 @@
 # LedgeKit Roadmap
 
-> **Current Baseline:** `v6.0.27` (`versionCode = 214`) • `compileSdk/targetSdk = 36` • Room DB `v11` (SQLCipher-encrypted)
+> **Current Baseline:** `v6.0.28` (`versionCode = 215`) • `compileSdk/targetSdk = 36` • Room DB `v11` (SQLCipher-encrypted)
 
 ## Completed Milestones (`v4.0.0` – `v5.0.1`)
 - **Security & Encryption:** SQLCipher at-rest Room DB encryption wrapped by Android Keystore AES-256-GCM, crash-safe plaintext → encrypted migration, `BiometricPrompt.CryptoObject` unlock, configurable `FLAG_SECURE`, HTTPS-only `network_security_config.xml`, and deep-link/viewer payload size & CSP hardening.
@@ -12,7 +12,7 @@
 
 ### Phase 1 — Data Cutover & Architecture Cleanup
 - [ ] **Finish `Double` → `*_paise` column cutover (Room v12):** Migrate remaining UI/export callers off legacy `Double` columns (`amount`, `initialBalance`, `limitAmount`, `targetAmount`, `savedAmount`) and drop them in a verified `MIGRATION_11_12`.
-- [ ] **Break down remaining large files:** Modularize `OrderVaultInsightsView.kt` (~2,044 lines), `MileageCalculatorScreen.kt` (~1,878), `AddTransactionSheet.kt` (~1,584), `FinanceViewModel.kt` (~1,243), and `MainActivity.kt` (~1,211).
+- [ ] **Break down remaining large files:** *(In progress — extracted `AddTransactionStepSheets.kt`, `MileageCalculatorDialogs.kt`, `SettingsDialogs.kt`, and `OrderVaultDialogs.kt` in `v6.0.28`)* Modularize remaining hubs: `OrderVaultScreen.kt` (~1,567 lines), `HomeScreen.kt` (~1,331), `FinanceViewModel.kt` (~1,278), `OrderVaultInsightsView.kt` (~1,238), `CalendarScreen.kt` (~1,230), `MileageCalculatorScreen.kt` (~1,189), and `AddTransactionSheet.kt` (~1,181).
 - [ ] **Dependency Injection & Navigation Compose:** Introduce Hilt or Koin, feature-scoped ViewModels, and `NavHost` routing in place of hand-rolled navigation in `MainActivity`.
 - [x] **Targeted DAO queries in ViewModel:** Replace `dao.getTransactionsOnce()` full-table loads during OrderVault matching with bounded date-window SQL queries.
 - [x] **Replace remaining `SimpleDateFormat` calls with `java.time`:** Eliminate thread-safety risks across screens and stores.

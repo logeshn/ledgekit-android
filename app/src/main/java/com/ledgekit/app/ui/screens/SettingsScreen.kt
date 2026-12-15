@@ -918,46 +918,17 @@ fun SettingsScreen(
         }
     }
 
-    // Cashew-style 6-Tile "Edit Data" Bottom Sheet
+    // Dialogs & Bottom Sheets (Extracted to SettingsDialogs.kt)
     if (showEditDataSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showEditDataSheet = false },
-            shape = RoundedCornerShape(topStart = D3Radii.Sheet, topEnd = D3Radii.Sheet),
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text("Edit Data", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    EditDataGridTile(Icons.Default.AccountBalanceWallet, "Accounts", Modifier.weight(1f)) {
-                        showEditDataSheet = false; activeEditSection = EditDataSection.ACCOUNTS
-                    }
-                    EditDataGridTile(Icons.Default.Category, "Categories", Modifier.weight(1f)) {
-                        showEditDataSheet = false; activeEditSection = EditDataSection.CATEGORIES
-                    }
-                    EditDataGridTile(Icons.Default.Title, "Titles", Modifier.weight(1f)) {
-                        showEditDataSheet = false; activeEditSection = EditDataSection.TITLES
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    EditDataGridTile(Icons.Default.PieChart, "Budgets", Modifier.weight(1f)) {
-                        showEditDataSheet = false; activeEditSection = EditDataSection.BUDGETS
-                    }
-                    EditDataGridTile(Icons.Default.Savings, "Goals", Modifier.weight(1f)) {
-                        showEditDataSheet = false; activeEditSection = EditDataSection.GOALS
-                    }
-                    EditDataGridTile(Icons.Default.AccountBalance, "Long Term\nLoans", Modifier.weight(1f)) {
-                        showEditDataSheet = false; activeEditSection = EditDataSection.LOANS
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-            }
-        }
+        SettingsEditDataSheet(
+            onSelectSection = { section ->
+                showEditDataSheet = false
+                activeEditSection = section
+            },
+            onDismiss = { showEditDataSheet = false }
+        )
     }
 
-    // Full Editor Sheet for Selected EditDataSection
     if (activeEditSection != EditDataSection.NONE) {
         ModalBottomSheet(
             onDismissRequest = { activeEditSection = EditDataSection.NONE },
@@ -987,95 +958,32 @@ fun SettingsScreen(
         }
     }
 
-    // Quick Drawer Sheet for Activity Log, Subscriptions, Scheduled & Loans
     if (quickDrawer != QuickDrawerMode.NONE) {
-        ModalBottomSheet(
-            onDismissRequest = { quickDrawer = QuickDrawerMode.NONE },
-            shape = RoundedCornerShape(topStart = D3Radii.Sheet, topEnd = D3Radii.Sheet),
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            val list = when (quickDrawer) {
-                QuickDrawerMode.ACTIVITY_LOG -> state.transactions.take(100)
-                QuickDrawerMode.SUBSCRIPTIONS -> recurringTxs
-                QuickDrawerMode.SCHEDULED -> upcomingTxs
-                QuickDrawerMode.LOANS -> loanTxs
-                QuickDrawerMode.NONE -> emptyList()
-            }
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(quickDrawer.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                if (list.isEmpty()) {
-                    Text("No entries found here yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    LazyColumn(modifier = Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(list, key = { "qd_${it.id}" }) { tx ->
-                            Card(shape = RoundedCornerShape(12.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        quickDrawer = QuickDrawerMode.NONE
-                                        onEditTx(tx)
-                                    }.padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(tx.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(
-                                            "${state.categoryDisplayName(tx.categoryId)} • ${formatShortDate(tx.dateMillis)}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        if (!tx.isPaid) {
-                                            TextButton(onClick = { onMarkTxPaid(tx) }) { Text("Pay", fontSize = 11.sp) }
-                                        }
-                                        Text(formatINR(tx.amount), fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-            }
+        val list = when (quickDrawer) {
+            QuickDrawerMode.ACTIVITY_LOG -> state.transactions.take(100)
+            QuickDrawerMode.SUBSCRIPTIONS -> recurringTxs
+            QuickDrawerMode.SCHEDULED -> upcomingTxs
+            QuickDrawerMode.LOANS -> loanTxs
+            QuickDrawerMode.NONE -> emptyList()
         }
+        SettingsQuickDrawerSheet(
+            title = quickDrawer.title,
+            transactions = list,
+            state = state,
+            onEditTx = onEditTx,
+            onMarkTxPaid = onMarkTxPaid,
+            onDismiss = { quickDrawer = QuickDrawerMode.NONE }
+        )
     }
 
-
-
     if (showEditNameDialog) {
-        var draftName by remember {
-            mutableStateOf(
-                state.userName?.takeIf { !it.equals("Local User", ignoreCase = true) }.orEmpty()
-            )
-        }
-        AlertDialog(
-            onDismissRequest = { showEditNameDialog = false },
-            title = { Text("Your Display Name", fontWeight = FontWeight.Bold) },
-            text = {
-                OutlinedTextField(
-                    value = draftName,
-                    onValueChange = { if (it.length <= 40) draftName = it },
-                    singleLine = true,
-                    placeholder = { Text("Enter your name") },
-                    modifier = Modifier.fillMaxWidth()
-                )
+        SettingsEditNameDialog(
+            currentName = state.userName,
+            onSave = { name ->
+                onUpdateDisplayName(name)
+                showEditNameDialog = false
             },
-            confirmButton = {
-                Button(
-                    enabled = draftName.trim().isNotEmpty(),
-                    onClick = {
-                        onUpdateDisplayName(draftName.trim())
-                        showEditNameDialog = false
-                    }
-                ) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEditNameDialog = false }) { Text("Cancel") }
-            }
+            onDismiss = { showEditNameDialog = false }
         )
     }
 
@@ -1084,250 +992,60 @@ fun SettingsScreen(
     }
 
     if (showMergeDialog) {
-        var fromId by remember { mutableStateOf(state.categories.firstOrNull()?.id ?: 0L) }
-        var toId by remember { mutableStateOf(state.categories.lastOrNull()?.id ?: 0L) }
-        AlertDialog(
-            onDismissRequest = { showMergeDialog = false },
-            title = { Text("Merge Overlapping Categories") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Move all transactions from:", style = MaterialTheme.typography.labelSmall)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(state.categories) { c ->
-                            FilterChip(selected = fromId == c.id, onClick = { fromId = c.id }, label = { Text(c.name) })
-                        }
-                    }
-                    Text("Into target category:", style = MaterialTheme.typography.labelSmall)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(state.categories) { c ->
-                            FilterChip(selected = toId == c.id, onClick = { toId = c.id }, label = { Text(c.name) })
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    if (fromId != toId) {
-                        onMergeCategories(fromId, toId)
-                        showMergeDialog = false
-                    }
-                }) { Text("Merge") }
-            },
-            dismissButton = { TextButton(onClick = { showMergeDialog = false }) { Text("Cancel") } }
+        SettingsMergeCategoriesDialog(
+            state = state,
+            onMerge = onMergeCategories,
+            onDismiss = { showMergeDialog = false }
         )
     }
 
     if (showCurrencyPickerDialog) {
-        AlertDialog(
-            onDismissRequest = { showCurrencyPickerDialog = false },
-            title = { Text("Display Currency") },
-            text = {
-                LazyColumn(
-                    modifier = Modifier.heightIn(max = 320.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    items(FxRateStore.SUPPORTED_CURRENCIES, key = { it.code }) { cur ->
-                        val selected = cur.code == displayCurrencyCode
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    FxRateStore.setDisplayCurrencyCode(ctx, cur.code)
-                                    displayCurrencyCode = cur.code
-                                    showCurrencyPickerDialog = false
-                                    Toast.makeText(ctx, "Display currency: ${cur.code} (${cur.symbol})", Toast.LENGTH_SHORT).show()
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("${cur.code} (${cur.symbol}) • ${cur.name}", fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, fontSize = 13.sp)
-                                if (selected) {
-                                    Text("Active", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-                }
+        SettingsCurrencyPickerDialog(
+            ctx = ctx,
+            displayCurrencyCode = displayCurrencyCode,
+            onCurrencySelected = { code ->
+                displayCurrencyCode = code
+                showCurrencyPickerDialog = false
             },
-            confirmButton = {
-                TextButton(onClick = { showCurrencyPickerDialog = false }) { Text("Close") }
-            }
+            onDismiss = { showCurrencyPickerDialog = false }
         )
     }
 
     if (showFxTableDialog) {
-        val currentRates = remember(ctx, fxRatesVersion) { FxRateStore.getEffectiveRatesToInr(ctx) }
-        val nonInrCurrencies = remember { FxRateStore.SUPPORTED_CURRENCIES.filter { it.code != "INR" } }
-        val draftInputs = remember(fxRatesVersion) {
-            mutableStateMapOf<String, String>().apply {
-                nonInrCurrencies.forEach { c ->
-                    put(c.code, String.format(Locale.US, "%.2f", currentRates[c.code] ?: c.defaultRateToInr))
-                }
-            }
-        }
-        AlertDialog(
-            onDismissRequest = { showFxTableDialog = false },
-            title = { Text("Offline FX Rates (1 Unit → ₹)") },
-            text = {
-                LazyColumn(
-                    modifier = Modifier.heightIn(max = 340.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(nonInrCurrencies, key = { it.code }) { cur ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("1 ${cur.code} (${cur.symbol})", modifier = Modifier.width(86.dp), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                            OutlinedTextField(
-                                value = draftInputs[cur.code] ?: "",
-                                onValueChange = { draftInputs[cur.code] = it },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                                prefix = { Text("₹") }
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        nonInrCurrencies.forEach { cur ->
-                            val parsed = draftInputs[cur.code]?.trim()?.toDoubleOrNull()
-                            if (parsed != null && parsed.isFinite() && parsed > 0.0) {
-                                FxRateStore.setCustomRateToInr(ctx, cur.code, parsed)
-                            }
-                        }
-                        fxRatesVersion++
-                        showFxTableDialog = false
-                        Toast.makeText(ctx, "Offline FX rates saved ✓", Toast.LENGTH_SHORT).show()
-                    }
-                ) { Text("Save") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(
-                        onClick = {
-                            FxRateStore.resetCustomRates(ctx)
-                            fxRatesVersion++
-                            Toast.makeText(ctx, "FX rates reset to defaults", Toast.LENGTH_SHORT).show()
-                        }
-                    ) { Text("Reset") }
-                    TextButton(onClick = { showFxTableDialog = false }) { Text("Cancel") }
-                }
-            }
+        SettingsFxTableDialog(
+            ctx = ctx,
+            fxRatesVersion = fxRatesVersion,
+            onRatesUpdated = { fxRatesVersion++ },
+            onDismiss = { showFxTableDialog = false }
         )
     }
 
     if (showPassphraseDialog) {
-        var pass1 by remember { mutableStateOf("") }
-        var pass2 by remember { mutableStateOf("") }
-        var errMsg by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
-            onDismissRequest = { showPassphraseDialog = false },
-            title = { Text("Drive Backup Passphrase") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "Encrypts Google Drive backups with AES-256-GCM so you can safely restore on another phone. Keep this passphrase safe — it cannot be recovered.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedTextField(
-                        value = pass1,
-                        onValueChange = { pass1 = it; errMsg = null },
-                        label = { Text("Passphrase (min 6 chars)") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = pass2,
-                        onValueChange = { pass2 = it; errMsg = null },
-                        label = { Text("Confirm Passphrase") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    errMsg?.let { msg ->
-                        Text(msg, color = Color(0xFFEF4444), style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (hasCloudPassphrase) {
-                        TextButton(
-                            onClick = {
-                                GoogleDriveAuthManager.saveBackupPassphrase(ctx, "")
-                                hasCloudPassphrase = false
-                                showPassphraseDialog = false
-                                Toast.makeText(ctx, "Cloud backup passphrase cleared", Toast.LENGTH_SHORT).show()
-                            }
-                        ) {
-                            Text("Disable & Clear Saved Passphrase", color = Color(0xFFEF4444))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val trimmed = pass1.trim()
-                        when {
-                            trimmed.length < 6 -> errMsg = "Passphrase must be at least 6 characters."
-                            trimmed != pass2.trim() -> errMsg = "Passphrases do not match."
-                            else -> {
-                                GoogleDriveAuthManager.saveBackupPassphrase(ctx, trimmed)
-                                hasCloudPassphrase = true
-                                showPassphraseDialog = false
-                                Toast.makeText(ctx, "Drive backup encryption enabled ✓", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    }
-                ) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPassphraseDialog = false }) { Text("Cancel") }
-            }
+        SettingsBackupPassphraseDialog(
+            ctx = ctx,
+            hasCloudPassphrase = hasCloudPassphrase,
+            onPassphraseChanged = { hasCloudPassphrase = it },
+            onDismiss = { showPassphraseDialog = false }
         )
     }
 
     if (showConfirmRestoreDrive) {
-        AlertDialog(
-            onDismissRequest = { showConfirmRestoreDrive = false },
-            title = { Text("Restore Backup from Google Drive?") },
-            text = {
-                Text("This will replace all current local wallets, categories, transactions, budgets, and goals with the backup stored in your Google Drive.")
-            },
-            confirmButton = {
-                Button(onClick = {
-                    showConfirmRestoreDrive = false
-                    onRestoreDriveJson()
-                }) { Text("Replace & Restore") }
-            },
-            dismissButton = { TextButton(onClick = { showConfirmRestoreDrive = false }) { Text("Cancel") } }
+        SettingsConfirmRestoreDialog(
+            title = "Restore Backup from Google Drive?",
+            body = "This will replace all current local wallets, categories, transactions, budgets, and goals with the backup stored in your Google Drive.",
+            confirmLabel = "Replace & Restore",
+            onConfirm = onRestoreDriveJson,
+            onDismiss = { showConfirmRestoreDrive = false }
         )
     }
 
     if (showConfirmRestoreLocalJson) {
-        AlertDialog(
-            onDismissRequest = { showConfirmRestoreLocalJson = false },
-            title = { Text("Restore Backup from Local JSON?") },
-            text = {
-                Text("This will replace all current local data with the selected LedgeKit JSON backup file.")
-            },
-            confirmButton = {
-                Button(onClick = {
-                    showConfirmRestoreLocalJson = false
-                    onImportLocalJson()
-                }) { Text("Select JSON & Restore") }
-            },
-            dismissButton = { TextButton(onClick = { showConfirmRestoreLocalJson = false }) { Text("Cancel") } }
+        SettingsConfirmRestoreDialog(
+            title = "Restore Backup from Local JSON?",
+            body = "This will replace all current local data with the selected LedgeKit JSON backup file.",
+            confirmLabel = "Select JSON & Restore",
+            onConfirm = onImportLocalJson,
+            onDismiss = { showConfirmRestoreLocalJson = false }
         )
     }
 }
-

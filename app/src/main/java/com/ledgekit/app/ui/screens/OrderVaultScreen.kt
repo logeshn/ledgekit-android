@@ -1481,249 +1481,62 @@ fun OrderVaultScreen(
     }
 
     if (showSyncControlsDialog) {
-        AlertDialog(
-            onDismissRequest = { showSyncControlsDialog = false },
-            title = { Text("Sync Controls", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Auto-Sync New Orders", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            Text("Automatically add newly captured orders to LedgeKit", fontSize = 11.sp, color = Color(0xFF94A3B8))
-                        }
-                        Switch(
-                            checked = autoSyncEnabled,
-                            onCheckedChange = { enabled ->
-                                autoSyncEnabled = enabled
-                                OrderVaultStore.setAutoSyncEnabled(context, enabled)
-                            }
-                        )
-                    }
-
-                    // Sync Start Date + Include All Older Checkbox
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Sync Start Date", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            OutlinedButton(
-                                enabled = !includeAllOlder,
-                                onClick = {
-                                    val cal = Calendar.getInstance().apply { timeInMillis = syncStartDateMillis }
-                                    DatePickerDialog(
-                                        context,
-                                        { _, y, m, d ->
-                                            val picked = Calendar.getInstance().apply {
-                                                set(y, m, d, 0, 0, 0)
-                                                set(Calendar.MILLISECOND, 0)
-                                            }.timeInMillis
-                                            syncStartDateMillis = picked
-                                            OrderVaultStore.setSyncStartDateMillis(context, picked)
-                                        },
-                                        cal.get(Calendar.YEAR),
-                                        cal.get(Calendar.MONTH),
-                                        cal.get(Calendar.DAY_OF_MONTH)
-                                    ).show()
-                                },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                modifier = Modifier.height(30.dp)
-                            ) {
-                                Text(DateTimeFormatters.formatDayMonthYear(syncStartDateMillis), fontSize = 11.sp)
-                            }
-                        }
-
-                        if (!includeAllOlder) {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val presets = listOf("Today" to 0, "7D" to 7, "30D" to 30, "90D" to 90)
-                                items(presets) { (lbl, daysBack) ->
-                                    FilterChip(
-                                        selected = false,
-                                        onClick = {
-                                            val c = Calendar.getInstance().apply {
-                                                add(Calendar.DAY_OF_YEAR, -daysBack)
-                                                set(Calendar.HOUR_OF_DAY, 0)
-                                                set(Calendar.MINUTE, 0)
-                                                set(Calendar.SECOND, 0)
-                                                set(Calendar.MILLISECOND, 0)
-                                            }.timeInMillis
-                                            syncStartDateMillis = c
-                                            OrderVaultStore.setSyncStartDateMillis(context, c)
-                                        },
-                                        label = { Text(lbl, fontSize = 11.sp) }
-                                    )
-                                }
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    includeAllOlder = !includeAllOlder
-                                    OrderVaultStore.setIncludeAllOlder(context, includeAllOlder)
-                                },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
-                                checked = includeAllOlder,
-                                onCheckedChange = { checked ->
-                                    includeAllOlder = checked
-                                    OrderVaultStore.setIncludeAllOlder(context, checked)
-                                }
-                            )
-                            Text("Include all older orders (ignore start date)", fontSize = 12.sp)
-                        }
-                    }
-
-                    if (wallets.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Target Wallet", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(wallets) { w ->
-                                    FilterChip(
-                                        selected = syncWalletId == w.id,
-                                        onClick = {
-                                            syncWalletId = w.id
-                                            OrderVaultStore.setSyncWalletId(context, w.id)
-                                        },
-                                        label = { Text(w.name, fontSize = 12.sp) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Smart Auto-Category", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text("Maps Dinner/Lunch/Breakfast, Snacks, Tea & Groceries automatically", fontSize = 11.sp, color = Color(0xFF94A3B8))
-                        }
-                        Switch(
-                            checked = smartCategoryEnabled,
-                            onCheckedChange = { enabled ->
-                                smartCategoryEnabled = enabled
-                                OrderVaultStore.setSmartCategoryEnabled(context, enabled)
-                            }
-                        )
-                    }
-
-                    if (!smartCategoryEnabled && expenseCategories.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Fixed Override Category", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(expenseCategories) { c ->
-                                    FilterChip(
-                                        selected = syncCategoryId == c.id,
-                                        onClick = {
-                                            syncCategoryId = c.id
-                                            OrderVaultStore.setSyncCategoryId(context, c.id)
-                                        },
-                                        label = { Text(c.name, fontSize = 12.sp) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            OrderVaultStore.clearSyncedIds(context)
-                            syncedIds = emptySet()
-                            selectedOrderIds = emptySet()
-                            lastCapturedMsg = "Sync status reset • You can now re-sync orders"
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Reset Sync Status (Allow Re-Sync)", fontSize = 12.sp, color = Color(0xFFFF6B6B))
-                    }
-                }
+        OrderVaultSyncControlsDialog(
+            context = context,
+            autoSyncEnabled = autoSyncEnabled,
+            onAutoSyncChange = { autoSyncEnabled = it },
+            syncStartDateMillis = syncStartDateMillis,
+            onSyncStartDateChange = { syncStartDateMillis = it },
+            includeAllOlder = includeAllOlder,
+            onIncludeAllOlderChange = { includeAllOlder = it },
+            wallets = wallets,
+            syncWalletId = syncWalletId,
+            onSyncWalletChange = { syncWalletId = it },
+            smartCategoryEnabled = smartCategoryEnabled,
+            onSmartCategoryChange = { smartCategoryEnabled = it },
+            expenseCategories = expenseCategories,
+            syncCategoryId = syncCategoryId,
+            onSyncCategoryChange = { syncCategoryId = it },
+            onResetSyncStatus = {
+                OrderVaultStore.clearSyncedIds(context)
+                syncedIds = emptySet()
+                selectedOrderIds = emptySet()
+                lastCapturedMsg = "Sync status reset • You can now re-sync orders"
             },
-            confirmButton = {
-                Button(onClick = { showSyncControlsDialog = false }) { Text("Done") }
-            }
+            onDismiss = { showSyncControlsDialog = false }
         )
     }
 
     if (showConfirmRemoveSynced) {
-        AlertDialog(
-            onDismissRequest = { showConfirmRemoveSynced = false },
-            title = { Text("Remove Synced OrderVault Entries?", fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    "This removes transactions created by OrderVault sync and unlinks manual entries merged in v3.5.15+. Note: manual entries merged in versions prior to v3.5.15 cannot be distinguished from app-created synced rows and will also be removed — back up first if you merged older manual transactions.",
-                    fontSize = 13.sp
-                )
+        OrderVaultConfirmRemoveSyncedDialog(
+            onConfirm = {
+                onRemoveAllSyncedData()
+                syncedIds = emptySet()
+                selectedOrderIds = emptySet()
             },
-            confirmButton = {
-                Button(
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
-                    onClick = {
-                        showConfirmRemoveSynced = false
-                        onRemoveAllSyncedData()
-                        syncedIds = emptySet()
-                        selectedOrderIds = emptySet()
-                    }
-                ) { Text("Remove & Reset") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirmRemoveSynced = false }) { Text("Cancel") }
-            }
+            onDismiss = { showConfirmRemoveSynced = false }
         )
     }
 
     if (showConfirmClearVault) {
-        AlertDialog(
-            onDismissRequest = { showConfirmClearVault = false },
-            title = { Text("Clear Captured Orders?") },
-            text = { Text("This clears all captured orders stored in OrderVault on this device. Already-synced transactions in your ledger will not be affected.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showConfirmClearVault = false
-                        vaultScope.launch(Dispatchers.IO) {
-                            OrderVaultStore.clearOrdersSuspend(context)
-                        }
-                    }
-                ) { Text("Clear All", color = Color(0xFFFF6B6B)) }
+        OrderVaultConfirmClearVaultDialog(
+            onConfirm = {
+                vaultScope.launch(Dispatchers.IO) {
+                    OrderVaultStore.clearOrdersSuspend(context)
+                }
             },
-            dismissButton = {
-                TextButton(onClick = { showConfirmClearVault = false }) { Text("Cancel") }
-            }
+            onDismiss = { showConfirmClearVault = false }
         )
     }
 
     if (showConfirmRepairSynced) {
         val syncedCount = existingTransactions.count { !it.sourceOrderId.isNullOrBlank() }
-        AlertDialog(
-            onDismissRequest = { showConfirmRepairSynced = false },
-            title = { Text("Repair Synced Orders?") },
-            text = {
-                Text("This will check $syncedCount OrderVault-synced transactions to fix categories/dates and remove failed or duplicate synced entries. Manual entries are not affected.")
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showConfirmRepairSynced = false
-                        onRepairSyncedData()
-                    }
-                ) { Text("Run Repair") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirmRepairSynced = false }) { Text("Cancel") }
-            }
+        OrderVaultConfirmRepairSyncedDialog(
+            syncedCount = syncedCount,
+            onConfirm = onRepairSyncedData,
+            onDismiss = { showConfirmRepairSynced = false }
         )
     }
-
 
     if (showActionRequiredSheet) {
         OrderVaultActionRequiredSheet(

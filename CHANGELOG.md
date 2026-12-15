@@ -1,3 +1,7 @@
+## [6.0.28] - 2026-12-15 (`versionCode = 215`)
+- **Phase 1 Modularization:** Extracted `AddTransactionStepSheets.kt` (receipt preview dialog + Cashew 3-step overlay & 4x4 calculator keypad, shrinking `AddTransactionSheet.kt` from 1,766 to 1,181 lines), `MileageCalculatorDialogs.kt` (fuel fill-up, vehicle add/edit, walkthrough, odometer scan, and missed-fill dialogs, shrinking `MileageCalculatorScreen.kt` from 1,693 to 1,189 lines), `SettingsDialogs.kt` (Edit Data/Quick Drawer sheets, display name, category merge, currency/FX, passphrase, and restore dialogs, shrinking `SettingsScreen.kt` from 1,333 to 1,051 lines), and `OrderVaultDialogs.kt` (sync controls and confirmation dialogs, shrinking `OrderVaultScreen.kt` from 1,754 to 1,567 lines).
+- **Theme Polish:** Replaced hardcoded dark calculator keypad surface in `AddTransactionStepSheets.kt` with theme-aware `sheetCs.surfaceSecondary` so Light Mode keypad text maintains high contrast.
+
 ## [6.0.27] - 2026-12-15 (versionCode 214)
 ### Hardened & Completed
 - **Zero `SimpleDateFormat` Remaining (`BackupAndCsvManager`, `SwiggyOrderParser`, `OrderVaultJsonParser`)**: Replaced every remaining `java.text.SimpleDateFormat` call across the entire repository with thread-safe `java.time.format.DateTimeFormatter` (`LocalDate`, `LocalDateTime`, `LocalTime`, `Instant`, `OffsetDateTime`), completing the Phase 1 thread-safety milestone in `ROADMAP.md`.

@@ -1046,492 +1046,87 @@ fun MileageCalculatorScreen(
         }
     }
 
-    // ==================== ADD FUEL FILL-UP DIALOG ====================
+    // ==================== DIALOGS (EXTRACTED TO MileageCalculatorDialogs.kt) ====================
     if (showLogFillDialog) {
-        val lastOdo = summary.entriesWithMetrics.firstOrNull()?.entry?.odometerKm
-        var amtStr by remember { mutableStateOf("") }
-        var priceStr by remember { mutableStateOf(String.format(Locale.US, "%.2f", MileageStore.getLastFuelPrice(context))) }
-        var tripStr by remember { mutableStateOf(selectedTripFilter.orEmpty()) }
-        var noteStr by remember { mutableStateOf("") }
-        var isReserveFill by remember { mutableStateOf(true) }
-        var fullTank by remember { mutableStateOf(false) }
-        var missedPrevFill by remember { mutableStateOf(false) }
-        var missedAmtStr by remember { mutableStateOf("") }
-        var alsoAddToLedger by remember { mutableStateOf(true) }
-
-        val amtVal = amtStr.toDoubleOrNull() ?: 0.0
-        val priceVal = priceStr.toDoubleOrNull() ?: 0.0
-        val autoLiters = if (amtVal > 0.0 && priceVal > 0.0) amtVal / priceVal else 0.0
-        val refMileage = summary.averageMileageKmPerL ?: 45.0
-
-        AlertDialog(
-            onDismissRequest = { showLogFillDialog = false },
-            title = { Text("Log Fill-Up ($selectedVehicle)", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (lastOdo != null) {
-                        Text(
-                            text = String.format(Locale.US, "Previous odometer: %.0f km", lastOdo),
-                            fontSize = 11.sp,
-                            color = Color(0xFF94A3B8)
-                        )
-                    }
-                    FilledTonalButton(
-                        onClick = { requestSpeedometerScan(OdoScanTarget.LOG_FILL_ODO) },
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Scan Speedometer Photo", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                    OutlinedTextField(
-                        value = logFillOdoInput,
-                        onValueChange = { logFillOdoInput = it },
-                        label = { Text("Current Odometer (km)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = amtStr,
-                            onValueChange = { amtStr = it },
-                            label = { Text("Amount ($activeCurrencySymbol)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = priceStr,
-                            onValueChange = { priceStr = it },
-                            label = { Text("Price/L ($activeCurrencySymbol)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    // Reserve Checkbox (Best for regular two-wheeler tracking!)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            isReserveFill = !isReserveFill
-                            if (isReserveFill) fullTank = false
-                        }
-                    ) {
-                        Checkbox(
-                            checked = isReserveFill,
-                            onCheckedChange = {
-                                isReserveFill = it
-                                if (it) fullTank = false
-                            }
-                        )
-                        Column {
-                            Text("Vehicle hit Reserve? (Reserve-to-Reserve)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                String.format(Locale.US, "Tank %.1f L • Reserve %.1f L • Usable %.1f L", selectedProfile.tankCapacityLiters, selectedProfile.reserveCapacityLiters, selectedProfile.usableCapacityLiters),
-                                fontSize = 10.sp,
-                                color = Color(0xFF94A3B8)
-                            )
-                        }
-                    }
-
-                    if (isReserveFill && priceVal > 0.0 && selectedProfile.usableCapacityLiters > 0.0) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            AssistChip(
-                                onClick = {
-                                    val fullAmt = selectedProfile.usableCapacityLiters * priceVal
-                                    amtStr = String.format(Locale.US, "%.0f", fullAmt)
-                                    fullTank = true
-                                },
-                                label = {
-                                    Text(
-                                        String.format(Locale.US, "Fill to Full (%.1f L)", selectedProfile.usableCapacityLiters),
-                                        fontSize = 11.sp
-                                    )
-                                }
-                            )
-                            AssistChip(
-                                onClick = { amtStr = "500" },
-                                label = { Text("${activeCurrencySymbol}500", fontSize = 11.sp) }
-                            )
-                            AssistChip(
-                                onClick = { amtStr = "300" },
-                                label = { Text("${activeCurrencySymbol}300", fontSize = 11.sp) }
-                            )
-                        }
-                    }
-
-                    if (autoLiters > 0.0) {
-                        val tankAfterL = if (isReserveFill) {
-                            (selectedProfile.reserveCapacityLiters + autoLiters).coerceAtMost(selectedProfile.tankCapacityLiters)
-                        } else {
-                            autoLiters.coerceAtMost(selectedProfile.tankCapacityLiters)
-                        }
-                        val fillPct = ((tankAfterL / selectedProfile.tankCapacityLiters.coerceAtLeast(1.0)) * 100.0).toInt().coerceIn(0, 100)
-                        val estRangeToReserve = autoLiters * refMileage
-                        val estReserveBackup = selectedProfile.reserveCapacityLiters * refMileage
-
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF10B981).copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.45f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(
-                                    text = String.format(Locale.US, "Added: %.2f L  •  Tank now ~%.2f / %.1f L (%d%%)", autoLiters, tankAfterL, selectedProfile.tankCapacityLiters, fillPct),
-                                    color = Color(0xFF34D399),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                if (isReserveFill) {
-                                    Text(
-                                        text = String.format(Locale.US, "Est. ~%.0f km until next reserve (+%.0f km reserve backup)", estRangeToReserve, estReserveBackup),
-                                        color = Color(0xFFA7F3D0),
-                                        fontSize = 10.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = tripStr,
-                        onValueChange = { tripStr = it },
-                        label = { Text("Trip Name (optional, e.g. Chennai Trip)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    val tripSuggestions = (listOf("Daily Commute") + summary.trips.map { it.tripName }).distinct().take(4)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(tripSuggestions) { sug ->
-                            FilterChip(
-                                selected = tripStr.equals(sug, ignoreCase = true),
-                                onClick = { tripStr = if (tripStr.equals(sug, ignoreCase = true)) "" else sug },
-                                label = { Text(sug, fontSize = 10.sp) }
-                            )
-                        }
-                    }
-                    OutlinedTextField(
-                        value = noteStr,
-                        onValueChange = { noteStr = it },
-                        label = { Text("Station / Note (optional)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().clickable { missedPrevFill = !missedPrevFill }
-                    ) {
-                        Checkbox(checked = missedPrevFill, onCheckedChange = { missedPrevFill = it })
-                        Text("Missed logging a previous fill-up?", fontSize = 12.sp)
-                    }
-                    if (missedPrevFill) {
-                        OutlinedTextField(
-                            value = missedAmtStr,
-                            onValueChange = { missedAmtStr = it },
-                            label = { Text("Approx. missed fuel $activeCurrencySymbol (leave blank to reset)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().clickable { fullTank = !fullTank }
-                    ) {
-                        Checkbox(checked = fullTank, onCheckedChange = { fullTank = it })
-                        Text("Full tank (auto-cutoff tank-to-tank mileage)", fontSize = 12.sp)
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().clickable { alsoAddToLedger = !alsoAddToLedger }
-                    ) {
-                        Checkbox(checked = alsoAddToLedger, onCheckedChange = { alsoAddToLedger = it })
-                        Text("Also log as Petrol expense in Ledger", fontSize = 12.sp)
-                    }
+        LogFuelFillDialog(
+            context = context,
+            selectedVehicle = selectedVehicle,
+            selectedProfile = selectedProfile,
+            summary = summary,
+            selectedTripFilter = selectedTripFilter,
+            logFillOdoInput = logFillOdoInput,
+            onLogFillOdoChange = { logFillOdoInput = it },
+            activeCurrencySymbol = activeCurrencySymbol,
+            activeWalletId = activeWalletId,
+            defaultFuelCategoryId = defaultFuelCategoryId,
+            onRequestSpeedometerScan = { requestSpeedometerScan(OdoScanTarget.LOG_FILL_ODO) },
+            onSaveEntry = { entry, ledgerTx ->
+                scope.launch {
+                    entries = MileageStore.addEntrySuspend(context, entry)
+                    vehicleProfiles = MileageStore.loadVehicleProfilesSuspend(context)
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val odo = logFillOdoInput.toDoubleOrNull() ?: 0.0
-                        if (!odo.isFinite() || odo <= 0.0 || !Money.isValidAmount(amtVal) || !priceVal.isFinite() || priceVal <= 0.0) {
-                            Toast.makeText(context, "Enter valid odometer, amount & fuel price", Toast.LENGTH_SHORT).show()
-                            return@Button
-                        }
-                        val now = System.currentTimeMillis()
-                        val missedSpendVal = if (missedPrevFill) (missedAmtStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0).coerceAtLeast(0.0) else 0.0
-                        val missedLitersVal = if (missedSpendVal > 0.0 && priceVal > 0.0) missedSpendVal / priceVal else 0.0
-                        val entry = FuelFillEntry(
-                            vehicleName = selectedVehicle,
-                            dateMillis = now,
-                            odometerKm = odo,
-                            liters = autoLiters,
-                            amountPaid = amtVal,
-                            pricePerLiter = priceVal,
-                            isFullTank = fullTank,
-                            isReserve = isReserveFill,
-                            note = noteStr.trim(),
-                            tripName = tripStr.trim(),
-                            missedPreviousFill = missedPrevFill,
-                            estimatedMissedLiters = missedLitersVal,
-                            estimatedMissedSpend = missedSpendVal
-                        )
-                        scope.launch { entries = MileageStore.addEntrySuspend(context, entry); vehicleProfiles = MileageStore.loadVehicleProfilesSuspend(context) }
-                        if (alsoAddToLedger) {
-                            onLogFuelExpenseToLedger(
-                                TransactionEntity(
-                                    walletId = activeWalletId,
-                                    categoryId = defaultFuelCategoryId,
-                                    title = "Petrol - $selectedVehicle",
-                                    note = String.format(Locale.US, "Odo: %.0f km • %.2f L @ %s%.2f/L", odo, autoLiters, activeCurrencySymbol, priceVal) +
-                                        (if (isReserveFill) " • Reserve" else "") +
-                                        if (noteStr.isNotBlank()) " • ${noteStr.trim()}" else "",
-                                    amount = amtVal,
-                                    type = TxType.EXPENSE,
-                                    dateMillis = now,
-                                    isPaid = true
-                                )
-                            )
-                        }
-                        logFillOdoInput = ""
-                        showLogFillDialog = false
-                        Toast.makeText(context, "Fuel fill-up saved!", Toast.LENGTH_SHORT).show()
-                    }
-                ) {
-                    Text("Save")
+                if (ledgerTx != null) {
+                    onLogFuelExpenseToLedger(ledgerTx)
                 }
+                logFillOdoInput = ""
+                showLogFillDialog = false
+                Toast.makeText(context, "Fuel fill-up saved!", Toast.LENGTH_SHORT).show()
             },
-            dismissButton = {
-                TextButton(onClick = { showLogFillDialog = false }) { Text("Cancel") }
-            }
+            onDismiss = { showLogFillDialog = false }
         )
     }
 
-    // ==================== ADD VEHICLE DIALOG ====================
     if (showAddVehicleDialog) {
-        var tankCapStr by remember { mutableStateOf("12") }
-        var reserveCapStr by remember { mutableStateOf("2") }
-        AlertDialog(
-            onDismissRequest = { showAddVehicleDialog = false },
-            title = { Text("Add Vehicle", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = newVehicleInput,
-                        onValueChange = { newVehicleInput = it },
-                        label = { Text("Vehicle name (e.g., Sport Bike, Jupiter)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = tankCapStr,
-                            onValueChange = { tankCapStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                            label = { Text("Tank (Liters)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = reserveCapStr,
-                            onValueChange = { reserveCapStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                            label = { Text("Reserve (L)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+        AddVehicleDialog(
+            newVehicleInput = newVehicleInput,
+            onNewVehicleInputChange = { newVehicleInput = it },
+            onAdd = { profile ->
+                scope.launch {
+                    vehicleProfiles = MileageStore.addVehicleProfileSuspend(context, profile)
                 }
+                selectedVehicle = profile.name
+                newVehicleInput = ""
+                showAddVehicleDialog = false
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val name = newVehicleInput.trim()
-                        if (name.isNotBlank()) {
-                            val tank = (tankCapStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 12.0).coerceIn(1.0, 500.0)
-                            val reserve = (reserveCapStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 2.0).coerceIn(0.0, tank)
-                            scope.launch {
-                                vehicleProfiles = MileageStore.addVehicleProfileSuspend(
-                                    context,
-                                    VehicleProfile(name = name, tankCapacityLiters = tank, reserveCapacityLiters = reserve)
-                                )
-                            }
-                            selectedVehicle = name
-                            newVehicleInput = ""
-                            showAddVehicleDialog = false
-                        }
-                    }
-                ) { Text("Add") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddVehicleDialog = false }) { Text("Cancel") }
-            }
+            onDismiss = { showAddVehicleDialog = false }
         )
     }
 
-    // ==================== EDIT / RENAME VEHICLE DIALOG ====================
     if (showEditVehicleDialog) {
-        var editName by remember(selectedProfile) { mutableStateOf(selectedProfile.name) }
-        var editTank by remember(selectedProfile) { mutableStateOf(String.format(Locale.US, "%.1f", selectedProfile.tankCapacityLiters)) }
-        var editReserve by remember(selectedProfile) { mutableStateOf(String.format(Locale.US, "%.1f", selectedProfile.reserveCapacityLiters)) }
-        AlertDialog(
-            onDismissRequest = { showEditVehicleDialog = false },
-            title = { Text("Edit Vehicle & Tank", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        "Renaming updates all past fuel logs for this vehicle automatically.",
-                        fontSize = 11.sp,
-                        color = Color(0xFF94A3B8)
+        EditVehicleDialog(
+            context = context,
+            selectedProfile = selectedProfile,
+            canDelete = vehicleProfiles.size > 1,
+            onSave = { oldVehicleName, updatedProfile ->
+                scope.launch {
+                    val (updatedProfiles, updatedEntries) = MileageStore.updateVehicleProfileSuspend(
+                        context = context,
+                        oldName = oldVehicleName,
+                        updatedProfile = updatedProfile
                     )
-                    OutlinedTextField(
-                        value = editName,
-                        onValueChange = { editName = it },
-                        label = { Text("Vehicle Name (e.g., Sport Bike, Jupiter)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = editTank,
-                            onValueChange = { editTank = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                            label = { Text("Tank Capacity (L)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = editReserve,
-                            onValueChange = { editReserve = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                            label = { Text("Reserve (L)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    vehicleProfiles = updatedProfiles
+                    entries = updatedEntries
+                    selectedVehicle = updatedProfile.name
+                    Toast.makeText(context, "Updated ${updatedProfile.name}!", Toast.LENGTH_SHORT).show()
                 }
+                showEditVehicleDialog = false
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val cleanName = editName.trim()
-                        if (cleanName.isBlank()) {
-                            Toast.makeText(context, "Enter a vehicle name", Toast.LENGTH_SHORT).show()
-                            return@Button
-                        }
-                        val tank = (editTank.toDoubleOrNull()?.takeIf { it.isFinite() } ?: selectedProfile.tankCapacityLiters).coerceIn(1.0, 500.0)
-                        val reserve = (editReserve.toDoubleOrNull()?.takeIf { it.isFinite() } ?: selectedProfile.reserveCapacityLiters).coerceIn(0.0, tank)
-                        val oldVehicleName = selectedProfile.name
-                        scope.launch {
-                            val (updatedProfiles, updatedEntries) = MileageStore.updateVehicleProfileSuspend(
-                                context = context,
-                                oldName = oldVehicleName,
-                                updatedProfile = VehicleProfile(cleanName, tank, reserve)
-                            )
-                            vehicleProfiles = updatedProfiles
-                            entries = updatedEntries
-                            selectedVehicle = cleanName
-                            Toast.makeText(context, "Updated $cleanName!", Toast.LENGTH_SHORT).show()
-                        }
-                        showEditVehicleDialog = false
-                    }
-                ) { Text("Save") }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (vehicleProfiles.size > 1) {
-                        TextButton(
-                            onClick = {
-                                val toDelete = selectedProfile.name
-                                scope.launch {
-                                    val updated = MileageStore.deleteVehicleProfileSuspend(context, toDelete)
-                                    vehicleProfiles = updated
-                                    entries = MileageStore.loadEntriesSuspend(context)
-                                    selectedVehicle = updated.first().name
-                                    Toast.makeText(context, "Vehicle removed", Toast.LENGTH_SHORT).show()
-                                }
-                                showEditVehicleDialog = false
-                            }
-                        ) {
-                            Text("Delete", color = Color(0xFFFB7185))
-                        }
-                    }
-                    TextButton(onClick = { showEditVehicleDialog = false }) { Text("Cancel") }
+            onDelete = { toDelete ->
+                scope.launch {
+                    val updated = MileageStore.deleteVehicleProfileSuspend(context, toDelete)
+                    vehicleProfiles = updated
+                    entries = MileageStore.loadEntriesSuspend(context)
+                    selectedVehicle = updated.first().name
+                    Toast.makeText(context, "Vehicle removed", Toast.LENGTH_SHORT).show()
                 }
-            }
+                showEditVehicleDialog = false
+            },
+            onDismiss = { showEditVehicleDialog = false }
         )
     }
 
-    // ==================== MILEAGE CALCULATOR WALKTHROUGH GUIDE ====================
     if (showGuide) {
-        FeatureWalkthroughDialog(
-            screenTitle = "Mileage & Fuel Log",
-            screenPurpose = "Tracks real-world mileage (km/L) and fuel cost/km for all your bikes and cars—supporting Reserve-to-Reserve fills, speedometer photo scanning, multi-trip grouping, and missed-fill recovery.",
-            steps = listOf(
-                WalkthroughStep(
-                    title = "Quick Calculator vs. Fuel Log",
-                    badge = "Tabs",
-                    whyItExists = "Quick Calculator computes one-off mileage or trip fuel budgets instantly; Fuel Log tracks your ongoing fill-up history over time.",
-                    howToUse = "Switch between the two top tabs anytime—use Fuel Log for regular daily/trip tracking.",
-                    icon = Icons.Default.Calculate,
-                    accent = D3Colors.SignalBright
-                ),
-                WalkthroughStep(
-                    title = "Vehicle Selector, Rename & Tank Capacity",
-                    badge = "Vehicles",
-                    whyItExists = "Lets you track multiple vehicles separately (e.g., Sport Bike, TVS Jupiter, Car) with each vehicle's exact tank and reserve capacity.",
-                    howToUse = "Tap 'Rename / Tank' to rename default vehicles and set Tank Capacity (e.g., 12 L) & Reserve Capacity (e.g., 2 L). All past logs migrate automatically.",
-                    icon = Icons.Default.Edit,
-                    accent = Color(0xFF38BDF8)
-                ),
-                WalkthroughStep(
-                    title = "Reserve-to-Reserve Fuel Tracking",
-                    badge = "Bike Method",
-                    whyItExists = "Most riders don't fill full tank every time—they put ₹500 when hitting Reserve and ride until the next Reserve hit.",
-                    howToUse = "Keep 'Vehicle hit Reserve?' checked when logging at reserve. LedgeKit auto-calculates liters, tank level %, estimated range, and uses the previous fill's fuel on your next reserve hit for exact km/L.",
-                    icon = Icons.Default.LocalGasStation,
-                    accent = Color(0xFF34D399)
-                ),
-                WalkthroughStep(
-                    title = "Scan Speedometer Photo",
-                    badge = "OCR Scan",
-                    whyItExists = "Reads your odometer automatically from a camera photo or gallery image on both analog and digital meters.",
-                    howToUse = "Tap 'Scan Speedometer Photo' in Quick Calculator or Log Fill-Up. It automatically strips the white/red 1/10th km last digit on analog meters.",
-                    icon = Icons.Default.PhotoCamera,
-                    accent = Color(0xFF10B981)
-                ),
-                WalkthroughStep(
-                    title = "Multi-Trip Refills & Common Avg",
-                    badge = "Trips",
-                    whyItExists = "Groups multiple refills from the same trip (e.g., Ooty Trip, Daily Commute) while keeping your vehicle's overall Common Avg accurate.",
-                    howToUse = "Add a Trip Name when logging a fill-up, then tap any trip card in the horizontal strip to filter its individual fills.",
-                    icon = Icons.Default.Route,
-                    accent = Color(0xFFFBBF24)
-                ),
-                WalkthroughStep(
-                    title = "Smart Missed-Fill Adaptation",
-                    badge = "Self-Healing",
-                    whyItExists = "If you forget to log a petrol refill once, your next entry won't ruin your Common Avg with a fake spike.",
-                    howToUse = "Either check 'Missed logging a previous fill-up?' with an approx. ₹ estimate, or tap the amber 'Missed Fill Detected' banner on any flagged fill-up to adapt it in 1 tap.",
-                    icon = Icons.Default.AutoFixHigh,
-                    accent = Color(0xFFF59E0B)
-                )
-            ),
+        MileageWalkthroughDialog(
             onDismiss = {
                 scope.launch { WalkthroughPrefs.markSeenSuspend(context, "mileage_calculator") }
                 showGuide = false
@@ -1539,70 +1134,26 @@ fun MileageCalculatorScreen(
         )
     }
 
-    // ==================== SCAN SOURCE CHOOSER (CAMERA / GALLERY) ====================
     if (showScanSourceDialog) {
-        AlertDialog(
-            onDismissRequest = { showScanSourceDialog = false },
-            title = { Text("Scan Speedometer", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Works on analog drum meters (auto-ignores 1/10th km last digit) and digital LCD/TFT odometers.",
-                        fontSize = 12.sp,
-                        color = Color(0xFF94A3B8)
-                    )
-                    Button(
-                        onClick = {
-                            showScanSourceDialog = false
-                            val uri = OdometerScanner.createTempCaptureUri(context)
-                            pendingCaptureUri = uri
-                            cameraLauncher.launch(uri)
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Color(0xFF052E16), modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Take Photo with Camera", color = Color(0xFF052E16), fontWeight = FontWeight.ExtraBold)
-                    }
-                    FilledTonalButton(
-                        onClick = {
-                            showScanSourceDialog = false
-                            galleryLauncher.launch("image/*")
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Pick from Gallery", fontWeight = FontWeight.Bold)
-                    }
-                }
+        OdometerScanSourceDialog(
+            onTakeCameraPhoto = {
+                showScanSourceDialog = false
+                val uri = OdometerScanner.createTempCaptureUri(context)
+                pendingCaptureUri = uri
+                cameraLauncher.launch(uri)
             },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showScanSourceDialog = false }) { Text("Cancel") }
-            }
+            onPickFromGallery = {
+                showScanSourceDialog = false
+                galleryLauncher.launch("image/*")
+            },
+            onDismiss = { showScanSourceDialog = false }
         )
     }
 
     if (isScanningOdo) {
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text("Reading Speedometer...") },
-            text = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
-                    Text("Detecting km reading on-device...", fontSize = 13.sp)
-                }
-            },
-            confirmButton = {}
-        )
+        OdometerScanningDialog()
     }
 
-    // ==================== INTERACTIVE SCAN RESULT PICKER ====================
     scanResult?.let { result ->
         OdometerScanResultDialog(
             result = result,
@@ -1620,74 +1171,19 @@ fun MileageCalculatorScreen(
         )
     }
 
-    // ==================== ADAPT MISSED FILL-UP DIALOG ====================
     adaptingMetric?.let { m ->
-        val e = m.entry
-        val suggestedLiters = m.autoDetectedMissedLiters ?: 0.0
-        val suggestedRupees = if (suggestedLiters > 0.0 && e.pricePerLiter > 0.0) suggestedLiters * e.pricePerLiter else 0.0
-        var estSpendInput by remember(m) {
-            mutableStateOf(if (suggestedRupees > 0.0) String.format(Locale.US, "%.0f", suggestedRupees) else "")
-        }
-
-        AlertDialog(
-            onDismissRequest = { adaptingMetric = null },
-            title = { Text("Adapt Missed Fill-Up", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = if (m.autoDetectedMissedLiters != null) {
-                            String.format(
-                                Locale.US,
-                                "This fill covered %.0f km with %.2f L (%.1f km/L raw). Based on your average, roughly %.1f L (≈ %s) was missed in between.",
-                                m.distanceSincePrevKm ?: 0.0,
-                                e.liters,
-                                m.rawUnadjustedMileage ?: 0.0,
-                                m.autoDetectedMissedLiters,
-                                formatINR(suggestedRupees, currencySymbol)
-                            )
-                        } else {
-                            "Enter the approximate $currencySymbol spent on the missed fill-up so LedgeKit can adapt this segment's mileage & spend."
-                        },
-                        fontSize = 12.sp,
-                        color = Color(0xFF94A3B8)
-                    )
-                    OutlinedTextField(
-                        value = estSpendInput,
-                        onValueChange = { estSpendInput = it },
-                        label = { Text("Approx. Missed Fuel Spend ($currencySymbol)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+        AdaptMissedFillDialog(
+            context = context,
+            metric = m,
+            currencySymbol = currencySymbol,
+            onAdapt = { updatedEntry ->
+                scope.launch {
+                    entries = MileageStore.updateEntrySuspend(context, updatedEntry)
                 }
+                adaptingMetric = null
+                Toast.makeText(context, "Adapted fill-up with missed fuel!", Toast.LENGTH_SHORT).show()
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val sp = (estSpendInput.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
-                        val price = if (e.pricePerLiter > 0.0) e.pricePerLiter else MileageStore.getLastFuelPrice(context)
-                        val lit = if (sp > 0.0 && price > 0.0) sp / price else 0.0
-                        scope.launch {
-                            entries = MileageStore.updateEntrySuspend(
-                                context,
-                                e.copy(
-                                    missedPreviousFill = true,
-                                    estimatedMissedSpend = sp,
-                                    estimatedMissedLiters = lit
-                                )
-                            )
-                        }
-                        adaptingMetric = null
-                        Toast.makeText(context, "Adapted fill-up with missed fuel!", Toast.LENGTH_SHORT).show()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
-                ) {
-                    Text("Adapt & Recalculate", color = Color(0xFF052E16), fontWeight = FontWeight.ExtraBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { adaptingMetric = null }) { Text("Cancel") }
-            }
+            onDismiss = { adaptingMetric = null }
         )
     }
 }
