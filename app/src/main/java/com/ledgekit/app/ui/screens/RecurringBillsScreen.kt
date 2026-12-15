@@ -61,13 +61,14 @@ fun RecurringBillsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var bills by remember { mutableStateOf<List<RecurringBill>>(emptyList()) }
+    var showGuide by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
+        showGuide = !WalkthroughPrefs.hasSeenSuspend(context, "recurring_bills")
         bills = RecurringBillsStore.loadBillsSuspend(context)
     }
     var filterMode by remember { mutableIntStateOf(0) } // 0=All, 1=Due Soon, 2=Auto-Log, 3=Paused
     var showEditDialog by remember { mutableStateOf(false) }
     var editingBill by remember { mutableStateOf<RecurringBill?>(null) }
-    var showGuide by remember { mutableStateOf(!WalkthroughPrefs.hasSeen(context, "recurring_bills")) }
 
     val monthlyTotal = remember(bills) { RecurringBillsStore.monthlyEquivalentTotal(bills) }
     val dueSoonCount = remember(bills) {
@@ -488,7 +489,7 @@ fun RecurringBillsScreen(
                 )
             ),
             onDismiss = {
-                WalkthroughPrefs.markSeen(context, "recurring_bills")
+                scope.launch { WalkthroughPrefs.markSeenSuspend(context, "recurring_bills") }
                 showGuide = false
             }
         )

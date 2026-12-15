@@ -2,7 +2,9 @@ package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.ui.theme.D3Colors
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.app.DatePickerDialog
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -77,22 +79,25 @@ fun WeightTrackerScreen(
         )
     }
     var selectedPerson by rememberSaveable { mutableStateOf("Me") }
-    LaunchedEffect(Unit) {
-        val loaded = WeightTrackerStore.loadSnapshotSuspend(context)
-        snapshot = loaded
-        if (loaded.persons.none { it.equals(selectedPerson, ignoreCase = true) }) {
-            selectedPerson = loaded.persons.firstOrNull() ?: "Me"
-        }
-    }
     var rangeDays by remember { mutableIntStateOf(0) }
     var showLogDialog by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<WeightEntry?>(null) }
     var showAddPersonDialog by remember { mutableStateOf(false) }
     var showEditPersonDialog by remember { mutableStateOf(false) }
-    var showGuide by remember { mutableStateOf(!WalkthroughPrefs.hasSeen(context, "weight_tracker")) }
-    var shadowSavedAt by remember { mutableLongStateOf(WeightTrackerStore.lastShadowBackupMillis(context)) }
-    var dailyDriveEnabled by remember {
-        mutableStateOf(SpendAlertManager.getAutoBackupFrequency(context) == AutoBackupFrequency.DAILY)
+    var showGuide by remember { mutableStateOf(false) }
+    var shadowSavedAt by remember { mutableLongStateOf(0L) }
+    var dailyDriveEnabled by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        showGuide = !WalkthroughPrefs.hasSeenSuspend(context, "weight_tracker")
+        val loaded = WeightTrackerStore.loadSnapshotSuspend(context)
+        snapshot = loaded
+        if (loaded.persons.none { it.equals(selectedPerson, ignoreCase = true) }) {
+            selectedPerson = loaded.persons.firstOrNull() ?: "Me"
+        }
+        shadowSavedAt = withContext(Dispatchers.IO) { WeightTrackerStore.lastShadowBackupMillis(context) }
+        dailyDriveEnabled = withContext(Dispatchers.IO) {
+            SpendAlertManager.getAutoBackupFrequency(context) == AutoBackupFrequency.DAILY
+        }
     }
 
     val selectedProfile = remember(snapshot.profiles, selectedPerson) {
@@ -773,7 +778,7 @@ fun WeightTrackerScreen(
                                     onClick = {
                                         scope.launch {
                                             snapshot = WeightTrackerStore.deleteEntrySuspend(context, entry.id)
-                                            shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                                            shadowSavedAt = withContext(Dispatchers.IO) { WeightTrackerStore.lastShadowBackupMillis(context) }
                                             Toast.makeText(context, "Entry deleted", Toast.LENGTH_SHORT).show()
                                         }
                                     },
@@ -893,7 +898,7 @@ fun WeightTrackerScreen(
                 Button(
                     onClick = {
                         val w = weightText.toDoubleOrNull() ?: 0.0
-                        if (w <= 0.0 || w > 400.0) {
+                        if (!w.isFinite() || w <= 0.0 || w > 400.0) {
                             Toast.makeText(context, "Enter a valid weight in kg", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
@@ -909,7 +914,7 @@ fun WeightTrackerScreen(
                         )
                         scope.launch {
                             snapshot = WeightTrackerStore.upsertEntrySuspend(context, item)
-                            shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                            shadowSavedAt = withContext(Dispatchers.IO) { WeightTrackerStore.lastShadowBackupMillis(context) }
                             Toast.makeText(context, "Saved ${String.format(Locale.US, "%.1f", w)} kg & mirrored locally", Toast.LENGTH_SHORT).show()
                         }
                         showLogDialog = false
@@ -943,7 +948,7 @@ fun WeightTrackerScreen(
                 scope.launch {
                     snapshot = WeightTrackerStore.addPersonProfileSuspend(context, profile)
                     selectedPerson = profile.name
-                    shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                    shadowSavedAt = withContext(Dispatchers.IO) { WeightTrackerStore.lastShadowBackupMillis(context) }
                 }
                 showAddPersonDialog = false
             },
@@ -963,7 +968,7 @@ fun WeightTrackerScreen(
                 scope.launch {
                     snapshot = WeightTrackerStore.updatePersonProfileSuspend(context, oldPersonName, updated)
                     selectedPerson = updated.name
-                    shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                    shadowSavedAt = withContext(Dispatchers.IO) { WeightTrackerStore.lastShadowBackupMillis(context) }
                     Toast.makeText(context, "Updated ${updated.name}'s profile", Toast.LENGTH_SHORT).show()
                 }
                 showEditPersonDialog = false
@@ -974,7 +979,7 @@ fun WeightTrackerScreen(
                     val updatedSnap = WeightTrackerStore.deletePersonSuspend(context, toDelete)
                     snapshot = updatedSnap
                     selectedPerson = updatedSnap.persons.first()
-                    shadowSavedAt = WeightTrackerStore.lastShadowBackupMillis(context)
+                    shadowSavedAt = withContext(Dispatchers.IO) { WeightTrackerStore.lastShadowBackupMillis(context) }
                 }
                 showEditPersonDialog = false
             }
@@ -1020,7 +1025,7 @@ fun WeightTrackerScreen(
                 )
             ),
             onDismiss = {
-                WalkthroughPrefs.markSeen(context, "weight_tracker")
+                scope.launch { WalkthroughPrefs.markSeenSuspend(context, "weight_tracker") }
                 showGuide = false
             }
         )

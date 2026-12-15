@@ -2,6 +2,7 @@ package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.ui.theme.D3Colors
 
+import com.ledgekit.app.data.Money
 import kotlinx.coroutines.launch
 import android.widget.Toast
 import android.net.Uri
@@ -92,9 +93,10 @@ fun MileageCalculatorScreen(
             ?: VehicleProfile(selectedVehicle)
     }
     var showEditVehicleDialog by remember { mutableStateOf(false) }
-    var showGuide by remember { mutableStateOf(!WalkthroughPrefs.hasSeen(context, "mileage_calculator")) }
+    var showGuide by remember { mutableStateOf(false) }
     var entries by remember { mutableStateOf<List<FuelFillEntry>>(emptyList()) }
     LaunchedEffect(Unit) {
+        showGuide = !WalkthroughPrefs.hasSeenSuspend(context, "mileage_calculator")
         val loadedProfiles = MileageStore.loadVehicleProfilesSuspend(context)
         val loadedEntries = MileageStore.loadEntriesSuspend(context)
         vehicleProfiles = loadedProfiles
@@ -1261,12 +1263,12 @@ fun MileageCalculatorScreen(
                 Button(
                     onClick = {
                         val odo = logFillOdoInput.toDoubleOrNull() ?: 0.0
-                        if (odo <= 0.0 || amtVal <= 0.0 || priceVal <= 0.0) {
+                        if (!odo.isFinite() || odo <= 0.0 || !Money.isValidAmount(amtVal) || !priceVal.isFinite() || priceVal <= 0.0) {
                             Toast.makeText(context, "Enter valid odometer, amount & fuel price", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
                         val now = System.currentTimeMillis()
-                        val missedSpendVal = if (missedPrevFill) (missedAmtStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0) else 0.0
+                        val missedSpendVal = if (missedPrevFill) (missedAmtStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0).coerceAtLeast(0.0) else 0.0
                         val missedLitersVal = if (missedSpendVal > 0.0 && priceVal > 0.0) missedSpendVal / priceVal else 0.0
                         val entry = FuelFillEntry(
                             vehicleName = selectedVehicle,
@@ -1290,7 +1292,7 @@ fun MileageCalculatorScreen(
                                     walletId = activeWalletId,
                                     categoryId = defaultFuelCategoryId,
                                     title = "Petrol - $selectedVehicle",
-                                    note = String.format(Locale.US, "Odo: %.0f km • %.2f L @ ₹%.2f/L", odo, autoLiters, priceVal) +
+                                    note = String.format(Locale.US, "Odo: %.0f km • %.2f L @ %s%.2f/L", odo, autoLiters, activeCurrencySymbol, priceVal) +
                                         (if (isReserveFill) " • Reserve" else "") +
                                         if (noteStr.isNotBlank()) " • ${noteStr.trim()}" else "",
                                     amount = amtVal,
@@ -1358,8 +1360,8 @@ fun MileageCalculatorScreen(
                     onClick = {
                         val name = newVehicleInput.trim()
                         if (name.isNotBlank()) {
-                            val tank = (tankCapStr.toDoubleOrNull() ?: 12.0).coerceAtLeast(1.0)
-                            val reserve = (reserveCapStr.toDoubleOrNull() ?: 2.0).coerceAtLeast(0.0)
+                            val tank = (tankCapStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 12.0).coerceIn(1.0, 500.0)
+                            val reserve = (reserveCapStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 2.0).coerceIn(0.0, tank)
                             scope.launch {
                                 vehicleProfiles = MileageStore.addVehicleProfileSuspend(
                                     context,
@@ -1432,8 +1434,8 @@ fun MileageCalculatorScreen(
                             Toast.makeText(context, "Enter a vehicle name", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
-                        val tank = (editTank.toDoubleOrNull() ?: selectedProfile.tankCapacityLiters).coerceAtLeast(1.0)
-                        val reserve = (editReserve.toDoubleOrNull() ?: selectedProfile.reserveCapacityLiters).coerceAtLeast(0.0)
+                        val tank = (editTank.toDoubleOrNull()?.takeIf { it.isFinite() } ?: selectedProfile.tankCapacityLiters).coerceIn(1.0, 500.0)
+                        val reserve = (editReserve.toDoubleOrNull()?.takeIf { it.isFinite() } ?: selectedProfile.reserveCapacityLiters).coerceIn(0.0, tank)
                         val oldVehicleName = selectedProfile.name
                         scope.launch {
                             val (updatedProfiles, updatedEntries) = MileageStore.updateVehicleProfileSuspend(
@@ -1531,7 +1533,7 @@ fun MileageCalculatorScreen(
                 )
             ),
             onDismiss = {
-                WalkthroughPrefs.markSeen(context, "mileage_calculator")
+                scope.launch { WalkthroughPrefs.markSeenSuspend(context, "mileage_calculator") }
                 showGuide = false
             }
         )

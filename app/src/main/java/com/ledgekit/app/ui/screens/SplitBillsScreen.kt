@@ -50,7 +50,6 @@ import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import com.ledgekit.app.data.DateTimeFormatters
@@ -76,7 +75,9 @@ fun SplitBillsScreen(
     var selectedGroupId by remember(initialSelectedGroupId) {
         mutableStateOf(initialSelectedGroupId)
     }
+    var showGuide by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
+        showGuide = !WalkthroughPrefs.hasSeenSuspend(context, "split_bills")
         val loaded = SplitBillsStore.loadGroupsSuspend(context)
         groups = loaded
         if (selectedGroupId == null) {
@@ -89,7 +90,6 @@ fun SplitBillsScreen(
     var showShareDialog by remember { mutableStateOf(false) }
     var settlingTransfer by remember { mutableStateOf<SuggestedTransfer?>(null) }
     var showImportLinkDialog by remember { mutableStateOf(false) }
-    var showGuide by remember { mutableStateOf(!WalkthroughPrefs.hasSeen(context, "split_bills")) }
 
     val selectedGroup = remember(groups, selectedGroupId) {
         groups.firstOrNull { it.id == selectedGroupId } ?: groups.firstOrNull()
@@ -649,7 +649,7 @@ fun SplitBillsScreen(
                 )
             ),
             onDismiss = {
-                WalkthroughPrefs.markSeen(context, "split_bills")
+                scope.launch { WalkthroughPrefs.markSeenSuspend(context, "split_bills") }
                 showGuide = false
             }
         )

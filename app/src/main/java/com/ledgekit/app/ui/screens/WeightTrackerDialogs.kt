@@ -218,17 +218,17 @@ internal fun PersonProfileDialog(
                         return@Button
                     }
                     val resolvedCm = if (useFeetInches) {
-                        val ft = feetStr.toIntOrNull() ?: 0
-                        val inc = inchesStr.toDoubleOrNull() ?: 0.0
+                        val ft = (feetStr.toIntOrNull() ?: 0).coerceIn(0, 9)
+                        val inc = (inchesStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0).coerceIn(0.0, 11.99)
                         if (ft > 0) WeightTrackerStore.feetInchesToCm(ft, inc) else 0.0
                     } else {
-                        heightCmStr.toDoubleOrNull() ?: 0.0
+                        (heightCmStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0).coerceIn(0.0, 280.0)
                     }
                     onSave(
                         WeightPersonProfile(
                             name = cleanName,
-                            heightCm = resolvedCm.coerceAtLeast(0.0),
-                            goalWeightKg = (goalWeightStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
+                            heightCm = resolvedCm.coerceIn(0.0, 280.0),
+                            goalWeightKg = (goalWeightStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0).coerceIn(0.0, 400.0),
                             age = (ageStr.toIntOrNull() ?: 0).coerceAtLeast(0),
                             gender = gender
                         )

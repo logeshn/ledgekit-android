@@ -31,7 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class WalkthroughStep(
     val title: String,
@@ -49,11 +51,18 @@ object WalkthroughPrefs {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean("seen_$screenKey", false)
 
+    suspend fun hasSeenSuspend(context: Context, screenKey: String): Boolean =
+        withContext(Dispatchers.IO) { hasSeen(context, screenKey) }
+
     fun markSeen(context: Context, screenKey: String) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean("seen_$screenKey", true)
             .apply()
+    }
+
+    suspend fun markSeenSuspend(context: Context, screenKey: String) {
+        withContext(Dispatchers.IO) { markSeen(context, screenKey) }
     }
 }
 

@@ -1,3 +1,8 @@
+## [6.0.25] - 2026-12-15 (versionCode 212)
+### Fixed
+- **Walkthrough & Shadow Prefs IO Offloading (`FeatureWalkthroughOverlay`, `MileageCalculatorScreen`, `RecurringBillsScreen`, `SplitBillsScreen`, `WeightTrackerScreen`)**: Added `WalkthroughPrefs.hasSeenSuspend` / `markSeenSuspend` on `Dispatchers.IO`, migrated all four walkthrough screens off synchronous initial-composition SharedPreferences reads, and moved `WeightTrackerStore.lastShadowBackupMillis` and `SpendAlertManager.getAutoBackupFrequency` reads in `WeightTrackerScreen` onto `Dispatchers.IO`.
+- **Finite Numeric Validation & Fuel Note Currency (`MileageCalculatorScreen`, `WeightTrackerScreen`, `WeightTrackerDialogs`)**: Guarded weight, height, goal weight, odometer, fuel price, missed spend, and vehicle tank/reserve inputs with `.isFinite()` / `Money.isValidAmount` and realistic bounds (blocking `NaN`/`Infinity`), and replaced the hardcoded `₹` in auto-logged fuel notes with `activeCurrencySymbol`.
+
 ## [6.0.24] - 2026-12-15 (versionCode 211)
 ### Fixed
 - **Main-Thread PNG & Prefs Offloading (`OrderVaultInsightsView`, `OrderVaultScreen`)**: Offloaded `saveWrappedCardPng` bitmap rendering and PNG file writes to `Dispatchers.IO` with double-tap protection (`isSavingWrappedPng`), and moved `order_vault_prefs` reads/writes off initial composition and the Main thread into `Dispatchers.IO`.
