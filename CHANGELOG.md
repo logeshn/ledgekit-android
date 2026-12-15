@@ -1,3 +1,8 @@
+## [6.0.20] - 2026-12-15 (versionCode 207)
+### Improved
+- **Theme-Aware TopAppBars & Home Cards**: Replaced remaining hardcoded dark `TopAppBar` container colors (`0xFF10131C`) in `MileageCalculatorScreen`, `RecurringBillsScreen`, `SplitBillsScreen`, and `WeightTrackerScreen` with `D3Colors.DarkBgWindow`, and updated `HomeScreen`'s empty-state card and `TxRow` cards from `0xFF161922` to `D3Colors.DarkBgCard` + `D3Colors.DarkTextPrimary`.
+- **Screen Modularization (`SplitBillsDialogs.kt`)**: Extracted the 6 Split Bills dialogs (`CreateSplitGroupDialog`, `AddPersonToGroupDialog`, `AddSplitExpenseDialog`, `SettleTransferDialog`, `ShareSplitDialog`, `ImportSplitLinkDialog`) and `SplitMode` from `SplitBillsScreen.kt` (1,515 → ~660 lines) into `SplitBillsDialogs.kt`, while converting remaining dark chip/card hexes to theme-aware `D3Colors` tokens.
+
 ## [6.0.19] - 2026-12-15 (versionCode 206)
 ### Security & Cleanup
 - **Encrypted Receipt Attachments & Orphan GC**: Encrypted saved receipt photos at rest via `LedgeKitKeystoreManager.encryptReceiptBytes` (AES-256-GCM with `LKRCPT1` header and backward-compatible `decryptReceiptBytesIfEncrypted` reader), added `ReceiptAttachmentStore.pruneOrphanReceipts` on `FinanceViewModel.bulkDeleteTransactions` and periodic `LedgeKitBackgroundWorker` runs, and added unit tests in `ReceiptAttachmentStoreTest`.

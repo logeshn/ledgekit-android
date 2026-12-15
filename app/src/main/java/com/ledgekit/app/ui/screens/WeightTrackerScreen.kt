@@ -147,7 +147,7 @@ fun WeightTrackerScreen(
                         Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = "Guide", tint = D3Colors.SignalBright)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF10131C))
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = D3Colors.DarkBgWindow)
             )
         },
         floatingActionButton = {

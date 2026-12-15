@@ -1076,13 +1076,14 @@ fun HomeScreen(
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF161922)),
+                    colors = CardDefaults.cardColors(containerColor = D3Colors.DarkBgCard),
+                    border = BorderStroke(1.dp, D3Colors.DarkBorderSubtle),
                     modifier = Modifier.padding(16.dp)
                 ) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
                             "No transactions in this view. Import your Cashew .sql backup or tap + to add an entry.",
-                            color = Color(0xFFE2E8F0),
+                            color = D3Colors.DarkTextPrimary,
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Button(onClick = onImportCashewSql, modifier = Modifier.fillMaxWidth()) {
@@ -1285,7 +1286,8 @@ fun TransactionRow(
 
     Card(
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF161922)),
+        colors = CardDefaults.cardColors(containerColor = D3Colors.DarkBgCard),
+        border = BorderStroke(1.dp, D3Colors.DarkBorderSubtle),
         modifier = Modifier.clickable { onEdit() }
     ) {
         Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1297,7 +1299,7 @@ fun TransactionRow(
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(tx.title, fontWeight = FontWeight.SemiBold, color = Color(0xFFF1F5F9), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tx.title, fontWeight = FontWeight.SemiBold, color = D3Colors.DarkTextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     "$categoryLabel • ${formatShortDate(tx.dateMillis)}",
                     style = MaterialTheme.typography.labelSmall,
