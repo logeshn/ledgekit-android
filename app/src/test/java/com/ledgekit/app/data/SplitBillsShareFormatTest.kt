@@ -31,7 +31,7 @@ class SplitBillsShareFormatTest {
 
         assertTrue(usdShare.contains("Total Spend: \$200"))
         assertTrue(usdShare.contains("Hotel: \$200"))
-        assertTrue(usdShare.contains("Alex → You: \$100"))
+        assertTrue(usdShare.contains("→ Alex pays You: \$100"))
         assertFalse(usdShare.contains("₹"))
     }
 
