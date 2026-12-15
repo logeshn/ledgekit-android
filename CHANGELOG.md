@@ -1,3 +1,8 @@
+## [6.0.14] — 2026-12-15 (versionCode 201)
+### Home Header & Monthly Budget Pace Ruler Redesign
+- **Editorial Home Header (`HomeScreen`)**: Reordered hierarchy so date + solid-ink greeting lead the screen with a dedicated 44dp history button, and unified the 6 quick-access module pills below into a quiet monochrome surface strip with restrained semantic icon tints.
+- **Responsive Monthly Budget Pace Ruler (`HomeScreen`)**: Replaced the hardcoded-width progress pill with a responsive `Canvas` pace ruler featuring daily/weekly calendar ticks, a pixel-accurate vertical Today hairline marker with pointer notch, real-time pace status (`On pace` / `Spending fast` / `Over budget`), and a crisp daily-allowance footer.
+
 ## [6.0.13] — 2026-12-15 (versionCode 200)
 ### Exact Integer-Paise Summation Across OrderVault & Recurring Bills
 - Eliminated all 18 remaining floating-point `Double` money `.sumOf` accumulations across `OrderVaultReconciliation`, `RecurringBillsStore`, `OrderVaultInsightsAnalytics`, `OrderVaultInsightsComponents`, `OrderVaultInsightsView`, and `OrderVaultScreen`, routing them through exact integer-paise `Money.toPaise` / `Money.fromPaise` arithmetic.

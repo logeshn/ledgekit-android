@@ -32,7 +32,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -59,6 +61,7 @@ import com.ledgekit.app.ui.components.LedgeKitHeroTitle
 import com.ledgekit.app.ui.components.d3HairlineBorderColor
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatShortDate
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.D3Radii
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -313,145 +316,95 @@ fun HomeScreen(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                val homeCs = LedgeKitDesign.colors
+                val todayHeadingDate = remember(todayKey) { DateTimeFormatters.formatShortDayMonth(nowMillis) }
+                val homeCtx = LocalContext.current
+                val showMileagePill = remember(homeCtx) { FeatureFlagsStore.isMileageModuleEnabled(homeCtx) }
+
+                // Editorial Ledger Header: orientation first, quiet monochrome tool strip second
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = LedgeKitSpacing.S50, vertical = LedgeKitSpacing.S25),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(D3Radii.Pill),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, D3Colors.Success.copy(alpha = 0.45f)),
-                            modifier = Modifier.d3SpringPress(onClick = onOpenBusinessHub)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(Icons.Default.AccountBalance, contentDescription = "Net Worth and Business P&L", tint = Color(0xFF34D399), modifier = Modifier.size(15.dp))
-                                Text("Net Worth", color = Color(0xFFA7F3D0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(D3Radii.Pill),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, D3Colors.SignalPrimary.copy(alpha = 0.65f)),
-                            modifier = Modifier.d3SpringPress(onClick = onOpenExplore)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(Icons.Default.Explore, contentDescription = "Explore", tint = D3Colors.SignalBright, modifier = Modifier.size(15.dp))
-                                Text("OrderVault", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        val homeCtx = LocalContext.current
-                        val showMileagePill = remember(homeCtx) { FeatureFlagsStore.isMileageModuleEnabled(homeCtx) }
-                        if (showMileagePill) {
-                            Surface(
-                                shape = RoundedCornerShape(99.dp),
-                                color = Color(0xFF102420),
-                                border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.75f)),
-                                modifier = Modifier.clickable { onOpenMileage() }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Icon(Icons.Default.LocalGasStation, contentDescription = "Mileage", tint = Color(0xFF34D399), modifier = Modifier.size(15.dp))
-                                    Text("Mileage", color = Color(0xFF6EE7B7), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = Color(0xFF231D10),
-                            border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.7f)),
-                            modifier = Modifier.clickable { onOpenBills() }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(Icons.Default.EventRepeat, contentDescription = "Bills", tint = Color(0xFFFBBF24), modifier = Modifier.size(15.dp))
-                                Text("Bills", color = Color(0xFFFDE68A), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = Color(0xFF0F212E),
-                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.7f)),
-                            modifier = Modifier.clickable { onOpenSplits() }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(Icons.Default.Groups, contentDescription = "Splits", tint = Color(0xFF38BDF8), modifier = Modifier.size(15.dp))
-                                Text("Splits", color = Color(0xFFBAE6FD), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = Color(0xFF1E1630),
-                            border = BorderStroke(1.dp, Color(0xFFA78BFA).copy(alpha = 0.7f)),
-                            modifier = Modifier.clickable { onOpenWeight() }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(Icons.Default.MonitorWeight, contentDescription = "Weight", tint = Color(0xFFA78BFA), modifier = Modifier.size(15.dp))
-                                Text("Weight", color = Color(0xFFDDD6FE), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
+                        Text(
+                            text = if (displayName.isNotBlank()) "$greetingText, $todayHeadingDate" else todayHeadingDate,
+                            style = LedgeKitTextStyles.Caption4,
+                            color = homeCs.textTertiary
+                        )
+                        Text(
+                            text = if (displayName.isNotBlank()) displayName else greetingText,
+                            style = LedgeKitTextStyles.Heading4,
+                            color = homeCs.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    IconButton(onClick = onViewAllTransactions) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = Color(0xFFCBD5E1))
+                    Surface(
+                        shape = RoundedCornerShape(LedgeKitRadius.R12),
+                        color = homeCs.surfaceSecondary,
+                        border = BorderStroke(1.dp, homeCs.borderPrimary),
+                        modifier = Modifier
+                            .size(44.dp)
+                            .d3SpringPress(pressedScale = 0.96f, onClick = onViewAllTransactions)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.History,
+                                contentDescription = "View all transactions",
+                                tint = homeCs.iconDefault,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
 
-                val homeCs = LedgeKitDesign.colors
-                Column(
-                    modifier = Modifier.padding(horizontal = LedgeKitSpacing.S50),
-                    verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S25)
+                // Quiet monochrome module strip — uniform surface and hairline border, restrained icon tint
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (displayName.isNotBlank()) {
-                        Text(
-                            text = greetingText,
-                            style = LedgeKitTextStyles.Title3,
-                            color = homeCs.textTertiary
-                        )
-                        LedgeKitHeroTitle(
-                            text = displayName,
-                            style = LedgeKitTextStyles.Heading4,
-                            maxLines = 1
-                        )
-                    } else {
-                        LedgeKitHeroTitle(
-                            text = greetingText,
-                            style = LedgeKitTextStyles.Heading4,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "Your financial overview",
-                            style = LedgeKitTextStyles.Body6,
-                            color = homeCs.textTertiary
-                        )
+                    val quickTools = buildList {
+                        add(Triple("Net Worth", Icons.Default.AccountBalance, Pair(CoreColors.Green500, onOpenBusinessHub)))
+                        add(Triple("OrderVault", Icons.Default.Explore, Pair(MaterialTheme.colorScheme.primary, onOpenExplore)))
+                        if (showMileagePill) {
+                            add(Triple("Mileage", Icons.Default.LocalGasStation, Pair(CoreColors.Green400, onOpenMileage)))
+                        }
+                        add(Triple("Bills", Icons.Default.EventRepeat, Pair(CoreColors.Yellow500, onOpenBills)))
+                        add(Triple("Splits", Icons.Default.Groups, Pair(CoreColors.Primary350, onOpenSplits)))
+                        add(Triple("Weight", Icons.Default.MonitorWeight, Pair(homeCs.textSecondary, onOpenWeight)))
+                    }
+                    quickTools.forEach { (label, icon, tintAndAction) ->
+                        val (iconTint, onClickAction) = tintAndAction
+                        Surface(
+                            shape = RoundedCornerShape(LedgeKitRadius.R12),
+                            color = homeCs.surfaceSecondary,
+                            border = BorderStroke(1.dp, homeCs.borderPrimary),
+                            modifier = Modifier.d3SpringPress(pressedScale = 0.97f, onClick = onClickAction)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(icon, contentDescription = label, tint = iconTint, modifier = Modifier.size(15.dp))
+                                Text(
+                                    text = label,
+                                    color = homeCs.textPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -526,131 +479,191 @@ fun HomeScreen(
                     }
                 }
 
-                // Monthly Budget Progress Card — flat surface, full-around 1dp border, zero background gradient
+                // Monthly Budget Instrument — responsive Canvas pace ruler with calendar ticks and hairline Today marker
+                val todayFraction = (dayOfMonth.toFloat() / daysInMonth.toFloat()).coerceIn(0.02f, 0.98f)
+                val spendFraction = (totalBudgetSpent / totalBudgetLimit.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
+                val isOverBudget = totalBudgetSpent > totalBudgetLimit
+                val isAheadOfPace = !isOverBudget && spendFraction > (todayFraction + 0.06f)
+                val paceAccent = when {
+                    isOverBudget -> CoreColors.Red500
+                    isAheadOfPace -> CoreColors.Yellow500
+                    else -> CoreColors.Green500
+                }
+                val paceLabel = when {
+                    isOverBudget -> "Over budget"
+                    isAheadOfPace -> "Spending fast"
+                    else -> "On pace"
+                }
+                val overAmount = (totalBudgetSpent - totalBudgetLimit).coerceAtLeast(0.0)
+
                 LedgeKitCard(
                     modifier = Modifier.fillMaxWidth(),
                     radius = LedgeKitRadius.R16
                 ) {
-                    Column {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(homeCs.surfaceSecondary)
-                                .padding(LedgeKitSpacing.S200)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(homeCs.surfaceSecondary)
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        // Top row: title + pace status dot (no ALL-CAPS eyebrow)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Text(
+                                text = if (rolloverEnabled && activeSummaryBudgets.any { it.periodDays == 30 }) {
+                                    "Monthly budget (with rollover)"
+                                } else {
+                                    "Monthly budget"
+                                },
+                                style = LedgeKitTextStyles.Title3,
+                                color = homeCs.textSecondary
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(paceAccent)
+                                )
+                                Text(
+                                    text = "$paceLabel, $budgetPct%",
+                                    style = LedgeKitTextStyles.Caption4,
+                                    color = if (isOverBudget) homeCs.textError else homeCs.textSecondary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        // Primary figure: spent vs. limit in tabular numerals
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.Bottom
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S50)) {
-                                    Text(
-                                        text = "Monthly budget",
-                                        style = LedgeKitTextStyles.Title2,
-                                        color = homeCs.textPrimary
-                                    )
-                                    Row(verticalAlignment = Alignment.Bottom) {
-                                        LedgeKitAnimatedAmount(
-                                            amount = totalBudgetSpent,
-                                            formatter = { formatINR(it, state.totalBalanceCurrencySymbol) },
-                                            color = homeCs.textPrimary,
-                                            style = LedgeKitTextStyles.Heading5
-                                        )
-                                        Spacer(Modifier.width(LedgeKitSpacing.S75))
-                                        Text(
-                                            text = "of ${formatINR(totalBudgetLimit, state.totalBalanceCurrencySymbol)}",
-                                            style = LedgeKitTextStyles.Caption4,
-                                            color = homeCs.textTertiary
-                                        )
-                                    }
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(LedgeKitRadius.R12),
-                                    color = homeCs.surfacePrimary,
-                                    border = BorderStroke(1.dp, homeCs.borderPrimary),
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .d3SpringPress(pressedScale = 0.96f, onClick = onViewAllTransactions)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            Icons.Default.History,
-                                            contentDescription = "History",
-                                            tint = homeCs.iconDefault,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        HorizontalDivider(thickness = 1.dp, color = homeCs.borderPrimary)
-
-                        Column(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val todayFraction = (dayOfMonth.toFloat() / daysInMonth.toFloat()).coerceIn(0.08f, 0.92f)
-                            Box(modifier = Modifier.fillMaxWidth()) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = Color(0xFFE2E8F0),
-                                    modifier = Modifier.align(Alignment.TopStart).padding(start = (todayFraction * 220f).dp)
-                                ) {
-                                    Text(
-                                        text = "Today",
-                                        color = D3Colors.DarkBgInput,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(22.dp)
-                                    .clip(RoundedCornerShape(99.dp))
-                                    .background(Color(0xFF202534))
-                            ) {
-                                val fillFrac = (budgetPct / 100f).coerceIn(0.04f, 1f)
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(fillFrac)
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(99.dp))
-                                        .background(Color(0xFF4F46E5))
+                                LedgeKitAnimatedAmount(
+                                    amount = totalBudgetSpent,
+                                    formatter = { formatINR(it, state.totalBalanceCurrencySymbol) },
+                                    color = homeCs.textPrimary,
+                                    style = LedgeKitTextStyles.Heading4
                                 )
                                 Text(
-                                    text = "$budgetPct%",
-                                    color = Color.White,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.align(Alignment.Center)
+                                    text = "of ${formatINR(totalBudgetLimit, state.totalBalanceCurrencySymbol)}",
+                                    style = LedgeKitTextStyles.Body6,
+                                    color = homeCs.textTertiary,
+                                    modifier = Modifier.padding(bottom = 3.dp)
                                 )
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.CenterStart)
-                                        .padding(start = (todayFraction * 240f).dp)
-                                        .size(20.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFE2E8F0))
+                            }
+                        }
+
+                        // Signature Precision Pace Ruler (responsive width, day ticks, crisp Today hairline)
+                        val trackColor = homeCs.surfacePrimary
+                        val tickColor = homeCs.borderPrimary
+                        val markerColor = homeCs.textPrimary
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(30.dp)
+                        ) {
+                            val barTop = 8.dp.toPx()
+                            val barHeight = 10.dp.toPx()
+                            val corner = CornerRadius(barHeight / 2f, barHeight / 2f)
+
+                            // Track
+                            drawRoundRect(
+                                color = trackColor,
+                                topLeft = Offset(0f, barTop),
+                                size = Size(size.width, barHeight),
+                                cornerRadius = corner
+                            )
+
+                            // Filled spend bar
+                            val fillWidth = (size.width * spendFraction).coerceAtLeast(if (totalBudgetSpent > 0.0) barHeight else 0f)
+                            if (fillWidth > 0f) {
+                                drawRoundRect(
+                                    color = paceAccent,
+                                    topLeft = Offset(0f, barTop),
+                                    size = Size(fillWidth.coerceAtMost(size.width), barHeight),
+                                    cornerRadius = corner
                                 )
                             }
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(startLabel, color = Color(0xFF94A3B8), fontSize = 11.sp)
-                                Text(endLabel, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                            // Calendar day ticks along the bottom rail (taller weekly ticks)
+                            val tickTop = barTop + barHeight + 4.dp.toPx()
+                            for (d in 1..daysInMonth) {
+                                val frac = (d - 1).toFloat() / (daysInMonth - 1).coerceAtLeast(1).toFloat()
+                                val x = frac * size.width
+                                val isWeekMark = d == 1 || d == daysInMonth || d % 7 == 0
+                                val tickLen = if (isWeekMark) 6.dp.toPx() else 3.dp.toPx()
+                                drawLine(
+                                    color = if (isWeekMark) markerColor.copy(alpha = 0.45f) else tickColor,
+                                    start = Offset(x, tickTop),
+                                    end = Offset(x, tickTop + tickLen),
+                                    strokeWidth = if (isWeekMark) 1.25.dp.toPx() else 1.dp.toPx()
+                                )
                             }
 
+                            // Vertical Today hairline marker + top pointer notch
+                            val todayX = (todayFraction * size.width).coerceIn(2.dp.toPx(), size.width - 2.dp.toPx())
+                            drawLine(
+                                color = markerColor,
+                                start = Offset(todayX, 2.dp.toPx()),
+                                end = Offset(todayX, barTop + barHeight + 2.dp.toPx()),
+                                strokeWidth = 2.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                            val notch = Path().apply {
+                                moveTo(todayX, 5.dp.toPx())
+                                lineTo(todayX - 3.5.dp.toPx(), 0f)
+                                lineTo(todayX + 3.5.dp.toPx(), 0f)
+                                close()
+                            }
+                            drawPath(path = notch, color = markerColor)
+                        }
+
+                        // Axis dates & daily allowance footer
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(startLabel, style = LedgeKitTextStyles.Caption4, color = homeCs.textTertiary)
                             Text(
-                                text = "You can spend ${formatINR(dailyAllowance, state.totalBalanceCurrencySymbol)}/day for $daysRemaining more days",
-                                color = Color(0xFF94A3B8),
-                                fontSize = 12.sp,
-                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                                text = "Day $dayOfMonth of $daysInMonth",
+                                style = LedgeKitTextStyles.Caption4,
+                                color = homeCs.textSecondary
+                            )
+                            Text(endLabel, style = LedgeKitTextStyles.Caption4, color = homeCs.textTertiary)
+                        }
+
+                        HorizontalDivider(thickness = 1.dp, color = homeCs.borderPrimary)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isOverBudget) {
+                                    "Over by ${formatINR(overAmount, state.totalBalanceCurrencySymbol)}"
+                                } else {
+                                    "${formatINR(dailyAllowance, state.totalBalanceCurrencySymbol)}/day left"
+                                },
+                                style = LedgeKitTextStyles.Body5,
+                                color = if (isOverBudget) homeCs.textError else homeCs.textPrimary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "$daysRemaining ${if (daysRemaining == 1) "day" else "days"} remaining",
+                                style = LedgeKitTextStyles.Caption4,
+                                color = homeCs.textTertiary
                             )
                         }
                     }
