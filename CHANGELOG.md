@@ -1,3 +1,6 @@
+## [6.0.33] - 2026-12-15
+- **OrderVault Modularization**: Extracted the Orders & Sync panel from `OrderVaultScreen.kt` into `OrderVaultOrdersAndSyncPanel.kt` (`OrderVaultScreen.kt`: 1,575 → 981 lines) and extracted the Items Tree, Dish Price Inflation, and Wrapped tabs from `OrderVaultInsightsView.kt` into `OrderVaultInsightsTabs.kt` (`OrderVaultInsightsView.kt`: 1,241 → 665 lines), bringing every OrderVault UI file under 1,000 lines.
+
 ## [6.0.32] - 2026-12-15
 - **Detekt Static Analysis Hardening**: Enabled `empty-blocks` and `exceptions.SwallowedException` rules (`maxIssues: 0`) in `config/detekt/detekt.yml`, and replaced empty date-fallback catch blocks in `BackupAndCsvManager.kt` with explicit `DateTimeParseException` handling.
 - **Full `java.time` Migration**: Replaced all remaining `Calendar.getInstance()` calls across `app/src/main` (`SwiggyOrderParser`, `OrderVaultJsonParser`, `OrderVaultReconciliation`, `OrderVaultStore`, `RecurringBillsStore`, `RecurringSchedule`, `FinanceViewModel`, and UI screens/dialogs) with `java.time` (`Instant`, `ZonedDateTime`, `LocalDate`, `LocalTime`, `YearMonth`, `ZoneId`), bringing `java.util.Calendar` usage in production code to zero.
