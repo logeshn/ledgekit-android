@@ -12,6 +12,7 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.SpendAlertManager
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.WalletEntity
+import com.ledgekit.app.data.effectiveInitialBalancePaise
 
 data class FinanceUiState(
     val wallets: List<WalletEntity> = emptyList(),

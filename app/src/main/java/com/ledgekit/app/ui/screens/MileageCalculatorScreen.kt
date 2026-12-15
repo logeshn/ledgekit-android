@@ -1056,7 +1056,7 @@ fun MileageCalculatorScreen(
             selectedTripFilter = selectedTripFilter,
             logFillOdoInput = logFillOdoInput,
             onLogFillOdoChange = { logFillOdoInput = it },
-            currencySymbol = currencySymbol,
+            activeCurrencySymbol = currencySymbol,
             activeWalletId = activeWalletId,
             defaultFuelCategoryId = defaultFuelCategoryId,
             onRequestSpeedometerScan = { requestSpeedometerScan(OdoScanTarget.LOG_FILL_ODO) },
