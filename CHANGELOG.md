@@ -1,3 +1,8 @@
+## [6.0.19] - 2026-12-15 (versionCode 206)
+### Security & Cleanup
+- **Encrypted Receipt Attachments & Orphan GC**: Encrypted saved receipt photos at rest via `LedgeKitKeystoreManager.encryptReceiptBytes` (AES-256-GCM with `LKRCPT1` header and backward-compatible `decryptReceiptBytesIfEncrypted` reader), added `ReceiptAttachmentStore.pruneOrphanReceipts` on `FinanceViewModel.bulkDeleteTransactions` and periodic `LedgeKitBackgroundWorker` runs, and added unit tests in `ReceiptAttachmentStoreTest`.
+- **Light Mode Polish (`FeatureWalkthroughOverlay`)**: Migrated remaining hardcoded dark hex card surfaces and `Color.White` headings in `FeatureWalkthroughOverlay` to theme-aware `D3Colors` tokens.
+
 ## [6.0.18] - 2026-12-15 (versionCode 205)
 ### Fixed
 - **Full Light Mode Theming Across Secondary Screens**: Converted `D3Colors.DarkBg*`, `DarkBorder*`, and `DarkText*` tokens in `D3MotionTokens.kt` to `@Composable` getters backed by `LedgeKitDesign.colors` (preserving exact dark grayscale surfaces in Dark Mode while adapting seamlessly to Light Mode), hoisted `WeightTrackerScreen`'s Canvas dot color, and migrated surface/dialog `Color.White` text and `AddTransactionSheet` surfaces across `AnalyticsScreen`, `CalendarScreen`, `RecurringBillsScreen`, `WeightTrackerScreen`, `OrderVaultScreen`, `OrderVaultInsightsView`, `SplitBillsScreen`, `MileageCalculatorScreen`, and `AddTransactionSheet`.

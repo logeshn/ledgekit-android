@@ -114,7 +114,7 @@ fun FeatureWalkthroughDialog(
                         Column {
                             Text(
                                 text = "$screenTitle Guide",
-                                color = Color.White,
+                                color = D3Colors.DarkTextPrimary,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -133,13 +133,13 @@ fun FeatureWalkthroughDialog(
                 // Purpose Banner
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF1A2033),
+                    color = D3Colors.DarkBgElevated,
                     border = BorderStroke(1.dp, D3Colors.SignalPrimary.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("WHY THIS SCREEN EXISTS", color = D3Colors.SignalBright, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(screenPurpose, color = Color(0xFFE2E8F0), fontSize = 12.sp, lineHeight = 17.sp)
+                        Text(screenPurpose, color = D3Colors.DarkTextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
                     }
                 }
 
@@ -152,8 +152,8 @@ fun FeatureWalkthroughDialog(
                         val sel = viewAllMode == all
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (sel) D3Colors.SignalPrimary else Color(0xFF1A1F2E),
-                            border = BorderStroke(1.dp, if (sel) D3Colors.SignalBright else Color(0xFF283046)),
+                            color = if (sel) D3Colors.SignalPrimary else D3Colors.DarkBgElevated,
+                            border = BorderStroke(1.dp, if (sel) D3Colors.SignalBright else D3Colors.DarkBorderSubtle),
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable { viewAllMode = all }
@@ -231,7 +231,7 @@ fun FeatureWalkthroughDialog(
                                             )
                                             Text(
                                                 text = step.title,
-                                                color = Color.White,
+                                                color = D3Colors.DarkTextPrimary,
                                                 fontSize = 17.sp,
                                                 fontWeight = FontWeight.ExtraBold
                                             )
@@ -240,12 +240,12 @@ fun FeatureWalkthroughDialog(
 
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text("What it does", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                        Text(step.whyItExists, color = Color(0xFFE2E8F0), fontSize = 13.sp, lineHeight = 19.sp)
+                                        Text(step.whyItExists, color = D3Colors.DarkTextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
                                     }
 
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = Color(0xFF0E121B),
+                                        color = D3Colors.DarkBgApp,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(
@@ -253,7 +253,7 @@ fun FeatureWalkthroughDialog(
                                             verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Text("How to use it", color = step.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                            Text(step.howToUse, color = Color(0xFFCBD5E1), fontSize = 12.sp, lineHeight = 18.sp)
+                                            Text(step.howToUse, color = D3Colors.DarkTextSecondary, fontSize = 12.sp, lineHeight = 18.sp)
                                         }
                                     }
                                 }
@@ -324,8 +324,8 @@ fun FeatureWalkthroughDialog(
                         itemsIndexed(steps) { idx, step ->
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFF171C2A),
-                                border = BorderStroke(1.dp, Color(0xFF252D42)),
+                                color = D3Colors.DarkBgElevated,
+                                border = BorderStroke(1.dp, D3Colors.DarkBorderSubtle),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
@@ -339,7 +339,7 @@ fun FeatureWalkthroughDialog(
                                         Icon(step.icon, contentDescription = null, tint = step.accent, modifier = Modifier.size(18.dp))
                                         Text(
                                             text = "${idx + 1}. ${step.title}",
-                                            color = Color.White,
+                                            color = D3Colors.DarkTextPrimary,
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.weight(1f)
@@ -357,7 +357,7 @@ fun FeatureWalkthroughDialog(
                                             )
                                         }
                                     }
-                                    Text(step.whyItExists, color = Color(0xFFE2E8F0), fontSize = 12.sp, lineHeight = 17.sp)
+                                    Text(step.whyItExists, color = D3Colors.DarkTextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
                                     Text("Tip: ${step.howToUse}", color = Color(0xFF94A3B8), fontSize = 11.sp, lineHeight = 16.sp)
                                 }
                             }

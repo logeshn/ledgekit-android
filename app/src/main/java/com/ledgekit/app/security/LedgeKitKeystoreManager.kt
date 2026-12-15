@@ -206,6 +206,34 @@ object LedgeKitKeystoreManager {
         return cipher.doFinal(ct)
     }
 
+    private val RECEIPT_MAGIC = "LKRCPT1".toByteArray(Charsets.US_ASCII)
+
+    fun encryptReceiptBytes(plain: ByteArray): ByteArray {
+        val (iv, ct) = wrapBytes(plain)
+        val out = ByteArray(RECEIPT_MAGIC.size + 1 + iv.size + ct.size)
+        var pos = 0
+        System.arraycopy(RECEIPT_MAGIC, 0, out, pos, RECEIPT_MAGIC.size)
+        pos += RECEIPT_MAGIC.size
+        out[pos++] = iv.size.toByte()
+        System.arraycopy(iv, 0, out, pos, iv.size)
+        pos += iv.size
+        System.arraycopy(ct, 0, out, pos, ct.size)
+        return out
+    }
+
+    fun decryptReceiptBytesIfEncrypted(raw: ByteArray): ByteArray {
+        if (raw.size <= RECEIPT_MAGIC.size + 2) return raw
+        for (i in RECEIPT_MAGIC.indices) {
+            if (raw[i] != RECEIPT_MAGIC[i]) return raw
+        }
+        val ivLen = raw[RECEIPT_MAGIC.size].toInt() and 0xFF
+        val headerLen = RECEIPT_MAGIC.size + 1 + ivLen
+        if (ivLen <= 0 || raw.size <= headerLen) return raw
+        val iv = raw.copyOfRange(RECEIPT_MAGIC.size + 1, headerLen)
+        val ct = raw.copyOfRange(headerLen, raw.size)
+        return unwrapBytes(iv, ct)
+    }
+
     private const val PASSPHRASE_ENVELOPE_FORMAT = "ledgekit_passphrase_gcm_v1"
     private const val PBKDF2_ITERATIONS = 210_000
     private const val PBKDF2_SALT_BYTES = 16

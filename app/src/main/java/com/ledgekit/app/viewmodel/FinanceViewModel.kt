@@ -488,6 +488,10 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             db.withTransaction {
                 ids.chunked(400).forEach { chunk -> dao.deleteTransactionsByIds(chunk) }
             }
+            if (txs.any { it.note.contains("[receipt:") }) {
+                val activeNotes = dao.getAllTransactionsOnce().map { it.note }
+                ReceiptAttachmentStore.pruneOrphanReceipts(getApplication(), activeNotes)
+            }
         }
     }
     fun bulkUpdateCategory(txs: List<TransactionEntity>, categoryId: Long) =
