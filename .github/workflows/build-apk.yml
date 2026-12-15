@@ -52,6 +52,9 @@ jobs:
             echo "::warning::KEYSTORE_BASE64 not set; CI build will produce UNSIGNED artifacts."
           fi
 
+      - name: Detekt Static Analysis
+        run: ./gradlew :app:detekt --no-daemon
+
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --no-daemon
 

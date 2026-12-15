@@ -1,6 +1,6 @@
 # LedgeKit Roadmap
 
-> **Current Baseline:** `v6.0.29` (`versionCode = 216`) • `compileSdk/targetSdk = 36` • Room DB `v11` (SQLCipher-encrypted)
+> **Current Baseline:** `v6.0.30` (`versionCode = 217`) • `compileSdk/targetSdk = 36` • Room DB `v11` (SQLCipher-encrypted)
 
 ## Completed Milestones (`v4.0.0` – `v5.0.1`)
 - **Security & Encryption:** SQLCipher at-rest Room DB encryption wrapped by Android Keystore AES-256-GCM, crash-safe plaintext → encrypted migration, `BiometricPrompt.CryptoObject` unlock, configurable `FLAG_SECURE`, HTTPS-only `network_security_config.xml`, and deep-link/viewer payload size & CSP hardening.
@@ -21,7 +21,7 @@
 ### Phase 2 — Security, Reliability & Quality
 - [x] **Portable passphrase-encrypted Drive backups (UI wiring):** Wire `LedgeKitKeystoreManager.encryptBackupWithPassphrase` into Settings/Drive sync with an optional user passphrase so cloud backups are end-to-end encrypted *and* restorable across devices.
 - [x] **Per-platform WebView cookie isolation & OrderVault kill switch:** Isolate WebView cookie stores per platform and support clean fallback to exported order data.
-- [ ] **Test coverage & static analysis:** Add `FinanceViewModel` unit tests, Compose UI tests, Detekt/ktlint checks, and code coverage reporting in CI.
+- [ ] **Test coverage & static analysis:** *(In progress — added Detekt CI gate + `FinanceUiStateTest`, `DateParserJavaTimeTest`, `SplitBillsShareFormatTest` in `v6.0.30`)* Expand to Compose UI tests and JaCoCo coverage reporting in CI.
 - [ ] **Localization & TalkBack accessibility:** Extract hard-coded `Text("...")` strings to `strings.xml` and audit `contentDescription` on icon buttons and charts.
 - [ ] **Baseline Profiles & ABI review:** Add Baseline Profiles / Macrobenchmark and verify whether `armeabi-v7a` is needed for budget Android devices.
 

@@ -1,3 +1,7 @@
+## [6.0.30] - 2026-12-15 (`versionCode = 217`)
+- **Phase 2 Static Analysis (Detekt CI Gate):** Added Detekt `1.23.8` (`config/detekt/detekt.yml`) enforcing zero `!!` unsafe calls, coroutine hygiene (`GlobalCoroutineUsage`, `SleepInsteadOfDelay`, `SuspendFunWithFlowReturnType`), and potential-bug checks on every GitHub Actions build.
+- **Phase 2 Unit Test Coverage (40 test suites):** Added `FinanceUiStateTest` (multi-wallet balances, transfers, multi-currency subtotals, category paths, upcoming & budget math), `DateParserJavaTimeTest` (`java.time` strict date parsing regression tests), and `SplitBillsShareFormatTest` (multi-currency WhatsApp share & HTML escaping).
+
 ## [6.0.29] - 2026-12-15 (`versionCode = 216`)
 - **CI Build Fixes:** Resolved all Kotlin compile errors flagged on GitHub Actions (`AddTransactionStepSheets` `txType: String` & `LedgeKitDesign` token names, `MileageCalculatorDialogs` `VehicleMileageSummary` type, `MileageCalculatorScreen` `currencySymbol` reference, `OrderVaultGuides` `D3Colors.DarkBorderSubtle`, `OrderVaultDialogs` nullable `Long?` sync IDs, `FinanceViewModel` `dao.getTransactionsOnce()`, and `LedgeKitBackgroundWorker` `ReceiptAttachmentStore` import).
 - **Phase 1 Architecture & Modularization:** Introduced `LedgeKitAppContainer` (constructor DI container), extracted `FinanceUiState.kt` and `FinanceOrderVaultCoordinator.kt` (shrinking `FinanceViewModel.kt` from 1,278 to ~730 lines), extracted `HomeTransactionRows.kt` (upgrading `DayGroupedTransactionRow` to theme-aware `D3Colors`), and extracted `CalendarDialogs.kt`.
