@@ -1,3 +1,8 @@
+## [6.0.34] - 2026-12-15
+- **Tactile Velocity Visual Refresh**: Added `TactileMotionComponents.kt` (`TactileVelocityTokens`, `TactileChunkedProgressBar`, `TactileChunkedSquareMeter`, `TactileFloatingPillBadge`) and refined Light Mode surfaces (`#F6F7FA` cool off-white canvas, `#FFFFFF` cards, `#E5E9F0` hairline borders).
+- **Home Sky-Blue Velocity Hero & Tactile Feed**: Upgraded Home's Monthly Budget card to a Sky-Blue gradient velocity hero with a spring-animated 6-segment chunked progress bar, floating status pill, and frosted inner safe-spend CTA card; upgraded quick module pills and `DayGroupedTransactionRow` to floating tactile cards with 3.5dp colored left accent bars and pastel category pills.
+- **Activity Lime-Green Schedule Hero**: Upgraded `CalendarScreen` header to a Lime-Green gradient hero with a floating 7-day tactile week strip (forest-green active day tile + activity dots), 14-block chunked square intensity meter, and dark-ink segmented pill switcher.
+
 ## [6.0.33] - 2026-12-15
 - **OrderVault Modularization**: Extracted the Orders & Sync panel from `OrderVaultScreen.kt` into `OrderVaultOrdersAndSyncPanel.kt` (`OrderVaultScreen.kt`: 1,575 → 981 lines) and extracted the Items Tree, Dish Price Inflation, and Wrapped tabs from `OrderVaultInsightsView.kt` into `OrderVaultInsightsTabs.kt` (`OrderVaultInsightsView.kt`: 1,241 → 665 lines), bringing every OrderVault UI file under 1,000 lines.
 

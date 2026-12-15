@@ -41,7 +41,11 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatCompactINR
+import com.ledgekit.app.ui.components.TactileChunkedSquareMeter
+import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.LedgerQueries
@@ -402,75 +406,197 @@ fun CalendarScreen(
             .fillMaxSize()
             .background(D3Colors.DarkBgApp)
     ) {
-        // Top Header + View Switcher
+        // Lime-Green Tactile Schedule Hero Card + View Switcher
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            val limeInk = TactileVelocityTokens.limeHeroInk()
+            val limeSubInk = TactileVelocityTokens.limeHeroSubInk()
+            val weekStartLocalDate = remember(selectedWeekStart) {
+                LedgerQueries.localDateOf(selectedWeekStart).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            }
+            val weekDays = remember(weekStartLocalDate) { (0L..6L).map { weekStartLocalDate.plusDays(it) } }
+            val activeDaySet = remember(filteredScopedTxs) {
+                filteredScopedTxs.map { LedgerQueries.localDateOf(it.dateMillis) }.toSet()
+            }
+            val meterFill = remember(displayedTxs.size) {
+                (displayedTxs.size / 14f).coerceIn(if (displayedTxs.isEmpty()) 0f else 0.08f, 1f)
+            }
+
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, TactileVelocityTokens.limeHeroBorder()),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = if (selectionMode) "${selectedTxIds.size} Selected" else "Activity",
-                    color = D3Colors.DarkTextPrimary,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(TactileVelocityTokens.limeHeroBrush())
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (!isViewingCurrent && !selectionMode) {
-                        Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = D3Colors.SignalPrimary.copy(alpha = 0.2f),
-                            border = BorderStroke(0.9.dp, D3Colors.SignalBright),
-                            modifier = Modifier.clickable {
-                                year = currentYear
-                                month = currentMonth
-                                selectedDay = nowDate.dayOfMonth
-                                selectedWeekStart = currentWeekStart
-                            }
-                        ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Text(
-                                text = "Today",
-                                color = Color(0xFFA5B4FC),
+                                text = monthTitle,
+                                color = limeSubInk,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = if (selectionMode) "${selectedTxIds.size} Selected" else "Activity",
+                                color = limeInk,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.5).sp
                             )
                         }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (!isViewingCurrent && !selectionMode) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = TactileVelocityTokens.limeActiveDayBg(),
+                                    modifier = Modifier.d3SpringPress(pressedScale = 0.94f) {
+                                        year = currentYear
+                                        month = currentMonth
+                                        selectedDay = nowDate.dayOfMonth
+                                        selectedWeekStart = currentWeekStart
+                                    }
+                                ) {
+                                    Text(
+                                        text = "Today",
+                                        color = TactileVelocityTokens.limeActiveDayText(),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = TactileVelocityTokens.limeFloatingStripBg(),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        showSearchBar = !showSearchBar
+                                        if (!showSearchBar) searchQuery = ""
+                                    },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (showSearchBar) Icons.Default.Close else Icons.Default.Search,
+                                        contentDescription = "Search Activity",
+                                        tint = if (showSearchBar || searchQuery.isNotBlank()) TactileVelocityTokens.royalBlueCta else limeInk,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = TactileVelocityTokens.limeFloatingStripBg(),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        selectionMode = !selectionMode
+                                        if (!selectionMode) selectedTxIds = emptySet()
+                                    },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Checklist,
+                                        contentDescription = "Bulk Select",
+                                        tint = if (selectionMode) TactileVelocityTokens.royalBlueCta else limeInk,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
-                    IconButton(
-                        onClick = {
-                            showSearchBar = !showSearchBar
-                            if (!showSearchBar) searchQuery = ""
-                        },
-                        modifier = Modifier.size(34.dp)
+
+                    // Floating 7-day tactile week strip inside the Lime Hero
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = TactileVelocityTokens.limeFloatingStripBg(),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(
-                            imageVector = if (showSearchBar) Icons.Default.Close else Icons.Default.Search,
-                            contentDescription = "Search Activity",
-                            tint = if (showSearchBar || searchQuery.isNotBlank()) D3Colors.SignalBright else Color(0xFF94A3B8),
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val dayAbbrs = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                            weekDays.forEachIndexed { idx, d ->
+                                val isSelDay = rangeMode == LedgerRangeMode.DAILY &&
+                                    d.year == year && (d.monthValue - 1) == month && d.dayOfMonth == selectedDay
+                                val isTodayTile = d == nowDate
+                                val hasDot = d in activeDaySet
+                                val tileBg = when {
+                                    isSelDay -> TactileVelocityTokens.limeActiveDayBg()
+                                    isTodayTile -> TactileVelocityTokens.limeActiveDayBg().copy(alpha = 0.16f)
+                                    else -> Color.Transparent
+                                }
+                                val tileFg = if (isSelDay) TactileVelocityTokens.limeActiveDayText() else LedgeKitDesign.colors.textPrimary
+                                val subFg = if (isSelDay) TactileVelocityTokens.limeActiveDayText().copy(alpha = 0.8f) else LedgeKitDesign.colors.textTertiary
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(tileBg)
+                                        .d3SpringPress(pressedScale = 0.93f) {
+                                            rangeModeName = LedgerRangeMode.DAILY.name
+                                            year = d.year
+                                            month = d.monthValue - 1
+                                            selectedDay = d.dayOfMonth
+                                        }
+                                        .padding(vertical = 6.dp)
+                                ) {
+                                    Text(dayAbbrs[idx], color = subFg, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        text = d.dayOfMonth.toString().padStart(2, '0'),
+                                        color = tileFg,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(4.dp)
+                                            .clip(CircleShape)
+                                            .background(if (hasDot) tileFg else Color.Transparent)
+                                    )
+                                }
+                            }
+                        }
                     }
-                    IconButton(
-                        onClick = {
-                            selectionMode = !selectionMode
-                            if (!selectionMode) selectedTxIds = emptySet()
-                        },
-                        modifier = Modifier.size(34.dp)
+
+                    // Bottom chunked square activity meter + entry count
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Checklist,
-                            contentDescription = "Bulk Select",
-                            tint = if (selectionMode) Color(0xFF34D399) else Color(0xFF94A3B8),
-                            modifier = Modifier.size(20.dp)
+                        TactileChunkedSquareMeter(fillFraction = meterFill, blocks = 14)
+                        Text(
+                            text = "${displayedTxs.size} ${if (displayedTxs.size == 1) "entry" else "entries"}",
+                            color = limeInk,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -524,23 +650,33 @@ fun CalendarScreen(
                 }
             }
 
-            // Range Mode Switcher: Daily | Weekly | Monthly | Yearly | All
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(LedgerRangeMode.entries) { mode ->
-                    val isSel = rangeMode == mode
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isSel) D3Colors.SignalPrimary else D3Colors.DarkBgCard,
-                        border = BorderStroke(1.dp, if (isSel) D3Colors.SignalBright else D3Colors.DarkBorderStrong),
-                        modifier = Modifier.clickable { rangeModeName = mode.name }
-                    ) {
-                        Text(
-                            text = mode.label,
-                            color = if (isSel) Color.White else Color(0xFF94A3B8),
-                            fontSize = 12.sp,
-                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
-                        )
+            // Tactile Dark-Ink Segmented Pill Switcher: Daily | Weekly | Monthly | Yearly | All
+            val cs = LedgeKitDesign.colors
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = cs.surfacePrimary,
+                border = BorderStroke(1.dp, cs.borderPrimary),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                LazyRow(
+                    contentPadding = PaddingValues(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(LedgerRangeMode.entries) { mode ->
+                        val isSel = rangeMode == mode
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (isSel) cs.surfaceInverted else Color.Transparent,
+                            modifier = Modifier.d3SpringPress(pressedScale = 0.95f) { rangeModeName = mode.name }
+                        ) {
+                            Text(
+                                text = mode.label,
+                                color = if (isSel) cs.textInverted else cs.textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                            )
+                        }
                     }
                 }
             }

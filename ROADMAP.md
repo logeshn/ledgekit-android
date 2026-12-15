@@ -1,6 +1,6 @@
 # LedgeKit Roadmap
 
-> **Current Baseline:** `v6.0.33` (`versionCode = 218`) • `compileSdk/targetSdk = 36` • Room DB `v11` (SQLCipher-encrypted)
+> **Current Baseline:** `v6.0.34` (`versionCode = 218`) • `compileSdk/targetSdk = 36` • Room DB `v11` (SQLCipher-encrypted)
 
 ## Completed Milestones (`v4.0.0` – `v5.0.1`)
 - **Security & Encryption:** SQLCipher at-rest Room DB encryption wrapped by Android Keystore AES-256-GCM, crash-safe plaintext → encrypted migration, `BiometricPrompt.CryptoObject` unlock, configurable `FLAG_SECURE`, HTTPS-only `network_security_config.xml`, and deep-link/viewer payload size & CSP hardening.

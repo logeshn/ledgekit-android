@@ -55,7 +55,7 @@ class DesignSystemTokensTest {
     fun lightColorSystem_mirrorsDarkAndSetsLightHeroGradient() {
         val light = lightColorSystem()
         assertFalse(light.isDark)
-        assertEquals(CoreColors.Grayscale50, light.background)
+        assertEquals(Color(0xFFF6F7FA), light.background)
         assertEquals(CoreColors.Grayscale00, light.surfacePrimary)
         // Hero text gradient stops: #000000 -> #666666
         assertEquals(Color(0xFF000000), light.heroGradientStart)

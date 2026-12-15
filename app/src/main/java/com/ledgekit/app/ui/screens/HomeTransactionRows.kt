@@ -35,7 +35,10 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
+import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 @Composable
 internal fun DayGroupedTransactionRow(
@@ -46,63 +49,104 @@ internal fun DayGroupedTransactionRow(
     isMuted: Boolean = false,
     onClick: () -> Unit
 ) {
+    val cs = LedgeKitDesign.colors
     val isExpense = tx.type == TxType.EXPENSE || tx.type == TxType.LENT
-    val baseAmountColor = if (isExpense) Color(0xFFFF5A5F) else Color(0xFF22C55E)
+    val isTransferOrDebt = tx.type == TxType.TRANSFER || tx.type == TxType.LENT || tx.type == TxType.BORROWED
+    val baseAmountColor = if (isExpense) Color(0xFFEF4444) else Color(0xFF16A34A)
     val amountColor = if (isMuted) baseAmountColor.copy(alpha = 0.55f) else baseAmountColor
-    val prefix = if (isExpense) "▾ " else "▴ "
+    val prefix = if (isExpense) "-" else "+"
+    val leftAccent = when {
+        isTransferOrDebt -> Color(0xFFF59E0B)
+        isExpense -> TactileVelocityTokens.royalBlueCta
+        else -> Color(0xFF16A34A)
+    }
+    val tagBg = when {
+        isTransferOrDebt -> TactileVelocityTokens.pastelAmberBg()
+        isExpense -> TactileVelocityTokens.pastelBlueBg()
+        else -> TactileVelocityTokens.pastelGreenBg()
+    }
+    val tagFg = when {
+        isTransferOrDebt -> TactileVelocityTokens.pastelAmberText()
+        isExpense -> TactileVelocityTokens.pastelBlueText()
+        else -> TactileVelocityTokens.pastelGreenText()
+    }
 
-    Row(
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = cs.surfacePrimary,
+        border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 12.dp, vertical = 3.dp)
+            .d3SpringPress(pressedScale = 0.985f, onClick = onClick)
     ) {
-        Surface(
-            shape = CircleShape,
-            color = D3Colors.DarkBgElevated,
-            modifier = Modifier.size(44.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(text = emoji, fontSize = 20.sp)
-            }
-        }
-
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = tx.title.ifBlank { pillLabel },
-                color = if (isMuted) D3Colors.DarkTextMuted else D3Colors.DarkTextPrimary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            // Signature 3.5dp vertical left accent bar
+            Box(
+                modifier = Modifier
+                    .width(3.5.dp)
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (isMuted) leftAccent.copy(alpha = 0.4f) else leftAccent)
             )
+
             Surface(
-                shape = RoundedCornerShape(6.dp),
-                color = D3Colors.DarkBgElevated
+                shape = CircleShape,
+                color = cs.surfaceSecondary,
+                modifier = Modifier.size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(text = emoji, fontSize = 18.sp)
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = "$emoji $pillLabel",
-                    color = D3Colors.DarkTextSecondary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    text = tx.title.ifBlank { pillLabel },
+                    color = if (isMuted) cs.textTertiary else cs.textPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    overflow = TextOverflow.Ellipsis
+                )
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = tagBg
+                ) {
+                    Text(
+                        text = pillLabel,
+                        color = tagFg,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = cs.surfaceSecondary
+            ) {
+                Text(
+                    text = "$prefix${formatINR(tx.amount, currencySymbol)}",
+                    color = amountColor,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                 )
             }
         }
-
-        Text(
-            text = "$prefix${formatINR(tx.amount, currencySymbol)}",
-            color = amountColor,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold
-        )
     }
 }
 

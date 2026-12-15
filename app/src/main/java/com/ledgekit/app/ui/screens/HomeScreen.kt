@@ -58,6 +58,9 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateOnly
 import com.ledgekit.app.ui.components.LedgeKitAnimatedAmount
 import com.ledgekit.app.ui.components.LedgeKitCard
+import com.ledgekit.app.ui.components.TactileChunkedProgressBar
+import com.ledgekit.app.ui.components.TactileFloatingPillBadge
+import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.LedgeKitHeroTitle
 import com.ledgekit.app.ui.components.d3HairlineBorderColor
 import com.ledgekit.app.ui.components.d3SpringPress
@@ -391,10 +394,10 @@ fun HomeScreen(
                     quickTools.forEach { (label, icon, tintAndAction) ->
                         val (iconTint, onClickAction) = tintAndAction
                         Surface(
-                            shape = RoundedCornerShape(LedgeKitRadius.R12),
-                            color = homeCs.surfaceSecondary,
+                            shape = RoundedCornerShape(999.dp),
+                            color = homeCs.surfacePrimary,
                             border = BorderStroke(1.dp, homeCs.borderPrimary),
-                            modifier = Modifier.d3SpringPress(pressedScale = 0.97f, onClick = onClickAction)
+                            modifier = Modifier.d3SpringPress(pressedScale = 0.95f, onClick = onClickAction)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -501,18 +504,28 @@ fun HomeScreen(
                 }
                 val overAmount = (totalBudgetSpent - totalBudgetLimit).coerceAtLeast(0.0)
 
-                LedgeKitCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    radius = LedgeKitRadius.R16
+                // Sky-Blue Tactile Velocity Hero Card
+                val heroInk = TactileVelocityTokens.skyHeroInk()
+                val heroMuted = TactileVelocityTokens.skyHeroMutedInk()
+                val heroBarColor = when {
+                    isOverBudget -> CoreColors.Red500
+                    isAheadOfPace -> CoreColors.Yellow500
+                    else -> TactileVelocityTokens.royalBlueCta
+                }
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(homeCs.surfaceSecondary)
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                            .background(TactileVelocityTokens.skyHeroBrush())
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Top row: title + pace status dot (no ALL-CAPS eyebrow)
+                        // Top row: label + floating status pill
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -520,156 +533,110 @@ fun HomeScreen(
                         ) {
                             Text(
                                 text = if (rolloverEnabled && activeSummaryBudgets.any { it.periodDays == 30 }) {
-                                    "Monthly budget (with rollover)"
+                                    "Monthly pace • rollover"
                                 } else {
-                                    "Monthly budget"
+                                    "Monthly pace"
                                 },
-                                style = LedgeKitTextStyles.Title3,
-                                color = homeCs.textSecondary
+                                color = heroMuted,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(paceAccent)
-                                )
-                                Text(
-                                    text = "$paceLabel, $budgetPct%",
-                                    style = LedgeKitTextStyles.Caption4,
-                                    color = if (isOverBudget) homeCs.textError else homeCs.textSecondary,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
+                            TactileFloatingPillBadge(
+                                text = "$paceLabel • $daysRemaining ${if (daysRemaining == 1) "day" else "days"} left",
+                                containerColor = TactileVelocityTokens.skyInnerCardBg(),
+                                contentColor = if (isOverBudget) CoreColors.Red500 else heroInk
+                            )
                         }
 
-                        // Primary figure: spent vs. limit in tabular numerals
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Bottom
-                            ) {
+                        // Hero percentage + spent vs limit
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            Text(
+                                text = "$budgetPct%",
+                                color = heroInk,
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.8).sp
+                            )
+                            Column(horizontalAlignment = Alignment.End) {
                                 LedgeKitAnimatedAmount(
                                     amount = totalBudgetSpent,
                                     formatter = { formatINR(it, state.totalBalanceCurrencySymbol) },
-                                    color = homeCs.textPrimary,
-                                    style = LedgeKitTextStyles.Heading4
+                                    color = heroInk,
+                                    style = LedgeKitTextStyles.Title2
                                 )
                                 Text(
                                     text = "of ${formatINR(totalBudgetLimit, state.totalBalanceCurrencySymbol)}",
-                                    style = LedgeKitTextStyles.Body6,
-                                    color = homeCs.textTertiary,
-                                    modifier = Modifier.padding(bottom = 3.dp)
+                                    color = heroMuted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
                         }
 
-                        // Signature Precision Pace Ruler (responsive width, day ticks, crisp Today hairline)
-                        val trackColor = homeCs.surfacePrimary
-                        val tickColor = homeCs.borderPrimary
-                        val markerColor = homeCs.textPrimary
-                        Canvas(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(30.dp)
+                        // Chunked 6-segment spring progress bar
+                        TactileChunkedProgressBar(
+                            progress = spendFraction,
+                            segments = 6,
+                            activeColor = heroBarColor,
+                            trackColor = if (homeCs.isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.78f),
+                            height = 8.dp
+                        )
+
+                        // Inner frosted sub-card with daily allowance + royal-blue pill CTA
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = TactileVelocityTokens.skyInnerCardBg(),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            val barTop = 8.dp.toPx()
-                            val barHeight = 10.dp.toPx()
-                            val corner = CornerRadius(barHeight / 2f, barHeight / 2f)
-
-                            // Track
-                            drawRoundRect(
-                                color = trackColor,
-                                topLeft = Offset(0f, barTop),
-                                size = Size(size.width, barHeight),
-                                cornerRadius = corner
-                            )
-
-                            // Filled spend bar
-                            val fillWidth = (size.width * spendFraction).coerceAtLeast(if (totalBudgetSpent > 0.0) barHeight else 0f)
-                            if (fillWidth > 0f) {
-                                drawRoundRect(
-                                    color = paceAccent,
-                                    topLeft = Offset(0f, barTop),
-                                    size = Size(fillWidth.coerceAtMost(size.width), barHeight),
-                                    cornerRadius = corner
-                                )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = "$startLabel – $endLabel • Day $dayOfMonth of $daysInMonth",
+                                        color = homeCs.textTertiary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = if (isOverBudget) {
+                                            "Over by ${formatINR(overAmount, state.totalBalanceCurrencySymbol)}"
+                                        } else {
+                                            "${formatINR(dailyAllowance, state.totalBalanceCurrencySymbol)}/day safe spend"
+                                        },
+                                        color = if (isOverBudget) homeCs.textError else homeCs.textPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = TactileVelocityTokens.royalBlueCta,
+                                    modifier = Modifier.d3SpringPress(pressedScale = 0.94f, onClick = onViewAllTransactions)
+                                ) {
+                                    Text(
+                                        text = "Activity",
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                    )
+                                }
                             }
-
-                            // Calendar day ticks along the bottom rail (taller weekly ticks)
-                            val tickTop = barTop + barHeight + 4.dp.toPx()
-                            for (d in 1..daysInMonth) {
-                                val frac = (d - 1).toFloat() / (daysInMonth - 1).coerceAtLeast(1).toFloat()
-                                val x = frac * size.width
-                                val isWeekMark = d == 1 || d == daysInMonth || d % 7 == 0
-                                val tickLen = if (isWeekMark) 6.dp.toPx() else 3.dp.toPx()
-                                drawLine(
-                                    color = if (isWeekMark) markerColor.copy(alpha = 0.45f) else tickColor,
-                                    start = Offset(x, tickTop),
-                                    end = Offset(x, tickTop + tickLen),
-                                    strokeWidth = if (isWeekMark) 1.25.dp.toPx() else 1.dp.toPx()
-                                )
-                            }
-
-                            // Vertical Today hairline marker + top pointer notch
-                            val todayX = (todayFraction * size.width).coerceIn(2.dp.toPx(), size.width - 2.dp.toPx())
-                            drawLine(
-                                color = markerColor,
-                                start = Offset(todayX, 2.dp.toPx()),
-                                end = Offset(todayX, barTop + barHeight + 2.dp.toPx()),
-                                strokeWidth = 2.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                            val notch = Path().apply {
-                                moveTo(todayX, 5.dp.toPx())
-                                lineTo(todayX - 3.5.dp.toPx(), 0f)
-                                lineTo(todayX + 3.5.dp.toPx(), 0f)
-                                close()
-                            }
-                            drawPath(path = notch, color = markerColor)
-                        }
-
-                        // Axis dates & daily allowance footer
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(startLabel, style = LedgeKitTextStyles.Caption4, color = homeCs.textTertiary)
-                            Text(
-                                text = "Day $dayOfMonth of $daysInMonth",
-                                style = LedgeKitTextStyles.Caption4,
-                                color = homeCs.textSecondary
-                            )
-                            Text(endLabel, style = LedgeKitTextStyles.Caption4, color = homeCs.textTertiary)
-                        }
-
-                        HorizontalDivider(thickness = 1.dp, color = homeCs.borderPrimary)
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (isOverBudget) {
-                                    "Over by ${formatINR(overAmount, state.totalBalanceCurrencySymbol)}"
-                                } else {
-                                    "${formatINR(dailyAllowance, state.totalBalanceCurrencySymbol)}/day left"
-                                },
-                                style = LedgeKitTextStyles.Body5,
-                                color = if (isOverBudget) homeCs.textError else homeCs.textPrimary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "$daysRemaining ${if (daysRemaining == 1) "day" else "days"} remaining",
-                                style = LedgeKitTextStyles.Caption4,
-                                color = homeCs.textTertiary
-                            )
                         }
                     }
                 }
