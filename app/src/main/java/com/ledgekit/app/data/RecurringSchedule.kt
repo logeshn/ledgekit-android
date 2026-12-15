@@ -20,6 +20,9 @@ fun nextRecurringDateMillis(
             timeInMillis = anchorMillis
             add(Calendar.YEAR, step)
         }.timeInMillis
-        else -> anchorMillis + recurringDays.toLong() * step.toLong() * 86_400_000L
+        else -> Calendar.getInstance().apply {
+            timeInMillis = anchorMillis
+            add(Calendar.DAY_OF_YEAR, recurringDays * step)
+        }.timeInMillis
     }
 }

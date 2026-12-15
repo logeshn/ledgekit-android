@@ -317,10 +317,10 @@ internal fun YearlyStatsDrillDownCard(
 
 @Composable
 internal fun StatMiniPill(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFF181D2B), modifier = modifier) {
+    Surface(shape = RoundedCornerShape(8.dp), color = D3Colors.DarkBgCard, modifier = modifier) {
         Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, color = Color(0xFF94A3B8), fontSize = 9.sp)
-            Text(value, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(label, color = D3Colors.DarkTextSecondary, fontSize = 9.sp)
+            Text(value, color = D3Colors.DarkTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
@@ -330,14 +330,14 @@ internal fun StatMiniPill(label: String, value: String, modifier: Modifier = Mod
 internal fun WrappedStatRow(label: String, value: String, subtitle: String) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = Color.White.copy(alpha = 0.06f),
+        color = D3Colors.DarkBgElevated,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            Text(value, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, color = D3Colors.DarkTextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(value, color = D3Colors.DarkTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotBlank()) {
-                Text(subtitle, color = Color(0xFFCBD5E1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = D3Colors.DarkTextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

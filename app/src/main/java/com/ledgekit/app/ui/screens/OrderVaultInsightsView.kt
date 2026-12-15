@@ -1124,7 +1124,7 @@ fun OrderVaultInsightsView(
                                         )
                                         Text(
                                             text = periodLabel,
-                                            color = Color.White,
+                                            color = D3Colors.DarkTextPrimary,
                                             fontSize = 22.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
@@ -1148,24 +1148,24 @@ fun OrderVaultInsightsView(
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Surface(
                                         shape = RoundedCornerShape(14.dp),
-                                        color = Color.White.copy(alpha = 0.08f),
+                                        color = D3Colors.DarkBgElevated,
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Column(Modifier.padding(12.dp)) {
                                             Text("TOTAL SPENT", color = Color(0xFFA5B4FC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                            Text(formatINR(wrappedTotal), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                                            Text("Avg ${formatINR(wrappedAvg)} / order", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                                            Text(formatINR(wrappedTotal), color = D3Colors.DarkTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                            Text("Avg ${formatINR(wrappedAvg)} / order", color = D3Colors.DarkTextSecondary, fontSize = 11.sp)
                                         }
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(14.dp),
-                                        color = Color.White.copy(alpha = 0.08f),
+                                        color = D3Colors.DarkBgElevated,
                                         modifier = Modifier.weight(0.75f)
                                     ) {
                                         Column(Modifier.padding(12.dp)) {
                                             Text("ORDERS", color = Color(0xFF6EE7B7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                            Text("${wrappedOrders.size}", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                                            Text(topPlatform?.let { "${it.key} #1" } ?: "—", color = Color(0xFFCBD5E1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${wrappedOrders.size}", color = D3Colors.DarkTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                            Text(topPlatform?.let { "${it.key} #1" } ?: "—", color = D3Colors.DarkTextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
                                 }

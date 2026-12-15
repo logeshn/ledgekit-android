@@ -55,8 +55,8 @@ internal fun SwiggyAppCaptureDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = D3Colors.DarkBgWindow,
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFCBD5E1),
+        titleContentColor = D3Colors.DarkTextPrimary,
+        textContentColor = D3Colors.DarkTextSecondary,
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -71,7 +71,7 @@ internal fun SwiggyAppCaptureDialog(
                 Text(
                     text = "Optional alternative to web capture: reads all Swiggy & Instamart orders directly from the native Swiggy app's Past Orders screen.",
                     fontSize = 12.sp,
-                    color = Color(0xFFCBD5E1)
+                    color = D3Colors.DarkTextSecondary
                 )
 
                 // Service Status Pill
@@ -109,7 +109,7 @@ internal fun SwiggyAppCaptureDialog(
                             modifier = Modifier.padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("One-time setup:", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("One-time setup:", color = D3Colors.DarkTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "1. Android 13+ (APK install): tap Open App Info → ⋮ (top-right) → Allow restricted settings.",
                                 fontSize = 11.sp,
@@ -147,8 +147,8 @@ internal fun SwiggyAppCaptureDialog(
                     AlertDialog(
                         onDismissRequest = { showAccessibilityDisclosure = false },
                         containerColor = D3Colors.DarkBgCard,
-                        titleContentColor = Color.White,
-                        textContentColor = Color(0xFFE2E8F0),
+                        titleContentColor = D3Colors.DarkTextPrimary,
+                        textContentColor = D3Colors.DarkTextSecondary,
                         title = { Text("Accessibility Service Disclosure", fontWeight = FontWeight.Bold) },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -159,12 +159,12 @@ internal fun SwiggyAppCaptureDialog(
                                 Text(
                                     "• Data read: Only visible Swiggy Past Orders cards (restaurant/store name, order total, date, and item titles) while you are inside the Swiggy app.",
                                     fontSize = 12.sp,
-                                    color = Color(0xFFCBD5E1)
+                                    color = D3Colors.DarkTextSecondary
                                 )
                                 Text(
                                     "• Purpose: Automatically import your food & grocery order history into your local OrderVault ledger.",
                                     fontSize = 12.sp,
-                                    color = Color(0xFFCBD5E1)
+                                    color = D3Colors.DarkTextSecondary
                                 )
                                 Text(
                                     "• Privacy & Sharing: All captured data stays 100% on your device (and your own optional Google Drive backup). Nothing is ever sent to third-party servers.",
@@ -198,7 +198,7 @@ internal fun SwiggyAppCaptureDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Auto-scroll & tap 'View More'", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text("Auto-scroll & tap 'View More'", color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         Text("Turn off to scroll Swiggy manually while LedgeKit captures.", color = Color(0xFF94A3B8), fontSize = 11.sp)
                     }
                     Switch(

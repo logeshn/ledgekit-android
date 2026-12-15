@@ -599,7 +599,7 @@ fun MileageCalculatorScreen(
                                             ) {
                                                 Text(
                                                     text = "$cnt",
-                                                    color = Color.White,
+                                                    color = if (isSel) Color.White else D3Colors.DarkTextPrimary,
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -611,7 +611,7 @@ fun MileageCalculatorScreen(
 
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
-                                    color = Color(0xFF1A1E30),
+                                    color = D3Colors.SignalPrimary.copy(alpha = 0.10f),
                                     border = BorderStroke(1.dp, D3Colors.SignalPrimary.copy(alpha = 0.5f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {

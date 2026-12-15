@@ -495,7 +495,7 @@ fun OrderVaultScreen(
                                 )
                                 Text(
                                     text = if (active) "Swiggy App • ${swiggyCaptureState.capturedThisSession}" else "Swiggy App",
-                                    color = Color.White,
+                                    color = D3Colors.DarkTextPrimary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )

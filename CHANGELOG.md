@@ -1,3 +1,9 @@
+## [6.0.23] - 2026-12-15 (versionCode 210)
+### Added & Fixed
+- **Encrypted Receipt Viewer (`AddTransactionSheet`)**: Added an in-app `"View Receipt"` chip when a transaction note contains `[receipt:...]`, decrypting `ReceiptAttachmentStore.readReceiptBytes` on `Dispatchers.IO` with bounded `BitmapFactory` downsampling and displaying a preview dialog.
+- **Light Mode Contrast (`OrderVaultSwiggyCaptureDialog`, `OrderVaultInsightsView`, `OrderVaultInsightsComponents`, `OrderVaultScreen`, `AddTransactionSheet`, `MileageCalculatorScreen`, `WeightTrackerScreen`)**: Replaced remaining `Color.White` text/dot literals and dark-only `0xFF1A1E30` / `0xFF181D2B` / `Color.White.copy(alpha = ...)` surfaces on theme-aware containers with `D3Colors` and `sheetCs` tokens.
+- **DST-Safe Recurring Schedule (`RecurringSchedule`)**: Replaced `86_400_000L` millisecond multiplication in `nextRecurringDateMillis` with `Calendar.add(Calendar.DAY_OF_YEAR, ...)` so weekly/custom recurring schedules preserve local wall-clock hour across DST transitions, verified with `RecurringScheduleTest`.
+
 ## [6.0.22] - 2026-12-15 (versionCode 209)
 ### Fixed
 - **Light Mode Contrast (`CalendarScreen`, `OrderVaultInsightsComponents`, `OrderVaultGuides`)**: Replaced remaining `Color.White` text/input literals and dark-only hex surfaces/chevrons on theme-aware surfaces with `D3Colors.DarkTextPrimary`, `D3Colors.DarkTextSecondary`, `D3Colors.DarkBgCard`, `D3Colors.DarkBgElevated`, `D3Colors.DarkBgWindow`, `D3Colors.DarkBorder`, and `D3Colors.DarkBorderStrong`.

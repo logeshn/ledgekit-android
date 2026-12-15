@@ -442,7 +442,7 @@ fun WeightTrackerScreen(
                                         .offset(x = (maxWidth - 14.dp) * clampedFrac)
                                         .size(14.dp)
                                         .clip(CircleShape)
-                                        .background(Color.White)
+                                        .background(D3Colors.DarkTextPrimary)
                                 )
                             }
 

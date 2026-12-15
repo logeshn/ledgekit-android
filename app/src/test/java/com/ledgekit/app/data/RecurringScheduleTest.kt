@@ -47,4 +47,24 @@ class RecurringScheduleTest {
         val mar31 = nextRecurringDateMillis(feb29, 30, 1, anchorDay)
         assertEquals(Triple(2024, Calendar.MARCH, 31), ymd(mar31))
     }
+
+    @Test
+    fun weeklyRecurring_preservesLocalHourAcrossDstTransition() {
+        val originalTz = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/New_York"))
+            val beforeDst = Calendar.getInstance().apply {
+                set(2026, Calendar.MARCH, 7, 9, 0, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val afterDst = nextRecurringDateMillis(beforeDst, 7, 1, 7)
+            val c = Calendar.getInstance().apply { timeInMillis = afterDst }
+            assertEquals(2026, c.get(Calendar.YEAR))
+            assertEquals(Calendar.MARCH, c.get(Calendar.MONTH))
+            assertEquals(14, c.get(Calendar.DAY_OF_MONTH))
+            assertEquals(9, c.get(Calendar.HOUR_OF_DAY))
+        } finally {
+            java.util.TimeZone.setDefault(originalTz)
+        }
+    }
 }

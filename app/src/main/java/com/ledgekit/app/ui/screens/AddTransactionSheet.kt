@@ -49,7 +49,12 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateOnly
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.ledgekit.app.data.ReceiptAttachmentStore
@@ -161,6 +166,10 @@ fun AddTransactionSheet(
 
     val activeWallet = state.wallets.firstOrNull { it.id == fromWalletId }
     val activeCurrencySymbol = activeWallet?.currencySymbol ?: "₹"
+    val attachedReceipts = remember(note) { ReceiptAttachmentStore.extractReceiptFileNames(note) }
+    var viewingReceiptName by remember { mutableStateOf<String?>(null) }
+    var viewingReceiptBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var isLoadingReceiptPreview by remember { mutableStateOf(false) }
 
     val receiptPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -629,7 +638,7 @@ fun AddTransactionSheet(
                                     categorySelected -> state.categoryDisplayName(selectedCategoryId)
                                     else -> "Tap to pick"
                                 },
-                                color = Color.White,
+                                color = sheetCs.textPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 maxLines = 1,
@@ -649,7 +658,7 @@ fun AddTransactionSheet(
 
                     Text(
                         text = bannerAmountText,
-                        color = Color.White,
+                        color = sheetCs.textPrimary,
                         fontSize = bannerAmountFontSize,
                         fontWeight = FontWeight.ExtraBold,
                         textAlign = TextAlign.End,
@@ -943,6 +952,43 @@ fun AddTransactionSheet(
                                             )
                                         }
                                     )
+                                    if (attachedReceipts.isNotEmpty()) {
+                                        val targetReceipt = attachedReceipts.last()
+                                        AssistChip(
+                                            onClick = {
+                                                viewingReceiptName = targetReceipt
+                                                viewingReceiptBitmap = null
+                                                isLoadingReceiptPreview = true
+                                                coroutineScope.launch {
+                                                    val decoded = withContext(Dispatchers.IO) {
+                                                        val bytes = ReceiptAttachmentStore.readReceiptBytes(context, targetReceipt)
+                                                            ?: return@withContext null
+                                                        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, boundsOpts)
+                                                        var sample = 1
+                                                        val maxDim = maxOf(boundsOpts.outWidth, boundsOpts.outHeight)
+                                                        while (maxDim / sample > 2048) { sample *= 2 }
+                                                        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+                                                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
+                                                    }
+                                                    viewingReceiptBitmap = decoded
+                                                    isLoadingReceiptPreview = false
+                                                    if (decoded == null) {
+                                                        viewingReceiptName = null
+                                                        Toast.makeText(context, "Receipt file unavailable", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                }
+                                            },
+                                            label = { Text("View Receipt", fontSize = 11.sp) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.Default.Image,
+                                                    contentDescription = "View attached receipt",
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                            }
+                                        )
+                                    }
                                     listOf("work", "kulfi", "personal").forEach { quickTag ->
                                         AssistChip(
                                             onClick = { note = TransactionTagEngine.appendTag(note, quickTag) },
@@ -1095,6 +1141,58 @@ fun AddTransactionSheet(
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
                     )
+                }
+            }
+
+            if (viewingReceiptName != null) {
+                Dialog(onDismissRequest = { viewingReceiptName = null; viewingReceiptBitmap = null }) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = sheetCs.surfacePrimary,
+                        border = BorderStroke(1.dp, sheetCs.border),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Receipt Preview",
+                                    color = sheetCs.textPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                                IconButton(onClick = { viewingReceiptName = null; viewingReceiptBitmap = null }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Close", tint = sheetCs.textSecondary)
+                                }
+                            }
+                            if (isLoadingReceiptPreview) {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator()
+                                }
+                            } else {
+                                viewingReceiptBitmap?.let { bmp ->
+                                    Image(
+                                        bitmap = bmp.asImageBitmap(),
+                                        contentDescription = "Attached receipt photo",
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 420.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
