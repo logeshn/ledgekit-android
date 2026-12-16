@@ -1,6 +1,6 @@
 # LedgeKit Roadmap
 
-> **Current Baseline:** `v6.0.37` (`versionCode = 224`) • `compileSdk/targetSdk = 36` • Room DB `v11` (SQLCipher-encrypted)
+> **Current Baseline:** `v6.0.40` (`versionCode = 227`) • `compileSdk/targetSdk = 36` • Room DB `v12` (SQLCipher-encrypted)
 
 ## Completed Milestones (`v4.0.0` – `v5.0.1`)
 - **Security & Encryption:** SQLCipher at-rest Room DB encryption wrapped by Android Keystore AES-256-GCM, crash-safe plaintext → encrypted migration, `BiometricPrompt.CryptoObject` unlock, configurable `FLAG_SECURE`, HTTPS-only `network_security_config.xml`, and deep-link/viewer payload size & CSP hardening.
@@ -11,7 +11,7 @@
 ## Open Engineering Priorities
 
 ### Phase 1 — Data Cutover & Architecture Cleanup
-- [ ] **Finish `Double` → `*_paise` column cutover (Room v12):** Migrate remaining UI/export callers off legacy `Double` columns (`amount`, `initialBalance`, `limitAmount`, `targetAmount`, `savedAmount`) and drop them in a verified `MIGRATION_11_12`.
+- [ ] **Drop legacy `Double` columns (Room v13):** *(Completed `MIGRATION_11_12` paise canonicalization/backfill + composite `walletId/type/dateMillis` index in `v6.0.40`)* Drop legacy `Double` columns (`amount`, `initialBalance`, `limitAmount`, `targetAmount`, `savedAmount`) in a future verified migration once backup compatibility window closes.
 - [x] **Break down remaining large files:** *(Extracted `AddTransactionStepSheets`, `MileageCalculatorDialogs`, `SettingsDialogs`, `OrderVaultDialogs`, `FinanceUiState`, `FinanceOrderVaultCoordinator`, `HomeTransactionRows`, `CalendarDialogs` across `v6.0.28–v6.0.29`; `FinanceViewModel` is now ~730 lines)* *(In progress — extracted `AddTransactionStepSheets.kt`, `MileageCalculatorDialogs.kt`, `SettingsDialogs.kt`, and `OrderVaultDialogs.kt` in `v6.0.28`)* Modularize remaining hubs: `OrderVaultScreen.kt` (~1,567 lines), `HomeScreen.kt` (~1,331), `FinanceViewModel.kt` (~1,278), `OrderVaultInsightsView.kt` (~1,238), `CalendarScreen.kt` (~1,230), `MileageCalculatorScreen.kt` (~1,189), and `AddTransactionSheet.kt` (~1,181).
 - [ ] **Dependency Injection & Navigation Compose:** *(Introduced constructor-DI `LedgeKitAppContainer` + `FinanceOrderVaultCoordinator` in `v6.0.29`; Hilt/Koin & `NavHost` remain optional future refactors)* Introduce Hilt or Koin, feature-scoped ViewModels, and `NavHost` routing in place of hand-rolled navigation in `MainActivity`.
 - [x] **Targeted DAO queries in ViewModel:** Replace `dao.getTransactionsOnce()` full-table loads during OrderVault matching with bounded date-window SQL queries.
@@ -22,7 +22,7 @@
 - [x] **Portable passphrase-encrypted Drive backups (UI wiring):** Wire `LedgeKitKeystoreManager.encryptBackupWithPassphrase` into Settings/Drive sync with an optional user passphrase so cloud backups are end-to-end encrypted *and* restorable across devices.
 - [x] **Per-platform WebView cookie isolation & OrderVault kill switch:** Isolate WebView cookie stores per platform and support clean fallback to exported order data.
 - [ ] **Test coverage & static analysis:** *(In progress — added Detekt CI gate + `FinanceUiStateTest`, `DateParserJavaTimeTest`, `SplitBillsShareFormatTest` in `v6.0.30`)* Expand to Compose UI tests and JaCoCo coverage reporting in CI.
-- [ ] **Localization & TalkBack accessibility:** Extract hard-coded `Text("...")` strings to `strings.xml` and audit `contentDescription` on icon buttons and charts.
+- [ ] **Localization & TalkBack accessibility:** *(Completed TalkBack semantics & icon `contentDescription` audit across motion/design components in `v6.0.40`)* Extract remaining hard-coded `Text("...")` strings to `strings.xml`.
 - [ ] **Baseline Profiles & ABI review:** Add Baseline Profiles / Macrobenchmark and verify whether `armeabi-v7a` is needed for budget Android devices.
 
 ### Phase 3 — Product Roadmap
