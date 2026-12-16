@@ -195,8 +195,8 @@ fun BusinessAndNetWorthScreen(
                             progress = assetShareRatio,
                             size = 60.dp,
                             strokeWidth = 5.5.dp,
-                            activeColor = TactileVelocityTokens.royalBlueCta,
-                            trackColor = Color.White.copy(alpha = 0.58f),
+                            activeColor = Color.White,
+                            trackColor = Color.White.copy(alpha = 0.28f),
                             labelColor = heroInk
                         )
                     }

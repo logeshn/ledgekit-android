@@ -311,7 +311,7 @@ fun SplitBillsScreen(
                                         TactileSegmentedDotRow(
                                             filledCount = selectedGroup.members.size,
                                             totalCount = selectedGroup.members.size.coerceAtLeast(2),
-                                            filledColor = TactileVelocityTokens.royalBlueCta,
+                                            filledColor = Color.White,
                                             emptyBorderColor = heroMuted.copy(alpha = 0.45f),
                                             dotSize = 8.dp
                                         )
@@ -327,8 +327,8 @@ fun SplitBillsScreen(
                                     progress = settledRatio,
                                     size = 58.dp,
                                     strokeWidth = 5.5.dp,
-                                    activeColor = if (abs(yourNet) <= 0.5) Color(0xFF10B981) else netColor,
-                                    trackColor = Color.White.copy(alpha = 0.58f),
+                                    activeColor = if (abs(yourNet) <= 0.5) Color(0xFF86EFAC) else Color.White,
+                                    trackColor = Color.White.copy(alpha = 0.28f),
                                     labelColor = heroInk
                                 )
                             }

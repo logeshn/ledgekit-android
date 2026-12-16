@@ -949,20 +949,7 @@ class MainActivity : FragmentActivity() {
                                     ) {
                                         Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit")
                                     }
-                                    val addInteraction = remember { MutableInteractionSource() }
-                                    FloatingActionButton(
-                                        onClick = {
-                                            editingTx = null
-                                            showAddSheet = true
-                                        },
-                                        interactionSource = addInteraction,
-                                        shape = RoundedCornerShape(LedgeKitRadius.R16),
-                                        modifier = Modifier.d3SpringScale(addInteraction, pressedScale = 0.98f),
-                                        containerColor = cs.actionPrimary,
-                                        contentColor = Color.White
-                                    ) {
-                                        Icon(Icons.Default.Add, contentDescription = "Add Transaction")
-                                    }
+
                                 }
                             }
                         },
@@ -986,7 +973,11 @@ class MainActivity : FragmentActivity() {
                                     items = navItems,
                                     selectedIndex = tab,
                                     onSelect = { tab = it },
-                                    modifier = Modifier.navigationBarsPadding()
+                                    modifier = Modifier.navigationBarsPadding(),
+                                    onCenterAction = {
+                                        editingTx = null
+                                        showAddSheet = true
+                                    }
                                 )
                             }
                         }

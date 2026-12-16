@@ -359,14 +359,14 @@ fun OrderVaultInsightsView(
                                 TactileSegmentedDotRow(
                                     filledCount = orders.map { it.platform }.distinct().size,
                                     totalCount = 4,
-                                    filledColor = TactileVelocityTokens.royalBlueCta,
+                                    filledColor = Color.White,
                                     emptyBorderColor = heroMuted.copy(alpha = 0.45f),
                                     dotSize = 7.dp
                                 )
                             }
                             TactileFloatingPillBadge(
                                 text = "${orders.size} orders • ${yearlyAll.size} yrs",
-                                containerColor = TactileVelocityTokens.skyInnerCardBg(),
+                                containerColor = TactileVelocityTokens.royalFrostedPillBg(),
                                 contentColor = heroInk
                             )
                         }

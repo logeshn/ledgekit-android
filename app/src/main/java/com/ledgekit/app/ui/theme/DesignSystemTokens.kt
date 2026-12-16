@@ -200,7 +200,7 @@ fun darkColorSystem(accentColor: Color = CoreColors.Primary500): ColorSystem = C
 
 fun lightColorSystem(accentColor: Color = CoreColors.Primary500): ColorSystem = ColorSystem(
     isDark = false,
-    background = Color(0xFFF6F7FA),
+    background = Color(0xFFF7F9FC),
     surfacePrimary = CoreColors.Grayscale00,
     surfacePrimaryHover = Color(0xFFF1F5F9),
     surfacePrimarySubtle = Color(0xFFF1F5F9),
@@ -210,8 +210,8 @@ fun lightColorSystem(accentColor: Color = CoreColors.Primary500): ColorSystem = 
     surfaceSuccessSubtle = CoreColors.Green100,
     surfaceErrorSubtle = CoreColors.Red100,
     surfaceWarningSubtle = CoreColors.Yellow100,
-    borderPrimary = Color(0xFFE5E9F0),
-    borderSecondary = Color(0xFFD6DCE6),
+    borderPrimary = Color(0xFFE8EEF7),
+    borderSecondary = Color(0xFFD7E2F2),
     borderTertiary = CoreColors.Grayscale300,
     borderActionPrimary = accentColor,
     borderSuccess = CoreColors.Green600,

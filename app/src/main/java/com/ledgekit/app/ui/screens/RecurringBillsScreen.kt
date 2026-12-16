@@ -209,7 +209,7 @@ fun RecurringBillsScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 TactileFloatingPillBadge(
                                     text = "$dueSoonCount due soon",
-                                    containerColor = if (dueSoonCount > 0) TactileVelocityTokens.pastelAmberBg() else TactileVelocityTokens.limeFloatingStripBg(),
+                                    containerColor = if (dueSoonCount > 0) TactileVelocityTokens.pastelAmberBg() else TactileVelocityTokens.royalFrostedPillBg(),
                                     contentColor = if (dueSoonCount > 0) TactileVelocityTokens.pastelAmberText() else limeInk
                                 )
                                 TactileFloatingPillBadge(

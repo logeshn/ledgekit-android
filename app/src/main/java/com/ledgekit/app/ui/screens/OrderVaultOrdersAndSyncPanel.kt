@@ -49,7 +49,10 @@ import com.ledgekit.app.ui.components.TactileAnimatedBreakdownBar
 import com.ledgekit.app.ui.components.TactileCircularProgressRing
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileSegmentedDotRow
+import com.ledgekit.app.ui.components.TactileTimelineStep
+import com.ledgekit.app.ui.components.TactileTimelineStepState
 import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.components.TactileVerticalStatusTimeline
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
@@ -215,7 +218,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                         TactileSegmentedDotRow(
                                             filledCount = byPlatform.size,
                                             totalCount = 4,
-                                            filledColor = TactileVelocityTokens.royalBlueCta,
+                                            filledColor = Color.White,
                                             emptyBorderColor = heroMuted.copy(alpha = 0.45f),
                                             dotSize = 8.dp
                                         )
@@ -232,8 +235,8 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 progress = syncRatio,
                                 size = 60.dp,
                                 strokeWidth = 5.5.dp,
-                                activeColor = if (syncRatio >= 0.99f) Color(0xFF10B981) else TactileVelocityTokens.royalBlueCta,
-                                trackColor = Color.White.copy(alpha = 0.58f),
+                                activeColor = if (syncRatio >= 0.99f) Color(0xFF86EFAC) else Color.White,
+                                trackColor = Color.White.copy(alpha = 0.28f),
                                 labelColor = heroInk
                             )
                         }
@@ -292,6 +295,36 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         }
                     }
                 }
+
+                // Live Animated Sync Pipeline Timeline
+                val pendingSyncCount = (eligibleOrders.size - syncedEligibleCount).coerceAtLeast(0)
+                TactileVerticalStatusTimeline(
+                    steps = listOf(
+                        TactileTimelineStep(
+                            title = "Orders captured",
+                            subtitle = "${orders.size} orders across ${byPlatform.size.coerceAtLeast(1)} ${if (byPlatform.size == 1) "platform" else "platforms"}",
+                            state = if (orders.isNotEmpty()) TactileTimelineStepState.COMPLETED else TactileTimelineStepState.ACTIVE
+                        ),
+                        TactileTimelineStep(
+                            title = "Duplicates & cancelled filtered",
+                            subtitle = "${eligibleOrders.size} eligible orders ready for ledger",
+                            state = if (eligibleOrders.isNotEmpty()) TactileTimelineStepState.COMPLETED else TactileTimelineStepState.PENDING
+                        ),
+                        TactileTimelineStep(
+                            title = "Ledger sync status",
+                            subtitle = if (pendingSyncCount == 0 && eligibleOrders.isNotEmpty()) {
+                                "All $syncedEligibleCount eligible orders synced"
+                            } else {
+                                "$syncedEligibleCount synced • $pendingSyncCount awaiting review"
+                            },
+                            state = if (pendingSyncCount == 0 && eligibleOrders.isNotEmpty()) {
+                                TactileTimelineStepState.COMPLETED
+                            } else {
+                                TactileTimelineStepState.ACTIVE
+                            }
+                        )
+                    )
+                )
 
                 // Staggered Platform Share Breakdown Bars
                 if (byPlatform.size > 1) {

@@ -1,6 +1,7 @@
 package com.ledgekit.app.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Analytics
@@ -12,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ledgekit.app.ui.components.LedgeKitFloatingNavBar
 import com.ledgekit.app.ui.components.LedgeKitNavItem
@@ -30,7 +33,13 @@ import com.ledgekit.app.ui.components.TactileAnimatedBreakdownBar
 import com.ledgekit.app.ui.components.TactileChunkedProgressBar
 import com.ledgekit.app.ui.components.TactileCircularProgressRing
 import com.ledgekit.app.ui.components.TactileExpandableAccordionCard
+import com.ledgekit.app.ui.components.TactileFilterPillChip
 import com.ledgekit.app.ui.components.TactileSegmentedDotRow
+import com.ledgekit.app.ui.components.TactileSelectableTiltCard
+import com.ledgekit.app.ui.components.TactileSelectionDock
+import com.ledgekit.app.ui.components.TactileTimelineStep
+import com.ledgekit.app.ui.components.TactileTimelineStepState
+import com.ledgekit.app.ui.components.TactileVerticalStatusTimeline
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTheme
 import org.junit.Assert.assertEquals
@@ -46,8 +55,9 @@ class LedgeKitUiComponentsInstrumentedTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun floatingNavBarSwitchesTabsAndExposesSelectedSemantics() {
+    fun floatingNavBarSwitchesTabsAndInvokesCenterQuickAdd() {
         var selectedTab by mutableIntStateOf(0)
+        var centerClicks by mutableIntStateOf(0)
         val navItems = listOf(
             LedgeKitNavItem(0, "Home", Icons.Default.Home),
             LedgeKitNavItem(1, "Activity", Icons.AutoMirrored.Filled.ReceiptLong),
@@ -61,7 +71,8 @@ class LedgeKitUiComponentsInstrumentedTest {
                 LedgeKitFloatingNavBar(
                     items = navItems,
                     selectedIndex = selectedTab,
-                    onSelect = { selectedTab = it }
+                    onSelect = { selectedTab = it },
+                    onCenterAction = { centerClicks += 1 }
                 )
             }
         }
@@ -70,9 +81,11 @@ class LedgeKitUiComponentsInstrumentedTest {
         composeRule.onNodeWithText("Budgets").assertIsNotSelected()
 
         composeRule.onNodeWithText("Budgets").performClick()
+        composeRule.onNodeWithContentDescription("Add Transaction").performClick()
         composeRule.waitForIdle()
 
         assertEquals(2, selectedTab)
+        assertEquals(1, centerClicks)
         composeRule.onNodeWithText("Budgets").assertIsSelected()
         composeRule.onNodeWithText("Home").assertIsNotSelected()
     }
@@ -138,6 +151,65 @@ class LedgeKitUiComponentsInstrumentedTest {
         composeRule.onNodeWithContentDescription("3 of 5").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Food & Dining, ₹4,250").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("60 percent progress").assertIsDisplayed()
+    }
+
+    @Test
+    fun filterPillTiltCardSelectionDockAndTimelineBehaveCorrectly() {
+        var pillSelected by mutableStateOf(false)
+        var cardSelected by mutableStateOf(false)
+        var dockConfirmed by mutableIntStateOf(0)
+
+        composeRule.setContent {
+            LedgeKitTheme(darkTheme = false) {
+                Column {
+                    TactileFilterPillChip(
+                        label = "Personal",
+                        selected = pillSelected,
+                        onClick = { pillSelected = !pillSelected }
+                    )
+                    TactileSelectableTiltCard(
+                        selected = cardSelected,
+                        onToggle = { cardSelected = !cardSelected }
+                    ) {
+                        Text("Swiggy Orders", modifier = Modifier.padding(14.dp))
+                    }
+                    TactileSelectionDock(
+                        selectedCount = if (cardSelected) 1 else 0,
+                        title = "Selected orders",
+                        subtitle = if (cardSelected) "1 order ready" else "None selected",
+                        ctaLabel = "Ready to sync",
+                        onCtaClick = { dockConfirmed += 1 }
+                    )
+                    TactileVerticalStatusTimeline(
+                        steps = listOf(
+                            TactileTimelineStep(
+                                title = "Orders captured",
+                                subtitle = "592 orders",
+                                state = TactileTimelineStepState.COMPLETED
+                            ),
+                            TactileTimelineStep(
+                                title = "Ledger sync",
+                                subtitle = "62 awaiting review",
+                                state = TactileTimelineStepState.ACTIVE
+                            )
+                        )
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Personal").assertIsNotSelected().performClick()
+        composeRule.onNodeWithText("Swiggy Orders").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Personal").assertIsSelected()
+        composeRule.onNodeWithText("1 order ready").assertIsDisplayed()
+        composeRule.onNodeWithText("Ready to sync").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, dockConfirmed)
+        composeRule.onNodeWithContentDescription("Orders captured, 592 orders, Completed").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Ledger sync, 62 awaiting review, In progress").assertIsDisplayed()
     }
 
     @Test

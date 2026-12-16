@@ -298,12 +298,12 @@ fun AnalyticsScreen(
                             }
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (excludeFixed) cs.surfaceInverted else TactileVelocityTokens.skyInnerCardBg(),
+                                color = if (excludeFixed) Color.White else TactileVelocityTokens.royalFrostedPillBg(),
                                 modifier = Modifier.clickable { excludeFixed = !excludeFixed }
                             ) {
                                 Text(
                                     text = if (excludeFixed) "Excl. Rent/Biz ✓" else "Excl. Rent/Biz",
-                                    color = if (excludeFixed) cs.textInverted else heroInk,
+                                    color = if (excludeFixed) TactileVelocityTokens.limeActiveDayText() else heroInk,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)

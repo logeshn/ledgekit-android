@@ -152,7 +152,7 @@ fun BudgetsGoalsScreen(
                                     TactileSegmentedDotRow(
                                         filledCount = onTrackCount,
                                         totalCount = heroStatuses.size,
-                                        filledColor = if (overCount > 0) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta,
+                                        filledColor = if (overCount > 0) Color(0xFFFCA5A5) else Color.White,
                                         emptyBorderColor = heroMuted.copy(alpha = 0.45f),
                                         dotSize = 9.dp
                                     )
@@ -169,8 +169,8 @@ fun BudgetsGoalsScreen(
                             progress = overallPct,
                             size = 64.dp,
                             strokeWidth = 6.dp,
-                            activeColor = if (overCount > 0) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta,
-                            trackColor = Color.White.copy(alpha = 0.58f),
+                            activeColor = if (overCount > 0) Color(0xFFFCA5A5) else Color.White,
+                            trackColor = Color.White.copy(alpha = 0.28f),
                             labelColor = heroInk
                         )
                     }

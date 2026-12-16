@@ -513,7 +513,7 @@ fun CalendarScreen(
                             }
                             Surface(
                                 shape = CircleShape,
-                                color = TactileVelocityTokens.limeFloatingStripBg(),
+                                color = TactileVelocityTokens.royalFrostedPillBg(),
                                 modifier = Modifier.size(34.dp)
                             ) {
                                 IconButton(
@@ -533,7 +533,7 @@ fun CalendarScreen(
                             }
                             Surface(
                                 shape = CircleShape,
-                                color = TactileVelocityTokens.limeFloatingStripBg(),
+                                color = TactileVelocityTokens.royalFrostedPillBg(),
                                 modifier = Modifier.size(34.dp)
                             ) {
                                 IconButton(

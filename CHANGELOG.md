@@ -1,3 +1,11 @@
+## [6.0.42] - 2026-12-16 (`versionCode = 229`)
+- **Unified Electric Royal-Blue Design System & Tactile Motion Primitives Across All Screens**:
+  - **Porcelain Canvas & Unified Royal-Blue Hero System (`DesignSystemTokens.kt`, `TactileMotionComponents.kt`)**: Unified all 15 screen hero cards on the Electric Royal-Blue (`#2D6BFF -> #1E56F0` Light / `#1D4ED8 -> #1E3A8A` Dark) gradient with porcelain `#F7F9FC` Light canvas, crisp `#E8EEF7` hairline borders, frosted-glass hero badges (`TactileFrostedPill`), and high-contrast white progress rings & status dots.
+  - **Center-Elevated Royal-Blue `+` FAB in Floating Bottom Bar (`LedgeKitDesignComponents.kt`, `MainActivity.kt`)**: Integrated the centered circular Electric Royal-Blue quick-add `+` button with spring scale press directly into `LedgeKitFloatingNavBar` and removed the redundant corner Add FAB.
+  - **New Tactile Motion Primitives (`TactileMotionComponents.kt`)**: Added `TactileFilterPillChip`, `TactileSelectableTiltCard` (spring rotation + checkmark badge), `TactileSelectionDock` (live count + morphing soft-blue CTA), and `TactileVerticalStatusTimeline` (staggered checkmarks, animated blue progress rails, pulsing active dot).
+  - **Live Status Timelines (`OrderVaultOrdersAndSyncPanel.kt`, `SettingsScreen.kt`)**: Wired `TactileVerticalStatusTimeline` into OrderVault's Orders & Sync pipeline and More/Settings' Encrypted Vault & Backup status card.
+  - **Expanded Compose UI Instrumented Tests (`LedgeKitUiComponentsInstrumentedTest.kt`)**: Added instrumented UI tests covering the centered `+` nav action, `TactileFilterPillChip`, `TactileSelectableTiltCard`, `TactileSelectionDock`, and `TactileVerticalStatusTimeline`.
+
 ## [6.0.41] - 2026-12-16 (`versionCode = 228`)
 - **Compose UI Instrumented Tests, JaCoCo Coverage in CI, ART Baseline Profile & Localization Foundation**:
   - **Compose UI Instrumented Tests (`LedgeKitUiComponentsInstrumentedTest.kt`)**: Added `createComposeRule()` instrumented test suite covering `LedgeKitFloatingNavBar` tab switching & `selected` semantics, `TactileExpandableAccordionCard` expand/collapse & `StateDescription`, merged TalkBack `contentDescription` on tactile motion primitives, and Light/Dark `LedgeKitTheme` luminance contrast.

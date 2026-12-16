@@ -55,7 +55,10 @@ import java.time.YearMonth
 import java.util.Date
 import java.util.Locale
 import com.ledgekit.app.data.*
+import com.ledgekit.app.ui.components.TactileTimelineStep
+import com.ledgekit.app.ui.components.TactileTimelineStepState
 import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.components.TactileVerticalStatusTimeline
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
@@ -202,7 +205,7 @@ fun SettingsScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = TactileVelocityTokens.limeFloatingStripBg(),
+                        color = TactileVelocityTokens.royalFrostedPillBg(),
                         modifier = Modifier.size(44.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -228,6 +231,31 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        // Live Encrypted Vault & Sync Status Timeline
+        item {
+            val isBiometricOn = state.biometricLockEnabled
+            val isSignedIn = !state.userEmail.isNullOrBlank()
+            TactileVerticalStatusTimeline(
+                steps = listOf(
+                    TactileTimelineStep(
+                        title = "SQLCipher AES-256 Encryption",
+                        subtitle = "Local database encrypted at rest via Android Keystore",
+                        state = TactileTimelineStepState.COMPLETED
+                    ),
+                    TactileTimelineStep(
+                        title = "Biometric Vault Lock",
+                        subtitle = if (isBiometricOn) "Fingerprint / device lock active" else "Optional — enable in Security below",
+                        state = if (isBiometricOn) TactileTimelineStepState.COMPLETED else TactileTimelineStepState.ACTIVE
+                    ),
+                    TactileTimelineStep(
+                        title = "Google Drive Backup",
+                        subtitle = if (isSignedIn) "Connected as ${state.userEmail}" else "Sign in below for encrypted cloud backups",
+                        state = if (isSignedIn) TactileTimelineStepState.COMPLETED else TactileTimelineStepState.PENDING
+                    )
+                )
+            )
         }
 
         // 2-Column Cashew-Style Quick Hub Grid

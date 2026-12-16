@@ -21,7 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
@@ -418,7 +421,9 @@ fun LedgeKitFloatingNavBar(
     items: List<LedgeKitNavItem>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCenterAction: (() -> Unit)? = null,
+    centerActionContentDescription: String = "Add Transaction"
 ) {
     val cs = LedgeKitDesign.colors
     Box(
@@ -441,7 +446,47 @@ fun LedgeKitFloatingNavBar(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                items.forEach { item ->
+                val centerSplitIndex = items.size / 2
+                items.forEachIndexed { listPos, item ->
+                    if (onCenterAction != null && listPos == centerSplitIndex) {
+                        val centerInteraction = remember { MutableInteractionSource() }
+                        val centerPressed by centerInteraction.collectIsPressedAsState()
+                        val centerScale by animateFloatAsState(
+                            targetValue = if (centerPressed) 0.92f else 1f,
+                            animationSpec = com.ledgekit.app.ui.theme.D3Springs.spec(com.ledgekit.app.ui.theme.D3SpringPreset.POP),
+                            label = "lkNavCenterFabScale"
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = TactileVelocityTokens.royalBlueCta,
+                            shadowElevation = 6.dp,
+                            modifier = Modifier
+                                .padding(horizontal = LedgeKitSpacing.S50)
+                                .size(44.dp)
+                                .graphicsLayer {
+                                    scaleX = centerScale
+                                    scaleY = centerScale
+                                }
+                                .semantics {
+                                    this.role = Role.Button
+                                    this.contentDescription = centerActionContentDescription
+                                }
+                                .clickable(
+                                    interactionSource = centerInteraction,
+                                    indication = null,
+                                    onClick = onCenterAction
+                                )
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    }
                     val selected = item.index == selectedIndex
                     val activePillBg = if (cs.isDark) Color(0xFF1E3A5F) else Color(0xFFDCEBFF)
                     val activeTintColor = if (cs.isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8)

@@ -512,9 +512,9 @@ fun HomeScreen(
                 val heroInk = TactileVelocityTokens.skyHeroInk()
                 val heroMuted = TactileVelocityTokens.skyHeroMutedInk()
                 val heroBarColor = when {
-                    isOverBudget -> CoreColors.Red500
-                    isAheadOfPace -> CoreColors.Yellow500
-                    else -> TactileVelocityTokens.royalBlueCta
+                    isOverBudget -> Color(0xFFFCA5A5)
+                    isAheadOfPace -> Color(0xFFFDE68A)
+                    else -> Color.White
                 }
                 Surface(
                     shape = RoundedCornerShape(24.dp),
@@ -547,8 +547,8 @@ fun HomeScreen(
                             )
                             TactileFloatingPillBadge(
                                 text = "$paceLabel • $daysRemaining ${if (daysRemaining == 1) "day" else "days"} left",
-                                containerColor = TactileVelocityTokens.skyInnerCardBg(),
-                                contentColor = if (isOverBudget) CoreColors.Red500 else heroInk
+                                containerColor = TactileVelocityTokens.royalFrostedPillBg(),
+                                contentColor = if (isOverBudget) Color(0xFFFCA5A5) else heroInk
                             )
                         }
 
@@ -579,7 +579,7 @@ fun HomeScreen(
                                 size = 64.dp,
                                 strokeWidth = 6.dp,
                                 activeColor = heroBarColor,
-                                trackColor = if (homeCs.isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.65f),
+                                trackColor = Color.White.copy(alpha = 0.28f),
                                 labelColor = heroInk,
                                 labelOverride = "$budgetPct%"
                             )
