@@ -52,6 +52,10 @@ import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.VehicleProfile
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
+import androidx.compose.animation.animateColorAsState
+import com.ledgekit.app.ui.components.d3SpringPress
+import com.ledgekit.app.ui.theme.D3SpringPreset
+import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
@@ -277,17 +281,24 @@ fun MileageCalculatorScreen(
                     modifier = Modifier.padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    val activePillBg = if (cs.isDark) Color(0xFF1E3A5F) else Color(0xFFDCEBFF)
+                    val activePillText = if (cs.isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
                     listOf(
                         Triple("Quick Calculator", Icons.Default.Calculate, 0),
                         Triple("Fuel Log (${entries.size})", Icons.Default.LocalGasStation, 1)
                     ).forEach { (label, icon, idx) ->
                         val isSel = activeTab == idx
+                        val pillBg by animateColorAsState(
+                            targetValue = if (isSel) activePillBg else Color.Transparent,
+                            animationSpec = D3Springs.spec(D3SpringPreset.FADE),
+                            label = "mileageTabBg_$idx"
+                        )
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = if (isSel) cs.surfaceInverted else Color.Transparent,
+                            color = pillBg,
                             modifier = Modifier
                                 .weight(1f)
-                                .clickable { activeTab = idx }
+                                .d3SpringPress(pressedScale = 0.96f) { activeTab = idx }
                         ) {
                             Row(
                                 modifier = Modifier.padding(vertical = 9.dp),
@@ -297,13 +308,13 @@ fun MileageCalculatorScreen(
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = null,
-                                    tint = if (isSel) cs.textInverted else cs.textSecondary,
+                                    tint = if (isSel) activePillText else cs.textSecondary,
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = label,
-                                    color = if (isSel) cs.textInverted else cs.textSecondary,
+                                    color = if (isSel) activePillText else cs.textSecondary,
                                     fontSize = 12.sp,
                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                 )

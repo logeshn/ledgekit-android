@@ -47,6 +47,11 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
+import androidx.compose.animation.animateContentSize
+import com.ledgekit.app.ui.components.TactileCircularProgressRing
+import com.ledgekit.app.ui.components.TactileSegmentedDotRow
+import com.ledgekit.app.ui.theme.D3SpringPreset
+import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -280,24 +285,51 @@ fun SplitBillsScreen(
                                 .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            val settledRatio = if (summary.totalSpend > 0.0) {
+                                (1.0 - (abs(yourNet) / summary.totalSpend).coerceIn(0.0, 1.0)).toFloat()
+                            } else 1f
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateContentSize(D3Springs.spec(D3SpringPreset.SETTLE)),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(selectedGroup.name, color = heroInk, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                                     Text(
-                                        "${selectedGroup.members.size} people • $netLabel",
+                                        "$activeCurrencySymbol${String.format(Locale.US, "%.0f", summary.totalSpend)} total • $netLabel",
                                         color = heroMuted,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Medium
                                     )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.padding(top = 2.dp)
+                                    ) {
+                                        TactileSegmentedDotRow(
+                                            filledCount = selectedGroup.members.size,
+                                            totalCount = selectedGroup.members.size.coerceAtLeast(2),
+                                            filledColor = TactileVelocityTokens.royalBlueCta,
+                                            emptyBorderColor = heroMuted.copy(alpha = 0.45f),
+                                            dotSize = 8.dp
+                                        )
+                                        Text(
+                                            "${selectedGroup.members.size} members",
+                                            color = heroMuted,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
                                 }
-                                TactileFloatingPillBadge(
-                                    text = "$activeCurrencySymbol${String.format(Locale.US, "%.0f", summary.totalSpend)}",
-                                    containerColor = TactileVelocityTokens.skyInnerCardBg(),
-                                    contentColor = netColor
+                                TactileCircularProgressRing(
+                                    progress = settledRatio,
+                                    size = 58.dp,
+                                    strokeWidth = 5.5.dp,
+                                    activeColor = if (abs(yourNet) <= 0.5) Color(0xFF10B981) else netColor,
+                                    trackColor = Color.White.copy(alpha = 0.58f),
+                                    labelColor = heroInk
                                 )
                             }
                             // Members chips + Add Person button

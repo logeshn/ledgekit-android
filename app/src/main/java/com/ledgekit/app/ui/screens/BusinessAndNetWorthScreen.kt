@@ -67,6 +67,11 @@ import kotlin.math.roundToLong
 import com.ledgekit.app.ui.components.LedgeKitAnimatedAmount
 import com.ledgekit.app.ui.components.LedgeKitCard
 import com.ledgekit.app.ui.components.LedgeKitNestedTile
+import androidx.compose.animation.animateContentSize
+import com.ledgekit.app.ui.components.TactileAnimatedBreakdownBar
+import com.ledgekit.app.ui.components.TactileCircularProgressRing
+import com.ledgekit.app.ui.theme.D3SpringPreset
+import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.D3Colors
@@ -162,28 +167,38 @@ fun BusinessAndNetWorthScreen(
                         .padding(LedgeKitSpacing.S200),
                     verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S100)
                 ) {
+                    val totalGrossPaise = (netWorth.totalAssetsPaise + kotlin.math.abs(netWorth.totalLiabilitiesPaise)).coerceAtLeast(1L)
+                    val assetShareRatio = (netWorth.totalAssetsPaise.toFloat() / totalGrossPaise.toFloat()).coerceIn(0f, 1f)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(D3Springs.spec(D3SpringPreset.SETTLE)),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Net worth",
-                            style = LedgeKitTextStyles.Title3,
-                            color = heroMuted
-                        )
-                        TactileFloatingPillBadge(
-                            text = "${netWorth.walletRows.size} accounts",
-                            containerColor = TactileVelocityTokens.skyInnerCardBg(),
-                            contentColor = heroInk
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                text = "NET WORTH • ${netWorth.walletRows.size} ACCOUNTS",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = heroMuted
+                            )
+                            LedgeKitAnimatedAmount(
+                                amount = netWorth.netWorthPaise / 100.0,
+                                formatter = { AskLedgeKitEngine.formatMoney((it * 100.0).roundToLong(), netWorth.currencySymbol) },
+                                style = LedgeKitTextStyles.Heading4,
+                                color = heroInk
+                            )
+                        }
+                        TactileCircularProgressRing(
+                            progress = assetShareRatio,
+                            size = 60.dp,
+                            strokeWidth = 5.5.dp,
+                            activeColor = TactileVelocityTokens.royalBlueCta,
+                            trackColor = Color.White.copy(alpha = 0.58f),
+                            labelColor = heroInk
                         )
                     }
-                    LedgeKitAnimatedAmount(
-                        amount = netWorth.netWorthPaise / 100.0,
-                        formatter = { AskLedgeKitEngine.formatMoney((it * 100.0).roundToLong(), netWorth.currencySymbol) },
-                        style = LedgeKitTextStyles.Heading4,
-                        color = heroInk
-                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S75)

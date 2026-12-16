@@ -1,3 +1,12 @@
+## [6.0.39] - 2026-12-16 (`versionCode = 226`)
+- **Full-App Realistic Motion Rollout & OrderVault Fetch Overhaul**:
+  - **OrderVault Fetch & Capture Screens (`OrderVaultScreen.kt`, `OrderVaultOrdersAndSyncPanel.kt`, `OrderVaultSwiggyCaptureDialog.kt`, `OrderVaultInsightsView.kt`)**:
+    - Redesigned the Fetch screen with Light/Dark-aware floating platform selector pills showing live per-platform order counts, a spring-revealed **Live Capture Telemetry HUD** (`TactileCircularProgressRing` + pulsing live indicator + tactile Stop pill), a rounded floating browser control dock with spring-press icon pills and royal-blue `Fetch All` pill CTA, and Vesper soft-blue active pills on `Capture | Analyze` and `Rich Insights | Orders & Sync`.
+    - Upgraded `OrderVaultOrdersAndSyncPanel` with a Sky-Blue Sync Hero Card (`TactileCircularProgressRing` synced ratio + 4-platform `TactileSegmentedDotRow`) and staggered **Spend by Platform** `TactileAnimatedBreakdownBar` rows.
+    - Upgraded `OrderVaultSwiggyCaptureDialog` with a 3-step `TactileSegmentedDotRow` readiness card and pill badges.
+  - **All Remaining Screens (`HomeScreen.kt`, `CalendarScreen.kt`, `BusinessAndNetWorthScreen.kt`, `SplitBillsScreen.kt`, `WeightTrackerScreen.kt`, `MileageCalculatorScreen.kt`)**:
+    - Integrated live `TactileCircularProgressRing`, `TactileSegmentedDotRow`, soft-blue active switcher pills, `d3SpringPress`, and smooth `animateContentSize` across Home Monthly Pace, Activity Hero, Net Worth Equity, Split Bills Groups, Weight Tracker Goal Progress, and Mileage Calculator tabs.
+
 ## [6.0.38] - 2026-12-16 (`versionCode = 225`)
 - **Realistic Tactile Velocity Animations & Vesper-Style Motion Polish**:
   - **New Motion Primitives (`TactileMotionComponents.kt`)**: Added `TactileCircularProgressRing` (spring-animated sweep + tabular `%` counter), `TactileSegmentedDotRow` (staggered spring pop-in status dots), `TactileAnimatedBreakdownBar` (staggered horizontal share bars), and `TactileExpandableAccordionCard` (spring-rotated chevron + smooth vertical expand/collapse).

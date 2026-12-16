@@ -52,6 +52,10 @@ import com.ledgekit.app.data.WeightTrackerSnapshot
 import com.ledgekit.app.data.WeightTrackerStore
 import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
+import androidx.compose.animation.animateContentSize
+import com.ledgekit.app.ui.components.TactileCircularProgressRing
+import com.ledgekit.app.ui.theme.D3SpringPreset
+import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.WalkthroughPrefs
@@ -291,24 +295,35 @@ fun WeightTrackerScreen(
                                     Text(goalText, color = Color(0xFFA78BFA), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
-                            analytics.totalChangeKg?.let { chg ->
-                                if (analytics.entryCount >= 2) {
-                                    val sign = if (chg > 0.0) "+" else ""
-                                    val badgeColor = when {
-                                        chg < -0.05 -> Color(0xFF34D399)
-                                        chg > 0.05 -> Color(0xFFFBBF24)
-                                        else -> Color(0xFF94A3B8)
-                                    }
-                                    Surface(
-                                        shape = RoundedCornerShape(99.dp),
-                                        color = badgeColor.copy(alpha = 0.16f)
-                                    ) {
+                            val startW = analytics.startWeightKg
+                            val curW = analytics.currentWeightKg
+                            val goalW = selectedProfile.goalWeightKg
+                            val goalProgress = if (startW != null && curW != null && goalW > 0.0 && abs(startW - goalW) > 0.1) {
+                                ((startW - curW) / (startW - goalW)).toFloat().coerceIn(0f, 1f)
+                            } else {
+                                (analytics.entryCount / 10f).coerceIn(0.1f, 1f)
+                            }
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.animateContentSize(D3Springs.spec(D3SpringPreset.SETTLE))
+                            ) {
+                                TactileCircularProgressRing(
+                                    progress = goalProgress,
+                                    size = 58.dp,
+                                    strokeWidth = 5.5.dp,
+                                    activeColor = if (goalProgress >= 0.99f) Color(0xFF10B981) else TactileVelocityTokens.royalBlueCta,
+                                    trackColor = Color.White.copy(alpha = 0.58f),
+                                    labelColor = heroInk
+                                )
+                                analytics.totalChangeKg?.let { chg ->
+                                    if (analytics.entryCount >= 2) {
+                                        val sign = if (chg > 0.0) "+" else ""
                                         Text(
-                                            text = String.format(Locale.US, "%s%.1f kg overall", sign, chg),
-                                            color = badgeColor,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                            text = String.format(Locale.US, "%s%.1f kg", sign, chg),
+                                            color = heroMuted,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
                                         )
                                     }
                                 }

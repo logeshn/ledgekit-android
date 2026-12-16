@@ -1,5 +1,9 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.TactileFloatingPillBadge
+import com.ledgekit.app.ui.components.TactileSegmentedDotRow
+import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.D3Colors
 
 import android.widget.Toast
@@ -74,27 +78,42 @@ internal fun SwiggyAppCaptureDialog(
                     color = D3Colors.DarkTextSecondary
                 )
 
-                // Service Status Pill
+                // Tactile Readiness Status Card with 3-step Segmented Dot Row
+                val readinessSteps = (if (swiggyInstalled) 1 else 0) + (if (isServiceEnabled) 1 else 0) + (if (captureState.isCapturing) 1 else 0)
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isServiceEnabled) Color(0xFF10B981).copy(alpha = 0.16f) else Color(0xFFF59E0B).copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, if (isServiceEnabled) Color(0xFF10B981) else Color(0xFFF59E0B)),
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (isServiceEnabled) TactileVelocityTokens.pastelGreenBg() else TactileVelocityTokens.pastelAmberBg(),
+                    border = BorderStroke(1.dp, if (isServiceEnabled) Color(0xFF10B981).copy(alpha = 0.5f) else Color(0xFFF59E0B).copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = if (isServiceEnabled) "Accessibility Service: Enabled" else "Accessibility Service: Not Enabled",
-                            color = if (isServiceEnabled) Color(0xFF34D399) else Color(0xFFFBBF24),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        if (captureState.isCapturing) {
-                            Text("LIVE", color = Color(0xFF34D399), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = if (isServiceEnabled) "Accessibility Ready" else "Setup Required",
+                                color = if (isServiceEnabled) TactileVelocityTokens.pastelGreenText() else TactileVelocityTokens.pastelAmberText(),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            TactileFloatingPillBadge(
+                                text = if (captureState.isCapturing) "LIVE" else "$readinessSteps/3 ready",
+                                containerColor = LedgeKitDesign.colors.surfacePrimary,
+                                contentColor = if (captureState.isCapturing) Color(0xFF10B981) else LedgeKitDesign.colors.textPrimary
+                            )
                         }
+                        TactileSegmentedDotRow(
+                            filledCount = readinessSteps,
+                            totalCount = 3,
+                            filledColor = if (isServiceEnabled) Color(0xFF10B981) else Color(0xFFF59E0B),
+                            emptyBorderColor = LedgeKitDesign.colors.textTertiary.copy(alpha = 0.5f),
+                            dotSize = 9.dp
+                        )
                     }
                 }
 

@@ -41,6 +41,10 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatCompactINR
+import androidx.compose.animation.animateContentSize
+import com.ledgekit.app.ui.components.TactileSegmentedDotRow
+import com.ledgekit.app.ui.theme.D3SpringPreset
+import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.components.TactileChunkedSquareMeter
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.d3SpringPress
@@ -444,7 +448,13 @@ fun CalendarScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        val activeWeekDays = remember(weekDays, activeDaySet) {
+                            weekDays.count { it in activeDaySet }
+                        }
+                        Column(
+                            modifier = Modifier.animateContentSize(D3Springs.spec(D3SpringPreset.SETTLE)),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
                             Text(
                                 text = monthTitle,
                                 color = limeSubInk,
@@ -458,6 +468,24 @@ fun CalendarScreen(
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.5).sp
                             )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                TactileSegmentedDotRow(
+                                    filledCount = activeWeekDays,
+                                    totalCount = 7,
+                                    filledColor = TactileVelocityTokens.limeMeterFilled(),
+                                    emptyBorderColor = limeSubInk.copy(alpha = 0.45f),
+                                    dotSize = 7.dp
+                                )
+                                Text(
+                                    text = "$activeWeekDays/7 active",
+                                    color = limeSubInk,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),

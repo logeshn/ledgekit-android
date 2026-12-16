@@ -1,6 +1,19 @@
 package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.ui.theme.D3Colors
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import com.ledgekit.app.ui.components.TactileCircularProgressRing
+import com.ledgekit.app.ui.components.TactileFloatingPillBadge
+import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.components.d3SpringPress
+import com.ledgekit.app.ui.theme.D3SpringPreset
+import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import com.ledgekit.app.ui.components.D3SpringProgressBar
@@ -387,17 +400,24 @@ fun OrderVaultScreen(
                                 listOf("Capture" to 0, "Analyze" to 1).forEach { (lbl, idx) ->
                                     val isSel = subTab == idx
                                     val isAnalyzeSpotlight = idx == 1 && highlightAnalyze && !isSel
-                                    Surface(
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = when {
-                                            isSel -> ovCs.surfaceInverted
+                                    val activePillBg = if (ovCs.isDark) Color(0xFF1E3A5F) else Color(0xFFDCEBFF)
+                                    val activePillText = if (ovCs.isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
+                                    val tabBg by animateColorAsState(
+                                        targetValue = when {
+                                            isSel -> activePillBg
                                             isAnalyzeSpotlight -> Color(0xFF10B981).copy(alpha = 0.25f + 0.35f * analyzeGlowAlpha)
                                             else -> Color.Transparent
                                         },
+                                        animationSpec = D3Springs.spec(D3SpringPreset.FADE),
+                                        label = "ovSubTabBg_$idx"
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = tabBg,
                                         border = if (isAnalyzeSpotlight) {
                                             BorderStroke(1.2.dp, Color(0xFF34D399).copy(alpha = analyzeGlowAlpha))
                                         } else null,
-                                        modifier = Modifier.clickable {
+                                        modifier = Modifier.d3SpringPress(pressedScale = 0.95f) {
                                             subTab = idx
                                             if (idx == 1) {
                                                 showFetchDoneAnalyzeHint = false
@@ -408,7 +428,7 @@ fun OrderVaultScreen(
                                         Text(
                                             text = lbl,
                                             color = when {
-                                                isSel -> ovCs.textInverted
+                                                isSel -> activePillText
                                                 isAnalyzeSpotlight -> Color(0xFF10B981)
                                                 else -> ovCs.textSecondary
                                             },
@@ -448,22 +468,42 @@ fun OrderVaultScreen(
                     .zIndex(if (subTab == 0) 1f else 0f)
                     .alpha(if (subTab == 0) 1f else 0f)
             ) {
-                // Sleek Platform Selector Row (all 4 platforms visible cleanly without clipping)
+                // Tactile Platform Selector Row (Light/Dark aware floating pills with live platform counts)
+                val fetchCs = LedgeKitDesign.colors
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(D3Colors.DarkBgWindow)
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        .background(fetchCs.surfacePrimary)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(VaultPlatform.entries) { platform ->
                         val isSel = selectedPlatform == platform
                         val brandColor = Color(platform.accentHex)
+                        val platformCount = remember(orders, platform) {
+                            orders.count { o ->
+                                when (platform) {
+                                    VaultPlatform.INSTAMART -> o.platform.contains("Instamart", ignoreCase = true)
+                                    VaultPlatform.SWIGGY -> o.platform.equals("Swiggy", ignoreCase = true)
+                                    else -> o.platform.startsWith(platform.label, ignoreCase = true)
+                                }
+                            }
+                        }
+                        val chipBg by animateColorAsState(
+                            targetValue = if (isSel) brandColor.copy(alpha = if (fetchCs.isDark) 0.24f else 0.14f) else fetchCs.surfaceSecondary,
+                            animationSpec = D3Springs.spec(D3SpringPreset.FADE),
+                            label = "platBg_${platform.name}"
+                        )
+                        val chipBorder by animateColorAsState(
+                            targetValue = if (isSel) brandColor else fetchCs.borderPrimary,
+                            animationSpec = D3Springs.spec(D3SpringPreset.FADE),
+                            label = "platBorder_${platform.name}"
+                        )
                         Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = if (isSel) brandColor.copy(alpha = 0.2f) else D3Colors.DarkBgCard,
-                            border = BorderStroke(1.dp, if (isSel) brandColor else D3Colors.DarkBorderSubtle),
-                            modifier = Modifier.clickable {
+                            shape = RoundedCornerShape(999.dp),
+                            color = chipBg,
+                            border = BorderStroke(if (isSel) 1.3.dp else 1.dp, chipBorder),
+                            modifier = Modifier.d3SpringPress(pressedScale = 0.95f) {
                                 isFetchingAll = false
                                 selectedPlatformName = platform.name
                                 val useDesktop = shouldUseDesktopUa(platform)
@@ -476,42 +516,56 @@ fun OrderVaultScreen(
                             }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(brandColor))
                                 Text(
                                     text = platform.label,
-                                    color = if (isSel) Color.White else Color(0xFF94A3B8),
+                                    color = if (isSel) fetchCs.textPrimary else fetchCs.textSecondary,
                                     fontSize = 12.sp,
                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                 )
+                                if (platformCount > 0) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (isSel) brandColor.copy(alpha = 0.22f) else fetchCs.surfacePrimary
+                                    ) {
+                                        Text(
+                                            text = "$platformCount",
+                                            color = if (isSel) fetchCs.textPrimary else fetchCs.textTertiary,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                     item {
                         val active = swiggyCaptureState.isCapturing
                         Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = if (active) Color(0xFF10B981).copy(alpha = 0.22f) else Color(0xFFFC8019).copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, if (active) Color(0xFF10B981) else Color(0xFFFC8019)),
-                            modifier = Modifier.clickable { showSwiggyAppCaptureDialog = true }
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (active) Color(0xFF10B981).copy(alpha = 0.18f) else Color(0xFFFC8019).copy(alpha = 0.12f),
+                            border = BorderStroke(1.2.dp, if (active) Color(0xFF10B981) else Color(0xFFFC8019)),
+                            modifier = Modifier.d3SpringPress(pressedScale = 0.95f) { showSwiggyAppCaptureDialog = true }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(
                                     Icons.Default.PhoneAndroid,
                                     contentDescription = "Swiggy App Capture",
-                                    tint = if (active) Color(0xFF34D399) else Color(0xFFFC8019),
-                                    modifier = Modifier.size(13.dp)
+                                    tint = if (active) Color(0xFF10B981) else Color(0xFFFC8019),
+                                    modifier = Modifier.size(14.dp)
                                 )
                                 Text(
                                     text = if (active) "Swiggy App • ${swiggyCaptureState.capturedThisSession}" else "Swiggy App",
-                                    color = D3Colors.DarkTextPrimary,
+                                    color = fetchCs.textPrimary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -520,37 +574,91 @@ fun OrderVaultScreen(
                     }
                 }
 
-                if (swiggyCaptureState.isCapturing) {
+                // Live Capture Telemetry HUD (smooth spring reveal during WebView fetch or Swiggy App capture)
+                AnimatedVisibility(
+                    visible = isFetchingAll || swiggyCaptureState.isCapturing,
+                    enter = expandVertically(D3Springs.spec(D3SpringPreset.SETTLE)) + fadeIn(D3Springs.spec(D3SpringPreset.FADE)),
+                    exit = shrinkVertically(D3Springs.spec(D3SpringPreset.FOLLOW)) + fadeOut(D3Springs.spec(D3SpringPreset.FADE))
+                ) {
+                    val isAppCap = swiggyCaptureState.isCapturing
+                    val hudInk = TactileVelocityTokens.skyHeroInk()
+                    val hudMuted = TactileVelocityTokens.skyHeroMutedInk()
                     Surface(
-                        color = D3Colors.DarkBgElevated,
-                        border = BorderStroke(0.8.dp, Color(0xFF10B981)),
-                        modifier = Modifier.fillMaxWidth()
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color.Transparent,
+                        border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                                .background(TactileVelocityTokens.skyHeroBrush())
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text(
-                                text = swiggyCaptureState.statusMessage,
-                                color = Color(0xFF6EE7B7),
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
+                            TactileCircularProgressRing(
+                                progress = if (isAppCap) {
+                                    (swiggyCaptureState.capturedThisSession.coerceAtLeast(1) % 20) / 20f
+                                } else {
+                                    (pageProgress / 100f).coerceIn(0.15f, 1f)
+                                },
+                                size = 42.dp,
+                                strokeWidth = 4.dp,
+                                activeColor = if (isAppCap) Color(0xFF10B981) else TactileVelocityTokens.royalBlueCta,
+                                trackColor = Color.White.copy(alpha = 0.55f),
+                                labelColor = hudInk,
+                                labelOverride = if (isAppCap) "+${swiggyCaptureState.newlyAddedThisSession}" else "+$sessionCapturedNew"
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Stop",
-                                color = Color(0xFFFCA5A5),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .clickable { SwiggyCaptureController.stopCapture("Stopped by user") }
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF10B981).copy(alpha = analyzeGlowAlpha))
+                                    )
+                                    Text(
+                                        text = if (isAppCap) "LIVE SWIGGY APP CAPTURE" else "FETCHING ${selectedPlatform.label.uppercase()}",
+                                        color = hudMuted,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Text(
+                                    text = if (isAppCap) swiggyCaptureState.statusMessage else lastCapturedMsg,
+                                    color = hudInk,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color(0xFFEF4444),
+                                modifier = Modifier.d3SpringPress(pressedScale = 0.94f) {
+                                    if (isAppCap) {
+                                        SwiggyCaptureController.stopCapture("Stopped by user")
+                                    } else {
+                                        isFetchingAll = false
+                                        webViewRef?.evaluateJavascript("window.__ovStop = true;", null)
+                                    }
+                                }
+                            ) {
+                                Text(
+                                    text = "Stop",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -625,13 +733,21 @@ fun OrderVaultScreen(
                     }
                 }
 
-                // Compact Bottom Control Dock (Browser nav + Login Page + Auto-Sync + Fetch All)
+                // Tactile Floating Control Dock (Browser nav + Login Page + Auto-Sync + Fetch All)
                 Surface(
-                    color = D3Colors.DarkBgWindow,
-                    border = BorderStroke(0.6.dp, D3Colors.DarkBorderStrong),
+                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                    color = fetchCs.surfacePrimary,
+                    border = BorderStroke(1.dp, fetchCs.borderPrimary),
+                    shadowElevation = 6.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(D3Springs.spec(D3SpringPreset.SETTLE))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -639,28 +755,29 @@ fun OrderVaultScreen(
                         ) {
                             Text(
                                 text = lastCapturedMsg,
-                                color = Color(0xFFA5B4FC),
+                                color = fetchCs.textSecondary,
                                 fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
                             Spacer(Modifier.width(8.dp))
                             Surface(
-                                shape = RoundedCornerShape(99.dp),
-                                color = if (autoSyncEnabled) Color(0xFF10B981).copy(alpha = 0.18f) else D3Colors.DarkBgElevated,
-                                border = BorderStroke(0.8.dp, if (autoSyncEnabled) Color(0xFF10B981) else D3Colors.DarkBorderStrong),
-                                modifier = Modifier.clickable {
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (autoSyncEnabled) TactileVelocityTokens.pastelGreenBg() else fetchCs.surfaceSecondary,
+                                border = BorderStroke(1.dp, if (autoSyncEnabled) Color(0xFF10B981).copy(alpha = 0.5f) else fetchCs.borderPrimary),
+                                modifier = Modifier.d3SpringPress(pressedScale = 0.94f) {
                                     autoSyncEnabled = !autoSyncEnabled
                                     OrderVaultStore.setAutoSyncEnabled(context, autoSyncEnabled)
                                 }
                             ) {
                                 Text(
-                                    text = if (autoSyncEnabled) "Auto-Sync: ON" else "Auto-Sync: OFF",
-                                    color = if (autoSyncEnabled) Color(0xFF34D399) else Color(0xFF94A3B8),
+                                    text = if (autoSyncEnabled) "Auto-Sync ON" else "Auto-Sync OFF",
+                                    color = if (autoSyncEnabled) TactileVelocityTokens.pastelGreenText() else fetchCs.textSecondary,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -670,19 +787,39 @@ fun OrderVaultScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { webViewRef?.goBack() }, modifier = Modifier.size(34.dp)) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = fetchCs.surfaceSecondary,
+                                    modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) { webViewRef?.goBack() }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = fetchCs.textPrimary, modifier = Modifier.size(16.dp))
+                                    }
                                 }
-                                IconButton(onClick = { webViewRef?.goForward() }, modifier = Modifier.size(34.dp)) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Forward", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
+                                Surface(
+                                    shape = CircleShape,
+                                    color = fetchCs.surfaceSecondary,
+                                    modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) { webViewRef?.goForward() }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Forward", tint = fetchCs.textPrimary, modifier = Modifier.size(16.dp))
+                                    }
                                 }
-                                IconButton(onClick = { webViewRef?.reload() }, modifier = Modifier.size(34.dp)) {
-                                    Icon(Icons.Default.Refresh, contentDescription = "Reload", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
+                                Surface(
+                                    shape = CircleShape,
+                                    color = fetchCs.surfaceSecondary,
+                                    modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) { webViewRef?.reload() }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.Refresh, contentDescription = "Reload", tint = fetchCs.textPrimary, modifier = Modifier.size(16.dp))
+                                    }
                                 }
-                                // Quick Login Page button (opens https://www.zomato.com/login for Zomato)
-                                IconButton(
-                                    onClick = {
+                                // Quick Login Page button
+                                Surface(
+                                    shape = CircleShape,
+                                    color = TactileVelocityTokens.pastelBlueBg(),
+                                    modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) {
                                         webViewRef?.let { wv ->
                                             val useDesktop = shouldUseDesktopUa(selectedPlatform)
                                             desktopMode = useDesktop
@@ -690,41 +827,50 @@ fun OrderVaultScreen(
                                             wv.loadUrl(selectedPlatform.loginUrl)
                                         }
                                         lastCapturedMsg = "Opened ${selectedPlatform.label} sign-in page"
-                                    },
-                                    modifier = Modifier.size(34.dp)
+                                    }
                                 ) {
-                                    Icon(Icons.AutoMirrored.Filled.Login, contentDescription = "Login Page", tint = D3Colors.SignalBright, modifier = Modifier.size(18.dp))
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.AutoMirrored.Filled.Login, contentDescription = "Login Page", tint = TactileVelocityTokens.pastelBlueText(), modifier = Modifier.size(16.dp))
+                                    }
                                 }
-                                // Switch Account button (clears session cookies & opens login while keeping saved orders)
-                                IconButton(
-                                    onClick = { switchAccountForCurrentPlatform() },
-                                    modifier = Modifier.size(34.dp)
+                                // Switch Account button
+                                Surface(
+                                    shape = CircleShape,
+                                    color = fetchCs.surfaceSecondary,
+                                    modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) { switchAccountForCurrentPlatform() }
                                 ) {
-                                    Icon(Icons.Default.SwapHoriz, contentDescription = "Switch Account", tint = Color(0xFFA5B4FC), modifier = Modifier.size(18.dp))
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.SwapHoriz, contentDescription = "Switch Account", tint = fetchCs.textPrimary, modifier = Modifier.size(16.dp))
+                                    }
                                 }
-                                // Desktop / Mobile Mode toggle (fixes broken mobile web login modals)
-                                IconButton(
-                                    onClick = {
+                                // Desktop / Mobile Mode toggle
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (desktopMode) TactileVelocityTokens.pastelGreenBg() else fetchCs.surfaceSecondary,
+                                    modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) {
                                         desktopMode = !desktopMode
                                         webViewRef?.let { wv ->
                                             wv.settings.userAgentString = if (desktopMode) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
                                             wv.reload()
                                         }
                                         lastCapturedMsg = if (desktopMode) "Desktop site mode ON" else "Mobile site mode ON"
-                                    },
-                                    modifier = Modifier.size(34.dp)
+                                    }
                                 ) {
-                                    Icon(
-                                        imageVector = if (desktopMode) Icons.Default.DesktopWindows else Icons.Default.PhoneAndroid,
-                                        contentDescription = "Toggle Desktop Site",
-                                        tint = if (desktopMode) Color(0xFF34D399) else Color(0xFFCBD5E1),
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (desktopMode) Icons.Default.DesktopWindows else Icons.Default.PhoneAndroid,
+                                            contentDescription = "Toggle Desktop Site",
+                                            tint = if (desktopMode) TactileVelocityTokens.pastelGreenText() else fetchCs.textSecondary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
                             }
 
-                            Button(
-                                onClick = {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (isFetchingAll) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta,
+                                modifier = Modifier.d3SpringPress(pressedScale = 0.95f) {
                                     if (isFetchingAll) {
                                         isFetchingAll = false
                                         webViewRef?.evaluateJavascript("window.__ovStop = true;", null)
@@ -734,25 +880,26 @@ fun OrderVaultScreen(
                                         lastCapturedMsg = "Syncing ${selectedPlatform.label}... (Total: ${orders.size})"
                                         webViewRef?.evaluateJavascript(buildFetchAllJs(selectedPlatform), null)
                                     }
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isFetchingAll) Color(0xFFEF4444) else D3Colors.SignalPrimary
-                                ),
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                modifier = Modifier.height(34.dp)
+                                }
                             ) {
-                                Icon(
-                                    imageVector = if (isFetchingAll) Icons.Default.Stop else Icons.Default.CloudDownload,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = if (isFetchingAll) "Stop Sync" else "Fetch All Orders",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isFetchingAll) Icons.Default.Stop else Icons.Default.CloudDownload,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = if (isFetchingAll) "Stop Sync" else "Fetch All",
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }
@@ -809,17 +956,24 @@ fun OrderVaultScreen(
                             modifier = Modifier.padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
+                            val activeSubBg = if (ovSubCs.isDark) Color(0xFF1E3A5F) else Color(0xFFDCEBFF)
+                            val activeSubText = if (ovSubCs.isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
                             listOf("Rich Insights" to 1, "Orders & Sync (${orders.size})" to 0).forEach { (lbl, idx) ->
                                 val isSel = analyzeMode == idx
+                                val pillBg by animateColorAsState(
+                                    targetValue = if (isSel) activeSubBg else Color.Transparent,
+                                    animationSpec = D3Springs.spec(D3SpringPreset.FADE),
+                                    label = "ovAnalyzeModeBg_$idx"
+                                )
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
-                                    color = if (isSel) ovSubCs.surfaceInverted else Color.Transparent,
-                                    modifier = Modifier.weight(1f).clickable { analyzeMode = idx }
+                                    color = pillBg,
+                                    modifier = Modifier.weight(1f).d3SpringPress(pressedScale = 0.96f) { analyzeMode = idx }
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
                                         Text(
                                             text = lbl,
-                                            color = if (isSel) ovSubCs.textInverted else ovSubCs.textSecondary,
+                                            color = if (isSel) activeSubText else ovSubCs.textSecondary,
                                             fontSize = 12.sp,
                                             fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                         )

@@ -44,6 +44,15 @@ import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatDateWithYear
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.D3Colors
+import androidx.compose.animation.animateContentSize
+import com.ledgekit.app.ui.components.TactileAnimatedBreakdownBar
+import com.ledgekit.app.ui.components.TactileCircularProgressRing
+import com.ledgekit.app.ui.components.TactileFloatingPillBadge
+import com.ledgekit.app.ui.components.TactileSegmentedDotRow
+import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.components.d3SpringPress
+import com.ledgekit.app.ui.theme.D3SpringPreset
+import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -145,61 +154,173 @@ internal fun OrderVaultOrdersAndSyncPanel(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Sync Controls Summary Card
+                // Tactile Sky-Blue OrderVault Sync Hero Card with live Circular Progress Ring
+                val eligibleOrders = remember(orders, existingTransactions, syncStartDateMillis, includeAllOlder) {
+                    orders.filter { !OrderVaultStore.isOrderCancelledOrFailed(it) && isOrderInSyncRange(it) }
+                }
+                val syncedEligibleCount = remember(eligibleOrders, existingTransactions, syncedIds) {
+                    eligibleOrders.count { !isOrderMissingFromLedger(it) }
+                }
+                val syncRatio = if (eligibleOrders.isNotEmpty()) {
+                    (syncedEligibleCount.toFloat() / eligibleOrders.size.toFloat()).coerceIn(0f, 1f)
+                } else 1f
+                val heroInk = TactileVelocityTokens.skyHeroInk()
+                val heroMuted = TactileVelocityTokens.skyHeroMutedInk()
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = LedgeKitDesign.colors.surfacePrimary,
-                    border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(TactileVelocityTokens.skyHeroBrush())
+                            .animateContentSize(D3Springs.spec(D3SpringPreset.SETTLE))
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "Sync Target: $activeWalletLabel • $activeCatLabel",
-                                color = D3Colors.DarkTextPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = (if (includeAllOlder) "From: All older data" else "From: ${DateTimeFormatters.formatDayMonthYear(syncStartDateMillis)}") +
-                                    if (autoSyncEnabled) " • Auto-Sync ON" else " • Manual",
-                                color = Color(0xFF94A3B8),
-                                fontSize = 11.sp
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = "LEDGER SYNC STATUS",
+                                    color = heroMuted,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "$syncedEligibleCount of ${eligibleOrders.size} synced",
+                                    color = heroInk,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    text = "$activeWalletLabel • $activeCatLabel",
+                                    color = heroMuted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (byPlatform.isNotEmpty()) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.padding(top = 2.dp)
+                                    ) {
+                                        TactileSegmentedDotRow(
+                                            filledCount = byPlatform.size,
+                                            totalCount = 4,
+                                            filledColor = TactileVelocityTokens.royalBlueCta,
+                                            emptyBorderColor = heroMuted.copy(alpha = 0.45f),
+                                            dotSize = 8.dp
+                                        )
+                                        Text(
+                                            text = "${byPlatform.size} ${if (byPlatform.size == 1) "platform" else "platforms"}",
+                                            color = heroMuted,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+                            TactileCircularProgressRing(
+                                progress = syncRatio,
+                                size = 60.dp,
+                                strokeWidth = 5.5.dp,
+                                activeColor = if (syncRatio >= 0.99f) Color(0xFF10B981) else TactileVelocityTokens.royalBlueCta,
+                                trackColor = Color.White.copy(alpha = 0.58f),
+                                labelColor = heroInk
                             )
                         }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = TactileVelocityTokens.skyInnerCardBg(),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            OutlinedButton(
-                                onClick = { onShowOrdersSyncWalkthrough() },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                border = BorderStroke(0.9.dp, Color(0xFF34D399).copy(alpha = 0.6f)),
-                                modifier = Modifier.height(32.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Icon(
-                                    Icons.Default.Info,
-                                    contentDescription = "Button Guide",
-                                    tint = Color(0xFF34D399),
-                                    modifier = Modifier.size(13.dp)
+                                Text(
+                                    text = (if (includeAllOlder) "All older data" else "From ${DateTimeFormatters.formatDayMonthYear(syncStartDateMillis)}") +
+                                        if (autoSyncEnabled) " • Auto ON" else " • Manual",
+                                    color = LedgeKitDesign.colors.textSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                Spacer(Modifier.width(4.dp))
-                                Text("Guide", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6EE7B7))
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = TactileVelocityTokens.pastelGreenBg(),
+                                        modifier = Modifier.d3SpringPress(pressedScale = 0.94f) { onShowOrdersSyncWalkthrough() }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(Icons.Default.Info, contentDescription = "Guide", tint = TactileVelocityTokens.pastelGreenText(), modifier = Modifier.size(13.dp))
+                                            Text("Guide", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TactileVelocityTokens.pastelGreenText())
+                                        }
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = TactileVelocityTokens.pastelBlueBg(),
+                                        modifier = Modifier.d3SpringPress(pressedScale = 0.94f) { onShowSyncControls() }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(Icons.Default.Tune, contentDescription = "Controls", tint = TactileVelocityTokens.pastelBlueText(), modifier = Modifier.size(13.dp))
+                                            Text("Controls", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TactileVelocityTokens.pastelBlueText())
+                                        }
+                                    }
+                                }
                             }
-                            FilledTonalButton(
-                                onClick = { onShowSyncControls() },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                modifier = Modifier.height(32.dp)
-                            ) {
-                                Icon(Icons.Default.Tune, contentDescription = "Sync Controls", modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Controls", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                // Staggered Platform Share Breakdown Bars
+                if (byPlatform.size > 1) {
+                    val maxPlatSpend = byPlatform.maxOfOrNull { it.third }?.coerceAtLeast(1.0) ?: 1.0
+                    val platPalette = listOf(Color(0xFFFC8019), Color(0xFFE23744), Color(0xFF10B981), Color(0xFFF59E0B))
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Spend by Platform",
+                                color = LedgeKitDesign.colors.textPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            byPlatform.take(4).forEachIndexed { idx, (plat, cnt, spend) ->
+                                TactileAnimatedBreakdownBar(
+                                    label = "$plat ($cnt)",
+                                    valueText = formatINR(spend),
+                                    fraction = (spend / maxPlatSpend).toFloat(),
+                                    barColor = platPalette[idx % platPalette.size],
+                                    staggerIndex = idx
+                                )
                             }
                         }
                     }

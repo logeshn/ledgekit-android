@@ -58,6 +58,10 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateOnly
 import com.ledgekit.app.ui.components.LedgeKitAnimatedAmount
 import com.ledgekit.app.ui.components.LedgeKitCard
+import androidx.compose.animation.animateContentSize
+import com.ledgekit.app.ui.components.TactileCircularProgressRing
+import com.ledgekit.app.ui.theme.D3SpringPreset
+import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.components.TactileChunkedProgressBar
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
@@ -548,33 +552,37 @@ fun HomeScreen(
                             )
                         }
 
-                        // Hero percentage + spent vs limit
+                        // Hero circular ring + spent vs limit (Vesper-inspired spring ring)
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateContentSize(D3Springs.spec(D3SpringPreset.SETTLE)),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "$budgetPct%",
-                                color = heroInk,
-                                fontSize = 34.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = (-0.8).sp
-                            )
-                            Column(horizontalAlignment = Alignment.End) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 LedgeKitAnimatedAmount(
                                     amount = totalBudgetSpent,
                                     formatter = { formatINR(it, state.totalBalanceCurrencySymbol) },
                                     color = heroInk,
-                                    style = LedgeKitTextStyles.Title2
+                                    style = LedgeKitTextStyles.Heading4
                                 )
                                 Text(
                                     text = "of ${formatINR(totalBudgetLimit, state.totalBalanceCurrencySymbol)}",
                                     color = heroMuted,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
+                            TactileCircularProgressRing(
+                                progress = spendFraction,
+                                size = 64.dp,
+                                strokeWidth = 6.dp,
+                                activeColor = heroBarColor,
+                                trackColor = if (homeCs.isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.65f),
+                                labelColor = heroInk,
+                                labelOverride = "$budgetPct%"
+                            )
                         }
 
                         // Chunked 6-segment spring progress bar
