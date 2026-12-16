@@ -4,23 +4,26 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Ascending 3-bar analytics chart rising from wallet -->
+    <!-- L-bracket holder -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M37,39 C37,37.3 38.3,36 40,36 L44,36 C45.7,36 47,37.3 47,39 L47,47 L37,47 Z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M31,32 C31,29.8 32.8,28 35,28 L41,28 C43.2,28 45,29.8 45,32 L45,66 L73,66 C75.2,66 77,67.8 77,70 L77,74 C77,76.2 75.2,78 73,78 L37,78 C33.7,78 31,75.3 31,72 Z" />
+    <!-- Tilted ledger receipt card inside the L-bracket -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M49,33 C49,31.3 50.3,30 52,30 L56,30 C57.7,30 59,31.3 59,33 L59,47 L49,47 Z" />
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.88"
+        android:pathData="M50,31 L73,36 C75.1,36.5 76.4,38.6 75.9,40.7 L71.2,61.8 C70.8,63.4 69.3,64.5 67.6,64.5 L49.5,64.5 C47.6,64.5 46.2,62.8 46.6,60.9 L49.5,33.5 C49.7,32 50,31 50,31 Z" />
+    <!-- Receipt detail lines (cutout feel via lower alpha) -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M61,27 C61,25.3 62.3,24 64,24 L68,24 C69.7,24 71,25.3 71,27 L71,47 L61,47 Z" />
-    <!-- Rounded wallet body with clasp cutout -->
+        android:fillColor="#000000"
+        android:fillAlpha="0.35"
+        android:pathData="M53.5,42 L68.5,45.2 C69.3,45.4 69.8,46.2 69.6,47 C69.4,47.8 68.6,48.3 67.8,48.1 L52.8,44.9 C52,44.7 51.5,43.9 51.7,43.1 C51.9,42.3 52.7,41.8 53.5,42 Z" />
     <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M34,49 L74,49 C77.3,49 80,51.7 80,55 L80,74 C80,77.3 77.3,80 74,80 L34,80 C30.7,80 28,77.3 28,74 L28,55 C28,51.7 30.7,49 34,49 Z M54,60 C51.8,60 50,61.8 50,64 C50,66.2 51.8,68 54,68 L76,68 L76,60 Z" />
-    <!-- Clasp indicator dot -->
+        android:fillColor="#000000"
+        android:fillAlpha="0.35"
+        android:pathData="M52,49 L64,51.6 C64.8,51.8 65.3,52.6 65.1,53.4 C64.9,54.2 64.1,54.7 63.3,54.5 L51.3,51.9 C50.5,51.7 50,50.9 50.2,50.1 C50.4,49.3 51.2,48.8 52,49 Z" />
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M56,64 m-2.5,0 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0" />
+        android:fillColor="#000000"
+        android:fillAlpha="0.45"
+        android:pathData="M57,57 L66,58.8 C67.1,59 67.8,60.1 67.6,61.2 C67.4,62.3 66.3,63 65.2,62.8 L56.2,61 C55.1,60.8 54.4,59.7 54.6,58.6 C54.8,57.5 55.9,56.8 57,57 Z" />
 </vector>

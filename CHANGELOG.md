@@ -1,3 +1,7 @@
+## [6.0.53] - 2026-12-16 (`versionCode = 240`)
+### Updated
+- **New 3D L-Bracket & Ledger Receipt Logo**: Replaced all app launcher icons (`mipmap-mdpi` through `mipmap-xxxhdpi` square & round), Android 8+ adaptive foreground/background (`drawable-nodpi/ic_launcher_foreground.png`, `drawable/ic_launcher_background.xml` obsidian-navy gradient), Android 13+ monochrome themed icon (`drawable/ic_launcher_monochrome.xml`), and the 512px in-app brand mark (`drawable-nodpi/ic_ledgekit_brand.png`).
+
 ## [6.0.52] - 2026-12-16 (`versionCode = 239`)
 ### Added & Improved
 - **Redesigned Categories Manager (`CategoryManagerSheet.kt`)**: Replaced the flat category list with a searchable, filterable (All / Expense / Income) hierarchical category manager displaying colored circular emoji badges, live transaction counts (parent + subcategories), inline edit/delete actions, nested subcategory chips, and a quick `+` chip to add subcategories directly under any parent.
