@@ -32,7 +32,7 @@ class PaiseConsistencyTest {
             isPaid = true
         )
 
-        val csv = BackupAndCsvManager.exportTransactionsToCsv(
+        val csv = BackupAndCsvManager.exportTransactionsCsv(
             transactions = listOf(tx),
             wallets = mapOf(1L to wallet),
             categories = mapOf(10L to cat)
@@ -87,6 +87,7 @@ class PaiseConsistencyTest {
             restaurant = "Biryani House",
             amount = 299.0,
             dateMillis = dayMillis,
+            itemsSummary = "",
             hasValidDate = true
         )
 
@@ -96,6 +97,6 @@ class PaiseConsistencyTest {
             allTransactions = listOf(tx)
         )
         assertEquals(1, plan.actions.size)
-        assertEquals(5L, plan.actions.first().targetTransactionId)
+        assertEquals(5L, plan.actions.first().transaction.id)
     }
 }
