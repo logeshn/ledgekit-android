@@ -728,16 +728,21 @@ abstract class AppDatabase : RoomDatabase() {
          * cleanly, verifies the exported DB, and keeps `.pre_encrypt_bak` until swap succeeds.
          */
         private fun migratePlaintextDatabaseIfNeeded(context: Context, passphrase: String) {
-            val dbFile = context.getDatabasePath(DB_NAME)
+            migratePlaintextFileToSqlCipher(context.getDatabasePath(DB_NAME), passphrase)
+        }
+
+        internal fun migratePlaintextFileToSqlCipher(dbFile: File, passphrase: String) {
             val parent = dbFile.parentFile ?: return
-            val backupFile = File(parent, "$DB_NAME.pre_encrypt_bak")
+            if (!parent.exists()) parent.mkdirs()
+            val dbName = dbFile.name
+            val backupFile = File(parent, "$dbName.pre_encrypt_bak")
 
             if ((!dbFile.exists() || dbFile.length() == 0L) && backupFile.exists() && backupFile.length() > 0L) {
                 backupFile.copyTo(dbFile, overwrite = true)
             }
             if (!isPlaintextSqliteFile(dbFile)) return
 
-            val tmpEncrypted = File(parent, "$DB_NAME.sqlcipher_tmp")
+            val tmpEncrypted = File(parent, "$dbName.sqlcipher_tmp")
 
             runCatching {
                 if (tmpEncrypted.exists()) tmpEncrypted.delete()
@@ -768,11 +773,13 @@ abstract class AppDatabase : RoomDatabase() {
                 dbFile.copyTo(backupFile, overwrite = true)
 
                 // Step 3: Export plaintext DB into temporary SQLCipher-encrypted DB.
+                // CREATE_IF_NECESSARY is required so ATTACH DATABASE inherits SQLITE_OPEN_CREATE
+                // and can create the new temporary encrypted file without SQLITE_CANTOPEN (code 14).
                 val plainDb = SQLiteDatabase.openDatabase(
                     dbFile.absolutePath,
                     "",
                     null,
-                    SQLiteDatabase.OPEN_READWRITE,
+                    SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.CREATE_IF_NECESSARY,
                     null,
                     null
                 )
@@ -816,7 +823,7 @@ abstract class AppDatabase : RoomDatabase() {
                     verifyDb.close()
                 }
 
-                deleteSidecarFiles(parent, DB_NAME)
+                deleteSidecarFiles(parent, dbName)
                 deleteSidecarFiles(parent, tmpEncrypted.name)
                 if (!dbFile.delete()) {
                     throw IllegalStateException("Could not remove plaintext database file during encryption swap.")

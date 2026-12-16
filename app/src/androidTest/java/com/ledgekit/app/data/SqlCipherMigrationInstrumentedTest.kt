@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ledgekit.app.security.LedgeKitKeystoreManager
 import com.ledgekit.app.security.SecurePrefsHelper
 import kotlinx.coroutines.runBlocking
+import net.zetetic.database.sqlcipher.SQLiteDatabase
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -109,5 +110,55 @@ class SqlCipherMigrationInstrumentedTest {
         dbFile.inputStream().use { it.read(header) }
         val plaintextMagic = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
         assertFalse("Encrypted SQLCipher DB must not start with plaintext SQLite header", header.contentEquals(plaintextMagic))
+    }
+
+    @Test
+    fun plaintextDatabaseMigratesToSqlCipherWithoutCantOpenError() {
+        val plainDbFile = context.getDatabasePath("ledgekit_plain_migration_test.db")
+        listOf("", "-wal", "-shm", "-journal", ".sqlcipher_tmp", ".pre_encrypt_bak").forEach { suffix ->
+            val f = File(plainDbFile.parentFile, plainDbFile.name + suffix)
+            if (f.exists()) f.delete()
+        }
+        try {
+            val plainDb = SQLiteDatabase.openOrCreateDatabase(plainDbFile.absolutePath, "", null, null)
+            try {
+                plainDb.execSQL("CREATE TABLE sample_ledger (id INTEGER PRIMARY KEY, note TEXT NOT NULL)")
+                plainDb.execSQL("INSERT INTO sample_ledger (id, note) VALUES (1, 'Kulfi Sales')")
+                plainDb.version = 13
+            } finally {
+                plainDb.close()
+            }
+
+            val passphrase = LedgeKitKeystoreManager.getOrCreateDatabasePassphrase(context)
+            AppDatabase.migratePlaintextFileToSqlCipher(plainDbFile, passphrase)
+
+            val header = ByteArray(16)
+            plainDbFile.inputStream().use { it.read(header) }
+            val plaintextMagic = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+            assertFalse("Migrated DB must be encrypted on disk", header.contentEquals(plaintextMagic))
+
+            val encDb = SQLiteDatabase.openDatabase(
+                plainDbFile.absolutePath,
+                passphrase,
+                null,
+                SQLiteDatabase.OPEN_READONLY,
+                null,
+                null
+            )
+            try {
+                assertEquals(13, encDb.version)
+                val note = encDb.rawQuery("SELECT note FROM sample_ledger WHERE id = 1", null).use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+                assertEquals("Kulfi Sales", note)
+            } finally {
+                encDb.close()
+            }
+        } finally {
+            listOf("", "-wal", "-shm", "-journal", ".sqlcipher_tmp", ".pre_encrypt_bak").forEach { suffix ->
+                val f = File(plainDbFile.parentFile, plainDbFile.name + suffix)
+                if (f.exists()) f.delete()
+            }
+        }
     }
 }

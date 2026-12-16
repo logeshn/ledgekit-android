@@ -1,3 +1,8 @@
+## [6.0.51] - 2026-12-16 (`versionCode = 238`)
+### Fixed
+- **SQLCipher Plaintext → Encrypted Migration (`SQLiteCantOpenDatabaseException` code 14)**: Opened the source plaintext DB with `SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.CREATE_IF_NECESSARY` in `AppDatabase.migratePlaintextFileToSqlCipher` so `ATTACH DATABASE ... AS encrypted` inherits `SQLITE_OPEN_CREATE` and creates `ledgekit.db.sqlcipher_tmp` cleanly instead of falling back to unencrypted storage. Added an emulator instrumented test (`plaintextDatabaseMigratesToSqlCipherWithoutCantOpenError`) covering the full plaintext → SQLCipher export path.
+- **Calendar Modularization**: Extracted `CalendarModelsAndHelpers.kt` (`LedgerRangeMode`, `MonthSlot`, `WeekSlot`, `DayTxGroup`, and date-bucket helpers) from `CalendarScreen.kt`.
+
 ## [6.0.50] - 2026-12-16 (`versionCode = 237`)
 ### Changed & Hardened
 - **Modularized Large UI Hubs**: Split `TactileMotionComponents.kt` (1,287 lines) into `TactileMotionComponents.kt` and `TactileProgressAndTimelineComponents.kt`, and split `AnalyticsScreen.kt` (1,181 lines) into `AnalyticsScreen.kt` and `AnalyticsComponents.kt` to keep files concise and maintainable.
