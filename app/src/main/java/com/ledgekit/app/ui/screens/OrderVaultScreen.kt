@@ -63,7 +63,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Download
@@ -71,7 +70,6 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
@@ -852,89 +850,19 @@ fun OrderVaultScreen(
                         }
                     )
                     // Floating Fetch Action Pills: Fetch current app OR Fetch All Apps at once
-                    Row(
+                    OrderVaultFloatingFetchActions(
+                        selectedPlatform = selectedPlatform,
+                        isFetchingAll = isFetchingAll,
+                        isFetchingAllApps = isFetchingAllApps,
+                        multiAppCurrentIndex = multiAppCurrentIndex,
+                        multiAppTotalCount = multiAppTotalCount,
+                        onStartSingleAppFetch = { startSingleAppFetch() },
+                        onStartAllAppsFetch = { startAllAppsFetch() },
+                        onStopFetching = { reason -> stopAllFetching(reason) },
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(end = 12.dp, bottom = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (!isFetchingAllApps) {
-                            val isSingleRunning = isFetchingAll
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (isSingleRunning) Color(0xFFEF4444) else fetchCs.surfacePrimary,
-                                border = BorderStroke(
-                                    1.2.dp,
-                                    if (isSingleRunning) Color(0xFFEF4444) else Color(selectedPlatform.accentHex)
-                                ),
-                                shadowElevation = 6.dp,
-                                modifier = Modifier.d3SpringPress(pressedScale = 0.94f) {
-                                    if (isSingleRunning) stopAllFetching("Stopped ${selectedPlatform.label}") else startSingleAppFetch()
-                                }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    if (isSingleRunning) {
-                                        Icon(
-                                            imageVector = Icons.Default.Stop,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(8.dp)
-                                                .clip(CircleShape)
-                                                .background(Color(selectedPlatform.accentHex))
-                                        )
-                                    }
-                                    Text(
-                                        text = if (isSingleRunning) "Stop" else "Fetch ${selectedPlatform.label}",
-                                        color = if (isSingleRunning) Color.White else fetchCs.textPrimary,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (isFetchingAllApps) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta,
-                            shadowElevation = 8.dp,
-                            modifier = Modifier.d3SpringPress(pressedScale = 0.94f) {
-                                if (isFetchingAllApps) stopAllFetching("Stopped All Apps sync") else startAllAppsFetch()
-                            }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (isFetchingAllApps) Icons.Default.Stop else Icons.Default.CloudDownload,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = if (isFetchingAllApps) "Stop ($multiAppCurrentIndex/$multiAppTotalCount)" else "Fetch All Apps",
-                                    color = Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                    }
+                            .padding(end = 12.dp, bottom = 12.dp)
+                    )
                     }
                 }
 

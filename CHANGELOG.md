@@ -1,3 +1,8 @@
+## [6.0.54] - 2026-12-16 (`versionCode = 241`)
+### Changed & Updated
+- **Codebase Modularization**: Extracted `BiometricAuthHelper.kt` (`com.ledgekit.app.security`) from `MainActivity.kt` and `OrderVaultCaptureControls.kt` (`OrderVaultFloatingFetchActions`) from `OrderVaultScreen.kt`, removing unused imports and keeping both hubs leaner.
+- **Dependency & CI Action Updates (Dependabot PRs #4, #5, #6, #7, #9, #11)**: Updated `net.zetetic:sqlcipher-android` (`4.6.1` → `4.21.0`), `androidx.biometric:biometric` (`1.1.0` → `1.4.0`), `org.json:json` (`20240303` → `20260814`), and GitHub Actions (`actions/checkout@v7`, `actions/setup-java@v6`, `actions/upload-artifact@v7`). Held back Kotlin `2.5.0` (PR #10) and `kotlinx-coroutines-test` `1.11.0` (PR #8) due to KSP `2.1.21-2.0.1` / Detekt `1.23.x` compatibility.
+
 ## [6.0.53] - 2026-12-16 (`versionCode = 240`)
 ### Updated
 - **New 3D L-Bracket & Ledger Receipt Logo**: Replaced all app launcher icons (`mipmap-mdpi` through `mipmap-xxxhdpi` square & round), Android 8+ adaptive foreground/background (`drawable-nodpi/ic_launcher_foreground.png`, `drawable/ic_launcher_background.xml` obsidian-navy gradient), Android 13+ monochrome themed icon (`drawable/ic_launcher_monochrome.xml`), and the 512px in-app brand mark (`drawable-nodpi/ic_ledgekit_brand.png`).

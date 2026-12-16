@@ -1,11 +1,12 @@
 package com.ledgekit.app
 
+import com.ledgekit.app.security.BiometricAuthHelper
+
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
@@ -18,8 +19,6 @@ import com.ledgekit.app.ui.navigation.LedgeKitRoute
 import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -51,7 +50,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -105,123 +103,20 @@ class MainActivity : FragmentActivity() {
         extractIncomingIntent(intent)
     }
 
-    private fun allowedAuthenticators(): Int {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                BiometricManager.Authenticators.BIOMETRIC_WEAK or
-                BiometricManager.Authenticators.DEVICE_CREDENTIAL
-        } else {
-            BiometricManager.Authenticators.BIOMETRIC_WEAK or
-                BiometricManager.Authenticators.DEVICE_CREDENTIAL
-        }
-    }
-
-    private fun canUseBiometricAuth(): Boolean {
-        val status = BiometricManager.from(this).canAuthenticate(allowedAuthenticators())
-        return status == BiometricManager.BIOMETRIC_SUCCESS
-    }
-
-    private fun launchDeviceCredentialFallbackPrompt(
-        title: String,
-        subtitle: String,
-        onSuccess: () -> Unit,
-        onError: (String) -> Unit
-    ) {
-        val executor = ContextCompat.getMainExecutor(this)
-        val prompt = BiometricPrompt(
-            this,
-            executor,
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    super.onAuthenticationSucceeded(result)
-                    onSuccess()
-                }
-
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    super.onAuthenticationError(errorCode, errString)
-                    onError(errString.toString())
-                }
-
-                override fun onAuthenticationFailed() {
-                    super.onAuthenticationFailed()
-                    onError("Authentication failed. Try again.")
-                }
-            }
-        )
-        val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(title)
-            .setSubtitle(subtitle)
-            .setAllowedAuthenticators(allowedAuthenticators())
-            .build()
-        prompt.authenticate(promptInfo)
-    }
+    private fun canUseBiometricAuth(): Boolean = BiometricAuthHelper.canUseBiometricAuth(this)
 
     private fun launchBiometricPrompt(
         title: String = "Unlock LedgeKit",
         subtitle: String = "Use your fingerprint or device screen lock to continue",
         onSuccess: () -> Unit,
         onError: (String) -> Unit
-    ) {
-        if (!canUseBiometricAuth()) {
-            onError("No fingerprint or screen lock is set up on this device.")
-            return
-        }
-        val strongAvailable = BiometricManager.from(this)
-            .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
-        val cryptoCipher = if (strongAvailable) {
-            com.ledgekit.app.security.LedgeKitKeystoreManager.createBiometricCryptoCipher()
-        } else {
-            null
-        }
-        if (cryptoCipher != null) {
-            val executor = ContextCompat.getMainExecutor(this)
-            val prompt = BiometricPrompt(
-                this,
-                executor,
-                object : BiometricPrompt.AuthenticationCallback() {
-                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                        super.onAuthenticationSucceeded(result)
-                        val verified = runCatching {
-                            val cipher = result.cryptoObject?.cipher ?: error("Missing authenticated cipher")
-                            cipher.doFinal("ledgekit_unlock".toByteArray(Charsets.UTF_8))
-                            true
-                        }.getOrDefault(false)
-                        if (verified) {
-                            onSuccess()
-                        } else {
-                            onError("Biometric cryptographic verification failed. Try again.")
-                        }
-                    }
-
-                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                        super.onAuthenticationError(errorCode, errString)
-                        if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
-                            launchDeviceCredentialFallbackPrompt(title, subtitle, onSuccess, onError)
-                        } else {
-                            onError(errString.toString())
-                        }
-                    }
-
-                    override fun onAuthenticationFailed() {
-                        super.onAuthenticationFailed()
-                        onError("Fingerprint not recognized. Try again.")
-                    }
-                }
-            )
-            val promptInfo = BiometricPrompt.PromptInfo.Builder()
-                .setTitle(title)
-                .setSubtitle(subtitle)
-                .setNegativeButtonText("Use Screen Lock")
-                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-                .build()
-            val started = runCatching {
-                prompt.authenticate(promptInfo, BiometricPrompt.CryptoObject(cryptoCipher))
-                true
-            }.getOrDefault(false)
-            if (started) return
-        }
-        launchDeviceCredentialFallbackPrompt(title, subtitle, onSuccess, onError)
-    }
+    ) = BiometricAuthHelper.launchBiometricPrompt(
+        activity = this,
+        title = title,
+        subtitle = subtitle,
+        onSuccess = onSuccess,
+        onError = onError
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
