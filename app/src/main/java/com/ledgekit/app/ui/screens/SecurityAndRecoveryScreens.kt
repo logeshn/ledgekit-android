@@ -1,5 +1,8 @@
 package com.ledgekit.app.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.ledgekit.app.R
+
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import com.ledgekit.app.ui.components.TactileVelocityTokens
@@ -75,14 +78,14 @@ fun FingerprintLockScreen(
                 }
 
                 Text(
-                    text = "LedgeKit is Locked",
+                    text = stringResource(R.string.lock_screen_title),
                     color = heroInk,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
 
                 Text(
-                    text = "Authenticate with your fingerprint or screen lock to view your finances.",
+                    text = stringResource(R.string.lock_screen_subtitle),
                     color = heroMuted,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center

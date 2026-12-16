@@ -1,5 +1,8 @@
 package com.ledgekit.app.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.ledgekit.app.R
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -174,13 +177,13 @@ fun AskLedgeKitSheet(
                         }
                         Column {
                             Text(
-                                text = "Ask LedgeKit",
+                                text = stringResource(R.string.ask_ledgekit_title),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = askInk
                             )
                             Text(
-                                text = "Offline ledger assistant • live local data",
+                                text = stringResource(R.string.ask_ledgekit_subtitle),
                                 fontSize = 11.sp,
                                 color = askMuted
                             )

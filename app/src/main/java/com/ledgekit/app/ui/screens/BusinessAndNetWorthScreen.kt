@@ -1,5 +1,8 @@
 package com.ledgekit.app.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.ledgekit.app.R
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -123,7 +126,7 @@ fun BusinessAndNetWorthScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Net Worth & Business P&L", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.screen_business_net_worth), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")

@@ -411,7 +411,8 @@ object CashewSqlImporter {
                         val wIdx = finalWallets.indexOfFirst { it.id == mappedWalletId }
                         if (wIdx >= 0) {
                             val cur = finalWallets[wIdx]
-                            finalWallets[wIdx] = cur.copy(initialBalance = Money.sanitize(cur.initialBalance + signedOpening))
+                            val updatedBal = Money.sanitize(cur.initialBalance + signedOpening)
+                            finalWallets[wIdx] = cur.copy(initialBalance = updatedBal, initialBalancePaise = Money.toPaise(updatedBal))
                         }
                         continue
                     }

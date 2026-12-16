@@ -144,13 +144,13 @@ interface AppDao {
     fun pagingTransactionsAll(): PagingSource<Int, TransactionEntity>
 
     @Query(
-        "SELECT COALESCE(SUM(CASE WHEN amountPaise != 0 THEN amountPaise ELSE CAST(ROUND(amount * 100.0) AS INTEGER) END), 0) " +
+        "SELECT COALESCE(SUM(amountPaise), 0) " +
             "FROM transactions WHERE isPaid = 1 AND type = :type AND dateMillis >= :fromMillis AND dateMillis < :toMillis"
     )
     suspend fun sumAmountPaiseByTypeInRange(type: String, fromMillis: Long, toMillis: Long): Long
 
     @Query(
-        "SELECT COALESCE(SUM(CASE WHEN amountPaise != 0 THEN amountPaise ELSE CAST(ROUND(amount * 100.0) AS INTEGER) END), 0) " +
+        "SELECT COALESCE(SUM(amountPaise), 0) " +
             "FROM transactions WHERE isPaid = 1 AND type = :type AND walletId = :walletId " +
             "AND dateMillis >= :fromMillis AND dateMillis < :toMillis"
     )
@@ -162,7 +162,7 @@ interface AppDao {
     ): Long
 
     @Query(
-        "SELECT COALESCE(SUM(CASE WHEN amountPaise != 0 THEN amountPaise ELSE CAST(ROUND(amount * 100.0) AS INTEGER) END), 0) " +
+        "SELECT COALESCE(SUM(amountPaise), 0) " +
             "FROM transactions WHERE isPaid = 1 AND type = :type AND walletId IN (:walletIds) " +
             "AND dateMillis >= :fromMillis AND dateMillis < :toMillis"
     )

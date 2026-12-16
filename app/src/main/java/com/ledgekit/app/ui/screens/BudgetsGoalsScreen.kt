@@ -1,5 +1,8 @@
 package com.ledgekit.app.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.ledgekit.app.R
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -135,7 +138,7 @@ fun BudgetsGoalsScreen(
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = androidx.compose.ui.unit.TextUnit(0.08f, androidx.compose.ui.unit.TextUnitType.Em)
                             )
-                            Text("Budgets & Goals", color = heroInk, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(stringResource(R.string.screen_budgets_goals), color = heroInk, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                             Text(
                                 text = if (visibleBudgets.isEmpty()) "No monthly limits yet"
                                 else "${formatINR(totalSpent, state.totalBalanceCurrencySymbol)} of ${formatINR(totalLimit, state.totalBalanceCurrencySymbol)}",

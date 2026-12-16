@@ -1,5 +1,8 @@
 package com.ledgekit.app.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.ledgekit.app.R
+
 import com.ledgekit.app.ui.theme.D3Colors
 
 import kotlinx.coroutines.launch
@@ -135,7 +138,7 @@ fun SplitBillsScreen(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "Split Bills & IOUs",
+                            text = stringResource(R.string.screen_split_bills),
                             color = D3Colors.DarkTextPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold

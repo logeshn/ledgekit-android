@@ -30,7 +30,7 @@ import java.io.RandomAccessFile
         WeightPersonProfileEntity::class,
         WeightEntryEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -467,6 +467,131 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
 
+
+        /**
+         * Room v12 -> v13:
+         * Physically drops legacy floating-point Double columns (`initialBalance`, `amount`,
+         * `limitAmount`, `targetAmount`, `savedAmount`) across wallets, transactions, budgets,
+         * and goals so exact integer `*_paise` columns are the single persisted source of truth.
+         */
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Belt-and-suspenders backfill before dropping legacy columns
+                db.execSQL(
+                    "UPDATE wallets SET initialBalancePaise = CAST(ROUND(initialBalance * 100.0) AS INTEGER) " +
+                        "WHERE initialBalancePaise = 0 AND initialBalance != 0.0"
+                )
+                db.execSQL(
+                    "UPDATE transactions SET amountPaise = CAST(ROUND(amount * 100.0) AS INTEGER) " +
+                        "WHERE amountPaise = 0 AND amount != 0.0"
+                )
+                db.execSQL(
+                    "UPDATE budgets SET limitAmountPaise = CAST(ROUND(limitAmount * 100.0) AS INTEGER) " +
+                        "WHERE limitAmountPaise = 0 AND limitAmount != 0.0"
+                )
+                db.execSQL(
+                    "UPDATE goals SET targetAmountPaise = CAST(ROUND(targetAmount * 100.0) AS INTEGER) " +
+                        "WHERE targetAmountPaise = 0 AND targetAmount != 0.0"
+                )
+                db.execSQL(
+                    "UPDATE goals SET savedAmountPaise = CAST(ROUND(savedAmount * 100.0) AS INTEGER) " +
+                        "WHERE savedAmountPaise = 0 AND savedAmount != 0.0"
+                )
+
+                // 1. Rebuild wallets without initialBalance
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `wallets_v13` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`currencySymbol` TEXT NOT NULL, " +
+                        "`colorHex` INTEGER NOT NULL, " +
+                        "`initialBalancePaise` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "INSERT INTO `wallets_v13` (`id`, `name`, `currencySymbol`, `colorHex`, `initialBalancePaise`) " +
+                        "SELECT `id`, `name`, `currencySymbol`, `colorHex`, `initialBalancePaise` FROM `wallets`"
+                )
+                db.execSQL("DROP TABLE `wallets`")
+                db.execSQL("ALTER TABLE `wallets_v13` RENAME TO `wallets`")
+
+                // 2. Rebuild goals without targetAmount & savedAmount
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `goals_v13` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`colorHex` INTEGER NOT NULL, " +
+                        "`targetAmountPaise` INTEGER NOT NULL, " +
+                        "`savedAmountPaise` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "INSERT INTO `goals_v13` (`id`, `name`, `colorHex`, `targetAmountPaise`, `savedAmountPaise`) " +
+                        "SELECT `id`, `name`, `colorHex`, `targetAmountPaise`, `savedAmountPaise` FROM `goals`"
+                )
+                db.execSQL("DROP TABLE `goals`")
+                db.execSQL("ALTER TABLE `goals_v13` RENAME TO `goals`")
+
+                // 3. Rebuild budgets without limitAmount (preserving FKs and indexes)
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `budgets_v13` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`categoryId` INTEGER, " +
+                        "`colorHex` INTEGER NOT NULL, " +
+                        "`periodDays` INTEGER NOT NULL, " +
+                        "`walletId` INTEGER, " +
+                        "`limitAmountPaise` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL, " +
+                        "FOREIGN KEY(`walletId`) REFERENCES `wallets`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL)"
+                )
+                db.execSQL(
+                    "INSERT INTO `budgets_v13` (`id`, `name`, `categoryId`, `colorHex`, `periodDays`, `walletId`, `limitAmountPaise`) " +
+                        "SELECT `id`, `name`, `categoryId`, `colorHex`, `periodDays`, `walletId`, `limitAmountPaise` FROM `budgets`"
+                )
+                db.execSQL("DROP TABLE `budgets`")
+                db.execSQL("ALTER TABLE `budgets_v13` RENAME TO `budgets`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_budgets_categoryId` ON `budgets` (`categoryId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_budgets_walletId` ON `budgets` (`walletId`)")
+
+                // 4. Rebuild transactions without amount (preserving all 3 FKs and 10 indexes)
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `transactions_v13` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`walletId` INTEGER NOT NULL, " +
+                        "`toWalletId` INTEGER, " +
+                        "`categoryId` INTEGER NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`note` TEXT NOT NULL, " +
+                        "`type` TEXT NOT NULL, " +
+                        "`dateMillis` INTEGER NOT NULL, " +
+                        "`isPaid` INTEGER NOT NULL, " +
+                        "`isRecurring` INTEGER NOT NULL, " +
+                        "`recurringDays` INTEGER NOT NULL, " +
+                        "`sourceOrderId` TEXT, " +
+                        "`recurringAnchorDay` INTEGER, " +
+                        "`amountPaise` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`walletId`) REFERENCES `wallets`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT, " +
+                        "FOREIGN KEY(`toWalletId`) REFERENCES `wallets`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL, " +
+                        "FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT)"
+                )
+                db.execSQL(
+                    "INSERT INTO `transactions_v13` (`id`, `walletId`, `toWalletId`, `categoryId`, `title`, `note`, `type`, `dateMillis`, `isPaid`, `isRecurring`, `recurringDays`, `sourceOrderId`, `recurringAnchorDay`, `amountPaise`) " +
+                        "SELECT `id`, `walletId`, `toWalletId`, `categoryId`, `title`, `note`, `type`, `dateMillis`, `isPaid`, `isRecurring`, `recurringDays`, `sourceOrderId`, `recurringAnchorDay`, `amountPaise` FROM `transactions`"
+                )
+                db.execSQL("DROP TABLE `transactions`")
+                db.execSQL("ALTER TABLE `transactions_v13` RENAME TO `transactions`")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_transactions_sourceOrderId` ON `transactions` (`sourceOrderId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_walletId` ON `transactions` (`walletId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_toWalletId` ON `transactions` (`toWalletId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_categoryId` ON `transactions` (`categoryId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_dateMillis` ON `transactions` (`dateMillis`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_type` ON `transactions` (`type`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_walletId_dateMillis` ON `transactions` (`walletId`, `dateMillis`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_categoryId_dateMillis` ON `transactions` (`categoryId`, `dateMillis`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_type_dateMillis` ON `transactions` (`type`, `dateMillis`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_walletId_type_dateMillis` ON `transactions` (`walletId`, `type`, `dateMillis`)")
+            }
+        }
+
         private fun isPlaintextSqliteFile(file: File): Boolean {
             if (!file.exists() || file.length() < SQLITE_PLAINTEXT_HEADER.size) return false
             return runCatching {
@@ -524,8 +649,10 @@ abstract class AppDatabase : RoomDatabase() {
             hasV5ScaleIndexes: Boolean,
             hasSourceOrderId: Boolean,
             hasRecurringBillsTable: Boolean = false,
-            hasV12WalletTypeDateIndex: Boolean = false
+            hasV12WalletTypeDateIndex: Boolean = false,
+            hasLegacyAmountColumn: Boolean = true
         ): Int = when {
+            hasV12WalletTypeDateIndex && !hasLegacyAmountColumn -> 13
             hasV12WalletTypeDateIndex -> 12
             hasRecurringBillsTable -> 11
             hasInitialBalancePaise -> 10
@@ -576,7 +703,8 @@ abstract class AppDatabase : RoomDatabase() {
                             hasV5ScaleIndexes = hasV5Indexes,
                             hasSourceOrderId = columnExists(encDb, "transactions", "sourceOrderId"),
                             hasRecurringBillsTable = tableExists(encDb, "recurring_bills"),
-                            hasV12WalletTypeDateIndex = indexExists(encDb, "index_transactions_walletId_type_dateMillis")
+                            hasV12WalletTypeDateIndex = indexExists(encDb, "index_transactions_walletId_type_dateMillis"),
+                            hasLegacyAmountColumn = columnExists(encDb, "transactions", "amount")
                         )
                         encDb.version = inferredVersion
                         AppLogger.info("Repaired encrypted database user_version from 0 to $inferredVersion.")
@@ -718,7 +846,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_8_9,
                     MIGRATION_9_10,
                     MIGRATION_10_11,
-                    MIGRATION_11_12
+                    MIGRATION_11_12,
+                    MIGRATION_12_13
                 )
                 .addCallback(SeedCallback())
 

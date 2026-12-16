@@ -20,6 +20,7 @@
     <string name="action_retry">Retry</string>
     <string name="action_close">Close</string>
     <string name="action_search">Search</string>
+    <string name="action_undo">Undo</string>
     <string name="action_export_csv">Export CSV</string>
     <string name="action_export_json">Export JSON</string>
 
@@ -27,11 +28,11 @@
     <string name="screen_ordervault">OrderVault</string>
     <string name="screen_budgets_goals">Budgets &amp; Goals</string>
     <string name="screen_analytics">Analytics</string>
-    <string name="screen_recurring_bills">Recurring Bills</string>
-    <string name="screen_split_bills">Split Bills</string>
-    <string name="screen_weight_tracker">Weight Tracker</string>
+    <string name="screen_recurring_bills">Recurring Bills &amp; Subs</string>
+    <string name="screen_split_bills">Split Bills &amp; IOUs</string>
+    <string name="screen_weight_tracker">Weight &amp; BMI Tracker</string>
     <string name="screen_mileage_calculator">Mileage Calculator</string>
-    <string name="screen_business_net_worth">Net Worth &amp; Business</string>
+    <string name="screen_business_net_worth">Net Worth &amp; Business P&amp;L</string>
     <string name="screen_settings">Settings</string>
 
     <!-- OrderVault -->
@@ -39,4 +40,12 @@
     <string name="ordervault_mode_analyze">Analyze</string>
     <string name="ordervault_tab_rich_insights">Rich Insights</string>
     <string name="ordervault_tab_orders_sync">Orders &amp; Sync</string>
+
+    <!-- Empty States & Security -->
+    <string name="empty_no_transactions">No transactions here</string>
+    <string name="empty_no_recurring_bills">No recurring bills yet</string>
+    <string name="lock_screen_title">LedgeKit is Locked</string>
+    <string name="lock_screen_subtitle">Authenticate with your fingerprint or screen lock to view your finances.</string>
+    <string name="ask_ledgekit_title">Ask LedgeKit</string>
+    <string name="ask_ledgekit_subtitle">Offline ledger assistant • live local data</string>
 </resources>

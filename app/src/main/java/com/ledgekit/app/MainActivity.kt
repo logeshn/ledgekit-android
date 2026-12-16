@@ -9,7 +9,10 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import androidx.activity.compose.rememberLauncherForActivityResult
 import com.ledgekit.app.ui.navigation.LedgeKitRoute
 import androidx.activity.compose.setContent
@@ -17,13 +20,11 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -266,7 +267,8 @@ class MainActivity : FragmentActivity() {
                 }
                 return@setContent
             }
-            val vm: FinanceViewModel = viewModel()
+            val appContainer = remember { com.ledgekit.app.data.LedgeKitAppContainer.getInstance(applicationContext) }
+            val vm: FinanceViewModel = viewModel(factory = appContainer.financeViewModelFactory(application))
             val state by vm.uiState.collectAsStateWithLifecycle()
             val context = LocalContext.current
 
@@ -358,9 +360,29 @@ class MainActivity : FragmentActivity() {
             }
             val lifecycleOwner = LocalLifecycleOwner.current
 
-            var tab by rememberSaveable { mutableIntStateOf(0) }
-            var activeOverlayRouteKey by rememberSaveable { mutableStateOf<String?>(null) }
-            val activeOverlayRoute: LedgeKitRoute? = activeOverlayRouteKey?.let { LedgeKitRoute.fromRoute(it) }
+            val navController = rememberNavController()
+            val navBackStackEntry by navController.currentBackStackEntryAsState()
+            val currentRoute = navBackStackEntry?.destination?.route ?: LedgeKitRoute.Home.route
+            val currentLedgeKitRoute = LedgeKitRoute.fromRoute(currentRoute)
+            val activeTabIndex = currentLedgeKitRoute.tabIndex
+            val isTopLevelTab = activeTabIndex != null
+
+            fun navigateToTab(index: Int) {
+                val target = LedgeKitRoute.fromTabIndex(index).route
+                if (currentRoute != target) {
+                    navController.navigate(target) {
+                        popUpTo(LedgeKitRoute.Home.route) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+            }
+
+            fun navigateToOverlay(route: LedgeKitRoute) {
+                navController.navigate(route.route) {
+                    launchSingleTop = true
+                }
+            }
             var autoOpenOdometerScanner by remember { mutableStateOf(false) }
             var showAskLedgeKit by rememberSaveable { mutableStateOf(false) }
             var deepLinkedSplitGroupId by remember { mutableStateOf<String?>(null) }
@@ -415,19 +437,19 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(incomingWidgetAction) {
                 when (incomingWidgetAction) {
                     com.ledgekit.app.widget.LedgeKitWidgetProvider.ACTION_ADD_EXPENSE -> {
-                        activeOverlayRouteKey = null
+                        navController.popBackStack(LedgeKitRoute.Home.route, inclusive = false)
                         editingTx = null
                         showAddSheet = true
                     }
                     com.ledgekit.app.widget.LedgeKitWidgetProvider.ACTION_SCAN_ODOMETER -> {
                         autoOpenOdometerScanner = true
-                        activeOverlayRouteKey = LedgeKitRoute.Mileage.route
+                        navigateToOverlay(LedgeKitRoute.Mileage)
                     }
                     com.ledgekit.app.widget.LedgeKitWidgetProvider.ACTION_OPEN_BILLS -> {
-                        activeOverlayRouteKey = LedgeKitRoute.Bills.route
+                        navigateToOverlay(LedgeKitRoute.Bills)
                     }
                     com.ledgekit.app.widget.LedgeKitWidgetProvider.ACTION_OPEN_SPLITS -> {
-                        activeOverlayRouteKey = LedgeKitRoute.Splits.route
+                        navigateToOverlay(LedgeKitRoute.Splits)
                     }
                 }
                 if (incomingWidgetAction != null) {
@@ -444,7 +466,7 @@ class MainActivity : FragmentActivity() {
                     if (decoded != null) {
                         com.ledgekit.app.data.SplitBillsStore.upsertGroupSuspend(context, decoded)
                         deepLinkedSplitGroupId = decoded.id
-                        activeOverlayRouteKey = LedgeKitRoute.Splits.route
+                        navigateToOverlay(LedgeKitRoute.Splits)
                         Toast.makeText(context, "Opened shared split: ${decoded.name}", Toast.LENGTH_LONG).show()
                     }
                     pendingSplitDeepLinkData.value = null
@@ -798,393 +820,379 @@ class MainActivity : FragmentActivity() {
                     )
                 } else {
                     val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-                    BackHandler(enabled = activeOverlayRoute != null) {
-                        activeOverlayRouteKey = null
-                        autoOpenOdometerScanner = false
-                        deepLinkedSplitGroupId = null
-                    }
-                    Box(modifier = Modifier.fillMaxSize().imePadding()) {
-                        when (activeOverlayRoute) {
-                        LedgeKitRoute.OrderVault -> {
-                    OrderVaultScreen(
-                        wallets = state.wallets,
-                        categories = state.categories,
-                        existingTransactions = state.transactions,
-                        defaultWalletId = state.selectedWalletId,
-                        onBack = { activeOverlayRouteKey = null },
-                        onDownloadCsv = { csv ->
-                            pendingVaultCsv = csv
-                            suppressNextRelock = true
-                            exportVaultCsvLauncher.launch("ordervault-orders.csv")
-                        },
-                        onDownloadJson = { json ->
-                            pendingVaultJson = json
-                            suppressNextRelock = true
-                            exportVaultJsonLauncher.launch("ordervault-orders.json")
-                        },
-                        onImportToLedger = { vaultOrders, targetWalletId, targetCategoryId, isAuto ->
-                            vm.importOrderVaultOrders(
-                                vaultOrders = vaultOrders,
-                                targetWalletId = targetWalletId,
-                                targetCategoryId = targetCategoryId,
-                                isAuto = isAuto
-                            ) { inserted, skippedExisting, skippedUndated ->
-                                if (!isAuto) {
-                                    val msg = when {
-                                        inserted > 0 && skippedUndated > 0 ->
-                                            "Synced $inserted orders ($skippedUndated skipped: missing date)"
-                                        inserted > 0 ->
-                                            "Synced $inserted OrderVault orders into LedgeKit!"
-                                        skippedUndated > 0 ->
-                                            "Skipped $skippedUndated orders with unknown date."
-                                        skippedExisting > 0 ->
-                                            "Selected orders are already in LedgeKit."
-                                        else ->
-                                            "No valid orders to sync."
-                                    }
-                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        },
-                        onPurgeFailedOrderIds = { failedIds ->
-                            vm.purgeFailedOrderVaultTransactions(failedIds)
-                        },
-                        onRepairSyncedData = {
-                            vm.repairAlreadySyncedOrderVaultData { s ->
-                                val msg = "Repaired! Categories: ${s.updatedCategories}, Dates: ${s.fixedDates}, Duplicates: ${s.removedDuplicates}, Failed/Cancelled removed: ${s.removedFailed}, Undated: ${s.removedInvalidDates}"
-                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                            }
-                        },
-                        onMergeOrderIntoTx = { vo, tx, onDone ->
-                                        vm.mergeOrderIntoExistingTx(vo, tx, updateTitle = false, onDone = onDone)
-                                    },
-                                    onMergeOrdersIntoTx = { vos, tx, onDone ->
-                                        vm.mergeOrdersIntoExistingTx(vos, tx, updateTitle = false, onDone = onDone)
-                                    },
-                                    onAutoReconcileOldRecords = { vaultOrders, onDone ->
-                                        vm.autoMatchAndUpdateOldRecords(vaultOrders, onDone)
-                                    },
-                                    onRemoveAllSyncedData = {
-                            vm.removeAllOrderVaultSyncedTransactions { count ->
-                                Toast.makeText(context, "Removed $count OrderVault-synced entries. Ready to re-sync cleanly!", Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    )
-                        }
-                        LedgeKitRoute.Mileage -> {
-                    MileageCalculatorScreen(
-                        wallets = state.wallets,
-                        categories = state.categories,
-                        defaultWalletId = state.selectedWalletId,
-                        autoOpenOdometerScanner = autoOpenOdometerScanner,
-                        onBack = {
-                            activeOverlayRouteKey = null
-                            autoOpenOdometerScanner = false
-                        },
-                        onLogFuelExpenseToLedger = { tx -> vm.addTransactions(listOf(tx)) }
-                    )
-                        }
-                        LedgeKitRoute.Bills -> {
-                    RecurringBillsScreen(
-                        wallets = state.wallets,
-                        categories = state.categories,
-                        defaultWalletId = state.selectedWalletId,
-                        onBack = { activeOverlayRouteKey = null },
-                        onLogBillToLedger = { tx -> vm.addTransactions(listOf(tx)) }
-                    )
-                        }
-                        LedgeKitRoute.Splits -> {
-                    SplitBillsScreen(
-                        wallets = state.wallets,
-                        categories = state.categories,
-                        defaultWalletId = state.selectedWalletId,
-                        initialSelectedGroupId = deepLinkedSplitGroupId,
-                        onBack = {
-                            activeOverlayRouteKey = null
-                            deepLinkedSplitGroupId = null
-                        },
-                        onLogSettlementToLedger = { tx -> vm.addTransactions(listOf(tx)) }
-                    )
-                        }
-                        LedgeKitRoute.WeightTracker -> {
-                    WeightTrackerScreen(
-                        isDriveConnected = !state.userEmail.isNullOrBlank() && !state.userEmail.equals("offline@local", ignoreCase = true),
-                        onBack = { activeOverlayRouteKey = null },
-                        onBackupDriveNow = { requestGoogleAuth(DriveAction.BACKUP) }
-                    )
-                        }
-                        LedgeKitRoute.BusinessHub -> {
-                    BusinessAndNetWorthScreen(
-                        state = state,
-                        onBack = { activeOverlayRouteKey = null },
-                        onOpenAskLedgeKit = { showAskLedgeKit = true }
-                    )
-                        }
-                        else -> {
                     var homeFabVisible by remember { mutableStateOf(true) }
                     val homeSnackbarHostState = remember { SnackbarHostState() }
                     val homeSnackbarScope = rememberCoroutineScope()
-                    LaunchedEffect(tab) { if (tab != 0) homeFabVisible = true }
-                    Scaffold(
-                        snackbarHost = { SnackbarHost(homeSnackbarHostState) },
-                        floatingActionButton = {
-                            val cs = LedgeKitDesign.colors
-                            AnimatedVisibility(
-                                visible = !isImeVisible && (tab != 0 || homeFabVisible),
-                                enter = fadeIn(LedgeKitMotion.stateTween()) + scaleIn(initialScale = 0.94f, animationSpec = LedgeKitMotion.stateTween()),
-                                exit = fadeOut(LedgeKitMotion.stateTween()) + scaleOut(targetScale = 0.94f, animationSpec = LedgeKitMotion.stateTween())
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.End,
-                                    verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S100)
+                    LaunchedEffect(activeTabIndex) { if (activeTabIndex != 0) homeFabVisible = true }
+
+                    Box(modifier = Modifier.fillMaxSize().imePadding()) {
+                        Scaffold(
+                            snackbarHost = { SnackbarHost(homeSnackbarHostState) },
+                            floatingActionButton = {
+                                val cs = LedgeKitDesign.colors
+                                AnimatedVisibility(
+                                    visible = isTopLevelTab && !isImeVisible && (activeTabIndex != 0 || homeFabVisible),
+                                    enter = fadeIn(LedgeKitMotion.stateTween()) + scaleIn(initialScale = 0.94f, animationSpec = LedgeKitMotion.stateTween()),
+                                    exit = fadeOut(LedgeKitMotion.stateTween()) + scaleOut(targetScale = 0.94f, animationSpec = LedgeKitMotion.stateTween())
                                 ) {
-                                    val askInteraction = remember { MutableInteractionSource() }
-                                    SmallFloatingActionButton(
-                                        onClick = { showAskLedgeKit = true },
-                                        interactionSource = askInteraction,
-                                        shape = RoundedCornerShape(LedgeKitRadius.R12),
-                                        modifier = Modifier.d3SpringScale(askInteraction, pressedScale = 0.98f),
-                                        containerColor = cs.surfaceSecondary,
-                                        contentColor = cs.textPrimary
+                                    Column(
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S100)
                                     ) {
-                                        Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit")
+                                        val askInteraction = remember { MutableInteractionSource() }
+                                        SmallFloatingActionButton(
+                                            onClick = { showAskLedgeKit = true },
+                                            interactionSource = askInteraction,
+                                            shape = RoundedCornerShape(LedgeKitRadius.R12),
+                                            modifier = Modifier.d3SpringScale(askInteraction, pressedScale = 0.98f),
+                                            containerColor = cs.surfaceSecondary,
+                                            contentColor = cs.textPrimary
+                                        ) {
+                                            Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit")
+                                        }
                                     }
-
                                 }
-                            }
-                        },
-                        bottomBar = {
-                            if (!isImeVisible) {
-                                val navHome = stringResource(R.string.nav_home)
-                                val navActivity = stringResource(R.string.nav_activity)
-                                val navBudgets = stringResource(R.string.nav_budgets)
-                                val navInsights = stringResource(R.string.nav_insights)
-                                val navMore = stringResource(R.string.nav_more)
-                                val navItems = remember(navHome, navActivity, navBudgets, navInsights, navMore) {
-                                    listOf(
-                                        LedgeKitNavItem(0, navHome, Icons.Default.Home),
-                                        LedgeKitNavItem(1, navActivity, Icons.AutoMirrored.Filled.ReceiptLong),
-                                        LedgeKitNavItem(2, navBudgets, Icons.Default.PieChart),
-                                        LedgeKitNavItem(3, navInsights, Icons.Default.Analytics),
-                                        LedgeKitNavItem(4, navMore, Icons.Default.MoreHoriz)
-                                    )
-                                }
-                                LedgeKitFloatingNavBar(
-                                    items = navItems,
-                                    selectedIndex = tab,
-                                    onSelect = { tab = it },
-                                    modifier = Modifier.navigationBarsPadding(),
-                                    onCenterAction = {
-                                        editingTx = null
-                                        showAddSheet = true
-                                    }
-                                )
-                            }
-                        }
-                    ) { padding ->
-                        AnimatedContent(
-                            targetState = tab,
-                            modifier = Modifier.padding(padding),
-                            transitionSpec = {
-                                val forward = targetState > initialState
-                                val slideSpec = com.ledgekit.app.ui.theme.D3Springs.spec<androidx.compose.ui.unit.IntOffset>(
-                                    com.ledgekit.app.ui.theme.D3SpringPreset.SETTLE
-                                )
-                                (androidx.compose.animation.slideInHorizontally(animationSpec = slideSpec) { w ->
-                                    if (forward) w / 10 else -w / 10
-                                } + fadeIn(LedgeKitMotion.layoutTween()) +
-                                    scaleIn(initialScale = 0.985f, animationSpec = LedgeKitMotion.layoutTween()))
-                                    .togetherWith(
-                                        androidx.compose.animation.slideOutHorizontally(animationSpec = slideSpec) { w ->
-                                            if (forward) -w / 14 else w / 14
-                                        } + fadeOut(LedgeKitMotion.stateTween())
-                                    )
                             },
-                            label = "lkTabTransition"
-                        ) { activeTab ->
-                            when (activeTab) {
-                                0 -> HomeScreen(
-                                    state = state,
-                                    pagedTransactions = vm.pagedTransactions,
-                                    onSelectWallet = vm::selectWallet,
-                                    onMarkPaid = vm::markTransactionPaid,
-                                    onEditTx = { tx ->
-                                        editingTx = tx
-                                        showAddSheet = true
-                                    },
-                                    onDeleteTx = { tx ->
-                                        vm.deleteTransaction(tx)
-                                        homeSnackbarScope.launch {
-                                            homeSnackbarHostState.currentSnackbarData?.dismiss()
-                                            val res = homeSnackbarHostState.showSnackbar(
-                                                message = "Deleted ${tx.title.ifBlank { "transaction" }}",
-                                                actionLabel = "Undo",
-                                                duration = SnackbarDuration.Short
-                                            )
-                                            if (res == SnackbarResult.ActionPerformed) {
-                                                vm.restoreTransaction(tx)
-                                            }
-                                        }
-                                    },
-                                    onImportCashewSql = {
-                                        suppressNextRelock = true
-                                        cashewSqlLauncher.launch(arrayOf("*/*"))
-                                    },
-                                    onViewAllTransactions = { tab = 1 },
-                                    onOpenExplore = { activeOverlayRouteKey = LedgeKitRoute.OrderVault.route },
-                                    onOpenMileage = { activeOverlayRouteKey = LedgeKitRoute.Mileage.route },
-                                    onOpenBills = { activeOverlayRouteKey = LedgeKitRoute.Bills.route },
-                                    onOpenSplits = { activeOverlayRouteKey = LedgeKitRoute.Splits.route },
-                                    onOpenWeight = { activeOverlayRouteKey = LedgeKitRoute.WeightTracker.route },
-                                    onOpenAskLedgeKit = { showAskLedgeKit = true },
-                                    onOpenBusinessHub = { activeOverlayRouteKey = LedgeKitRoute.BusinessHub.route },
-                                    onFabVisibleChange = { homeFabVisible = it }
-                                )
-                                1 -> CalendarScreen(
-                                    state = state,
-                                    onEditTx = { tx ->
-                                        editingTx = tx
-                                        showAddSheet = true
-                                    },
-                                    onDeleteTx = vm::deleteTransaction,
-                                    onRestoreTx = vm::restoreTransaction,
-                                    onBulkDeleteTx = vm::bulkDeleteTransactions,
-                                    onBulkUpdateCategory = vm::bulkUpdateCategory
-                                )
-                                2 -> BudgetsGoalsScreen(
-                                    state = state,
-                                    onAddBudget = { name, limit, catId, color -> vm.addBudget(name, limit, catId, color) },
-                                    onDeleteBudget = vm::deleteBudget,
-                                    onAddGoal = { name, target, saved, color -> vm.addGoal(name, target, saved, color) },
-                                    onContributeGoal = vm::contributeToGoal,
-                                    onDeleteGoal = vm::deleteGoal
-                                )
-                                3 -> AnalyticsScreen(state = state, loadSqlPeriodTotals = vm::loadSqlPeriodTotals)
-                                4 -> SettingsScreen(
-                                    state = state,
-                                    onToggleDark = vm::toggleDarkTheme,
-                                    onUpdateDisplayName = vm::updateDisplayName,
-                                    onReplayWalkthrough = vm::replayOnboarding,
-                                    onOpenMileage = { activeOverlayRouteKey = LedgeKitRoute.Mileage.route },
-                                    onOpenBills = { activeOverlayRouteKey = LedgeKitRoute.Bills.route },
-                                    onOpenSplits = { activeOverlayRouteKey = LedgeKitRoute.Splits.route },
-                                    onOpenWeight = { activeOverlayRouteKey = LedgeKitRoute.WeightTracker.route },
-                                    onOpenAskLedgeKit = { showAskLedgeKit = true },
-                                    onOpenBusinessHub = { activeOverlayRouteKey = LedgeKitRoute.BusinessHub.route },
-                                    onToggleBiometricLock = { enable ->
-                                        if (enable) {
-                                            if (!canUseBiometricAuth()) {
-                                                Toast.makeText(
-                                                    context,
-                                                    "Set up a fingerprint or screen lock in Android Settings first.",
-                                                    Toast.LENGTH_LONG
-                                                ).show()
-                                            } else {
-                                                launchBiometricPrompt(
-                                                    title = "Enable Fingerprint Lock",
-                                                    subtitle = "Confirm your fingerprint to lock LedgeKit",
-                                                    onSuccess = {
-                                                        vm.setBiometricLockEnabled(true)
-                                                        isUnlocked = true
-                                                        Toast.makeText(context, "Fingerprint lock enabled", Toast.LENGTH_SHORT).show()
-                                                    },
-                                                    onError = { msg ->
-                                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                                    }
-                                                )
-                                            }
-                                        } else {
-                                            vm.setBiometricLockEnabled(false)
-                                            isUnlocked = true
-                                            Toast.makeText(context, "Fingerprint lock disabled", Toast.LENGTH_SHORT).show()
-                                        }
-                                    },
-                                    onSelectAccent = vm::setAccentColor,
-                                    onAddWallet = { name, bal, color -> vm.addWallet(name, bal, color) },
-                                    onUpdateWallet = vm::updateWallet,
-                                    onDeleteWallet = { id ->
-                                        vm.deleteWalletSafe(id) { _, msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
-                                    },
-                                    onAddCategory = vm::addCategory,
-                                    onUpdateCategory = vm::updateCategory,
-                                    onDeleteCategory = { id ->
-                                        vm.deleteCategorySafe(id) { _, msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
-                                    },
-                                    onMergeCategories = { fromId, toId ->
-                                        vm.mergeCategories(fromId, toId) { _, msg ->
-                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                        }
-                                    },
-                                    onAddAssociatedTitle = vm::addAssociatedTitle,
-                                    onDeleteAssociatedTitle = vm::deleteAssociatedTitle,
-                                    onAddBudget = { name, limit, catId, color -> vm.addBudget(name, limit, catId, color) },
-                                    onUpdateBudget = vm::updateBudget,
-                                    onDeleteBudget = vm::deleteBudget,
-                                    onAddGoal = { name, target, saved, color -> vm.addGoal(name, target, saved, color) },
-                                    onUpdateGoal = vm::updateGoal,
-                                    onDeleteGoal = vm::deleteGoal,
-                                    onMarkTxPaid = vm::markTransactionPaid,
-                                    onEditTx = { tx ->
-                                        editingTx = tx
-                                        showAddSheet = true
-                                    },
-                                    onNavigateToCalendar = { tab = 1 },
-                                    onNavigateToBudgets = { tab = 2 },
-                                    onNavigateToInsights = { tab = 3 },
-                                    onImportCashewSql = {
-                                        suppressNextRelock = true
-                                        cashewSqlLauncher.launch(arrayOf("*/*"))
-                                    },
-                                    onExportCashewSql = {
-                                        suppressNextRelock = true
-                                        exportSqlLauncher.launch("ledgekit-cashew-export.sql")
-                                    },
-                                    onExportLocalJson = {
-                                        suppressNextRelock = true
-                                        exportLocalJsonLauncher.launch("ledgekit-backup.json")
-                                    },
-                                    onImportLocalJson = {
-                                        suppressNextRelock = true
-                                        importLocalJsonLauncher.launch(arrayOf("application/json", "text/*"))
-                                    },
-                                    onBackupDriveJson = { requestGoogleAuth(DriveAction.BACKUP) },
-                                    onRestoreDriveJson = { requestGoogleAuth(DriveAction.RESTORE) },
-                                    onSignOut = {
-                                        if (state.userEmail == "offline@local" || state.userEmail.isNullOrBlank()) {
-                                            requestGoogleAuth(DriveAction.SIGN_IN)
-                                        } else {
-                                            vm.signOutGoogle()
-                                            Toast.makeText(context, "Disconnected Google Drive • Running in Local Mode", Toast.LENGTH_SHORT).show()
-                                        }
-                                    },
-                                    onExportCsv = {
-                                        suppressNextRelock = true
-                                        exportCsvLauncher.launch("ledgekit-ledger.csv")
-                                    },
-                                    onImportCsv = {
-                                        suppressNextRelock = true
-                                        importCsvLauncher.launch(arrayOf("text/*", "application/csv"))
+                            bottomBar = {
+                                if (isTopLevelTab && !isImeVisible) {
+                                    val navHome = stringResource(R.string.nav_home)
+                                    val navActivity = stringResource(R.string.nav_activity)
+                                    val navBudgets = stringResource(R.string.nav_budgets)
+                                    val navInsights = stringResource(R.string.nav_insights)
+                                    val navMore = stringResource(R.string.nav_more)
+                                    val navItems = remember(navHome, navActivity, navBudgets, navInsights, navMore) {
+                                        listOf(
+                                            LedgeKitNavItem(0, navHome, Icons.Default.Home),
+                                            LedgeKitNavItem(1, navActivity, Icons.AutoMirrored.Filled.ReceiptLong),
+                                            LedgeKitNavItem(2, navBudgets, Icons.Default.PieChart),
+                                            LedgeKitNavItem(3, navInsights, Icons.Default.Analytics),
+                                            LedgeKitNavItem(4, navMore, Icons.Default.MoreHoriz)
+                                        )
                                     }
+                                    LedgeKitFloatingNavBar(
+                                        items = navItems,
+                                        selectedIndex = activeTabIndex ?: 0,
+                                        onSelect = { navigateToTab(it) },
+                                        modifier = Modifier.navigationBarsPadding(),
+                                        onCenterAction = {
+                                            editingTx = null
+                                            showAddSheet = true
+                                        }
+                                    )
+                                }
+                            }
+                        ) { padding ->
+                            NavHost(
+                                navController = navController,
+                                startDestination = LedgeKitRoute.Home.route,
+                                modifier = Modifier.padding(if (isTopLevelTab) padding else PaddingValues(0.dp)),
+                                enterTransition = { fadeIn(LedgeKitMotion.layoutTween()) },
+                                exitTransition = { fadeOut(LedgeKitMotion.stateTween()) }
+                            ) {
+                                composable(LedgeKitRoute.Home.route) {
+                                    HomeScreen(
+                                        state = state,
+                                        pagedTransactions = vm.pagedTransactions,
+                                        onSelectWallet = vm::selectWallet,
+                                        onMarkPaid = vm::markTransactionPaid,
+                                        onEditTx = { tx ->
+                                            editingTx = tx
+                                            showAddSheet = true
+                                        },
+                                        onDeleteTx = { tx ->
+                                            vm.deleteTransaction(tx)
+                                            homeSnackbarScope.launch {
+                                                homeSnackbarHostState.currentSnackbarData?.dismiss()
+                                                val res = homeSnackbarHostState.showSnackbar(
+                                                    message = "Deleted ${tx.title.ifBlank { "transaction" }}",
+                                                    actionLabel = "Undo",
+                                                    duration = SnackbarDuration.Short
+                                                )
+                                                if (res == SnackbarResult.ActionPerformed) {
+                                                    vm.restoreTransaction(tx)
+                                                }
+                                            }
+                                        },
+                                        onImportCashewSql = {
+                                            suppressNextRelock = true
+                                            cashewSqlLauncher.launch(arrayOf("*/*"))
+                                        },
+                                        onViewAllTransactions = { navigateToTab(1) },
+                                        onOpenExplore = { navigateToOverlay(LedgeKitRoute.OrderVault) },
+                                        onOpenMileage = { navigateToOverlay(LedgeKitRoute.Mileage) },
+                                        onOpenBills = { navigateToOverlay(LedgeKitRoute.Bills) },
+                                        onOpenSplits = { navigateToOverlay(LedgeKitRoute.Splits) },
+                                        onOpenWeight = { navigateToOverlay(LedgeKitRoute.WeightTracker) },
+                                        onOpenAskLedgeKit = { showAskLedgeKit = true },
+                                        onOpenBusinessHub = { navigateToOverlay(LedgeKitRoute.BusinessHub) },
+                                        onFabVisibleChange = { homeFabVisible = it }
+                                    )
+                                }
+                                composable(LedgeKitRoute.Calendar.route) {
+                                    CalendarScreen(
+                                        state = state,
+                                        onEditTx = { tx ->
+                                            editingTx = tx
+                                            showAddSheet = true
+                                        },
+                                        onDeleteTx = vm::deleteTransaction,
+                                        onRestoreTx = vm::restoreTransaction,
+                                        onBulkDeleteTx = vm::bulkDeleteTransactions,
+                                        onBulkUpdateCategory = vm::bulkUpdateCategory
+                                    )
+                                }
+                                composable(LedgeKitRoute.Budgets.route) {
+                                    BudgetsGoalsScreen(
+                                        state = state,
+                                        onAddBudget = { name, limit, catId, color -> vm.addBudget(name, limit, catId, color) },
+                                        onDeleteBudget = vm::deleteBudget,
+                                        onAddGoal = { name, target, saved, color -> vm.addGoal(name, target, saved, color) },
+                                        onContributeGoal = vm::contributeToGoal,
+                                        onDeleteGoal = vm::deleteGoal
+                                    )
+                                }
+                                composable(LedgeKitRoute.Analytics.route) {
+                                    AnalyticsScreen(state = state, loadSqlPeriodTotals = vm::loadSqlPeriodTotals)
+                                }
+                                composable(LedgeKitRoute.Settings.route) {
+                                    SettingsScreen(
+                                        state = state,
+                                        onToggleDark = vm::toggleDarkTheme,
+                                        onUpdateDisplayName = vm::updateDisplayName,
+                                        onReplayWalkthrough = vm::replayOnboarding,
+                                        onOpenMileage = { navigateToOverlay(LedgeKitRoute.Mileage) },
+                                        onOpenBills = { navigateToOverlay(LedgeKitRoute.Bills) },
+                                        onOpenSplits = { navigateToOverlay(LedgeKitRoute.Splits) },
+                                        onOpenWeight = { navigateToOverlay(LedgeKitRoute.WeightTracker) },
+                                        onOpenAskLedgeKit = { showAskLedgeKit = true },
+                                        onOpenBusinessHub = { navigateToOverlay(LedgeKitRoute.BusinessHub) },
+                                        onToggleBiometricLock = { enable ->
+                                            if (enable) {
+                                                if (!canUseBiometricAuth()) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Set up a fingerprint or screen lock in Android Settings first.",
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                } else {
+                                                    launchBiometricPrompt(
+                                                        title = "Enable Fingerprint Lock",
+                                                        subtitle = "Confirm your fingerprint to lock LedgeKit",
+                                                        onSuccess = {
+                                                            vm.setBiometricLockEnabled(true)
+                                                            isUnlocked = true
+                                                            Toast.makeText(context, "Fingerprint lock enabled", Toast.LENGTH_SHORT).show()
+                                                        },
+                                                        onError = { msg ->
+                                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    )
+                                                }
+                                            } else {
+                                                vm.setBiometricLockEnabled(false)
+                                                isUnlocked = true
+                                                Toast.makeText(context, "Fingerprint lock disabled", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        onSelectAccent = vm::setAccentColor,
+                                        onAddWallet = { name, bal, color -> vm.addWallet(name, bal, color) },
+                                        onUpdateWallet = vm::updateWallet,
+                                        onDeleteWallet = { id ->
+                                            vm.deleteWalletSafe(id) { _, msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
+                                        },
+                                        onAddCategory = vm::addCategory,
+                                        onUpdateCategory = vm::updateCategory,
+                                        onDeleteCategory = { id ->
+                                            vm.deleteCategorySafe(id) { _, msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
+                                        },
+                                        onMergeCategories = { fromId, toId ->
+                                            vm.mergeCategories(fromId, toId) { _, msg ->
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        onAddAssociatedTitle = vm::addAssociatedTitle,
+                                        onDeleteAssociatedTitle = vm::deleteAssociatedTitle,
+                                        onAddBudget = { name, limit, catId, color -> vm.addBudget(name, limit, catId, color) },
+                                        onUpdateBudget = vm::updateBudget,
+                                        onDeleteBudget = vm::deleteBudget,
+                                        onAddGoal = { name, target, saved, color -> vm.addGoal(name, target, saved, color) },
+                                        onUpdateGoal = vm::updateGoal,
+                                        onDeleteGoal = vm::deleteGoal,
+                                        onMarkTxPaid = vm::markTransactionPaid,
+                                        onEditTx = { tx ->
+                                            editingTx = tx
+                                            showAddSheet = true
+                                        },
+                                        onNavigateToCalendar = { navigateToTab(1) },
+                                        onNavigateToBudgets = { navigateToTab(2) },
+                                        onNavigateToInsights = { navigateToTab(3) },
+                                        onImportCashewSql = {
+                                            suppressNextRelock = true
+                                            cashewSqlLauncher.launch(arrayOf("*/*"))
+                                        },
+                                        onExportCashewSql = {
+                                            suppressNextRelock = true
+                                            exportSqlLauncher.launch("ledgekit-cashew-export.sql")
+                                        },
+                                        onExportLocalJson = {
+                                            suppressNextRelock = true
+                                            exportLocalJsonLauncher.launch("ledgekit-backup.json")
+                                        },
+                                        onImportLocalJson = {
+                                            suppressNextRelock = true
+                                            importLocalJsonLauncher.launch(arrayOf("application/json", "text/*"))
+                                        },
+                                        onBackupDriveJson = { requestGoogleAuth(DriveAction.BACKUP) },
+                                        onRestoreDriveJson = { requestGoogleAuth(DriveAction.RESTORE) },
+                                        onSignOut = {
+                                            if (state.userEmail == "offline@local" || state.userEmail.isNullOrBlank()) {
+                                                requestGoogleAuth(DriveAction.SIGN_IN)
+                                            } else {
+                                                vm.signOutGoogle()
+                                                Toast.makeText(context, "Disconnected Google Drive • Running in Local Mode", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        onExportCsv = {
+                                            suppressNextRelock = true
+                                            exportCsvLauncher.launch("ledgekit-ledger.csv")
+                                        },
+                                        onImportCsv = {
+                                            suppressNextRelock = true
+                                            importCsvLauncher.launch(arrayOf("text/*", "application/csv"))
+                                        }
+                                    )
+                                }
+                                composable(LedgeKitRoute.OrderVault.route) {
+                                    OrderVaultScreen(
+                                        wallets = state.wallets,
+                                        categories = state.categories,
+                                        existingTransactions = state.transactions,
+                                        defaultWalletId = state.selectedWalletId,
+                                        onBack = { navController.popBackStack() },
+                                        onDownloadCsv = { csv ->
+                                            pendingVaultCsv = csv
+                                            suppressNextRelock = true
+                                            exportVaultCsvLauncher.launch("ordervault-orders.csv")
+                                        },
+                                        onDownloadJson = { json ->
+                                            pendingVaultJson = json
+                                            suppressNextRelock = true
+                                            exportVaultJsonLauncher.launch("ordervault-orders.json")
+                                        },
+                                        onImportToLedger = { vaultOrders, targetWalletId, targetCategoryId, isAuto ->
+                                            vm.importOrderVaultOrders(
+                                                vaultOrders = vaultOrders,
+                                                targetWalletId = targetWalletId,
+                                                targetCategoryId = targetCategoryId,
+                                                isAuto = isAuto
+                                            ) { inserted, skippedExisting, skippedUndated ->
+                                                if (!isAuto) {
+                                                    val msg = when {
+                                                        inserted > 0 && skippedUndated > 0 ->
+                                                            "Synced $inserted orders ($skippedUndated skipped: missing date)"
+                                                        inserted > 0 ->
+                                                            "Synced $inserted OrderVault orders into LedgeKit!"
+                                                        skippedUndated > 0 ->
+                                                            "Skipped $skippedUndated orders with unknown date."
+                                                        skippedExisting > 0 ->
+                                                            "Selected orders are already in LedgeKit."
+                                                        else ->
+                                                            "No valid orders to sync."
+                                                    }
+                                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                                }
+                                            }
+                                        },
+                                        onPurgeFailedOrderIds = { failedIds ->
+                                            vm.purgeFailedOrderVaultTransactions(failedIds)
+                                        },
+                                        onRepairSyncedData = {
+                                            vm.repairAlreadySyncedOrderVaultData { s ->
+                                                val msg = "Repaired! Categories: ${s.updatedCategories}, Dates: ${s.fixedDates}, Duplicates: ${s.removedDuplicates}, Failed/Cancelled removed: ${s.removedFailed}, Undated: ${s.removedInvalidDates}"
+                                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                            }
+                                        },
+                                        onMergeOrderIntoTx = { vo, tx, onDone ->
+                                            vm.mergeOrderIntoExistingTx(vo, tx, updateTitle = false, onDone = onDone)
+                                        },
+                                        onMergeOrdersIntoTx = { vos, tx, onDone ->
+                                            vm.mergeOrdersIntoExistingTx(vos, tx, updateTitle = false, onDone = onDone)
+                                        },
+                                        onAutoReconcileOldRecords = { vaultOrders, onDone ->
+                                            vm.autoMatchAndUpdateOldRecords(vaultOrders, onDone)
+                                        },
+                                        onRemoveAllSyncedData = {
+                                            vm.removeAllOrderVaultSyncedTransactions { count ->
+                                                Toast.makeText(context, "Removed $count OrderVault-synced entries. Ready to re-sync cleanly!", Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    )
+                                }
+                                composable(LedgeKitRoute.Mileage.route) {
+                                    MileageCalculatorScreen(
+                                        wallets = state.wallets,
+                                        categories = state.categories,
+                                        defaultWalletId = state.selectedWalletId,
+                                        autoOpenOdometerScanner = autoOpenOdometerScanner,
+                                        onBack = {
+                                            autoOpenOdometerScanner = false
+                                            navController.popBackStack()
+                                        },
+                                        onLogFuelExpenseToLedger = { tx -> vm.addTransactions(listOf(tx)) }
+                                    )
+                                }
+                                composable(LedgeKitRoute.Bills.route) {
+                                    RecurringBillsScreen(
+                                        wallets = state.wallets,
+                                        categories = state.categories,
+                                        defaultWalletId = state.selectedWalletId,
+                                        onBack = { navController.popBackStack() },
+                                        onLogBillToLedger = { tx -> vm.addTransactions(listOf(tx)) }
+                                    )
+                                }
+                                composable(LedgeKitRoute.Splits.route) {
+                                    SplitBillsScreen(
+                                        wallets = state.wallets,
+                                        categories = state.categories,
+                                        defaultWalletId = state.selectedWalletId,
+                                        initialSelectedGroupId = deepLinkedSplitGroupId,
+                                        onBack = {
+                                            deepLinkedSplitGroupId = null
+                                            navController.popBackStack()
+                                        },
+                                        onLogSettlementToLedger = { tx -> vm.addTransactions(listOf(tx)) }
+                                    )
+                                }
+                                composable(LedgeKitRoute.WeightTracker.route) {
+                                    WeightTrackerScreen(
+                                        isDriveConnected = !state.userEmail.isNullOrBlank() && !state.userEmail.equals("offline@local", ignoreCase = true),
+                                        onBack = { navController.popBackStack() },
+                                        onBackupDriveNow = { requestGoogleAuth(DriveAction.BACKUP) }
+                                    )
+                                }
+                                composable(LedgeKitRoute.BusinessHub.route) {
+                                    BusinessAndNetWorthScreen(
+                                        state = state,
+                                        onBack = { navController.popBackStack() },
+                                        onOpenAskLedgeKit = { showAskLedgeKit = true }
+                                    )
+                                }
+                            }
+
+                            if (showAddSheet) {
+                                AddTransactionSheet(
+                                    state = state,
+                                    initialTx = editingTx,
+                                    onDismiss = {
+                                        showAddSheet = false
+                                        editingTx = null
+                                    },
+                                    onSaveBatch = vm::addTransactions,
+                                    onUpdateTx = vm::updateTransaction,
+                                    onSaveSmart = vm::saveTransactionsSmart,
+                                    onUpdateSmart = vm::updateTransactionSmart
                                 )
                             }
-                        }
-
-                        if (showAddSheet) {
-                            AddTransactionSheet(
-                                state = state,
-                                initialTx = editingTx,
-                                onDismiss = {
-                                    showAddSheet = false
-                                    editingTx = null
-                                },
-                                onSaveBatch = vm::addTransactions,
-                                onUpdateTx = vm::updateTransaction,
-                                onSaveSmart = vm::saveTransactionsSmart,
-                                onUpdateSmart = vm::updateTransactionSmart
-                            )
-                        }
-                    }
-                        }
                         }
 
                         if (showAskLedgeKit) {

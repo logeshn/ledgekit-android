@@ -2,6 +2,7 @@ package com.ledgekit.app.data
 
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Ignore
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
@@ -14,14 +15,29 @@ object TxType {
 }
 
 @Entity(tableName = "wallets")
-data class WalletEntity(
+data class WalletEntity @Ignore constructor(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val currencySymbol: String = "₹",
-    val initialBalance: Double = 0.0,
+    @Ignore val initialBalance: Double = 0.0,
     val colorHex: Long = 0xFF6366F1,
-    val initialBalancePaise: Long = 0L
-)
+    val initialBalancePaise: Long = Money.toPaise(initialBalance)
+) {
+    constructor(
+        id: Long,
+        name: String,
+        currencySymbol: String,
+        colorHex: Long,
+        initialBalancePaise: Long
+    ) : this(
+        id = id,
+        name = name,
+        currencySymbol = currencySymbol,
+        initialBalance = Money.fromPaise(initialBalancePaise),
+        colorHex = colorHex,
+        initialBalancePaise = initialBalancePaise
+    )
+}
 
 @Entity(
     tableName = "categories",
@@ -71,14 +87,14 @@ data class CategoryEntity(
         Index(value = ["walletId", "type", "dateMillis"])
     ]
 )
-data class TransactionEntity(
+data class TransactionEntity @Ignore constructor(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val walletId: Long,
     val toWalletId: Long? = null,
     val categoryId: Long,
     val title: String,
     val note: String = "",
-    val amount: Double,
+    @Ignore val amount: Double,
     val type: String = TxType.EXPENSE,
     val dateMillis: Long = System.currentTimeMillis(),
     val isPaid: Boolean = true,
@@ -86,8 +102,41 @@ data class TransactionEntity(
     val recurringDays: Int = 30,
     val sourceOrderId: String? = null,
     val recurringAnchorDay: Int? = null,
-    val amountPaise: Long = 0L
-)
+    val amountPaise: Long = Money.toPaise(amount)
+) {
+    constructor(
+        id: Long,
+        walletId: Long,
+        toWalletId: Long?,
+        categoryId: Long,
+        title: String,
+        note: String,
+        type: String,
+        dateMillis: Long,
+        isPaid: Boolean,
+        isRecurring: Boolean,
+        recurringDays: Int,
+        sourceOrderId: String?,
+        recurringAnchorDay: Int?,
+        amountPaise: Long
+    ) : this(
+        id = id,
+        walletId = walletId,
+        toWalletId = toWalletId,
+        categoryId = categoryId,
+        title = title,
+        note = note,
+        amount = Money.fromPaise(amountPaise),
+        type = type,
+        dateMillis = dateMillis,
+        isPaid = isPaid,
+        isRecurring = isRecurring,
+        recurringDays = recurringDays,
+        sourceOrderId = sourceOrderId,
+        recurringAnchorDay = recurringAnchorDay,
+        amountPaise = amountPaise
+    )
+}
 
 @Entity(
     tableName = "budgets",
@@ -107,27 +156,62 @@ data class TransactionEntity(
     ],
     indices = [Index(value = ["categoryId"]), Index(value = ["walletId"])]
 )
-data class BudgetEntity(
+data class BudgetEntity @Ignore constructor(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    val limitAmount: Double,
+    @Ignore val limitAmount: Double,
     val categoryId: Long? = null,
     val colorHex: Long = 0xFF10B981,
     val periodDays: Int = 30,
     val walletId: Long? = null,
-    val limitAmountPaise: Long = 0L
-)
+    val limitAmountPaise: Long = Money.toPaise(limitAmount)
+) {
+    constructor(
+        id: Long,
+        name: String,
+        categoryId: Long?,
+        colorHex: Long,
+        periodDays: Int,
+        walletId: Long?,
+        limitAmountPaise: Long
+    ) : this(
+        id = id,
+        name = name,
+        limitAmount = Money.fromPaise(limitAmountPaise),
+        categoryId = categoryId,
+        colorHex = colorHex,
+        periodDays = periodDays,
+        walletId = walletId,
+        limitAmountPaise = limitAmountPaise
+    )
+}
 
 @Entity(tableName = "goals")
-data class GoalEntity(
+data class GoalEntity @Ignore constructor(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    val targetAmount: Double,
-    val savedAmount: Double = 0.0,
+    @Ignore val targetAmount: Double,
+    @Ignore val savedAmount: Double = 0.0,
     val colorHex: Long = 0xFF3B82F6,
-    val targetAmountPaise: Long = 0L,
-    val savedAmountPaise: Long = 0L
-)
+    val targetAmountPaise: Long = Money.toPaise(targetAmount),
+    val savedAmountPaise: Long = Money.toPaise(savedAmount)
+) {
+    constructor(
+        id: Long,
+        name: String,
+        colorHex: Long,
+        targetAmountPaise: Long,
+        savedAmountPaise: Long
+    ) : this(
+        id = id,
+        name = name,
+        targetAmount = Money.fromPaise(targetAmountPaise),
+        savedAmount = Money.fromPaise(savedAmountPaise),
+        colorHex = colorHex,
+        targetAmountPaise = targetAmountPaise,
+        savedAmountPaise = savedAmountPaise
+    )
+}
 
 @Entity(
     tableName = "associated_titles",

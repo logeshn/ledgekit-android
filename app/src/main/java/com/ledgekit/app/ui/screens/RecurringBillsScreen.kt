@@ -1,5 +1,8 @@
 package com.ledgekit.app.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.ledgekit.app.R
+
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.ui.theme.D3Colors
 
@@ -129,7 +132,7 @@ fun RecurringBillsScreen(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "Recurring Bills & Subs",
+                            text = stringResource(R.string.screen_recurring_bills),
                             color = D3Colors.DarkTextPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold

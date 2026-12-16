@@ -27,8 +27,10 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.round
 
-class FinanceViewModel(application: Application) : AndroidViewModel(application) {
-    private val container = LedgeKitAppContainer.getInstance(application)
+class FinanceViewModel(
+    application: Application,
+    private val container: LedgeKitAppContainer = LedgeKitAppContainer.getInstance(application)
+) : AndroidViewModel(application) {
     private val db = container.database
     private val dao = container.dao
     private val repository = container.repository

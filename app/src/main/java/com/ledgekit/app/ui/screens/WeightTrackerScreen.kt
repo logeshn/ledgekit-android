@@ -1,5 +1,8 @@
 package com.ledgekit.app.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.ledgekit.app.R
+
 import com.ledgekit.app.ui.theme.D3Colors
 
 import kotlinx.coroutines.Dispatchers
@@ -145,7 +148,7 @@ fun WeightTrackerScreen(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "Weight & BMI Tracker",
+                            text = stringResource(R.string.screen_weight_tracker),
                             color = D3Colors.DarkTextPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold
