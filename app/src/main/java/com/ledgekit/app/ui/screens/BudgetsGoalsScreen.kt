@@ -43,6 +43,7 @@ import androidx.compose.animation.animateContentSize
 import com.ledgekit.app.ui.components.TactileChunkedProgressBar
 import com.ledgekit.app.ui.components.TactileCircularProgressRing
 import com.ledgekit.app.ui.components.TactileSegmentedDotRow
+import com.ledgekit.app.ui.components.TactileSemiCircularArcGauge
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
@@ -152,7 +153,7 @@ fun BudgetsGoalsScreen(
                                     TactileSegmentedDotRow(
                                         filledCount = onTrackCount,
                                         totalCount = heroStatuses.size,
-                                        filledColor = if (overCount > 0) Color(0xFFFCA5A5) else Color.White,
+                                        filledColor = if (overCount > 0) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta,
                                         emptyBorderColor = heroMuted.copy(alpha = 0.45f),
                                         dotSize = 9.dp
                                     )
@@ -169,9 +170,20 @@ fun BudgetsGoalsScreen(
                             progress = overallPct,
                             size = 64.dp,
                             strokeWidth = 6.dp,
-                            activeColor = if (overCount > 0) Color(0xFFFCA5A5) else Color.White,
-                            trackColor = Color.White.copy(alpha = 0.28f),
+                            activeColor = if (overCount > 0) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta,
+                            trackColor = TactileVelocityTokens.limeMeterTrack(),
                             labelColor = heroInk
+                        )
+                    }
+
+                    if (visibleBudgets.isNotEmpty()) {
+                        val pctInt = (overallPct * 100f).toInt()
+                        TactileSemiCircularArcGauge(
+                            progress = overallPct,
+                            centerValue = "$pctInt%",
+                            centerLabel = "of monthly budget",
+                            targetPillText = "Target ${formatINR(totalLimit, state.totalBalanceCurrencySymbol)}",
+                            arcColor = if (overCount > 0) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta
                         )
                     }
 
@@ -179,7 +191,7 @@ fun BudgetsGoalsScreen(
                         progress = overallPct,
                         segments = 6,
                         activeColor = if (overCount > 0) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta,
-                        trackColor = Color.White.copy(alpha = 0.72f),
+                        trackColor = TactileVelocityTokens.limeMeterTrack(),
                         height = 9.dp
                     )
 

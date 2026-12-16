@@ -608,7 +608,7 @@ fun OrderVaultScreen(
                                 size = 42.dp,
                                 strokeWidth = 4.dp,
                                 activeColor = if (isAppCap) Color(0xFF10B981) else TactileVelocityTokens.royalBlueCta,
-                                trackColor = Color.White.copy(alpha = 0.55f),
+                                trackColor = TactileVelocityTokens.limeMeterTrack(),
                                 labelColor = hudInk,
                                 labelOverride = if (isAppCap) "+${swiggyCaptureState.newlyAddedThisSession}" else "+$sessionCapturedNew"
                             )

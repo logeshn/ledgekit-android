@@ -64,6 +64,7 @@ import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.components.TactileChunkedProgressBar
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
+import com.ledgekit.app.ui.components.TactileBentoMetricTile
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.LedgeKitHeroTitle
 import com.ledgekit.app.ui.components.d3HairlineBorderColor
@@ -512,9 +513,9 @@ fun HomeScreen(
                 val heroInk = TactileVelocityTokens.skyHeroInk()
                 val heroMuted = TactileVelocityTokens.skyHeroMutedInk()
                 val heroBarColor = when {
-                    isOverBudget -> Color(0xFFFCA5A5)
-                    isAheadOfPace -> Color(0xFFFDE68A)
-                    else -> Color.White
+                    isOverBudget -> Color(0xFFEF4444)
+                    isAheadOfPace -> Color(0xFFF59E0B)
+                    else -> TactileVelocityTokens.royalBlueCta
                 }
                 Surface(
                     shape = RoundedCornerShape(24.dp),
@@ -547,8 +548,8 @@ fun HomeScreen(
                             )
                             TactileFloatingPillBadge(
                                 text = "$paceLabel • $daysRemaining ${if (daysRemaining == 1) "day" else "days"} left",
-                                containerColor = TactileVelocityTokens.royalFrostedPillBg(),
-                                contentColor = if (isOverBudget) Color(0xFFFCA5A5) else heroInk
+                                containerColor = if (isOverBudget) TactileVelocityTokens.pastelRoseBg() else TactileVelocityTokens.royalFrostedPillBg(),
+                                contentColor = if (isOverBudget) TactileVelocityTokens.pastelRoseText() else TactileVelocityTokens.softIceBlueInk()
                             )
                         }
 
@@ -579,7 +580,7 @@ fun HomeScreen(
                                 size = 64.dp,
                                 strokeWidth = 6.dp,
                                 activeColor = heroBarColor,
-                                trackColor = Color.White.copy(alpha = 0.28f),
+                                trackColor = TactileVelocityTokens.limeMeterTrack(),
                                 labelColor = heroInk,
                                 labelOverride = "$budgetPct%"
                             )
@@ -590,7 +591,7 @@ fun HomeScreen(
                             progress = spendFraction,
                             segments = 6,
                             activeColor = heroBarColor,
-                            trackColor = if (homeCs.isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.78f),
+                            trackColor = TactileVelocityTokens.limeMeterTrack(),
                             height = 8.dp
                         )
 
@@ -649,82 +650,33 @@ fun HomeScreen(
                     }
                 }
 
-                // Lent & Borrowed Cards Row
+                // Lent & Borrowed Bento Metric Tiles Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = homeCs.surfaceSecondary,
-                        border = BorderStroke(1.dp, homeCs.borderPrimary),
+                    TactileBentoMetricTile(
+                        title = "Lent",
+                        value = formatINR(lentTotal, state.totalBalanceCurrencySymbol),
+                        icon = Icons.Default.ArrowUpward,
+                        iconTint = TactileVelocityTokens.pastelEmeraldText(),
+                        iconBg = TactileVelocityTokens.pastelEmeraldBg(),
+                        deltaBadge = "x$lentCount • All Time",
+                        deltaBg = TactileVelocityTokens.pastelEmeraldBg(),
+                        deltaInk = TactileVelocityTokens.pastelEmeraldText(),
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(
-                                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(homeCs.borderPrimary),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = homeCs.textPrimary, modifier = Modifier.size(14.dp))
-                                }
-                                Text("Lent", color = homeCs.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Text(
-                                text = formatINR(lentTotal, state.totalBalanceCurrencySymbol),
-                                color = MaterialTheme.colorScheme.primary,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.align(Alignment.End)
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("x$lentCount", color = homeCs.textTertiary, fontSize = 11.sp)
-                                Text("All Time", color = homeCs.textTertiary, fontSize = 11.sp)
-                            }
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = homeCs.surfaceSecondary,
-                        border = BorderStroke(1.dp, homeCs.borderPrimary),
+                    )
+                    TactileBentoMetricTile(
+                        title = "Borrowed",
+                        value = formatINR(borrowedTotal, state.totalBalanceCurrencySymbol),
+                        icon = Icons.Default.ArrowDownward,
+                        iconTint = TactileVelocityTokens.pastelRoseText(),
+                        iconBg = TactileVelocityTokens.pastelRoseBg(),
+                        deltaBadge = "x$borrowedCount • All Time",
+                        deltaBg = TactileVelocityTokens.pastelRoseBg(),
+                        deltaInk = TactileVelocityTokens.pastelRoseText(),
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(
-                                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(homeCs.borderPrimary),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = homeCs.textPrimary, modifier = Modifier.size(14.dp))
-                                }
-                                Text("Borrowed", color = homeCs.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Text(
-                                text = formatINR(borrowedTotal, state.totalBalanceCurrencySymbol),
-                                color = MaterialTheme.colorScheme.primary,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.align(Alignment.End)
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("x$borrowedCount", color = homeCs.textTertiary, fontSize = 11.sp)
-                                Text("All Time", color = homeCs.textTertiary, fontSize = 11.sp)
-                            }
-                        }
-                    }
+                    )
                 }
 
                 // Balance / Net Trend Line Card

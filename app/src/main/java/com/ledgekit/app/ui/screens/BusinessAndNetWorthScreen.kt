@@ -195,8 +195,8 @@ fun BusinessAndNetWorthScreen(
                             progress = assetShareRatio,
                             size = 60.dp,
                             strokeWidth = 5.5.dp,
-                            activeColor = Color.White,
-                            trackColor = Color.White.copy(alpha = 0.28f),
+                            activeColor = TactileVelocityTokens.royalBlueCta,
+                            trackColor = TactileVelocityTokens.limeMeterTrack(),
                             labelColor = heroInk
                         )
                     }
@@ -242,18 +242,18 @@ fun BusinessAndNetWorthScreen(
                         }
                     }
                     if (netWorth.lentReceivablesPaise > 0L || netWorth.borrowedPayablesPaise > 0L) {
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
+                        HorizontalDivider(color = TactileVelocityTokens.skyHeroBorder())
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Lent (Receivables)", color = heroMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            Text(AskLedgeKitEngine.formatMoney(netWorth.lentReceivablesPaise, netWorth.currencySymbol), color = Color(0xFFBBF7D0), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(AskLedgeKitEngine.formatMoney(netWorth.lentReceivablesPaise, netWorth.currencySymbol), color = bnCs.textSuccess, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Borrowed (Payables)", color = heroMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            Text(AskLedgeKitEngine.formatMoney(netWorth.borrowedPayablesPaise, netWorth.currencySymbol), color = Color(0xFFFEE2E2), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(AskLedgeKitEngine.formatMoney(netWorth.borrowedPayablesPaise, netWorth.currencySymbol), color = bnCs.textError, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     if (netWorth.walletRows.isNotEmpty()) {
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
+                        HorizontalDivider(color = TactileVelocityTokens.skyHeroBorder())
                         netWorth.walletRows.forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(
@@ -264,7 +264,7 @@ fun BusinessAndNetWorthScreen(
                                 )
                                 Text(
                                     text = AskLedgeKitEngine.formatMoney(row.balancePaise, row.wallet.currencySymbol),
-                                    color = if (row.isLiability) Color(0xFFFEE2E2) else heroInk,
+                                    color = if (row.isLiability) bnCs.textError else heroInk,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
                                 )

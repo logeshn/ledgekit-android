@@ -1,3 +1,10 @@
+## [6.0.44] - 2026-12-16 (`versionCode = 231`)
+- **Pearl-White & Indigo-Blue Bento/Gauge Design System**:
+  - **Porcelain & Pearl-White Hero System (`TactileMotionComponents.kt`, all 15 hero screens)**: Transitioned all hero cards from solid dark-blue fills to soft Pearl-White gradients (`#FFFFFF -> #F3F6FF` Light / `#1A2234 -> #141A28` Dark) with crisp lavender-blue hairline borders (`#DCE3F9`), dark ink (`#0F172A`), and Indigo-Blue (`#4F6EF7`) reserved for gauges, dot matrices, progress rings, and primary CTAs.
+  - **New Bento & Gauge Primitives (`TactileMotionComponents.kt`)**: Added `TactileSemiCircularArcGauge` (180-degree Indigo-Blue arc with floating thumb dot & target pill), `TactileDotMatrixProgressBar` (2-row animated Indigo-Blue dot matrix), and `TactileBentoMetricTile` (2x2 Bento card with rounded-square pastel icon badge & delta pill).
+  - **Screen Integrations & Contrast Fixes (`HomeScreen.kt`, `BudgetsGoalsScreen.kt`, `OrderVaultOrdersAndSyncPanel.kt`, `AnalyticsScreen.kt`, `OrderVaultScreen.kt`)**: Wired `TactileBentoMetricTile` for Home `Lent` / `Borrowed` cards, `TactileSemiCircularArcGauge` into the Monthly Budgets hero, `TactileDotMatrixProgressBar` into OrderVault's Ledger Sync Status card, and fixed `AnalyticsScreen` `Excl. Rent/Biz` active pill contrast and `OrderVaultScreen` ring track contrast.
+  - **Expanded Compose UI Instrumented Tests (`LedgeKitUiComponentsInstrumentedTest.kt`)**: Added UI & TalkBack semantics assertions for `TactileSemiCircularArcGauge`, `TactileDotMatrixProgressBar`, and `TactileBentoMetricTile`.
+
 ## [6.0.43] - 2026-12-16 (`versionCode = 230`)
 - **Visual Consistency & Contrast Polish Across All Screens**:
   - **Light Mode Status Bar & Material 3 Chip Theme (`Theme.kt`)**: Added `WindowCompat.getInsetsController` `SideEffect` so Light Mode sets dark status/navigation bar icons (`isAppearanceLightStatusBars = !darkTheme`) and overrode `secondaryContainer` / `onSecondaryContainer` to soft ice-blue (`#EAF1FF` / `#1D4ED8`) so `FilterChip` controls (e.g. Mileage Calculator) no longer render with Material purple defaults.

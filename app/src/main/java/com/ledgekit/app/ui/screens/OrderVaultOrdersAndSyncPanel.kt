@@ -47,6 +47,7 @@ import com.ledgekit.app.ui.theme.D3Colors
 import androidx.compose.animation.animateContentSize
 import com.ledgekit.app.ui.components.TactileAnimatedBreakdownBar
 import com.ledgekit.app.ui.components.TactileCircularProgressRing
+import com.ledgekit.app.ui.components.TactileDotMatrixProgressBar
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileSegmentedDotRow
 import com.ledgekit.app.ui.components.TactileTimelineStep
@@ -218,7 +219,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                         TactileSegmentedDotRow(
                                             filledCount = byPlatform.size,
                                             totalCount = 4,
-                                            filledColor = Color.White,
+                                            filledColor = TactileVelocityTokens.royalBlueCta,
                                             emptyBorderColor = heroMuted.copy(alpha = 0.45f),
                                             dotSize = 8.dp
                                         )
@@ -235,11 +236,16 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 progress = syncRatio,
                                 size = 60.dp,
                                 strokeWidth = 5.5.dp,
-                                activeColor = if (syncRatio >= 0.99f) Color(0xFF86EFAC) else Color.White,
-                                trackColor = Color.White.copy(alpha = 0.28f),
+                                activeColor = if (syncRatio >= 0.99f) Color(0xFF10B981) else TactileVelocityTokens.royalBlueCta,
+                                trackColor = TactileVelocityTokens.limeMeterTrack(),
                                 labelColor = heroInk
                             )
                         }
+
+                        TactileDotMatrixProgressBar(
+                            progress = syncRatio,
+                            activeColor = if (syncRatio >= 0.99f) Color(0xFF10B981) else TactileVelocityTokens.royalBlueCta
+                        )
 
                         Surface(
                             shape = RoundedCornerShape(14.dp),

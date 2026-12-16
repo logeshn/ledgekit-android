@@ -29,7 +29,12 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ledgekit.app.ui.components.LedgeKitFloatingNavBar
 import com.ledgekit.app.ui.components.LedgeKitNavItem
+import androidx.compose.material.icons.filled.ArrowUpward
 import com.ledgekit.app.ui.components.TactileAnimatedBreakdownBar
+import com.ledgekit.app.ui.components.TactileBentoMetricTile
+import com.ledgekit.app.ui.components.TactileDotMatrixProgressBar
+import com.ledgekit.app.ui.components.TactileSemiCircularArcGauge
+import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.TactileChunkedProgressBar
 import com.ledgekit.app.ui.components.TactileCircularProgressRing
 import com.ledgekit.app.ui.components.TactileExpandableAccordionCard
@@ -235,5 +240,40 @@ class LedgeKitUiComponentsInstrumentedTest {
         composeRule.waitForIdle()
         assertTrue("Light theme surface should be brighter than primary text", lightBgLum > lightTextLum + 0.5f)
         assertTrue("Dark theme primary text should be brighter than surface", darkTextLum > darkBgLum + 0.5f)
+    }
+
+    @Test
+    fun bentoGaugeDotMatrixAndBentoTileExposeSemanticsAndClicks() {
+        var tileClicks by mutableIntStateOf(0)
+
+        composeRule.setContent {
+            LedgeKitTheme(darkTheme = false) {
+                Column {
+                    TactileSemiCircularArcGauge(
+                        progress = 0.72f,
+                        centerValue = "72%",
+                        centerLabel = "of monthly budget",
+                        targetPillText = "Target ₹30,000"
+                    )
+                    TactileDotMatrixProgressBar(progress = 0.85f)
+                    TactileBentoMetricTile(
+                        title = "Lent",
+                        value = "₹1,500",
+                        icon = Icons.Default.ArrowUpward,
+                        iconTint = TactileVelocityTokens.pastelEmeraldText(),
+                        iconBg = TactileVelocityTokens.pastelEmeraldBg(),
+                        deltaBadge = "x2 • All Time",
+                        onClick = { tileClicks += 1 }
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Target ₹30,000").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("72%, of monthly budget").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("85 percent progress").assertIsDisplayed()
+        composeRule.onNodeWithText("Lent").performClick()
+        assertEquals(1, tileClicks)
     }
 }

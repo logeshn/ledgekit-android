@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -76,61 +77,69 @@ import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
- * Tactile Electric Royal-Blue visual palette tokens (Porcelain Light-first with cohesive Dark counterparts).
- * Unified across all LedgeKit hero cards, frosted glass pills, active filter chips,
- * spring-tilting selection decks, and animated vertical status timelines.
+ * Tactile Pearl-White & Indigo-Blue Bento Design System Tokens.
+ * Inspired by clean porcelain surfaces (#F7F8FC), soft lavender-blue hairline borders (#DCE3FA),
+ * subtle pearl hero gradients (#FFFFFF -> #F1F4FF), and vibrant Indigo-Blue (#4F6EF7)
+ * reserved for gauges, dot matrices, progress rings, and primary CTAs.
  */
 object TactileVelocityTokens {
-    val royalBlueCta: Color = Color(0xFF2563EB)
+    val royalBlueCta: Color = Color(0xFF4F6EF7)
+    val indigoAccentEnd: Color = Color(0xFF2563EB)
 
-    // Unified Electric Royal-Blue Hero (Light: #2D6BFF -> #1E56F0, Dark: #1D4ED8 -> #1E3A8A)
+    // Pearl-White & Soft Lavender-Blue Hero Card (Light: #FFFFFF -> #F1F5FF, Dark: #171D2B -> #111622)
     @Composable
     fun skyHeroBrush(): Brush {
         val isDark = LedgeKitDesign.colors.isDark
         return if (isDark) {
-            Brush.linearGradient(
-                colors = listOf(Color(0xFF1E40AF), Color(0xFF1D4ED8), Color(0xFF172554))
+            Brush.verticalGradient(
+                colors = listOf(Color(0xFF1A2234), Color(0xFF141A28))
             )
         } else {
-            Brush.linearGradient(
-                colors = listOf(Color(0xFF2D6BFF), Color(0xFF2563EB), Color(0xFF1E56F0))
+            Brush.verticalGradient(
+                colors = listOf(Color(0xFFFFFFFF), Color(0xFFF3F6FF))
             )
         }
     }
 
     @Composable
     fun skyHeroBorder(): Color =
-        if (LedgeKitDesign.colors.isDark) Color(0xFF3B82F6).copy(alpha = 0.45f) else Color(0xFF3B82F6)
+        if (LedgeKitDesign.colors.isDark) Color(0xFF2A3650) else Color(0xFFDCE3F9)
 
     @Composable
-    fun skyHeroInk(): Color = Color.White
+    fun skyHeroInk(): Color =
+        if (LedgeKitDesign.colors.isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
 
     @Composable
-    fun skyHeroMutedInk(): Color = Color.White.copy(alpha = 0.84f)
+    fun skyHeroMutedInk(): Color =
+        if (LedgeKitDesign.colors.isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
 
     @Composable
     fun royalFrostedPillBg(): Color =
-        if (LedgeKitDesign.colors.isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.18f)
+        if (LedgeKitDesign.colors.isDark) Color(0xFF25324D) else Color(0xFFEEF2FF)
 
     @Composable
-    fun royalFrostedPillBorder(): Color = Color.White.copy(alpha = 0.30f)
+    fun royalFrostedPillBorder(): Color =
+        if (LedgeKitDesign.colors.isDark) Color(0xFF3B4E75) else Color(0xFFD4DDFB)
 
     @Composable
     fun softIceBlueBg(): Color =
-        if (LedgeKitDesign.colors.isDark) Color(0xFF1E3A5F) else Color(0xFFEAF1FF)
+        if (LedgeKitDesign.colors.isDark) Color(0xFF1E3A5F) else Color(0xFFEEF2FF)
 
     @Composable
     fun softIceBlueInk(): Color =
-        if (LedgeKitDesign.colors.isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
+        if (LedgeKitDesign.colors.isDark) Color(0xFF93C5FD) else Color(0xFF3B5BDB)
 
     @Composable
     fun skyInnerCardBg(): Color =
-        if (LedgeKitDesign.colors.isDark) Color(0xFF0F172A).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.96f)
+        if (LedgeKitDesign.colors.isDark) Color(0xFF1E273B) else Color(0xFFFFFFFF)
 
-    // Unified Electric Royal-Blue Hero for Calendar, Recurring Bills & More Summary
+    // Unified Pearl-White Hero for Calendar, Recurring Bills & More Summary
     @Composable
     fun limeHeroBrush(): Brush = skyHeroBrush()
 
@@ -138,31 +147,32 @@ object TactileVelocityTokens {
     fun limeHeroBorder(): Color = skyHeroBorder()
 
     @Composable
-    fun limeHeroInk(): Color = Color.White
+    fun limeHeroInk(): Color = skyHeroInk()
 
     @Composable
-    fun limeHeroSubInk(): Color = Color.White.copy(alpha = 0.84f)
+    fun limeHeroSubInk(): Color = skyHeroMutedInk()
 
     @Composable
-    fun limeActiveDayBg(): Color = Color.White
+    fun limeActiveDayBg(): Color = royalBlueCta
 
     @Composable
-    fun limeActiveDayText(): Color = Color(0xFF1D4ED8)
+    fun limeActiveDayText(): Color = Color.White
 
     @Composable
-    fun limeMeterFilled(): Color = Color.White
+    fun limeMeterFilled(): Color = royalBlueCta
 
     @Composable
-    fun limeMeterTrack(): Color = Color.White.copy(alpha = 0.28f)
+    fun limeMeterTrack(): Color =
+        if (LedgeKitDesign.colors.isDark) Color(0xFF2A3650) else Color(0xFFE2E8F0)
 
     @Composable
     fun limeFloatingStripBg(): Color = skyInnerCardBg()
 
     // Soft pastel tag colors for transaction / category pills
     @Composable
-    fun pastelBlueBg(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFF1E3A5F) else Color(0xFFE0EDFF)
+    fun pastelBlueBg(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFF1E3A5F) else Color(0xFFEEF2FF)
     @Composable
-    fun pastelBlueText(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
+    fun pastelBlueText(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFF93C5FD) else Color(0xFF3B5BDB)
 
     @Composable
     fun pastelGreenBg(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFF143A24) else Color(0xFFDCFCE7)
@@ -175,13 +185,13 @@ object TactileVelocityTokens {
     fun pastelAmberText(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFFFCD34D) else Color(0xFFB45309)
 
     @Composable
-    fun pastelRoseBg(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFF3E1929) else Color(0xFFFCE7F3)
+    fun pastelRoseBg(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFF3E1929) else Color(0xFFFEE2E2)
     @Composable
-    fun pastelRoseText(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFFF9A8D4) else Color(0xFFBE185D)
+    fun pastelRoseText(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFFF9A8D4) else Color(0xFFB91C1C)
 }
 
 /**
- * Translucent frosted-glass pill badge designed for Electric Royal-Blue hero cards.
+ * Soft indigo-tinted pill badge for Pearl-White hero cards.
  */
 @Composable
 fun TactileFrostedPill(
@@ -196,7 +206,7 @@ fun TactileFrostedPill(
     ) {
         Text(
             text = text,
-            color = Color.White,
+            color = TactileVelocityTokens.softIceBlueInk(),
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -207,7 +217,249 @@ fun TactileFrostedPill(
 }
 
 /**
- * Solid Electric Royal-Blue active / white-bordered inactive filter pill chip with spring press
+ * Clean 180-degree Indigo-Blue semi-circular arc gauge with a floating white thumb dot
+ * and tabular center metric (inspired by On-time delivery & Screen-time arc gauges).
+ */
+@Composable
+fun TactileSemiCircularArcGauge(
+    progress: Float,
+    centerValue: String,
+    centerLabel: String,
+    modifier: Modifier = Modifier,
+    targetPillText: String? = null,
+    arcColor: Color = TactileVelocityTokens.royalBlueCta,
+    trackColor: Color = TactileVelocityTokens.limeMeterTrack()
+) {
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { revealed = true }
+    val animatedProgress by animateFloatAsState(
+        targetValue = if (revealed) progress.coerceIn(0f, 1f) else 0f,
+        animationSpec = D3Springs.spec(D3SpringPreset.SETTLE),
+        label = "semiArcGauge"
+    )
+    val cs = LedgeKitDesign.colors
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = "$centerValue, $centerLabel"
+            },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        if (targetPillText != null) {
+            TactileFrostedPill(text = targetPillText, modifier = Modifier.padding(bottom = 6.dp))
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(128.dp),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .width(216.dp)
+                    .height(114.dp)
+            ) {
+                val strokePx = 14.dp.toPx()
+                val arcDiameter = size.width - strokePx
+                val topLeft = Offset(strokePx / 2f, strokePx / 2f)
+                val arcSize = Size(arcDiameter, arcDiameter)
+
+                drawArc(
+                    color = trackColor,
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+                if (animatedProgress > 0.005f) {
+                    drawArc(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(Color(0xFF818CF8), arcColor)
+                        ),
+                        startAngle = 180f,
+                        sweepAngle = 180f * animatedProgress,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    )
+                }
+                val angleRad = PI + (PI * animatedProgress)
+                val radius = arcDiameter / 2f
+                val centerX = size.width / 2f
+                val centerY = strokePx / 2f + radius
+                val thumbX = centerX + (radius * cos(angleRad)).toFloat()
+                val thumbY = centerY + (radius * sin(angleRad)).toFloat()
+                drawCircle(
+                    color = Color.White,
+                    radius = 9.dp.toPx(),
+                    center = Offset(thumbX, thumbY)
+                )
+                drawCircle(
+                    color = arcColor,
+                    radius = 4.dp.toPx(),
+                    center = Offset(thumbX, thumbY)
+                )
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(bottom = 6.dp)
+            ) {
+                Text(
+                    text = centerValue,
+                    color = cs.textPrimary,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = LedgeKitTextStyles.Heading4.copy(fontFeatureSettings = "tnum")
+                )
+                Text(
+                    text = centerLabel,
+                    color = cs.textSecondary,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Tactile 2-row dot-matrix progress bar with animated indigo-blue filled dots.
+ */
+@Composable
+fun TactileDotMatrixProgressBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    columns: Int = 20,
+    rows: Int = 2,
+    activeColor: Color = TactileVelocityTokens.royalBlueCta,
+    trackColor: Color = TactileVelocityTokens.limeMeterTrack()
+) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = D3Springs.spec(D3SpringPreset.SETTLE),
+        label = "dotMatrixProgress"
+    )
+    val filledCols = (animatedProgress * columns).roundToInt().coerceIn(0, columns)
+    val pctValue = (progress.coerceIn(0f, 1f) * 100f).roundToInt()
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = "$pctValue percent progress"
+            },
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        for (r in 0 until rows) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                for (c in 0 until columns) {
+                    val isFilled = c < filledCols
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(if (isFilled) activeColor else trackColor)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Clean 2x2 Bento Metric Tile with rounded-square tinted icon badge, tabular figure, and delta pill.
+ */
+@Composable
+fun TactileBentoMetricTile(
+    title: String,
+    value: String,
+    icon: ImageVector,
+    iconTint: Color,
+    iconBg: Color,
+    modifier: Modifier = Modifier,
+    deltaBadge: String? = null,
+    deltaBg: Color = TactileVelocityTokens.pastelBlueBg(),
+    deltaInk: Color = TactileVelocityTokens.pastelBlueText(),
+    onClick: (() -> Unit)? = null
+) {
+    val cs = LedgeKitDesign.colors
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = cs.surfacePrimary,
+        border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(iconBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                if (deltaBadge != null) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = deltaBg
+                    ) {
+                        Text(
+                            text = deltaBadge,
+                            color = deltaInk,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    color = cs.textSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = value,
+                    color = cs.textPrimary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = LedgeKitTextStyles.Title1.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Solid Indigo-Blue active / crisp white-bordered inactive filter pill chip with spring press
  * and merged TalkBack selected state.
  */
 @Composable
@@ -273,7 +525,7 @@ fun TactileFilterPillChip(
 }
 
 /**
- * Tactile spring-tilting selectable card with animated Royal-Blue border and checkmark badge.
+ * Tactile spring-tilting selectable card with animated Indigo-Blue border and checkmark badge.
  */
 @Composable
 fun TactileSelectableTiltCard(
@@ -350,7 +602,7 @@ fun TactileSelectableTiltCard(
 
 /**
  * Live Selection Dock that displays selected count/summary and morphs the CTA pill
- * from neutral -> soft ice-blue (ready) -> Electric Royal-Blue active.
+ * from neutral -> soft ice-blue (ready) -> Indigo-Blue active.
  */
 @Composable
 fun TactileSelectionDock(
@@ -476,7 +728,7 @@ data class TactileTimelineStep(
 )
 
 /**
- * Animated vertical status timeline with staggered checkmark badges, animated blue progress rails,
+ * Animated vertical status timeline with staggered checkmark badges, animated indigo-blue rails,
  * and a pulsing active indicator.
  */
 @Composable
@@ -501,7 +753,7 @@ fun TactileVerticalStatusTimeline(
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = cs.surfacePrimary,
-        border = BorderStroke(1.dp, cs.borderPrimary),
+        border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -633,8 +885,8 @@ fun TactileChunkedProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
     segments: Int = 6,
-    activeColor: Color = Color.White,
-    trackColor: Color = Color.White.copy(alpha = 0.28f),
+    activeColor: Color = TactileVelocityTokens.royalBlueCta,
+    trackColor: Color = TactileVelocityTokens.limeMeterTrack(),
     height: Dp = 8.dp
 ) {
     val animatedProgress by animateFloatAsState(
@@ -725,7 +977,7 @@ fun TactileFloatingPillBadge(
     text: String,
     modifier: Modifier = Modifier,
     containerColor: Color = TactileVelocityTokens.royalFrostedPillBg(),
-    contentColor: Color = Color.White,
+    contentColor: Color = TactileVelocityTokens.softIceBlueInk(),
     borderColor: Color? = TactileVelocityTokens.royalFrostedPillBorder()
 ) {
     Surface(
@@ -755,8 +1007,8 @@ fun TactileCircularProgressRing(
     modifier: Modifier = Modifier,
     size: Dp = 64.dp,
     strokeWidth: Dp = 6.dp,
-    activeColor: Color = Color.White,
-    trackColor: Color = Color.White.copy(alpha = 0.28f),
+    activeColor: Color = TactileVelocityTokens.royalBlueCta,
+    trackColor: Color = TactileVelocityTokens.limeMeterTrack(),
     labelColor: Color = TactileVelocityTokens.skyHeroInk(),
     labelOverride: String? = null
 ) {
@@ -830,8 +1082,8 @@ fun TactileSegmentedDotRow(
     totalCount: Int,
     modifier: Modifier = Modifier,
     maxDots: Int = 10,
-    filledColor: Color = Color.White,
-    emptyBorderColor: Color = Color.White.copy(alpha = 0.42f),
+    filledColor: Color = TactileVelocityTokens.royalBlueCta,
+    emptyBorderColor: Color = TactileVelocityTokens.skyHeroMutedInk().copy(alpha = 0.45f),
     dotSize: Dp = 10.dp
 ) {
     val safeTotal = totalCount.coerceIn(1, maxDots)

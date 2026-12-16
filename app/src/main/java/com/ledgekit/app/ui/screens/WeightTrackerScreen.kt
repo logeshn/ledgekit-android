@@ -312,8 +312,8 @@ fun WeightTrackerScreen(
                                     progress = goalProgress,
                                     size = 58.dp,
                                     strokeWidth = 5.5.dp,
-                                    activeColor = if (goalProgress >= 0.99f) Color(0xFF86EFAC) else Color.White,
-                                    trackColor = Color.White.copy(alpha = 0.28f),
+                                    activeColor = if (goalProgress >= 0.99f) Color(0xFF10B981) else TactileVelocityTokens.royalBlueCta,
+                                    trackColor = TactileVelocityTokens.limeMeterTrack(),
                                     labelColor = heroInk
                                 )
                                 analytics.totalChangeKg?.let { chg ->

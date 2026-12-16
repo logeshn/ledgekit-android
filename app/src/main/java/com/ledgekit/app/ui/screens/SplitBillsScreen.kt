@@ -327,8 +327,8 @@ fun SplitBillsScreen(
                                     progress = settledRatio,
                                     size = 58.dp,
                                     strokeWidth = 5.5.dp,
-                                    activeColor = if (abs(yourNet) <= 0.5) Color(0xFF86EFAC) else Color.White,
-                                    trackColor = Color.White.copy(alpha = 0.28f),
+                                    activeColor = if (abs(yourNet) <= 0.5) Color(0xFF10B981) else TactileVelocityTokens.royalBlueCta,
+                                    trackColor = TactileVelocityTokens.limeMeterTrack(),
                                     labelColor = heroInk
                                 )
                             }
@@ -367,8 +367,8 @@ fun SplitBillsScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Icon(Icons.Default.PersonAdd, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                        Text("Add Person", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Icon(Icons.Default.PersonAdd, contentDescription = null, tint = TactileVelocityTokens.softIceBlueInk(), modifier = Modifier.size(13.dp))
+                                        Text("Add Person", color = TactileVelocityTokens.softIceBlueInk(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -377,7 +377,7 @@ fun SplitBillsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(netLabel, color = if (abs(yourNet) <= 0.5) Color(0xFFBBF7D0) else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text(netLabel, color = if (abs(yourNet) <= 0.5) LedgeKitDesign.colors.textSuccess else heroInk, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Surface(
                                         shape = RoundedCornerShape(999.dp),
@@ -390,8 +390,8 @@ fun SplitBillsScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-                                            Icon(Icons.Default.Link, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                                            Text("Share Link", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Icon(Icons.Default.Link, contentDescription = null, tint = TactileVelocityTokens.softIceBlueInk(), modifier = Modifier.size(14.dp))
+                                            Text("Share Link", color = TactileVelocityTokens.softIceBlueInk(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                     IconButton(
