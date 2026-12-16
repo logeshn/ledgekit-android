@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
@@ -138,7 +140,7 @@ internal fun LogFuelFillDialog(
                     Text(
                         text = String.format(Locale.US, "Previous odometer: %.0f km", lastOdo),
                         fontSize = 11.sp,
-                        color = Color(0xFF94A3B8)
+                        color = LedgeKitDesign.colors.textSecondary
                     )
                 }
                 FilledTonalButton(
@@ -146,7 +148,7 @@ internal fun LogFuelFillDialog(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = LedgeKitDesign.colors.textSuccess, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Scan Speedometer Photo", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
@@ -197,7 +199,7 @@ internal fun LogFuelFillDialog(
                         Text(
                             String.format(Locale.US, "Tank %.1f L • Reserve %.1f L • Usable %.1f L", selectedProfile.tankCapacityLiters, selectedProfile.reserveCapacityLiters, selectedProfile.usableCapacityLiters),
                             fontSize = 10.sp,
-                            color = Color(0xFF94A3B8)
+                            color = LedgeKitDesign.colors.textSecondary
                         )
                     }
                 }
@@ -247,7 +249,7 @@ internal fun LogFuelFillDialog(
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
                                 text = String.format(Locale.US, "Added: %.2f L  •  Tank now ~%.2f / %.1f L (%d%%)", autoLiters, tankAfterL, selectedProfile.tankCapacityLiters, fillPct),
-                                color = Color(0xFF34D399),
+                                color = LedgeKitDesign.colors.textSuccess,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -456,7 +458,7 @@ internal fun EditVehicleDialog(
                 Text(
                     "Renaming updates all past fuel logs for this vehicle automatically.",
                     fontSize = 11.sp,
-                    color = Color(0xFF94A3B8)
+                    color = LedgeKitDesign.colors.textSecondary
                 )
                 OutlinedTextField(
                     value = editName,
@@ -585,7 +587,7 @@ internal fun OdometerScanSourceDialog(
                 Text(
                     "Works on analog drum meters (auto-ignores 1/10th km last digit) and digital LCD/TFT odometers.",
                     fontSize = 12.sp,
-                    color = Color(0xFF94A3B8)
+                    color = LedgeKitDesign.colors.textSecondary
                 )
                 Button(
                     onClick = onTakeCameraPhoto,
@@ -666,7 +668,7 @@ internal fun AdaptMissedFillDialog(
                         "Enter the approximate $currencySymbol spent on the missed fill-up so LedgeKit can adapt this segment's mileage & spend."
                     },
                     fontSize = 12.sp,
-                    color = Color(0xFF94A3B8)
+                    color = LedgeKitDesign.colors.textSecondary
                 )
                 OutlinedTextField(
                     value = estSpendInput,
@@ -738,7 +740,7 @@ internal fun OdometerScanResultDialog(
                 Text(
                     text = if (result.detectedAnalogDial) "Analog speedometer dial detected" else "Digital / cluster meter detected",
                     fontSize = 11.sp,
-                    color = Color(0xFF94A3B8)
+                    color = LedgeKitDesign.colors.textSecondary
                 )
             }
         },
@@ -758,7 +760,7 @@ internal fun OdometerScanResultDialog(
                     ) {
                         Text(
                             text = "${activeCandidate.label.uppercase(Locale.US)} READING",
-                            color = Color(0xFF6EE7B7),
+                            color = LedgeKitDesign.colors.textSuccess,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -778,7 +780,7 @@ internal fun OdometerScanResultDialog(
                             } else {
                                 "Raw ${activeCandidate.rawToken} (full km)"
                             },
-                            color = Color(0xFF94A3B8),
+                            color = LedgeKitDesign.colors.textSecondary,
                             fontSize = 11.sp
                         )
                     }
@@ -792,7 +794,7 @@ internal fun OdometerScanResultDialog(
                         editableKmText = digitsOnly
                     },
                     label = { Text("Edit scanned reading (km)") },
-                    suffix = { Text("km", color = Color(0xFF94A3B8), fontSize = 12.sp) },
+                    suffix = { Text("km", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -826,7 +828,7 @@ internal fun OdometerScanResultDialog(
                             Text(
                                 "Turn ON for analog white/red tenth digit (${activeCandidate.fullKm} → ${activeCandidate.droppedLastDigitKm} km)",
                                 fontSize = 10.sp,
-                                color = Color(0xFF94A3B8)
+                                color = LedgeKitDesign.colors.textSecondary
                             )
                         }
                         Switch(
@@ -839,7 +841,7 @@ internal fun OdometerScanResultDialog(
                 // Other detected numbers from the photo
                 if (result.candidates.size > 1) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Other numbers found in photo:", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                        Text("Other numbers found in photo:", fontSize = 11.sp, color = LedgeKitDesign.colors.textSecondary)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(result.candidates.indices.toList()) { idx ->
                                 val c = result.candidates[idx]
@@ -892,7 +894,7 @@ internal fun MileageKpiCard(
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, color = Color(0xFF94A3B8), fontSize = 11.sp)
+            Text(label, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
             Text(value, color = accent, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

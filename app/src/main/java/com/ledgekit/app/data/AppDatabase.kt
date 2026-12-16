@@ -30,7 +30,7 @@ import java.io.RandomAccessFile
         WeightPersonProfileEntity::class,
         WeightEntryEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -421,6 +421,52 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Room v11 -> v12:
+         * 1. Canonicalizes and backfills all exact integer `*_paise` columns across
+         *    wallets, transactions, budgets, and goals, and aligns legacy Double columns
+         *    to eliminate floating-point drift in SQLite.
+         * 2. Adds composite index `index_transactions_walletId_type_dateMillis` to speed up
+         *    wallet-scoped P&L and Analytics SQL range aggregations.
+         */
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE wallets SET initialBalancePaise = CAST(ROUND(initialBalance * 100.0) AS INTEGER) " +
+                        "WHERE initialBalancePaise = 0 AND initialBalance != 0.0"
+                )
+                db.execSQL("UPDATE wallets SET initialBalance = initialBalancePaise / 100.0")
+
+                db.execSQL(
+                    "UPDATE transactions SET amountPaise = CAST(ROUND(amount * 100.0) AS INTEGER) " +
+                        "WHERE amountPaise = 0 AND amount != 0.0"
+                )
+                db.execSQL("UPDATE transactions SET amount = amountPaise / 100.0")
+
+                db.execSQL(
+                    "UPDATE budgets SET limitAmountPaise = CAST(ROUND(limitAmount * 100.0) AS INTEGER) " +
+                        "WHERE limitAmountPaise = 0 AND limitAmount != 0.0"
+                )
+                db.execSQL("UPDATE budgets SET limitAmount = limitAmountPaise / 100.0")
+
+                db.execSQL(
+                    "UPDATE goals SET targetAmountPaise = CAST(ROUND(targetAmount * 100.0) AS INTEGER) " +
+                        "WHERE targetAmountPaise = 0 AND targetAmount != 0.0"
+                )
+                db.execSQL(
+                    "UPDATE goals SET savedAmountPaise = CAST(ROUND(savedAmount * 100.0) AS INTEGER) " +
+                        "WHERE savedAmountPaise = 0 AND savedAmount != 0.0"
+                )
+                db.execSQL("UPDATE goals SET targetAmount = targetAmountPaise / 100.0, savedAmount = savedAmountPaise / 100.0")
+
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_transactions_walletId_type_dateMillis` " +
+                        "ON `transactions` (`walletId`, `type`, `dateMillis`)"
+                )
+            }
+        }
+
+
         private fun isPlaintextSqliteFile(file: File): Boolean {
             if (!file.exists() || file.length() < SQLITE_PLAINTEXT_HEADER.size) return false
             return runCatching {
@@ -477,8 +523,10 @@ abstract class AppDatabase : RoomDatabase() {
             hasVaultOrdersTable: Boolean,
             hasV5ScaleIndexes: Boolean,
             hasSourceOrderId: Boolean,
-            hasRecurringBillsTable: Boolean = false
+            hasRecurringBillsTable: Boolean = false,
+            hasV12WalletTypeDateIndex: Boolean = false
         ): Int = when {
+            hasV12WalletTypeDateIndex -> 12
             hasRecurringBillsTable -> 11
             hasInitialBalancePaise -> 10
             hasRecurringAnchorDay -> 9
@@ -527,7 +575,8 @@ abstract class AppDatabase : RoomDatabase() {
                             hasVaultOrdersTable = tableExists(encDb, "vault_orders"),
                             hasV5ScaleIndexes = hasV5Indexes,
                             hasSourceOrderId = columnExists(encDb, "transactions", "sourceOrderId"),
-                            hasRecurringBillsTable = tableExists(encDb, "recurring_bills")
+                            hasRecurringBillsTable = tableExists(encDb, "recurring_bills"),
+                            hasV12WalletTypeDateIndex = indexExists(encDb, "index_transactions_walletId_type_dateMillis")
                         )
                         encDb.version = inferredVersion
                         AppLogger.info("Repaired encrypted database user_version from 0 to $inferredVersion.")
@@ -668,7 +717,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_7_8,
                     MIGRATION_8_9,
                     MIGRATION_9_10,
-                    MIGRATION_10_11
+                    MIGRATION_10_11,
+                    MIGRATION_11_12
                 )
                 .addCallback(SeedCallback())
 

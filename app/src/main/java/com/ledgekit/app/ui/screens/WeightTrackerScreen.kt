@@ -141,7 +141,7 @@ fun WeightTrackerScreen(
                         Icon(
                             imageVector = Icons.Default.MonitorWeight,
                             contentDescription = null,
-                            tint = Color(0xFFA78BFA),
+                            tint = LedgeKitDesign.colors.textInfo,
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
@@ -292,7 +292,7 @@ fun WeightTrackerScreen(
                                         toGoal > 0.0 -> "🎯 ${String.format(Locale.US, "%.1f", toGoal)} kg to goal (${String.format(Locale.US, "%.1f", selectedProfile.goalWeightKg)} kg)"
                                         else -> "🎯 ${String.format(Locale.US, "%.1f", abs(toGoal))} kg below goal (${String.format(Locale.US, "%.1f", selectedProfile.goalWeightKg)} kg)"
                                     }
-                                    Text(goalText, color = Color(0xFFA78BFA), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(goalText, color = LedgeKitDesign.colors.textInfo, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                             val startW = analytics.startWeightKg
@@ -384,7 +384,7 @@ fun WeightTrackerScreen(
                             ) {
                                 Text(
                                     text = "Add $selectedPerson's height (cm or ft/in) to calculate BMI and healthy weight range.",
-                                    color = Color(0xFF94A3B8),
+                                    color = LedgeKitDesign.colors.textSecondary,
                                     fontSize = 12.sp,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -400,7 +400,7 @@ fun WeightTrackerScreen(
                         } else if (bmi == null) {
                             Text(
                                 text = "Log your first weight entry to see your live BMI score.",
-                                color = Color(0xFF94A3B8),
+                                color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 12.sp
                             )
                         } else {
@@ -442,7 +442,7 @@ fun WeightTrackerScreen(
                                     Text("Healthy range", color = Color(0xFF64748B), fontSize = 10.sp)
                                     Text(
                                         text = String.format(Locale.US, "%.1f – %.1f kg", bmi.healthyMinKg, bmi.healthyMaxKg),
-                                        color = Color(0xFFE2E8F0),
+                                        color = LedgeKitDesign.colors.textPrimary,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -482,7 +482,7 @@ fun WeightTrackerScreen(
                                 bmi.deltaToHealthyKg < 0.0 -> String.format(Locale.US, "~%.1f kg above the healthy range upper limit.", abs(bmi.deltaToHealthyKg))
                                 else -> String.format(Locale.US, "~%.1f kg below the healthy range lower limit.", bmi.deltaToHealthyKg)
                             }
-                            Text(adviceLine, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                            Text(adviceLine, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                         }
                     }
                 }
@@ -510,14 +510,14 @@ fun WeightTrackerScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = LedgeKitDesign.colors.textSuccess, modifier = Modifier.size(16.dp))
                                 Text(
                                     text = if (shadowSavedAt > 0L) {
                                         "Local mirror protected • ${DateTimeFormatters.formatTime12Hour(shadowSavedAt)}"
                                     } else {
                                         "Auto local mirror active on every save"
                                     },
-                                    color = Color(0xFFCBD5E1),
+                                    color = LedgeKitDesign.colors.textPrimary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -541,7 +541,7 @@ fun WeightTrackerScreen(
                         ) {
                             Text(
                                 text = if (isDriveConnected) "Daily Google Drive Auto-Backup" else "Sign in with Google in More to enable Daily Drive Backup",
-                                color = Color(0xFF94A3B8),
+                                color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 11.sp,
                                 modifier = Modifier.weight(1f)
                             )
@@ -583,7 +583,7 @@ fun WeightTrackerScreen(
                         ) {
                             Text(
                                 text = label,
-                                color = if (sel) Color.White else Color(0xFF94A3B8),
+                                color = if (sel) Color.White else LedgeKitDesign.colors.textSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
@@ -605,11 +605,11 @@ fun WeightTrackerScreen(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("WEIGHT TREND", color = Color(0xFFA78BFA), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("WEIGHT TREND", color = LedgeKitDesign.colors.textInfo, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                         if (analytics.entriesAsc.size < 2) {
                             Text(
                                 text = "Log at least 2 entries for $selectedPerson to see the progress curve.",
-                                color = Color(0xFF94A3B8),
+                                color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 12.sp,
                                 modifier = Modifier.padding(vertical = 18.dp)
                             )
@@ -675,7 +675,7 @@ fun WeightTrackerScreen(
                                 }
                                 drawPath(
                                     path = strokePath,
-                                    color = Color(0xFFA78BFA),
+                                    color = LedgeKitDesign.colors.textInfo,
                                     style = Stroke(width = 5f, cap = StrokeCap.Round)
                                 )
 
@@ -702,7 +702,7 @@ fun WeightTrackerScreen(
             item {
                 Text(
                     text = "LOG HISTORY (${entriesDesc.size})",
-                    color = Color(0xFF94A3B8),
+                    color = LedgeKitDesign.colors.textSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 4.dp)
@@ -722,11 +722,11 @@ fun WeightTrackerScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.MonitorWeight, contentDescription = null, tint = Color(0xFFA78BFA), modifier = Modifier.size(36.dp))
+                            Icon(Icons.Default.MonitorWeight, contentDescription = null, tint = LedgeKitDesign.colors.textInfo, modifier = Modifier.size(36.dp))
                             Text("No weight entries for $selectedPerson", color = D3Colors.DarkTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             Text(
                                 "Tap '+ Log Weight' anytime, pick a date from the calendar, and enter weight in kg.",
-                                color = Color(0xFF94A3B8),
+                                color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 12.sp
                             )
                         }
@@ -771,7 +771,7 @@ fun WeightTrackerScreen(
                                     }
                                 }
                                 if (subText.isNotBlank()) {
-                                    Text(subText, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                    Text(subText, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                 }
                             }
                             Row(
@@ -866,7 +866,7 @@ fun WeightTrackerScreen(
                     if (liveBmi != null) {
                         Text(
                             text = String.format(Locale.US, "BMI: %.1f (%s)", liveBmi.bmi, liveBmi.category),
-                            color = Color(0xFF34D399),
+                            color = LedgeKitDesign.colors.textSuccess,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -905,8 +905,8 @@ fun WeightTrackerScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = Color(0xFFA78BFA), modifier = Modifier.size(18.dp))
-                                Text("Date", color = Color(0xFF94A3B8), fontSize = 13.sp)
+                                Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = LedgeKitDesign.colors.textInfo, modifier = Modifier.size(18.dp))
+                                Text("Date", color = LedgeKitDesign.colors.textSecondary, fontSize = 13.sp)
                             }
                             Text(DateTimeFormatters.formatDayMonthYear(pickedDateMillis), color = D3Colors.DarkTextPrimary, fontWeight = FontWeight.Bold)
                         }

@@ -994,7 +994,7 @@ fun HomeScreen(
                 ) {
                     Text(
                         text = "Upcoming (${upcomingList.size})",
-                        color = Color(0xFF94A3B8),
+                        color = LedgeKitDesign.colors.textSecondary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -1030,7 +1030,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Recent Activity", color = Color(0xFFCBD5E1), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Recent Activity", color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Surface(
                         shape = RoundedCornerShape(99.dp),
                         color = D3Colors.DarkBgCard,
@@ -1039,7 +1039,7 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = if (sortNewestFirst) "Date: Newest ↓" else "Date: Oldest ↑",
-                            color = Color(0xFFA5B4FC),
+                            color = LedgeKitDesign.colors.textInfo,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -1103,13 +1103,13 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = headerDate,
-                            color = Color(0xFF94A3B8),
+                            color = LedgeKitDesign.colors.textSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
                             text = netFormatted,
-                            color = Color(0xFF94A3B8),
+                            color = LedgeKitDesign.colors.textSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -1143,13 +1143,13 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = headerDate,
-                            color = Color(0xFF94A3B8),
+                            color = LedgeKitDesign.colors.textSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
                             text = netFormatted,
-                            color = Color(0xFF94A3B8),
+                            color = LedgeKitDesign.colors.textSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )

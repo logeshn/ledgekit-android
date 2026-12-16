@@ -25,6 +25,10 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +57,7 @@ fun Modifier.d3SpringPress(
         .clickable(
             interactionSource = interactionSource,
             indication = null,
+            role = Role.Button,
             onClick = onClick
         )
 }
@@ -154,10 +159,14 @@ fun D3SpringProgressBar(
         animationSpec = D3Springs.spec(D3SpringPreset.SOFT),
         label = "d3SpringProgress"
     )
+    val pct = (progress.coerceIn(0f, 1f) * 100f).roundToInt()
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "$pct percent progress"
+            }
             .clip(RoundedCornerShape(D3Radii.Pill))
             .background(trackColor)
     ) {

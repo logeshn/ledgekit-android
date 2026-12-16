@@ -152,7 +152,7 @@ fun SplitBillsScreen(
                         Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = "Guide", tint = D3Colors.SignalBright)
                     }
                     IconButton(onClick = { showImportLinkDialog = true }) {
-                        Icon(Icons.Default.Download, contentDescription = "Import Link", tint = Color(0xFF94A3B8))
+                        Icon(Icons.Default.Download, contentDescription = "Import Link", tint = LedgeKitDesign.colors.textSecondary)
                     }
                     if (selectedGroup != null) {
                         IconButton(onClick = { showShareDialog = true }) {
@@ -247,7 +247,7 @@ fun SplitBillsScreen(
                             Text("Split Trips, Dinners & Shared Bills", color = D3Colors.DarkTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Text(
                                 "Create a group, add who paid what, share a live link with friends, and settle balances directly into your LedgeKit wallet.",
-                                color = Color(0xFF94A3B8),
+                                color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 13.sp
                             )
                             Button(onClick = { showCreateGroupDialog = true }) {
@@ -351,8 +351,8 @@ fun SplitBillsScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-                                            Icon(Icons.Default.Person, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(13.dp))
-                                            Text(member, color = Color(0xFFE2E8F0), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                            Icon(Icons.Default.Person, contentDescription = null, tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(13.dp))
+                                            Text(member, color = LedgeKitDesign.colors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                                         }
                                     }
                                 }
@@ -367,8 +367,8 @@ fun SplitBillsScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Icon(Icons.Default.PersonAdd, contentDescription = null, tint = Color(0xFFC7D2FE), modifier = Modifier.size(13.dp))
-                                        Text("Add Person", color = Color(0xFFC7D2FE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Icon(Icons.Default.PersonAdd, contentDescription = null, tint = LedgeKitDesign.colors.textInfo, modifier = Modifier.size(13.dp))
+                                        Text("Add Person", color = LedgeKitDesign.colors.textInfo, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -421,7 +421,7 @@ fun SplitBillsScreen(
                         ) {
                             Text("WHO OWES WHOM", color = D3Colors.SignalBright, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                             if (summary.suggestedTransfers.isEmpty()) {
-                                Text("✅ Everyone is settled up!", color = Color(0xFF34D399), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("✅ Everyone is settled up!", color = LedgeKitDesign.colors.textSuccess, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             } else {
                                 summary.suggestedTransfers.forEach { t ->
                                     Row(
@@ -438,7 +438,7 @@ fun SplitBillsScreen(
                                             )
                                             Text(
                                                 text = "$activeCurrencySymbol${String.format(Locale.US, "%.0f", t.amount)}",
-                                                color = Color(0xFFFBBF24),
+                                                color = LedgeKitDesign.colors.textWarning,
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             )
@@ -463,7 +463,7 @@ fun SplitBillsScreen(
                 item {
                     Text(
                         text = "EXPENSES (${selectedGroup.expenses.size})",
-                        color = Color(0xFF94A3B8),
+                        color = LedgeKitDesign.colors.textSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 4.dp)
@@ -501,7 +501,7 @@ fun SplitBillsScreen(
                                     }
                                     Text(
                                         "Paid by ${exp.paidBy} • $splitInfo • ${DateTimeFormatters.formatDayMonth(exp.dateMillis)}",
-                                        color = Color(0xFF94A3B8),
+                                        color = LedgeKitDesign.colors.textSecondary,
                                         fontSize = 11.sp
                                     )
                                 }

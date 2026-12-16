@@ -318,7 +318,7 @@ fun OrderVaultInsightsView(
                 Surface(shape = RoundedCornerShape(16.dp), color = D3Colors.DarkBgCard, modifier = Modifier.fillMaxWidth()) {
                     Text(
                         "Capture orders first to unlock District, Shop, Item Tree, and Yearly insights.",
-                        color = Color(0xFF94A3B8),
+                        color = LedgeKitDesign.colors.textSecondary,
                         fontSize = 13.sp,
                         modifier = Modifier.padding(16.dp)
                     )
@@ -438,7 +438,7 @@ fun OrderVaultInsightsView(
             // ================= TAB 1: YEARLY & PLATFORMS =================
             VaultInsightTab.OVERVIEW -> {
                 item {
-                    Text("Yearly Spend & Count (tap any year)", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Yearly Spend & Count (tap any year)", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
                 val maxYr = yearlyAll.maxOfOrNull { it.total }?.coerceAtLeast(1.0) ?: 1.0
                 items(yearlyAll, key = { "yr_${it.year}" }) { yb ->
@@ -459,7 +459,7 @@ fun OrderVaultInsightsView(
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column {
                                     Text("${yb.year}", color = D3Colors.DarkTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                    Text("${yb.count} orders • Avg ${formatINR(yb.avg)}", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                    Text("${yb.count} orders • Avg ${formatINR(yb.avg)}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                 }
                                 Text(formatINR(yb.total), color = Color(0xFFFF6B6B), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                             }
@@ -474,7 +474,7 @@ fun OrderVaultInsightsView(
                 }
 
                 item {
-                    Text("Spend by Platform (tap for yearly stats)", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Spend by Platform (tap for yearly stats)", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
                 val grand = totalSpend.coerceAtLeast(1.0)
                 items(byPlatform, key = { "plat_${it.first}" }) { (plat, list, sum) ->
@@ -499,7 +499,7 @@ fun OrderVaultInsightsView(
                                     Box(Modifier.size(10.dp).clip(CircleShape).background(pAccent))
                                     Column {
                                         Text(plat, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                        Text("${list.size} orders • $pct% share", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                        Text("${list.size} orders • $pct% share", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                     }
                                 }
                                 Text(formatINR(sum), color = D3Colors.DarkTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -518,7 +518,7 @@ fun OrderVaultInsightsView(
             // ================= TAB 2: DISTRICTS =================
             VaultInsightTab.DISTRICTS -> {
                 item {
-                    Text("District Breakdown (tap any district for yearly count & orders)", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("District Breakdown (tap any district for yearly count & orders)", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
                 val grand = totalSpend.coerceAtLeast(1.0)
                 items(districtStats, key = { "dist_${it.name}" }) { d ->
@@ -537,13 +537,13 @@ fun OrderVaultInsightsView(
                                     Text("📍 ${d.name}", color = D3Colors.DarkTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                     Text(
                                         "${d.orders.size} orders ($pct%) • Top: ${d.topShop}",
-                                        color = Color(0xFF94A3B8),
+                                        color = LedgeKitDesign.colors.textSecondary,
                                         fontSize = 11.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Text(formatINR(d.total), color = Color(0xFF34D399), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text(formatINR(d.total), color = LedgeKitDesign.colors.textSuccess, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
                             Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
                                 Box(Modifier.fillMaxWidth((d.total / grand).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(Color(0xFF10B981)))
@@ -573,7 +573,7 @@ fun OrderVaultInsightsView(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             "Top Shops (${shopStats.size} total) • Tap a shop, year, or '+ more' to inspect orders",
-                            color = Color(0xFF94A3B8),
+                            color = LedgeKitDesign.colors.textSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -609,7 +609,7 @@ fun OrderVaultInsightsView(
                                     ) {
                                         Text(
                                             text = "#${idx + 1}",
-                                            color = if (idx < 3 && shopSearchQuery.isBlank()) Color(0xFFFBBF24) else Color(0xFF94A3B8),
+                                            color = if (idx < 3 && shopSearchQuery.isBlank()) LedgeKitDesign.colors.textWarning else LedgeKitDesign.colors.textSecondary,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
@@ -619,7 +619,7 @@ fun OrderVaultInsightsView(
                                         Text(s.name, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
                                             "${s.platforms.joinToString("/")} • ${s.orders.size} orders • Avg ${formatCompactINR(avg)}",
-                                            color = Color(0xFF94A3B8),
+                                            color = LedgeKitDesign.colors.textSecondary,
                                             fontSize = 11.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis

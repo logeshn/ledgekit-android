@@ -435,19 +435,19 @@ fun AnalyticsScreen(
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(if (isBizWallet) "Revenue" else "Income", color = Color(0xFF94A3B8), fontSize = 11.sp)
-                                    Text(formatINR(pnlIncome), color = Color(0xFF34D399), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(if (isBizWallet) "Revenue" else "Income", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
+                                    Text(formatINR(pnlIncome), color = LedgeKitDesign.colors.textSuccess, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(if (isBizWallet) "Costs" else "Expenses", color = Color(0xFF94A3B8), fontSize = 11.sp)
-                                    Text(formatINR(pnlExpense), color = Color(0xFFF87171), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(if (isBizWallet) "Costs" else "Expenses", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
+                                    Text(formatINR(pnlExpense), color = LedgeKitDesign.colors.textError, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(if (isBizWallet) "Net Profit" else "Net", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                    Text(if (isBizWallet) "Net Profit" else "Net", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                     val prefix = if (pnlNet > 0.0) "+" else if (pnlNet < 0.0) "-" else ""
                                     Text(
                                         "$prefix${formatINR(abs(pnlNet))}",
-                                        color = if (pnlNet >= 0.0) Color(0xFF6EE7B7) else Color(0xFFFCA5A5),
+                                        color = if (pnlNet >= 0.0) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textError,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1,
@@ -588,7 +588,7 @@ fun AnalyticsScreen(
                             val bars = intel.monthlyBars.takeLast(8)
                             val maxVal = bars.maxOfOrNull { it.normal + it.online }?.coerceAtLeast(1.0) ?: 1.0
                             if (bars.isEmpty()) {
-                                Text("No monthly data yet.", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                Text("No monthly data yet.", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
                             } else {
                                 bars.forEach { b ->
                                     val tot = b.normal + b.online
@@ -596,8 +596,8 @@ fun AnalyticsScreen(
                                     val onFrac = (b.online / maxVal).toFloat().coerceIn(0f, 1f)
                                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text(b.monthKey, color = Color(0xFFCBD5E1), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                            Text("${formatINR(tot)} (Online ${formatCompactINR(b.online, activeCurrencySymbol)})", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                            Text(b.monthKey, color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                            Text("${formatINR(tot)} (Online ${formatCompactINR(b.online, activeCurrencySymbol)})", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                         }
                                         Row(
                                             modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)
@@ -638,7 +638,7 @@ fun AnalyticsScreen(
                                         verticalArrangement = Arrangement.Bottom,
                                         modifier = Modifier.weight(1f).fillMaxHeight()
                                     ) {
-                                        Text(formatCompactINR(v, activeCurrencySymbol), fontSize = 9.sp, color = Color(0xFF94A3B8), maxLines = 1)
+                                        Text(formatCompactINR(v, activeCurrencySymbol), fontSize = 9.sp, color = LedgeKitDesign.colors.textSecondary, maxLines = 1)
                                         Spacer(Modifier.height(4.dp))
                                         Box(
                                             modifier = Modifier
@@ -648,7 +648,7 @@ fun AnalyticsScreen(
                                                 .background(if (isWknd) D3Colors.SignalPrimary else Color(0xFF475569))
                                         )
                                         Spacer(Modifier.height(4.dp))
-                                        Text(lbl, fontSize = 11.sp, color = if (isWknd) D3Colors.SignalBright else Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
+                                        Text(lbl, fontSize = 11.sp, color = if (isWknd) D3Colors.SignalBright else LedgeKitDesign.colors.textPrimary, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -711,7 +711,7 @@ fun AnalyticsScreen(
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(r.name, color = D3Colors.DarkTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${r.platform.ifBlank { "Online" }} • ${r.orders} orders • Avg ${formatINR(r.total / r.orders.coerceAtLeast(1))}", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                        Text("${r.platform.ifBlank { "Online" }} • ${r.orders} orders • Avg ${formatINR(r.total / r.orders.coerceAtLeast(1))}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                     }
                                     Text(formatINR(r.total), color = Color(0xFFFF6B6B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 }
@@ -755,11 +755,11 @@ fun AnalyticsScreen(
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column {
                                     Text("What-If Savings Simulator", color = D3Colors.DarkTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                    Text("Slide to test monthly habit cuts", color = Color(0xFFA5B4FC), fontSize = 11.sp)
+                                    Text("Slide to test monthly habit cuts", color = LedgeKitDesign.colors.textInfo, fontSize = 11.sp)
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text("Projected / Yr", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                                    Text(formatINR(annualSave), color = Color(0xFF34D399), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("Projected / Yr", color = LedgeKitDesign.colors.textSecondary, fontSize = 10.sp)
+                                    Text(formatINR(annualSave), color = LedgeKitDesign.colors.textSuccess, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                                 }
                             }
 
@@ -769,7 +769,7 @@ fun AnalyticsScreen(
 
                             Text(
                                 text = "Total Monthly Savings: ${formatINR(monthlySave)} / mo",
-                                color = Color(0xFF34D399),
+                                color = LedgeKitDesign.colors.textSuccess,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.align(Alignment.End)
@@ -793,7 +793,7 @@ fun AnalyticsScreen(
                             slots.forEachIndexed { i, lbl ->
                                 val tot = intel.todNormal[i] + intel.todOnline[i]
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(lbl, color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                                    Text(lbl, color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp)
                                     Text(formatINR(tot), color = D3Colors.DarkTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
@@ -819,7 +819,7 @@ fun AnalyticsScreen(
                                 val sum = intel.ticketBucketSums.getOrElse(i) { 0.0 }
                                 val cnt = intel.ticketBucketCounts.getOrElse(i) { 0 }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("$lbl ($cnt tx)", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                                    Text("$lbl ($cnt tx)", color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp)
                                     Text(formatINR(sum), color = D3Colors.DarkTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
@@ -848,7 +848,7 @@ fun AnalyticsScreen(
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(h.title, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${h.count}× • Avg ${formatINR(h.total / h.count.coerceAtLeast(1))}", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                    Text("${h.count}× • Avg ${formatINR(h.total / h.count.coerceAtLeast(1))}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                 }
                                 Text(formatINR(h.total), color = Color(0xFFF59E0B), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
@@ -871,7 +871,7 @@ fun AnalyticsScreen(
                         Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(e.tx.title.ifBlank { e.parentCategory }, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${e.parentCategory} • ${e.dateKey}", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                Text("${e.parentCategory} • ${e.dateKey}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                             }
                             Text(formatINR(Money.fromPaise(e.tx.effectiveAmountPaise)), color = Color(0xFFFF5A5F), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
@@ -932,7 +932,7 @@ fun AnalyticsScreen(
                             Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(m.category, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("Prior ${formatINR(m.priorAvg)}/mo → Recent ${formatINR(m.recentAvg)}/mo", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                    Text("Prior ${formatINR(m.priorAvg)}/mo → Recent ${formatINR(m.recentAvg)}/mo", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
@@ -940,7 +940,7 @@ fun AnalyticsScreen(
                                 ) {
                                     Text(
                                         text = "${if (isUp) "↑" else "↓"} ${abs(m.changePct).roundToInt()}%",
-                                        color = if (isUp) Color(0xFFFF6B6B) else Color(0xFF34D399),
+                                        color = if (isUp) Color(0xFFFF6B6B) else LedgeKitDesign.colors.textSuccess,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -961,8 +961,8 @@ fun AnalyticsScreen(
 private fun SimSliderRow(label: String, pct: Float, monthlySave: Double, currencySymbol: String = "₹", onChange: (Float) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = Color(0xFFE2E8F0), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text("${pct.roundToInt()}% (Saves ${formatINR(monthlySave, currencySymbol)}/mo)", color = Color(0xFFA5B4FC), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text("${pct.roundToInt()}% (Saves ${formatINR(monthlySave, currencySymbol)}/mo)", color = LedgeKitDesign.colors.textInfo, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
         Slider(value = pct, onValueChange = onChange, valueRange = 0f..100f, steps = 19)
     }
@@ -978,7 +978,7 @@ private fun MiniStatCard(title: String, value: String, badge: String, badgeColor
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Text(title, color = LedgeKitDesign.colors.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                 Text(badge, color = badgeColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Text(value, color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -995,7 +995,7 @@ private fun KpiCard(title: String, value: String, sub: String, accent: Color, mo
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            Text(title, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
             Text(value, color = accent, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -1049,12 +1049,12 @@ private fun CategoryTreeSection(
 
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(node.name, color = D3Colors.DarkTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${node.pctOfOutgoing}% of outgoing", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                Text("${node.pctOfOutgoing}% of outgoing", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
             }
 
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("▾ ${formatINR(node.amount, currencySymbol)}", color = Color(0xFFFF6B6B), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("${node.txCount} transactions", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                Text("${node.txCount} transactions", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
             }
         }
 
@@ -1094,7 +1094,7 @@ private fun CategoryTreeSection(
                             Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFF202536)) {
                                 Text(
                                     text = "${sub.emoji} ${sub.name}",
-                                    color = Color(0xFFE2E8F0),
+                                    color = LedgeKitDesign.colors.textPrimary,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
@@ -1102,12 +1102,12 @@ private fun CategoryTreeSection(
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                 )
                             }
-                            Text("${sub.pctOfCategory}% of category", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            Text("${sub.pctOfCategory}% of category", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
                         }
                         Spacer(Modifier.width(8.dp))
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("▾ ${formatINR(sub.amount, currencySymbol)}", color = Color(0xFFFF6B6B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text("${sub.txCount} transactions", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            Text("${sub.txCount} transactions", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
                         }
                     }
                 }
@@ -1140,9 +1140,9 @@ private fun InlineTxDrillDown(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = D3Colors.DarkTextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 TextButton(onClick = onHide, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(24.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Hide", tint = Color(0xFF94A3B8), modifier = Modifier.size(14.dp))
+                    Icon(Icons.Default.Close, contentDescription = "Hide", tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Hide", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                    Text("Hide", fontSize = 11.sp, color = LedgeKitDesign.colors.textSecondary)
                 }
             }
             txs.take(25).forEach { tx ->
@@ -1154,7 +1154,7 @@ private fun InlineTxDrillDown(
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(tx.title.ifBlank { catName }, color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("$catName • ${formatShortDate(tx.dateMillis)}", color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("$catName • ${formatShortDate(tx.dateMillis)}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (tx.note.isNotBlank()) Text(tx.note, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.width(8.dp))
@@ -1170,12 +1170,12 @@ private fun InlineTxDrillDown(
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text = text, color = Color(0xFF94A3B8), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp, bottom = 2.dp))
+    Text(text = text, color = LedgeKitDesign.colors.textSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp, bottom = 2.dp))
 }
 
 @Composable
 private fun EmptyInsightCard(msg: String = "No expense data in this range.") {
     Surface(shape = RoundedCornerShape(16.dp), color = D3Colors.DarkBgCard, modifier = Modifier.fillMaxWidth()) {
-        Text(msg, color = Color(0xFF94A3B8), modifier = Modifier.padding(16.dp))
+        Text(msg, color = LedgeKitDesign.colors.textSecondary, modifier = Modifier.padding(16.dp))
     }
 }

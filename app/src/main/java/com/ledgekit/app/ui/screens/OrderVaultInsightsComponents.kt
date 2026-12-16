@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import com.ledgekit.app.data.Money
 
 import com.ledgekit.app.ui.theme.D3Colors
@@ -73,11 +75,11 @@ internal fun InsightsSearchBar(
         value = query,
         onValueChange = onQueryChange,
         placeholder = { Text(placeholder, color = Color(0xFF64748B), fontSize = 13.sp) },
-        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp)) },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(18.dp)) },
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Default.Close, contentDescription = "Clear", tint = Color(0xFF94A3B8), modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Close, contentDescription = "Clear", tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(16.dp))
                 }
             }
         },
@@ -104,7 +106,7 @@ internal fun CompactMetricBadge(label: String, accent: Color? = null) {
     ) {
         Text(
             text = label,
-            color = accent ?: Color(0xFF94A3B8),
+            color = accent ?: LedgeKitDesign.colors.textSecondary,
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -153,9 +155,9 @@ internal fun YearlyStatsDrillDownCard(
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = Color(0xFFA5B4FC), fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = LedgeKitDesign.colors.textInfo, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 IconButton(onClick = onClose, modifier = Modifier.size(22.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Close", tint = Color(0xFF94A3B8), modifier = Modifier.size(14.dp))
+                    Icon(Icons.Default.Close, contentDescription = "Close", tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(14.dp))
                 }
             }
 
@@ -166,7 +168,7 @@ internal fun YearlyStatsDrillDownCard(
                 StatMiniPill("Max", formatCompactINR(maxAmt), Modifier.weight(1f))
                 StatMiniPill("Min", formatCompactINR(minAmt), Modifier.weight(1f))
             }
-            Text("Peak Month: $peakMonth", color = Color(0xFF94A3B8), fontSize = 11.sp)
+            Text("Peak Month: $peakMonth", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
 
             // Interactive Yearly Count + Spend Bars (tap any year to filter records!)
             if (yearly.isNotEmpty()) {
@@ -201,7 +203,7 @@ internal fun YearlyStatsDrillDownCard(
                                     )
                                     Text(
                                         "${formatINR(yb.total)} (avg ${formatCompactINR(yb.avg)})",
-                                        color = Color(0xFF34D399),
+                                        color = LedgeKitDesign.colors.textSuccess,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -229,7 +231,7 @@ internal fun YearlyStatsDrillDownCard(
                 ) {
                     Text(
                         "Showing $selectedYear (${filteredOrders.size} orders)",
-                        color = Color(0xFFA5B4FC),
+                        color = LedgeKitDesign.colors.textInfo,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -272,7 +274,7 @@ internal fun YearlyStatsDrillDownCard(
                         )
                         Text(
                             "${o.platform} • " + if (o.hasValidDate) formatDateWithYear(o.dateMillis) else "Date unknown",
-                            color = Color(0xFF94A3B8),
+                            color = LedgeKitDesign.colors.textSecondary,
                             fontSize = 10.sp
                         )
                         if (o.itemsSummary.isNotBlank()) {
@@ -304,7 +306,7 @@ internal fun YearlyStatsDrillDownCard(
                         } else {
                             "Show +${filteredOrders.size - 6} more orders (all ${filteredOrders.size})"
                         },
-                        color = Color(0xFFA5B4FC),
+                        color = LedgeKitDesign.colors.textInfo,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier

@@ -186,7 +186,7 @@ fun TransactionRow(
                 Text(
                     "$categoryLabel • ${formatShortDate(tx.dateMillis)}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF94A3B8),
+                    color = LedgeKitDesign.colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -206,7 +206,7 @@ fun TransactionRow(
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                     modifier = Modifier.height(24.dp)
                 ) {
-                    Text("Delete", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                    Text("Delete", fontSize = 11.sp, color = LedgeKitDesign.colors.textSecondary)
                 }
             }
         }

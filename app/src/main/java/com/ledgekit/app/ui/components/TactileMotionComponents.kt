@@ -46,6 +46,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -183,8 +188,13 @@ fun TactileChunkedProgressBar(
         animationSpec = D3Springs.spec(D3SpringPreset.SETTLE),
         label = "tactileChunkedProgress"
     )
+    val pctValue = (progress.coerceIn(0f, 1f) * 100f).roundToInt()
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = "$pctValue percent progress"
+            },
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         val segSpan = 1f / segments.coerceAtLeast(1)
@@ -229,8 +239,11 @@ fun TactileChunkedSquareMeter(
         label = "tactileSquareMeter"
     )
     val filledCount = (animatedFill * blocks).toInt().coerceIn(0, blocks)
+    val meterPct = (fillFraction.coerceIn(0f, 1f) * 100f).roundToInt()
     Row(
-        modifier = modifier,
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = "$meterPct percent intensity"
+        },
         horizontalArrangement = Arrangement.spacedBy(3.5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -309,8 +322,13 @@ fun TactileCircularProgressRing(
     )
     val pctInt = (animatedProgress * 100f).roundToInt()
 
+    val ringA11yLabel = labelOverride ?: "$pctInt percent"
     Box(
-        modifier = modifier.size(size),
+        modifier = modifier
+            .size(size)
+            .semantics(mergeDescendants = true) {
+                contentDescription = ringA11yLabel
+            },
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -373,7 +391,9 @@ fun TactileSegmentedDotRow(
     }
 
     Row(
-        modifier = modifier,
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = "$safeFilled of $safeTotal"
+        },
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -435,7 +455,11 @@ fun TactileAnimatedBreakdownBar(
     )
     val cs = LedgeKitDesign.colors
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = "$label, $valueText"
+            },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -504,6 +528,10 @@ fun TactileExpandableAccordionCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {
+                        role = Role.Button
+                        stateDescription = if (expanded) "Expanded" else "Collapsed"
+                    }
                     .clickable(onClick = onToggle)
                     .padding(horizontal = 14.dp, vertical = 13.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,

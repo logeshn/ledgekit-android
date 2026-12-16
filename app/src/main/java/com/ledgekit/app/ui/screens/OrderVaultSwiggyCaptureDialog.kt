@@ -132,12 +132,12 @@ internal fun SwiggyAppCaptureDialog(
                             Text(
                                 "1. Android 13+ (APK install): tap Open App Info → ⋮ (top-right) → Allow restricted settings.",
                                 fontSize = 11.sp,
-                                color = Color(0xFF94A3B8)
+                                color = LedgeKitDesign.colors.textSecondary
                             )
                             Text(
                                 "2. Tap Accessibility Settings → Downloaded apps → LedgeKit Swiggy Order Capture → ON.",
                                 fontSize = 11.sp,
-                                color = Color(0xFF94A3B8)
+                                color = LedgeKitDesign.colors.textSecondary
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -188,7 +188,7 @@ internal fun SwiggyAppCaptureDialog(
                                 Text(
                                     "• Privacy & Sharing: All captured data stays 100% on your device (and your own optional Google Drive backup). Nothing is ever sent to third-party servers.",
                                     fontSize = 12.sp,
-                                    color = Color(0xFF34D399)
+                                    color = LedgeKitDesign.colors.textSuccess
                                 )
                             }
                         },
@@ -218,7 +218,7 @@ internal fun SwiggyAppCaptureDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Auto-scroll & tap 'View More'", color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Text("Turn off to scroll Swiggy manually while LedgeKit captures.", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        Text("Turn off to scroll Swiggy manually while LedgeKit captures.", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                     }
                     Switch(
                         checked = captureState.autoScrollEnabled,
@@ -237,10 +237,10 @@ internal fun SwiggyAppCaptureDialog(
                         modifier = Modifier.padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(captureState.statusMessage, color = Color(0xFFA5B4FC), fontSize = 11.sp)
+                        Text(captureState.statusMessage, color = LedgeKitDesign.colors.textInfo, fontSize = 11.sp)
                         Text(
                             "Session: ${captureState.capturedThisSession} seen • +${captureState.newlyAddedThisSession} new • ${captureState.scrollSteps} scrolls",
-                            color = Color(0xFF94A3B8),
+                            color = LedgeKitDesign.colors.textSecondary,
                             fontSize = 11.sp
                         )
                     }
@@ -291,7 +291,7 @@ internal fun SwiggyAppCaptureDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = Color(0xFF94A3B8))
+                Text("Close", color = LedgeKitDesign.colors.textSecondary)
             }
         }
     )

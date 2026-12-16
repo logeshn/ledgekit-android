@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -159,7 +161,7 @@ internal fun InlinePeriodTabItem(
         if (subtitle != null) {
             Text(
                 text = subtitle,
-                color = if (isSelected) Color(0xFFA5B4FC) else Color(0xFF475569),
+                color = if (isSelected) LedgeKitDesign.colors.textInfo else Color(0xFF475569),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1

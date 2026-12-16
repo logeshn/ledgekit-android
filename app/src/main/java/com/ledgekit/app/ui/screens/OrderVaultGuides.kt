@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import com.ledgekit.app.ui.theme.D3Colors
 
 import androidx.compose.animation.core.RepeatMode
@@ -124,7 +126,7 @@ internal fun OrderVaultGuideOverlay(
             }
 
             UpwardPointerTriangle(
-                color = Color(0xFF34D399),
+                color = LedgeKitDesign.colors.textSuccess,
                 modifier = Modifier.padding(end = 26.dp, top = 2.dp)
             )
 
@@ -153,7 +155,7 @@ internal fun OrderVaultGuideOverlay(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Close",
-                                tint = Color(0xFF94A3B8),
+                                tint = LedgeKitDesign.colors.textSecondary,
                                 modifier = Modifier.size(17.dp)
                             )
                         }
@@ -216,12 +218,12 @@ private fun VaultGuideStepRow(step: String, title: String, body: String) {
             modifier = Modifier.size(24.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Text(step, color = Color(0xFFA5B4FC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(step, color = LedgeKitDesign.colors.textInfo, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Text(body, color = Color(0xFF94A3B8), fontSize = 11.sp, lineHeight = 15.sp)
+            Text(body, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, lineHeight = 15.sp)
         }
     }
 }
@@ -258,7 +260,7 @@ internal fun AnalyzeReadyCoachmark(
             horizontalAlignment = Alignment.End
         ) {
             UpwardPointerTriangle(
-                color = Color(0xFF34D399),
+                color = LedgeKitDesign.colors.textSuccess,
                 modifier = Modifier.padding(end = 26.dp)
             )
             Surface(
@@ -283,12 +285,12 @@ internal fun AnalyzeReadyCoachmark(
                             Icon(
                                 imageVector = Icons.Default.CheckCircle,
                                 contentDescription = null,
-                                tint = Color(0xFF34D399),
+                                tint = LedgeKitDesign.colors.textSuccess,
                                 modifier = Modifier.size(17.dp)
                             )
                             Text(
                                 text = if (newCount > 0) "Fetch Complete! (+$newCount new)" else "Fetch Complete!",
-                                color = Color(0xFF6EE7B7),
+                                color = LedgeKitDesign.colors.textSuccess,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -297,7 +299,7 @@ internal fun AnalyzeReadyCoachmark(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Dismiss",
-                                tint = Color(0xFF94A3B8),
+                                tint = LedgeKitDesign.colors.textSecondary,
                                 modifier = Modifier.size(15.dp)
                             )
                         }
@@ -316,7 +318,7 @@ internal fun AnalyzeReadyCoachmark(
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Later", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            Text("Later", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
                         }
                         Button(
                             onClick = onOpenAnalyze,
@@ -464,7 +466,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                         )
                         Text(
                             text = if (showAllMode) "All ${steps.size} buttons & controls" else "Step ${stepIndex + 1} of ${steps.size}",
-                            color = Color(0xFF94A3B8),
+                            color = LedgeKitDesign.colors.textSecondary,
                             fontSize = 11.sp
                         )
                     }
@@ -480,7 +482,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                         ) {
                             Text(
                                 text = if (showAllMode) "Tour View" else "View All",
-                                color = Color(0xFF6EE7B7),
+                                color = LedgeKitDesign.colors.textSuccess,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -490,7 +492,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Close",
-                                tint = Color(0xFF94A3B8),
+                                tint = LedgeKitDesign.colors.textSecondary,
                                 modifier = Modifier.size(17.dp)
                             )
                         }
@@ -579,7 +581,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                             ) {
                                 Text(
                                     text = "Tip: ${current.tip}",
-                                    color = Color(0xFF93C5FD),
+                                    color = LedgeKitDesign.colors.textInfo,
                                     fontSize = 11.5.sp,
                                     lineHeight = 16.sp,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
@@ -665,7 +667,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                     }
                                     Text(
                                         text = step.whatItDoes,
-                                        color = Color(0xFF94A3B8),
+                                        color = LedgeKitDesign.colors.textSecondary,
                                         fontSize = 11.5.sp,
                                         lineHeight = 16.sp
                                     )

@@ -67,7 +67,8 @@ data class CategoryEntity(
         Index(value = ["type"]),
         Index(value = ["walletId", "dateMillis"]),
         Index(value = ["categoryId", "dateMillis"]),
-        Index(value = ["type", "dateMillis"])
+        Index(value = ["type", "dateMillis"]),
+        Index(value = ["walletId", "type", "dateMillis"])
     ]
 )
 data class TransactionEntity(

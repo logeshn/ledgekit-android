@@ -542,7 +542,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         Text(
                             text = if (selectedOrderIds.isEmpty()) "Tap orders below to pick specific ones"
                             else "${selectedOrderIds.size} selected",
-                            color = Color(0xFF94A3B8),
+                            color = LedgeKitDesign.colors.textSecondary,
                             fontSize = 11.sp
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -617,7 +617,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        Text("Total Spend", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        Text("Total Spend", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                         Text(formatINR(totalSpend), color = Color(0xFFFF6B6B), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                         Text("${filteredOrders.size} orders", color = Color(0xFF64748B), fontSize = 11.sp)
                     }
@@ -629,7 +629,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        Text("Avg Order", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        Text("Avg Order", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                         Text(formatINR(avgOrder), color = D3Colors.SignalBright, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                         Text("${byPlatform.size} platforms", color = Color(0xFF64748B), fontSize = 11.sp)
                     }
@@ -658,7 +658,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("$plat ($cnt)", color = Color(0xFFCBD5E1), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                    Text("$plat ($cnt)", color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                     Text(formatINR(sum), color = D3Colors.DarkTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
@@ -748,7 +748,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                     Text(
                         text = if (orders.isEmpty()) "No orders captured yet. Switch to 'Capture', sign in once, and tap 'Fetch All Orders'."
                         else "No orders match your filter.",
-                        color = Color(0xFF94A3B8),
+                        color = LedgeKitDesign.colors.textSecondary,
                         fontSize = 13.sp,
                         modifier = Modifier.padding(16.dp)
                     )
@@ -803,7 +803,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             }
                             Text(
                                 text = "${o.platform} • " + (if (o.hasValidDate) formatDateWithYear(o.dateMillis) else "Date unknown") + if (isSynced) " • Synced" else "",
-                                color = Color(0xFF94A3B8),
+                                color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 11.sp
                             )
                             if (o.itemsSummary.isNotBlank()) {

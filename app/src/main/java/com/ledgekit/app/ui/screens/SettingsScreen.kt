@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import com.ledgekit.app.ui.theme.D3Colors
 
 import com.ledgekit.app.ui.theme.D3Radii
@@ -264,7 +266,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Icon(Icons.Default.LocalGasStation, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(28.dp))
+                    Icon(Icons.Default.LocalGasStation, contentDescription = null, tint = LedgeKitDesign.colors.textSuccess, modifier = Modifier.size(28.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Mileage Calculator & Fuel Log", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("Calculate km/L, trip fuel cost & track vehicle fill-ups", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -288,7 +290,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Icon(Icons.Default.EventRepeat, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(28.dp))
+                    Icon(Icons.Default.EventRepeat, contentDescription = null, tint = LedgeKitDesign.colors.textWarning, modifier = Modifier.size(28.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Recurring Bills & Subscriptions", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("EMIs, rent, broadband & OTT renewals with alerts & auto-logging", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -357,7 +359,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Icon(Icons.Default.AccountBalance, contentDescription = "Net Worth and Business P&L", tint = Color(0xFF34D399), modifier = Modifier.size(28.dp))
+                    Icon(Icons.Default.AccountBalance, contentDescription = "Net Worth and Business P&L", tint = LedgeKitDesign.colors.textSuccess, modifier = Modifier.size(28.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Net Worth & Business P&L", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("Assets vs liabilities, daily closing & monthly business profit", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -381,7 +383,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Icon(Icons.Default.MonitorWeight, contentDescription = null, tint = Color(0xFFA78BFA), modifier = Modifier.size(28.dp))
+                    Icon(Icons.Default.MonitorWeight, contentDescription = null, tint = LedgeKitDesign.colors.textInfo, modifier = Modifier.size(28.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Weight Tracker", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("Multi-person weight log, calendar entries, progress chart & auto backup", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

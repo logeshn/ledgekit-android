@@ -1,3 +1,9 @@
+## [6.0.40] - 2026-12-16 (`versionCode = 227`)
+- **Global Light/Dark Text Contrast Fix, TalkBack Accessibility Pass & Room v12 Migration**:
+  - **Light Mode Contrast Fix (277 fixes across 27 UI files)**: Replaced all legacy dark-only hardcoded text/icon colors (`0xFFE2E8F0`, `0xFFF1F5F9`, `0xFFCBD5E1`, `0xFFA5B4FC`, `0xFF6EE7B7`, `0xFFFCA5A5`, `0xFF94A3B8`, etc.) with theme-aware `LedgeKitDesign.colors` tokens (`textPrimary`, `textSecondary`, `textInfo`, `textSuccess`, `textWarning`, `textError`) across OrderVault Insights/Tabs/Fetch, Analytics, Calendar, Home, Mileage, Weight, Recurring Bills, Split Bills, Settings, and Add Transaction Sheet so every label, dish title, and badge is crisp in both Light and Dark modes.
+  - **TalkBack Semantics (`TactileMotionComponents.kt`, `LedgeKitDesignComponents.kt`, `D3MotionComponents.kt`)**: Added merged accessibility `semantics` (`contentDescription`, `stateDescription`, `Role.Tab`, `Role.Button`, `selected`) across all tactile progress rings, dot matrices, breakdown bars, accordions, floating nav tabs, and buttons.
+  - **Room v12 Schema Hardening (`AppDatabase.kt`, `Entities.kt`, `Migration11To12InstrumentedTest.kt`, `SchemaInferenceAndMoneyConsistencyTest.kt`)**: Added `MIGRATION_11_12` to backfill and canonicalize all `*_paise` columns across `wallets`, `transactions`, `budgets`, and `goals` and create composite index `index_transactions_walletId_type_dateMillis` for wallet-scoped P&L/Analytics range queries, with unit + `MigrationTestHelper` instrumented tests.
+
 ## [6.0.39] - 2026-12-16 (`versionCode = 226`)
 - **Full-App Realistic Motion Rollout & OrderVault Fetch Overhaul**:
   - **OrderVault Fetch & Capture Screens (`OrderVaultScreen.kt`, `OrderVaultOrdersAndSyncPanel.kt`, `OrderVaultSwiggyCaptureDialog.kt`, `OrderVaultInsightsView.kt`)**:

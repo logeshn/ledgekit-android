@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.ui.theme.D3Colors
 
@@ -104,7 +106,7 @@ internal fun CreateSplitGroupDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("People in Group (${members.size})", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("People in Group (${members.size})", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
 
                 // Added people chips with remove button
                 Row(
@@ -130,7 +132,7 @@ internal fun CreateSplitGroupDialog(
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "Remove $person",
-                                        tint = Color(0xFF94A3B8),
+                                        tint = LedgeKitDesign.colors.textSecondary,
                                         modifier = Modifier
                                             .size(15.dp)
                                             .clickable { members = members.filterNot { it == person } }
@@ -223,7 +225,7 @@ internal fun AddPersonToGroupDialog(
         title = { Text("Add Person", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Add someone new to split expenses with in this group.", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                Text("Add someone new to split expenses with in this group.", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
                 OutlinedTextField(
                     value = personName,
                     onValueChange = { personName = it },
@@ -370,7 +372,7 @@ internal fun AddSplitExpenseDialog(
                     }
                 }
 
-                Text("Paid By", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Paid By", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -394,7 +396,7 @@ internal fun AddSplitExpenseDialog(
                 }
 
                 // Split Method Tabs: Equal | Exact ₹ | Percent %
-                Text("How to Split", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("How to Split", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -437,7 +439,7 @@ internal fun AddSplitExpenseDialog(
                                 } else {
                                     "Select people to include"
                                 },
-                                color = Color(0xFF34D399),
+                                color = LedgeKitDesign.colors.textSuccess,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -478,7 +480,7 @@ internal fun AddSplitExpenseDialog(
                                             Icon(
                                                 imageVector = if (sel) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                                                 contentDescription = null,
-                                                tint = if (sel) Color(0xFF34D399) else Color(0xFF64748B),
+                                                tint = if (sel) LedgeKitDesign.colors.textSuccess else Color(0xFF64748B),
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Text(m, color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -488,7 +490,7 @@ internal fun AddSplitExpenseDialog(
                                         } else 0.0
                                         Text(
                                             text = if (sel) "$currencySymbol${String.format(Locale.US, "%.0f", share)}" else "Skipped",
-                                            color = if (sel) Color(0xFF34D399) else Color(0xFF64748B),
+                                            color = if (sel) LedgeKitDesign.colors.textSuccess else Color(0xFF64748B),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -508,13 +510,13 @@ internal fun AddSplitExpenseDialog(
                         ) {
                             Text(
                                 text = "Assigned $currencySymbol${String.format(Locale.US, "%.0f", assigned)} / $currencySymbol${String.format(Locale.US, "%.0f", totalAmount)}",
-                                color = if (abs(remaining) <= 0.5 && totalAmount > 0.0) Color(0xFF34D399) else Color(0xFFFBBF24),
+                                color = if (abs(remaining) <= 0.5 && totalAmount > 0.0) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textWarning,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = if (abs(remaining) <= 0.5) "✓ Balanced" else "Left: $currencySymbol${String.format(Locale.US, "%.0f", remaining)}",
-                                color = if (abs(remaining) <= 0.5) Color(0xFF34D399) else Color(0xFFFB7185),
+                                color = if (abs(remaining) <= 0.5) LedgeKitDesign.colors.textSuccess else Color(0xFFFB7185),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -553,13 +555,13 @@ internal fun AddSplitExpenseDialog(
                         ) {
                             Text(
                                 text = "Total: ${String.format(Locale.US, "%.1f", totalPct)}%",
-                                color = if (abs(remPct) <= 0.5) Color(0xFF34D399) else Color(0xFFFBBF24),
+                                color = if (abs(remPct) <= 0.5) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textWarning,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = if (abs(remPct) <= 0.5) "✓ 100% matched" else "${String.format(Locale.US, "%.1f", remPct)}% left",
-                                color = if (abs(remPct) <= 0.5) Color(0xFF34D399) else Color(0xFFFB7185),
+                                color = if (abs(remPct) <= 0.5) LedgeKitDesign.colors.textSuccess else Color(0xFFFB7185),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -578,7 +580,7 @@ internal fun AddSplitExpenseDialog(
                                         if (totalAmount > 0.0) {
                                             Text(
                                                 text = "$currencySymbol${String.format(Locale.US, "%.0f", rupeePreview)}",
-                                                color = Color(0xFF94A3B8),
+                                                color = LedgeKitDesign.colors.textSecondary,
                                                 fontSize = 11.sp
                                             )
                                         }
@@ -724,7 +726,7 @@ internal fun SettleTransferDialog(
                             Text("Sync to Main Wallet", color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 if (transfer.to.equals("You", ignoreCase = true)) "Logs $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)} as Income" else "Logs $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)} as Expense",
-                                color = Color(0xFF94A3B8),
+                                color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 11.sp
                             )
                         }
@@ -798,7 +800,7 @@ internal fun ShareSplitDialog(
             ) {
                 Text(
                     text = "Friends can view this split privately in any browser (zero server — all data is compressed inside the link) or open the offline HTML summary card.",
-                    color = Color(0xFF94A3B8),
+                    color = LedgeKitDesign.colors.textSecondary,
                     fontSize = 12.sp
                 )
 
@@ -899,7 +901,7 @@ internal fun ImportSplitLinkDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "Paste a shared LedgeKit split link (https://.../split.html#... or ledgekit://split?d=...) to import the group.",
-                    color = Color(0xFF94A3B8),
+                    color = LedgeKitDesign.colors.textSecondary,
                     fontSize = 12.sp
                 )
                 OutlinedTextField(

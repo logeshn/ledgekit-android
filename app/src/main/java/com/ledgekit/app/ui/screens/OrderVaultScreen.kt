@@ -357,7 +357,7 @@ fun OrderVaultScreen(
                             ) {
                                 Text(
                                     text = if (sessionCapturedNew > 0 && isFetchingAll) "${orders.size} (+$sessionCapturedNew)" else "${orders.size}",
-                                    color = if (isFetchingAll) Color(0xFF34D399) else Color(0xFFA5B4FC),
+                                    color = if (isFetchingAll) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textInfo,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -382,7 +382,7 @@ fun OrderVaultScreen(
                             Icon(
                                 imageVector = Icons.Default.Info,
                                 contentDescription = if (subTab == 1 && analyzeMode == 0) "Orders & Sync walkthrough" else "How OrderVault works",
-                                tint = if (isGuideActive) Color(0xFF34D399) else Color(0xFF94A3B8),
+                                tint = if (isGuideActive) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textSecondary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -392,7 +392,7 @@ fun OrderVaultScreen(
                             color = ovCs.surfacePrimary,
                             border = BorderStroke(
                                 width = if (highlightAnalyze) 1.4.dp else 1.dp,
-                                color = if (highlightAnalyze) Color(0xFF34D399).copy(alpha = analyzeGlowAlpha) else ovCs.borderPrimary
+                                color = if (highlightAnalyze) LedgeKitDesign.colors.textSuccess.copy(alpha = analyzeGlowAlpha) else ovCs.borderPrimary
                             ),
                             modifier = Modifier.padding(end = 8.dp)
                         ) {

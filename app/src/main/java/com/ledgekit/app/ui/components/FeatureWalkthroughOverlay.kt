@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.components
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import com.ledgekit.app.ui.theme.D3Colors
 
 import android.content.Context
@@ -129,13 +131,13 @@ fun FeatureWalkthroughDialog(
                             )
                             Text(
                                 text = "Swipe cards or tap Next to explore",
-                                color = Color(0xFF94A3B8),
+                                color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 11.sp
                             )
                         }
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close Guide", tint = Color(0xFF94A3B8))
+                        Icon(Icons.Default.Close, contentDescription = "Close Guide", tint = LedgeKitDesign.colors.textSecondary)
                     }
                 }
 
@@ -173,7 +175,7 @@ fun FeatureWalkthroughDialog(
                             ) {
                                 Text(
                                     text = label,
-                                    color = if (sel) Color.White else Color(0xFF94A3B8),
+                                    color = if (sel) Color.White else LedgeKitDesign.colors.textSecondary,
                                     fontSize = 12.sp,
                                     fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
                                 )
@@ -248,7 +250,7 @@ fun FeatureWalkthroughDialog(
                                     }
 
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("What it does", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Text("What it does", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         Text(step.whyItExists, color = D3Colors.DarkTextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
                                     }
 
@@ -367,7 +369,7 @@ fun FeatureWalkthroughDialog(
                                         }
                                     }
                                     Text(step.whyItExists, color = D3Colors.DarkTextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
-                                    Text("Tip: ${step.howToUse}", color = Color(0xFF94A3B8), fontSize = 11.sp, lineHeight = 16.sp)
+                                    Text("Tip: ${step.howToUse}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, lineHeight = 16.sp)
                                 }
                             }
                         }

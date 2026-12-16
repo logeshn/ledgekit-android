@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import android.app.DatePickerDialog
 import android.content.Context
 import androidx.compose.foundation.clickable
@@ -67,7 +69,7 @@ internal fun OrderVaultSyncControlsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Auto-Sync New Orders", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text("Automatically add newly captured orders to LedgeKit", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                        Text("Automatically add newly captured orders to LedgeKit", fontSize = 11.sp, color = LedgeKitDesign.colors.textSecondary)
                     }
                     Switch(
                         checked = autoSyncEnabled,
@@ -181,7 +183,7 @@ internal fun OrderVaultSyncControlsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Smart Auto-Category", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text("Maps Dinner/Lunch/Breakfast, Snacks, Tea & Groceries automatically", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                        Text("Maps Dinner/Lunch/Breakfast, Snacks, Tea & Groceries automatically", fontSize = 11.sp, color = LedgeKitDesign.colors.textSecondary)
                     }
                     Switch(
                         checked = smartCategoryEnabled,

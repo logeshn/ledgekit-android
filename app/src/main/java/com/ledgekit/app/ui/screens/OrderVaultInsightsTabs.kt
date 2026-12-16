@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -75,7 +77,7 @@ internal fun LazyListScope.itemsTreeTab(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 "Smart Dish Groups (spelling, case & portion variants merged). Tap a group, dish, or year.",
-                color = Color(0xFF94A3B8),
+                color = LedgeKitDesign.colors.textSecondary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -171,7 +173,7 @@ internal fun LazyListScope.itemsTreeTab(
                         Icon(
                             imageVector = if (isTreeOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                             contentDescription = null,
-                            tint = Color(0xFF94A3B8),
+                            tint = LedgeKitDesign.colors.textSecondary,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -196,7 +198,7 @@ internal fun LazyListScope.itemsTreeTab(
                     ) {
                         Text(
                             text = if (isGrpStatsOpen) "Hide Yearly" else "Yearly Stats",
-                            color = if (isGrpStatsOpen) grp.accent else Color(0xFFA5B4FC),
+                            color = if (isGrpStatsOpen) grp.accent else LedgeKitDesign.colors.textInfo,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -237,7 +239,7 @@ internal fun LazyListScope.itemsTreeTab(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = sub.name,
-                                                color = Color(0xFFE2E8F0),
+                                                color = LedgeKitDesign.colors.textPrimary,
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 maxLines = 1,
@@ -245,7 +247,7 @@ internal fun LazyListScope.itemsTreeTab(
                                             )
                                             Text(
                                                 text = "${sub.qty}× ordered • ${sub.orders.size} orders • $subPct% of group",
-                                                color = Color(0xFF94A3B8),
+                                                color = LedgeKitDesign.colors.textSecondary,
                                                 fontSize = 11.sp
                                             )
                                         }
@@ -275,7 +277,7 @@ internal fun LazyListScope.itemsTreeTab(
                                     } else {
                                         "Show all ${grp.subItems.size} dishes (+${grp.subItems.size - 15} more)"
                                     },
-                                    color = Color(0xFFA5B4FC),
+                                    color = LedgeKitDesign.colors.textInfo,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier
@@ -310,7 +312,7 @@ internal fun LazyListScope.dishInflationTab(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = "Dish Price Inflation Tracker (earliest vs latest unit price at the same restaurant)",
-                color = Color(0xFF94A3B8),
+                color = LedgeKitDesign.colors.textSecondary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -322,7 +324,7 @@ internal fun LazyListScope.dishInflationTab(
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(Modifier.padding(11.dp)) {
-                        Text("Tracked Dishes", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                        Text("Tracked Dishes", color = LedgeKitDesign.colors.textSecondary, fontSize = 10.sp)
                         Text("${inflationStats.size}", color = D3Colors.DarkTextPrimary, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
@@ -333,11 +335,11 @@ internal fun LazyListScope.dishInflationTab(
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(Modifier.padding(11.dp)) {
-                        Text("Avg Change", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                        Text("Avg Change", color = LedgeKitDesign.colors.textSecondary, fontSize = 10.sp)
                         val sign = if (avgPct > 0.1) "+" else ""
                         Text(
                             "$sign${avgPct.roundToInt()}%",
-                            color = if (avgPct > 1.0) Color(0xFFF87171) else if (avgPct < -1.0) Color(0xFF34D399) else Color(0xFFE2E8F0),
+                            color = if (avgPct > 1.0) LedgeKitDesign.colors.textError else if (avgPct < -1.0) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textPrimary,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -351,16 +353,16 @@ internal fun LazyListScope.dishInflationTab(
                         modifier = Modifier.weight(1.2f)
                     ) {
                         Column(Modifier.padding(11.dp)) {
-                            Text("Biggest Hike", color = Color(0xFFFCA5A5), fontSize = 10.sp)
+                            Text("Biggest Hike", color = LedgeKitDesign.colors.textError, fontSize = 10.sp)
                             Text(
                                 "+${topHike.pctChange.roundToInt()}%",
-                                color = Color(0xFFF87171),
+                                color = LedgeKitDesign.colors.textError,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text(
                                 topHike.dishName,
-                                color = Color(0xFFCBD5E1),
+                                color = LedgeKitDesign.colors.textPrimary,
                                 fontSize = 10.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -391,7 +393,7 @@ internal fun LazyListScope.dishInflationTab(
                     } else {
                         "No tracked dishes match '$priceSearchQuery'."
                     },
-                    color = Color(0xFF94A3B8),
+                    color = LedgeKitDesign.colors.textSecondary,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(14.dp)
                 )
@@ -435,7 +437,7 @@ internal fun LazyListScope.dishInflationTab(
                             )
                             Text(
                                 text = "${stat.shopName} • ${stat.points.size} orders",
-                                color = Color(0xFF94A3B8),
+                                color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -449,7 +451,7 @@ internal fun LazyListScope.dishInflationTab(
                         ) {
                             Text(
                                 text = pctText,
-                                color = if (stat.pctChange >= 1.0) Color(0xFFFCA5A5) else if (stat.pctChange <= -1.0) Color(0xFF6EE7B7) else Color(0xFFCBD5E1),
+                                color = if (stat.pctChange >= 1.0) LedgeKitDesign.colors.textError else if (stat.pctChange <= -1.0) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textPrimary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -463,7 +465,7 @@ internal fun LazyListScope.dishInflationTab(
                     ) {
                         Text(
                             text = "${formatINR(stat.firstPrice)} (${DateTimeFormatters.formatMonthYear(stat.firstDateMillis)})  →  ${formatINR(stat.latestPrice)} (${DateTimeFormatters.formatMonthYear(stat.latestDateMillis)})",
-                            color = Color(0xFFE2E8F0),
+                            color = LedgeKitDesign.colors.textPrimary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -485,7 +487,7 @@ internal fun LazyListScope.dishInflationTab(
                                 ) {
                                     Text(
                                         text = formatDateWithYear(pt.dateMillis),
-                                        color = Color(0xFF94A3B8),
+                                        color = LedgeKitDesign.colors.textSecondary,
                                         fontSize = 11.sp
                                     )
                                     Text(
@@ -583,7 +585,7 @@ internal fun LazyListScope.orderVaultWrappedTab(
                         Column {
                             Text(
                                 text = "LEDGEKIT ORDERVAULT",
-                                color = Color(0xFF6EE7B7),
+                                color = LedgeKitDesign.colors.textSuccess,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 1.4.sp
@@ -602,7 +604,7 @@ internal fun LazyListScope.orderVaultWrappedTab(
                         ) {
                             Text(
                                 text = foodiePersona,
-                                color = Color(0xFF6EE7B7),
+                                color = LedgeKitDesign.colors.textSuccess,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -618,7 +620,7 @@ internal fun LazyListScope.orderVaultWrappedTab(
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(Modifier.padding(12.dp)) {
-                                Text("TOTAL SPENT", color = Color(0xFFA5B4FC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("TOTAL SPENT", color = LedgeKitDesign.colors.textInfo, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text(formatINR(wrappedTotal), color = D3Colors.DarkTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                                 Text("Avg ${formatINR(wrappedAvg)} / order", color = D3Colors.DarkTextSecondary, fontSize = 11.sp)
                             }
@@ -629,7 +631,7 @@ internal fun LazyListScope.orderVaultWrappedTab(
                             modifier = Modifier.weight(0.75f)
                         ) {
                             Column(Modifier.padding(12.dp)) {
-                                Text("ORDERS", color = Color(0xFF6EE7B7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("ORDERS", color = LedgeKitDesign.colors.textSuccess, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text("${wrappedOrders.size}", color = D3Colors.DarkTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                                 Text(topPlatform?.let { "${it.key} #1" } ?: "—", color = D3Colors.DarkTextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }

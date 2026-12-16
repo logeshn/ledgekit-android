@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.D3Colors
 
@@ -165,7 +167,7 @@ fun StartupCrashRecoveryScreen(errorTrace: String) {
             ) {
                 Text(
                     text = errorTrace,
-                    color = Color(0xFFFCA5A5),
+                    color = LedgeKitDesign.colors.textError,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
                     lineHeight = 16.sp

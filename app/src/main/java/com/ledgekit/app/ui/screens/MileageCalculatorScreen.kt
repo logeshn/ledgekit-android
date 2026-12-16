@@ -223,7 +223,7 @@ fun MileageCalculatorScreen(
                         Icon(
                             imageVector = Icons.Default.LocalGasStation,
                             contentDescription = null,
-                            tint = Color(0xFF34D399),
+                            tint = LedgeKitDesign.colors.textSuccess,
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
@@ -415,7 +415,7 @@ fun MileageCalculatorScreen(
                                             label = { Text("Start Odo (km)", fontSize = 11.sp) },
                                             trailingIcon = {
                                                 IconButton(onClick = { requestSpeedometerScan(OdoScanTarget.START_ODO) }) {
-                                                    Icon(Icons.Default.PhotoCamera, contentDescription = "Scan Start Odo", tint = Color(0xFF34D399), modifier = Modifier.size(18.dp))
+                                                    Icon(Icons.Default.PhotoCamera, contentDescription = "Scan Start Odo", tint = LedgeKitDesign.colors.textSuccess, modifier = Modifier.size(18.dp))
                                                 }
                                             },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -429,7 +429,7 @@ fun MileageCalculatorScreen(
                                             label = { Text("End Odo (km)", fontSize = 11.sp) },
                                             trailingIcon = {
                                                 IconButton(onClick = { requestSpeedometerScan(OdoScanTarget.END_ODO) }) {
-                                                    Icon(Icons.Default.PhotoCamera, contentDescription = "Scan End Odo", tint = Color(0xFF34D399), modifier = Modifier.size(18.dp))
+                                                    Icon(Icons.Default.PhotoCamera, contentDescription = "Scan End Odo", tint = LedgeKitDesign.colors.textSuccess, modifier = Modifier.size(18.dp))
                                                 }
                                             },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -505,7 +505,7 @@ fun MileageCalculatorScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text("MILEAGE", color = Color(0xFF6EE7B7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("MILEAGE", color = LedgeKitDesign.colors.textSuccess, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                             Text(
                                                 text = mileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "— km/L",
                                                 color = D3Colors.DarkTextPrimary,
@@ -515,13 +515,13 @@ fun MileageCalculatorScreen(
                                             if (computedLiters > 0.0) {
                                                 Text(
                                                     text = String.format(Locale.US, "%.2f L • %.0f km", computedLiters, computedDistanceKm),
-                                                    color = Color(0xFF94A3B8),
+                                                    color = LedgeKitDesign.colors.textSecondary,
                                                     fontSize = 11.sp
                                                 )
                                             }
                                         }
                                         Column(horizontalAlignment = Alignment.End) {
-                                            Text("COST / KM", color = Color(0xFFA5B4FC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("COST / KM", color = LedgeKitDesign.colors.textInfo, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                             Text(
                                                 text = costPerKm?.let { String.format(Locale.US, "%s%.2f/km", currencySymbol, it) } ?: "—",
                                                 color = D3Colors.SignalBright,
@@ -531,7 +531,7 @@ fun MileageCalculatorScreen(
                                             if (computedSpend > 0.0) {
                                                 Text(
                                                     text = "Total ${formatINR(computedSpend, currencySymbol)}",
-                                                    color = Color(0xFF94A3B8),
+                                                    color = LedgeKitDesign.colors.textSecondary,
                                                     fontSize = 11.sp
                                                 )
                                             }
@@ -608,7 +608,7 @@ fun MileageCalculatorScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Split fuel cost between riders:", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                    Text("Split fuel cost between riders:", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         (1..5).forEach { cnt ->
                                             val isSel = ridersCount == cnt
@@ -643,7 +643,7 @@ fun MileageCalculatorScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column {
-                                            Text("ESTIMATED COST", color = Color(0xFFA5B4FC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("ESTIMATED COST", color = LedgeKitDesign.colors.textInfo, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                             Text(
                                                 text = if (estCost > 0.0) formatINR(estCost, currencySymbol) else "—",
                                                 color = D3Colors.DarkTextPrimary,
@@ -652,16 +652,16 @@ fun MileageCalculatorScreen(
                                             )
                                             Text(
                                                 text = if (neededLiters > 0.0) String.format(Locale.US, "Fuel needed: %.2f L", neededLiters) else "Enter trip distance",
-                                                color = Color(0xFF94A3B8),
+                                                color = LedgeKitDesign.colors.textSecondary,
                                                 fontSize = 11.sp
                                             )
                                         }
                                         if (ridersCount > 1 && estCost > 0.0) {
                                             Column(horizontalAlignment = Alignment.End) {
-                                                Text("PER PERSON ($ridersCount)", color = Color(0xFF6EE7B7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                Text("PER PERSON ($ridersCount)", color = LedgeKitDesign.colors.textSuccess, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                                 Text(
                                                     text = formatINR(perRiderCost, currencySymbol),
-                                                    color = Color(0xFF34D399),
+                                                    color = LedgeKitDesign.colors.textSuccess,
                                                     fontSize = 18.sp,
                                                     fontWeight = FontWeight.ExtraBold
                                                 )
@@ -718,12 +718,12 @@ fun MileageCalculatorScreen(
                                             Icon(
                                                 imageVector = Icons.Default.DirectionsCar,
                                                 contentDescription = null,
-                                                tint = if (isSel) Color(0xFFC7D2FE) else Color(0xFF94A3B8),
+                                                tint = if (isSel) LedgeKitDesign.colors.textInfo else LedgeKitDesign.colors.textSecondary,
                                                 modifier = Modifier.size(15.dp)
                                             )
                                             Text(
                                                 text = v,
-                                                color = if (isSel) Color.White else Color(0xFFCBD5E1),
+                                                color = if (isSel) Color.White else LedgeKitDesign.colors.textPrimary,
                                                 fontSize = 12.sp,
                                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                             )
@@ -811,7 +811,7 @@ fun MileageCalculatorScreen(
                                 ) {
                                     Text(
                                         text = "Trips & Refill Groups (${summary.trips.size})",
-                                        color = Color(0xFF94A3B8),
+                                        color = LedgeKitDesign.colors.textSecondary,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -849,13 +849,13 @@ fun MileageCalculatorScreen(
                                                 )
                                                 Text(
                                                     text = tr.avgMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "Baseline fill",
-                                                    color = Color(0xFF34D399),
+                                                    color = LedgeKitDesign.colors.textSuccess,
                                                     fontSize = 15.sp,
                                                     fontWeight = FontWeight.ExtraBold
                                                 )
                                                 Text(
                                                     text = "${tr.fillCount} refill${if (tr.fillCount == 1) "" else "s"} • ${formatINR(tr.totalSpend, currencySymbol)}",
-                                                    color = Color(0xFF94A3B8),
+                                                    color = LedgeKitDesign.colors.textSecondary,
                                                     fontSize = 10.sp
                                                 )
                                                 if (tr.totalDistanceKm > 0.0) {
@@ -894,7 +894,7 @@ fun MileageCalculatorScreen(
                                     Text("No fill-ups logged for $selectedVehicle yet", color = D3Colors.DarkTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                     Text(
                                         "Tap '+ Log Fill-Up' below whenever you refuel. Log at least 2 odometer readings to track tank-to-tank mileage & cost/km automatically.",
-                                        color = Color(0xFF94A3B8),
+                                        color = LedgeKitDesign.colors.textSecondary,
                                         fontSize = 12.sp,
                                         lineHeight = 17.sp
                                     )
@@ -934,7 +934,7 @@ fun MileageCalculatorScreen(
                                                 ) {
                                                     Text(
                                                         text = String.format(Locale.US, "%.1f km/L", m.mileageKmPerL),
-                                                        color = Color(0xFF6EE7B7),
+                                                        color = LedgeKitDesign.colors.textSuccess,
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.ExtraBold,
                                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
@@ -948,7 +948,7 @@ fun MileageCalculatorScreen(
                                                 ) {
                                                     Text(
                                                         text = e.tripName,
-                                                        color = Color(0xFFA5B4FC),
+                                                        color = LedgeKitDesign.colors.textInfo,
                                                         fontSize = 9.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         maxLines = 1,
@@ -977,7 +977,7 @@ fun MileageCalculatorScreen(
                                                 ) {
                                                     Text(
                                                         text = if (m.calculationMethod.isNotBlank()) m.calculationMethod else "Reserve",
-                                                        color = Color(0xFF34D399),
+                                                        color = LedgeKitDesign.colors.textSuccess,
                                                         fontSize = 9.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -997,7 +997,7 @@ fun MileageCalculatorScreen(
                                                     append(String.format(Locale.US, " • %s%.2f/km", currencySymbol, m.costPerKm))
                                                 }
                                             },
-                                            color = Color(0xFF94A3B8),
+                                            color = LedgeKitDesign.colors.textSecondary,
                                             fontSize = 11.sp
                                         )
                                         Text(
@@ -1039,7 +1039,7 @@ fun MileageCalculatorScreen(
                                     Column(horizontalAlignment = Alignment.End) {
                                         Text(
                                             text = formatINR(e.amountPaid, currencySymbol),
-                                            color = Color(0xFFF87171),
+                                            color = LedgeKitDesign.colors.textError,
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold
                                         )

@@ -554,7 +554,7 @@ internal fun AddTransactionStepSheetsOverlay(
                             )
                             Text(
                                 text = liveResultText,
-                                color = if (liveResultText == "—") Color(0xFFF87171) else sheetCs.textPrimary,
+                                color = if (liveResultText == "—") LedgeKitDesign.colors.textError else sheetCs.textPrimary,
                                 fontSize = resultFontSize,
                                 fontWeight = FontWeight.ExtraBold,
                                 textAlign = TextAlign.End,

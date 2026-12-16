@@ -85,6 +85,18 @@ class SchemaInferenceAndMoneyConsistencyTest {
                 hasRecurringBillsTable = true
             )
         )
+        assertEquals(
+            12,
+            AppDatabase.inferSchemaVersionFromFingerprint(
+                hasInitialBalancePaise = true,
+                hasRecurringAnchorDay = true,
+                hasVaultOrdersTable = true,
+                hasV5ScaleIndexes = true,
+                hasSourceOrderId = true,
+                hasRecurringBillsTable = true,
+                hasV12WalletTypeDateIndex = true
+            )
+        )
     }
 
     @Test

@@ -372,7 +372,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                         )
                         Text(
                             text = "${filtered.size} / ${allLogs.size} log entries (newest first)",
-                            color = Color(0xFF94A3B8),
+                            color = LedgeKitDesign.colors.textSecondary,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 11.sp
                         )
@@ -404,7 +404,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                             Text("Clear", color = Color(0xFFF59E0B), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                         }
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = "Close Terminal", tint = Color(0xFFE2E8F0))
+                            Icon(Icons.Default.Close, contentDescription = "Close Terminal", tint = LedgeKitDesign.colors.textPrimary)
                         }
                     }
                 }
@@ -422,7 +422,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                     },
                     singleLine = true,
                     textStyle = LocalTextStyle.current.copy(
-                        color = Color(0xFFE2E8F0),
+                        color = LedgeKitDesign.colors.textPrimary,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp
                     ),
@@ -471,7 +471,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                 item {
                                     Text(
                                         text = crashBody,
-                                        color = Color(0xFFFCA5A5),
+                                        color = LedgeKitDesign.colors.textError,
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 11.sp,
                                         lineHeight = 16.sp,
@@ -524,7 +524,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                     )
                                     Text(
                                         text = entry.message,
-                                        color = Color(0xFFE2E8F0),
+                                        color = LedgeKitDesign.colors.textPrimary,
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 11.sp,
                                         lineHeight = 15.sp

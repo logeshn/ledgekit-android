@@ -38,6 +38,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -139,6 +144,7 @@ fun LedgeKitButton(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick
             ),
         shape = RoundedCornerShape(LedgeKitRadius.R12),
@@ -471,9 +477,14 @@ fun LedgeKitFloatingNavBar(
                             }
                             .clip(RoundedCornerShape(999.dp))
                             .background(pillColor)
+                            .semantics(mergeDescendants = true) {
+                                this.selected = selected
+                                this.role = Role.Tab
+                            }
                             .clickable(
                                 interactionSource = interaction,
                                 indication = null,
+                                role = Role.Tab,
                                 onClick = { onSelect(item.index) }
                             )
                             .padding(vertical = LedgeKitSpacing.S50, horizontal = LedgeKitSpacing.S25),

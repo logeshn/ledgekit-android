@@ -289,7 +289,7 @@ fun BusinessAndNetWorthScreen(
                         text = AskLedgeKitEngine.formatMoney(dailyClosing.netProfitPaise, dailyClosing.currencySymbol),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (dailyClosing.netProfitPaise >= 0L) Color(0xFF34D399) else Color(0xFFFB7185)
+                        color = if (dailyClosing.netProfitPaise >= 0L) LedgeKitDesign.colors.textSuccess else Color(0xFFFB7185)
                     )
                     MetricRow(
                         "Today's Sales",
@@ -426,7 +426,7 @@ fun BusinessAndNetWorthScreen(
                                     text = AskLedgeKitEngine.formatMoney(entry.balancePaise, monthlyPnL.currencySymbol),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (entry.balancePaise >= 0L) Color(0xFF34D399) else Color(0xFFFB7185)
+                                    color = if (entry.balancePaise >= 0L) LedgeKitDesign.colors.textSuccess else Color(0xFFFB7185)
                                 )
                                 IconButton(
                                     onClick = {

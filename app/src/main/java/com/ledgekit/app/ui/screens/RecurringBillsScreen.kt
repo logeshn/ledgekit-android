@@ -303,7 +303,7 @@ fun RecurringBillsScreen(
                             )
                             Text(
                                 text = "Add EMIs, rent, broadband, mobile recharge, or OTT subscriptions with due alerts and optional auto-logging.",
-                                color = Color(0xFF94A3B8),
+                                color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 13.sp
                             )
                         }
@@ -366,7 +366,7 @@ fun RecurringBillsScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = bill.name,
-                                            color = if (bill.isActive) D3Colors.DarkTextPrimary else Color(0xFF94A3B8),
+                                            color = if (bill.isActive) D3Colors.DarkTextPrimary else LedgeKitDesign.colors.textSecondary,
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
@@ -374,7 +374,7 @@ fun RecurringBillsScreen(
                                         )
                                         Text(
                                             text = "${bill.cycle.label} • Due ${DateTimeFormatters.formatDayMonthYear(bill.nextDueMillis)} • $walletName",
-                                            color = Color(0xFF94A3B8),
+                                            color = LedgeKitDesign.colors.textSecondary,
                                             fontSize = 11.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -417,7 +417,7 @@ fun RecurringBillsScreen(
                                         ) {
                                             Text(
                                                 text = "⚡ Auto-Log",
-                                                color = Color(0xFF34D399),
+                                                color = LedgeKitDesign.colors.textSuccess,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -430,7 +430,7 @@ fun RecurringBillsScreen(
                                     ) {
                                         Text(
                                             text = "Alert ${bill.remindDaysBefore}d before",
-                                            color = Color(0xFF94A3B8),
+                                            color = LedgeKitDesign.colors.textSecondary,
                                             fontSize = 11.sp,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
@@ -579,7 +579,7 @@ private fun BillKpiCard(
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            Text(label, color = Color(0xFF94A3B8), fontSize = 11.sp)
+            Text(label, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
             Spacer(Modifier.height(4.dp))
             Text(value, color = accent, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
         }
@@ -613,7 +613,7 @@ private fun AddOrEditBillDialog(
         onDismissRequest = onDismiss,
         containerColor = D3Colors.DarkBgCard,
         titleContentColor = D3Colors.DarkTextPrimary,
-        textContentColor = Color(0xFFE2E8F0),
+        textContentColor = LedgeKitDesign.colors.textPrimary,
         title = {
             Text(
                 text = if (initialBill == null) "Add Recurring Bill" else "Edit Recurring Bill",
@@ -644,7 +644,7 @@ private fun AddOrEditBillDialog(
                         ) {
                             Text(
                                 text = "${t.emoji} ${t.label}",
-                                color = if (sel) Color.White else Color(0xFFCBD5E1),
+                                color = if (sel) Color.White else LedgeKitDesign.colors.textPrimary,
                                 fontSize = 11.sp,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
@@ -671,7 +671,7 @@ private fun AddOrEditBillDialog(
                 )
 
                 // Cycle selector
-                Text("Billing Cycle", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                Text("Billing Cycle", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -685,7 +685,7 @@ private fun AddOrEditBillDialog(
                         ) {
                             Text(
                                 text = c.label,
-                                color = if (sel) Color.White else Color(0xFFCBD5E1),
+                                color = if (sel) Color.White else LedgeKitDesign.colors.textPrimary,
                                 fontSize = 12.sp,
                                 fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
@@ -724,14 +724,14 @@ private fun AddOrEditBillDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Next Due Date", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                        Text("Next Due Date", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
                         Text(DateTimeFormatters.formatDayMonthYear(nextDueMillis), color = D3Colors.DarkTextPrimary, fontWeight = FontWeight.Bold)
                     }
                 }
 
                 // Wallet picker
                 if (wallets.isNotEmpty()) {
-                    Text("Pay From Wallet", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                    Text("Pay From Wallet", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -745,7 +745,7 @@ private fun AddOrEditBillDialog(
                             ) {
                                 Text(
                                     text = w.name,
-                                    color = if (sel) Color(0xFF052E16) else Color(0xFFCBD5E1),
+                                    color = if (sel) Color(0xFF052E16) else LedgeKitDesign.colors.textPrimary,
                                     fontSize = 11.sp,
                                     fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -761,7 +761,7 @@ private fun AddOrEditBillDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Due Alert Lead Time", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                    Text("Due Alert Lead Time", color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(0, 1, 2, 3, 5).forEach { d ->
                             val sel = remindDays == d
@@ -772,7 +772,7 @@ private fun AddOrEditBillDialog(
                             ) {
                                 Text(
                                     text = if (d == 0) "Same day" else "${d}d",
-                                    color = if (sel) Color.White else Color(0xFFCBD5E1),
+                                    color = if (sel) Color.White else LedgeKitDesign.colors.textPrimary,
                                     fontSize = 11.sp,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
@@ -788,7 +788,7 @@ private fun AddOrEditBillDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Auto-Log on Due Date", color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Automatically adds expense to ledger when due", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        Text("Automatically adds expense to ledger when due", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                     }
                     Switch(checked = autoLog, onCheckedChange = { autoLog = it })
                 }

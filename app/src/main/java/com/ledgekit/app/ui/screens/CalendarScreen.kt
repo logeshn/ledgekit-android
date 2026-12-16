@@ -635,11 +635,11 @@ fun CalendarScreen(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     placeholder = { Text("Search title, notes, category, wallet...", fontSize = 13.sp, color = Color(0xFF64748B)) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp)) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(18.dp)) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear", tint = Color(0xFF94A3B8), modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Close, contentDescription = "Clear", tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(16.dp))
                             }
                         }
                     },
@@ -824,7 +824,7 @@ fun CalendarScreen(
                                 modifier = Modifier.weight(1f),
                                 textAlign = TextAlign.Center,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF94A3B8)
+                                color = LedgeKitDesign.colors.textSecondary
                             )
                         }
                     }
@@ -908,7 +908,7 @@ fun CalendarScreen(
                     Text("▾ ", color = Color(0xFFEF4444), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = formatINR(periodExpense, activeCurrencySymbol),
-                        color = Color(0xFFF87171),
+                        color = LedgeKitDesign.colors.textError,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -924,7 +924,7 @@ fun CalendarScreen(
                     Text("▴ ", color = Color(0xFF10B981), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = formatINR(periodIncome, activeCurrencySymbol),
-                        color = Color(0xFF34D399),
+                        color = LedgeKitDesign.colors.textSuccess,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -988,7 +988,7 @@ fun CalendarScreen(
                             )
                             Text(
                                 text = "Swipe the ${rangeMode.label.lowercase()} strip above or tap + to add one.",
-                                color = Color(0xFF94A3B8),
+                                color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 12.sp,
                                 textAlign = TextAlign.Center
                             )
@@ -1007,7 +1007,7 @@ fun CalendarScreen(
                         ) {
                             Text(
                                 text = group.headerTitle,
-                                color = Color(0xFF94A3B8),
+                                color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -1103,13 +1103,13 @@ fun CalendarScreen(
                                     ) {
                                         if (dir == SwipeToDismissBoxValue.StartToEnd) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                Icon(Icons.Default.Edit, contentDescription = "Edit", tint = Color(0xFFA5B4FC), modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Default.Edit, contentDescription = "Edit", tint = LedgeKitDesign.colors.textInfo, modifier = Modifier.size(18.dp))
                                                 Text("Edit", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                             }
                                         } else if (dir == SwipeToDismissBoxValue.EndToStart) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                Text("Delete", color = Color(0xFFFCA5A5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFF87171), modifier = Modifier.size(18.dp))
+                                                Text("Delete", color = LedgeKitDesign.colors.textError, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = LedgeKitDesign.colors.textError, modifier = Modifier.size(18.dp))
                                             }
                                         }
                                     }
@@ -1180,9 +1180,9 @@ fun CalendarScreen(
                             border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.6f)),
                             modifier = Modifier.height(34.dp)
                         ) {
-                            Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFF87171), modifier = Modifier.size(15.dp))
+                            Icon(Icons.Default.Delete, contentDescription = null, tint = LedgeKitDesign.colors.textError, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Delete", fontSize = 11.sp, color = Color(0xFFF87171), fontWeight = FontWeight.Bold)
+                            Text("Delete", fontSize = 11.sp, color = LedgeKitDesign.colors.textError, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1221,10 +1221,10 @@ fun CalendarScreen(
                         },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                     ) {
-                        Text("UNDO", color = Color(0xFF34D399), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                        Text("UNDO", color = LedgeKitDesign.colors.textSuccess, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                     }
                     IconButton(onClick = { recentlyDeletedTx = null }, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = Color(0xFF94A3B8), modifier = Modifier.size(15.dp))
+                        Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(15.dp))
                     }
                 }
             }

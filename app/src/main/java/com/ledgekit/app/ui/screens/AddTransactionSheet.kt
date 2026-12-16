@@ -642,7 +642,7 @@ fun AddTransactionSheet(
                             )
                             Text(
                                 text = if (txType == TxType.TRANSFER) "Between accounts" else "Tap to pick category",
-                                color = Color(0xFF94A3B8),
+                                color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -714,7 +714,7 @@ fun AddTransactionSheet(
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Text(DateTimeFormatters.formatHour12(txDateMillis), color = sheetCs.textPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text(":", color = Color(0xFF94A3B8), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(":", color = LedgeKitDesign.colors.textSecondary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Text(DateTimeFormatters.formatMinutePadded(txDateMillis), color = sheetCs.textPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Spacer(Modifier.width(2.dp))
                             Text(DateTimeFormatters.formatAmPm(txDateMillis), color = pillAccent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
@@ -728,7 +728,7 @@ fun AddTransactionSheet(
                             filteredCats.filter { it.parentCategoryId == activeParentId }
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Category", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Category", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(parentCats, key = { "fp_${it.id}" }) { p ->
                                     CashewPillChip(
@@ -808,7 +808,7 @@ fun AddTransactionSheet(
                     }
 
                     if (txType == TxType.TRANSFER) {
-                        Text("To Account", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("To Account", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(state.wallets.filter { it.id != fromWalletId }, key = { "tw_${it.id}" }) { w ->
                                 CashewPillChip(
@@ -861,10 +861,10 @@ fun AddTransactionSheet(
                             title = newVal
                             applyTitleAutoCategory(newVal)
                         },
-                        placeholder = { Text("Title", color = Color(0xFF94A3B8)) },
+                        placeholder = { Text("Title", color = LedgeKitDesign.colors.textSecondary) },
                         singleLine = true,
                         trailingIcon = {
-                            Text("T", color = Color(0xFFCBD5E1), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text("T", color = LedgeKitDesign.colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = fieldDark,
@@ -910,10 +910,10 @@ fun AddTransactionSheet(
                                 OutlinedTextField(
                                     value = note,
                                     onValueChange = { note = it },
-                                    placeholder = { Text("Notes", color = Color(0xFF94A3B8)) },
+                                    placeholder = { Text("Notes", color = LedgeKitDesign.colors.textSecondary) },
                                     minLines = 2,
                                     trailingIcon = {
-                                        Icon(Icons.Default.Description, contentDescription = null, tint = Color(0xFFCBD5E1))
+                                        Icon(Icons.Default.Description, contentDescription = null, tint = LedgeKitDesign.colors.textPrimary)
                                     },
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedContainerColor = Color.Transparent,
@@ -1043,7 +1043,7 @@ fun AddTransactionSheet(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, tint = LedgeKitDesign.colors.textPrimary, modifier = Modifier.size(18.dp))
                                     Text(
                                         if (isOnlineOrder) "Online Order Template (Active)" else "Online Order Template",
                                         color = sheetCs.textPrimary,
@@ -1053,7 +1053,7 @@ fun AddTransactionSheet(
                                 Icon(
                                     if (isOnlineOrder) Icons.Default.Check else Icons.Default.Add,
                                     contentDescription = null,
-                                    tint = if (isOnlineOrder) Color(0xFF10B981) else Color(0xFFCBD5E1)
+                                    tint = if (isOnlineOrder) Color(0xFF10B981) else LedgeKitDesign.colors.textPrimary
                                 )
                             }
                         }
@@ -1068,7 +1068,7 @@ fun AddTransactionSheet(
                         ) {
                             Text(
                                 if (showMoreOptions) "Hide More Options" else "More Options",
-                                color = Color(0xFF94A3B8),
+                                color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
                             )

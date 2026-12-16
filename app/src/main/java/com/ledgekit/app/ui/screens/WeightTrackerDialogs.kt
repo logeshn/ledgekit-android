@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import com.ledgekit.app.ui.theme.D3Colors
 
 import kotlinx.coroutines.launch
@@ -119,7 +121,7 @@ internal fun PersonProfileDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Height (for BMI)", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Height (for BMI)", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("cm" to false, "ft / in" to true).forEach { (label, isFt) ->
                             val sel = useFeetInches == isFt
@@ -130,7 +132,7 @@ internal fun PersonProfileDialog(
                             ) {
                                 Text(
                                     text = label,
-                                    color = if (sel) Color.White else Color(0xFFCBD5E1),
+                                    color = if (sel) Color.White else LedgeKitDesign.colors.textPrimary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -199,7 +201,7 @@ internal fun PersonProfileDialog(
                         ) {
                             Text(
                                 text = g,
-                                color = if (sel) Color.White else Color(0xFFCBD5E1),
+                                color = if (sel) Color.White else LedgeKitDesign.colors.textPrimary,
                                 fontSize = 11.sp,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
