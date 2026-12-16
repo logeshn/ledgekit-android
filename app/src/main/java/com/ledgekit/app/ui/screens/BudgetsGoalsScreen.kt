@@ -39,7 +39,12 @@ import com.ledgekit.app.ui.components.LedgeKitButtonType
 import com.ledgekit.app.ui.components.LedgeKitCard
 import com.ledgekit.app.ui.components.LedgeKitEmptyState
 import com.ledgekit.app.ui.components.LedgeKitProgressBar
+import androidx.compose.animation.animateContentSize
 import com.ledgekit.app.ui.components.TactileChunkedProgressBar
+import com.ledgekit.app.ui.components.TactileCircularProgressRing
+import com.ledgekit.app.ui.components.TactileSegmentedDotRow
+import com.ledgekit.app.ui.theme.D3SpringPreset
+import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.d3SpringPress
@@ -118,7 +123,17 @@ fun BudgetsGoalsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "MONTHLY BUDGETS",
+                                color = heroMuted,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = androidx.compose.ui.unit.TextUnit(0.08f, androidx.compose.ui.unit.TextUnitType.Em)
+                            )
                             Text("Budgets & Goals", color = heroInk, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                             Text(
                                 text = if (visibleBudgets.isEmpty()) "No monthly limits yet"
@@ -127,11 +142,36 @@ fun BudgetsGoalsScreen(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
                             )
+                            if (heroStatuses.isNotEmpty()) {
+                                val onTrackCount = (heroStatuses.size - overCount).coerceAtLeast(0)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(top = 2.dp)
+                                ) {
+                                    TactileSegmentedDotRow(
+                                        filledCount = onTrackCount,
+                                        totalCount = heroStatuses.size,
+                                        filledColor = if (overCount > 0) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta,
+                                        emptyBorderColor = heroMuted.copy(alpha = 0.45f),
+                                        dotSize = 9.dp
+                                    )
+                                    Text(
+                                        text = "$onTrackCount/${heroStatuses.size} on track",
+                                        color = heroMuted,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
                         }
-                        TactileFloatingPillBadge(
-                            text = if (overCount > 0) "$overCount over limit" else "${(overallPct * 100).toInt()}% used",
-                            containerColor = if (overCount > 0) TactileVelocityTokens.pastelRoseBg() else TactileVelocityTokens.skyInnerCardBg(),
-                            contentColor = if (overCount > 0) TactileVelocityTokens.pastelRoseText() else heroInk
+                        TactileCircularProgressRing(
+                            progress = overallPct,
+                            size = 64.dp,
+                            strokeWidth = 6.dp,
+                            activeColor = if (overCount > 0) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta,
+                            trackColor = Color.White.copy(alpha = 0.58f),
+                            labelColor = heroInk
                         )
                     }
 
@@ -209,7 +249,7 @@ fun BudgetsGoalsScreen(
             val rolloverBonus = rolloverStatus.rolloverPaise / 100.0
             val pct = rolloverStatus.utilizationRatio
             val cs = LedgeKitDesign.colors
-            LedgeKitCard(radius = 20.dp) {
+            LedgeKitCard(radius = 20.dp, modifier = Modifier.animateContentSize(D3Springs.spec(D3SpringPreset.SETTLE))) {
                 Column(modifier = Modifier.padding(LedgeKitSpacing.S200), verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S75)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -287,7 +327,7 @@ fun BudgetsGoalsScreen(
 
         items(state.goals, key = { "g_${it.id}" }) { g ->
             val pct = (g.savedAmount / g.targetAmount.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
-            LedgeKitCard(radius = 20.dp) {
+            LedgeKitCard(radius = 20.dp, modifier = Modifier.animateContentSize(D3Springs.spec(D3SpringPreset.SETTLE))) {
                 Column(modifier = Modifier.padding(LedgeKitSpacing.S200), verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S75)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -1,6 +1,12 @@
 package com.ledgekit.app.ui.screens
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import com.ledgekit.app.ui.components.TactileAnimatedBreakdownBar
+import com.ledgekit.app.ui.components.TactileCircularProgressRing
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
+import com.ledgekit.app.ui.theme.D3SpringPreset
+import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -399,25 +405,32 @@ fun AnalyticsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = if (isBizWallet) "$activeWalletName • P&L" else "$activeWalletName • Cashflow",
-                                    color = cs.textPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                if (pnlMargin != null) {
-                                    Surface(
-                                        shape = RoundedCornerShape(99.dp),
-                                        color = (if (pnlMargin >= 0) Color(0xFF10B981) else Color(0xFFEF4444)).copy(alpha = 0.2f)
-                                    ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = if (isBizWallet) "$activeWalletName • P&L" else "$activeWalletName • Cashflow",
+                                        color = cs.textPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    if (pnlMargin != null) {
                                         Text(
-                                            text = if (isBizWallet) "Margin $pnlMargin%" else "Saved $pnlMargin%",
-                                            color = if (pnlMargin >= 0) Color(0xFF6EE7B7) else Color(0xFFFCA5A5),
+                                            text = if (isBizWallet) "Net margin $pnlMargin%" else "Savings rate $pnlMargin%",
+                                            color = if (pnlMargin >= 0) Color(0xFF10B981) else Color(0xFFEF4444),
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
+                                }
+                                if (pnlMargin != null) {
+                                    TactileCircularProgressRing(
+                                        progress = (pnlMargin.toFloat() / 100f).coerceIn(0f, 1f),
+                                        size = 48.dp,
+                                        strokeWidth = 5.dp,
+                                        activeColor = if (pnlMargin >= 0) Color(0xFF10B981) else Color(0xFFEF4444),
+                                        trackColor = cs.surfaceSecondary,
+                                        labelColor = cs.textPrimary,
+                                        labelOverride = "${pnlMargin}%"
+                                    )
                                 }
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -439,6 +452,58 @@ fun AnalyticsScreen(
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Staggered Category Breakdown Bars (Vesper-inspired horizontal share bars)
+                if (categoryTree.isNotEmpty()) {
+                    item {
+                        val topCats = categoryTree.take(4)
+                        val maxCatAmt = topCats.maxOfOrNull { it.amount }?.coerceAtLeast(1.0) ?: 1.0
+                        val palette = listOf(
+                            Color(0xFF1D63ED),
+                            Color(0xFF10B981),
+                            Color(0xFFF59E0B),
+                            Color(0xFF8B5CF6)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = cs.surfacePrimary,
+                            border = BorderStroke(1.dp, cs.borderPrimary),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Top Categories",
+                                        color = cs.textPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    TactileFloatingPillBadge(
+                                        text = "${categoryTree.size} active",
+                                        containerColor = TactileVelocityTokens.pastelBlueBg(),
+                                        contentColor = TactileVelocityTokens.pastelBlueText()
+                                    )
+                                }
+                                topCats.forEachIndexed { idx, cat ->
+                                    TactileAnimatedBreakdownBar(
+                                        label = "${cat.emoji} ${cat.name}",
+                                        valueText = formatCompactINR(cat.amount, activeCurrencySymbol),
+                                        fraction = (cat.amount / maxCatAmt).toFloat(),
+                                        barColor = palette[idx % palette.size],
+                                        staggerIndex = idx
                                     )
                                 }
                             }
@@ -946,8 +1011,20 @@ private fun CategoryTreeSection(
     currencySymbol: String = "₹"
 ) {
     val isParentExpanded = expandedTileId == node.id
+    var ringRevealed by remember(node.id) { mutableStateOf(false) }
+    LaunchedEffect(node.id) { ringRevealed = true }
+    val animatedRing by animateFloatAsState(
+        targetValue = if (ringRevealed) node.ringFraction else 0f,
+        animationSpec = D3Springs.spec(D3SpringPreset.SETTLE),
+        label = "catRing_${node.id}"
+    )
 
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(D3Springs.spec(D3SpringPreset.SETTLE))
+            .padding(vertical = 4.dp)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -963,7 +1040,7 @@ private fun CategoryTreeSection(
                     val inset = strokeW / 2f
                     val arcSize = Size(size.width - strokeW, size.height - strokeW)
                     drawArc(Color(0xFF282E42), -90f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(strokeW))
-                    drawArc(Color(0xFF94A3B8), -90f, 360f * node.ringFraction, false, Offset(inset, inset), arcSize, style = Stroke(strokeW, cap = StrokeCap.Round))
+                    drawArc(Color(0xFF94A3B8), -90f, 360f * animatedRing, false, Offset(inset, inset), arcSize, style = Stroke(strokeW, cap = StrokeCap.Round))
                 }
                 Surface(shape = CircleShape, color = Color(0xFF282E42), modifier = Modifier.size(44.dp)) {
                     Box(contentAlignment = Alignment.Center) { Text(node.emoji, fontSize = 21.sp) }

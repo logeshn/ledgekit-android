@@ -42,6 +42,7 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
 import com.ledgekit.app.ui.components.TactileChunkedSquareMeter
+import com.ledgekit.app.ui.components.TactileSegmentedDotRow
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -223,7 +224,19 @@ fun RecurringBillsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Auto-Log Coverage", color = limeSub, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("Auto-Log", color = limeSub, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                TactileSegmentedDotRow(
+                                    filledCount = autoLogCount,
+                                    totalCount = activeCount,
+                                    filledColor = TactileVelocityTokens.limeMeterFilled(),
+                                    emptyBorderColor = limeSub.copy(alpha = 0.45f),
+                                    dotSize = 8.dp
+                                )
+                            }
                             TactileChunkedSquareMeter(fillFraction = autoRatio)
                         }
                     }

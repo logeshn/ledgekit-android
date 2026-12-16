@@ -437,15 +437,22 @@ fun LedgeKitFloatingNavBar(
             ) {
                 items.forEach { item ->
                     val selected = item.index == selectedIndex
+                    val activePillBg = if (cs.isDark) Color(0xFF1E3A5F) else Color(0xFFDCEBFF)
+                    val activeTintColor = if (cs.isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
                     val pillColor by animateColorAsState(
-                        targetValue = if (selected) cs.surfaceInverted else Color.Transparent,
+                        targetValue = if (selected) activePillBg else Color.Transparent,
                         animationSpec = LedgeKitMotion.stateTween(),
                         label = "lkNavPill"
                     )
                     val tint by animateColorAsState(
-                        targetValue = if (selected) cs.textInverted else cs.textTertiary,
+                        targetValue = if (selected) activeTintColor else cs.textTertiary,
                         animationSpec = LedgeKitMotion.stateTween(),
                         label = "lkNavTint"
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (selected) 1.08f else 1f,
+                        animationSpec = com.ledgekit.app.ui.theme.D3Springs.spec(com.ledgekit.app.ui.theme.D3SpringPreset.POP),
+                        label = "lkNavIconScale"
                     )
                     val interaction = remember { MutableInteractionSource() }
                     val pressed by interaction.collectIsPressedAsState()
@@ -477,7 +484,12 @@ fun LedgeKitFloatingNavBar(
                             imageVector = item.icon,
                             contentDescription = item.label,
                             tint = tint,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier
+                                .size(20.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
                         )
                         Text(
                             text = item.label,

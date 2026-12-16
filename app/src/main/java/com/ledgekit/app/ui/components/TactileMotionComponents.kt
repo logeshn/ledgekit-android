@@ -1,27 +1,51 @@
 package com.ledgekit.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -30,6 +54,9 @@ import androidx.compose.ui.unit.sp
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /**
  * Tactile Velocity visual palette tokens (Light-first with cohesive Dark counterparts).
@@ -249,5 +276,279 @@ fun TactileFloatingPillBadge(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
+    }
+}
+
+/**
+ * Spring-animated circular progress ring with tabular percentage label,
+ * modeled on crisp Vesper-style completion rings.
+ */
+@Composable
+fun TactileCircularProgressRing(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    size: Dp = 64.dp,
+    strokeWidth: Dp = 6.dp,
+    activeColor: Color = TactileVelocityTokens.royalBlueCta,
+    trackColor: Color = Color.White.copy(alpha = 0.55f),
+    labelColor: Color = TactileVelocityTokens.skyHeroInk(),
+    labelOverride: String? = null
+) {
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { revealed = true }
+    val target = if (revealed) progress.coerceIn(0f, 1f) else 0f
+    val animatedProgress by animateFloatAsState(
+        targetValue = target,
+        animationSpec = D3Springs.spec(D3SpringPreset.SETTLE),
+        label = "tactileRingProgress"
+    )
+    val animatedColor by animateColorAsState(
+        targetValue = activeColor,
+        animationSpec = D3Springs.spec(D3SpringPreset.FADE),
+        label = "tactileRingColor"
+    )
+    val pctInt = (animatedProgress * 100f).roundToInt()
+
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokePx = strokeWidth.toPx()
+            val inset = strokePx / 2f
+            val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
+            drawArc(
+                color = trackColor,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+            if (animatedProgress > 0.005f) {
+                drawArc(
+                    color = animatedColor,
+                    startAngle = -90f,
+                    sweepAngle = 360f * animatedProgress,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+            }
+        }
+        Text(
+            text = labelOverride ?: "$pctInt%",
+            color = labelColor,
+            fontSize = if (size >= 60.dp) 15.sp else 12.sp,
+            fontWeight = FontWeight.ExtraBold,
+            style = LedgeKitTextStyles.Caption3.copy(fontFeatureSettings = "tnum"),
+            maxLines = 1
+        )
+    }
+}
+
+/**
+ * Segmented status dot row (e.g. 4 of 6 on-track) with staggered spring pop-in
+ * and crisp outlined dots for remaining/unfilled items.
+ */
+@Composable
+fun TactileSegmentedDotRow(
+    filledCount: Int,
+    totalCount: Int,
+    modifier: Modifier = Modifier,
+    maxDots: Int = 10,
+    filledColor: Color = TactileVelocityTokens.limeMeterFilled(),
+    emptyBorderColor: Color = TactileVelocityTokens.limeHeroSubInk().copy(alpha = 0.45f),
+    dotSize: Dp = 10.dp
+) {
+    val safeTotal = totalCount.coerceIn(1, maxDots)
+    val safeFilled = filledCount.coerceIn(0, safeTotal)
+    var revealed by remember(safeTotal, safeFilled) { mutableStateOf(false) }
+    LaunchedEffect(safeTotal, safeFilled) {
+        revealed = false
+        delay(40L)
+        revealed = true
+    }
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        for (i in 0 until safeTotal) {
+            val isFilled = i < safeFilled
+            val dotScale by animateFloatAsState(
+                targetValue = if (revealed) 1f else 0.65f,
+                animationSpec = D3Springs.spec(D3SpringPreset.POP),
+                label = "dotScale_$i"
+            )
+            val dotBg by animateColorAsState(
+                targetValue = if (isFilled && revealed) filledColor else Color.Transparent,
+                animationSpec = D3Springs.spec(D3SpringPreset.FADE),
+                label = "dotBg_$i"
+            )
+            Box(
+                modifier = Modifier
+                    .size(dotSize)
+                    .graphicsLayer {
+                        scaleX = dotScale
+                        scaleY = dotScale
+                    }
+                    .clip(CircleShape)
+                    .background(dotBg)
+                    .then(
+                        if (!isFilled) {
+                            Modifier.border(1.3.dp, emptyBorderColor, CircleShape)
+                        } else {
+                            Modifier
+                        }
+                    )
+            )
+        }
+    }
+}
+
+/**
+ * Staggered spring-animated horizontal breakdown bar (e.g. category or team share).
+ */
+@Composable
+fun TactileAnimatedBreakdownBar(
+    label: String,
+    valueText: String,
+    fraction: Float,
+    barColor: Color,
+    modifier: Modifier = Modifier,
+    staggerIndex: Int = 0,
+    trackColor: Color = LedgeKitDesign.colors.surfaceSecondary
+) {
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (staggerIndex > 0) delay(staggerIndex * 45L)
+        started = true
+    }
+    val animatedFraction by animateFloatAsState(
+        targetValue = if (started) fraction.coerceIn(0.03f, 1f) else 0f,
+        animationSpec = D3Springs.spec(D3SpringPreset.SETTLE),
+        label = "breakdownBar_$staggerIndex"
+    )
+    val cs = LedgeKitDesign.colors
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = label,
+            color = cs.textPrimary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(0.36f)
+        )
+        Box(
+            modifier = Modifier
+                .weight(0.42f)
+                .height(8.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(trackColor)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(animatedFraction)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(barColor)
+            )
+        }
+        Text(
+            text = valueText,
+            color = cs.textSecondary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            style = LedgeKitTextStyles.Caption3.copy(fontFeatureSettings = "tnum"),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(0.22f)
+        )
+    }
+}
+
+/**
+ * Expandable accordion card with spring-rotated chevron and smooth vertical reveal.
+ */
+@Composable
+fun TactileExpandableAccordionCard(
+    title: String,
+    countLabel: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val cs = LedgeKitDesign.colors
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 90f else 0f,
+        animationSpec = D3Springs.spec(D3SpringPreset.FOLLOW),
+        label = "accordionChevron"
+    )
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = cs.surfacePrimary,
+        border = BorderStroke(1.dp, cs.borderPrimary),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle)
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    color = cs.textPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = countLabel,
+                        color = cs.textSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        style = LedgeKitTextStyles.Caption4.copy(fontFeatureSettings = "tnum")
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = if (expanded) "Collapse" else "Expand",
+                        tint = cs.textTertiary,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .graphicsLayer { rotationZ = chevronRotation }
+                    )
+                }
+            }
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(D3Springs.spec(D3SpringPreset.SETTLE)) + fadeIn(D3Springs.spec(D3SpringPreset.FADE)),
+                exit = shrinkVertically(D3Springs.spec(D3SpringPreset.FOLLOW)) + fadeOut(D3Springs.spec(D3SpringPreset.FADE))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    content = content
+                )
+            }
+        }
     }
 }

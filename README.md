@@ -14,7 +14,7 @@ A local-first Android expense tracker built with **Kotlin**, **Jetpack Compose (
 3. Download **`LedgeKit-Release-APK`** (or **`LedgeKit-Release-AAB`** for Play Store) from the workflow artifacts.
 
 ## Documentation
-- **Release History:** [CHANGELOG.md](CHANGELOG.md) (latest: **v6.0.37**, `versionCode = 224`)
+- **Release History:** [CHANGELOG.md](CHANGELOG.md) (latest: **v6.0.38**, `versionCode = 225`)
 - **Open Engineering Roadmap:** [ROADMAP.md](ROADMAP.md)
 - **Privacy Policy:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
 - **Security Policy:** [SECURITY.md](SECURITY.md)

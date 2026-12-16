@@ -1,3 +1,9 @@
+## [6.0.38] - 2026-12-16 (`versionCode = 225`)
+- **Realistic Tactile Velocity Animations & Vesper-Style Motion Polish**:
+  - **New Motion Primitives (`TactileMotionComponents.kt`)**: Added `TactileCircularProgressRing` (spring-animated sweep + tabular `%` counter), `TactileSegmentedDotRow` (staggered spring pop-in status dots), `TactileAnimatedBreakdownBar` (staggered horizontal share bars), and `TactileExpandableAccordionCard` (spring-rotated chevron + smooth vertical expand/collapse).
+  - **Bottom Navigation & Tab Transitions (`LedgeKitDesignComponents.kt`, `MainActivity.kt`)**: Upgraded `LedgeKitFloatingNavBar` to a soft sky-blue active pill (`#DCEBFF` / `#1E3A5F`) with royal-blue icon/label and spring icon scale, and added directional spring-driven horizontal slide + fade tab transitions.
+  - **Budgets, Insights & Recurring Bills (`BudgetsGoalsScreen.kt`, `AnalyticsScreen.kt`, `RecurringBillsScreen.kt`)**: Integrated live circular progress rings on Budgets & Cashflow heroes, segmented on-track / auto-log dot matrices, staggered Top Categories breakdown bars, and smooth `animateContentSize` transitions across cards and category trees.
+
 ## [6.0.37] - 2026-12-15 (`versionCode = 224`)
 - **Data-Layer `*_paise` Cutover & Unit Tests**:
   - Migrated `BackupAndCsvManager` (JSON export, CSV export, and CSV deduplication fingerprints), `CashewSqlExporter`, `CurrencyCatalog`, `OrderVaultReconciliation`, `FinanceViewModel.contributeToGoal`, and `FinanceOrderVaultCoordinator` onto exact integer `effective*Paise` fields instead of legacy `Double` columns.

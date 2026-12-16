@@ -989,9 +989,19 @@ class MainActivity : FragmentActivity() {
                             targetState = tab,
                             modifier = Modifier.padding(padding),
                             transitionSpec = {
-                                (fadeIn(LedgeKitMotion.layoutTween()) +
+                                val forward = targetState > initialState
+                                val slideSpec = com.ledgekit.app.ui.theme.D3Springs.spec<androidx.compose.ui.unit.IntOffset>(
+                                    com.ledgekit.app.ui.theme.D3SpringPreset.SETTLE
+                                )
+                                (androidx.compose.animation.slideInHorizontally(animationSpec = slideSpec) { w ->
+                                    if (forward) w / 10 else -w / 10
+                                } + fadeIn(LedgeKitMotion.layoutTween()) +
                                     scaleIn(initialScale = 0.985f, animationSpec = LedgeKitMotion.layoutTween()))
-                                    .togetherWith(fadeOut(LedgeKitMotion.stateTween()))
+                                    .togetherWith(
+                                        androidx.compose.animation.slideOutHorizontally(animationSpec = slideSpec) { w ->
+                                            if (forward) -w / 14 else w / 14
+                                        } + fadeOut(LedgeKitMotion.stateTween())
+                                    )
                             },
                             label = "lkTabTransition"
                         ) { activeTab ->
