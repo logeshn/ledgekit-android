@@ -361,8 +361,8 @@ fun AnalyticsScreen(
                         val isSel = activeTab == idx
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = if (isSel) cs.surfaceInverted else cs.surfacePrimary,
-                            border = BorderStroke(1.dp, if (isSel) cs.surfaceInverted else cs.borderPrimary),
+                            color = if (isSel) TactileVelocityTokens.royalBlueCta else cs.surfacePrimary,
+                            border = BorderStroke(1.dp, if (isSel) TactileVelocityTokens.royalBlueCta else cs.borderPrimary),
                             modifier = Modifier.clickable {
                                 activeTab = idx
                                 expandedTileId = null
@@ -370,7 +370,7 @@ fun AnalyticsScreen(
                         ) {
                             Text(
                                 text = tabs[idx],
-                                color = if (isSel) cs.textInverted else cs.textSecondary,
+                                color = if (isSel) Color.White else cs.textSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)

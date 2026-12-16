@@ -196,7 +196,7 @@ internal fun PersonProfileDialog(
                         val sel = gender.equals(g, ignoreCase = true)
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = if (sel) Color(0xFF8B5CF6) else D3Colors.DarkBgElevated,
+                            color = if (sel) com.ledgekit.app.ui.components.TactileVelocityTokens.royalBlueCta else com.ledgekit.app.ui.theme.LedgeKitDesign.colors.surfaceSecondary,
                             modifier = Modifier.clickable { gender = if (sel) "" else g }
                         ) {
                             Text(

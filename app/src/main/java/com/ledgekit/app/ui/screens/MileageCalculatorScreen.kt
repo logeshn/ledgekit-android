@@ -786,7 +786,7 @@ fun MileageCalculatorScreen(
                                     label = "Cost per km",
                                     value = summary.avgCostPerKm?.let { String.format(Locale.US, "%s%.2f/km", currencySymbol, it) } ?: "—",
                                     sub = String.format(Locale.US, "%.1f L total", summary.totalLiters),
-                                    accent = Color(0xFF38BDF8),
+                                    accent = TactileVelocityTokens.royalBlueCta,
                                     modifier = Modifier.weight(1f)
                                 )
                                 MileageKpiCard(
@@ -959,7 +959,7 @@ fun MileageCalculatorScreen(
                                             if (m.isAdaptedWithMissedEstimate) {
                                                 Surface(
                                                     shape = RoundedCornerShape(99.dp),
-                                                    color = Color(0xFF0EA5E9).copy(alpha = 0.22f)
+                                                    color = TactileVelocityTokens.softIceBlueBg()
                                                 ) {
                                                     Text(
                                                         text = "Adapted",

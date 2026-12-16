@@ -260,13 +260,13 @@ fun RecurringBillsScreen(
                         val selected = filterMode == idx
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = if (selected) cs.surfaceInverted else cs.surfacePrimary,
-                            border = BorderStroke(1.dp, if (selected) cs.surfaceInverted else cs.borderPrimary),
+                            color = if (selected) TactileVelocityTokens.royalBlueCta else cs.surfacePrimary,
+                            border = BorderStroke(1.dp, if (selected) TactileVelocityTokens.royalBlueCta else cs.borderPrimary),
                             modifier = Modifier.clickable { filterMode = idx }
                         ) {
                             Text(
                                 text = label,
-                                color = if (selected) cs.textInverted else cs.textSecondary,
+                                color = if (selected) Color.White else cs.textSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)

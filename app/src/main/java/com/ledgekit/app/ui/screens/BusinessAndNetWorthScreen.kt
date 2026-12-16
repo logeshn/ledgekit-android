@@ -242,26 +242,33 @@ fun BusinessAndNetWorthScreen(
                         }
                     }
                     if (netWorth.lentReceivablesPaise > 0L || netWorth.borrowedPayablesPaise > 0L) {
-                        HorizontalDivider()
-                        MetricRow(
-                            "Lent (Receivables)",
-                            AskLedgeKitEngine.formatMoney(netWorth.lentReceivablesPaise, netWorth.currencySymbol),
-                            Color(0xFF34D399)
-                        )
-                        MetricRow(
-                            "Borrowed (Payables)",
-                            AskLedgeKitEngine.formatMoney(netWorth.borrowedPayablesPaise, netWorth.currencySymbol),
-                            Color(0xFFFB7185)
-                        )
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Lent (Receivables)", color = heroMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(AskLedgeKitEngine.formatMoney(netWorth.lentReceivablesPaise, netWorth.currencySymbol), color = Color(0xFFBBF7D0), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Borrowed (Payables)", color = heroMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(AskLedgeKitEngine.formatMoney(netWorth.borrowedPayablesPaise, netWorth.currencySymbol), color = Color(0xFFFEE2E2), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                     if (netWorth.walletRows.isNotEmpty()) {
-                        HorizontalDivider()
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
                         netWorth.walletRows.forEach { row ->
-                            MetricRow(
-                                label = if (row.isLiability) "${row.wallet.name} (Liability)" else row.wallet.name,
-                                value = AskLedgeKitEngine.formatMoney(row.balancePaise, row.wallet.currencySymbol),
-                                valueColor = if (row.isLiability) Color(0xFFFB7185) else MaterialTheme.colorScheme.onSurface
-                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(
+                                    text = if (row.isLiability) "${row.wallet.name} (Liability)" else row.wallet.name,
+                                    color = heroMuted,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = AskLedgeKitEngine.formatMoney(row.balancePaise, row.wallet.currencySymbol),
+                                    color = if (row.isLiability) Color(0xFFFEE2E2) else heroInk,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }

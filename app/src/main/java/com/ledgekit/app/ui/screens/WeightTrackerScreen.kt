@@ -171,7 +171,7 @@ fun WeightTrackerScreen(
                     editingEntry = null
                     showLogDialog = true
                 },
-                containerColor = Color(0xFF8B5CF6),
+                containerColor = TactileVelocityTokens.royalBlueCta,
                 contentColor = Color.White
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
@@ -203,10 +203,10 @@ fun WeightTrackerScreen(
                             val sel = profile.name.equals(selectedPerson, ignoreCase = true)
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (sel) cs.surfaceInverted else cs.surfacePrimary,
+                                color = if (sel) TactileVelocityTokens.royalBlueCta else cs.surfacePrimary,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (sel) cs.surfaceInverted else cs.borderPrimary
+                                    if (sel) TactileVelocityTokens.royalBlueCta else cs.borderPrimary
                                 ),
                                 modifier = Modifier.combinedClickable(
                                     onClick = { selectedPerson = profile.name },
@@ -228,12 +228,12 @@ fun WeightTrackerScreen(
                                     Icon(
                                         imageVector = Icons.Default.Person,
                                         contentDescription = null,
-                                        tint = if (sel) cs.textInverted else cs.textSecondary,
+                                        tint = if (sel) Color.White else cs.textSecondary,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Text(
                                         text = profile.name,
-                                        color = if (sel) cs.textInverted else cs.textSecondary,
+                                        color = if (sel) Color.White else cs.textSecondary,
                                         fontSize = 12.sp,
                                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
                                     )
@@ -577,7 +577,7 @@ fun WeightTrackerScreen(
                         val sel = rangeDays == days
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = if (sel) Color(0xFF8B5CF6) else D3Colors.DarkBgCard,
+                            color = if (sel) TactileVelocityTokens.royalBlueCta else LedgeKitDesign.colors.surfacePrimary,
                             border = BorderStroke(1.dp, if (sel) Color(0xFFA78BFA) else D3Colors.DarkBorderSubtle),
                             modifier = Modifier.clickable { rangeDays = days }
                         ) {
@@ -661,7 +661,7 @@ fun WeightTrackerScreen(
                                     path = fillPath,
                                     brush = Brush.verticalGradient(
                                         colors = listOf(
-                                            Color(0xFF8B5CF6).copy(alpha = 0.32f),
+                                            TactileVelocityTokens.royalBlueCta.copy(alpha = 0.28f),
                                             Color.Transparent
                                         )
                                     )
@@ -675,7 +675,7 @@ fun WeightTrackerScreen(
                                 }
                                 drawPath(
                                     path = strokePath,
-                                    color = Color(0xFF7C3AED),
+                                    color = TactileVelocityTokens.royalBlueCta,
                                     style = Stroke(width = 5f, cap = StrokeCap.Round)
                                 )
 

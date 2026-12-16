@@ -1,3 +1,9 @@
+## [6.0.43] - 2026-12-16 (`versionCode = 230`)
+- **Visual Consistency & Contrast Polish Across All Screens**:
+  - **Light Mode Status Bar & Material 3 Chip Theme (`Theme.kt`)**: Added `WindowCompat.getInsetsController` `SideEffect` so Light Mode sets dark status/navigation bar icons (`isAppearanceLightStatusBars = !darkTheme`) and overrode `secondaryContainer` / `onSecondaryContainer` to soft ice-blue (`#EAF1FF` / `#1D4ED8`) so `FilterChip` controls (e.g. Mileage Calculator) no longer render with Material purple defaults.
+  - **Net Worth & Split Bills Hero Contrast (`BusinessAndNetWorthScreen.kt`, `SplitBillsScreen.kt`)**: Fixed dark-on-blue wallet liability rows on the Net Worth hero card and invisible `Add Person` / `Share Link` controls on the Split Bills hero card using high-contrast white & frosted-glass pills.
+  - **Eliminated Remaining Purple, Cyan & Black Chips (`WeightTrackerScreen.kt`, `WeightTrackerDialogs.kt`, `SplitBillsScreen.kt`, `MileageCalculatorScreen.kt`, `AnalyticsScreen.kt`, `OrderVaultInsightsView.kt`, `RecurringBillsScreen.kt`)**: Unified all FABs, chart strokes, and active filter pills to Electric Royal-Blue (`#2563EB`).
+
 ## [6.0.42] - 2026-12-16 (`versionCode = 229`)
 - **Unified Electric Royal-Blue Design System & Tactile Motion Primitives Across All Screens**:
   - **Porcelain Canvas & Unified Royal-Blue Hero System (`DesignSystemTokens.kt`, `TactileMotionComponents.kt`)**: Unified all 15 screen hero cards on the Electric Royal-Blue (`#2D6BFF -> #1E56F0` Light / `#1D4ED8 -> #1E3A8A` Dark) gradient with porcelain `#F7F9FC` Light canvas, crisp `#E8EEF7` hairline borders, frosted-glass hero badges (`TactileFrostedPill`), and high-contrast white progress rings & status dots.

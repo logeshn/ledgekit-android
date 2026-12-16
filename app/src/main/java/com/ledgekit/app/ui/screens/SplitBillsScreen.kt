@@ -131,7 +131,7 @@ fun SplitBillsScreen(
                         Icon(
                             imageVector = Icons.Default.Groups,
                             contentDescription = null,
-                            tint = Color(0xFF38BDF8),
+                            tint = TactileVelocityTokens.royalBlueCta,
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
@@ -156,7 +156,7 @@ fun SplitBillsScreen(
                     }
                     if (selectedGroup != null) {
                         IconButton(onClick = { showShareDialog = true }) {
-                            Icon(Icons.Default.Share, contentDescription = "Share Split Link", tint = Color(0xFF38BDF8))
+                            Icon(Icons.Default.Share, contentDescription = "Share Split Link", tint = TactileVelocityTokens.royalBlueCta)
                         }
                     }
                 },
@@ -167,7 +167,7 @@ fun SplitBillsScreen(
             if (selectedGroup != null) {
                 ExtendedFloatingActionButton(
                     onClick = { showAddExpenseDialog = true },
-                    containerColor = Color(0xFF38BDF8),
+                    containerColor = TactileVelocityTokens.royalBlueCta,
                     contentColor = Color(0xFF082F49)
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
@@ -198,7 +198,7 @@ fun SplitBillsScreen(
                     Surface(
                         shape = RoundedCornerShape(99.dp),
                         color = D3Colors.DarkBgElevated,
-                        border = BorderStroke(1.dp, Color(0xFF38BDF8)),
+                        border = BorderStroke(1.dp, TactileVelocityTokens.royalBlueCta),
                         modifier = Modifier.clickable { showCreateGroupDialog = true }
                     ) {
                         Row(
@@ -206,21 +206,21 @@ fun SplitBillsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(15.dp))
-                            Text("New Group", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Icon(Icons.Default.Add, contentDescription = null, tint = TactileVelocityTokens.royalBlueCta, modifier = Modifier.size(15.dp))
+                            Text("New Group", color = TactileVelocityTokens.royalBlueCta, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     groups.forEach { g ->
                         val sel = g.id == selectedGroup?.id
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = if (sel) cs.surfaceInverted else cs.surfacePrimary,
-                            border = BorderStroke(1.dp, if (sel) cs.surfaceInverted else cs.borderPrimary),
+                            color = if (sel) TactileVelocityTokens.royalBlueCta else cs.surfacePrimary,
+                            border = BorderStroke(1.dp, if (sel) TactileVelocityTokens.royalBlueCta else cs.borderPrimary),
                             modifier = Modifier.clickable { selectedGroupId = g.id }
                         ) {
                             Text(
                                 text = g.name,
-                                color = if (sel) cs.textInverted else cs.textSecondary,
+                                color = if (sel) Color.White else cs.textSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
@@ -343,23 +343,23 @@ fun SplitBillsScreen(
                                 selectedGroup.members.forEach { member ->
                                     Surface(
                                         shape = RoundedCornerShape(99.dp),
-                                        color = D3Colors.DarkBgElevated,
-                                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderSubtle)
+                                        color = TactileVelocityTokens.skyInnerCardBg(),
+                                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.35f))
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-                                            Icon(Icons.Default.Person, contentDescription = null, tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(13.dp))
-                                            Text(member, color = LedgeKitDesign.colors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                            Icon(Icons.Default.Person, contentDescription = null, tint = TactileVelocityTokens.softIceBlueInk(), modifier = Modifier.size(13.dp))
+                                            Text(member, color = LedgeKitDesign.colors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(99.dp),
-                                    color = D3Colors.SignalPrimary.copy(alpha = 0.2f),
-                                    border = BorderStroke(1.dp, D3Colors.SignalBright),
+                                    color = TactileVelocityTokens.royalFrostedPillBg(),
+                                    border = BorderStroke(1.dp, TactileVelocityTokens.royalFrostedPillBorder()),
                                     modifier = Modifier.clickable { showAddPersonDialog = true }
                                 ) {
                                     Row(
@@ -367,8 +367,8 @@ fun SplitBillsScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Icon(Icons.Default.PersonAdd, contentDescription = null, tint = LedgeKitDesign.colors.textInfo, modifier = Modifier.size(13.dp))
-                                        Text("Add Person", color = LedgeKitDesign.colors.textInfo, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Icon(Icons.Default.PersonAdd, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                        Text("Add Person", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -377,16 +377,22 @@ fun SplitBillsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(netLabel, color = netColor, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(
-                                        onClick = { showShareDialog = true },
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                        modifier = Modifier.height(32.dp)
+                                Text(netLabel, color = if (abs(yourNet) <= 0.5) Color(0xFFBBF7D0) else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = TactileVelocityTokens.royalFrostedPillBg(),
+                                        border = BorderStroke(1.dp, TactileVelocityTokens.royalFrostedPillBorder()),
+                                        modifier = Modifier.clickable { showShareDialog = true }
                                     ) {
-                                        Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(14.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Share Link", fontSize = 11.sp)
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(Icons.Default.Link, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                            Text("Share Link", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
                                     }
                                     IconButton(
                                         onClick = {

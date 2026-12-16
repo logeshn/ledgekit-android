@@ -415,8 +415,8 @@ fun OrderVaultInsightsView(
                     val isSel = activeTab == tab
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = if (isSel) tabCs.surfaceInverted else tabCs.surfacePrimary,
-                        border = BorderStroke(1.dp, if (isSel) tabCs.surfaceInverted else tabCs.borderPrimary),
+                        color = if (isSel) TactileVelocityTokens.royalBlueCta else tabCs.surfacePrimary,
+                        border = BorderStroke(1.dp, if (isSel) TactileVelocityTokens.royalBlueCta else tabCs.borderPrimary),
                         modifier = Modifier.clickable {
                             activeTabName = tab.name
                             expandedKey = null
@@ -424,7 +424,7 @@ fun OrderVaultInsightsView(
                     ) {
                         Text(
                             text = tab.label,
-                            color = if (isSel) tabCs.textInverted else tabCs.textSecondary,
+                            color = if (isSel) Color.White else tabCs.textSecondary,
                             fontSize = 12.sp,
                             fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
