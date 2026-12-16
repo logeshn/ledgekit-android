@@ -1,7 +1,5 @@
 package com.ledgekit.app.data
 
-import java.text.BreakIterator
-
 /**
  * Maps category names to emojis using whole-word tokenization and explicit prefixes,
  * while giving priority to any user-selected custom emoji stored in [CategoryEntity.iconKey].
@@ -58,22 +56,57 @@ object CategoryEmojiHelper {
      * Extracts the first full grapheme cluster (preserving ZWJ sequences, variation selectors,
      * and skin-tone modifiers) from mobile keyboard input and encodes it for [CategoryEntity.iconKey].
      */
+    private fun isEmojiExtender(cp: Int): Boolean {
+        val type = Character.getType(cp)
+        return cp == 0x200D || // ZWJ
+            cp == 0xFE0E || cp == 0xFE0F || // Variation selectors
+            cp == 0x20E3 || // Combining enclosing keycap
+            cp in 0x1F3FB..0x1F3FF || // Skin-tone modifiers
+            cp in 0xE0020..0xE007F || // Subdivision flag tags
+            type == Character.NON_SPACING_MARK.toInt() ||
+            type == Character.COMBINING_SPACING_MARK.toInt() ||
+            type == Character.ENCLOSING_MARK.toInt()
+    }
+
+    private fun isRegionalIndicator(cp: Int): Boolean = cp in 0x1F1E6..0x1F1FF
+
     fun encodeCustomEmoji(rawInput: String): String? {
         val trimmed = rawInput.trim()
         if (trimmed.isEmpty()) return null
-        val iterator = BreakIterator.getCharacterInstance()
-        iterator.setText(trimmed)
-        var start = iterator.first()
-        var end = iterator.next()
-        var lastCluster = ""
-        while (end != BreakIterator.DONE) {
-            val cluster = trimmed.substring(start, end).trim()
-            if (cluster.isNotEmpty()) lastCluster = cluster
-            start = end
-            end = iterator.next()
+        val clusters = mutableListOf<String>()
+        val current = StringBuilder()
+        var prevCp = -1
+        var regionalPairOpen = false
+        var i = 0
+        while (i < trimmed.length) {
+            val cp = Character.codePointAt(trimmed, i)
+            val charCount = Character.charCount(cp)
+            val shouldJoin = current.isNotEmpty() && (
+                prevCp == 0x200D ||
+                    isEmojiExtender(cp) ||
+                    (regionalPairOpen && isRegionalIndicator(cp))
+                )
+            if (shouldJoin) {
+                current.appendCodePoint(cp)
+                regionalPairOpen = false
+            } else {
+                if (current.isNotEmpty()) {
+                    val token = current.toString().trim()
+                    if (token.isNotEmpty()) clusters.add(token)
+                    current.setLength(0)
+                }
+                current.appendCodePoint(cp)
+                regionalPairOpen = isRegionalIndicator(cp)
+            }
+            prevCp = cp
+            i += charCount
         }
-        val chosen = lastCluster.ifEmpty { trimmed.take(2) }
-        return if (chosen.isNotEmpty()) "$CUSTOM_EMOJI_PREFIX$chosen" else null
+        if (current.isNotEmpty()) {
+            val token = current.toString().trim()
+            if (token.isNotEmpty()) clusters.add(token)
+        }
+        val chosen = clusters.lastOrNull() ?: return null
+        return "$CUSTOM_EMOJI_PREFIX$chosen"
     }
 
     /**
