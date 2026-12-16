@@ -14,7 +14,7 @@
 ## 3. Google Play Console — Accessibility API Declaration (`SwiggyAccessibilityService`)
 - **Is your app an accessibility tool?** No (opt-in companion utility for personal expense capture).
 - **Prominent Disclosure & Consent:** Shown in-app inside `OrderVaultSwiggyCaptureDialog` before redirecting to Android Accessibility Settings.
-- **Exact Scope:** Restricted exclusively to `in.swiggy.android` via `accessibility_service_config.xml`. Reads visible order history cards (merchant, amount, date, items) only during an active user-initiated capture session.
+- **Exact Scope:** Restricted exclusively to `in.swiggy.android` via `app/src/main/res/xml/swiggy_accessibility_service.xml`. Reads visible order history cards (merchant, amount, date, items) only during an active user-initiated capture session.
 - **Demo Video Script (for Play Review, ~45 seconds):**
   1. Open LedgeKit → **OrderVault** → **Swiggy App Capture**.
   2. Show the prominent disclosure dialog explaining what data is read and that all data stays on-device.

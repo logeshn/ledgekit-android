@@ -26,7 +26,6 @@ import android.graphics.Bitmap
 import android.os.Message
 import android.view.ViewGroup
 import android.widget.Toast
-import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.WebResourceRequest
 import android.webkit.JavascriptInterface
@@ -318,6 +317,16 @@ fun OrderVaultScreen(
         webViewRef?.evaluateJavascript(buildFetchAllJs(selectedPlatform), null)
     }
 
+    DisposableEffect(Unit) {
+        onDispose {
+            multiAppJob?.cancel()
+            multiAppJob = null
+            pendingPageLoadRef.getAndSet(null)?.complete("disposed")
+            pendingSyncDoneRef.getAndSet(null)?.complete("disposed")
+            webViewRef?.evaluateJavascript("window.__ovStop = true;", null)
+        }
+    }
+
     fun startAllAppsFetch() {
         val wv = webViewRef ?: return
         multiAppJob?.cancel()
@@ -328,6 +337,7 @@ fun OrderVaultScreen(
         multiAppTotalCount = queue.size
         multiAppCurrentIndex = 1
         multiAppJob = vaultScope.launch {
+            var completedNormally = false
             try {
                 for ((idx, platform) in queue.withIndex()) {
                     if (!isFetchingAllApps) break
@@ -343,10 +353,17 @@ fun OrderVaultScreen(
                         wv.evaluateJavascript("window.__ovStop = true;", null)
                         wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
                         wv.loadUrl(initialVaultUrl(platform))
-                        withTimeoutOrNull(10_000L) { pageDeferred.await() }
+                        withTimeoutOrNull(12_000L) { pageDeferred.await() }
                         pendingPageLoadRef.set(null)
                         if (!isFetchingAllApps) break
-                        delay(1_200L)
+                        delay(800L)
+                    } else if (pageProgress < 100) {
+                        val pageDeferred = CompletableDeferred<String>()
+                        pendingPageLoadRef.set(pageDeferred)
+                        lastCapturedMsg = "Waiting for ${platform.label} to finish loading..."
+                        withTimeoutOrNull(6_000L) { pageDeferred.await() }
+                        pendingPageLoadRef.set(null)
+                        if (!isFetchingAllApps) break
                     }
                     if (!isFetchingAllApps) break
                     lastCapturedMsg = "Fetching ${platform.label} (${idx + 1}/${queue.size})..."
@@ -358,10 +375,12 @@ fun OrderVaultScreen(
                     if (!isFetchingAllApps) break
                     delay(400L)
                 }
+                completedNormally = isFetchingAllApps
             } finally {
-                if (isFetchingAllApps) {
-                    isFetchingAllApps = false
-                    isFetchingAll = false
+                val wasRunning = isFetchingAllApps
+                isFetchingAllApps = false
+                isFetchingAll = false
+                if (wasRunning && completedNormally) {
                     lastCapturedMsg = "All ${queue.size} apps checked (+$sessionCapturedNew new) • ${orders.size} total"
                     if (subTab == 0 && (orders.isNotEmpty() || sessionCapturedNew > 0)) {
                         showFetchDoneAnalyzeHint = true
@@ -374,38 +393,35 @@ fun OrderVaultScreen(
         }
     }
 
-    // Helper: full WebView session wipe (cookies, WebStorage, IndexedDB, cache, history) for clean multi-account login
+    // Helper: per-platform WebView session wipe (cookies, WebStorage, IndexedDB for current platform only)
     fun switchAccountForCurrentPlatform() {
         multiAppJob?.cancel()
         multiAppJob = null
         isFetchingAll = false
         isFetchingAllApps = false
+        val targetPlatform = selectedPlatform
         val wv = webViewRef
         wv?.stopLoading()
         wv?.evaluateJavascript(
             "window.__ovStop = true; try { localStorage.clear(); sessionStorage.clear(); if (window.caches) { caches.keys().then(ks => ks.forEach(k => caches.delete(k))); } if (indexedDB && indexedDB.databases) { indexedDB.databases().then(dbs => dbs.forEach(d => d.name && indexedDB.deleteDatabase(d.name))); } } catch(e) {}",
             null
         )
-        WebStorage.getInstance().deleteAllData()
         wv?.clearCache(true)
         wv?.clearFormData()
         wv?.clearHistory()
         wv?.tag = 0L
 
-        val cm = CookieManager.getInstance()
-        cm.removeSessionCookies(null)
-        cm.removeAllCookies {
-            cm.flush()
+        clearPlatformWebSession(targetPlatform) {
             wv?.postDelayed({
-                val useDesktop = shouldUseDesktopUa(selectedPlatform)
+                val useDesktop = shouldUseDesktopUa(targetPlatform)
                 desktopMode = useDesktop
                 wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
                 wv.settings.cacheMode = WebSettings.LOAD_NO_CACHE
-                wv.loadUrl(selectedPlatform.loginUrl)
+                wv.loadUrl(targetPlatform.loginUrl)
                 wv.postDelayed({ wv.settings.cacheMode = WebSettings.LOAD_DEFAULT }, 3000L)
             }, 250L)
         }
-        lastCapturedMsg = "Cleared session for ${selectedPlatform.label} • Sign in to next account (saved orders kept)"
+        lastCapturedMsg = "Cleared session for ${targetPlatform.label} only • Sign in to next account (other apps kept)"
     }
 
     // Smart Back button: navigate back inside WebView before exiting OrderVault

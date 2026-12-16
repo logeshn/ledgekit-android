@@ -1,7 +1,9 @@
 package com.ledgekit.app.ui.screens
 
 import android.webkit.CookieManager
+import android.webkit.WebStorage
 import com.ledgekit.app.data.VaultPlatform
+import java.net.URI
 
 internal enum class VaultSortMode(val label: String) {
     DATE_DESC("Date: Newest"),
@@ -21,11 +23,36 @@ internal val TRUSTED_VAULT_HOSTS = listOf(
     "instamart.in", "instamart.com", "flipkart.com", "amazon.in", "amazon.com", "bigbasket.com"
 )
 
+internal fun extractUrlScheme(url: String): String? =
+    runCatching { URI(url).scheme?.lowercase() }.getOrNull()
+        ?: runCatching { android.net.Uri.parse(url).scheme?.lowercase() }.getOrNull()
+
+internal fun extractUrlHost(url: String): String? =
+    runCatching { URI(url).host?.lowercase() }.getOrNull()
+        ?: runCatching { android.net.Uri.parse(url).host?.lowercase() }.getOrNull()
+
+internal fun hostMatchesDomain(host: String, domain: String): Boolean {
+    val normalizedHost = host.trim().lowercase()
+    val normalizedDomain = domain.trim().lowercase().removePrefix(".")
+    if (normalizedHost.isEmpty() || normalizedDomain.isEmpty()) return false
+    return normalizedHost == normalizedDomain || normalizedHost.endsWith(".$normalizedDomain")
+}
+
+internal fun platformDomains(platform: VaultPlatform): List<String> = when (platform) {
+    VaultPlatform.ZOMATO -> listOf("zomato.com")
+    VaultPlatform.SWIGGY -> listOf("swiggy.com")
+    VaultPlatform.INSTAMART -> listOf("instamart.in", "instamart.com", "swiggy.com")
+    VaultPlatform.ZEPTO -> listOf("zeptonow.com", "zepto.com", "zepto.co.in")
+    VaultPlatform.BLINKIT -> listOf("blinkit.com")
+    VaultPlatform.AMAZON -> listOf("amazon.in", "amazon.com")
+    VaultPlatform.FLIPKART -> listOf("flipkart.com")
+    VaultPlatform.BIGBASKET -> listOf("bigbasket.com")
+}
+
 internal fun isTrustedVaultOrigin(url: String): Boolean {
-    val parsed = runCatching { android.net.Uri.parse(url) }.getOrNull() ?: return false
-    if (!"https".equals(parsed.scheme, ignoreCase = true)) return false
-    val host = parsed.host?.lowercase() ?: return false
-    return TRUSTED_VAULT_HOSTS.any { trusted -> host == trusted || host.endsWith(".$trusted") }
+    if (!"https".equals(extractUrlScheme(url), ignoreCase = true)) return false
+    val host = extractUrlHost(url) ?: return false
+    return TRUSTED_VAULT_HOSTS.any { trusted -> hostMatchesDomain(host, trusted) }
 }
 
 internal fun shouldUseDesktopUa(platform: VaultPlatform): Boolean =
@@ -66,17 +93,48 @@ internal fun initialVaultUrl(platform: VaultPlatform): String {
 }
 
 internal fun isPlatformUrlMatch(platform: VaultPlatform, url: String): Boolean {
-    val host = runCatching { android.net.Uri.parse(url).host?.lowercase() }.getOrNull() ?: return false
-    return when (platform) {
-        VaultPlatform.ZOMATO -> host.contains("zomato.com")
-        VaultPlatform.SWIGGY -> host.contains("swiggy.com")
-        VaultPlatform.INSTAMART -> host.contains("instamart.in") || host.contains("instamart.com") || host.contains("swiggy.com")
-        VaultPlatform.ZEPTO -> host.contains("zepto.com") || host.contains("zeptonow.com") || host.contains("zepto.co.in")
-        VaultPlatform.BLINKIT -> host.contains("blinkit.com")
-        VaultPlatform.AMAZON -> host.contains("amazon.in") || host.contains("amazon.com")
-        VaultPlatform.FLIPKART -> host.contains("flipkart.com")
-        VaultPlatform.BIGBASKET -> host.contains("bigbasket.com")
+    val scheme = extractUrlScheme(url) ?: return false
+    if (scheme != "https" && scheme != "http") return false
+    val host = extractUrlHost(url) ?: return false
+    return platformDomains(platform).any { domain -> hostMatchesDomain(host, domain) }
+}
+
+internal fun buildCookieExpirySetHeaders(cookieHeader: String, domain: String): List<String> {
+    val normalizedDomain = domain.trim().lowercase().removePrefix(".")
+    if (cookieHeader.isBlank() || normalizedDomain.isEmpty()) return emptyList()
+    val names = cookieHeader.split(";")
+        .mapNotNull { part ->
+            val eqIdx = part.indexOf('=')
+            val rawName = if (eqIdx > 0) part.substring(0, eqIdx) else part
+            rawName.trim().takeIf { it.isNotEmpty() }
+        }
+        .distinct()
+    val headers = mutableListOf<String>()
+    for (name in names) {
+        headers.add("$name=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/")
+        headers.add("$name=; Domain=.$normalizedDomain; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/")
     }
+    return headers
+}
+
+/**
+ * Clears cookies and WebStorage origins ONLY for [platform]'s domains so switching
+ * accounts on one app does not sign out the user's other OrderVault platforms.
+ */
+internal fun clearPlatformWebSession(platform: VaultPlatform, onDone: () -> Unit = {}) {
+    val cm = CookieManager.getInstance()
+    for (domain in platformDomains(platform)) {
+        val origins = listOf("https://$domain", "https://www.$domain")
+        for (origin in origins) {
+            runCatching { WebStorage.getInstance().deleteOrigin(origin) }
+            val existing = runCatching { cm.getCookie(origin).orEmpty() }.getOrDefault("")
+            for (expiryHeader in buildCookieExpirySetHeaders(existing, domain)) {
+                runCatching { cm.setCookie(origin, expiryHeader) }
+            }
+        }
+    }
+    runCatching { cm.flush() }
+    onDone()
 }
 
 internal const val INTERCEPTOR_JS = """

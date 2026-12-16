@@ -1,6 +1,6 @@
 # LedgeKit Roadmap
 
-> **Current Baseline:** `v6.0.48` (`versionCode = 234`) • `compileSdk/targetSdk = 36` • Room DB `v13` (SQLCipher-encrypted, paise-only)
+> **Current Baseline:** `v6.0.49` (`versionCode = 236`) • `compileSdk/targetSdk = 36` • Room DB `v13` (SQLCipher-encrypted, paise-only)
 
 ## Completed Milestones (`v4.0.0` – `v5.0.1`)
 - **Security & Encryption:** SQLCipher at-rest Room DB encryption wrapped by Android Keystore AES-256-GCM, crash-safe plaintext → encrypted migration, `BiometricPrompt.CryptoObject` unlock, configurable `FLAG_SECURE`, HTTPS-only `network_security_config.xml`, and deep-link/viewer payload size & CSP hardening.
@@ -16,7 +16,7 @@
 - [x] **Dependency Injection & Navigation Compose:** *(Completed in `v6.0.46` — wired constructor-injected `LedgeKitAppContainer.financeViewModelFactory` and Jetpack Navigation Compose `NavHost` across all 11 typed `LedgeKitRoute` destinations in `MainActivity`)*.
 - [x] **Targeted DAO queries in ViewModel:** Replace `dao.getTransactionsOnce()` full-table loads during OrderVault matching with bounded date-window SQL queries.
 - [x] **Replace remaining `SimpleDateFormat` calls with `java.time`:** Eliminate thread-safety risks across screens and stores.
-- [x] **Gradle Version Catalog (`gradle/libs.versions.toml`):** Centralize dependencies and enable Gradle configuration cache.
+- [x] **Gradle Version Catalog (`gradle/libs.versions.toml`):** Centralized dependencies *(note: `org.gradle.configuration-cache=false` remains in `gradle.properties` for Detekt/JaCoCo plugin compatibility)*.
 
 ### Phase 2 — Security, Reliability & Quality
 - [x] **Portable passphrase-encrypted Drive backups (UI wiring):** Wire `LedgeKitKeystoreManager.encryptBackupWithPassphrase` into Settings/Drive sync with an optional user passphrase so cloud backups are end-to-end encrypted *and* restorable across devices.

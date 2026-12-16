@@ -238,9 +238,7 @@ internal fun OrderVaultWebView(
                         if (url != null && isTrustedVaultOrigin(url)) {
                             view?.evaluateJavascript(INTERCEPTOR_JS, null)
                         }
-                        if (!url.isNullOrBlank()) {
-                            post { currentPageLoaded(url) }
-                        }
+                        var deferredPageLoaded = false
                         if (url != null && url.contains("swiggy.com/my-account", ignoreCase = true) &&
                             currentPlatform == VaultPlatform.INSTAMART
                         ) {
@@ -260,6 +258,7 @@ internal fun OrderVaultWebView(
                             val path = runCatching { android.net.Uri.parse(url).path.orEmpty() }.getOrDefault("")
                             if (path.isBlank() || path == "/") {
                                 if (now - lastInstamartNavMs.get() > 10_000L) {
+                                    deferredPageLoaded = true
                                     scheduleDelayed(view, 800L) { wv ->
                                         wv.evaluateJavascript(
                                             "(function(){ try { const t=(document.body && document.body.innerText || '').toLowerCase(); if (t.includes('share location') || t.includes('select from saved address')) return 'LOC_GATE'; return 'OK'; } catch(e) { return 'OK'; } })();"
@@ -269,11 +268,14 @@ internal fun OrderVaultWebView(
                                                 lastInstamartNavMs.set(System.currentTimeMillis())
                                                 post { currentStatus("Opening Instamart Orders…") }
                                                 wv.loadUrl("https://instamart.in/orders")
+                                            } else {
+                                                post { currentPageLoaded(url) }
                                             }
                                         }
                                     }
                                 }
                             } else if (path.contains("orders", ignoreCase = true)) {
+                                deferredPageLoaded = true
                                 scheduleDelayed(view, 900L) { wv ->
                                     wv.evaluateJavascript(
                                         "(function(){ try { const t=(document.body && document.body.innerText || '').toLowerCase(); if (t.includes('404') || t.includes('page not found')) return 'NOT_FOUND'; return 'OK'; } catch(e) { return 'OK'; } })();"
@@ -284,6 +286,8 @@ internal fun OrderVaultWebView(
                                             wv.settings.userAgentString = DESKTOP_CHROME_UA
                                             post { currentStatus("Opening Swiggy Instamart Orders…") }
                                             wv.loadUrl("https://www.swiggy.com/my-account")
+                                        } else {
+                                            post { currentPageLoaded(url) }
                                         }
                                     }
                                 }
@@ -297,6 +301,7 @@ internal fun OrderVaultWebView(
                                 val lastRedirect = (view?.tag as? Long) ?: 0L
                                 val now = System.currentTimeMillis()
                                 if (now - lastRedirect > 6000L) {
+                                    deferredPageLoaded = true
                                     view?.tag = now
                                     view?.post { view.loadUrl("https://www.zomato.com/") }
                                 }
@@ -306,10 +311,11 @@ internal fun OrderVaultWebView(
                                 val onOrdersPage = path.contains("/ordering", ignoreCase = true) || path.contains("/users/", ignoreCase = true)
                                 val now = System.currentTimeMillis()
                                 if (!onOrdersPage && now - lastZomatoOrdersNavMs.get() > 12_000L) {
+                                    deferredPageLoaded = true
                                     lastZomatoOrdersNavMs.set(now)
                                     scheduleDelayed(view, 700L) { wv ->
                                         wv.evaluateJavascript(
-                                            """(async function(){ try {
+                                            """(function(){ try {
                                                 const st = window.__PRELOADED_STATE__;
                                                 const rawProf = (st && st.pages && st.pages.current && st.pages.current.user && (st.pages.current.user.profileUrl || st.pages.current.user.profile_url))
                                                     || (st && st.user && (st.user.profileUrl || st.user.profile_url))
@@ -317,26 +323,36 @@ internal fun OrderVaultWebView(
                                                 if (rawProf && rawProf.includes('/users/')) {
                                                     const clean = rawProf.replace(/\/+$/, '');
                                                     location.href = clean.endsWith('/ordering') ? clean : (clean + '/ordering');
-                                                    return;
+                                                    return 'REDIRECTING';
                                                 }
                                                 const link = document.querySelector('a[href*="/ordering"], a[href*="/users/"]');
                                                 if (link && link.href) {
                                                     const clean = link.href.replace(/\/+$/, '');
                                                     location.href = clean.endsWith('/ordering') ? clean : (clean + '/ordering');
-                                                    return;
+                                                    return 'REDIRECTING';
                                                 }
-                                                const resp = await fetch('https://www.zomato.com/webroutes/auth/user', { credentials: 'include' });
-                                                if (resp.ok) {
-                                                    const d = await resp.json();
-                                                    const u = (d && (d.profile_url || d.profileUrl || (d.user && (d.user.profile_url || d.user.profileUrl)))) || '';
-                                                    if (u && u.includes('/users/')) {
-                                                        const clean = u.replace(/\/+$/, '');
-                                                        location.href = clean.endsWith('/ordering') ? clean : (clean + '/ordering');
+                                                fetch('https://www.zomato.com/webroutes/auth/user', { credentials: 'include' })
+                                                    .then(r => r.ok ? r.json() : null)
+                                                    .then(d => {
+                                                        const u = (d && (d.profile_url || d.profileUrl || (d.user && (d.user.profile_url || d.user.profileUrl)))) || '';
+                                                        if (u && u.includes('/users/')) {
+                                                            const clean = u.replace(/\/+$/, '');
+                                                            location.href = clean.endsWith('/ordering') ? clean : (clean + '/ordering');
+                                                        }
+                                                    })
+                                                    .catch(() => {});
+                                                return 'ASYNC_CHECK';
+                                            } catch(e) { return 'ERR'; } })();"""
+                                        ) { res ->
+                                            if (isReleased.get()) return@evaluateJavascript
+                                            if (res?.trim('"') != "REDIRECTING") {
+                                                scheduleDelayed(wv, 1_500L) { _ ->
+                                                    if (!isReleased.get() && activeMainFrameUrl.get() == url) {
+                                                        post { currentPageLoaded(url) }
                                                     }
                                                 }
-                                            } catch(e) {} })();""",
-                                            null
-                                        )
+                                            }
+                                        }
                                     }
                                 }
                             } else {
@@ -348,6 +364,10 @@ internal fun OrderVaultWebView(
                                     )
                                 }
                             }
+                        }
+
+                        if (!deferredPageLoaded && !url.isNullOrBlank()) {
+                            post { currentPageLoaded(url) }
                         }
 
                         // Swiggy: recover automatically from mobile-web "We'll be back shortly / temporary glitch" screen

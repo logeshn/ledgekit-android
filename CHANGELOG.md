@@ -1,3 +1,10 @@
+## [6.0.49] - 2026-12-16 (`versionCode = 236`)
+### Fixed
+- **OrderVault `Fetch All Apps` Redirect Race & Lifecycle**: Deferred `onPageLoaded` in `OrderVaultWebView` while Zomato (`/ordering`) and Instamart (`/orders` / `swiggy.com/my-account`) auto-redirects are in flight so `startAllAppsFetch()` no longer injects JS mid-redirect and stalls on the 25s timeout. Added initial page-load wait for `idx == 0`, `completedNormally` tracking, and `DisposableEffect` cleanup on screen disposal.
+- **Per-Platform Account Switch Isolation**: Replaced global `removeAllCookies` / `deleteAllData` in `switchAccountForCurrentPlatform()` with `clearPlatformWebSession(platform)` so switching accounts on one app clears only that platform's cookies and WebStorage origins while preserving all other platforms' logins for `Fetch All Apps`.
+- **Strict OrderVault Host Matching**: Hardened `isPlatformUrlMatch()` to use strict domain-suffix matching (`hostMatchesDomain`) matching `isTrustedVaultOrigin()`, rejecting lookalike hosts (e.g. `evil-zomato.com`), backed by new JVM unit tests in `OrderVaultWebScriptsTest`.
+- **Docs & Release Checklist Sync**: Updated `ROADMAP.md` baseline (`v6.0.49` / `versionCode = 236`), clarified `gradle.properties` configuration-cache status, and corrected the Swiggy accessibility XML path in `PLAY_STORE_RELEASE_CHECKLIST.md`.
+
 ## [6.0.48] - 2026-12-16
 ### Fixed
 - **Explain & Walkthrough Guide Light/Dark Mode Colors**: Replaced hardcoded dark navy surfaces (`#121622`, `#171C2A`) and low-contrast button colors in `FeatureWalkthroughDialog` and `OrderVaultGuides` with theme-aware `LedgeKitDesign.colors` surfaces, borders, text, and Electric Royal-Blue (`#4F6EF7`) CTAs so guides are crisp and legible in both Light and Dark modes.
