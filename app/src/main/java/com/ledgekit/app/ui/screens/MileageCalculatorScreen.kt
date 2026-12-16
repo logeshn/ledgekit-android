@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.TactileVelocityTokens
+
 import com.ledgekit.app.ui.theme.D3Colors
 
 import com.ledgekit.app.data.Money
