@@ -55,8 +55,35 @@ jobs:
       - name: Detekt Static Analysis
         run: ./gradlew :app:detekt --no-daemon
 
-      - name: Unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon
+      - name: Unit tests & JaCoCo Coverage Report
+        run: ./gradlew :app:jacocoTestDebugUnitTestReport --no-daemon
+
+      - name: Report JaCoCo Unit Test Coverage
+        run: |
+          XML="app/build/reports/jacoco/jacocoTestDebugUnitTestReport/jacocoTestDebugUnitTestReport.xml"
+          if [ -f "$XML" ]; then
+            python3 - << 'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET
+          root = ET.parse("app/build/reports/jacoco/jacocoTestDebugUnitTestReport/jacocoTestDebugUnitTestReport.xml").getroot()
+          counters = {c.attrib["type"]: (int(c.attrib["covered"]), int(c.attrib["missed"])) for c in root.findall("counter")}
+          def pct(key):
+              cov, mis = counters.get(key, (0, 0))
+              tot = cov + mis
+              return f"{(100.0 * cov / tot):.1f}% ({cov}/{tot})" if tot else "n/a"
+          print("### JaCoCo Unit Test Coverage")
+          print(f"- **Instructions:** {pct('INSTRUCTION')}")
+          print(f"- **Branches:** {pct('BRANCH')}")
+          print(f"- **Lines:** {pct('LINE')}")
+          PY
+          fi
+
+      - name: Upload JaCoCo Coverage Report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: jacoco-coverage-report
+          path: app/build/reports/jacoco/jacocoTestDebugUnitTestReport/
+          if-no-files-found: ignore
 
       - name: Lint (Debug & Release)
         run: ./gradlew :app:lintDebug :app:lintRelease --no-daemon

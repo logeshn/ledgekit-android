@@ -1,3 +1,10 @@
+## [6.0.41] - 2026-12-16 (`versionCode = 228`)
+- **Compose UI Instrumented Tests, JaCoCo Coverage in CI, ART Baseline Profile & Localization Foundation**:
+  - **Compose UI Instrumented Tests (`LedgeKitUiComponentsInstrumentedTest.kt`)**: Added `createComposeRule()` instrumented test suite covering `LedgeKitFloatingNavBar` tab switching & `selected` semantics, `TactileExpandableAccordionCard` expand/collapse & `StateDescription`, merged TalkBack `contentDescription` on tactile motion primitives, and Light/Dark `LedgeKitTheme` luminance contrast.
+  - **JaCoCo Coverage in CI (`app/build.gradle.kts`, `.github/workflows/build-apk.yml`)**: Enabled `jacoco` (`0.8.12`) with `jacocoTestDebugUnitTestReport`, printing instruction/branch/line coverage percentages to the GitHub Actions step summary and uploading the HTML/XML report artifact.
+  - **ART Baseline Profile (`app/src/main/baseline-prof.txt`, `androidx.profileinstaller:1.4.1`)**: Added curated startup & primary Compose UI class rules for faster cold start and smoother scrolling on `arm64-v8a` release builds.
+  - **Localization Foundation (`strings.xml`, `MainActivity.kt`)**: Added core navigation, common action, screen title, and OrderVault string resources to `res/values/strings.xml` and wired primary bottom navigation labels via `stringResource`.
+
 ## [6.0.40] - 2026-12-16 (`versionCode = 227`)
 - **Global Light/Dark Text Contrast Fix, TalkBack Accessibility Pass & Room v12 Migration**:
   - **Light Mode Contrast Fix (277 fixes across 27 UI files)**: Replaced all legacy dark-only hardcoded text/icon colors (`0xFFE2E8F0`, `0xFFF1F5F9`, `0xFFCBD5E1`, `0xFFA5B4FC`, `0xFF6EE7B7`, `0xFFFCA5A5`, `0xFF94A3B8`, etc.) with theme-aware `LedgeKitDesign.colors` tokens (`textPrimary`, `textSecondary`, `textInfo`, `textSuccess`, `textWarning`, `textError`) across OrderVault Insights/Tabs/Fetch, Analytics, Calendar, Home, Mileage, Weight, Recurring Bills, Split Bills, Settings, and Add Transaction Sheet so every label, dish title, and badge is crisp in both Light and Dark modes.

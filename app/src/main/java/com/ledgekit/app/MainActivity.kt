@@ -39,6 +39,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -967,13 +968,18 @@ class MainActivity : FragmentActivity() {
                         },
                         bottomBar = {
                             if (!isImeVisible) {
-                                val navItems = remember {
+                                val navHome = stringResource(R.string.nav_home)
+                                val navActivity = stringResource(R.string.nav_activity)
+                                val navBudgets = stringResource(R.string.nav_budgets)
+                                val navInsights = stringResource(R.string.nav_insights)
+                                val navMore = stringResource(R.string.nav_more)
+                                val navItems = remember(navHome, navActivity, navBudgets, navInsights, navMore) {
                                     listOf(
-                                        LedgeKitNavItem(0, "Home", Icons.Default.Home),
-                                        LedgeKitNavItem(1, "Activity", Icons.AutoMirrored.Filled.ReceiptLong),
-                                        LedgeKitNavItem(2, "Budgets", Icons.Default.PieChart),
-                                        LedgeKitNavItem(3, "Insights", Icons.Default.Analytics),
-                                        LedgeKitNavItem(4, "More", Icons.Default.MoreHoriz)
+                                        LedgeKitNavItem(0, navHome, Icons.Default.Home),
+                                        LedgeKitNavItem(1, navActivity, Icons.AutoMirrored.Filled.ReceiptLong),
+                                        LedgeKitNavItem(2, navBudgets, Icons.Default.PieChart),
+                                        LedgeKitNavItem(3, navInsights, Icons.Default.Analytics),
+                                        LedgeKitNavItem(4, navMore, Icons.Default.MoreHoriz)
                                     )
                                 }
                                 LedgeKitFloatingNavBar(

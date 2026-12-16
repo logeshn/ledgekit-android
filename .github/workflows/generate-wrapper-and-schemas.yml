@@ -34,7 +34,7 @@ jobs:
       - name: Export Room Schema JSON (clean + rerun-tasks)
         run: |
           ./gradlew :app:clean :app:kspDebugKotlin --rerun-tasks --no-daemon
-          test -f app/schemas/com.ledgekit.app.data.AppDatabase/11.json
+          test -f app/schemas/com.ledgekit.app.data.AppDatabase/12.json
           git rm -f --ignore-unmatch app/schemas/.gitkeep
 
       - name: Commit and push generated wrapper & schemas

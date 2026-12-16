@@ -1,6 +1,6 @@
 # LedgeKit Roadmap
 
-> **Current Baseline:** `v6.0.40` (`versionCode = 227`) • `compileSdk/targetSdk = 36` • Room DB `v12` (SQLCipher-encrypted)
+> **Current Baseline:** `v6.0.41` (`versionCode = 228`) • `compileSdk/targetSdk = 36` • Room DB `v12` (SQLCipher-encrypted)
 
 ## Completed Milestones (`v4.0.0` – `v5.0.1`)
 - **Security & Encryption:** SQLCipher at-rest Room DB encryption wrapped by Android Keystore AES-256-GCM, crash-safe plaintext → encrypted migration, `BiometricPrompt.CryptoObject` unlock, configurable `FLAG_SECURE`, HTTPS-only `network_security_config.xml`, and deep-link/viewer payload size & CSP hardening.
@@ -21,9 +21,9 @@
 ### Phase 2 — Security, Reliability & Quality
 - [x] **Portable passphrase-encrypted Drive backups (UI wiring):** Wire `LedgeKitKeystoreManager.encryptBackupWithPassphrase` into Settings/Drive sync with an optional user passphrase so cloud backups are end-to-end encrypted *and* restorable across devices.
 - [x] **Per-platform WebView cookie isolation & OrderVault kill switch:** Isolate WebView cookie stores per platform and support clean fallback to exported order data.
-- [ ] **Test coverage & static analysis:** *(In progress — added Detekt CI gate + `FinanceUiStateTest`, `DateParserJavaTimeTest`, `SplitBillsShareFormatTest` in `v6.0.30`)* Expand to Compose UI tests and JaCoCo coverage reporting in CI.
-- [ ] **Localization & TalkBack accessibility:** *(Completed TalkBack semantics & icon `contentDescription` audit across motion/design components in `v6.0.40`)* Extract remaining hard-coded `Text("...")` strings to `strings.xml`.
-- [ ] **Baseline Profiles & ABI review:** Add Baseline Profiles / Macrobenchmark and verify whether `armeabi-v7a` is needed for budget Android devices.
+- [x] **Test coverage & static analysis:** *(Detekt `maxIssues: 0`, 41 JVM unit test suites, JaCoCo CI coverage summary & artifact report, and Compose UI instrumented tests `LedgeKitUiComponentsInstrumentedTest` on API 34 emulator in `v6.0.41`)*.
+- [ ] **Localization & TalkBack accessibility:** *(Completed TalkBack semantics audit in `v6.0.40` and established core navigation/action/screen `strings.xml` resources in `v6.0.41`)* Continue extracting screen-specific copy to `strings.xml` as translations are added.
+- [x] **Baseline Profiles & ABI review:** *(Added `androidx.profileinstaller` + `app/src/main/baseline-prof.txt` ART startup/UI profile and confirmed `arm64-v8a`-only release ABI filter in `v6.0.41`)*.
 
 ### Phase 3 — Product Roadmap
 - [x] **Transaction search, filters, tags, undo-on-delete, and bulk edit.**
