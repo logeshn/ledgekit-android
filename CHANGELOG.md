@@ -1,3 +1,8 @@
+## [6.0.45] - 2026-12-16 (`versionCode = 232`)
+- **Activity / Daily Scrolling Fix (`CalendarScreen.kt`)**:
+  - Moved the Activity hero card, filter chips, segmented mode switcher (`Daily | Weekly | Monthly | Yearly | All`), month calendar grid, and 3-column summary pill bar inside the main `LazyColumn` so users can scroll smoothly past the Daily calendar grid to view, edit, and delete the selected day's transactions.
+  - Fixed negative period net text color in the summary pill bar to use `LedgeKitDesign.colors.textError` for crisp Light Mode contrast.
+
 ## [6.0.44] - 2026-12-16 (`versionCode = 231`)
 - **Pearl-White & Indigo-Blue Bento/Gauge Design System**:
   - **Porcelain & Pearl-White Hero System (`TactileMotionComponents.kt`, all 15 hero screens)**: Transitioned all hero cards from solid dark-blue fills to soft Pearl-White gradients (`#FFFFFF -> #F3F6FF` Light / `#1A2234 -> #141A28` Dark) with crisp lavender-blue hairline borders (`#DCE3F9`), dark ink (`#0F172A`), and Indigo-Blue (`#4F6EF7`) reserved for gauges, dot matrices, progress rings, and primary CTAs.

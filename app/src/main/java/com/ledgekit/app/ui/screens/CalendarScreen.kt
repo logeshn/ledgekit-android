@@ -410,6 +410,15 @@ fun CalendarScreen(
             .fillMaxSize()
             .background(D3Colors.DarkBgApp)
     ) {
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(top = 2.dp, bottom = 92.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item(key = "calendar_top_controls") {
+                Column(modifier = Modifier.fillMaxWidth()) {
         // Lime-Green Tactile Schedule Hero Card + View Switcher
         Column(
             modifier = Modifier
@@ -943,9 +952,9 @@ fun CalendarScreen(
                         else -> "= "
                     }
                     val netColor = when {
-                        periodNet > 0.0 -> Color(0xFF34D399)
-                        periodNet < 0.0 -> Color(0xFFE2E8F0)
-                        else -> Color(0xFF94A3B8)
+                        periodNet > 0.0 -> LedgeKitDesign.colors.textSuccess
+                        periodNet < 0.0 -> LedgeKitDesign.colors.textError
+                        else -> LedgeKitDesign.colors.textSecondary
                     }
                     Text(
                         text = "$netPrefix${formatINR(kotlin.math.abs(periodNet), activeCurrencySymbol)}",
@@ -959,21 +968,18 @@ fun CalendarScreen(
             }
         }
 
+                }
+            }
+
         // ================= DATE-GROUPED TRANSACTIONS LIST =================
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 92.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+
             if (groupedByDay.isEmpty()) {
                 item {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = D3Colors.DarkBgCard,
                         border = BorderStroke(0.7.dp, D3Colors.DarkBorderStrong),
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
                     ) {
                         Column(
                             modifier = Modifier.padding(20.dp),
@@ -1001,7 +1007,7 @@ fun CalendarScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 8.dp, bottom = 2.dp, start = 2.dp, end = 2.dp),
+                                .padding(top = 8.dp, bottom = 2.dp, start = 18.dp, end = 18.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1035,6 +1041,7 @@ fun CalendarScreen(
                         } else state.categoryDisplayName(tx.categoryId)
                         val catColor = Color(state.categories.firstOrNull { it.id == tx.categoryId }?.colorHex ?: 0xFF3B82F6)
 
+                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         if (selectionMode) {
                             val isSel = tx.id in selectedTxIds
                             Row(
@@ -1127,6 +1134,7 @@ fun CalendarScreen(
                                     )
                                 }
                             )
+                        }
                         }
                     }
                 }
