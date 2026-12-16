@@ -18,7 +18,7 @@ internal const val DESKTOP_CHROME_UA =
 /** Hosts allowed to feed the OrderVault JS bridge. Everything else is dropped. */
 internal val TRUSTED_VAULT_HOSTS = listOf(
     "swiggy.com", "zomato.com", "zeptonow.com", "zepto.com", "zepto.co.in", "blinkit.com",
-    "instamart.in", "instamart.com", "flipkart.com", "amazon.in", "amazon.com"
+    "instamart.in", "instamart.com", "flipkart.com", "amazon.in", "amazon.com", "bigbasket.com"
 )
 
 internal fun isTrustedVaultOrigin(url: String): Boolean {
@@ -44,7 +44,38 @@ internal fun initialVaultUrl(platform: VaultPlatform): String {
                 "https://www.swiggy.com/"
             }
         }
+        VaultPlatform.INSTAMART -> {
+            val imCookies = runCatching {
+                CookieManager.getInstance().getCookie("https://instamart.in").orEmpty()
+            }.getOrDefault("")
+            val swiggyCookies = runCatching {
+                CookieManager.getInstance().getCookie("https://www.swiggy.com").orEmpty()
+            }.getOrDefault("")
+            when {
+                imCookies.contains("_is_logged_in=1") ||
+                    imCookies.contains("user_id=") ||
+                    imCookies.contains("sid=") ||
+                    imCookies.contains("_session_tid=") -> "https://instamart.in/orders"
+                swiggyCookies.contains("_is_logged_in=1") ||
+                    swiggyCookies.contains("user_id=") -> "https://www.swiggy.com/my-account"
+                else -> "https://instamart.in/"
+            }
+        }
         else -> platform.ordersUrl
+    }
+}
+
+internal fun isPlatformUrlMatch(platform: VaultPlatform, url: String): Boolean {
+    val host = runCatching { android.net.Uri.parse(url).host?.lowercase() }.getOrNull() ?: return false
+    return when (platform) {
+        VaultPlatform.ZOMATO -> host.contains("zomato.com")
+        VaultPlatform.SWIGGY -> host.contains("swiggy.com")
+        VaultPlatform.INSTAMART -> host.contains("instamart.in") || host.contains("instamart.com") || host.contains("swiggy.com")
+        VaultPlatform.ZEPTO -> host.contains("zepto.com") || host.contains("zeptonow.com") || host.contains("zepto.co.in")
+        VaultPlatform.BLINKIT -> host.contains("blinkit.com")
+        VaultPlatform.AMAZON -> host.contains("amazon.in") || host.contains("amazon.com")
+        VaultPlatform.FLIPKART -> host.contains("flipkart.com")
+        VaultPlatform.BIGBASKET -> host.contains("bigbasket.com")
     }
 }
 
@@ -338,10 +369,21 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
         report('Instamart API failed (' + lastStatus + ') • scrolling page...');
       }
     } else if (host.includes('swiggy.com')) {
-      report('Fetching Swiggy Food orders...');
-      const foodRes = await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all', 'Swiggy Food', true);
-      if (!foodRes.ok && !window.__ovStop) {
-        await paginateSwiggyEndpoint('https://www.swiggy.com/mapi/order/all', 'Swiggy Food', true);
+      if ('${platform.name}' === 'INSTAMART') {
+        report('Fetching Instamart orders via Swiggy...');
+        const dashRes = await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all?order_type=DASH', 'Instamart', true);
+        if (!dashRes.ok && !window.__ovStop) {
+          const mRes = await paginateSwiggyEndpoint('https://www.swiggy.com/mapi/order/all?order_type=DASH', 'Instamart', true);
+          if (!mRes.ok && !window.__ovStop) {
+            await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all', 'Instamart', false);
+          }
+        }
+      } else {
+        report('Fetching Swiggy Food orders...');
+        const foodRes = await paginateSwiggyEndpoint('https://www.swiggy.com/dapi/order/all', 'Swiggy Food', true);
+        if (!foodRes.ok && !window.__ovStop) {
+          await paginateSwiggyEndpoint('https://www.swiggy.com/mapi/order/all', 'Swiggy Food', true);
+        }
       }
     } else if (host.includes('zomato.com')) {
       report('Fetching Zomato history...');
@@ -532,7 +574,7 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
       const newHeight = document.body.scrollHeight;
       if (newHeight === lastHeight && !clicked) {
         idleRounds++;
-        if (idleRounds >= 3) break;
+        if (idleRounds >= 2) break;
       } else {
         idleRounds = 0;
         lastHeight = newHeight;

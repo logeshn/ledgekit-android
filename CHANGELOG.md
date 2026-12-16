@@ -1,3 +1,11 @@
+## [6.0.48] - 2026-12-16
+### Fixed
+- **Explain & Walkthrough Guide Light/Dark Mode Colors**: Replaced hardcoded dark navy surfaces (`#121622`, `#171C2A`) and low-contrast button colors in `FeatureWalkthroughDialog` and `OrderVaultGuides` with theme-aware `LedgeKitDesign.colors` surfaces, borders, text, and Electric Royal-Blue (`#4F6EF7`) CTAs so guides are crisp and legible in both Light and Dark modes.
+- **Zomato & Instamart OrderVault Landing Pages**: Routed signed-in Zomato sessions directly off the `"Order on app"` splash to the user's `/ordering` history page, and routed Instamart directly to `https://instamart.in/orders` (with automatic `"Share location"` gate bypass and Swiggy `/my-account` fallback + `order_type=DASH` API support). Added `bigbasket.com` to trusted vault hosts.
+
+### Added
+- **OrderVault Floating Fetch Buttons & True Multi-App `Fetch All Apps`**: Replaced the single-app `"Fetch All"` dock button with two floating action pills over the Capture WebView — **`Fetch <App>`** for the active platform and **`Fetch All Apps`** to sequentially sweep all 8 supported platforms with live Telemetry HUD progress (`ALL APPS (x/8)`), per-app timeouts, and instant Stop control, plus an `"Orders Page"` quick-jump pill in the browser dock.
+
 ## [6.0.47] - 2026-12-16 (`versionCode = 234`)
 - **New 3D LedgeKit App Logo & Adaptive Launcher Icon**:
   - Updated all legacy launcher densities (`mipmap-mdpi` through `mipmap-xxxhdpi`, square & round) with the new 3D white wallet & translucent frosted-mint ascending bar-chart logo on Royal-Blue.

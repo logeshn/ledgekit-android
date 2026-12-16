@@ -1,9 +1,5 @@
 package com.ledgekit.app.ui.components
 
-import com.ledgekit.app.ui.theme.LedgeKitDesign
-
-import com.ledgekit.app.ui.theme.D3Colors
-
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -20,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -78,6 +74,8 @@ fun FeatureWalkthroughDialog(
     var viewAllMode by remember { mutableStateOf(false) }
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { steps.size.coerceAtLeast(1) })
     val scope = rememberCoroutineScope()
+    val cs = LedgeKitDesign.colors
+    val primaryBlue = TactileVelocityTokens.royalBlueCta
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -85,8 +83,9 @@ fun FeatureWalkthroughDialog(
     ) {
         Surface(
             shape = RoundedCornerShape(22.dp),
-            color = Color(0xFF121622),
-            border = BorderStroke(1.dp, Color(0xFF2B344D)),
+            color = cs.surfacePrimary,
+            border = BorderStroke(1.dp, cs.borderPrimary),
+            shadowElevation = 12.dp,
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .fillMaxHeight(0.84f)
@@ -105,52 +104,69 @@ fun FeatureWalkthroughDialog(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = D3Colors.SignalPrimary.copy(alpha = 0.2f),
-                            modifier = Modifier.size(34.dp)
+                            color = primaryBlue.copy(alpha = if (cs.isDark) 0.22f else 0.12f),
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.HelpOutline,
                                     contentDescription = null,
-                                    tint = D3Colors.SignalBright,
-                                    modifier = Modifier.size(18.dp)
+                                    tint = primaryBlue,
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
                         }
                         Column {
                             Text(
                                 text = "$screenTitle Guide",
-                                color = D3Colors.DarkTextPrimary,
+                                color = cs.textPrimary,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text(
                                 text = "Swipe cards or tap Next to explore",
-                                color = LedgeKitDesign.colors.textSecondary,
+                                color = cs.textSecondary,
                                 fontSize = 11.sp
                             )
                         }
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close Guide", tint = LedgeKitDesign.colors.textSecondary)
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close Guide",
+                            tint = cs.textSecondary
+                        )
                     }
                 }
 
                 // Purpose Banner
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = D3Colors.DarkBgElevated,
-                    border = BorderStroke(1.dp, D3Colors.SignalPrimary.copy(alpha = 0.35f)),
+                    shape = RoundedCornerShape(14.dp),
+                    color = cs.surfaceSecondary,
+                    border = BorderStroke(1.dp, primaryBlue.copy(alpha = if (cs.isDark) 0.35f else 0.22f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("WHY THIS SCREEN EXISTS", color = D3Colors.SignalBright, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(screenPurpose, color = D3Colors.DarkTextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "WHY THIS SCREEN EXISTS",
+                            color = primaryBlue,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = screenPurpose,
+                            color = cs.textSecondary,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp
+                        )
                     }
                 }
 
@@ -162,20 +178,20 @@ fun FeatureWalkthroughDialog(
                     listOf("Step-by-Step Tour" to false, "View All (${steps.size})" to true).forEach { (label, all) ->
                         val sel = viewAllMode == all
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (sel) D3Colors.SignalPrimary else D3Colors.DarkBgElevated,
-                            border = BorderStroke(1.dp, if (sel) D3Colors.SignalBright else D3Colors.DarkBorderSubtle),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (sel) primaryBlue else cs.surfaceSecondary,
+                            border = BorderStroke(1.dp, if (sel) primaryBlue else cs.borderPrimary),
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable { viewAllMode = all }
                         ) {
                             Box(
-                                modifier = Modifier.padding(vertical = 8.dp),
+                                modifier = Modifier.padding(vertical = 9.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = label,
-                                    color = if (sel) Color.White else LedgeKitDesign.colors.textSecondary,
+                                    color = if (sel) Color.White else cs.textSecondary,
                                     fontSize = 12.sp,
                                     fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
                                 )
@@ -186,13 +202,12 @@ fun FeatureWalkthroughDialog(
 
                 if (!viewAllMode && steps.isNotEmpty()) {
                     val currentIdx = pagerState.currentPage.coerceIn(0, steps.lastIndex)
-                    val activeStep = steps[currentIdx]
 
                     // Progress bar
                     D3SpringProgressBar(
                         progress = (currentIdx + 1).toFloat() / steps.size.toFloat(),
-                        color = activeStep.accent,
-                        trackColor = D3Colors.DarkBgElevated,
+                        color = primaryBlue,
+                        trackColor = cs.surfaceSecondary,
                         height = 5.dp
                     )
 
@@ -212,8 +227,8 @@ fun FeatureWalkthroughDialog(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFF171C2A),
-                                border = BorderStroke(1.dp, step.accent.copy(alpha = 0.45f)),
+                                color = cs.surfaceSecondary,
+                                border = BorderStroke(1.dp, step.accent.copy(alpha = if (cs.isDark) 0.45f else 0.30f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
@@ -226,23 +241,28 @@ fun FeatureWalkthroughDialog(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(12.dp),
-                                            color = step.accent.copy(alpha = 0.18f),
+                                            color = step.accent.copy(alpha = if (cs.isDark) 0.22f else 0.14f),
                                             modifier = Modifier.size(42.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
-                                                Icon(step.icon, contentDescription = null, tint = step.accent, modifier = Modifier.size(22.dp))
+                                                Icon(
+                                                    imageVector = step.icon,
+                                                    contentDescription = null,
+                                                    tint = step.accent,
+                                                    modifier = Modifier.size(22.dp)
+                                                )
                                             }
                                         }
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = "STEP ${pageIndex + 1} OF ${steps.size} • ${step.badge.uppercase()}",
-                                                color = step.accent,
+                                                color = primaryBlue,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.ExtraBold
                                             )
                                             Text(
                                                 text = step.title,
-                                                color = D3Colors.DarkTextPrimary,
+                                                color = cs.textPrimary,
                                                 fontSize = 17.sp,
                                                 fontWeight = FontWeight.ExtraBold
                                             )
@@ -250,21 +270,42 @@ fun FeatureWalkthroughDialog(
                                     }
 
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("What it does", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                        Text(step.whyItExists, color = D3Colors.DarkTextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+                                        Text(
+                                            text = "What it does",
+                                            color = cs.textTertiary,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = step.whyItExists,
+                                            color = cs.textSecondary,
+                                            fontSize = 13.sp,
+                                            lineHeight = 19.sp
+                                        )
                                     }
 
                                     Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = D3Colors.DarkBgApp,
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = cs.surfacePrimary,
+                                        border = BorderStroke(1.dp, cs.borderPrimary),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(
                                             modifier = Modifier.padding(12.dp),
                                             verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-                                            Text("How to use it", color = step.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                            Text(step.howToUse, color = D3Colors.DarkTextSecondary, fontSize = 12.sp, lineHeight = 18.sp)
+                                            Text(
+                                                text = "How to use it",
+                                                color = primaryBlue,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = step.howToUse,
+                                                color = cs.textSecondary,
+                                                fontSize = 12.sp,
+                                                lineHeight = 18.sp
+                                            )
                                         }
                                     }
                                 }
@@ -286,7 +327,7 @@ fun FeatureWalkthroughDialog(
                                     .height(7.dp)
                                     .width(if (isSel) 20.dp else 7.dp)
                                     .clip(CircleShape)
-                                    .background(if (isSel) activeStep.accent else D3Colors.DarkBorderStrong)
+                                    .background(if (isSel) primaryBlue else cs.borderPrimary)
                                     .clickable {
                                         scope.launch { pagerState.animateScrollToPage(idx) }
                                     }
@@ -306,9 +347,14 @@ fun FeatureWalkthroughDialog(
                                     scope.launch { pagerState.animateScrollToPage(currentIdx - 1) }
                                 }
                             },
-                            enabled = currentIdx > 0
+                            enabled = currentIdx > 0,
+                            border = BorderStroke(1.dp, cs.borderPrimary)
                         ) {
-                            Text("Previous")
+                            Text(
+                                text = "Previous",
+                                color = if (currentIdx > 0) cs.textPrimary else cs.textTertiary,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                         Button(
                             onClick = {
@@ -318,11 +364,14 @@ fun FeatureWalkthroughDialog(
                                     onDismiss()
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = activeStep.accent)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = primaryBlue,
+                                contentColor = Color.White
+                            )
                         ) {
                             Text(
                                 text = if (currentIdx < steps.lastIndex) "Next →" else "Got It!",
-                                color = Color(0xFF05131A),
+                                color = Color.White,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         }
@@ -335,8 +384,8 @@ fun FeatureWalkthroughDialog(
                         itemsIndexed(steps) { idx, step ->
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = D3Colors.DarkBgElevated,
-                                border = BorderStroke(1.dp, D3Colors.DarkBorderSubtle),
+                                color = cs.surfaceSecondary,
+                                border = BorderStroke(1.dp, cs.borderPrimary),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
@@ -347,29 +396,44 @@ fun FeatureWalkthroughDialog(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Icon(step.icon, contentDescription = null, tint = step.accent, modifier = Modifier.size(18.dp))
+                                        Icon(
+                                            imageVector = step.icon,
+                                            contentDescription = null,
+                                            tint = step.accent,
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                         Text(
                                             text = "${idx + 1}. ${step.title}",
-                                            color = D3Colors.DarkTextPrimary,
+                                            color = cs.textPrimary,
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.weight(1f)
                                         )
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
-                                            color = step.accent.copy(alpha = 0.16f)
+                                            color = primaryBlue.copy(alpha = if (cs.isDark) 0.20f else 0.12f)
                                         ) {
                                             Text(
                                                 text = step.badge,
-                                                color = step.accent,
+                                                color = primaryBlue,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
                                     }
-                                    Text(step.whyItExists, color = D3Colors.DarkTextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
-                                    Text("Tip: ${step.howToUse}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, lineHeight = 16.sp)
+                                    Text(
+                                        text = step.whyItExists,
+                                        color = cs.textSecondary,
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp
+                                    )
+                                    Text(
+                                        text = "Tip: ${step.howToUse}",
+                                        color = cs.textTertiary,
+                                        fontSize = 11.sp,
+                                        lineHeight = 16.sp
+                                    )
                                 }
                             }
                         }
@@ -377,9 +441,13 @@ fun FeatureWalkthroughDialog(
 
                     Button(
                         onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = primaryBlue,
+                            contentColor = Color.White
+                        )
                     ) {
-                        Text("Close Guide", fontWeight = FontWeight.Bold)
+                        Text("Close Guide", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }

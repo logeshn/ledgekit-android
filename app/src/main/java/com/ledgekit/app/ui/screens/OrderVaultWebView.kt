@@ -42,7 +42,8 @@ internal fun OrderVaultWebView(
     onOrdersCaptured: (List<VaultOrder>, VaultMergeResult) -> Unit,
     onPurgeFailedOrderIds: (Set<String>) -> Unit = {},
     onSyncStatus: (String) -> Unit,
-    onSyncFinished: (String) -> Unit
+    onSyncFinished: (String) -> Unit,
+    onPageLoaded: (String) -> Unit = {}
 ) {
     val currentPlatform by rememberUpdatedState(platform)
     val currentCallback by rememberUpdatedState(onOrdersCaptured)
@@ -50,6 +51,7 @@ internal fun OrderVaultWebView(
     val currentStatus by rememberUpdatedState(onSyncStatus)
     val currentFinished by rememberUpdatedState(onSyncFinished)
     val currentProgress by rememberUpdatedState(onProgressChanged)
+    val currentPageLoaded by rememberUpdatedState(onPageLoaded)
 
     val webViewCleanupRef = remember { java.util.concurrent.atomic.AtomicReference<(() -> Unit)?>(null) }
 
@@ -87,6 +89,8 @@ internal fun OrderVaultWebView(
 
                 val activeMainFrameUrl = java.util.concurrent.atomic.AtomicReference(platform.ordersUrl)
                 val isReleased = java.util.concurrent.atomic.AtomicBoolean(false)
+                val lastZomatoOrdersNavMs = java.util.concurrent.atomic.AtomicLong(0L)
+                val lastInstamartNavMs = java.util.concurrent.atomic.AtomicLong(0L)
                 val pendingCallbacks = java.util.Collections.synchronizedList(mutableListOf<Runnable>())
                 fun scheduleDelayed(target: WebView?, delayMs: Long, block: (WebView) -> Unit) {
                     if (target == null || isReleased.get()) return
@@ -234,6 +238,9 @@ internal fun OrderVaultWebView(
                         if (url != null && isTrustedVaultOrigin(url)) {
                             view?.evaluateJavascript(INTERCEPTOR_JS, null)
                         }
+                        if (!url.isNullOrBlank()) {
+                            post { currentPageLoaded(url) }
+                        }
                         if (url != null && url.contains("swiggy.com/my-account", ignoreCase = true) &&
                             currentPlatform == VaultPlatform.INSTAMART
                         ) {
@@ -244,7 +251,45 @@ internal fun OrderVaultWebView(
                                 )
                             }
                         }
-                        // Zomato: avoid dead /users/orders & /login 404s and auto-open Sign-In modal when logged out
+                        // Instamart: bypass "Share location" store picker when signed in and route straight to orders
+                        if (url != null &&
+                            currentPlatform == VaultPlatform.INSTAMART &&
+                            (url.contains("instamart.in", ignoreCase = true) || url.contains("instamart.com", ignoreCase = true))
+                        ) {
+                            val now = System.currentTimeMillis()
+                            val path = runCatching { android.net.Uri.parse(url).path.orEmpty() }.getOrDefault("")
+                            if (path.isBlank() || path == "/") {
+                                if (now - lastInstamartNavMs.get() > 10_000L) {
+                                    scheduleDelayed(view, 800L) { wv ->
+                                        wv.evaluateJavascript(
+                                            "(function(){ try { const t=(document.body && document.body.innerText || '').toLowerCase(); if (t.includes('share location') || t.includes('select from saved address')) return 'LOC_GATE'; return 'OK'; } catch(e) { return 'OK'; } })();"
+                                        ) { res ->
+                                            if (isReleased.get()) return@evaluateJavascript
+                                            if (res?.trim('"') == "LOC_GATE") {
+                                                lastInstamartNavMs.set(System.currentTimeMillis())
+                                                post { currentStatus("Opening Instamart Orders…") }
+                                                wv.loadUrl("https://instamart.in/orders")
+                                            }
+                                        }
+                                    }
+                                }
+                            } else if (path.contains("orders", ignoreCase = true)) {
+                                scheduleDelayed(view, 900L) { wv ->
+                                    wv.evaluateJavascript(
+                                        "(function(){ try { const t=(document.body && document.body.innerText || '').toLowerCase(); if (t.includes('404') || t.includes('page not found')) return 'NOT_FOUND'; return 'OK'; } catch(e) { return 'OK'; } })();"
+                                    ) { res ->
+                                        if (isReleased.get()) return@evaluateJavascript
+                                        if (res?.trim('"') == "NOT_FOUND" && System.currentTimeMillis() - lastInstamartNavMs.get() > 10_000L) {
+                                            lastInstamartNavMs.set(System.currentTimeMillis())
+                                            wv.settings.userAgentString = DESKTOP_CHROME_UA
+                                            post { currentStatus("Opening Swiggy Instamart Orders…") }
+                                            wv.loadUrl("https://www.swiggy.com/my-account")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        // Zomato: avoid dead /users/orders & /login 404s, leave "Order on app" splash when signed in, and auto-open Sign-In modal when logged out
                         if (url != null && url.contains("zomato.com", ignoreCase = true)) {
                             val cookies = CookieManager.getInstance().getCookie(url).orEmpty()
                             val isZomatoLoggedIn = cookies.contains("zat=") || cookies.contains("zhli=")
@@ -256,7 +301,44 @@ internal fun OrderVaultWebView(
                                     view?.post { view.loadUrl("https://www.zomato.com/") }
                                 }
                             } else if (isZomatoLoggedIn) {
-                                post { currentStatus("Zomato signed in! Tap 'Fetch All Orders' below.") }
+                                post { currentStatus("Zomato signed in! Tap 'Fetch Zomato' or 'Fetch All Apps'.") }
+                                val path = runCatching { android.net.Uri.parse(url).path.orEmpty() }.getOrDefault("")
+                                val onOrdersPage = path.contains("/ordering", ignoreCase = true) || path.contains("/users/", ignoreCase = true)
+                                val now = System.currentTimeMillis()
+                                if (!onOrdersPage && now - lastZomatoOrdersNavMs.get() > 12_000L) {
+                                    lastZomatoOrdersNavMs.set(now)
+                                    scheduleDelayed(view, 700L) { wv ->
+                                        wv.evaluateJavascript(
+                                            """(async function(){ try {
+                                                const st = window.__PRELOADED_STATE__;
+                                                const rawProf = (st && st.pages && st.pages.current && st.pages.current.user && (st.pages.current.user.profileUrl || st.pages.current.user.profile_url))
+                                                    || (st && st.user && (st.user.profileUrl || st.user.profile_url))
+                                                    || '';
+                                                if (rawProf && rawProf.includes('/users/')) {
+                                                    const clean = rawProf.replace(/\/+$/, '');
+                                                    location.href = clean.endsWith('/ordering') ? clean : (clean + '/ordering');
+                                                    return;
+                                                }
+                                                const link = document.querySelector('a[href*="/ordering"], a[href*="/users/"]');
+                                                if (link && link.href) {
+                                                    const clean = link.href.replace(/\/+$/, '');
+                                                    location.href = clean.endsWith('/ordering') ? clean : (clean + '/ordering');
+                                                    return;
+                                                }
+                                                const resp = await fetch('https://www.zomato.com/webroutes/auth/user', { credentials: 'include' });
+                                                if (resp.ok) {
+                                                    const d = await resp.json();
+                                                    const u = (d && (d.profile_url || d.profileUrl || (d.user && (d.user.profile_url || d.user.profileUrl)))) || '';
+                                                    if (u && u.includes('/users/')) {
+                                                        const clean = u.replace(/\/+$/, '');
+                                                        location.href = clean.endsWith('/ordering') ? clean : (clean + '/ordering');
+                                                    }
+                                                }
+                                            } catch(e) {} })();""",
+                                            null
+                                        )
+                                    }
+                                }
                             } else {
                                 post { currentStatus("Opening Zomato Sign-In…") }
                                 scheduleDelayed(view, 950L) { wv ->

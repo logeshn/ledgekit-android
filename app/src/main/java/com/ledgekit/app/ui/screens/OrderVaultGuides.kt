@@ -102,7 +102,7 @@ internal fun OrderVaultGuideOverlay(
             ) {
                 Surface(
                     shape = RoundedCornerShape(99.dp),
-                    color = Color(0xFF10B981)
+                    color = Color(0xFF059669)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
@@ -112,12 +112,12 @@ internal fun OrderVaultGuideOverlay(
                         Icon(
                             imageVector = Icons.Default.ArrowUpward,
                             contentDescription = null,
-                            tint = Color(0xFF052E16),
+                            tint = Color.White,
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
                             text = "Analyze button is right here",
-                            color = Color(0xFF052E16),
+                            color = Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -168,8 +168,8 @@ internal fun OrderVaultGuideOverlay(
                     )
                     VaultGuideStepRow(
                         step = "2",
-                        title = "Tap 'Fetch All Orders'",
-                        body = "LedgeKit automatically scrolls and saves your orders privately on your device (no cloud upload)."
+                        title = "Tap 'Fetch App' or 'Fetch All Apps'",
+                        body = "Use the floating button to fetch the current app, or tap Fetch All Apps to sweep every delivery app in one go — privately on your device."
                     )
                     VaultGuideStepRow(
                         step = "3",
@@ -192,9 +192,9 @@ internal fun OrderVaultGuideOverlay(
                             Button(
                                 onClick = onOpenAnalyze,
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White)
                             ) {
-                                Text("Open Analyze →", color = Color(0xFF052E16), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                     }
@@ -323,10 +323,10 @@ internal fun AnalyzeReadyCoachmark(
                         Button(
                             onClick = onOpenAnalyze,
                             modifier = Modifier.weight(1.3f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Text("Open Analyze →", color = Color(0xFF052E16), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }
@@ -614,11 +614,11 @@ internal fun OrdersSyncWalkthroughOverlay(
                                 if (stepIndex < steps.lastIndex) stepIndex++ else onDismiss()
                             },
                             modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White)
                         ) {
                             Text(
                                 text = if (stepIndex < steps.lastIndex) "Next →" else "Got it ✓",
-                                color = Color(0xFF052E16),
+                                color = Color.White,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -679,9 +679,9 @@ internal fun OrdersSyncWalkthroughOverlay(
                     Button(
                         onClick = onDismiss,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White)
                     ) {
-                        Text("Got it ✓", color = Color(0xFF052E16), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Got it ✓", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }

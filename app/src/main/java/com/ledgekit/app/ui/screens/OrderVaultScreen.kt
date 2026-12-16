@@ -78,11 +78,15 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -157,6 +161,12 @@ fun OrderVaultScreen(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     var sessionCapturedNew by remember { mutableIntStateOf(0) }
     var isFetchingAll by remember { mutableStateOf(false) }
+    var isFetchingAllApps by remember { mutableStateOf(false) }
+    var multiAppCurrentIndex by remember { mutableIntStateOf(0) }
+    var multiAppTotalCount by remember { mutableIntStateOf(VaultPlatform.entries.size) }
+    var multiAppJob by remember { mutableStateOf<Job?>(null) }
+    val pendingPageLoadRef = remember { java.util.concurrent.atomic.AtomicReference<CompletableDeferred<String>?>(null) }
+    val pendingSyncDoneRef = remember { java.util.concurrent.atomic.AtomicReference<CompletableDeferred<String>?>(null) }
     var autoSyncEnabled by remember { mutableStateOf(OrderVaultStore.isAutoSyncEnabled(context)) }
     var syncedIds by remember { mutableStateOf(OrderVaultStore.getSyncedOrderIds(context)) }
     val expenseCategories = remember(categories) { categories.filter { !it.isIncome } }
@@ -229,7 +239,7 @@ fun OrderVaultScreen(
     }
     var pageProgress by remember { mutableIntStateOf(100) }
     var desktopMode by rememberSaveable { mutableStateOf(true) }
-    var lastCapturedMsg by remember { mutableStateOf("Ready • Sign in & tap Fetch All") }
+    var lastCapturedMsg by remember { mutableStateOf("Ready • Tap Fetch App or Fetch All Apps") }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var showSwiggyAppCaptureDialog by remember { mutableStateOf(false) }
     val swiggyCaptureState by SwiggyCaptureController.state.collectAsStateWithLifecycle()
@@ -287,9 +297,89 @@ fun OrderVaultScreen(
         }
     }
 
+    fun stopAllFetching(reason: String = "Sync stopped") {
+        multiAppJob?.cancel()
+        multiAppJob = null
+        isFetchingAll = false
+        isFetchingAllApps = false
+        pendingPageLoadRef.getAndSet(null)?.complete("stopped")
+        pendingSyncDoneRef.getAndSet(null)?.complete("stopped")
+        webViewRef?.evaluateJavascript("window.__ovStop = true;", null)
+        lastCapturedMsg = "$reason • ${orders.size} total"
+    }
+
+    fun startSingleAppFetch() {
+        multiAppJob?.cancel()
+        multiAppJob = null
+        isFetchingAllApps = false
+        isFetchingAll = true
+        sessionCapturedNew = 0
+        lastCapturedMsg = "Fetching ${selectedPlatform.label}... (Total: ${orders.size})"
+        webViewRef?.evaluateJavascript(buildFetchAllJs(selectedPlatform), null)
+    }
+
+    fun startAllAppsFetch() {
+        val wv = webViewRef ?: return
+        multiAppJob?.cancel()
+        isFetchingAll = true
+        isFetchingAllApps = true
+        sessionCapturedNew = 0
+        val queue = listOf(selectedPlatform) + VaultPlatform.entries.filter { it != selectedPlatform }
+        multiAppTotalCount = queue.size
+        multiAppCurrentIndex = 1
+        multiAppJob = vaultScope.launch {
+            try {
+                for ((idx, platform) in queue.withIndex()) {
+                    if (!isFetchingAllApps) break
+                    multiAppCurrentIndex = idx + 1
+                    val needNavigate = idx > 0 || selectedPlatform != platform
+                    if (needNavigate) {
+                        selectedPlatformName = platform.name
+                        val useDesktop = shouldUseDesktopUa(platform)
+                        desktopMode = useDesktop
+                        val pageDeferred = CompletableDeferred<String>()
+                        pendingPageLoadRef.set(pageDeferred)
+                        lastCapturedMsg = "Opening ${platform.label} (${idx + 1}/${queue.size})..."
+                        wv.evaluateJavascript("window.__ovStop = true;", null)
+                        wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
+                        wv.loadUrl(initialVaultUrl(platform))
+                        withTimeoutOrNull(10_000L) { pageDeferred.await() }
+                        pendingPageLoadRef.set(null)
+                        if (!isFetchingAllApps) break
+                        delay(1_200L)
+                    }
+                    if (!isFetchingAllApps) break
+                    lastCapturedMsg = "Fetching ${platform.label} (${idx + 1}/${queue.size})..."
+                    val syncDeferred = CompletableDeferred<String>()
+                    pendingSyncDoneRef.set(syncDeferred)
+                    wv.evaluateJavascript(buildFetchAllJs(platform), null)
+                    withTimeoutOrNull(25_000L) { syncDeferred.await() }
+                    pendingSyncDoneRef.set(null)
+                    if (!isFetchingAllApps) break
+                    delay(400L)
+                }
+            } finally {
+                if (isFetchingAllApps) {
+                    isFetchingAllApps = false
+                    isFetchingAll = false
+                    lastCapturedMsg = "All ${queue.size} apps checked (+$sessionCapturedNew new) • ${orders.size} total"
+                    if (subTab == 0 && (orders.isNotEmpty() || sessionCapturedNew > 0)) {
+                        showFetchDoneAnalyzeHint = true
+                    }
+                }
+                pendingPageLoadRef.set(null)
+                pendingSyncDoneRef.set(null)
+                multiAppJob = null
+            }
+        }
+    }
+
     // Helper: full WebView session wipe (cookies, WebStorage, IndexedDB, cache, history) for clean multi-account login
     fun switchAccountForCurrentPlatform() {
+        multiAppJob?.cancel()
+        multiAppJob = null
         isFetchingAll = false
+        isFetchingAllApps = false
         val wv = webViewRef
         wv?.stopLoading()
         wv?.evaluateJavascript(
@@ -504,7 +594,10 @@ fun OrderVaultScreen(
                             color = chipBg,
                             border = BorderStroke(if (isSel) 1.3.dp else 1.dp, chipBorder),
                             modifier = Modifier.d3SpringPress(pressedScale = 0.95f) {
+                                multiAppJob?.cancel()
+                                multiAppJob = null
                                 isFetchingAll = false
+                                isFetchingAllApps = false
                                 selectedPlatformName = platform.name
                                 val useDesktop = shouldUseDesktopUa(platform)
                                 desktopMode = useDesktop
@@ -600,10 +693,10 @@ fun OrderVaultScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             TactileCircularProgressRing(
-                                progress = if (isAppCap) {
-                                    (swiggyCaptureState.capturedThisSession.coerceAtLeast(1) % 20) / 20f
-                                } else {
-                                    (pageProgress / 100f).coerceIn(0.15f, 1f)
+                                progress = when {
+                                    isAppCap -> (swiggyCaptureState.capturedThisSession.coerceAtLeast(1) % 20) / 20f
+                                    isFetchingAllApps -> (multiAppCurrentIndex.toFloat() / multiAppTotalCount.coerceAtLeast(1).toFloat()).coerceIn(0.12f, 1f)
+                                    else -> (pageProgress / 100f).coerceIn(0.15f, 1f)
                                 },
                                 size = 42.dp,
                                 strokeWidth = 4.dp,
@@ -624,7 +717,11 @@ fun OrderVaultScreen(
                                             .background(Color(0xFF10B981).copy(alpha = analyzeGlowAlpha))
                                     )
                                     Text(
-                                        text = if (isAppCap) "LIVE SWIGGY APP CAPTURE" else "FETCHING ${selectedPlatform.label.uppercase()}",
+                                        text = when {
+                                            isAppCap -> "LIVE SWIGGY APP CAPTURE"
+                                            isFetchingAllApps -> "ALL APPS ($multiAppCurrentIndex/$multiAppTotalCount) • ${selectedPlatform.label.uppercase()}"
+                                            else -> "FETCHING ${selectedPlatform.label.uppercase()}"
+                                        },
                                         color = hudMuted,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold
@@ -646,8 +743,7 @@ fun OrderVaultScreen(
                                     if (isAppCap) {
                                         SwiggyCaptureController.stopCapture("Stopped by user")
                                     } else {
-                                        isFetchingAll = false
-                                        webViewRef?.evaluateJavascript("window.__ovStop = true;", null)
+                                        stopAllFetching("Sync stopped")
                                     }
                                 }
                             ) {
@@ -723,13 +819,106 @@ fun OrderVaultScreen(
                             lastCapturedMsg = "$status • Total: ${orders.size}"
                         },
                         onSyncFinished = { msg ->
-                            isFetchingAll = false
-                            lastCapturedMsg = "$msg • ${orders.size} total"
-                            if (subTab == 0 && (orders.isNotEmpty() || sessionCapturedNew > 0)) {
-                                showFetchDoneAnalyzeHint = true
+                            if (isFetchingAllApps) {
+                                pendingSyncDoneRef.getAndSet(null)?.complete(msg)
+                            } else {
+                                isFetchingAll = false
+                                lastCapturedMsg = "$msg • ${orders.size} total"
+                                if (subTab == 0 && (orders.isNotEmpty() || sessionCapturedNew > 0)) {
+                                    showFetchDoneAnalyzeHint = true
+                                }
+                            }
+                        },
+                        onPageLoaded = { loadedUrl ->
+                            if (isFetchingAllApps && isPlatformUrlMatch(selectedPlatform, loadedUrl)) {
+                                pendingPageLoadRef.getAndSet(null)?.complete(loadedUrl)
                             }
                         }
                     )
+                    // Floating Fetch Action Pills: Fetch current app OR Fetch All Apps at once
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 12.dp, bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (!isFetchingAllApps) {
+                            val isSingleRunning = isFetchingAll
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (isSingleRunning) Color(0xFFEF4444) else fetchCs.surfacePrimary,
+                                border = BorderStroke(
+                                    1.2.dp,
+                                    if (isSingleRunning) Color(0xFFEF4444) else Color(selectedPlatform.accentHex)
+                                ),
+                                shadowElevation = 6.dp,
+                                modifier = Modifier.d3SpringPress(pressedScale = 0.94f) {
+                                    if (isSingleRunning) stopAllFetching("Stopped ${selectedPlatform.label}") else startSingleAppFetch()
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (isSingleRunning) {
+                                        Icon(
+                                            imageVector = Icons.Default.Stop,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(selectedPlatform.accentHex))
+                                        )
+                                    }
+                                    Text(
+                                        text = if (isSingleRunning) "Stop" else "Fetch ${selectedPlatform.label}",
+                                        color = if (isSingleRunning) Color.White else fetchCs.textPrimary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (isFetchingAllApps) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta,
+                            shadowElevation = 8.dp,
+                            modifier = Modifier.d3SpringPress(pressedScale = 0.94f) {
+                                if (isFetchingAllApps) stopAllFetching("Stopped All Apps sync") else startAllAppsFetch()
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isFetchingAllApps) Icons.Default.Stop else Icons.Default.CloudDownload,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = if (isFetchingAllApps) "Stop ($multiAppCurrentIndex/$multiAppTotalCount)" else "Fetch All Apps",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
                     }
                 }
 
@@ -869,37 +1058,25 @@ fun OrderVaultScreen(
 
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (isFetchingAll) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta,
-                                modifier = Modifier.d3SpringPress(pressedScale = 0.95f) {
-                                    if (isFetchingAll) {
-                                        isFetchingAll = false
-                                        webViewRef?.evaluateJavascript("window.__ovStop = true;", null)
-                                    } else {
-                                        isFetchingAll = true
-                                        sessionCapturedNew = 0
-                                        lastCapturedMsg = "Syncing ${selectedPlatform.label}... (Total: ${orders.size})"
-                                        webViewRef?.evaluateJavascript(buildFetchAllJs(selectedPlatform), null)
+                                color = fetchCs.surfaceSecondary,
+                                border = BorderStroke(1.dp, fetchCs.borderPrimary),
+                                modifier = Modifier.d3SpringPress(pressedScale = 0.94f) {
+                                    webViewRef?.let { wv ->
+                                        val useDesktop = shouldUseDesktopUa(selectedPlatform)
+                                        desktopMode = useDesktop
+                                        wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
+                                        wv.loadUrl(initialVaultUrl(selectedPlatform))
                                     }
+                                    lastCapturedMsg = "Opened ${selectedPlatform.label} orders page"
                                 }
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (isFetchingAll) Icons.Default.Stop else Icons.Default.CloudDownload,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = if (isFetchingAll) "Stop Sync" else "Fetch All",
-                                        color = Color.White,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
+                                Text(
+                                    text = "Orders Page",
+                                    color = fetchCs.textPrimary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                                )
                             }
                         }
                     }

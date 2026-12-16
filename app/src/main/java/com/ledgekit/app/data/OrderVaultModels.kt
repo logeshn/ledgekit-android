@@ -20,7 +20,7 @@ enum class VaultPlatform(
     ),
     INSTAMART(
         label = "Instamart",
-        ordersUrl = "https://instamart.in/",
+        ordersUrl = "https://instamart.in/orders",
         loginUrl = "https://instamart.in/",
         accentHex = 0xFFFB923C
     ),
