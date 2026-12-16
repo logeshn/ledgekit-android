@@ -63,17 +63,34 @@ object LedgeKitKeystoreManager {
      * Returns the 64-character hex (256-bit) passphrase used to unlock SQLCipher.
      * Generated once on first run and wrapped under Android Keystore AES-256-GCM.
      */
-    fun getOrCreateDatabasePassphrase(context: Context): String {
+    fun getOrCreateDatabasePassphrase(
+        context: Context,
+        canRegenerateIfCorrupt: Boolean = false
+    ): String {
         synchronized(LOCK) {
             val prefs = context.applicationContext.getSharedPreferences(VAULT_PREFS, Context.MODE_PRIVATE)
             val savedCt = prefs.getString(KEY_WRAPPED_DB_PASS_CT, null)
             val savedIv = prefs.getString(KEY_WRAPPED_DB_PASS_IV, null)
             if (!savedCt.isNullOrBlank() && !savedIv.isNullOrBlank()) {
-                val unwrapped = unwrapBytes(
-                    Base64.decode(savedIv, Base64.NO_WRAP),
-                    Base64.decode(savedCt, Base64.NO_WRAP)
-                )
-                return String(unwrapped, Charsets.UTF_8)
+                val unwrapped = runCatching {
+                    unwrapBytes(
+                        Base64.decode(savedIv, Base64.NO_WRAP),
+                        Base64.decode(savedCt, Base64.NO_WRAP)
+                    )
+                }
+                if (unwrapped.isSuccess) {
+                    return String(unwrapped.getOrThrow(), Charsets.UTF_8)
+                }
+                if (!canRegenerateIfCorrupt) {
+                    throw unwrapped.exceptionOrNull()
+                        ?: IllegalStateException("Unable to unwrap SQLCipher database passphrase.")
+                }
+                // DB is missing or still plaintext — safe to recreate Keystore master key & passphrase
+                runCatching {
+                    val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+                    if (ks.containsAlias(MASTER_KEY_ALIAS)) ks.deleteEntry(MASTER_KEY_ALIAS)
+                }
+                prefs.edit().remove(KEY_WRAPPED_DB_PASS_IV).remove(KEY_WRAPPED_DB_PASS_CT).commit()
             }
 
             val rawEntropy = ByteArray(32)

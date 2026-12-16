@@ -51,6 +51,10 @@ abstract class AppDatabase : RoomDatabase() {
         var isEncryptionActive: Boolean = false
             private set
 
+        @Volatile
+        var lastEncryptionError: String? = null
+            private set
+
         private fun ensureSqlCipherLoaded() {
             if (!sqlCipherLoaded) {
                 synchronized(this) {
@@ -753,6 +757,7 @@ abstract class AppDatabase : RoomDatabase() {
                 try {
                     runCatching {
                         checkpointDb.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
+                        checkpointDb.rawQuery("PRAGMA journal_mode = DELETE", null).use { it.moveToFirst() }
                     }
                     originalVersion = checkpointDb.version
                 } finally {
@@ -863,13 +868,18 @@ abstract class AppDatabase : RoomDatabase() {
             val dbFile = appCtx.getDatabasePath(DB_NAME)
             return try {
                 ensureSqlCipherLoaded()
-                val passphrase = LedgeKitKeystoreManager.getOrCreateDatabasePassphrase(appCtx)
+                val isPlaintextOrFresh = !dbFile.exists() || dbFile.length() == 0L || isPlaintextSqliteFile(dbFile)
+                val passphrase = LedgeKitKeystoreManager.getOrCreateDatabasePassphrase(
+                    context = appCtx,
+                    canRegenerateIfCorrupt = isPlaintextOrFresh
+                )
                 migratePlaintextDatabaseIfNeeded(appCtx, passphrase)
                 repairEncryptedSchemaVersionIfZero(dbFile, passphrase)
                 // IMPORTANT: Do NOT zero this ByteArray before Room opens lazily —
                 // SupportOpenHelperFactory retains a reference to the array.
                 val factory = SupportOpenHelperFactory(passphrase.toByteArray(Charsets.UTF_8))
                 isEncryptionActive = true
+                lastEncryptionError = null
                 baseRoomBuilder(appCtx)
                     .openHelperFactory(factory)
                     .build()
@@ -877,6 +887,7 @@ abstract class AppDatabase : RoomDatabase() {
                 // Record exact diagnostic in Developer Terminal CRASH tab, and if the DB on disk
                 // is still unencrypted (or not yet created), fall back to standard Room SQLite so
                 // the app opens cleanly instead of crashing on launch.
+                lastEncryptionError = "${err.javaClass.simpleName}: ${err.message ?: "unknown error"}"
                 CrashReporter.recordNonFatal(appCtx, "SQLCIPHER_INIT", err)
                 AppLogger.error("SQLCipher initialization failed; checking safe fallback", err)
                 if (!dbFile.exists() || isPlaintextSqliteFile(dbFile)) {
@@ -894,9 +905,9 @@ abstract class AppDatabase : RoomDatabase() {
             super.onCreate(db)
             db.beginTransaction()
             try {
-                db.execSQL("INSERT OR IGNORE INTO wallets (id, name, currencySymbol, initialBalance, colorHex, initialBalancePaise) VALUES (1, 'Personal', '₹', 0.0, ?, 0)", arrayOf<Any>(0xFF6366F1L))
-                db.execSQL("INSERT OR IGNORE INTO wallets (id, name, currencySymbol, initialBalance, colorHex, initialBalancePaise) VALUES (2, 'Business', '₹', 0.0, ?, 0)", arrayOf<Any>(0xFF10B981L))
-                db.execSQL("INSERT OR IGNORE INTO wallets (id, name, currencySymbol, initialBalance, colorHex, initialBalancePaise) VALUES (3, 'Savings', '₹', 0.0, ?, 0)", arrayOf<Any>(0xFF0EA5E9L))
+                db.execSQL("INSERT OR IGNORE INTO wallets (id, name, currencySymbol, colorHex, initialBalancePaise) VALUES (1, 'Personal', '₹', ?, 0)", arrayOf<Any>(0xFF6366F1L))
+                db.execSQL("INSERT OR IGNORE INTO wallets (id, name, currencySymbol, colorHex, initialBalancePaise) VALUES (2, 'Business', '₹', ?, 0)", arrayOf<Any>(0xFF10B981L))
+                db.execSQL("INSERT OR IGNORE INTO wallets (id, name, currencySymbol, colorHex, initialBalancePaise) VALUES (3, 'Savings', '₹', ?, 0)", arrayOf<Any>(0xFF0EA5E9L))
 
                 var nextCatId = 1L
                 fun insertCat(name: String, parentId: Long?, color: Long, isIncome: Boolean): Long {
@@ -937,7 +948,7 @@ abstract class AppDatabase : RoomDatabase() {
                 seedGroup("Other Income", 0xFF84CC16L, true, listOf("Cashback & Refunds", "Interest", "Debt Repaid"))
 
                 db.execSQL(
-                    "INSERT OR IGNORE INTO budgets (name, limitAmount, categoryId, colorHex, periodDays, walletId, limitAmountPaise) VALUES ('Monthly Spending', 25000.0, NULL, ?, 30, NULL, 2500000)",
+                    "INSERT OR IGNORE INTO budgets (name, categoryId, colorHex, periodDays, walletId, limitAmountPaise) VALUES ('Monthly Spending', NULL, ?, 30, NULL, 2500000)",
                     arrayOf<Any>(0xFF6366F1L)
                 )
                 db.setTransactionSuccessful()

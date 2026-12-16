@@ -241,8 +241,16 @@ fun SettingsScreen(
                 steps = listOf(
                     TactileTimelineStep(
                         title = "SQLCipher AES-256 Encryption",
-                        subtitle = "Local database encrypted at rest via Android Keystore",
-                        state = TactileTimelineStepState.COMPLETED
+                        subtitle = if (com.ledgekit.app.data.AppDatabase.isEncryptionActive) {
+                            "Local database encrypted at rest via Android Keystore"
+                        } else {
+                            "Unencrypted fallback — restart app to retry encryption"
+                        },
+                        state = if (com.ledgekit.app.data.AppDatabase.isEncryptionActive) {
+                            TactileTimelineStepState.COMPLETED
+                        } else {
+                            TactileTimelineStepState.ACTIVE
+                        }
                     ),
                     TactileTimelineStep(
                         title = "Biometric Vault Lock",
@@ -773,7 +781,12 @@ fun SettingsScreen(
                             text = if (dbEncrypted) {
                                 "Your local ledger and shadow backups are encrypted at rest with Android Keystore."
                             } else {
-                                "Warning: SQLCipher or Android Keystore could not initialize. Your local ledger is currently stored unencrypted on this device."
+                                val reason = com.ledgekit.app.data.AppDatabase.lastEncryptionError
+                                if (reason.isNullOrBlank()) {
+                                    "Warning: SQLCipher or Android Keystore could not initialize. Your local ledger is currently stored unencrypted on this device."
+                                } else {
+                                    "Warning: SQLCipher or Android Keystore could not initialize ($reason). Your local ledger is currently stored unencrypted on this device."
+                                }
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = if (dbEncrypted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
