@@ -1,3 +1,8 @@
+## [6.0.52] - 2026-12-16 (`versionCode = 239`)
+### Added & Improved
+- **Redesigned Categories Manager (`CategoryManagerSheet.kt`)**: Replaced the flat category list with a searchable, filterable (All / Expense / Income) hierarchical category manager displaying colored circular emoji badges, live transaction counts (parent + subcategories), inline edit/delete actions, nested subcategory chips, and a quick `+` chip to add subcategories directly under any parent.
+- **Rich Add / Edit Category Dialog with Predefined & Mobile Keyboard Emoji Picker**: Added an Expense/Income segmented toggle, live colored emoji badge preview, 12 curated badge color swatches, Main Category vs. Subcategory selector with parent picker, 6 categorized predefined emoji sets (96 emojis), and a mobile keyboard input field (`CategoryEmojiHelper.encodeCustomEmoji`) that lets users pick any emoji directly from their phone keyboard (preserving ZWJ/multi-codepoint sequences) and persists it in `CategoryEntity.iconKey` across all screens.
+
 ## [6.0.51] - 2026-12-16 (`versionCode = 238`)
 ### Fixed
 - **SQLCipher Plaintext → Encrypted Migration (`SQLiteCantOpenDatabaseException` code 14)**: Opened the source plaintext DB with `SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.CREATE_IF_NECESSARY` in `AppDatabase.migratePlaintextFileToSqlCipher` so `ATTACH DATABASE ... AS encrypted` inherits `SQLITE_OPEN_CREATE` and creates `ledgekit.db.sqlcipher_tmp` cleanly instead of falling back to unencrypted storage. Added an emulator instrumented test (`plaintextDatabaseMigratesToSqlCipherWithoutCantOpenError`) covering the full plaintext → SQLCipher export path.

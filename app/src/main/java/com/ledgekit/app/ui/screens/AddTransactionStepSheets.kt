@@ -422,7 +422,7 @@ internal fun AddTransactionStepSheetsOverlay(
                                 val isSel = selectedCategoryId == p.id || categoryById[selectedCategoryId]?.parentCategoryId == p.id
                                 val hasKids = filteredCats.any { it.parentCategoryId == p.id }
                                 CashewPillChip(
-                                    label = "${CategoryEmojiHelper.emojiFor(p.name, isIncome = p.isIncome)} ${p.name}",
+                                    label = "${CategoryEmojiHelper.emojiFor(p)} ${p.name}",
                                     selected = isSel,
                                     onClick = {
                                         onPickCategory(p.id, true)

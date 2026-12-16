@@ -1,12 +1,94 @@
 package com.ledgekit.app.data
 
+import java.text.BreakIterator
+
 /**
- * Maps category names to emojis using whole-word tokenization and explicit prefixes.
+ * Maps category names to emojis using whole-word tokenization and explicit prefixes,
+ * while giving priority to any user-selected custom emoji stored in [CategoryEntity.iconKey].
  * Always evaluates the subcategory name first, falling back to the parent name only
  * when the subcategory has no match.
  */
 object CategoryEmojiHelper {
+    const val CUSTOM_EMOJI_PREFIX = "emoji:"
     private val TOKEN_SPLIT = Regex("[^a-z0-9]+")
+
+    val CURATED_CATEGORY_COLORS: List<Long> = listOf(
+        0xFF22C55EL, // Emerald Green
+        0xFF14B8A6L, // Teal
+        0xFF06B6D4L, // Cyan
+        0xFF3B82F6L, // Royal Blue
+        0xFF4F6EF7L, // Indigo Blue
+        0xFF8B5CF6L, // Violet
+        0xFFEC4899L, // Pink
+        0xFFEF4444L, // Coral Red
+        0xFFF97316L, // Orange
+        0xFFF59E0BL, // Amber
+        0xFF84CC16L, // Lime
+        0xFF64748BL  // Slate
+    )
+
+    val PREDEFINED_EMOJI_GROUPS: List<Pair<String, List<String>>> = listOf(
+        "Food" to listOf(
+            "🍽️", "🛒", "🍎", "🥦", "🍕", "🍔", "☕", "🥤",
+            "🍨", "🍿", "🍗", "🍰", "🍜", "🥗", "🍱", "🥐"
+        ),
+        "Shopping" to listOf(
+            "🛍️", "👕", "👗", "👟", "💻", "📱", "🎧", "💄",
+            "🧴", "🎁", "🧸", "💍", "🕶️", "🎒", "🛋️", "🪴"
+        ),
+        "Travel" to listOf(
+            "🚗", "🏍️", "⛽", "🚌", "🚆", "✈️", "🚕", "🚲",
+            "🛣️", "🏨", "🗺️", "🧳", "🚇", "🅿️", "🚤", "🏕️"
+        ),
+        "Home & Health" to listOf(
+            "🏠", "💡", "📶", "💧", "🔧", "🏥", "💊", "🏋️",
+            "🧘", "🦷", "🧹", "🐾", "🧺", "🩺", "🚿", "🛏️"
+        ),
+        "Finance" to listOf(
+            "💰", "💼", "🏦", "💳", "📈", "🏪", "🧾", "🪙",
+            "💎", "📊", "🤝", "🔄", "💸", "🏛️", "📑", "🔐"
+        ),
+        "Life & Fun" to listOf(
+            "🎬", "🎮", "🎵", "📚", "🎓", "🎨", "⚽", "🏏",
+            "🎉", "👨‍👩‍👧", "🙏", "⭐", "📷", "🎸", "🧩", "🌴"
+        )
+    )
+
+    /**
+     * Extracts the first full grapheme cluster (preserving ZWJ sequences, variation selectors,
+     * and skin-tone modifiers) from mobile keyboard input and encodes it for [CategoryEntity.iconKey].
+     */
+    fun encodeCustomEmoji(rawInput: String): String? {
+        val trimmed = rawInput.trim()
+        if (trimmed.isEmpty()) return null
+        val iterator = BreakIterator.getCharacterInstance()
+        iterator.setText(trimmed)
+        var start = iterator.first()
+        var end = iterator.next()
+        var lastCluster = ""
+        while (end != BreakIterator.DONE) {
+            val cluster = trimmed.substring(start, end).trim()
+            if (cluster.isNotEmpty()) lastCluster = cluster
+            start = end
+            end = iterator.next()
+        }
+        val chosen = lastCluster.ifEmpty { trimmed.take(2) }
+        return if (chosen.isNotEmpty()) "$CUSTOM_EMOJI_PREFIX$chosen" else null
+    }
+
+    /**
+     * Returns the decoded custom emoji if [iconKey] stores a user-selected emoji,
+     * or null when [iconKey] is empty or a legacy Material icon name (e.g. "category").
+     */
+    fun extractCustomEmoji(iconKey: String?): String? {
+        if (iconKey.isNullOrBlank()) return null
+        if (iconKey.startsWith(CUSTOM_EMOJI_PREFIX)) {
+            return iconKey.removePrefix(CUSTOM_EMOJI_PREFIX).trim().takeIf { it.isNotEmpty() }
+        }
+        // Treat raw non-ASCII glyph strings as custom emojis while ignoring legacy ASCII icon keys
+        val hasNonAscii = iconKey.any { it.code > 127 }
+        return if (hasNonAscii) iconKey.trim().takeIf { it.isNotEmpty() } else null
+    }
 
     private fun matchLabel(label: String): String? {
         val tokens = label.lowercase().split(TOKEN_SPLIT).filter { it.isNotEmpty() }
@@ -88,11 +170,25 @@ object CategoryEmojiHelper {
         }
     }
 
-    fun emojiFor(name: String, parentName: String? = null, isIncome: Boolean = false): String {
+    fun emojiFor(
+        name: String,
+        parentName: String? = null,
+        isIncome: Boolean = false,
+        iconKey: String? = null
+    ): String {
+        extractCustomEmoji(iconKey)?.let { return it }
         matchLabel(name)?.let { return it }
         if (!parentName.isNullOrBlank()) {
             matchLabel(parentName)?.let { return it }
         }
         return if (isIncome) "💰" else "🏷️"
     }
+
+    fun emojiFor(category: CategoryEntity, parentName: String? = null): String =
+        emojiFor(
+            name = category.name,
+            parentName = parentName,
+            isIncome = category.isIncome,
+            iconKey = category.iconKey
+        )
 }

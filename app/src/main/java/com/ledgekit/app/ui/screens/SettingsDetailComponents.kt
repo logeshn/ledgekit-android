@@ -126,7 +126,7 @@ internal fun EditDataDetailContent(
     onAddWallet: (String, Double, Long) -> Unit,
     onUpdateWallet: (WalletEntity) -> Unit,
     onDeleteWallet: (Long) -> Unit,
-    onAddCategory: (String, Long?, Boolean, Long) -> Unit,
+    onAddCategory: (String, Long?, Boolean, Long, String?) -> Unit,
     onUpdateCategory: (CategoryEntity) -> Unit,
     onDeleteCategory: (Long) -> Unit,
     onOpenMergeDialog: () -> Unit,
@@ -179,29 +179,13 @@ internal fun EditDataDetailContent(
                 }
             }
             EditDataSection.CATEGORIES -> {
-                var newCat by remember { mutableStateOf("") }
-                var isInc by remember { mutableStateOf(false) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value = newCat, onValueChange = { newCat = it }, label = { Text("New Category") }, singleLine = true, modifier = Modifier.weight(1f))
-                    FilterChip(selected = isInc, onClick = { isInc = !isInc }, label = { Text(if (isInc) "Income" else "Expense") })
-                    Button(onClick = {
-                        if (newCat.isNotBlank()) {
-                            onAddCategory(newCat.trim(), null, isInc, 0xFF6366F1L)
-                            newCat = ""
-                        }
-                    }) { Text("Add") }
-                }
-                OutlinedButton(onClick = onOpenMergeDialog, modifier = Modifier.fillMaxWidth()) { Text("Merge Duplicate Categories") }
-                LazyColumn(modifier = Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(state.categories, key = { "c_${it.id}" }) { c ->
-                        Card(shape = RoundedCornerShape(12.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(state.categoryDisplayName(c.id), modifier = Modifier.weight(1f))
-                                IconButton(onClick = { onDeleteCategory(c.id) }) { Icon(Icons.Default.DeleteOutline, contentDescription = "Delete") }
-                            }
-                        }
-                    }
-                }
+                CategoryManagerContent(
+                    state = state,
+                    onAddCategory = onAddCategory,
+                    onUpdateCategory = onUpdateCategory,
+                    onDeleteCategory = onDeleteCategory,
+                    onOpenMergeDialog = onOpenMergeDialog
+                )
             }
             EditDataSection.TITLES -> {
                 var newTitle by remember { mutableStateOf("") }

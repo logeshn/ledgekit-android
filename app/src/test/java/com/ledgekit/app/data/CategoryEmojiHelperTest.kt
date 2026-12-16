@@ -33,4 +33,22 @@ class CategoryEmojiHelperTest {
         // Falls back to parent when subcategory has no direct match
         assertEquals("🍽️", CategoryEmojiHelper.emojiFor("Custom Sub", "Food"))
     }
+
+    @Test
+    fun customEmojiEncodingAndPriorityWorkForPredefinedAndKeyboardEmojis() {
+        assertEquals("emoji:🍕", CategoryEmojiHelper.encodeCustomEmoji("🍕"))
+        assertEquals("emoji:🍔", CategoryEmojiHelper.encodeCustomEmoji("🍕🍔"))
+        assertEquals("emoji:👨‍👩‍👧", CategoryEmojiHelper.encodeCustomEmoji("👨‍👩‍👧"))
+        assertEquals(null, CategoryEmojiHelper.encodeCustomEmoji("   "))
+
+        assertEquals("🍕", CategoryEmojiHelper.extractCustomEmoji("emoji:🍕"))
+        assertEquals(null, CategoryEmojiHelper.extractCustomEmoji("category"))
+        assertEquals(null, CategoryEmojiHelper.extractCustomEmoji("subdirectory_arrow_right"))
+
+        // Custom iconKey takes priority over name-based auto-matching
+        assertEquals("🎯", CategoryEmojiHelper.emojiFor("Food", iconKey = "emoji:🎯"))
+        assertEquals("🍽️", CategoryEmojiHelper.emojiFor("Food", iconKey = "category"))
+        assertTrue(CategoryEmojiHelper.PREDEFINED_EMOJI_GROUPS.size >= 6)
+        assertTrue(CategoryEmojiHelper.CURATED_CATEGORY_COLORS.size >= 10)
+    }
 }

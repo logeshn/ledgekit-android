@@ -843,7 +843,7 @@ fun HomeScreen(
                 pagedCategories.forEachIndexed { idx, cat ->
                     val (align, pad) = positions[idx % positions.size]
                     val isSelected = selectedCategoryFilterId == cat.id
-                    val em = CategoryEmojiHelper.emojiFor(cat.name, null, cat.isIncome)
+                    val em = CategoryEmojiHelper.emojiFor(cat)
                     Surface(
                         shape = CircleShape,
                         color = if (isSelected) MaterialTheme.colorScheme.primary else homeCs.surfacePrimary,

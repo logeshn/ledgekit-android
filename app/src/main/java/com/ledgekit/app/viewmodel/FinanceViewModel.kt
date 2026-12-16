@@ -463,15 +463,23 @@ class FinanceViewModel(
         )
     }
 
-    fun addCategory(name: String, parentCategoryId: Long? = null, isIncome: Boolean = false, colorHex: Long = 0xFF6366F1) =
+    fun addCategory(
+        name: String,
+        parentCategoryId: Long? = null,
+        isIncome: Boolean = false,
+        colorHex: Long = 0xFF6366F1,
+        iconKey: String? = null
+    ) =
         viewModelScope.launch {
             val clean = Money.sanitizeText(name)
             if (clean.isBlank()) return@launch
+            val resolvedIconKey = iconKey?.takeIf { it.isNotBlank() }
+                ?: if (parentCategoryId != null) "subdirectory_arrow_right" else "category"
             dao.insertCategory(
                 CategoryEntity(
                     name = clean,
                     parentCategoryId = parentCategoryId,
-                    iconKey = if (parentCategoryId != null) "subdirectory_arrow_right" else "category",
+                    iconKey = resolvedIconKey,
                     colorHex = colorHex,
                     isIncome = isIncome
                 )

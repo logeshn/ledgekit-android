@@ -58,13 +58,13 @@ data class FinanceUiState(
     fun categoryEmoji(catId: Long): String {
         val cat = categoryById[catId] ?: return "🏷️"
         val parent = cat.parentCategoryId?.let { categoryById[it] }
-        return CategoryEmojiHelper.emojiFor(cat.name, parent?.name, cat.isIncome)
+        return CategoryEmojiHelper.emojiFor(cat, parent?.name)
     }
 
     fun categoryDisplayName(catId: Long): String {
         val cat = categoryById[catId] ?: return "Other"
         val parent = cat.parentCategoryId?.let { categoryById[it] }
-        val em = CategoryEmojiHelper.emojiFor(cat.name, parent?.name, cat.isIncome)
+        val em = CategoryEmojiHelper.emojiFor(cat, parent?.name)
         return if (parent != null) "$em ${parent.name} › ${cat.name}" else "$em ${cat.name}"
     }
 

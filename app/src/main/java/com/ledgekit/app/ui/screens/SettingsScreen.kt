@@ -92,7 +92,7 @@ fun SettingsScreen(
     onAddWallet: (String, Double, Long) -> Unit,
     onUpdateWallet: (WalletEntity) -> Unit = {},
     onDeleteWallet: (Long) -> Unit = {},
-    onAddCategory: (String, Long?, Boolean, Long) -> Unit,
+    onAddCategory: (String, Long?, Boolean, Long, String?) -> Unit,
     onUpdateCategory: (CategoryEntity) -> Unit = {},
     onDeleteCategory: (Long) -> Unit = {},
     onMergeCategories: (Long, Long) -> Unit,

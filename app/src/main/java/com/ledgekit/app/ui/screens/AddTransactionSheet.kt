@@ -732,7 +732,7 @@ fun AddTransactionSheet(
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(parentCats, key = { "fp_${it.id}" }) { p ->
                                     CashewPillChip(
-                                        label = "${CategoryEmojiHelper.emojiFor(p.name, isIncome = p.isIncome)} ${p.name}",
+                                        label = "${CategoryEmojiHelper.emojiFor(p)} ${p.name}",
                                         selected = activeParentId == p.id && categorySelected,
                                         onClick = {
                                             selectedCategoryId = p.id

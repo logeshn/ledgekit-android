@@ -1000,7 +1000,7 @@ class MainActivity : FragmentActivity() {
                                         onDeleteWallet = { id ->
                                             vm.deleteWalletSafe(id) { _, msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
                                         },
-                                        onAddCategory = vm::addCategory,
+                                        onAddCategory = { name, parentId, isInc, colorHex, iconKey -> vm.addCategory(name, parentId, isInc, colorHex, iconKey) },
                                         onUpdateCategory = vm::updateCategory,
                                         onDeleteCategory = { id ->
                                             vm.deleteCategorySafe(id) { _, msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
