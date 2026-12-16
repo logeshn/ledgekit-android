@@ -675,7 +675,7 @@ fun WeightTrackerScreen(
                                 }
                                 drawPath(
                                     path = strokePath,
-                                    color = LedgeKitDesign.colors.textInfo,
+                                    color = Color(0xFF7C3AED),
                                     style = Stroke(width = 5f, cap = StrokeCap.Round)
                                 )
 
