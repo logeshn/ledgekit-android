@@ -659,11 +659,11 @@ fun HomeScreen(
                         title = "Lent",
                         value = formatINR(lentTotal, state.totalBalanceCurrencySymbol),
                         icon = Icons.Default.ArrowUpward,
-                        iconTint = TactileVelocityTokens.pastelEmeraldText(),
-                        iconBg = TactileVelocityTokens.pastelEmeraldBg(),
+                        iconTint = TactileVelocityTokens.pastelGreenText(),
+                        iconBg = TactileVelocityTokens.pastelGreenBg(),
                         deltaBadge = "x$lentCount • All Time",
-                        deltaBg = TactileVelocityTokens.pastelEmeraldBg(),
-                        deltaInk = TactileVelocityTokens.pastelEmeraldText(),
+                        deltaBg = TactileVelocityTokens.pastelGreenBg(),
+                        deltaInk = TactileVelocityTokens.pastelGreenText(),
                         modifier = Modifier.weight(1f)
                     )
                     TactileBentoMetricTile(

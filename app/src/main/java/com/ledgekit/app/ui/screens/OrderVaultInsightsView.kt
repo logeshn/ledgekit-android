@@ -367,8 +367,7 @@ fun OrderVaultInsightsView(
                             TactileFloatingPillBadge(
                                 text = "${orders.size} orders • ${yearlyAll.size} yrs",
                                 containerColor = TactileVelocityTokens.royalFrostedPillBg(),
-                                contentColor = TactileVelocityTokens.softIceBlueInk(),
-                                contentColor = heroInk
+                                contentColor = TactileVelocityTokens.softIceBlueInk()
                             )
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

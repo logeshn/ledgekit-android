@@ -260,8 +260,8 @@ class LedgeKitUiComponentsInstrumentedTest {
                         title = "Lent",
                         value = "₹1,500",
                         icon = Icons.Default.ArrowUpward,
-                        iconTint = TactileVelocityTokens.pastelEmeraldText(),
-                        iconBg = TactileVelocityTokens.pastelEmeraldBg(),
+                        iconTint = TactileVelocityTokens.pastelGreenText(),
+                        iconBg = TactileVelocityTokens.pastelGreenBg(),
                         deltaBadge = "x2 • All Time",
                         onClick = { tileClicks += 1 }
                     )
