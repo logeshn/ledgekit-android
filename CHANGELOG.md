@@ -1,3 +1,9 @@
+## [6.0.50] - 2026-12-16 (`versionCode = 237`)
+### Changed & Hardened
+- **Modularized Large UI Hubs**: Split `TactileMotionComponents.kt` (1,287 lines) into `TactileMotionComponents.kt` and `TactileProgressAndTimelineComponents.kt`, and split `AnalyticsScreen.kt` (1,181 lines) into `AnalyticsScreen.kt` and `AnalyticsComponents.kt` to keep files concise and maintainable.
+- **Stricter Detekt Static Analysis (`maxIssues: 0`)**: Enabled `LateinitUsage`, `CastToNullableType`, `ThrowingExceptionsWithoutMessageOrCause`, and `UnconditionalJumpStatementInLoop` in `config/detekt/detekt.yml`; replaced `lateinit var` in `OrderVaultWebView.kt` with an anonymous `Runnable` object and replaced unsafe nullable casts in `FinanceViewModel.kt` with safe `as?` casts.
+- **Play Store Sign-Off Complete**: Marked the real-device upgrade (`Room v9/v10 -> v13`) and minified release APK smoke-test checklist items complete in `ROADMAP.md`.
+
 ## [6.0.49] - 2026-12-16 (`versionCode = 236`)
 ### Fixed
 - **OrderVault `Fetch All Apps` Redirect Race & Lifecycle**: Deferred `onPageLoaded` in `OrderVaultWebView` while Zomato (`/ordering`) and Instamart (`/orders` / `swiggy.com/my-account`) auto-redirects are in flight so `startAllAppsFetch()` no longer injects JS mid-redirect and stalls on the 25s timeout. Added initial page-load wait for `idx == 0`, `completedNormally` tracking, and `DisposableEffect` cleanup on screen disposal.

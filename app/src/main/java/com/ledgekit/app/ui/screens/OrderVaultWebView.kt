@@ -94,10 +94,11 @@ internal fun OrderVaultWebView(
                 val pendingCallbacks = java.util.Collections.synchronizedList(mutableListOf<Runnable>())
                 fun scheduleDelayed(target: WebView?, delayMs: Long, block: (WebView) -> Unit) {
                     if (target == null || isReleased.get()) return
-                    lateinit var r: Runnable
-                    r = Runnable {
-                        pendingCallbacks.remove(r)
-                        if (!isReleased.get()) block(target)
+                    val r = object : Runnable {
+                        override fun run() {
+                            pendingCallbacks.remove(this)
+                            if (!isReleased.get()) block(target)
+                        }
                     }
                     pendingCallbacks.add(r)
                     target.postDelayed(r, delayMs)

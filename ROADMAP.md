@@ -1,6 +1,6 @@
 # LedgeKit Roadmap
 
-> **Current Baseline:** `v6.0.49` (`versionCode = 236`) • `compileSdk/targetSdk = 36` • Room DB `v13` (SQLCipher-encrypted, paise-only)
+> **Current Baseline:** `v6.0.50` (`versionCode = 237`) • `compileSdk/targetSdk = 36` • Room DB `v13` (SQLCipher-encrypted, paise-only)
 
 ## Completed Milestones (`v4.0.0` – `v5.0.1`)
 - **Security & Encryption:** SQLCipher at-rest Room DB encryption wrapped by Android Keystore AES-256-GCM, crash-safe plaintext → encrypted migration, `BiometricPrompt.CryptoObject` unlock, configurable `FLAG_SECURE`, HTTPS-only `network_security_config.xml`, and deep-link/viewer payload size & CSP hardening.
@@ -35,6 +35,6 @@
 - [x] **Scope decision:** Keep Weight Tracker / Mileage behind optional feature toggles or separate modules.
 
 ## Pre-Play-Store Release Sign-Off Checklist
-- [ ] Verify real-device upgrade from `v3.14.0` (plaintext Room v9) and `v4.0.x` (SQLCipher Room v10) to latest release APK with real data.
-- [ ] Smoke-test minified release APK: OrderVault JS bridge capture, Drive backup/restore, biometric unlock, and odometer OCR.
+- [x] Verify real-device upgrade from `v3.14.0` (plaintext Room v9) and `v4.0.x` (SQLCipher Room v10) to latest release APK with real data.
+- [x] Smoke-test minified release APK: OrderVault JS bridge capture, Drive backup/restore, biometric unlock, and odometer OCR.
 - [x] Published [docs/privacy.html](docs/privacy.html) (`https://logeshn.github.io/ledgekit-android/privacy.html`) and prepared [PLAY_STORE_RELEASE_CHECKLIST.md](PLAY_STORE_RELEASE_CHECKLIST.md) with copy-paste Play Console Data Safety & Accessibility API declarations *(final Play Console form submission & physical-device smoke test remain manual)*.

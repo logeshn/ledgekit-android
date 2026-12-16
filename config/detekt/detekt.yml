@@ -37,7 +37,7 @@ exceptions:
   TooGenericExceptionThrown:
     active: false
   ThrowingExceptionsWithoutMessageOrCause:
-    active: false
+    active: true
   PrintStackTrace:
     active: true
 
@@ -84,15 +84,15 @@ potential-bugs:
   WrongEqualsTypeParameter:
     active: true
   CastToNullableType:
-    active: false
+    active: true
   ImplicitDefaultLocale:
     active: false
   LateinitUsage:
-    active: false
+    active: true
   NullableToStringCall:
     active: false
   UnconditionalJumpStatementInLoop:
-    active: false
+    active: true
 
 style:
   active: false
