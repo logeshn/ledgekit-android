@@ -1,3 +1,9 @@
+## [6.0.47] - 2026-12-16 (`versionCode = 234`)
+- **New 3D LedgeKit App Logo & Adaptive Launcher Icon**:
+  - Updated all legacy launcher densities (`mipmap-mdpi` through `mipmap-xxxhdpi`, square & round) with the new 3D white wallet & translucent frosted-mint ascending bar-chart logo on Royal-Blue.
+  - Added full Android 8+ adaptive icon support (`mipmap-anydpi-v26/ic_launcher.xml`, `ic_launcher_round.xml`, `drawable-nodpi/ic_launcher_foreground.png`, `drawable/ic_launcher_background.xml`) plus Android 13+ Material You monochrome themed icon (`drawable/ic_launcher_monochrome.xml`).
+  - Wired the crisp 512px `ic_ledgekit_brand` mark into `SignInScreen.kt`.
+
 ## [6.0.46] - 2026-12-16 (`versionCode = 233`)
 - **Room v13 Paise Cutover, Navigation Compose `NavHost`, DI Factory, Localization & Play Store Readiness**:
   - **Room v13 — Drop Legacy `Double` Columns (`Entities.kt`, `AppDao.kt`, `AppDatabase.kt`, `CashewSqlImporter.kt`, `Migration12To13InstrumentedTest.kt`)**: Physically dropped `initialBalance`, `amount`, `limitAmount`, `targetAmount`, and `savedAmount` SQLite columns in `MIGRATION_12_13` so exact integer `*_paise` columns are the single persisted source of truth. Entities retain `@Ignore` Kotlin accessors backed by `Money.fromPaise(...)`, `AppDao` SQL aggregations sum `amountPaise` directly, and `Migration12To13InstrumentedTest` validates both `v12 -> v13` and chained `v10 -> v13` migrations on emulator.

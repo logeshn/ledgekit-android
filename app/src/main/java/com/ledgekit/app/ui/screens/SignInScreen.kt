@@ -1,6 +1,7 @@
 package com.ledgekit.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -24,6 +24,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.ledgekit.app.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -57,19 +61,14 @@ fun SignInScreen(
             verticalArrangement = Arrangement.Center
         ) {
             LedgeKitScrollReveal(delayMillis = 0) {
-                LedgeKitCard(radius = LedgeKitRadius.R16) {
-                    Box(
-                        modifier = Modifier.size(LedgeKitSpacing.S700),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CloudDone,
-                            contentDescription = null,
-                            tint = cs.actionPrimary,
-                            modifier = Modifier.size(LedgeKitSpacing.S400)
-                        )
-                    }
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.ic_ledgekit_brand),
+                    contentDescription = "LedgeKit Logo",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                )
             }
 
             Spacer(Modifier.height(LedgeKitSpacing.S300))

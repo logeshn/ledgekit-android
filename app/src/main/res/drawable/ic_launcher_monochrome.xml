@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Ascending 3-bar analytics chart rising from wallet -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M37,39 C37,37.3 38.3,36 40,36 L44,36 C45.7,36 47,37.3 47,39 L47,47 L37,47 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M49,33 C49,31.3 50.3,30 52,30 L56,30 C57.7,30 59,31.3 59,33 L59,47 L49,47 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M61,27 C61,25.3 62.3,24 64,24 L68,24 C69.7,24 71,25.3 71,27 L71,47 L61,47 Z" />
+    <!-- Rounded wallet body with clasp cutout -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M34,49 L74,49 C77.3,49 80,51.7 80,55 L80,74 C80,77.3 77.3,80 74,80 L34,80 C30.7,80 28,77.3 28,74 L28,55 C28,51.7 30.7,49 34,49 Z M54,60 C51.8,60 50,61.8 50,64 C50,66.2 51.8,68 54,68 L76,68 L76,60 Z" />
+    <!-- Clasp indicator dot -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M56,64 m-2.5,0 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0" />
+</vector>
