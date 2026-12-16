@@ -21,7 +21,6 @@ import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.data.DateTimeFormatters
-import java.util.Date
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)

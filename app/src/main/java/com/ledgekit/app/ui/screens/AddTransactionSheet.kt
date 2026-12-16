@@ -57,7 +57,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
-import java.util.Date
 import java.util.Locale
 
 /** Strict calculator expression evaluator delegated to [AmountInputHelper]. */
