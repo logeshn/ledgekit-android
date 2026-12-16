@@ -1,19 +1,21 @@
 # LedgeKit ART Baseline Profile
 # Pre-compiles critical cold-start, encrypted Room DB, theme, motion, and primary screen classes.
-PLcom/ledgekit/app/MainActivity;
-PLcom/ledgekit/app/LedgeKitAppContainer;
-PLcom/ledgekit/app/data/AppDatabase;
-PLcom/ledgekit/app/data/AppDatabase$Companion;
-PLcom/ledgekit/app/data/FinanceDao;
-PLcom/ledgekit/app/data/MoneyPaise;
-PLcom/ledgekit/app/data/LedgeKitKeystoreManager;
-PLcom/ledgekit/app/viewmodel/FinanceViewModel;
-PLcom/ledgekit/app/viewmodel/FinanceUiState;
-PLcom/ledgekit/app/ui/theme/ThemeKt;
-PLcom/ledgekit/app/ui/theme/LedgeKitDesign;
-PLcom/ledgekit/app/ui/theme/LedgeKitColorSystem;
-PLcom/ledgekit/app/ui/theme/D3Springs;
-PLcom/ledgekit/app/ui/navigation/LedgeKitRoute;
+Lcom/ledgekit/app/MainActivity;
+HSPLcom/ledgekit/app/MainActivity;->**(**)**
+Lcom/ledgekit/app/LedgeKitAppContainer;
+Lcom/ledgekit/app/data/AppDatabase;
+Lcom/ledgekit/app/data/AppDatabase$Companion;
+HSPLcom/ledgekit/app/data/AppDatabase$Companion;->**(**)**
+Lcom/ledgekit/app/data/FinanceDao;
+Lcom/ledgekit/app/data/MoneyPaise;
+Lcom/ledgekit/app/data/LedgeKitKeystoreManager;
+Lcom/ledgekit/app/viewmodel/FinanceViewModel;
+Lcom/ledgekit/app/viewmodel/FinanceUiState;
+Lcom/ledgekit/app/ui/theme/ThemeKt;
+Lcom/ledgekit/app/ui/theme/LedgeKitDesign;
+Lcom/ledgekit/app/ui/theme/LedgeKitColorSystem;
+Lcom/ledgekit/app/ui/theme/D3Springs;
+Lcom/ledgekit/app/ui/navigation/LedgeKitRoute;
 Lcom/ledgekit/app/ui/components/LedgeKitDesignComponentsKt;
 Lcom/ledgekit/app/ui/components/TactileMotionComponentsKt;
 Lcom/ledgekit/app/ui/components/TactileVelocityTokens;
