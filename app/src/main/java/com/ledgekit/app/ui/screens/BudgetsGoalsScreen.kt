@@ -23,7 +23,6 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
@@ -41,7 +40,6 @@ import com.ledgekit.app.ui.components.LedgeKitButtonSize
 import com.ledgekit.app.ui.components.LedgeKitButtonType
 import com.ledgekit.app.ui.components.LedgeKitCard
 import com.ledgekit.app.ui.components.LedgeKitEmptyState
-import com.ledgekit.app.ui.components.LedgeKitProgressBar
 import androidx.compose.animation.animateContentSize
 import com.ledgekit.app.ui.components.TactileChunkedProgressBar
 import com.ledgekit.app.ui.components.TactileCircularProgressRing
@@ -54,7 +52,6 @@ import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.LedgeKitDesign
-import com.ledgekit.app.ui.theme.LedgeKitRadius
 import com.ledgekit.app.ui.theme.LedgeKitSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState

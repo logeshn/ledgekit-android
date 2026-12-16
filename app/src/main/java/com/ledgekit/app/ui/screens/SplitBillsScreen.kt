@@ -6,11 +6,6 @@ import com.ledgekit.app.R
 import com.ledgekit.app.ui.theme.D3Colors
 
 import kotlinx.coroutines.launch
-import android.app.DatePickerDialog
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -22,8 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -35,14 +28,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.SplitBillsStore
-import com.ledgekit.app.data.SplitExpenseItem
 import com.ledgekit.app.data.SplitGroup
 import com.ledgekit.app.data.SplitSettlementRecord
 import com.ledgekit.app.data.SuggestedTransfer
@@ -55,16 +44,11 @@ import com.ledgekit.app.ui.components.TactileCircularProgressRing
 import com.ledgekit.app.ui.components.TactileSegmentedDotRow
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
-import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
 import com.ledgekit.app.data.DateTimeFormatters
-import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 

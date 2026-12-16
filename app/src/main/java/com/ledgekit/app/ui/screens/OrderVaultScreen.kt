@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.BuildConfig
+
 import com.ledgekit.app.ui.theme.D3Colors
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -9,7 +11,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import com.ledgekit.app.ui.components.TactileCircularProgressRing
-import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.D3SpringPreset
@@ -18,22 +19,10 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import com.ledgekit.app.ui.components.D3SpringProgressBar
 
-import android.annotation.SuppressLint
-import android.app.DatePickerDialog
-import android.app.Dialog
 import android.content.Context
-import android.graphics.Bitmap
-import android.os.Message
-import android.view.ViewGroup
-import android.widget.Toast
-import android.webkit.GeolocationPermissions
-import android.webkit.WebResourceRequest
-import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -41,13 +30,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -56,30 +41,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DesktopWindows
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -90,39 +62,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import com.ledgekit.app.accessibility.SwiggyCaptureController
-import com.ledgekit.app.data.AppLogger
 import com.ledgekit.app.data.CategoryEntity
-import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.WalletEntity
-import com.ledgekit.app.data.VaultMergeResult
 import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.data.VaultPlatform
-import com.ledgekit.app.ui.components.formatINR
-import com.ledgekit.app.ui.components.formatDateWithYear
-import com.ledgekit.app.ui.components.formatShortDate
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.ui.text.style.TextAlign
-import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.FeatureFlagsStore
-import java.time.ZoneId
-import java.time.ZonedDateTime
-import java.util.Date
 import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -651,31 +607,33 @@ fun OrderVaultScreen(
                             }
                         }
                     }
-                    item {
-                        val active = swiggyCaptureState.isCapturing
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (active) Color(0xFF10B981).copy(alpha = 0.18f) else Color(0xFFFC8019).copy(alpha = 0.12f),
-                            border = BorderStroke(1.2.dp, if (active) Color(0xFF10B981) else Color(0xFFFC8019)),
-                            modifier = Modifier.d3SpringPress(pressedScale = 0.95f) { showSwiggyAppCaptureDialog = true }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    if (BuildConfig.ENABLE_SWIGGY_ACCESSIBILITY) {
+                        item {
+                            val active = swiggyCaptureState.isCapturing
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (active) Color(0xFF10B981).copy(alpha = 0.18f) else Color(0xFFFC8019).copy(alpha = 0.12f),
+                                border = BorderStroke(1.2.dp, if (active) Color(0xFF10B981) else Color(0xFFFC8019)),
+                                modifier = Modifier.d3SpringPress(pressedScale = 0.95f) { showSwiggyAppCaptureDialog = true }
                             ) {
-                                Icon(
-                                    Icons.Default.PhoneAndroid,
-                                    contentDescription = "Swiggy App Capture",
-                                    tint = if (active) Color(0xFF10B981) else Color(0xFFFC8019),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = if (active) "Swiggy App • ${swiggyCaptureState.capturedThisSession}" else "Swiggy App",
-                                    color = fetchCs.textPrimary,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.PhoneAndroid,
+                                        contentDescription = "Swiggy App Capture",
+                                        tint = if (active) Color(0xFF10B981) else Color(0xFFFC8019),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = if (active) "Swiggy App • ${swiggyCaptureState.capturedThisSession}" else "Swiggy App",
+                                        color = fetchCs.textPrimary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }
@@ -1260,7 +1218,7 @@ fun OrderVaultScreen(
         )
     }
 
-    if (showSwiggyAppCaptureDialog) {
+    if (BuildConfig.ENABLE_SWIGGY_ACCESSIBILITY && showSwiggyAppCaptureDialog) {
         SwiggyAppCaptureDialog(
             onDismiss = { showSwiggyAppCaptureDialog = false }
         )

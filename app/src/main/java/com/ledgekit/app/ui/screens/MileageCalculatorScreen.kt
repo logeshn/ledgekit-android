@@ -7,7 +7,6 @@ import com.ledgekit.app.ui.components.TactileVelocityTokens
 
 import com.ledgekit.app.ui.theme.D3Colors
 
-import com.ledgekit.app.data.Money
 import kotlinx.coroutines.launch
 import android.widget.Toast
 import android.net.Uri
@@ -20,8 +19,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -48,22 +45,17 @@ import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.FuelEntryMetrics
 import com.ledgekit.app.data.FuelFillEntry
 import com.ledgekit.app.data.MileageStore
-import com.ledgekit.app.data.OdometerCandidate
 import com.ledgekit.app.data.OdometerScanResult
 import com.ledgekit.app.data.OdometerScanner
-import com.ledgekit.app.data.SpeedometerMode
 import com.ledgekit.app.data.TransactionEntity
-import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.VehicleProfile
 import com.ledgekit.app.data.WalletEntity
-import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
 import androidx.compose.animation.animateColorAsState
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.WalkthroughPrefs
-import com.ledgekit.app.ui.components.WalkthroughStep
 import com.ledgekit.app.ui.components.formatDateWithYear
 import com.ledgekit.app.ui.components.formatINR
 import java.util.Locale

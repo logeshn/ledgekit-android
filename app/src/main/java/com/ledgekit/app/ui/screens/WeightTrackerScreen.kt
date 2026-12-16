@@ -54,7 +54,6 @@ import com.ledgekit.app.data.WeightPersonProfile
 import com.ledgekit.app.data.WeightTrackerSnapshot
 import com.ledgekit.app.data.WeightTrackerStore
 import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
-import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import androidx.compose.animation.animateContentSize
 import com.ledgekit.app.ui.components.TactileCircularProgressRing
 import com.ledgekit.app.ui.theme.D3SpringPreset

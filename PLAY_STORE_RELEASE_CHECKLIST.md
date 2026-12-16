@@ -11,18 +11,13 @@
 | Is all of the user data collected by your app encrypted in transit? | **Yes** (HTTPS-only via `network_security_config.xml`) | Cleartext traffic is disabled globally. |
 | Do you provide a way for users to request that their data is deleted? | **Yes** (in-app local reset + Google Account Drive AppData revocation) | No developer backend stores user data. |
 
-## 3. Google Play Console — Accessibility API Declaration (`SwiggyAccessibilityService`)
-- **Is your app an accessibility tool?** No (opt-in companion utility for personal expense capture).
-- **Prominent Disclosure & Consent:** Shown in-app inside `OrderVaultSwiggyCaptureDialog` before redirecting to Android Accessibility Settings.
-- **Exact Scope:** Restricted exclusively to `in.swiggy.android` via `app/src/main/res/xml/swiggy_accessibility_service.xml`. Reads visible order history cards (merchant, amount, date, items) only during an active user-initiated capture session.
-- **Demo Video Script (for Play Review, ~45 seconds):**
-  1. Open LedgeKit → **OrderVault** → **Swiggy App Capture**.
-  2. Show the prominent disclosure dialog explaining what data is read and that all data stays on-device.
-  3. Tap **Enable in Settings**, toggle **LedgeKit Swiggy Order Capture**, return to LedgeKit, tap **Start Capture**, scroll Swiggy order history, and show captured orders appearing locally in OrderVault.
+## 3. Google Play Console — Accessibility API (`play` vs. `direct` Flavor)
+- **Play Store AAB (`play` flavor — `bundlePlayRelease`):** Excludes `SwiggyAccessibilityService`, `BIND_ACCESSIBILITY_SERVICE`, and `<queries>` for `in.swiggy.android` at manifest merge time (`BuildConfig.ENABLE_SWIGGY_ACCESSIBILITY = false`). **No Play Console Accessibility API declaration is required** when uploading `LedgeKit-Release-AAB`.
+- **Direct APK (`direct` flavor — `assembleDirectRelease`):** Includes the opt-in `SwiggyAccessibilityService` (declared exclusively in `app/src/direct/AndroidManifest.xml`) with prominent in-app disclosure inside `OrderVaultSwiggyCaptureDialog` before redirecting to Android Accessibility Settings.
 
-## 4. Real-Device Release APK Smoke-Test (5 Minutes)
-1. **Upgrade Test:** Install the latest signed release APK over an existing `v3.14.0` (Room v9 plaintext) or `v4.0.x` / `v6.0.x` (SQLCipher Room v10–v12) install and verify all wallets, transactions, budgets, goals, and OrderVault records migrate cleanly to Room v13 (`*_paise` exact integers). *(Automated coverage: `Migration10To11InstrumentedTest`, `Migration11To12InstrumentedTest`, `Migration12To13InstrumentedTest`.)*
-2. **OrderVault JS Bridge:** Open OrderVault → Capture → Zomato/Swiggy/Zepto → verify WebView login, Fetch All, and Ledger Sync.
+## 4. Real-Device Release APK/AAB Smoke-Test (5 Minutes)
+1. **Upgrade Test:** Install the latest signed release APK/AAB over an existing `v3.14.0` (Room v9 plaintext) or `v4.0.x` / `v6.0.x` (SQLCipher Room v10–v12) install and verify all wallets, transactions, budgets, goals, and OrderVault records migrate cleanly to Room v13 (`*_paise` exact integers). *(Automated coverage: `Migration9To10`, `Migration10To11`, `Migration11To12`, `Migration12To13`, and `SqlCipherMigration` instrumented tests.)*
+2. **OrderVault JS Bridge:** Open OrderVault → Capture → Zomato/Swiggy/Zepto → verify WebView login, Fetch App, Fetch All Apps, and Ledger Sync.
 3. **Google Drive Backup & Restore:** Sign in with Google → Backup (with optional passphrase) → Restore and verify transaction count matches.
-4. **Biometric Lock:** Enable Fingerprint Lock in Settings → background > 45s → reopen and verify `BiometricPrompt.CryptoObject` unlock.
+4. **Biometric Lock & Screen Lock Fallback:** Enable Fingerprint Lock in Settings → background > 45s → reopen, verify `BiometricPrompt.CryptoObject` unlock, and verify **"Use Screen Lock"** opens PIN/pattern/password directly on Android 11+.
 5. **Odometer OCR:** Open Mileage Calculator → Scan Odometer → confirm ML Kit text recognition reads mileage accurately.

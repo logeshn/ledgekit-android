@@ -48,7 +48,6 @@ import androidx.compose.animation.animateContentSize
 import com.ledgekit.app.ui.components.TactileAnimatedBreakdownBar
 import com.ledgekit.app.ui.components.TactileCircularProgressRing
 import com.ledgekit.app.ui.components.TactileDotMatrixProgressBar
-import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileSegmentedDotRow
 import com.ledgekit.app.ui.components.TactileTimelineStep
 import com.ledgekit.app.ui.components.TactileTimelineStepState

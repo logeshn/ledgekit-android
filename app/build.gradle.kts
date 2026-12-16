@@ -15,8 +15,8 @@ android {
         applicationId = "com.ledgekit.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 241
-        versionName = "6.0.54"
+        versionCode = 242
+        versionName = "6.0.55"
         val splitViewerUrl = providers.gradleProperty("ledgekit.splitViewerBaseUrl")
             .orElse("https://logeshn.github.io/ledgekit-android/split.html")
             .get()
@@ -29,6 +29,18 @@ android {
         // works (required for MigrationTestHelper and future migrations).
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")
+        }
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("direct") {
+            dimension = "distribution"
+            buildConfigField("boolean", "ENABLE_SWIGGY_ACCESSIBILITY", "true")
+        }
+        create("play") {
+            dimension = "distribution"
+            buildConfigField("boolean", "ENABLE_SWIGGY_ACCESSIBILITY", "false")
         }
     }
 
@@ -179,7 +191,7 @@ jacoco {
 }
 
 tasks.register<org.gradle.testing.jacoco.tasks.JacocoReport>("jacocoTestDebugUnitTestReport") {
-    dependsOn("testDebugUnitTest")
+    dependsOn("testDirectDebugUnitTest")
 
     reports {
         xml.required.set(true)
@@ -197,7 +209,7 @@ tasks.register<org.gradle.testing.jacoco.tasks.JacocoReport>("jacocoTestDebugUni
         "**/ComposableSingletons*.*"
     )
 
-    val kotlinDebugClasses = fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
+    val kotlinDebugClasses = fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/directDebug")) {
         exclude(excludes)
     }
     classDirectories.setFrom(files(kotlinDebugClasses))
@@ -205,8 +217,8 @@ tasks.register<org.gradle.testing.jacoco.tasks.JacocoReport>("jacocoTestDebugUni
     executionData.setFrom(
         fileTree(layout.buildDirectory) {
             include(
-                "jacoco/testDebugUnitTest.exec",
-                "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec"
+                "jacoco/testDirectDebugUnitTest.exec",
+                "outputs/unit_test_code_coverage/directDebugUnitTest/testDirectDebugUnitTest.exec"
             )
         }
     )

@@ -85,20 +85,20 @@ jobs:
           path: app/build/reports/jacoco/jacocoTestDebugUnitTestReport/
           if-no-files-found: ignore
 
-      - name: Lint (Debug & Release)
-        run: ./gradlew :app:lintDebug :app:lintRelease --no-daemon
+      - name: Lint (Direct Debug/Release & Play Release)
+        run: ./gradlew :app:lintDirectDebug :app:lintDirectRelease :app:lintPlayRelease --no-daemon
 
-      - name: Build Release APK & AAB
+      - name: Build Direct Release APK & Play Release AAB
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease bundleRelease --no-daemon
+        run: ./gradlew assembleDirectRelease bundlePlayRelease --no-daemon
 
       - name: Report Release APK/AAB Sizes & DEX Method Count
         run: |
-          APK_FILE=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
-          AAB_FILE=$(ls app/build/outputs/bundle/release/*.aab | head -n 1)
+          APK_FILE=$(ls app/build/outputs/apk/direct/release/*.apk | head -n 1)
+          AAB_FILE=$(ls app/build/outputs/bundle/playRelease/*.aab | head -n 1)
           APK_BYTES=$(stat -c%s "$APK_FILE")
           AAB_BYTES=$(stat -c%s "$AAB_FILE")
           APK_MB=$(awk "BEGIN {printf \"%.2f\", $APK_BYTES/1048576}")
@@ -110,23 +110,23 @@ jobs:
           fi
           {
             echo "### Release Artifact Metrics"
-            echo "- **APK:** \`$(basename "$APK_FILE")\` — **${APK_MB} MB** (${APK_BYTES} bytes)"
-            echo "- **AAB:** \`$(basename "$AAB_FILE")\` — **${AAB_MB} MB** (${AAB_BYTES} bytes)"
+            echo "- **Direct APK:** \`$(basename "$APK_FILE")\` — **${APK_MB} MB** (${APK_BYTES} bytes)"
+            echo "- **Play AAB:** \`$(basename "$AAB_FILE")\` — **${AAB_MB} MB** (${AAB_BYTES} bytes)"
             echo "- **DEX Method References:** \`${DEX_SUMMARY}\`"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload Release APK artifact
+      - name: Upload Release APK artifact (direct)
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.signing.outputs.signed == 'true' && 'LedgeKit-Release-APK' || 'LedgeKit-Unsigned-CI-APK' }}
-          path: app/build/outputs/apk/release/*.apk
+          path: app/build/outputs/apk/direct/release/*.apk
           if-no-files-found: error
 
-      - name: Upload Release AAB artifact
+      - name: Upload Release AAB artifact (play)
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.signing.outputs.signed == 'true' && 'LedgeKit-Release-AAB' || 'LedgeKit-Unsigned-CI-AAB' }}
-          path: app/build/outputs/bundle/release/*.aab
+          path: app/build/outputs/bundle/playRelease/*.aab
           if-no-files-found: error
 
       - name: Upload R8 Mapping & Shrinker Reports
@@ -134,9 +134,12 @@ jobs:
         with:
           name: LedgeKit-Release-Mapping
           path: |
-            app/build/outputs/mapping/release/mapping.txt
-            app/build/outputs/mapping/release/usage.txt
-            app/build/outputs/mapping/release/configuration.txt
+            app/build/outputs/mapping/directRelease/mapping.txt
+            app/build/outputs/mapping/directRelease/usage.txt
+            app/build/outputs/mapping/directRelease/configuration.txt
+            app/build/outputs/mapping/playRelease/mapping.txt
+            app/build/outputs/mapping/playRelease/usage.txt
+            app/build/outputs/mapping/playRelease/configuration.txt
           if-no-files-found: ignore
 
       - name: Upload lint reports
@@ -145,8 +148,9 @@ jobs:
         with:
           name: lint-report
           path: |
-            app/build/reports/lint-results-debug.html
-            app/build/reports/lint-results-release.html
+            app/build/reports/lint-results-directDebug.html
+            app/build/reports/lint-results-directRelease.html
+            app/build/reports/lint-results-playRelease.html
           if-no-files-found: ignore
 
   detect-data-changes:
@@ -208,7 +212,7 @@ jobs:
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ./gradlew :app:connectedDebugAndroidTest --no-daemon
+          script: ./gradlew :app:connectedDirectDebugAndroidTest --no-daemon
 
       - name: Upload instrumented test report
         if: always()

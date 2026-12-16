@@ -23,9 +23,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
-import java.util.Date
-import java.util.Locale
-import kotlin.math.round
 
 class FinanceViewModel(
     application: Application,

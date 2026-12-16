@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.EventRepeat
@@ -25,7 +24,6 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -33,10 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -57,7 +52,6 @@ import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatDateOnly
 import com.ledgekit.app.ui.components.LedgeKitAnimatedAmount
-import com.ledgekit.app.ui.components.LedgeKitCard
 import androidx.compose.animation.animateContentSize
 import com.ledgekit.app.ui.components.TactileCircularProgressRing
 import com.ledgekit.app.ui.theme.D3SpringPreset
@@ -66,10 +60,8 @@ import com.ledgekit.app.ui.components.TactileChunkedProgressBar
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileBentoMetricTile
 import com.ledgekit.app.ui.components.TactileVelocityTokens
-import com.ledgekit.app.ui.components.LedgeKitHeroTitle
 import com.ledgekit.app.ui.components.d3HairlineBorderColor
 import com.ledgekit.app.ui.components.d3SpringPress
-import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.D3Radii

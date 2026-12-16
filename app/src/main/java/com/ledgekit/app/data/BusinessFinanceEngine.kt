@@ -1,7 +1,6 @@
 package com.ledgekit.app.data
 
 import java.time.Instant
-import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 

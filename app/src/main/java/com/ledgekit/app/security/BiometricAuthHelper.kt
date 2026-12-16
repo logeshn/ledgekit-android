@@ -12,11 +12,27 @@ import androidx.fragment.app.FragmentActivity
  */
 object BiometricAuthHelper {
 
-    fun allowedAuthenticators(): Int {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+    fun allowedAuthenticators(sdkInt: Int = Build.VERSION.SDK_INT): Int {
+        return if (sdkInt >= Build.VERSION_CODES.R) {
             BiometricManager.Authenticators.BIOMETRIC_STRONG or
                 BiometricManager.Authenticators.BIOMETRIC_WEAK or
                 BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        } else {
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        }
+    }
+
+    /**
+     * Authenticator bitmask used when the user explicitly requests Screen Lock
+     * (PIN/Pattern/Password) fallback from the Strong Biometric prompt.
+     * On API 30+, [BiometricManager.Authenticators.DEVICE_CREDENTIAL] alone opens
+     * the device credential screen directly instead of re-prompting biometrics.
+     * On API 26–29, AndroidX Biometric requires combining with BIOMETRIC_WEAK.
+     */
+    internal fun deviceCredentialFallbackAuthenticators(sdkInt: Int = Build.VERSION.SDK_INT): Int {
+        return if (sdkInt >= Build.VERSION_CODES.R) {
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
         } else {
             BiometricManager.Authenticators.BIOMETRIC_WEAK or
                 BiometricManager.Authenticators.DEVICE_CREDENTIAL
@@ -33,7 +49,8 @@ object BiometricAuthHelper {
         title: String,
         subtitle: String,
         onSuccess: () -> Unit,
-        onError: (String) -> Unit
+        onError: (String) -> Unit,
+        preferDeviceCredentialOnly: Boolean = false
     ) {
         val executor = ContextCompat.getMainExecutor(activity)
         val prompt = BiometricPrompt(
@@ -56,10 +73,21 @@ object BiometricAuthHelper {
                 }
             }
         )
+        val authenticators = if (preferDeviceCredentialOnly) {
+            val credentialOnly = deviceCredentialFallbackAuthenticators()
+            val manager = BiometricManager.from(activity)
+            if (manager.canAuthenticate(credentialOnly) == BiometricManager.BIOMETRIC_SUCCESS) {
+                credentialOnly
+            } else {
+                allowedAuthenticators()
+            }
+        } else {
+            allowedAuthenticators()
+        }
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
             .setSubtitle(subtitle)
-            .setAllowedAuthenticators(allowedAuthenticators())
+            .setAllowedAuthenticators(authenticators)
             .build()
         prompt.authenticate(promptInfo)
     }
@@ -105,7 +133,14 @@ object BiometricAuthHelper {
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                         super.onAuthenticationError(errorCode, errString)
                         if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
-                            launchDeviceCredentialFallbackPrompt(activity, title, subtitle, onSuccess, onError)
+                            launchDeviceCredentialFallbackPrompt(
+                                activity = activity,
+                                title = title,
+                                subtitle = subtitle,
+                                onSuccess = onSuccess,
+                                onError = onError,
+                                preferDeviceCredentialOnly = true
+                            )
                         } else {
                             onError(errString.toString())
                         }
@@ -129,6 +164,13 @@ object BiometricAuthHelper {
             }.getOrDefault(false)
             if (started) return
         }
-        launchDeviceCredentialFallbackPrompt(activity, title, subtitle, onSuccess, onError)
+        launchDeviceCredentialFallbackPrompt(
+            activity = activity,
+            title = title,
+            subtitle = subtitle,
+            onSuccess = onSuccess,
+            onError = onError,
+            preferDeviceCredentialOnly = false
+        )
     }
 }

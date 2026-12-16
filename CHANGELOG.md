@@ -1,3 +1,9 @@
+## v6.0.55 (versionCode = 242)
+- **Biometric Screen Lock Fallback Fix:** Updated `BiometricAuthHelper` so tapping **"Use Screen Lock"** on Android 11+ (`API 30+`) requests `DEVICE_CREDENTIAL` directly instead of re-opening the biometric sheet; added `BiometricAuthHelperTest` JVM unit tests.
+- **Play Store & Direct Distribution Flavors:** Split `app/build.gradle.kts` into `direct` (`ENABLE_SWIGGY_ACCESSIBILITY = true`) and `play` (`ENABLE_SWIGGY_ACCESSIBILITY = false`) product flavors, moving `SwiggyAccessibilityService` and Swiggy `<queries>` into `app/src/direct/AndroidManifest.xml` so Play Store AAB builds ship without `BIND_ACCESSIBILITY_SERVICE`. Updated CI to build `assembleDirectRelease` APK + `bundlePlayRelease` AAB and lint both flavors.
+- **Detekt `UnusedImports` & Code Hygiene:** Enabled `style: UnusedImports` in `config/detekt/detekt.yml` (`maxIssues: 0`) and removed 383 unused/duplicate imports across 40 Kotlin files.
+- **Documentation Sync:** Updated `README.md`, `SECURITY.md`, `ROADMAP.md`, and `PLAY_STORE_RELEASE_CHECKLIST.md` to reflect `v6.0.55`, Room `v13`, SQLCipher `4.21.0`, and `direct`/`play` flavor packaging.
+
 ## [6.0.54] - 2026-12-16 (`versionCode = 241`)
 ### Changed & Updated
 - **Codebase Modularization**: Extracted `BiometricAuthHelper.kt` (`com.ledgekit.app.security`) from `MainActivity.kt` and `OrderVaultCaptureControls.kt` (`OrderVaultFloatingFetchActions`) from `OrderVaultScreen.kt`, removing unused imports and keeping both hubs leaner.
