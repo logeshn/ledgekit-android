@@ -620,7 +620,6 @@ class MainActivity : FragmentActivity() {
                                         onOpenWeight = { navigateToOverlay(LedgeKitRoute.WeightTracker) },
                                         onOpenAskLedgeKit = { showAskLedgeKit = true },
                                         onOpenBusinessHub = { navigateToOverlay(LedgeKitRoute.BusinessHub) },
-                                        onOpenStatementImport = { navigateToOverlay(LedgeKitRoute.StatementImport) },
                                         onFabVisibleChange = { homeFabVisible = it }
                                     )
                                 }
