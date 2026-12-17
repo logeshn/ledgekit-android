@@ -1,5 +1,5 @@
 ## v6.0.56 (versionCode = 243)
-- **Dependency Upgrades (Dependabot #8 & #10):** Upgraded `kotlinx-coroutines-test` (`1.8.1 → 1.11.0`), Kotlin Android & Compose plugins (`2.1.21 → 2.2.21`), and KSP (`2.1.21-2.0.1 → 2.2.21-2.0.5`; Kotlin `2.5.0` requires Gradle `9.6+`).
+- **Dependency Triage (Dependabot #8 & #10):** Upgraded `kotlinx-coroutines-test` (`1.8.1 → 1.11.0`) and closed PR #8; closed Kotlin `2.5.0` PR #10 as blocked on Gradle `9.6+` / AGP `9.x` (`kotlin-gradle-plugin:2.5.0` requires `org.gradle.plugin.api-version: 9.6`, incompatible with Gradle `8.11.1` / AGP `8.10.1` / Detekt `1.23.8`).
 - **Modularized All >1,000-LOC Screens:** Extracted cohesive components and hosts across all 8 remaining large files (`MainActivityFileLaunchers.kt`, `WeightLogEntryDialog.kt`, `HomeTransactionFeed.kt`, `SettingsDialogsHost.kt`, `SettingsFeatureModulesCard.kt`, `OrderVaultAnalyzeLayer.kt`, `OrderVaultFloatingControlDock.kt`, `CalendarScreenSections.kt`, `MileageTripCostAndDialogsHost.kt`, and `AddTransactionNotesAndOptionsCard.kt`) so every Kotlin source file stays under 1,000 lines.
 
 ## v6.0.55 (versionCode = 242)

@@ -10,6 +10,7 @@
 
 ## Next Engineering Priorities
 - [x] **Split all >1,000-LOC screens:** *(Completed in `v6.0.56` — all 8 screens now <1,000 LOC.)* — Break down remaining large UI files (`OrderVaultScreen`, `CalendarScreen`, `MileageCalculatorScreen`, `AddTransactionSheet`, `MainActivity`, `HomeScreen`, `SettingsScreen`, `WeightTrackerScreen`) into smaller stateless composables and state holders.
-- [x] **Kotlin 2.2.21 + KSP 2.2.21-2.0.5 (PR #10 — Kotlin 2.5.0 requires Gradle 9.6+) & `kotlinx-coroutines-test` 1.11.0 (PR #8):** *(Completed in `v6.0.56`.)* — Upgrade Kotlin/KSP together once Compose compiler & KSP compatibility is verified in CI.
+- [x] **Upgrade `kotlinx-coroutines-test` to `1.11.0` (PR #8):** *(Completed in `v6.0.56`.)*
+- [ ] **Coordinated Gradle 9 + AGP 9 + Kotlin 2.5 + KSP + Detekt upgrade (PR #10):** Kotlin `2.5.0` requires Gradle `9.6+` (`org.gradle.plugin.api-version: 9.6`); upgrade Gradle wrapper, AGP, Kotlin, KSP, and Detekt together.
 - [ ] **Tag & publish signed GitHub Releases:** Cut signed `v6.0.55+` GitHub Releases so direct APK downloads are discoverable outside Actions artifacts.
 - [ ] **Expand Compose UI & ViewModel coverage:** Add instrumented navigation/regression tests for Categories Manager, OrderVault filters, and `play` flavor UI gating.
