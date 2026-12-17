@@ -83,7 +83,9 @@ import com.ledgekit.app.data.StatementImportParser
 import com.ledgekit.app.data.StatementImportReconciler
 import com.ledgekit.app.data.StatementMatchStatus
 import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.data.ParsedStatementEntry
 import com.ledgekit.app.data.TxType
+import com.ledgekit.app.data.UpiNotificationCaptureStore
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import kotlinx.coroutines.Dispatchers
@@ -138,6 +140,7 @@ fun StatementImportScreen(
     var pendingPasswordUri by remember { mutableStateOf<Uri?>(null) }
     var pendingPasswordFileName by remember { mutableStateOf("") }
     var pendingWrongPassword by remember { mutableStateOf(false) }
+    var loadedLiveIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val walletMap = remember(wallets) { wallets.associateBy { it.id } }
     val categoryMap = remember(categories) { categories.associateBy { it.id } }
@@ -166,6 +169,31 @@ fun StatementImportScreen(
                 }
             }
             items = reconciled
+            activeFilter = StatementFilter.ALL
+            ignoreIncome = false
+            ignoreExpense = false
+            isParsing = false
+        }
+    }
+
+    fun loadLiveCapturedEntries(entries: List<ParsedStatementEntry>, ids: Set<String>) {
+        scope.launch {
+            isParsing = true
+            val reconciled = withContext(Dispatchers.Default) {
+                StatementImportReconciler.reconcile(
+                    entries = entries,
+                    existingTransactions = existingTransactions,
+                    wallets = wallets,
+                    categories = categories,
+                    associatedTitles = associatedTitles,
+                    defaultWalletId = globalWalletId
+                )
+            }
+            sourceLabel = "Live UPI / Bank Capture"
+            loadedFileName = "${entries.size} captured notification(s)"
+            warnings = emptyList()
+            items = reconciled
+            loadedLiveIds = ids
             activeFilter = StatementFilter.ALL
             ignoreIncome = false
             ignoreExpense = false
@@ -346,6 +374,10 @@ fun StatementImportScreen(
                                                 item
                                             }
                                         }
+                                        if (loadedLiveIds.isNotEmpty()) {
+                                            UpiNotificationCaptureStore.removeByIds(context, loadedLiveIds)
+                                            loadedLiveIds = emptySet()
+                                        }
                                         val msg = if (inserted > 0) {
                                             "Added $inserted transaction(s) to LedgeKit!"
                                         } else {
@@ -397,7 +429,8 @@ fun StatementImportScreen(
                     modifier = Modifier.fillMaxSize().padding(padding),
                     warnings = warnings,
                     onPickFile = { launchFilePicker() },
-                    onPasteText = { showPasteDialog = true }
+                    onPasteText = { showPasteDialog = true },
+                    onLoadLiveCaptured = ::loadLiveCapturedEntries
                 )
             }
 
@@ -703,13 +736,16 @@ private fun StatementImportEmptyView(
     modifier: Modifier = Modifier,
     warnings: List<String>,
     onPickFile: () -> Unit,
-    onPasteText: () -> Unit
+    onPasteText: () -> Unit,
+    onLoadLiveCaptured: (List<ParsedStatementEntry>, Set<String>) -> Unit
 ) {
     Column(
         modifier = modifier.padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        UpiNotificationCaptureBanner(onLoadPendingEntries = onLoadLiveCaptured)
+        Spacer(Modifier.height(16.dp))
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),

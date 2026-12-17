@@ -92,6 +92,7 @@ object BudgetRolloverEngine {
         } else {
             for (tx in scopedTxs) {
                 if (!tx.isPaid || tx.type != TxType.EXPENSE) continue
+                if (BudgetEnhancementsStore.isExcludedFromBudget(tx)) continue
                 if (nowMillis != null && !LedgerQueries.isCounted(tx, nowMillis, zoneId)) continue
                 if (allowedCategoryIds != null && tx.categoryId !in allowedCategoryIds) continue
 

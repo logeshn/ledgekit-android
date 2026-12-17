@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ledgekit.app.data.BudgetEnhancementsStore
 import com.ledgekit.app.data.ReceiptAttachmentStore
 import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
@@ -69,7 +71,8 @@ internal fun AddTransactionNotesAndOptionsCard(
     amtVal: Double,
     activeCurrencySymbol: String,
     fieldDark: Color,
-    pillAccent: Color
+    pillAccent: Color,
+    availableTags: List<String> = emptyList()
 ) {
     val sheetCs = LedgeKitDesign.colors
     Surface(
@@ -134,10 +137,45 @@ internal fun AddTransactionNotesAndOptionsCard(
                             }
                         )
                     }
-                    listOf("work", "kulfi", "personal").forEach { quickTag ->
-                        AssistChip(
-                            onClick = { onNoteChange(TransactionTagEngine.appendTag(note, quickTag)) },
-                            label = { Text("#$quickTag", fontSize = 11.sp) }
+                }
+                val activeTags = TransactionTagEngine.extractTags(note).toSet()
+                val excludedFromBudget = BudgetEnhancementsStore.isExcludedFromBudget(note)
+                val pillTags = (availableTags + listOf("work", "kulfi", "personal"))
+                    .filterNot { it == BudgetEnhancementsStore.NO_BUDGET_TAG }
+                    .distinct()
+                    .take(12)
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    item(key = "toggle_nobudget") {
+                        FilterChip(
+                            selected = excludedFromBudget,
+                            onClick = { onNoteChange(BudgetEnhancementsStore.toggleBudgetExcluded(note)) },
+                            label = {
+                                Text(
+                                    if (excludedFromBudget) "Excluded (#nobudget)" else "Exclude Budget",
+                                    fontSize = 11.sp
+                                )
+                            }
+                        )
+                    }
+                    items(pillTags, key = { "tx_pill_$it" }) { tag ->
+                        val isSelected = tag in activeTags
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = {
+                                val updated = if (isSelected) {
+                                    TransactionTagEngine.removeTag(note, tag)
+                                } else {
+                                    TransactionTagEngine.appendTag(note, tag)
+                                }
+                                onNoteChange(updated)
+                            },
+                            label = { Text("#$tag", fontSize = 11.sp) }
                         )
                     }
                 }

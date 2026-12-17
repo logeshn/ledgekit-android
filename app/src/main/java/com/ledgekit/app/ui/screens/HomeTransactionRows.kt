@@ -2,7 +2,12 @@ package com.ledgekit.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
@@ -40,6 +46,7 @@ import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DayGroupedTransactionRow(
     tx: TransactionEntity,
@@ -47,6 +54,8 @@ internal fun DayGroupedTransactionRow(
     pillLabel: String,
     currencySymbol: String,
     isMuted: Boolean = false,
+    isSelected: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val cs = LedgeKitDesign.colors
@@ -71,14 +80,27 @@ internal fun DayGroupedTransactionRow(
         else -> TactileVelocityTokens.pastelGreenText()
     }
 
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = cs.surfacePrimary,
-        border = BorderStroke(1.dp, cs.borderPrimary),
-        modifier = Modifier
+    val rowModifier = if (onLongClick != null) {
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 3.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    } else {
+        Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 3.dp)
             .d3SpringPress(pressedScale = 0.985f, onClick = onClick)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (isSelected) TactileVelocityTokens.royalBlueCta.copy(alpha = 0.12f) else cs.surfacePrimary,
+        border = BorderStroke(
+            if (isSelected) 1.5.dp else 1.dp,
+            if (isSelected) TactileVelocityTokens.royalBlueCta else cs.borderPrimary
+        ),
+        modifier = rowModifier
     ) {
         Row(
             modifier = Modifier
@@ -98,11 +120,20 @@ internal fun DayGroupedTransactionRow(
 
             Surface(
                 shape = CircleShape,
-                color = cs.surfaceSecondary,
+                color = if (isSelected) TactileVelocityTokens.royalBlueCta else cs.surfaceSecondary,
                 modifier = Modifier.size(40.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(text = emoji, fontSize = 18.sp)
+                    if (isSelected) {
+                        Icon(
+                            Icons.Default.CheckCircle,
+                            contentDescription = "Selected",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    } else {
+                        Text(text = emoji, fontSize = 18.sp)
+                    }
                 }
             }
 
@@ -118,19 +149,40 @@ internal fun DayGroupedTransactionRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = tagBg
+                val txTags = TransactionTagEngine.extractTags(tx.note)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = pillLabel,
-                        color = tagFg,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = tagBg
+                    ) {
+                        Text(
+                            text = pillLabel,
+                            color = tagFg,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                    txTags.take(2).forEach { tag ->
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = cs.surfaceSecondary
+                        ) {
+                            Text(
+                                text = "#$tag",
+                                color = cs.textSecondary,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
             }
 

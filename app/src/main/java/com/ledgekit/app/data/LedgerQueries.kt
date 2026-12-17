@@ -223,6 +223,7 @@ object LedgerQueries {
         var total = 0L
         for (tx in transactions) {
             if (tx.type != TxType.EXPENSE) continue
+            if (BudgetEnhancementsStore.isExcludedFromBudget(tx)) continue
             if (!isCounted(tx, nowMillis, zoneId)) continue
             if (range != null && tx.dateMillis !in range) continue
             total += tx.effectiveAmountPaise

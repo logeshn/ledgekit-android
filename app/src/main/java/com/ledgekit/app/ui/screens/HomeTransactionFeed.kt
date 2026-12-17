@@ -43,7 +43,9 @@ internal fun LazyListScope.homeTransactionFeedItems(
     sortNewestFirst: Boolean,
     onToggleSort: () -> Unit,
     onEditTx: (TransactionEntity) -> Unit,
-    onImportCashewSql: () -> Unit
+    onImportCashewSql: () -> Unit,
+    selectedTxIds: Set<Long> = emptySet(),
+    onToggleSelectTx: (Long) -> Unit = {}
 ) {
     if (upcomingList.isNotEmpty()) {
         val upcomingNet = Money.fromPaise(LedgerQueries.upcomingNetPaise(upcomingList))
@@ -86,7 +88,11 @@ internal fun LazyListScope.homeTransactionFeedItems(
                 pillLabel = "$pillName • ${formatDateOnly(tx.dateMillis)}",
                 currencySymbol = sym,
                 isMuted = true,
-                onClick = { onEditTx(tx) }
+                isSelected = tx.id in selectedTxIds,
+                onLongClick = { onToggleSelectTx(tx.id) },
+                onClick = {
+                    if (selectedTxIds.isNotEmpty()) onToggleSelectTx(tx.id) else onEditTx(tx)
+                }
             )
         }
     }
@@ -202,7 +208,11 @@ internal fun LazyListScope.homeTransactionFeedItems(
                 emoji = pillEmoji,
                 pillLabel = pillName,
                 currencySymbol = state.wallets.firstOrNull { it.id == tx.walletId }?.currencySymbol ?: "₹",
-                onClick = { onEditTx(tx) }
+                isSelected = tx.id in selectedTxIds,
+                onLongClick = { onToggleSelectTx(tx.id) },
+                onClick = {
+                    if (selectedTxIds.isNotEmpty()) onToggleSelectTx(tx.id) else onEditTx(tx)
+                }
             )
         }
     } else {
@@ -250,7 +260,11 @@ internal fun LazyListScope.homeTransactionFeedItems(
                     emoji = pillEmoji,
                     pillLabel = pillName,
                     currencySymbol = state.wallets.firstOrNull { it.id == tx.walletId }?.currencySymbol ?: "₹",
-                    onClick = { onEditTx(tx) }
+                    isSelected = tx.id in selectedTxIds,
+                onLongClick = { onToggleSelectTx(tx.id) },
+                onClick = {
+                    if (selectedTxIds.isNotEmpty()) onToggleSelectTx(tx.id) else onEditTx(tx)
+                }
                 )
             }
         }

@@ -42,7 +42,17 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
-            <meta-data
+            <service
+            android:name=".service.UpiNotificationListenerService"
+            android:exported="true"
+            android:label="LedgeKit Live Payment Capture"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/ledgekit_widget_info" />
         </receiver>

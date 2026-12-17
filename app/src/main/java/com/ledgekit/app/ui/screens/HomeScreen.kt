@@ -47,6 +47,7 @@ import com.ledgekit.app.data.effectiveAmountPaise
 import com.ledgekit.app.data.effectiveLimitAmountPaise
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
@@ -96,18 +97,27 @@ fun HomeScreen(
     onOpenWeight: () -> Unit = {},
     onOpenAskLedgeKit: () -> Unit = {},
     onOpenBusinessHub: () -> Unit = {},
-    onFabVisibleChange: (Boolean) -> Unit = {}
+    onFabVisibleChange: (Boolean) -> Unit = {},
+    onBulkCategory: (Set<Long>, Long) -> Unit = { _, _ -> },
+    onBulkTag: (Set<Long>, String, Boolean) -> Unit = { _, _, _ -> },
+    onBulkWallet: (Set<Long>, Long) -> Unit = { _, _ -> },
+    onBulkBudgetExclude: (Set<Long>, Boolean) -> Unit = { _, _ -> },
+    onBulkDelete: (Set<Long>) -> Unit = {}
 ) {
     var dialPage by remember { mutableIntStateOf(0) }
     var selectedCategoryFilterId by remember { mutableStateOf<Long?>(null) }
     var searchVisible by remember { mutableStateOf(false) }
     var quickSearch by remember { mutableStateOf("") }
     var sortNewestFirst by remember { mutableStateOf(true) }
+    var selectedTagFilter by remember { mutableStateOf<String?>(null) }
+    var selectedTxIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     val pagedItems = pagedTransactions?.collectAsLazyPagingItems()
     // Disable unfiltered paged feed on unscoped multi-currency ledgers so foreign-currency rows
     // never appear under primary-currency day-net headers.
     val usePagedFeed = pagedItems != null &&
         selectedCategoryFilterId == null &&
+        selectedTagFilter == null &&
+        selectedTxIds.isEmpty() &&
         quickSearch.isBlank() &&
         sortNewestFirst &&
         !(state.selectedWalletId == null && state.isMultiCurrency)
@@ -242,7 +252,11 @@ fun HomeScreen(
         }
     }
 
-    val filteredList = remember(state.filteredTransactions, state.categories, selectedCategoryFilterId, quickSearch) {
+    val tagsWithCounts = remember(state.filteredTransactions) {
+        TransactionTagEngine.allTags(state.filteredTransactions)
+    }
+
+    val filteredList = remember(state.filteredTransactions, state.categories, selectedCategoryFilterId, selectedTagFilter, quickSearch) {
         val catMap = state.categories.associateBy { it.id }
         val q = quickSearch.trim().lowercase()
         state.filteredTransactions.filter { tx ->
@@ -250,11 +264,14 @@ fun HomeScreen(
                 val c = catMap[tx.categoryId]
                 tx.categoryId == selectedCategoryFilterId || c?.parentCategoryId == selectedCategoryFilterId
             }
+            val tagMatch = if (selectedTagFilter == null) true else {
+                selectedTagFilter in TransactionTagEngine.extractTags(tx.note)
+            }
             val searchMatch = if (q.isEmpty()) true else {
                 val c = catMap[tx.categoryId]
                 Money.relaxedSearchMatches(q, tx.title, tx.note, c?.name ?: "")
             }
-            catMatch && searchMatch
+            catMatch && tagMatch && searchMatch
         }
     }
 
@@ -923,6 +940,33 @@ fun HomeScreen(
             }
         }
 
+        if (tagsWithCounts.isNotEmpty()) {
+            item(key = "home_tag_filter_row") {
+                HomeTagFilterRow(
+                    tagsWithCounts = tagsWithCounts,
+                    selectedTag = selectedTagFilter,
+                    onSelectTag = { selectedTagFilter = it }
+                )
+            }
+        }
+        if (selectedTxIds.isNotEmpty()) {
+            item(key = "home_bulk_edit_bar") {
+                HomeBulkEditBar(
+                    selectedIds = selectedTxIds,
+                    allVisibleIds = filteredList.map { it.id },
+                    categories = state.categories,
+                    wallets = state.wallets,
+                    existingTags = tagsWithCounts.map { it.first },
+                    onSelectAll = { selectedTxIds = filteredList.map { it.id }.toSet() },
+                    onClearSelection = { selectedTxIds = emptySet() },
+                    onBulkCategory = { catId -> onBulkCategory(selectedTxIds, catId) },
+                    onBulkTag = { tag, add -> onBulkTag(selectedTxIds, tag, add) },
+                    onBulkWallet = { wId -> onBulkWallet(selectedTxIds, wId) },
+                    onBulkBudgetExclude = { excl -> onBulkBudgetExclude(selectedTxIds, excl) },
+                    onBulkDelete = { onBulkDelete(selectedTxIds) }
+                )
+            }
+        }
         homeTransactionFeedItems(
             state = state,
             upcomingList = upcomingList,
@@ -933,7 +977,11 @@ fun HomeScreen(
             sortNewestFirst = sortNewestFirst,
             onToggleSort = { sortNewestFirst = !sortNewestFirst },
             onEditTx = onEditTx,
-            onImportCashewSql = onImportCashewSql
+            onImportCashewSql = onImportCashewSql,
+            selectedTxIds = selectedTxIds,
+            onToggleSelectTx = { txId ->
+                selectedTxIds = if (txId in selectedTxIds) selectedTxIds - txId else selectedTxIds + txId
+            }
         )
     }
 }

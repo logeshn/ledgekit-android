@@ -620,7 +620,12 @@ class MainActivity : FragmentActivity() {
                                         onOpenWeight = { navigateToOverlay(LedgeKitRoute.WeightTracker) },
                                         onOpenAskLedgeKit = { showAskLedgeKit = true },
                                         onOpenBusinessHub = { navigateToOverlay(LedgeKitRoute.BusinessHub) },
-                                        onFabVisibleChange = { homeFabVisible = it }
+                                        onFabVisibleChange = { homeFabVisible = it },
+                                        onBulkCategory = vm::bulkUpdateCategoryByIds,
+                                        onBulkTag = vm::bulkToggleTagByIds,
+                                        onBulkWallet = vm::bulkMoveWalletByIds,
+                                        onBulkBudgetExclude = vm::bulkSetBudgetExcludedByIds,
+                                        onBulkDelete = vm::bulkDeleteTransactionsByIds
                                     )
                                 }
                                 composable(LedgeKitRoute.Calendar.route) {
@@ -643,7 +648,8 @@ class MainActivity : FragmentActivity() {
                                         onDeleteBudget = vm::deleteBudget,
                                         onAddGoal = { name, target, saved, color -> vm.addGoal(name, target, saved, color) },
                                         onContributeGoal = vm::contributeToGoal,
-                                        onDeleteGoal = vm::deleteGoal
+                                        onDeleteGoal = vm::deleteGoal,
+                                        onRecordLoanSettlement = vm::recordLoanSettlement
                                     )
                                 }
                                 composable(LedgeKitRoute.Analytics.route) {

@@ -874,6 +874,51 @@ class FinanceViewModel(
         onDone(summary)
     }
 
+    fun bulkUpdateCategoryByIds(ids: Set<Long>, categoryId: Long) = viewModelScope.launch {
+        if (ids.isEmpty()) return@launch
+        withContext(Dispatchers.IO) { dao.bulkUpdateCategoryForTransactions(ids.toList(), categoryId) }
+    }
+
+    fun bulkMoveWalletByIds(ids: Set<Long>, walletId: Long) = viewModelScope.launch {
+        if (ids.isEmpty()) return@launch
+        withContext(Dispatchers.IO) { dao.bulkUpdateWalletForTransactions(ids.toList(), walletId) }
+    }
+
+    fun bulkToggleTagByIds(ids: Set<Long>, tag: String, add: Boolean) = viewModelScope.launch {
+        val norm = TransactionTagEngine.normalizeTag(tag)
+        if (ids.isEmpty() || norm.isEmpty()) return@launch
+        withContext(Dispatchers.IO) {
+            val updated = uiState.value.transactions
+                .filter { it.id in ids }
+                .map { tx ->
+                    val nextNote = if (add) TransactionTagEngine.appendTag(tx.note, norm)
+                    else TransactionTagEngine.removeTag(tx.note, norm)
+                    tx.copy(note = nextNote)
+                }
+            if (updated.isNotEmpty()) dao.updateTransactions(updated)
+        }
+    }
+
+    fun bulkSetBudgetExcludedByIds(ids: Set<Long>, excluded: Boolean) = viewModelScope.launch {
+        if (ids.isEmpty()) return@launch
+        withContext(Dispatchers.IO) {
+            val updated = uiState.value.transactions
+                .filter { it.id in ids }
+                .map { tx -> tx.copy(note = BudgetEnhancementsStore.setBudgetExcluded(tx.note, excluded)) }
+            if (updated.isNotEmpty()) dao.updateTransactions(updated)
+        }
+    }
+
+    fun bulkDeleteTransactionsByIds(ids: Set<Long>) = viewModelScope.launch {
+        if (ids.isEmpty()) return@launch
+        withContext(Dispatchers.IO) { dao.deleteTransactionsByIds(ids.toList()) }
+    }
+
+    fun recordLoanSettlement(tx: TransactionEntity) = viewModelScope.launch {
+        if (tx.effectiveAmountPaise <= 0L) return@launch
+        withContext(Dispatchers.IO) { repository.insertTransactionSynced(tx) }
+    }
+
     fun removeAllOrderVaultSyncedTransactions(onDone: (Int) -> Unit) = viewModelScope.launch {
         val removedCount = orderVaultCoordinator.removeAllSyncedTransactions()
         onDone(removedCount)

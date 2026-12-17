@@ -608,6 +608,28 @@ fun AnalyticsScreen(
                         }
                     }
                 }
+
+                item(key = "analytics_heatmap") {
+                    SpendingHeatmapCard(
+                        transactions = scopedTransactions,
+                        month = java.time.YearMonth.now(),
+                        currencySymbol = activeCurrencySymbol
+                    )
+                }
+                item(key = "analytics_mom") {
+                    MonthOverMonthComparisonCard(
+                        transactions = scopedTransactions,
+                        categories = state.categories,
+                        currentMonth = java.time.YearMonth.now(),
+                        currencySymbol = activeCurrencySymbol
+                    )
+                }
+                item(key = "analytics_tags") {
+                    TagSpendBreakdownCard(
+                        transactions = scopedTransactions,
+                        currencySymbol = activeCurrencySymbol
+                    )
+                }
             }
 
             // ================= TAB 1: CATEGORY -> SUBCATEGORY TREE =================

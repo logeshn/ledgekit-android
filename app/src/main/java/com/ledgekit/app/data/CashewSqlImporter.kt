@@ -79,7 +79,8 @@ object CashewSqlImporter {
         val cashewType: Int?,
         val paidFlag: Boolean,
         val objectiveFk: String?,
-        val objectiveLoanFk: String?
+        val objectiveLoanFk: String?,
+        val budgetFksExclude: String? = null
     )
 
     /**
@@ -229,10 +230,11 @@ object CashewSqlImporter {
                     val objExpr = if ("objective_fk" in txCols) "objective_fk" else "NULL"
                     val loanObjExpr = if ("objective_loan_fk" in txCols) "objective_loan_fk" else "NULL"
                     val paidExpr = if ("paid" in txCols) "paid" else "1"
+                    val budgetExcludeExpr = if ("budget_fks_exclude" in txCols) "budget_fks_exclude" else "NULL"
 
                     val query = """
                         SELECT transaction_pk, $pairedExpr, name, amount, note, category_fk, $subExpr,
-                               wallet_fk, date_created, income, $typeExpr, $paidExpr, $objExpr, $loanObjExpr
+                               wallet_fk, date_created, income, $typeExpr, $paidExpr, $objExpr, $loanObjExpr, $budgetExcludeExpr
                         FROM transactions
                         ORDER BY date_created DESC
                     """.trimIndent()
@@ -253,7 +255,8 @@ object CashewSqlImporter {
                                     cashewType = if (c.isNull(10)) null else c.getInt(10),
                                     paidFlag = c.getInt(11) == 1,
                                     objectiveFk = c.getString(12)?.takeIf { it.isNotBlank() },
-                                    objectiveLoanFk = c.getString(13)?.takeIf { it.isNotBlank() }
+                                    objectiveLoanFk = c.getString(13)?.takeIf { it.isNotBlank() },
+                                    budgetFksExclude = c.getString(14)?.takeIf { it.isNotBlank() }
                                 )
                             )
                         }
@@ -312,18 +315,29 @@ object CashewSqlImporter {
                     }
                 }
 
-                // 5. Parse Objectives (Goals) into memory
+                // 5. Parse Objectives (Goals + type=1 People Loans) into memory
                 data class RawGoal(val pk: String, val name: String, val amount: Double, val colour: String?)
                 val rawGoals = mutableListOf<RawGoal>()
+                val loanObjectiveNamesByPk = mutableMapOf<String, String>()
                 val gCols = getTableColumns(sqlDb, "objectives")
                 if (gCols.isNotEmpty()) {
                     val colSel = if ("colour" in gCols) "colour" else "NULL"
+                    val typeSel = if ("type" in gCols) "type" else "0"
                     val whereClause = if ("archived" in gCols) "WHERE archived = 0" else ""
-                    sqlDb.rawQuery("SELECT objective_pk, name, amount, $colSel FROM objectives $whereClause", null).use { c ->
+                    sqlDb.rawQuery("SELECT objective_pk, name, amount, $colSel, $typeSel FROM objectives $whereClause", null).use { c ->
                         while (c.moveToNext()) {
+                            val objPk = c.getString(0).orEmpty()
+                            val objName = c.getString(1)?.trim().orEmpty()
+                            val objType = if (c.isNull(4)) 0 else c.getInt(4)
+                            if (objType == 1) {
+                                if (objPk.isNotBlank() && objName.isNotBlank()) {
+                                    loanObjectiveNamesByPk[objPk] = objName
+                                }
+                                continue
+                            }
                             val gAmt = Money.sanitize(abs(c.getDouble(2)))
                             if (Money.isValidAmount(gAmt)) {
-                                rawGoals.add(RawGoal(c.getString(0).orEmpty(), c.getString(1)?.takeIf { it.isNotBlank() } ?: "Goal", gAmt, c.getString(3)))
+                                rawGoals.add(RawGoal(objPk, objName.ifBlank { "Goal" }, gAmt, c.getString(3)))
                             }
                         }
                     }
@@ -503,11 +517,22 @@ object CashewSqlImporter {
                             walletId = mappedWalletId,
                             categoryId = mappedCatId,
                             title = Money.sanitizeText(st.name.ifBlank { "Transaction" }),
-                            note = tagsByTxPk[st.pk].orEmpty()
-                                .distinct()
-                                .fold(Money.sanitizeText(st.note)) { acc, tag ->
-                                    TransactionTagEngine.appendTag(acc, tag)
-                                },
+                            note = run {
+                                var enriched = tagsByTxPk[st.pk].orEmpty()
+                                    .distinct()
+                                    .fold(Money.sanitizeText(st.note)) { acc, tag ->
+                                        TransactionTagEngine.appendTag(acc, tag)
+                                    }
+                                val loanName = st.objectiveLoanFk?.let { loanObjectiveNamesByPk[it] }
+                                if (!loanName.isNullOrBlank()) {
+                                    enriched = LoanDebtEngine.appendLoanMarker(enriched, loanName)
+                                }
+                                val excl = st.budgetFksExclude?.trim().orEmpty()
+                                if (excl.isNotEmpty() && excl != "[]" && !excl.equals("null", ignoreCase = true)) {
+                                    enriched = BudgetEnhancementsStore.setBudgetExcluded(enriched, excluded = true)
+                                }
+                                enriched
+                            },
                             amount = sanitizedAmt,
                             type = txType,
                             dateMillis = st.dateMillis,

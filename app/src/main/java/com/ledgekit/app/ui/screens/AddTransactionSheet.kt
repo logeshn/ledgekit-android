@@ -878,7 +878,8 @@ fun AddTransactionSheet(
                         amtVal = amtVal,
                         activeCurrencySymbol = activeCurrencySymbol,
                         fieldDark = fieldDark,
-                        pillAccent = pillAccent
+                        pillAccent = pillAccent,
+                        availableTags = remember(state.transactions) { com.ledgekit.app.data.TransactionTagEngine.allTags(state.transactions).map { it.first } }
                     )
                     Spacer(Modifier.height(12.dp))
                 }

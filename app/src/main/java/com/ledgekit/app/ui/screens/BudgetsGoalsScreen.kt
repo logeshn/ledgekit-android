@@ -28,7 +28,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ledgekit.app.data.BudgetEnhancementsStore
 import com.ledgekit.app.data.BudgetEntity
+import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.BudgetRolloverEngine
 import com.ledgekit.app.data.FeatureFlagsStore
@@ -63,11 +65,14 @@ fun BudgetsGoalsScreen(
     onDeleteBudget: (BudgetEntity) -> Unit,
     onAddGoal: (String, Double, Double, Long) -> Unit,
     onContributeGoal: (GoalEntity, Double) -> Unit,
-    onDeleteGoal: (GoalEntity) -> Unit
+    onDeleteGoal: (GoalEntity) -> Unit,
+    onRecordLoanSettlement: (TransactionEntity) -> Unit = {}
 ) {
     val ctx = LocalContext.current
     var showBudgetDialog by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
+    var subLimitBudgetTarget by remember { mutableStateOf<BudgetEntity?>(null) }
+    val allSubLimits by remember(ctx) { BudgetEnhancementsStore.subLimitsFlow(ctx) }.collectAsStateWithLifecycle()
     val rolloverEnabled by remember(ctx) { FeatureFlagsStore.budgetRolloverFlow(ctx) }.collectAsStateWithLifecycle()
     val nowMillis = System.currentTimeMillis()
     val todayKey = DateTimeFormatters.formatIsoDate(nowMillis)
@@ -307,6 +312,23 @@ fun BudgetsGoalsScreen(
                             style = LedgeKitTextStyles.Caption3
                         )
                     }
+                    val subProgress = remember(b, allSubLimits, state.categories, state.transactions, state.wallets, state.selectedWalletId, todayKey) {
+                        BudgetEnhancementsStore.computeSubLimitProgress(
+                            budget = b,
+                            subLimits = allSubLimits,
+                            categories = state.categories,
+                            transactions = state.transactions,
+                            wallets = state.wallets,
+                            selectedWalletId = state.selectedWalletId,
+                            nowMillis = nowMillis
+                        )
+                    }
+                    BudgetSubLimitsSection(
+                        subLimitProgress = subProgress,
+                        currencySymbol = budgetCurrencySymbol,
+                        onAddSubLimitClick = { subLimitBudgetTarget = b },
+                        onRemoveSubLimit = { catId -> BudgetEnhancementsStore.removeSubLimit(ctx, b.id, catId) }
+                    )
                 }
             }
         }
@@ -373,6 +395,29 @@ fun BudgetsGoalsScreen(
                 }
             }
         }
+        item(key = "loans_debts_section") {
+            Spacer(Modifier.height(LedgeKitSpacing.S75))
+            LoansDebtsOverviewSection(
+                state = state,
+                onRecordSettlement = onRecordLoanSettlement
+            )
+        }
+    }
+
+    subLimitBudgetTarget?.let { targetBudget ->
+        val sym = state.wallets.firstOrNull { it.id == (targetBudget.walletId ?: state.selectedWalletId) }
+            ?.currencySymbol?.ifBlank { null }
+            ?: state.totalBalanceCurrencySymbol
+        AddBudgetSubLimitDialog(
+            budget = targetBudget,
+            categories = state.categories,
+            currencySymbol = sym,
+            onDismiss = { subLimitBudgetTarget = null },
+            onSave = { catId, limitPaise ->
+                BudgetEnhancementsStore.setSubLimit(ctx, targetBudget.id, catId, limitPaise)
+                subLimitBudgetTarget = null
+            }
+        )
     }
 
     val activeSym = state.totalBalanceCurrencySymbol.ifBlank { "₹" }
