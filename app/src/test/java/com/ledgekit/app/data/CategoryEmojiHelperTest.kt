@@ -51,4 +51,21 @@ class CategoryEmojiHelperTest {
         assertTrue(CategoryEmojiHelper.PREDEFINED_EMOJI_GROUPS.size >= 6)
         assertTrue(CategoryEmojiHelper.CURATED_CATEGORY_COLORS.size >= 10)
     }
+
+    @Test
+    fun mapsCashewPngIconsAndStripsZeroWidthSpaceEmojis() {
+        assertEquals("🥛", CategoryEmojiHelper.extractCustomEmoji(CategoryEmojiHelper.encodeCustomEmoji("\u200B🥛")))
+        assertEquals("🏍️", CategoryEmojiHelper.emojiFor("Bike Service", "Vehicle & Fuel", false, "motor-bike(2).png"))
+        assertEquals("💊", CategoryEmojiHelper.emojiFor("PSG - Hair Medicine", null, false, "multivitamin.png"))
+        assertEquals("👓", CategoryEmojiHelper.emojiFor("Eye Hospital", null, false, "vision.png"))
+        assertEquals("🧸", CategoryEmojiHelper.emojiFor("Toys", "Gifts", false, "teddy-bear.png"))
+        assertEquals("🍛", CategoryEmojiHelper.emojiFor("Kaalan", "Snacks", false, "curry.png"))
+        assertEquals("🌴", CategoryEmojiHelper.emojiFor("Beach Game", "Entertainment", false, "coconut-tree.png"))
+        assertEquals("📺", CategoryEmojiHelper.emojiFor("Monitor", "Household Items", false, "television.png"))
+        assertEquals("🏠", CategoryEmojiHelper.emojiFor("Chennai House", "Rent", false, "house(1).png"))
+        assertEquals("🚕", CategoryEmojiHelper.emojiFor("Taxi", "Transportation", false, "taxi(1).png"))
+        assertEquals("🤝", CategoryEmojiHelper.emojiFor("Lent", null, false, "loan.png"))
+        // Generic Cashew image.png placeholder falls back to name matching
+        assertEquals("🏦", CategoryEmojiHelper.emojiFor("Debt", null, true, "image.png"))
+    }
 }

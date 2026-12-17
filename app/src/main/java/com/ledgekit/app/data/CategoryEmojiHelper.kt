@@ -71,7 +71,7 @@ object CategoryEmojiHelper {
     private fun isRegionalIndicator(cp: Int): Boolean = cp in 0x1F1E6..0x1F1FF
 
     fun encodeCustomEmoji(rawInput: String): String? {
-        val trimmed = rawInput.trim()
+        val trimmed = rawInput.replace("\u200B", "").replace("\uFEFF", "").trim()
         if (trimmed.isEmpty()) return null
         val clusters = mutableListOf<String>()
         val current = StringBuilder()
@@ -116,11 +116,204 @@ object CategoryEmojiHelper {
     fun extractCustomEmoji(iconKey: String?): String? {
         if (iconKey.isNullOrBlank()) return null
         if (iconKey.startsWith(CUSTOM_EMOJI_PREFIX)) {
-            return iconKey.removePrefix(CUSTOM_EMOJI_PREFIX).trim().takeIf { it.isNotEmpty() }
+            return iconKey.removePrefix(CUSTOM_EMOJI_PREFIX)
+                .replace("\u200B", "")
+                .replace("\uFEFF", "")
+                .trim()
+                .takeIf { it.isNotEmpty() }
         }
         // Treat raw non-ASCII glyph strings as custom emojis while ignoring legacy ASCII icon keys
         val hasNonAscii = iconKey.any { it.code > 127 }
         return if (hasNonAscii) iconKey.trim().takeIf { it.isNotEmpty() } else null
+    }
+
+    private val ICON_SUFFIX_REGEX = Regex("""\(\d+\)$""")
+
+    /**
+     * Exact mapping from Cashew bundled category PNG icon stems (e.g. `motor-bike(2).png` -> `motor-bike`)
+     * to matching Unicode emojis so imported Cashew PNG categories display faithful icons.
+     */
+    private val CASHEW_ICON_STEM_TO_EMOJI: Map<String, String> = mapOf(
+        "apple" to "🍎",
+        "atm-machine" to "🏧",
+        "ball" to "⚽",
+        "balloons" to "🎈",
+        "bank" to "🏦",
+        "barber" to "💈",
+        "battery-charge" to "🔋",
+        "beach-umbrella" to "🏖️",
+        "bicycle" to "🚲",
+        "bill" to "🧾",
+        "bills" to "🧾",
+        "boat" to "⛵",
+        "book" to "📚",
+        "bookshelf" to "📚",
+        "bottles" to "🥤",
+        "bouquet" to "💐",
+        "bowling" to "🎳",
+        "box" to "📦",
+        "bread" to "🍞",
+        "briefcase" to "💼",
+        "bubble-tea" to "🧋",
+        "burger" to "🍔",
+        "bus" to "🚌",
+        "cabin" to "🏡",
+        "cake" to "🍰",
+        "calendar" to "📅",
+        "camera" to "📷",
+        "candy" to "🍬",
+        "car" to "🚗",
+        "cat" to "🐱",
+        "chicken" to "🍗",
+        "church" to "⛪",
+        "cinema" to "🎬",
+        "clothes" to "👕",
+        "coconut-tree" to "🌴",
+        "coffee" to "☕",
+        "coin" to "🪙",
+        "computer" to "💻",
+        "cookies" to "🍪",
+        "credit-card" to "💳",
+        "curry" to "🍛",
+        "delivery-truck" to "🚚",
+        "dentist" to "🦷",
+        "dog" to "🐶",
+        "donut" to "🍩",
+        "double-bed" to "🛏️",
+        "dress" to "👗",
+        "electricity" to "⚡",
+        "fast-food" to "🍔",
+        "fish" to "🐟",
+        "flower" to "🌸",
+        "food-tray" to "🍽️",
+        "fruit" to "🍎",
+        "fuel" to "⛽",
+        "furniture" to "🛋️",
+        "game" to "🎮",
+        "gas-station" to "⛽",
+        "gift" to "🎁",
+        "glasses" to "👓",
+        "graduation" to "🎓",
+        "groceries" to "🛒",
+        "guitar" to "🎸",
+        "gym" to "🏋️",
+        "haircut" to "💇",
+        "headphones" to "🎧",
+        "healthcare-and-medical" to "🏥",
+        "healthy-food" to "🥗",
+        "heart" to "❤️",
+        "home" to "🏠",
+        "hospital" to "🏥",
+        "hotel" to "🏨",
+        "house" to "🏠",
+        "ice-cream-cup" to "🍨",
+        "ice-cream" to "🍨",
+        "insurance" to "🛡️",
+        "investment" to "📈",
+        "jewelry" to "💍",
+        "juice" to "🧃",
+        "key" to "🔑",
+        "laptop" to "💻",
+        "laundry" to "🧺",
+        "lightning-bolt" to "⚡",
+        "loan" to "🤝",
+        "luggage" to "🧳",
+        "medicine" to "💊",
+        "milk" to "🥛",
+        "money" to "💵",
+        "motor-bike" to "🏍️",
+        "motorbike" to "🏍️",
+        "movie" to "🎬",
+        "multivitamin" to "💊",
+        "music" to "🎵",
+        "noodles" to "🍜",
+        "orange-juice" to "🧃",
+        "organic-food" to "🥦",
+        "paint" to "🎨",
+        "parents" to "👨‍👩‍👧",
+        "parking" to "🅿️",
+        "paw" to "🐾",
+        "phone" to "📱",
+        "piggy-bank" to "🐷",
+        "pill" to "💊",
+        "pizza" to "🍕",
+        "plane" to "✈️",
+        "plant" to "🪴",
+        "popcorn" to "🍿",
+        "present" to "🎁",
+        "repair" to "🔧",
+        "restaurant" to "🍽️",
+        "robot" to "🤖",
+        "salad" to "🥗",
+        "salon" to "💇",
+        "school" to "🏫",
+        "shirt" to "👕",
+        "shoe" to "👟",
+        "shopping-bag" to "🛍️",
+        "shopping-cart" to "🛒",
+        "shopping" to "🛍️",
+        "smartphone" to "📱",
+        "sneakers" to "👟",
+        "socket" to "🔌",
+        "sofa" to "🛋️",
+        "soup" to "🍲",
+        "spa" to "💆",
+        "sports" to "⚽",
+        "star" to "⭐",
+        "steak" to "🥩",
+        "stethoscope" to "🩺",
+        "subway" to "🚇",
+        "sushi" to "🍣",
+        "tax" to "📑",
+        "taxi" to "🚕",
+        "tea" to "🫖",
+        "teddy-bear" to "🧸",
+        "television" to "📺",
+        "temple" to "🛕",
+        "ticket" to "🎟️",
+        "tickets" to "🎟️",
+        "toiletries" to "🧴",
+        "tools" to "🔧",
+        "tooth" to "🦷",
+        "train" to "🚆",
+        "trash" to "🗑️",
+        "travel" to "✈️",
+        "tree" to "🌳",
+        "trophy" to "🏆",
+        "truck" to "🚚",
+        "tv" to "📺",
+        "umbrella" to "☂️",
+        "vegetable" to "🥦",
+        "vegetables" to "🥦",
+        "vision" to "👓",
+        "wallet" to "👛",
+        "watch" to "⌚",
+        "water-bottle" to "💧",
+        "water" to "💧",
+        "wifi" to "📶",
+        "wine" to "🍷",
+        "wrench" to "🔧"
+    )
+
+    /**
+     * Resolves a Cashew PNG icon filename stored in [CategoryEntity.iconKey]
+     * (such as `motor-bike(2).png` or `multivitamin.png`) to its corresponding emoji.
+     * Returns null for generic placeholders (`category`, `image.png`, etc.).
+     */
+    fun iconNameToEmoji(iconKey: String?): String? {
+        if (iconKey.isNullOrBlank()) return null
+        val lower = iconKey.trim().lowercase()
+        if (lower == "category" || lower == "image.png" || lower == "image") return null
+        val stem = lower
+            .substringAfterLast('/')
+            .removeSuffix(".png")
+            .removeSuffix(".svg")
+            .removeSuffix(".webp")
+            .replace(ICON_SUFFIX_REGEX, "")
+            .trim()
+        if (stem.isEmpty()) return null
+        CASHEW_ICON_STEM_TO_EMOJI[stem]?.let { return it }
+        return matchLabel(stem.replace('-', ' ').replace('_', ' '))
     }
 
     private fun matchLabel(label: String): String? {
@@ -210,6 +403,7 @@ object CategoryEmojiHelper {
         iconKey: String? = null
     ): String {
         extractCustomEmoji(iconKey)?.let { return it }
+        iconNameToEmoji(iconKey)?.let { return it }
         matchLabel(name)?.let { return it }
         if (!parentName.isNullOrBlank()) {
             matchLabel(parentName)?.let { return it }

@@ -176,7 +176,7 @@ fun AnalyticsScreen(
                 SubcategoryTreeNode(
                     id = "tree_sub_${parentId}_$subId",
                     name = sName,
-                    emoji = CategoryEmojiHelper.emojiFor(sName, pName, false),
+                    emoji = CategoryEmojiHelper.emojiFor(sName, pName, false, sCat?.iconKey),
                     amount = sSum,
                     pctOfCategory = sPct,
                     txCount = subList.size,
@@ -187,7 +187,7 @@ fun AnalyticsScreen(
             CategoryTreeNode(
                 id = "tree_cat_$parentId",
                 name = pName,
-                emoji = CategoryEmojiHelper.emojiFor(pName, null, false),
+                emoji = CategoryEmojiHelper.emojiFor(pName, null, false, catMap[parentId]?.iconKey),
                 amount = pSum,
                 pctOfOutgoing = pPct,
                 ringFraction = pFrac.coerceIn(0.03f, 1f),
