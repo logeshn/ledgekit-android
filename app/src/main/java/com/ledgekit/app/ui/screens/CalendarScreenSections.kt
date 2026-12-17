@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
-import com.ledgekit.app.ui.components.TransactionRow
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -135,10 +134,10 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
     rangeModeLabel: String,
     activeCurrencySymbol: String,
     state: FinanceUiState,
-    walletMap: Map<String, WalletEntity>,
+    walletMap: Map<Long, WalletEntity>,
     selectionMode: Boolean,
-    selectedTxIds: Set<String>,
-    onToggleSelectTx: (String, Boolean) -> Unit,
+    selectedTxIds: Set<Long>,
+    onToggleSelectTx: (Long, Boolean) -> Unit,
     onEditTx: (TransactionEntity) -> Unit,
     onDeleteWithUndo: (TransactionEntity) -> Unit
 ) {

@@ -65,7 +65,7 @@ internal fun AddTransactionNotesAndOptionsCard(
     isRecurring: Boolean,
     recurringDaysText: String,
     onRecurringDaysChange: (String) -> Unit,
-    txType: TxType,
+    txType: String,
     amtVal: Double,
     activeCurrencySymbol: String,
     fieldDark: Color,
@@ -273,12 +273,12 @@ internal fun decodeReceiptPreviewBitmap(context: Context, receiptName: String): 
 
 @Composable
 internal fun AddTransactionTransferOrLoanRow(
-    txType: TxType,
-    onTxTypeChange: (TxType) -> Unit,
+    txType: String,
+    onTxTypeChange: (String) -> Unit,
     wallets: List<WalletEntity>,
-    fromWalletId: String,
-    toWalletId: String,
-    onToWalletChange: (String) -> Unit,
+    fromWalletId: Long,
+    toWalletId: Long,
+    onToWalletChange: (Long) -> Unit,
     transferInvalid: Boolean
 ) {
     if (txType == TxType.TRANSFER) {

@@ -36,7 +36,7 @@ import kotlin.math.abs
 internal fun LazyListScope.homeTransactionFeedItems(
     state: FinanceUiState,
     upcomingList: List<TransactionEntity>,
-    groupedByDay: List<Pair<String, List<TransactionEntity>>>,
+    groupedByDay: List<Map.Entry<String, List<TransactionEntity>>>,
     usePagedFeed: Boolean,
     pagedItems: LazyPagingItems<TransactionEntity>?,
     endOfTodayMillis: Long,

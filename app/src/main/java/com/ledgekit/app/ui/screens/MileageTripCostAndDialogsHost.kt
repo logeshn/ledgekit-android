@@ -26,10 +26,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ledgekit.app.data.FuelEntry
-import com.ledgekit.app.data.FuelEntryMetric
+import com.ledgekit.app.data.FuelFillEntry
+import com.ledgekit.app.data.FuelEntryMetrics
 import com.ledgekit.app.data.MileageStore
-import com.ledgekit.app.data.MileageSummary
+import com.ledgekit.app.data.VehicleMileageSummary
 import com.ledgekit.app.data.OdometerScanResult
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.VehicleProfile
@@ -188,17 +188,17 @@ internal fun MileageCalculatorDialogsHost(
     selectedVehicle: String,
     selectedProfile: VehicleProfile,
     vehicleProfiles: List<VehicleProfile>,
-    summary: MileageSummary,
-    selectedTripFilter: String,
+    summary: VehicleMileageSummary,
+    selectedTripFilter: String?,
     currencySymbol: String,
-    activeWalletId: String,
-    defaultFuelCategoryId: String,
+    activeWalletId: Long,
+    defaultFuelCategoryId: Long,
     showLogFillDialog: Boolean,
     logFillOdoInput: String,
     onLogFillOdoChange: (String) -> Unit,
     onRequestLogFillScan: () -> Unit,
     onLogFuelExpenseToLedger: (TransactionEntity) -> Unit,
-    onEntriesUpdated: (List<FuelEntry>) -> Unit,
+    onEntriesUpdated: (List<FuelFillEntry>) -> Unit,
     onProfilesUpdated: (List<VehicleProfile>) -> Unit,
     onSelectedVehicleChange: (String) -> Unit,
     onDismissLogFillDialog: () -> Unit,
@@ -217,8 +217,8 @@ internal fun MileageCalculatorDialogsHost(
     isScanningOdo: Boolean,
     scanResult: OdometerScanResult?,
     onDismissScanResult: () -> Unit,
-    onPickScannedKm: (Int) -> Unit,
-    adaptingMetric: FuelEntryMetric?,
+    onPickScannedKm: (Long) -> Unit,
+    adaptingMetric: FuelEntryMetrics?,
     onDismissAdaptingMetric: () -> Unit
 ) {
     if (showLogFillDialog) {
