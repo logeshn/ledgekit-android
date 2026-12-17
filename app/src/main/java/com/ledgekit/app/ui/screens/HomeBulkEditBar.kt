@@ -365,7 +365,7 @@ private fun BulkCategoryPickerDialog(
                 ) {
                     items(filtered, key = { "bcat_${it.id}" }) { cat ->
                         val parent = cat.parentCategoryId?.let { catById[it]?.name }
-                        val emoji = CategoryEmojiHelper.resolveEmoji(cat.name, cat.iconKey)
+                        val emoji = CategoryEmojiHelper.emojiFor(cat, parent)
                         val label = if (parent != null) "$emoji $parent › ${cat.name}" else "$emoji ${cat.name}"
                         Surface(
                             shape = RoundedCornerShape(10.dp),

@@ -125,7 +125,7 @@ object BudgetEnhancementsStore {
             CategorySubLimitProgress(
                 subLimit = sub,
                 categoryName = cat.name,
-                categoryEmoji = CategoryEmojiHelper.resolveEmoji(cat.name, cat.iconKey),
+                categoryEmoji = CategoryEmojiHelper.emojiFor(cat),
                 spentPaise = spent
             )
         }.sortedByDescending { it.ratio }

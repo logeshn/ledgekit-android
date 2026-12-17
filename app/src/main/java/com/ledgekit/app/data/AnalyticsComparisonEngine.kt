@@ -161,7 +161,7 @@ object AnalyticsComparisonEngine {
             CategoryMoMDelta(
                 categoryId = cat.id,
                 name = cat.name,
-                emoji = CategoryEmojiHelper.resolveEmoji(cat.name, cat.iconKey),
+                emoji = CategoryEmojiHelper.emojiFor(cat, parent),
                 isSubcategory = cat.parentCategoryId != null,
                 parentName = parent,
                 currentPaise = cur,
