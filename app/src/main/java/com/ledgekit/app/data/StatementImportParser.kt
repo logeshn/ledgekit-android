@@ -120,8 +120,8 @@ object StatementImportParser {
             sample.contains("npci bhim") || sample.contains("bhim") ||
                 (sample.contains("pay/collect") && sample.contains("dr/cr")) -> "BHIM UPI"
             sample.contains("paytm") -> "Paytm"
-            sample.contains("amazon pay") || sample.contains("amazonpay") -> "Amazon Pay"
             sample.contains("cred") -> "CRED"
+            sample.contains("amazon pay") || sample.contains("amazonpay") -> "Amazon Pay"
             sample.contains("hdfc") -> "HDFC Bank"
             sample.contains("state bank") || sample.contains("sbi") -> "SBI"
             sample.contains("icici") -> "ICICI Bank"
