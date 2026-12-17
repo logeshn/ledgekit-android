@@ -127,19 +127,42 @@ class FinanceViewModel(
     }
 
 
+    private data class CoreLedgerSnapshot(
+        val wallets: List<WalletEntity>,
+        val categories: List<CategoryEntity>,
+        val transactions: List<TransactionEntity>,
+        val budgets: List<BudgetEntity>,
+        val goals: List<GoalEntity>
+    )
+
+    private data class AuthSnapshot(
+        val userEmail: String?,
+        val userName: String?,
+        val lastDriveSyncMillis: Long,
+        val authHydrated: Boolean
+    )
+
+    private data class PrefsSnapshot(
+        val selectedWalletId: Long?,
+        val darkTheme: Boolean,
+        val accentHex: Long,
+        val biometricLockEnabled: Boolean,
+        val onboardingCompleted: Boolean
+    )
+
     private val coreFlow = combine(
         dao.observeWallets(),
         dao.observeCategories(),
         dao.observeTransactions(),
         dao.observeBudgets(),
         dao.observeGoals()
-    ) { w, c, t, b, g -> arrayOf(w, c, t, b, g) }
+    ) { w, c, t, b, g -> CoreLedgerSnapshot(w, c, t, b, g) }
 
     private val authFlow = combine(userEmailFlow, userNameFlow, lastSyncFlow, authHydratedFlow) { e, n, s, h ->
-        arrayOf<Any?>(e, n, s, h)
+        AuthSnapshot(e, n, s, h)
     }
     private val prefsFlow = combine(selectedWalletId, darkTheme, accentHex, biometricLockFlow, onboardingCompletedFlow) { w, d, a, bio, onb ->
-        arrayOf<Any?>(w, d, a, bio, onb)
+        PrefsSnapshot(w, d, a, bio, onb)
     }
 
     val uiState: StateFlow<FinanceUiState> = combine(
@@ -148,23 +171,22 @@ class FinanceViewModel(
         prefsFlow,
         authFlow
     ) { core, assoc, prefs, auth ->
-        @Suppress("UNCHECKED_CAST")
         FinanceUiState(
-            wallets = core[0] as List<WalletEntity>,
-            categories = core[1] as List<CategoryEntity>,
-            transactions = core[2] as List<TransactionEntity>,
-            budgets = core[3] as List<BudgetEntity>,
-            goals = core[4] as List<GoalEntity>,
+            wallets = core.wallets,
+            categories = core.categories,
+            transactions = core.transactions,
+            budgets = core.budgets,
+            goals = core.goals,
             associatedTitles = assoc,
-            selectedWalletId = prefs[0] as? Long,
-            darkTheme = prefs[1] as Boolean,
-            accentHex = prefs[2] as Long,
-            userEmail = auth[0] as? String,
-            userName = auth[1] as? String,
-            lastDriveSyncMillis = auth[2] as Long,
-            biometricLockEnabled = prefs[3] as Boolean,
-            onboardingCompleted = prefs[4] as Boolean,
-            authHydrated = auth[3] as Boolean
+            selectedWalletId = prefs.selectedWalletId,
+            darkTheme = prefs.darkTheme,
+            accentHex = prefs.accentHex,
+            userEmail = auth.userEmail,
+            userName = auth.userName,
+            lastDriveSyncMillis = auth.lastDriveSyncMillis,
+            biometricLockEnabled = prefs.biometricLockEnabled,
+            onboardingCompleted = prefs.onboardingCompleted,
+            authHydrated = auth.authHydrated
         )
     }.distinctUntilChanged().stateIn(
         viewModelScope,
@@ -596,13 +618,22 @@ class FinanceViewModel(
         onResult(true, "Categories merged")
     }
 
-    fun addBudget(name: String, limit: Double, categoryId: Long?, colorHex: Long = 0xFF10B981L) = viewModelScope.launch {
+    fun addBudgetPaise(name: String, limitPaise: Long, categoryId: Long?, colorHex: Long = 0xFF10B981L) = viewModelScope.launch {
         val cleanName = Money.sanitizeText(name)
-        if (cleanName.isBlank() || !Money.isValidAmount(limit)) return@launch
+        if (cleanName.isBlank() || limitPaise <= 0L) return@launch
         repository.insertBudgetSynced(
-            BudgetEntity(name = cleanName, limitAmount = Money.sanitize(limit), categoryId = categoryId, colorHex = colorHex)
+            BudgetEntity(
+                name = cleanName,
+                limitAmount = Money.fromPaise(limitPaise),
+                limitAmountPaise = limitPaise,
+                categoryId = categoryId,
+                colorHex = colorHex
+            )
         )
     }
+
+    fun addBudget(name: String, limit: Double, categoryId: Long?, colorHex: Long = 0xFF10B981L) =
+        addBudgetPaise(name, if (Money.isValidAmount(limit)) Money.toPaise(limit) else 0L, categoryId, colorHex)
     fun deleteBudget(b: BudgetEntity) = viewModelScope.launch { dao.deleteBudget(b) }
 
     fun updateWallet(wallet: WalletEntity) = viewModelScope.launch {
@@ -680,16 +711,33 @@ class FinanceViewModel(
     }
 
 
-    fun addGoal(name: String, target: Double, saved: Double, colorHex: Long = 0xFF3B82F6L) = viewModelScope.launch {
+    fun addGoalPaise(name: String, targetPaise: Long, savedPaise: Long, colorHex: Long = 0xFF3B82F6L) = viewModelScope.launch {
         val cleanName = Money.sanitizeText(name)
-        if (cleanName.isBlank() || !Money.isValidAmount(target)) return@launch
+        if (cleanName.isBlank() || targetPaise <= 0L) return@launch
+        val safeSavedPaise = savedPaise.coerceAtLeast(0L)
         repository.insertGoalSynced(
-            GoalEntity(name = cleanName, targetAmount = Money.sanitize(target), savedAmount = Money.sanitize(saved.coerceAtLeast(0.0)), colorHex = colorHex)
+            GoalEntity(
+                name = cleanName,
+                targetAmount = Money.fromPaise(targetPaise),
+                savedAmount = Money.fromPaise(safeSavedPaise),
+                targetAmountPaise = targetPaise,
+                savedAmountPaise = safeSavedPaise,
+                colorHex = colorHex
+            )
         )
     }
-    fun contributeToGoal(goal: GoalEntity, amount: Double) = viewModelScope.launch {
-        if (!Money.isValidAmount(amount)) return@launch
-        val updatedPaise = (goal.effectiveSavedAmountPaise + Money.toPaise(amount)).coerceAtLeast(0L)
+
+    fun addGoal(name: String, target: Double, saved: Double, colorHex: Long = 0xFF3B82F6L) =
+        addGoalPaise(
+            name = name,
+            targetPaise = if (Money.isValidAmount(target)) Money.toPaise(target) else 0L,
+            savedPaise = if (saved > 0.0) Money.toPaise(saved) else 0L,
+            colorHex = colorHex
+        )
+
+    fun contributeToGoalPaise(goal: GoalEntity, amountPaise: Long) = viewModelScope.launch {
+        if (amountPaise <= 0L) return@launch
+        val updatedPaise = (goal.effectiveSavedAmountPaise + amountPaise).coerceAtLeast(0L)
         repository.updateGoalSynced(
             goal.copy(
                 savedAmount = Money.fromPaise(updatedPaise),
@@ -697,6 +745,9 @@ class FinanceViewModel(
             )
         )
     }
+
+    fun contributeToGoal(goal: GoalEntity, amount: Double) =
+        contributeToGoalPaise(goal, if (Money.isValidAmount(amount)) Money.toPaise(amount) else 0L)
     fun deleteGoal(g: GoalEntity) = viewModelScope.launch { dao.deleteGoal(g) }
 
     fun importCashewSql(uri: Uri, onResult: (Result<CashewImportSummary>) -> Unit) = viewModelScope.launch {

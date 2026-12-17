@@ -115,6 +115,19 @@ jobs:
             echo "- **DEX Method References:** \`${DEX_SUMMARY}\`"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Verify Play AAB excludes SwiggyAccessibilityService
+        run: |
+          AAB_FILE=$(ls app/build/outputs/bundle/playRelease/*.aab | head -n 1)
+          if unzip -p "$AAB_FILE" base/manifest/AndroidManifest.xml | strings | grep -q "SwiggyAccessibilityService"; then
+            echo "::error::Play AAB manifest unexpectedly references SwiggyAccessibilityService."
+            exit 1
+          fi
+          if unzip -p "$AAB_FILE" 'base/dex/*.dex' | strings | grep -q "SwiggyAccessibilityService"; then
+            echo "::error::Play AAB DEX unexpectedly contains SwiggyAccessibilityService."
+            exit 1
+          fi
+          echo "Verified: Play AAB contains zero SwiggyAccessibilityService manifest or DEX entries."
+
       - name: Upload Release APK artifact (direct)
         uses: actions/upload-artifact@v7
         with:

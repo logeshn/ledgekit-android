@@ -29,9 +29,10 @@ import com.ledgekit.app.data.VaultPlatform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-internal val OrderVaultPersistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+internal const val MAX_ORDER_VAULT_BRIDGE_PAYLOAD_CHARS = 10_000_000
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -54,6 +55,7 @@ internal fun OrderVaultWebView(
     val currentPageLoaded by rememberUpdatedState(onPageLoaded)
 
     val webViewCleanupRef = remember { java.util.concurrent.atomic.AtomicReference<(() -> Unit)?>(null) }
+    val bridgeScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
 
     AndroidView(
         modifier = Modifier.fillMaxSize(),
@@ -106,6 +108,7 @@ internal fun OrderVaultWebView(
                 addJavascriptInterface(
                     OrderVaultJsBridge(
                         appContext = ctx.applicationContext,
+                        bridgeScope = bridgeScope,
                         activeMainFrameUrl = activeMainFrameUrl,
                         getPlatform = { currentPlatform },
                         postToUi = { block -> post(block) },
@@ -417,6 +420,7 @@ internal fun OrderVaultWebView(
         },
         onRelease = { webView ->
             runCatching {
+                bridgeScope.cancel()
                 webViewCleanupRef.getAndSet(null)?.invoke()
                 webView.removeJavascriptInterface("OrderVaultBridge")
                 webView.stopLoading()
@@ -433,6 +437,7 @@ internal fun OrderVaultWebView(
  */
 internal class OrderVaultJsBridge(
     private val appContext: Context,
+    private val bridgeScope: CoroutineScope,
     private val activeMainFrameUrl: java.util.concurrent.atomic.AtomicReference<String>,
     private val getPlatform: () -> VaultPlatform,
     private val postToUi: (() -> Unit) -> Unit,
@@ -453,56 +458,54 @@ internal class OrderVaultJsBridge(
             AppLogger.vault("DROP untrusted apiUrl=$url")
             return
         }
-        if (body.length > 20_000_000) {
+        if (body.length > MAX_ORDER_VAULT_BRIDGE_PAYLOAD_CHARS) {
             AppLogger.vault("DROP oversized (${body.length}B) api=$url")
             return
         }
-        val failedIds = mutableSetOf<String>()
-        val parsed = OrderVaultStore.extractOrdersFromJson(currentPlatform, body, url, failedIds)
-        if (failedIds.isNotEmpty()) {
-            val failedSnapshot = failedIds.toSet()
-            OrderVaultPersistScope.launch {
+        bridgeScope.launch {
+            val failedIds = mutableSetOf<String>()
+            val parsed = OrderVaultStore.extractOrdersFromJson(currentPlatform, body, url, failedIds)
+            if (failedIds.isNotEmpty()) {
+                val failedSnapshot = failedIds.toSet()
                 OrderVaultStore.purgeOrdersSuspend(appContext, failedSnapshot)
+                postToUi { onPurgeFailed(failedSnapshot) }
             }
-            postToUi { onPurgeFailed(failedSnapshot) }
-        }
-        if (parsed.isNotEmpty()) {
-            val platformLabel = currentPlatform.label
-            val bodyLen = body.length
-            val rejCount = failedIds.size
-            OrderVaultPersistScope.launch {
+            if (parsed.isNotEmpty()) {
+                val platformLabel = currentPlatform.label
+                val bodyLen = body.length
+                val rejCount = failedIds.size
                 val mergeRes = OrderVaultStore.mergeOrdersDetailedSuspend(appContext, parsed)
                 AppLogger.vault("[$platformLabel] OK ${bodyLen}B -> parsed=${parsed.size}, new=${mergeRes.newlyAddedCount}, upd=${mergeRes.updatedCount}, rej=$rejCount | $url")
                 postToUi { onOrdersCaptured(parsed, mergeRes) }
-            }
-        } else {
-            val isOrderEndpoint = url.contains("/order", ignoreCase = true) ||
-                url.contains("order_history", ignoreCase = true) ||
-                url.contains("instamart", ignoreCase = true)
-            if (isOrderEndpoint) {
-                val diag = runCatching {
-                    val trimmed = body.trim()
-                    if (trimmed.startsWith("{")) {
-                        val root = org.json.JSONObject(trimmed)
-                        val d = root.optJSONObject("data") ?: root.optJSONObject("response") ?: root
-                        val arr = d.optJSONArray("orders")
-                            ?: d.optJSONArray("order_details")
-                            ?: d.optJSONArray("dash_orders")
-                            ?: d.optJSONArray("items")
-                            ?: d.optJSONArray("snippets")
-                        val first = arr?.optJSONObject(0) ?: d
-                        val ks = mutableListOf<String>()
-                        val it = first.keys()
-                        while (it.hasNext() && ks.size < 12) ks.add(it.next())
-                        val snippet = first.toString().take(320)
-                        "keys=${ks.joinToString(",")} sample=$snippet"
-                    } else {
-                        "non-json=${trimmed.take(160)}"
+            } else {
+                val isOrderEndpoint = url.contains("/order", ignoreCase = true) ||
+                    url.contains("order_history", ignoreCase = true) ||
+                    url.contains("instamart", ignoreCase = true)
+                if (isOrderEndpoint) {
+                    val diag = runCatching {
+                        val trimmed = body.trim()
+                        if (trimmed.startsWith("{")) {
+                            val root = org.json.JSONObject(trimmed)
+                            val d = root.optJSONObject("data") ?: root.optJSONObject("response") ?: root
+                            val arr = d.optJSONArray("orders")
+                                ?: d.optJSONArray("order_details")
+                                ?: d.optJSONArray("dash_orders")
+                                ?: d.optJSONArray("items")
+                                ?: d.optJSONArray("snippets")
+                            val first = arr?.optJSONObject(0) ?: d
+                            val ks = mutableListOf<String>()
+                            val it = first.keys()
+                            while (it.hasNext() && ks.size < 12) ks.add(it.next())
+                            val snippet = first.toString().take(320)
+                            "keys=${ks.joinToString(",")} sample=$snippet"
+                        } else {
+                            "non-json=${trimmed.take(160)}"
+                        }
+                    }.getOrDefault("parse-err")
+                    AppLogger.vault("[${currentPlatform.label}] 0 PARSED (${body.length}B, rej=${failedIds.size}) | $url | $diag")
+                    if (url.contains("instamart", ignoreCase = true) && url.contains("/orders", ignoreCase = true)) {
+                        postToUi { onStatus("Instamart 0 parsed (rej=${failedIds.size}) - check Terminal in Settings") }
                     }
-                }.getOrDefault("parse-err")
-                AppLogger.vault("[${currentPlatform.label}] 0 PARSED (${body.length}B, rej=${failedIds.size}) | $url | $diag")
-                if (url.contains("instamart", ignoreCase = true) && url.contains("/orders", ignoreCase = true)) {
-                    postToUi { onStatus("Instamart 0 parsed (rej=${failedIds.size}) - check Terminal in Settings") }
                 }
             }
         }

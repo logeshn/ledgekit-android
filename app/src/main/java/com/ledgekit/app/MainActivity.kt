@@ -269,6 +269,7 @@ class MainActivity : FragmentActivity() {
             var autoOpenOdometerScanner by remember { mutableStateOf(false) }
             var showAskLedgeKit by rememberSaveable { mutableStateOf(false) }
             var deepLinkedSplitGroupId by remember { mutableStateOf<String?>(null) }
+            var pendingIncomingSplitGroup by remember { mutableStateOf<com.ledgekit.app.data.SplitGroup?>(null) }
             var pendingVaultCsv by remember { mutableStateOf("") }
             var pendingVaultJson by remember { mutableStateOf("") }
             var showAddSheet by remember { mutableStateOf(false) }
@@ -340,17 +341,15 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            // Consume incoming ledgekit://split?d=... deep links
+            // Consume incoming ledgekit://split?d=... deep links only after biometric unlock & user confirmation
             val incomingSplitPayload by pendingSplitDeepLinkData
-            LaunchedEffect(incomingSplitPayload) {
+            LaunchedEffect(incomingSplitPayload, state.biometricLockEnabled, isUnlocked) {
                 val payload = incomingSplitPayload
-                if (!payload.isNullOrBlank()) {
+                val canProcessDeepLink = !state.biometricLockEnabled || isUnlocked
+                if (!payload.isNullOrBlank() && canProcessDeepLink) {
                     val decoded = com.ledgekit.app.data.SplitBillsStore.decodeSharePayload(payload)
                     if (decoded != null) {
-                        com.ledgekit.app.data.SplitBillsStore.upsertGroupSuspend(context, decoded)
-                        deepLinkedSplitGroupId = decoded.id
-                        navigateToOverlay(LedgeKitRoute.Splits)
-                        Toast.makeText(context, "Opened shared split: ${decoded.name}", Toast.LENGTH_LONG).show()
+                        pendingIncomingSplitGroup = decoded
                     }
                     pendingSplitDeepLinkData.value = null
                 }
@@ -895,6 +894,36 @@ class MainActivity : FragmentActivity() {
                             AskLedgeKitSheet(
                                 state = state,
                                 onDismiss = { showAskLedgeKit = false }
+                            )
+                        }
+
+                        pendingIncomingSplitGroup?.let { incomingGroup ->
+                            AlertDialog(
+                                onDismissRequest = { pendingIncomingSplitGroup = null },
+                                title = { Text("Import Shared Split?") },
+                                text = {
+                                    Text(
+                                        "Import \"${incomingGroup.name}\" (${incomingGroup.members.size} members, " +
+                                            "${incomingGroup.expenses.size} expenses)? If a local group with the same ID " +
+                                            "already exists, it will be updated."
+                                    )
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = {
+                                            pendingIncomingSplitGroup = null
+                                            lifecycleScope.launch {
+                                                com.ledgekit.app.data.SplitBillsStore.upsertGroupSuspend(context, incomingGroup)
+                                                deepLinkedSplitGroupId = incomingGroup.id
+                                                navigateToOverlay(LedgeKitRoute.Splits)
+                                                Toast.makeText(context, "Opened shared split: ${incomingGroup.name}", Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    ) { Text("Import") }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { pendingIncomingSplitGroup = null }) { Text("Cancel") }
+                                }
                             )
                         }
 

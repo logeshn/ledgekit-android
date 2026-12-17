@@ -413,10 +413,15 @@ internal fun SettingsBackupPassphraseDialog(
                         trimmed.length < 6 -> errMsg = "Passphrase must be at least 6 characters."
                         trimmed != pass2.trim() -> errMsg = "Passphrases do not match."
                         else -> {
-                            GoogleDriveAuthManager.saveBackupPassphrase(ctx, trimmed)
-                            onPassphraseChanged(true)
-                            onDismiss()
-                            Toast.makeText(ctx, "Drive backup encryption enabled ✓", Toast.LENGTH_SHORT).show()
+                            runCatching {
+                                GoogleDriveAuthManager.saveBackupPassphrase(ctx, trimmed)
+                            }.onSuccess {
+                                onPassphraseChanged(true)
+                                onDismiss()
+                                Toast.makeText(ctx, "Drive backup encryption enabled ✓", Toast.LENGTH_SHORT).show()
+                            }.onFailure { err ->
+                                errMsg = err.message ?: "Unable to encrypt passphrase with Android Keystore."
+                            }
                         }
                     }
                 }

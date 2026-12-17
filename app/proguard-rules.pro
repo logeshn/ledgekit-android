@@ -24,10 +24,6 @@
     @android.webkit.JavascriptInterface <methods>;
 }
 
-# Swiggy Accessibility Service: instantiated by the Android framework from AndroidManifest.xml
-# and queried by ComponentName in SwiggyCaptureController.
--keep class com.ledgekit.app.accessibility.SwiggyAccessibilityService { *; }
-
 # Google Play Services (Auth + unbundled ML Kit OCR): silence optional transitive warnings.
 -dontwarn com.google.android.gms.**
 

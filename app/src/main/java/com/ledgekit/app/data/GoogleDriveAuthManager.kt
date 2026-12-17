@@ -80,7 +80,7 @@ object GoogleDriveAuthManager {
             prefs.edit().remove(KEY_BACKUP_PASSPHRASE).apply()
         } else {
             require(trimmed.length >= 6) { "Backup passphrase must be at least 6 characters." }
-            SecurePrefsHelper.putStrings(prefs, mapOf(KEY_BACKUP_PASSPHRASE to trimmed))
+            SecurePrefsHelper.putSecretString(prefs, KEY_BACKUP_PASSPHRASE, trimmed)
         }
     }
 

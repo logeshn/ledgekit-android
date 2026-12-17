@@ -52,6 +52,28 @@ object SecurePrefsHelper {
         return decryptFromPrefs(raw) ?: defaultValue
     }
 
+    /**
+     * Fail-closed encryption for sensitive secrets (e.g. Drive backup passphrase).
+     * Never falls back to plaintext if Android Keystore is unavailable.
+     */
+    fun encryptSecretForPrefs(plain: String): String =
+        LedgeKitKeystoreManager.encryptStringCompact(plain)
+
+    fun putSecretString(
+        prefs: SharedPreferences,
+        key: String,
+        value: String,
+        encryptor: (String) -> String = ::encryptSecretForPrefs
+    ) {
+        val encrypted = encryptor(value)
+        check(isEncryptedEnvelope(encrypted)) {
+            "Refusing to store sensitive secret without Keystore encryption."
+        }
+        check(prefs.edit().putString(key, encrypted).commit()) {
+            "Failed to persist encrypted secret to preferences."
+        }
+    }
+
     fun putString(prefs: SharedPreferences, key: String, value: String) {
         prefs.edit().putString(key, encryptForPrefs(value)).apply()
     }

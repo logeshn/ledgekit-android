@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.text.TextUtils
+import com.ledgekit.app.BuildConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +23,7 @@ data class SwiggyCaptureState(
 )
 
 /**
- * Thread-safe bridge between [SwiggyAccessibilityService] and OrderVault UI.
+ * Thread-safe bridge between `SwiggyAccessibilityService` (direct flavor only) and OrderVault UI.
  * Capture is strictly opt-in: the service performs zero node traversal unless [isCapturing] is true.
  */
 object SwiggyCaptureController {
@@ -107,8 +108,9 @@ object SwiggyCaptureController {
     }
 
     fun isAccessibilityServiceEnabled(context: Context): Boolean {
+        if (!BuildConfig.ENABLE_SWIGGY_ACCESSIBILITY) return false
         if (_state.value.serviceConnected) return true
-        val expected = ComponentName(context.applicationContext, SwiggyAccessibilityService::class.java)
+        val expected = SwiggyAccessibilityPlatform.serviceComponentName(context) ?: return false
         val enabled = Settings.Secure.getString(
             context.contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
