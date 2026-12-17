@@ -511,4 +511,50 @@ class StatementImportParserTest {
         val tx = StatementImportReconciler.buildTransactionEntity(reviewed[0])
         assertTrue(tx.note.contains("UPI: paytm.xx11lve@pty"))
     }
+
+    @Test
+    fun suggestCategoryIdForTitleLoadsMatchingCategoryAndSubcategory() {
+        val categories = listOf(
+            CategoryEntity(id = 10L, name = "Food", isIncome = false),
+            CategoryEntity(id = 11L, name = "Coffee & Tea", parentCategoryId = 10L, isIncome = false),
+            CategoryEntity(id = 12L, name = "Dining", parentCategoryId = 10L, isIncome = false),
+            CategoryEntity(id = 20L, name = "Transport", isIncome = false),
+            CategoryEntity(id = 21L, name = "Fuel", parentCategoryId = 20L, isIncome = false)
+        )
+        val associatedTitles = listOf(
+            AssociatedTitleEntity(id = 1L, title = "A2B", categoryId = 12L, isExactMatch = false)
+        )
+        val history = listOf(
+            TransactionEntity(
+                id = 50L,
+                walletId = 1L,
+                categoryId = 11L,
+                title = "Chai Kings",
+                amount = 60.0,
+                amountPaise = 6_000L,
+                type = TxType.EXPENSE,
+                dateMillis = 1_760_000_000_000L
+            )
+        )
+
+        // 1. From AssociatedTitle -> subcategory Dining (12L)
+        assertEquals(
+            12L,
+            StatementImportReconciler.suggestCategoryIdForTitle("A2B", false, categories, associatedTitles, history)
+        )
+        // 2. From existing transaction history -> subcategory Coffee & Tea (11L)
+        assertEquals(
+            11L,
+            StatementImportReconciler.suggestCategoryIdForTitle("Chai Kings", false, categories, associatedTitles, history)
+        )
+        // 3. Direct subcategory name -> Fuel (21L)
+        assertEquals(
+            21L,
+            StatementImportReconciler.suggestCategoryIdForTitle("Fuel", false, categories, associatedTitles, history)
+        )
+        // 4. Title suggestions include both associated titles and history
+        val suggestions = StatementImportReconciler.buildTitleSuggestions(false, categories, associatedTitles, history)
+        assertTrue(suggestions.any { it.title == "A2B" && it.categoryId == 12L })
+        assertTrue(suggestions.any { it.title == "Chai Kings" && it.categoryId == 11L })
+    }
 }

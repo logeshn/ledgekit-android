@@ -93,6 +93,110 @@ object StatementImportReconciler {
         return updatedList to peerUpdatedCount
     }
 
+    /**
+     * Title suggestion paired with its learned category/subcategory ID and frequency.
+     */
+    data class TitleCategorySuggestion(
+        val title: String,
+        val categoryId: Long,
+        val count: Int
+    )
+
+    /**
+     * Builds ranked title suggestions from saved Associated Titles and existing LedgeKit
+     * transactions matching the current income/expense polarity.
+     */
+    fun buildTitleSuggestions(
+        isIncome: Boolean,
+        categories: List<CategoryEntity>,
+        associatedTitles: List<AssociatedTitleEntity>,
+        existingTransactions: List<TransactionEntity>
+    ): List<TitleCategorySuggestion> {
+        val categoryById = categories.associateBy { it.id }
+        val map = LinkedHashMap<String, TitleCategorySuggestion>()
+
+        associatedTitles.forEach { rule ->
+            val cat = categoryById[rule.categoryId]
+            val clean = rule.title.trim()
+            if (cat != null && cat.isIncome == isIncome && clean.isNotBlank() && extractUpiId(clean) == null) {
+                val key = clean.lowercase(Locale.US)
+                map.putIfAbsent(key, TitleCategorySuggestion(clean, rule.categoryId, 10))
+            }
+        }
+
+        existingTransactions
+            .asSequence()
+            .filter { (it.type == TxType.INCOME) == isIncome }
+            .sortedByDescending { it.dateMillis }
+            .forEach { tx ->
+                val clean = tx.title.trim()
+                val cat = categoryById[tx.categoryId]
+                if (clean.isNotBlank() && cat != null && cat.isIncome == isIncome) {
+                    val key = clean.lowercase(Locale.US)
+                    val prev = map[key]
+                    if (prev == null) {
+                        map[key] = TitleCategorySuggestion(clean, tx.categoryId, 1)
+                    } else {
+                        map[key] = prev.copy(count = prev.count + 1)
+                    }
+                }
+            }
+
+        return map.values.sortedByDescending { it.count }
+    }
+
+    /**
+     * Resolves the best matching category or subcategory ID for a user-edited title.
+     * Checks saved Associated Titles, existing transaction history, direct category/subcategory
+     * names, and built-in merchant heuristics. Returns null if no specific match is found.
+     */
+    fun suggestCategoryIdForTitle(
+        title: String,
+        isIncome: Boolean,
+        categories: List<CategoryEntity>,
+        associatedTitles: List<AssociatedTitleEntity> = emptyList(),
+        existingTransactions: List<TransactionEntity> = emptyList()
+    ): Long? {
+        val clean = title.trim()
+        if (clean.length < 2 || categories.isEmpty()) return null
+        val lower = clean.lowercase(Locale.US)
+        val categoryById = categories.associateBy { it.id }
+        val pool = categories.filter { it.isIncome == isIncome }.ifEmpty { categories }
+
+        // 1. Exact match in Associated Titles
+        associatedTitles.lastOrNull { rule ->
+            val key = rule.title.trim().lowercase(Locale.US)
+            key == lower && categoryById[rule.categoryId]?.isIncome == isIncome
+        }?.let { return it.categoryId }
+
+        // 2. Exact title match in existing transaction history (most recent wins)
+        existingTransactions
+            .asSequence()
+            .filter { (it.type == TxType.INCOME) == isIncome && it.title.trim().equals(clean, ignoreCase = true) }
+            .maxByOrNull { it.dateMillis }
+            ?.let { tx ->
+                if (categoryById[tx.categoryId]?.isIncome == isIncome) return tx.categoryId
+            }
+
+        // 3. Substring Associated Titles rule match
+        associatedTitles.lastOrNull { rule ->
+            val key = rule.title.trim().lowercase(Locale.US)
+            !rule.isExactMatch &&
+                key.length >= 2 &&
+                lower.contains(key) &&
+                categoryById[rule.categoryId]?.isIncome == isIncome
+        }?.let { return it.categoryId }
+
+        // 4. Direct category or subcategory name match (prefers exact subcategory if typed)
+        pool.firstOrNull { it.parentCategoryId != null && it.name.equals(clean, ignoreCase = true) }
+            ?.let { return it.id }
+        CategoryMatcher.find(clean, pool)?.let { return it.id }
+
+        // 5. Shared BackupAndCsvManager & extended heuristics
+        BackupAndCsvManager.suggestCategoryId(lower, categories, isIncome)?.let { return it }
+        return matchExtendedHeuristics(lower, isIncome, pool)?.id
+    }
+
     fun buildSourceOrderId(
         entry: ParsedStatementEntry,
         zoneId: ZoneId = ZoneId.systemDefault()
@@ -340,7 +444,25 @@ object StatementImportReconciler {
 
         // 4. Extended UPI / utility / telecom / reward heuristics
         val pool = categories.filter { it.isIncome == isIncome }.ifEmpty { categories }
-        val extendedMatch = if (isIncome) {
+        val extendedMatch = matchExtendedHeuristics(detailsLower, isIncome, pool)
+        if (extendedMatch != null) return extendedMatch.id
+
+        // 5. Fallback to first matching income/expense category
+        val fallback = pool.firstOrNull {
+            it.name.equals("Other", ignoreCase = true) ||
+                it.name.equals("Other Income", ignoreCase = true) ||
+                it.name.equals("General", ignoreCase = true) ||
+                it.name.equals("Uncategorized", ignoreCase = true)
+        } ?: pool.firstOrNull { it.parentCategoryId == null } ?: pool.first()
+        return fallback.id
+    }
+
+    private fun matchExtendedHeuristics(
+        detailsLower: String,
+        isIncome: Boolean,
+        pool: List<CategoryEntity>
+    ): CategoryEntity? {
+        return if (isIncome) {
             when {
                 detailsLower.contains("reward") || detailsLower.contains("cashback") ||
                     detailsLower.contains("npci bhim") ->
@@ -376,16 +498,6 @@ object StatementImportReconciler {
                 else -> null
             }
         }
-        if (extendedMatch != null) return extendedMatch.id
-
-        // 5. Fallback to first matching income/expense category
-        val fallback = pool.firstOrNull {
-            it.name.equals("Other", ignoreCase = true) ||
-                it.name.equals("Other Income", ignoreCase = true) ||
-                it.name.equals("General", ignoreCase = true) ||
-                it.name.equals("Uncategorized", ignoreCase = true)
-        } ?: pool.firstOrNull { it.parentCategoryId == null } ?: pool.first()
-        return fallback.id
     }
 
     private fun sha256Hex(input: String): String {

@@ -71,12 +71,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ledgekit.app.data.AssociatedTitleEntity
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.ReviewableStatementItem
 import com.ledgekit.app.data.StatementImportReconciler
+import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -178,6 +180,8 @@ internal fun EditStatementItemDialog(
     item: ReviewableStatementItem,
     wallets: List<WalletEntity>,
     categories: List<CategoryEntity>,
+    existingTransactions: List<TransactionEntity> = emptyList(),
+    associatedTitles: List<AssociatedTitleEntity> = emptyList(),
     sameUpiPeerCount: Int = 0,
     onDismiss: () -> Unit,
     onSave: (ReviewableStatementItem, Boolean) -> Unit
@@ -190,6 +194,7 @@ internal fun EditStatementItemDialog(
     var selectedCategoryId by remember(item) { mutableStateOf(item.selectedCategoryId) }
     var categorySearch by remember(item) { mutableStateOf("") }
     var applyToSameUpiId by remember(item) { mutableStateOf(true) }
+    var autoMatchedFromTitle by remember(item) { mutableStateOf(false) }
 
     val walletMap = remember(wallets) { wallets.associateBy { it.id } }
     val categoryById = remember(categories) { categories.associateBy { it.id } }
@@ -229,6 +234,31 @@ internal fun EditStatementItemDialog(
     val activeParentName = categoryById[activeParentId]?.name.orEmpty()
     val subCategoriesForParent = remember(matchingCategories, activeParentId) {
         matchingCategories.filter { it.parentCategoryId == activeParentId }
+    }
+    val allTitleSuggestions = remember(existingTransactions, associatedTitles, categories, selectedType) {
+        StatementImportReconciler.buildTitleSuggestions(
+            isIncome = selectedType == TxType.INCOME,
+            categories = categories,
+            associatedTitles = associatedTitles,
+            existingTransactions = existingTransactions
+        )
+    }
+    val filteredTitleSuggestions = remember(title, allTitleSuggestions, categoryById) {
+        val q = title.trim()
+        if (q.isBlank()) {
+            allTitleSuggestions.take(6)
+        } else {
+            allTitleSuggestions
+                .filter { sug ->
+                    !sug.title.equals(q, ignoreCase = true) &&
+                        Money.relaxedSearchMatches(
+                            q,
+                            sug.title,
+                            StatementImportReconciler.formatCategoryDisplayName(sug.categoryId, categoryById)
+                        )
+                }
+                .take(6)
+        }
     }
 
     val targetAmountColor = when (selectedType) {
@@ -311,15 +341,81 @@ internal fun EditStatementItemDialog(
                     ),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Title / Merchant Input
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Title / Merchant") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                // Title / Merchant Input (auto-loads matching category & subcategory)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { newTitle ->
+                            title = newTitle
+                            val matchedCatId = StatementImportReconciler.suggestCategoryIdForTitle(
+                                title = newTitle,
+                                isIncome = selectedType == TxType.INCOME,
+                                categories = categories,
+                                associatedTitles = associatedTitles,
+                                existingTransactions = existingTransactions
+                            )
+                            if (matchedCatId != null && matchedCatId != selectedCategoryId) {
+                                selectedCategoryId = matchedCatId
+                                autoMatchedFromTitle = true
+                            }
+                        },
+                        label = { Text("Title / Merchant") },
+                        singleLine = true,
+                        trailingIcon = {
+                            if (title.isNotEmpty()) {
+                                IconButton(
+                                    onClick = {
+                                        title = ""
+                                        autoMatchedFromTitle = false
+                                    },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Clear title",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    AnimatedVisibility(
+                        visible = filteredTitleSuggestions.isNotEmpty(),
+                        enter = expandVertically(tween(180)) + fadeIn(tween(180)),
+                        exit = shrinkVertically(tween(140)) + fadeOut(tween(140))
+                    ) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            filteredTitleSuggestions.forEach { sug ->
+                                val catLabel = StatementImportReconciler.formatCategoryDisplayName(
+                                    sug.categoryId,
+                                    categoryById
+                                )
+                                FilterChip(
+                                    selected = title.trim().equals(sug.title, ignoreCase = true),
+                                    onClick = {
+                                        title = sug.title
+                                        selectedCategoryId = sug.categoryId
+                                        autoMatchedFromTitle = true
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "${sug.title} • $catLabel",
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
 
                 // Segmented Type Selector
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -451,12 +547,22 @@ internal fun EditStatementItemDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Category",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Column {
+                            Text(
+                                text = "Category",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (autoMatchedFromTitle) {
+                                Text(
+                                    text = "Loaded from title",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
                         AnimatedContent(
                             targetState = StatementImportReconciler.formatCategoryDisplayName(
                                 selectedCategoryId,
@@ -541,7 +647,7 @@ internal fun EditStatementItemDialog(
                                     }
                                     FilterChip(
                                         selected = selectedCategoryId == sub.id,
-                                        onClick = { selectedCategoryId = sub.id },
+                                        onClick = { selectedCategoryId = sub.id; autoMatchedFromTitle = false },
                                         label = { Text(chipLabel, fontSize = 12.sp) }
                                     )
                                 }
@@ -567,7 +673,7 @@ internal fun EditStatementItemDialog(
                                     categoryById[selectedCategoryId]?.parentCategoryId == parent.id
                                 FilterChip(
                                     selected = isSelectedParent,
-                                    onClick = { selectedCategoryId = parent.id },
+                                    onClick = { selectedCategoryId = parent.id; autoMatchedFromTitle = false },
                                     label = {
                                         Text(
                                             "${CategoryEmojiHelper.emojiFor(parent)} ${parent.name}",
@@ -621,7 +727,7 @@ internal fun EditStatementItemDialog(
                                 ) {
                                     FilterChip(
                                         selected = selectedCategoryId == activeParentId,
-                                        onClick = { selectedCategoryId = activeParentId },
+                                        onClick = { selectedCategoryId = activeParentId; autoMatchedFromTitle = false },
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
                                         ),
@@ -630,7 +736,7 @@ internal fun EditStatementItemDialog(
                                     subCategoriesForParent.forEach { sub ->
                                         FilterChip(
                                             selected = selectedCategoryId == sub.id,
-                                            onClick = { selectedCategoryId = sub.id },
+                                            onClick = { selectedCategoryId = sub.id; autoMatchedFromTitle = false },
                                             colors = FilterChipDefaults.filterChipColors(
                                                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
                                             ),

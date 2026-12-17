@@ -667,6 +667,8 @@ fun StatementImportScreen(
             item = current,
             wallets = wallets,
             categories = categories,
+            existingTransactions = existingTransactions,
+            associatedTitles = associatedTitles,
             sameUpiPeerCount = peerCount,
             onDismiss = { editingItem = null },
             onSave = { updated, applyToSameUpi ->
