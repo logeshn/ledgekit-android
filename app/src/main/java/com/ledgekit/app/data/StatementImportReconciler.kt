@@ -1,0 +1,286 @@
+package com.ledgekit.app.data
+
+import java.security.MessageDigest
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
+import kotlin.math.abs
+
+/**
+ * Reconciles parsed statement entries against existing LedgeKit transactions,
+ * wallets, categories, and associated title rules without mutating the database.
+ */
+object StatementImportReconciler {
+
+    private val REF_NUMBER_REGEX = Regex("\\b[0-9]{10,20}\\b")
+    private val LAST_FOUR_REGEX = Regex("(?<!\\d)(\\d{4})(?!\\d)")
+    private const val FUZZY_DUPLICATE_WINDOW_MS = 36L * 60L * 60L * 1000L
+
+    fun buildSourceOrderId(
+        entry: ParsedStatementEntry,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): String {
+        val cleanRef = entry.referenceId?.trim()?.uppercase(Locale.US)
+            ?.replace(Regex("[^A-Z0-9]"), "")
+            ?.takeIf { it.length >= 6 }
+        if (cleanRef != null) {
+            return "stmt:ref:$cleanRef"
+        }
+        val localDay = Instant.ofEpochMilli(entry.dateMillis).atZone(zoneId).toLocalDate().toString()
+        val normTitle = entry.title.lowercase(Locale.US).replace(Regex("[^a-z0-9]+"), " ").trim()
+        val raw = "$localDay|${entry.amountPaise}|${entry.type}|$normTitle"
+        return "stmt:fp:${sha256Hex(raw).take(24)}"
+    }
+
+    fun reconcile(
+        entries: List<ParsedStatementEntry>,
+        existingTransactions: List<TransactionEntity>,
+        wallets: List<WalletEntity>,
+        categories: List<CategoryEntity>,
+        associatedTitles: List<AssociatedTitleEntity> = emptyList(),
+        defaultWalletId: Long? = null,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): List<ReviewableStatementItem> {
+        val fallbackWalletId = defaultWalletId
+            ?.takeIf { id -> wallets.any { it.id == id } }
+            ?: wallets.firstOrNull()?.id
+            ?: 1L
+
+        val existingSourceIds = existingTransactions
+            .mapNotNull { it.sourceOrderId?.trim()?.lowercase(Locale.US) }
+            .filter { it.isNotEmpty() }
+            .toHashSet()
+
+        val existingNoteRefs = HashSet<String>()
+        for (tx in existingTransactions) {
+            if (tx.note.isNotBlank()) {
+                REF_NUMBER_REGEX.findAll(tx.note).forEach { m ->
+                    existingNoteRefs.add(m.value)
+                }
+            }
+            val srcId = tx.sourceOrderId.orEmpty()
+            if (srcId.startsWith("stmt:ref:", ignoreCase = true)) {
+                existingNoteRefs.add(srcId.substringAfter("stmt:ref:").lowercase(Locale.US))
+            }
+        }
+
+        val existingByAmount = existingTransactions.groupBy { it.effectiveAmountPaise }
+        val seenBatchSourceIds = HashSet<String>()
+
+        return entries.map { entry ->
+            val sourceOrderId = buildSourceOrderId(entry, zoneId)
+            val normSourceId = sourceOrderId.lowercase(Locale.US)
+            val normRef = entry.referenceId?.trim()?.lowercase(Locale.US)
+                ?.replace(Regex("[^a-z0-9]"), "")
+            val normSecRef = entry.secondaryRefId?.trim()?.lowercase(Locale.US)
+                ?.replace(Regex("[^a-z0-9]"), "")
+
+            val (matchStatus, matchReason) = when {
+                !entry.isSuccessfulStatus -> {
+                    StatementMatchStatus.SKIPPED_STATUS to "Status: ${entry.status}"
+                }
+                normSourceId in existingSourceIds ||
+                    (normRef != null && normRef.length >= 8 && normRef in existingNoteRefs) ||
+                    (normSecRef != null && normSecRef.length >= 8 && normSecRef in existingNoteRefs) -> {
+                    StatementMatchStatus.DUPLICATE_REFERENCE to "Matching reference already in LedgeKit"
+                }
+                !seenBatchSourceIds.add(normSourceId) -> {
+                    StatementMatchStatus.DUPLICATE_REFERENCE to "Duplicate entry inside this statement"
+                }
+                hasFuzzyDuplicate(entry, existingByAmount[entry.amountPaise].orEmpty(), zoneId) -> {
+                    StatementMatchStatus.POSSIBLE_DUPLICATE to "Same amount & date already in LedgeKit"
+                }
+                else -> {
+                    StatementMatchStatus.NEW to null
+                }
+            }
+
+            val matchedWalletId = matchWalletId(entry.accountHint, wallets) ?: fallbackWalletId
+            val matchedToWalletId = if (entry.type == TxType.TRANSFER) {
+                matchWalletId(entry.toAccountHint, wallets)?.takeUnless { it == matchedWalletId }
+                    ?: wallets.firstOrNull { it.id != matchedWalletId }?.id
+            } else {
+                null
+            }
+            val suggestedCatId = resolveCategoryId(
+                entry = entry,
+                categories = categories,
+                associatedTitles = associatedTitles
+            )
+
+            ReviewableStatementItem(
+                entry = entry,
+                sourceOrderId = sourceOrderId,
+                matchStatus = matchStatus,
+                matchReason = matchReason,
+                selectedWalletId = matchedWalletId,
+                selectedToWalletId = matchedToWalletId,
+                selectedCategoryId = suggestedCatId,
+                selectedType = entry.type,
+                editedTitle = entry.title,
+                isSelected = matchStatus == StatementMatchStatus.NEW && entry.isSuccessfulStatus
+            )
+        }
+    }
+
+    fun buildTransactionEntity(item: ReviewableStatementItem): TransactionEntity {
+        val entry = item.entry
+        val cleanTitle = Money.sanitizeText(item.editedTitle.ifBlank { entry.title })
+            .ifBlank { "Payment" }
+        val noteParts = buildList {
+            add("Imported from ${entry.sourceApp}")
+            if (!entry.referenceId.isNullOrBlank()) add("Ref: ${entry.referenceId}")
+            if (!entry.secondaryRefId.isNullOrBlank() && entry.secondaryRefId != entry.referenceId) {
+                add("Txn: ${entry.secondaryRefId}")
+            }
+            if (!entry.accountHint.isNullOrBlank()) add("Account: ${entry.accountHint}")
+            if (entry.rawDetails.isNotBlank() && !entry.rawDetails.equals(cleanTitle, ignoreCase = true)) {
+                add(entry.rawDetails.take(160))
+            }
+        }
+        val tx = TransactionEntity(
+            walletId = item.selectedWalletId,
+            toWalletId = if (item.selectedType == TxType.TRANSFER) item.selectedToWalletId else null,
+            categoryId = item.selectedCategoryId,
+            title = cleanTitle,
+            note = Money.sanitizeText(noteParts.joinToString(" • ").take(400)),
+            amount = Money.fromPaise(entry.amountPaise),
+            amountPaise = entry.amountPaise,
+            type = item.selectedType,
+            dateMillis = entry.dateMillis,
+            isPaid = true,
+            sourceOrderId = item.sourceOrderId
+        )
+        return LedgerInvariants.synchronizeTransactionAmounts(tx)
+    }
+
+    internal fun matchWalletId(accountHint: String?, wallets: List<WalletEntity>): Long? {
+        if (accountHint.isNullOrBlank() || wallets.isEmpty()) return null
+        val hintLower = accountHint.lowercase(Locale.US)
+
+        // 1. Last-4 account/card digits match (strongest signal, e.g. 7648, 0020, 7622)
+        val digits = LAST_FOUR_REGEX.findAll(accountHint).map { it.groupValues[1] }.toList()
+        for (last4 in digits) {
+            wallets.firstOrNull { it.name.contains(last4) }?.let { return it.id }
+        }
+
+        // 2. Bank / card brand keyword match
+        val bankAliases = listOf(
+            listOf("state bank", "sbi"),
+            listOf("icici", "rupay"),
+            listOf("axis"),
+            listOf("hdfc"),
+            listOf("indian overseas", "iob"),
+            listOf("indian bank"),
+            listOf("kotak"),
+            listOf("canara"),
+            listOf("federal"),
+            listOf("idfc"),
+            listOf("yes bank"),
+            listOf("paytm"),
+            listOf("gift card", "wallet")
+        )
+        for (group in bankAliases) {
+            if (group.any { hintLower.contains(it) }) {
+                wallets.firstOrNull { w ->
+                    val wn = w.name.lowercase(Locale.US)
+                    group.any { wn.contains(it) }
+                }?.let { return it.id }
+            }
+        }
+
+        return null
+    }
+
+    private fun hasFuzzyDuplicate(
+        entry: ParsedStatementEntry,
+        sameAmountTxs: List<TransactionEntity>,
+        zoneId: ZoneId
+    ): Boolean {
+        if (sameAmountTxs.isEmpty()) return false
+        val entryDay = Instant.ofEpochMilli(entry.dateMillis).atZone(zoneId).toLocalDate()
+        return sameAmountTxs.any { tx ->
+            if (tx.type != entry.type) return@any false
+            val txDay = Instant.ofEpochMilli(tx.dateMillis).atZone(zoneId).toLocalDate()
+            val sameDay = txDay == entryDay
+            val closeInTime = abs(tx.dateMillis - entry.dateMillis) <= FUZZY_DUPLICATE_WINDOW_MS
+            sameDay || closeInTime
+        }
+    }
+
+    internal fun resolveCategoryId(
+        entry: ParsedStatementEntry,
+        categories: List<CategoryEntity>,
+        associatedTitles: List<AssociatedTitleEntity>
+    ): Long {
+        if (categories.isEmpty()) return 1L
+        val isIncome = entry.type == TxType.INCOME
+        val titleLower = entry.title.lowercase(Locale.US)
+        val detailsLower = "${entry.title} ${entry.rawDetails}".lowercase(Locale.US)
+
+        // 1. User's AssociatedTitle auto-rules
+        associatedTitles.firstOrNull { rule ->
+            val key = rule.title.trim().lowercase(Locale.US)
+            key.isNotEmpty() && if (rule.isExactMatch) titleLower == key else detailsLower.contains(key)
+        }?.let { matched ->
+            if (categories.any { it.id == matched.categoryId }) return matched.categoryId
+        }
+
+        // 2. Shared BackupAndCsvManager smart rules
+        BackupAndCsvManager.suggestCategoryId(detailsLower, categories, isIncome)?.let { return it }
+
+        // 3. Extended UPI / utility / telecom / reward heuristics
+        val pool = categories.filter { it.isIncome == isIncome }.ifEmpty { categories }
+        val extendedMatch = if (isIncome) {
+            when {
+                detailsLower.contains("reward") || detailsLower.contains("cashback") ||
+                    detailsLower.contains("npci bhim") ->
+                    CategoryMatcher.findFirst(arrayOf("Cashback", "Rewards", "Other Income"), pool)
+                detailsLower.contains("refund") ->
+                    CategoryMatcher.findFirst(arrayOf("Refund", "Cashback", "Other Income"), pool)
+                else -> null
+            }
+        } else {
+            when {
+                detailsLower.contains("power") || detailsLower.contains("tnpdcl") ||
+                    detailsLower.contains("tneb") || detailsLower.contains("electricity") ||
+                    detailsLower.contains("bescom") || detailsLower.contains("eb bill") ->
+                    CategoryMatcher.findFirst(arrayOf("Electricity", "Utilities", "Bills"), pool)
+                detailsLower.contains("recharge") || detailsLower.contains("prepaid") ||
+                    detailsLower.contains("postpaid") || detailsLower.contains("airtel") ||
+                    detailsLower.contains("jio") ->
+                    CategoryMatcher.findFirst(arrayOf("Mobile", "Recharge", "Broadband", "Bills"), pool)
+                detailsLower.contains("google play") || detailsLower.contains("hotstar") ||
+                    detailsLower.contains("netflix") || detailsLower.contains("spotify") ||
+                    detailsLower.contains("viralo") || detailsLower.contains("autopay") ->
+                    CategoryMatcher.findFirst(arrayOf("Subscriptions", "Entertainment", "Bills"), pool)
+                detailsLower.contains("meesho") || detailsLower.contains("myntra") ||
+                    detailsLower.contains("amazon") || detailsLower.contains("flipkart") ->
+                    CategoryMatcher.findFirst(arrayOf("Shopping", "Online Shopping"), pool)
+                detailsLower.contains("mess") || detailsLower.contains("cafe") ||
+                    detailsLower.contains("food") || detailsLower.contains("snacks") ||
+                    detailsLower.contains("bakery") || detailsLower.contains("hotel") ->
+                    CategoryMatcher.findFirst(arrayOf("Food", "Dining", "Snacks"), pool)
+                detailsLower.contains("fuels") || detailsLower.contains("petrol") ||
+                    detailsLower.contains("hpcl") || detailsLower.contains("bpcl") ->
+                    CategoryMatcher.findFirst(arrayOf("Fuel", "Transport"), pool)
+                else -> null
+            }
+        }
+        if (extendedMatch != null) return extendedMatch.id
+
+        // 4. Fallback to first matching income/expense category
+        val fallback = pool.firstOrNull {
+            it.name.equals("Other", ignoreCase = true) ||
+                it.name.equals("Other Income", ignoreCase = true) ||
+                it.name.equals("General", ignoreCase = true) ||
+                it.name.equals("Uncategorized", ignoreCase = true)
+        } ?: pool.firstOrNull { it.parentCategoryId == null } ?: pool.first()
+        return fallback.id
+    }
+
+    private fun sha256Hex(input: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+}

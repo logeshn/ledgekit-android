@@ -34,3 +34,7 @@
     public static int d(java.lang.String, java.lang.String);
     public static int i(java.lang.String, java.lang.String);
 }
+
+# PdfBox-Android (on-device PDF statement parsing): silence optional BouncyCastle / AWT warnings.
+-dontwarn com.tom_roush.pdfbox.**
+-dontwarn org.bouncycastle.**

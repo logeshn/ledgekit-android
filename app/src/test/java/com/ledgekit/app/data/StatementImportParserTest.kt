@@ -1,0 +1,407 @@
+package com.ledgekit.app.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.time.ZoneId
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class StatementImportParserTest {
+
+    private val istZone: ZoneId = ZoneId.of("Asia/Kolkata")
+
+    @Test
+    fun parsesGooglePaySpacedPdfAndIgnoresHeaderTotals() {
+        val gpayText = """
+            Transaction statement
+            9788178604, logeshkarur666@gmail.com
+            Transaction statement period
+            01 November 2026 - 30 November 2026
+            Sent
+            ₹71,130
+            Received
+            ₹75,016
+            Date & time Transaction details Amount
+            04 Nov, 2026
+            09:07 AM
+            Received from Jeevitha priya. R
+            UPI Transaction ID: 667449302675
+            Paid to State Bank of India 7648
+            ₹5,014
+            16 Nov, 2026
+            08:40 AM
+            Paid to Ajai
+            UPI Transaction ID: 632055087327
+            Paid by State Bank of India 7648
+            ₹3,825
+            25 Nov, 2026
+            09:54 PM
+            Self transfer to Axis Bank 0020
+            UPI Transaction ID: 669530995643
+            Paid by Indian Bank 7622
+            ₹3,375
+            30 Nov, 2026
+            07:48 AM
+            Received from Google Pay rewards
+            UPI Transaction ID: 496306383346
+            Paid to State Bank of India 7648
+            ₹2
+            Page 1 of 2
+        """.trimIndent()
+
+        val result = StatementImportParser.parseStatementText(gpayText, "gpay.pdf", istZone)
+        assertEquals("Google Pay", result.sourceLabel)
+        assertEquals(4, result.entries.size)
+
+        val first = result.entries[0]
+        assertEquals("Jeevitha priya. R", first.title)
+        assertEquals(501_400L, first.amountPaise)
+        assertEquals(TxType.INCOME, first.type)
+        assertEquals("667449302675", first.referenceId)
+        assertEquals("State Bank of India 7648", first.accountHint)
+
+        val second = result.entries[1]
+        assertEquals("Ajai", second.title)
+        assertEquals(382_500L, second.amountPaise)
+        assertEquals(TxType.EXPENSE, second.type)
+        assertEquals("632055087327", second.referenceId)
+
+        val third = result.entries[2]
+        assertEquals(337_500L, third.amountPaise)
+        assertEquals(TxType.TRANSFER, third.type)
+        assertEquals("Indian Bank 7622", third.accountHint)
+        assertEquals("Axis Bank 0020", third.toAccountHint)
+
+        val fourth = result.entries[3]
+        assertEquals("Google Pay rewards", fourth.title)
+        assertEquals(200L, fourth.amountPaise)
+        assertEquals(TxType.INCOME, fourth.type)
+    }
+
+    @Test
+    fun parsesGooglePayCollapsedNoSpacePdfText() {
+        val collapsedGpay = """
+            Transactionstatement
+            01November2026-30November2026
+            Sent
+            ₹71,130
+            Date&time Transactiondetails Amount
+            04Nov,2026
+            09:07AM
+            ReceivedfromJeevithapriya.R
+            UPITransactionID:667449302675
+            PaidtoStateBankofIndia7648
+            ₹5,014
+            22Nov,2026
+            05:36AM
+            PaidtoTamilNaduPower(TNPDCL)
+            UPITransactionID:632699542605
+            PaidbyStateBankofIndia7648
+            ₹1,305
+        """.trimIndent()
+
+        val result = StatementImportParser.parseStatementText(collapsedGpay, "gpay.pdf", istZone)
+        assertEquals(2, result.entries.size)
+        assertEquals(TxType.INCOME, result.entries[0].type)
+        assertEquals(501_400L, result.entries[0].amountPaise)
+        assertEquals("667449302675", result.entries[0].referenceId)
+
+        assertEquals(TxType.EXPENSE, result.entries[1].type)
+        assertEquals(130_500L, result.entries[1].amountPaise)
+        assertEquals("632699542605", result.entries[1].referenceId)
+    }
+
+    @Test
+    fun parsesBhimTabularPdfRowsIncludingCreditsDebitsAndFailedStatus() {
+        val bhimText = """
+            Customer Mobile Number: +919788178604 Transaction History from 17/11/2026 to 17/12/2026
+            Transaction History
+            Date Time Bank Name Account Number Sender Receiver Payment ID/Reference Number Pay/Collect Amount (in Rs.) DR/CR Status
+            17/12/2026 22:06:54 State Bank Of India XXXXXX7648 xxxxxxxhback@hdfcbank(NPCI BHIM) xxxxx78604@upi() 104728721956 PAY 8.00 CR SUCCESS
+            13/12/2026 20:25:29 ICICI BANK RUPAY CREDIT CARD 652919XXXXXXXX09 xxxxx78604@upi(Logesh N) xYNTRA@axlN/A 202529127149 PAY 1144.00 DR SUCCESS
+            03/12/2026 20:52:51 ICICI BANK RUPAY CREDIT CARD 652919XXXXXXXX09 xxxxx78604@upi(Logesh N) paytm.xx11lve@pty(Latha G) 205251269883 PAY 35.00 DR SUCCESS
+            02/12/2026 10:00:00 AXIS BANK XXXX050020 xxxxx78604@upi(LOGESH N) xxxfiber-paytm@ptybl(xxxxxxxxTIED) 192628741942 PAY 500.00 DR FAILED
+        """.trimIndent()
+
+        val result = StatementImportParser.parseStatementText(bhimText, "bhim.pdf", istZone)
+        assertEquals("BHIM UPI", result.sourceLabel)
+        assertEquals(4, result.entries.size)
+
+        assertEquals("NPCI BHIM", result.entries[0].title)
+        assertEquals(TxType.INCOME, result.entries[0].type)
+        assertEquals(800L, result.entries[0].amountPaise)
+        assertEquals("104728721956", result.entries[0].referenceId)
+        assertTrue(result.entries[0].isSuccessfulStatus)
+
+        assertEquals("xYNTRA", result.entries[1].title)
+        assertEquals(TxType.EXPENSE, result.entries[1].type)
+        assertEquals(114_400L, result.entries[1].amountPaise)
+
+        assertEquals("Latha G", result.entries[2].title)
+        assertEquals(3_500L, result.entries[2].amountPaise)
+
+        assertFalse(result.entries[3].isSuccessfulStatus)
+        assertEquals("FAILED", result.entries[3].status)
+    }
+
+    @Test
+    fun parsesPhonePeCsvWithPreambleAndDisclaimerFooter() {
+        val csv = """
+            Transaction Statement for 9788178604
+            Duration,"17 Dec, 2025 - 17 Dec, 2026"
+
+            Date,Time,Transaction Details,Transaction ID,UPI Ref No,Transaction Type,Credit/debit instrument,Amount
+            "Mar 30, 2026","05:45 pm","Mobile recharged 9788179502","NB26033017454729067384732","101051670025","DEBIT","Paid by 652919XXXXXXXX09, Gift Card","355.33"
+            "Feb 07, 2026","09:46 pm","Cashback from PhonePe","T2602072146495825471013","","CREDIT","Credited to Gift Card","50"
+            "Feb 07, 2026","09:45 pm","Paid to Swiggy Limited","T2602072145140325103599","133153623008","DEBIT","Paid by 652919XXXXXXXX09","352"
+
+            This is an automatically generated statement. Customer(s) are requested to immediately notify PhonePe.
+        """.trimIndent()
+
+        val result = StatementImportParser.parseStatementText(csv, "PhonePe_Statement.csv", istZone)
+        assertEquals("PhonePe", result.sourceLabel)
+        assertEquals(3, result.entries.size)
+
+        assertEquals("Mobile recharged 9788179502", result.entries[0].title)
+        assertEquals(35_533L, result.entries[0].amountPaise)
+        assertEquals(TxType.EXPENSE, result.entries[0].type)
+        assertEquals("101051670025", result.entries[0].referenceId)
+        assertEquals("NB26033017454729067384732", result.entries[0].secondaryRefId)
+
+        assertEquals("Cashback from PhonePe", result.entries[1].title)
+        assertEquals(5_000L, result.entries[1].amountPaise)
+        assertEquals(TxType.INCOME, result.entries[1].type)
+        assertEquals("T2602072146495825471013", result.entries[1].referenceId)
+
+        assertEquals("Swiggy Limited", result.entries[2].title)
+        assertEquals(35_200L, result.entries[2].amountPaise)
+    }
+
+    @Test
+    fun parsesPhonePePdfBothTextOrderingsAndIgnoresSplitSubAmounts() {
+        val pdfText = """
+            Transaction Statement for 9788178604
+            17 Dec, 2025 - 17 Dec, 2026
+            Date Transaction Details Type Amount
+            Mar 30, 2026
+            05:45 pm
+            DEBIT ₹355.33Mobile recharged 9788179502
+            Transaction ID NB26033017454729067384732
+            UTR No. 101051670025
+            Airtel Prepaid Reference ID 1982200232
+            Paid by
+             652919XXXXXXXX09 ₹ 305.33
+             Gift Card ₹ 50
+            Feb 07, 2026
+            09:45 pm
+            Paid to Swiggy Limited DEBIT ₹352
+            Transaction ID T2602072145140325103599
+            UTR No. 133153623008
+            Paid by 652919XXXXXXXX09
+            Page 1 of 3
+        """.trimIndent()
+
+        val result = StatementImportParser.parseStatementText(pdfText, "PhonePe_Statement.pdf", istZone)
+        assertEquals(2, result.entries.size)
+        assertEquals(35_533L, result.entries[0].amountPaise)
+        assertEquals("101051670025", result.entries[0].referenceId)
+        assertEquals(TxType.EXPENSE, result.entries[0].type)
+
+        assertEquals("Swiggy Limited", result.entries[1].title)
+        assertEquals(35_200L, result.entries[1].amountPaise)
+        assertEquals("133153623008", result.entries[1].referenceId)
+    }
+
+    @Test
+    fun parsesCredPdfWithoutCurrencyGlyphAndUuidTransactionIds() {
+        val credText = """
+            transaction statement for Logesh
+            01 Apr 2026 - 31 Mar 2027
+            date transaction details amount
+            15 nov 2026
+            11:28 AM
+            ICICI AMAZON PAY 7009
+            transaction id : 01M7EWHR53CYFM460VKMMNPTSM-1057946
+            12598.04
+            26 apr 2026
+            01:21 AM
+            Mr N Logesh
+            transaction id : 691c816e-2384-4de5-b724-382199035e66
+            100.00
+            17 apr 2026
+            09:39 PM
+            Priyadharsini Srinieraju
+            transaction id : 4736fc6a-7f9f-41de-9bfc-e5079f450372
+            23.00
+            page 1 of 3
+        """.trimIndent()
+
+        val result = StatementImportParser.parseStatementText(credText, "CRED_Transaction_Statement.pdf", istZone)
+        assertEquals("CRED", result.sourceLabel)
+        assertEquals(3, result.entries.size)
+        assertEquals("ICICI AMAZON PAY 7009", result.entries[0].title)
+        assertEquals(1_259_804L, result.entries[0].amountPaise)
+        assertEquals("01M7EWHR53CYFM460VKMMNPTSM-1057946", result.entries[0].referenceId)
+        assertEquals(TxType.EXPENSE, result.entries[0].type)
+
+        assertEquals("Mr N Logesh", result.entries[1].title)
+        assertEquals(10_000L, result.entries[1].amountPaise)
+        assertEquals("691c816e-2384-4de5-b724-382199035e66", result.entries[1].referenceId)
+
+        assertEquals("Priyadharsini Srinieraju", result.entries[2].title)
+        assertEquals(2_300L, result.entries[2].amountPaise)
+    }
+
+    @Test
+    fun parsesGenericBankCsvWithSeparateWithdrawalAndDepositColumns() {
+        val bankCsv = """
+            Account Statement
+            Date,Narration,Chq./Ref.No.,Withdrawal Amt.,Deposit Amt.,Closing Balance
+            12/12/2026,UPI/ZOMATO ORDER,634512345678,425.50,,15000.00
+            13/12/2026,NEFT SALARY CREDIT,NEFT99887766,,55000.00,70000.00
+        """.trimIndent()
+
+        val result = StatementImportParser.parseStatementText(bankCsv, "hdfc_statement.csv", istZone)
+        assertEquals(2, result.entries.size)
+        assertEquals(TxType.EXPENSE, result.entries[0].type)
+        assertEquals(42_550L, result.entries[0].amountPaise)
+        assertEquals("634512345678", result.entries[0].referenceId)
+
+        assertEquals(TxType.INCOME, result.entries[1].type)
+        assertEquals(5_500_000L, result.entries[1].amountPaise)
+    }
+
+    @Test
+    fun parsesXlsxWorkbookAndHtmlStatementCleanly() {
+        val baos = ByteArrayOutputStream()
+        ZipOutputStream(baos).use { zos ->
+            zos.putNextEntry(ZipEntry("xl/sharedStrings.xml"))
+            zos.write(
+                """<sst><si><t>Date</t></si><si><t>Description</t></si><si><t>Type</t></si><si><t>Amount</t></si><si><t>14/12/2026</t></si><si><t>Paid to Coffee House</t></si><si><t>DEBIT</t></si></sst>"""
+                    .toByteArray(Charsets.UTF_8)
+            )
+            zos.closeEntry()
+            zos.putNextEntry(ZipEntry("xl/worksheets/sheet1.xml"))
+            zos.write(
+                """<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c><c r="D1" t="s"><v>3</v></c></row><row r="2"><c r="A2" t="s"><v>4</v></c><c r="B2" t="s"><v>5</v></c><c r="C2" t="s"><v>6</v></c><c r="D2"><v>180.50</v></c></row></sheetData></worksheet>"""
+                    .toByteArray(Charsets.UTF_8)
+            )
+            zos.closeEntry()
+        }
+
+        val csv = StatementFileExtractor.parseXlsxBytesToCsv(baos.toByteArray())
+        val parsed = StatementImportParser.parseStatementText(csv, "export.xlsx", istZone)
+        assertEquals(1, parsed.entries.size)
+        assertEquals("Coffee House", parsed.entries[0].title)
+        assertEquals(18_050L, parsed.entries[0].amountPaise)
+
+        val html = "<html><body><table><tr><th>Date</th><th>Description</th><th>Type</th><th>Amount</th></tr><tr><td>15/12/2026</td><td>Metro Card</td><td>DEBIT</td><td>200</td></tr></table></body></html>"
+        val htmlText = StatementFileExtractor.stripHtmlToTabularText(html)
+        val htmlParsed = StatementImportParser.parseStatementText(htmlText, "statement.html", istZone)
+        assertEquals(1, htmlParsed.entries.size)
+        assertEquals(20_000L, htmlParsed.entries[0].amountPaise)
+    }
+
+    @Test
+    fun reconcilerDetectsDuplicatesMatchesWalletsAndBuildsExactPaiseTransactions() {
+        val wallets = listOf(
+            WalletEntity(id = 1L, name = "SBI 7648"),
+            WalletEntity(id = 2L, name = "ICICI RuPay Credit Card"),
+            WalletEntity(id = 3L, name = "Axis Bank 0020")
+        )
+        val categories = listOf(
+            CategoryEntity(id = 10L, name = "Food", isIncome = false),
+            CategoryEntity(id = 11L, name = "Electricity", isIncome = false),
+            CategoryEntity(id = 12L, name = "Cashback", isIncome = true)
+        )
+        val dateMillis = StatementImportParser.parseDateTimeMillis("16 Nov, 2026", "08:40 AM", istZone)
+        assertNotNull(dateMillis)
+        val safeDate = dateMillis ?: 0L
+
+        val existing = listOf(
+            TransactionEntity(
+                id = 100L,
+                walletId = 1L,
+                categoryId = 10L,
+                title = "Existing Ref Tx",
+                amount = 100.0,
+                amountPaise = 10_000L,
+                type = TxType.EXPENSE,
+                dateMillis = safeDate,
+                sourceOrderId = "stmt:ref:632055087327"
+            ),
+            TransactionEntity(
+                id = 101L,
+                walletId = 2L,
+                categoryId = 10L,
+                title = "Swiggy Lunch",
+                amount = 352.0,
+                amountPaise = 35_200L,
+                type = TxType.EXPENSE,
+                dateMillis = safeDate
+            )
+        )
+
+        val candidates = listOf(
+            ParsedStatementEntry(
+                id = "1",
+                title = "Ajai",
+                rawDetails = "Paid to Ajai",
+                amountPaise = 10_000L,
+                type = TxType.EXPENSE,
+                dateMillis = safeDate,
+                referenceId = "632055087327",
+                accountHint = "State Bank of India 7648"
+            ),
+            ParsedStatementEntry(
+                id = "2",
+                title = "Swiggy Limited",
+                rawDetails = "Paid to Swiggy Limited",
+                amountPaise = 35_200L,
+                type = TxType.EXPENSE,
+                dateMillis = safeDate + 60_000L,
+                referenceId = "999888777666",
+                accountHint = "ICICI BANK RUPAY CREDIT CARD"
+            ),
+            ParsedStatementEntry(
+                id = "3",
+                title = "Tamil Nadu Power (TNPDCL)",
+                rawDetails = "Paid to Tamil Nadu Power (TNPDCL)",
+                amountPaise = 130_500L,
+                type = TxType.EXPENSE,
+                dateMillis = safeDate + 86_400_000L,
+                referenceId = "632699542605",
+                accountHint = "State Bank of India 7648"
+            )
+        )
+
+        val reviewed = StatementImportReconciler.reconcile(
+            entries = candidates,
+            existingTransactions = existing,
+            wallets = wallets,
+            categories = categories,
+            defaultWalletId = 1L,
+            zoneId = istZone
+        )
+
+        assertEquals(StatementMatchStatus.DUPLICATE_REFERENCE, reviewed[0].matchStatus)
+        assertFalse(reviewed[0].isSelected)
+
+        assertEquals(StatementMatchStatus.POSSIBLE_DUPLICATE, reviewed[1].matchStatus)
+        assertFalse(reviewed[1].isSelected)
+        assertEquals(2L, reviewed[1].selectedWalletId)
+
+        assertEquals(StatementMatchStatus.NEW, reviewed[2].matchStatus)
+        assertTrue(reviewed[2].isSelected)
+        assertEquals(1L, reviewed[2].selectedWalletId)
+        assertEquals(11L, reviewed[2].selectedCategoryId)
+
+        val built = StatementImportReconciler.buildTransactionEntity(reviewed[2])
+        assertEquals(130_500L, built.amountPaise)
+        assertEquals("stmt:ref:632699542605", built.sourceOrderId)
+    }
+}

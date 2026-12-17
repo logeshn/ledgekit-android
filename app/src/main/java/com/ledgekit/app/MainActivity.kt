@@ -620,6 +620,7 @@ class MainActivity : FragmentActivity() {
                                         onOpenWeight = { navigateToOverlay(LedgeKitRoute.WeightTracker) },
                                         onOpenAskLedgeKit = { showAskLedgeKit = true },
                                         onOpenBusinessHub = { navigateToOverlay(LedgeKitRoute.BusinessHub) },
+                                        onOpenStatementImport = { navigateToOverlay(LedgeKitRoute.StatementImport) },
                                         onFabVisibleChange = { homeFabVisible = it }
                                     )
                                 }
@@ -661,6 +662,7 @@ class MainActivity : FragmentActivity() {
                                         onOpenWeight = { navigateToOverlay(LedgeKitRoute.WeightTracker) },
                                         onOpenAskLedgeKit = { showAskLedgeKit = true },
                                         onOpenBusinessHub = { navigateToOverlay(LedgeKitRoute.BusinessHub) },
+                                        onOpenStatementImport = { navigateToOverlay(LedgeKitRoute.StatementImport) },
                                         onToggleBiometricLock = { enable ->
                                             if (enable) {
                                                 if (!canUseBiometricAuth()) {
@@ -870,6 +872,19 @@ class MainActivity : FragmentActivity() {
                                         state = state,
                                         onBack = { navController.popBackStack() },
                                         onOpenAskLedgeKit = { showAskLedgeKit = true }
+                                    )
+                                }
+                                composable(LedgeKitRoute.StatementImport.route) {
+                                    StatementImportScreen(
+                                        wallets = state.wallets,
+                                        categories = state.categories,
+                                        existingTransactions = state.transactions,
+                                        associatedTitles = state.associatedTitles,
+                                        defaultWalletId = state.selectedWalletId,
+                                        onBack = { navController.popBackStack() },
+                                        onSuppressRelock = { suppressNextRelock = true },
+                                        onRelockRestored = { suppressNextRelock = false },
+                                        onImportTransactions = vm::importStatementTransactions
                                     )
                                 }
                             }

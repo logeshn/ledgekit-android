@@ -15,6 +15,7 @@ class LedgeKitRouteTest {
         assertEquals(LedgeKitRoute.BusinessHub, LedgeKitRoute.fromDeepLink("ledgekit://networth"))
         assertEquals(LedgeKitRoute.Mileage, LedgeKitRoute.fromDeepLink("ledgekit://mileage"))
         assertEquals(LedgeKitRoute.Budgets, LedgeKitRoute.fromDeepLink("ledgekit://budgets"))
+        assertEquals(LedgeKitRoute.StatementImport, LedgeKitRoute.fromDeepLink("ledgekit://statement"))
         assertEquals(LedgeKitRoute.Home, LedgeKitRoute.fromDeepLink(null))
         assertEquals(LedgeKitRoute.Calendar, LedgeKitRoute.fromTabIndex(1))
         assertEquals(LedgeKitRoute.Settings, LedgeKitRoute.fromTabIndex(4))

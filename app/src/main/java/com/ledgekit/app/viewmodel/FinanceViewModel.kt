@@ -782,6 +782,25 @@ class FinanceViewModel(
         onReady(result)
     }
 
+    fun importStatementTransactions(
+        transactions: List<TransactionEntity>,
+        onDone: (Result<Int>) -> Unit
+    ) = viewModelScope.launch {
+        val result = withContext(Dispatchers.IO) {
+            runCatchingNonCancellation {
+                val valid = transactions
+                    .filter { it.effectiveAmountPaise > 0L && Money.isValidAmount(Money.fromPaise(it.effectiveAmountPaise)) }
+                    .map { LedgerInvariants.synchronizeTransactionAmounts(it) }
+                if (valid.isNotEmpty()) {
+                    dao.insertTransactions(valid).count { it != -1L }
+                } else {
+                    0
+                }
+            }
+        }
+        onDone(result)
+    }
+
     fun importCsv(csvText: String, onDone: (Result<Int>) -> Unit) = viewModelScope.launch {
         val state = uiState.value
         val targetWalletId = state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L

@@ -104,7 +104,8 @@ fun SettingsScreen(
     onOpenSplits: () -> Unit = {},
     onOpenWeight: () -> Unit = {},
     onOpenAskLedgeKit: () -> Unit = {},
-    onOpenBusinessHub: () -> Unit = {}
+    onOpenBusinessHub: () -> Unit = {},
+    onOpenStatementImport: () -> Unit = {}
 ) {
     var showEditDataSheet by remember { mutableStateOf(false) }
     var activeEditSection by remember { mutableStateOf(EditDataSection.NONE) }
@@ -441,10 +442,18 @@ fun SettingsScreen(
                         Text("Import & Export Data", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
                     Text(
-                        "Full two-way compatibility with Cashew (.sql), LedgeKit JSON snapshots, and CSV spreadsheets.",
+                        "Import statements from any payment app or bank, plus full Cashew (.sql), JSON, and CSV compatibility.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+
+                    // Row 0: Generic Payment & Bank Statement Importer (PDF, CSV, XLSX, TXT — Review before adding)
+                    Text("Payment & Bank Statements (PDF / CSV / Excel)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Button(onClick = onOpenStatementImport, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Import Payment Statement (Review & Select)", fontSize = 12.sp)
+                    }
 
                     // Row 1: Cashew SQLite (.sql) Import & Export
                     Text("Cashew Database (.sql)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
@@ -488,80 +497,34 @@ fun SettingsScreen(
                     }
 
                     // Row 4: Monthly Financial Statement PDF Export (100% On-Device)
+                    val exportMonthlyPdf: (YearMonth) -> Unit = { ym ->
+                        isExportingPdf = true
+                        val walletsSnap = state.wallets
+                        val categoriesSnap = state.categories
+                        val txsSnap = state.transactions
+                        settingsScope.launch {
+                            val res = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    MonthlyReportPdfGenerator.generatePdfFile(ctx, walletsSnap, categoriesSnap, txsSnap, ym)
+                                }
+                            }
+                            isExportingPdf = false
+                            res.onSuccess { file ->
+                                runCatching {
+                                    val label = "${ym.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${ym.year}"
+                                    MonthlyReportPdfGenerator.sharePdfFile(ctx, file, label)
+                                }.onFailure { Toast.makeText(ctx, "PDF share failed: ${it.message}", Toast.LENGTH_LONG).show() }
+                            }.onFailure { Toast.makeText(ctx, "PDF export failed: ${it.message}", Toast.LENGTH_LONG).show() }
+                        }
+                    }
                     Text("Monthly Financial Report (.pdf)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(
-                            enabled = !isExportingPdf,
-                            onClick = {
-                                isExportingPdf = true
-                                val ym = YearMonth.now()
-                                val walletsSnap = state.wallets
-                                val categoriesSnap = state.categories
-                                val txsSnap = state.transactions
-                                settingsScope.launch {
-                                    val res = runCatching {
-                                        withContext(Dispatchers.IO) {
-                                            MonthlyReportPdfGenerator.generatePdfFile(
-                                                context = ctx,
-                                                wallets = walletsSnap,
-                                                categories = categoriesSnap,
-                                                transactions = txsSnap,
-                                                yearMonth = ym
-                                            )
-                                        }
-                                    }
-                                    isExportingPdf = false
-                                    res.onSuccess { file ->
-                                        runCatching {
-                                            MonthlyReportPdfGenerator.sharePdfFile(ctx, file, "${ym.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${ym.year}")
-                                        }.onFailure {
-                                            Toast.makeText(ctx, "PDF share failed: ${it.message}", Toast.LENGTH_LONG).show()
-                                        }
-                                    }.onFailure {
-                                        Toast.makeText(ctx, "PDF export failed: ${it.message}", Toast.LENGTH_LONG).show()
-                                    }
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
+                        FilledTonalButton(enabled = !isExportingPdf, onClick = { exportMonthlyPdf(YearMonth.now()) }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(if (isExportingPdf) "Exporting…" else "This Month PDF", fontSize = 12.sp)
                         }
-                        OutlinedButton(
-                            enabled = !isExportingPdf,
-                            onClick = {
-                                isExportingPdf = true
-                                val ym = YearMonth.now().minusMonths(1)
-                                val walletsSnap = state.wallets
-                                val categoriesSnap = state.categories
-                                val txsSnap = state.transactions
-                                settingsScope.launch {
-                                    val res = runCatching {
-                                        withContext(Dispatchers.IO) {
-                                            MonthlyReportPdfGenerator.generatePdfFile(
-                                                context = ctx,
-                                                wallets = walletsSnap,
-                                                categories = categoriesSnap,
-                                                transactions = txsSnap,
-                                                yearMonth = ym
-                                            )
-                                        }
-                                    }
-                                    isExportingPdf = false
-                                    res.onSuccess { file ->
-                                        runCatching {
-                                            MonthlyReportPdfGenerator.sharePdfFile(ctx, file, "${ym.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${ym.year}")
-                                        }.onFailure {
-                                            Toast.makeText(ctx, "PDF share failed: ${it.message}", Toast.LENGTH_LONG).show()
-                                        }
-                                    }.onFailure {
-                                        Toast.makeText(ctx, "PDF export failed: ${it.message}", Toast.LENGTH_LONG).show()
-                                    }
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
+                        OutlinedButton(enabled = !isExportingPdf, onClick = { exportMonthlyPdf(YearMonth.now().minusMonths(1)) }, modifier = Modifier.weight(1f)) {
                             Text("Last Month PDF", fontSize = 12.sp)
                         }
                     }

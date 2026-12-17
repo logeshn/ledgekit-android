@@ -15,8 +15,8 @@ android {
         applicationId = "com.ledgekit.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 244
-        versionName = "6.0.57"
+        versionCode = 245
+        versionName = "6.0.58"
         val splitViewerUrl = providers.gradleProperty("ledgekit.splitViewerBaseUrl")
             .orElse("https://logeshn.github.io/ledgekit-android/split.html")
             .get()
@@ -154,6 +154,9 @@ dependencies {
 
     // Unbundled Play Services ML Kit OCR (downloads model via Google Play Services; saves ~15-20 MB in APK)
     implementation(libs.play.services.mlkit.text.recognition)
+
+    // On-device PDF text extraction for generic payment & bank statement imports
+    implementation(libs.pdfbox.android)
 
     // Room (SQLite) + SQLCipher at-rest encryption (16KB page-aligned AAR)
     implementation(libs.androidx.room.runtime)
