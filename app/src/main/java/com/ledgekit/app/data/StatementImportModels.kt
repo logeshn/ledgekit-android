@@ -43,7 +43,7 @@ data class StatementParseResult(
 
 /**
  * UI-ready review item pairing a parsed entry with its duplicate check,
- * suggested wallet/category, and user selection state.
+ * suggested wallet/category, detected UPI ID, and user selection state.
  */
 data class ReviewableStatementItem(
     val entry: ParsedStatementEntry,
@@ -55,5 +55,6 @@ data class ReviewableStatementItem(
     val selectedCategoryId: Long,
     val selectedType: String = entry.type,
     val editedTitle: String = entry.title,
+    val upiId: String? = null,
     val isSelected: Boolean = matchStatus == StatementMatchStatus.NEW && entry.isSuccessfulStatus
 )

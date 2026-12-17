@@ -404,4 +404,111 @@ class StatementImportParserTest {
         assertEquals(130_500L, built.amountPaise)
         assertEquals("stmt:ref:632699542605", built.sourceOrderId)
     }
+
+    @Test
+    fun extractsUpiIdAndIgnoresEmailAddresses() {
+        assertEquals(
+            "paytm.xx11lve@pty",
+            StatementImportReconciler.extractUpiId("paytm.xx11lve@pty")
+        )
+        assertEquals(
+            "mab.xxxxxxxxxx30059@axisbank",
+            StatementImportReconciler.extractUpiId("UPI/DR/12345/MAB.xxxxxxxxxx30059@AXISBANK/Note")
+        )
+        assertEquals(
+            null,
+            StatementImportReconciler.extractUpiId("logeshkarur666@gmail.com", "user@gmail")
+        )
+    }
+
+    @Test
+    fun applyCategoryEditDynamicallyUpdatesSameUpiIdAndAllowsIndividualOverride() {
+        val wallets = listOf(WalletEntity(id = 1L, name = "SBI 7648"))
+        val categories = listOf(
+            CategoryEntity(id = 10L, name = "Food", isIncome = false),
+            CategoryEntity(id = 11L, name = "Dining", parentCategoryId = 10L, isIncome = false),
+            CategoryEntity(id = 12L, name = "Shopping", isIncome = false),
+            CategoryEntity(id = 13L, name = "Cashback", isIncome = true)
+        )
+        val safeDate = StatementImportParser.parseDateTimeMillis("16 Nov, 2026", "08:40 AM", istZone) ?: 0L
+
+        val entries = listOf(
+            ParsedStatementEntry("e1", "Tea Shop", "paytm.xx11lve@pty", 6_000L, TxType.EXPENSE, safeDate, referenceId = "100000000001"),
+            ParsedStatementEntry("e2", "Tea Shop", "paytm.xx11lve@pty", 12_000L, TxType.EXPENSE, safeDate + 3_600_000L, referenceId = "100000000002"),
+            ParsedStatementEntry("e3", "Tea Refund", "paytm.xx11lve@pty", 6_000L, TxType.INCOME, safeDate + 7_200_000L, referenceId = "100000000003"),
+            ParsedStatementEntry("e4", "Other Shop", "other@okaxis", 25_000L, TxType.EXPENSE, safeDate + 10_800_000L, referenceId = "100000000004")
+        )
+
+        val reviewed = StatementImportReconciler.reconcile(
+            entries = entries,
+            existingTransactions = emptyList(),
+            wallets = wallets,
+            categories = categories,
+            defaultWalletId = 1L,
+            zoneId = istZone
+        )
+        assertEquals("paytm.xx11lve@pty", reviewed[0].upiId)
+
+        // Tag first item with Food > Dining (id=11) -> dynamically updates e2 (same UPI, expense) but NOT e3 (income) or e4 (different UPI)
+        val (propagated, peerCount) = StatementImportReconciler.applyCategoryEdit(
+            items = reviewed,
+            updatedItem = reviewed[0].copy(selectedCategoryId = 11L),
+            applyToSameUpiId = true
+        )
+        assertEquals(1, peerCount)
+        assertEquals(11L, propagated[0].selectedCategoryId)
+        assertEquals(11L, propagated[1].selectedCategoryId)
+        assertEquals(13L, propagated[2].selectedCategoryId)
+        assertTrue(propagated[3].selectedCategoryId != 11L)
+
+        // Now edit e2 individually with applyToSameUpiId = false -> only e2 changes, e1 stays 11L
+        val (overridden, overridePeers) = StatementImportReconciler.applyCategoryEdit(
+            items = propagated,
+            updatedItem = propagated[1].copy(selectedCategoryId = 12L),
+            applyToSameUpiId = false
+        )
+        assertEquals(0, overridePeers)
+        assertEquals(11L, overridden[0].selectedCategoryId)
+        assertEquals(12L, overridden[1].selectedCategoryId)
+
+        // Subcategory display formatting
+        val catMap = categories.associateBy { it.id }
+        assertTrue(StatementImportReconciler.formatCategoryDisplayName(11L, catMap).contains("Food › Dining"))
+    }
+
+    @Test
+    fun reconcilerAutoAppliesSavedUpiCategoryRuleOnFutureStatements() {
+        val wallets = listOf(WalletEntity(id = 1L, name = "SBI 7648"))
+        val categories = listOf(
+            CategoryEntity(id = 10L, name = "Food", isIncome = false),
+            CategoryEntity(id = 11L, name = "Snacks", parentCategoryId = 10L, isIncome = false),
+            CategoryEntity(id = 12L, name = "Other", isIncome = false)
+        )
+        val safeDate = StatementImportParser.parseDateTimeMillis("17 Nov, 2026", "09:00 AM", istZone) ?: 0L
+        val entry = ParsedStatementEntry(
+            id = "u1",
+            title = "AN C (pty)",
+            rawDetails = "paytm.xx11lve@pty",
+            amountPaise = 6_000L,
+            type = TxType.EXPENSE,
+            dateMillis = safeDate,
+            referenceId = "200000000001"
+        )
+        val savedRules = listOf(
+            AssociatedTitleEntity(id = 1L, title = "paytm.xx11lve@pty", categoryId = 11L, isExactMatch = false)
+        )
+
+        val reviewed = StatementImportReconciler.reconcile(
+            entries = listOf(entry),
+            existingTransactions = emptyList(),
+            wallets = wallets,
+            categories = categories,
+            associatedTitles = savedRules,
+            defaultWalletId = 1L,
+            zoneId = istZone
+        )
+        assertEquals(11L, reviewed[0].selectedCategoryId)
+        val tx = StatementImportReconciler.buildTransactionEntity(reviewed[0])
+        assertTrue(tx.note.contains("UPI: paytm.xx11lve@pty"))
+    }
 }

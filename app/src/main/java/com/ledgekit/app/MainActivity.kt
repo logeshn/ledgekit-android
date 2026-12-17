@@ -883,6 +883,7 @@ class MainActivity : FragmentActivity() {
                                         onBack = { navController.popBackStack() },
                                         onSuppressRelock = { suppressNextRelock = true },
                                         onRelockRestored = { suppressNextRelock = false },
+                                        onSaveUpiCategoryRule = vm::saveUpiCategoryRule,
                                         onImportTransactions = vm::importStatementTransactions
                                     )
                                 }

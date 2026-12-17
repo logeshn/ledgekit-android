@@ -4,6 +4,12 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,6 +38,7 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -40,6 +47,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -102,6 +110,7 @@ fun StatementImportScreen(
     onBack: () -> Unit,
     onSuppressRelock: () -> Unit = {},
     onRelockRestored: () -> Unit = {},
+    onSaveUpiCategoryRule: (String, Long) -> Unit = { _, _ -> },
     onImportTransactions: (List<TransactionEntity>, (Result<Int>) -> Unit) -> Unit
 ) {
     val context = LocalContext.current
@@ -114,6 +123,8 @@ fun StatementImportScreen(
     var warnings by remember { mutableStateOf<List<String>>(emptyList()) }
     var items by remember { mutableStateOf<List<ReviewableStatementItem>>(emptyList()) }
     var activeFilter by remember { mutableStateOf(StatementFilter.ALL) }
+    var ignoreIncome by remember { mutableStateOf(false) }
+    var ignoreExpense by remember { mutableStateOf(false) }
     var globalWalletId by remember(defaultWalletId, wallets) {
         mutableStateOf(
             defaultWalletId?.takeIf { id -> wallets.any { it.id == id } }
@@ -155,11 +166,9 @@ fun StatementImportScreen(
                 }
             }
             items = reconciled
-            activeFilter = if (reconciled.any { it.matchStatus == StatementMatchStatus.NEW }) {
-                StatementFilter.ALL
-            } else {
-                StatementFilter.ALL
-            }
+            activeFilter = StatementFilter.ALL
+            ignoreIncome = false
+            ignoreExpense = false
             isParsing = false
         }
     }
@@ -213,22 +222,35 @@ fun StatementImportScreen(
         )
     }
 
-    val filteredItems = remember(items, activeFilter) {
-        when (activeFilter) {
-            StatementFilter.ALL -> items
-            StatementFilter.NEW -> items.filter { it.matchStatus == StatementMatchStatus.NEW }
-            StatementFilter.EXPENSE -> items.filter { it.selectedType == TxType.EXPENSE }
-            StatementFilter.INCOME -> items.filter { it.selectedType == TxType.INCOME }
-            StatementFilter.TRANSFER -> items.filter { it.selectedType == TxType.TRANSFER }
-            StatementFilter.DUPLICATES -> items.filter {
-                it.matchStatus == StatementMatchStatus.DUPLICATE_REFERENCE ||
-                    it.matchStatus == StatementMatchStatus.POSSIBLE_DUPLICATE
+    val filteredItems = remember(items, activeFilter, ignoreIncome, ignoreExpense) {
+        items.filter { item ->
+            val excludedByIgnore = (ignoreIncome && item.selectedType == TxType.INCOME) ||
+                (ignoreExpense && item.selectedType == TxType.EXPENSE)
+            if (excludedByIgnore) return@filter false
+            when (activeFilter) {
+                StatementFilter.ALL -> true
+                StatementFilter.NEW -> item.matchStatus == StatementMatchStatus.NEW
+                StatementFilter.EXPENSE -> item.selectedType == TxType.EXPENSE
+                StatementFilter.INCOME -> item.selectedType == TxType.INCOME
+                StatementFilter.TRANSFER -> item.selectedType == TxType.TRANSFER
+                StatementFilter.DUPLICATES -> item.matchStatus == StatementMatchStatus.DUPLICATE_REFERENCE ||
+                    item.matchStatus == StatementMatchStatus.POSSIBLE_DUPLICATE
             }
         }
     }
 
     val selectedItems = remember(items) { items.filter { it.isSelected } }
     val newCount = remember(items) { items.count { it.matchStatus == StatementMatchStatus.NEW } }
+    val visibleNewCount = remember(items, ignoreIncome, ignoreExpense) {
+        items.count { item ->
+            item.matchStatus == StatementMatchStatus.NEW &&
+                item.entry.isSuccessfulStatus &&
+                !(ignoreIncome && item.selectedType == TxType.INCOME) &&
+                !(ignoreExpense && item.selectedType == TxType.EXPENSE)
+        }
+    }
+    val incomeCount = remember(items) { items.count { it.selectedType == TxType.INCOME } }
+    val expenseCount = remember(items) { items.count { it.selectedType == TxType.EXPENSE } }
     val dupCount = remember(items) {
         items.count {
             it.matchStatus == StatementMatchStatus.DUPLICATE_REFERENCE ||
@@ -242,7 +264,13 @@ fun StatementImportScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Import Payment Statements", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text(
+                            text = "Import Statements",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         if (loadedFileName != null) {
                             Text(
                                 text = loadedFileName.orEmpty(),
@@ -451,9 +479,87 @@ fun StatementImportScreen(
                         }
                     }
 
-                    // Filter Chips + Bulk Select Actions
+                    // Ignore Income / Ignore Expense + Filter Chips + Bulk Select Actions
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(
+                                    selected = ignoreIncome,
+                                    onClick = {
+                                        val next = !ignoreIncome
+                                        ignoreIncome = next
+                                        if (next) {
+                                            items = items.map {
+                                                if (it.selectedType == TxType.INCOME) it.copy(isSelected = false) else it
+                                            }
+                                        }
+                                    },
+                                    leadingIcon = if (ignoreIncome) {
+                                        {
+                                            Icon(
+                                                Icons.Default.VisibilityOff,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = LedgeKitDesign.colors.textWarning.copy(alpha = 0.16f),
+                                        selectedLabelColor = LedgeKitDesign.colors.textWarning,
+                                        selectedLeadingIconColor = LedgeKitDesign.colors.textWarning
+                                    ),
+                                    label = {
+                                        Text(
+                                            text = "Ignore Income ($incomeCount)",
+                                            fontSize = 12.sp,
+                                            fontWeight = if (ignoreIncome) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                FilterChip(
+                                    selected = ignoreExpense,
+                                    onClick = {
+                                        val next = !ignoreExpense
+                                        ignoreExpense = next
+                                        if (next) {
+                                            items = items.map {
+                                                if (it.selectedType == TxType.EXPENSE) it.copy(isSelected = false) else it
+                                            }
+                                        }
+                                    },
+                                    leadingIcon = if (ignoreExpense) {
+                                        {
+                                            Icon(
+                                                Icons.Default.VisibilityOff,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = LedgeKitDesign.colors.textError.copy(alpha = 0.16f),
+                                        selectedLabelColor = LedgeKitDesign.colors.textError,
+                                        selectedLeadingIconColor = LedgeKitDesign.colors.textError
+                                    ),
+                                    label = {
+                                        Text(
+                                            text = "Ignore Expense ($expenseCount)",
+                                            fontSize = 12.sp,
+                                            fontWeight = if (ignoreExpense) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+
                             Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -473,15 +579,18 @@ fun StatementImportScreen(
                                 FilledTonalButton(
                                     onClick = {
                                         items = items.map {
+                                            val ignored = (ignoreIncome && it.selectedType == TxType.INCOME) ||
+                                                (ignoreExpense && it.selectedType == TxType.EXPENSE)
                                             it.copy(
-                                                isSelected = it.matchStatus == StatementMatchStatus.NEW &&
+                                                isSelected = !ignored &&
+                                                    it.matchStatus == StatementMatchStatus.NEW &&
                                                     it.entry.isSuccessfulStatus
                                             )
                                         }
                                     },
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Select New ($newCount)", fontSize = 12.sp)
+                                    Text("Select New ($visibleNewCount)", fontSize = 12.sp)
                                 }
                                 OutlinedButton(
                                     onClick = { items = items.map { it.copy(isSelected = false) } },
@@ -499,7 +608,10 @@ fun StatementImportScreen(
                             item = item,
                             walletName = walletMap[item.selectedWalletId]?.name ?: "Account",
                             currencySymbol = walletMap[item.selectedWalletId]?.currencySymbol ?: "₹",
-                            categoryName = categoryMap[item.selectedCategoryId]?.name ?: "Uncategorized",
+                            categoryDisplay = StatementImportReconciler.formatCategoryDisplayName(
+                                item.selectedCategoryId,
+                                categoryMap
+                            ),
                             onToggleSelect = { checked ->
                                 items = items.map {
                                     if (it.entry.id == item.entry.id) it.copy(isSelected = checked) else it
@@ -538,13 +650,46 @@ fun StatementImportScreen(
     }
 
     editingItem?.let { current ->
+        val peerCount = remember(items, current) {
+            val targetUpi = current.upiId?.lowercase()
+            if (targetUpi.isNullOrBlank()) {
+                0
+            } else {
+                val isInc = current.selectedType == TxType.INCOME
+                items.count { other ->
+                    other.entry.id != current.entry.id &&
+                        other.upiId?.equals(targetUpi, ignoreCase = true) == true &&
+                        (other.selectedType == TxType.INCOME) == isInc
+                }
+            }
+        }
         EditStatementItemDialog(
             item = current,
             wallets = wallets,
             categories = categories,
+            sameUpiPeerCount = peerCount,
             onDismiss = { editingItem = null },
-            onSave = { updated ->
-                items = items.map { if (it.entry.id == updated.entry.id) updated else it }
+            onSave = { updated, applyToSameUpi ->
+                val (nextItems, autoUpdatedPeers) = StatementImportReconciler.applyCategoryEdit(
+                    items = items,
+                    updatedItem = updated,
+                    applyToSameUpiId = applyToSameUpi
+                )
+                items = nextItems
+                if (applyToSameUpi && !updated.upiId.isNullOrBlank()) {
+                    onSaveUpiCategoryRule(updated.upiId, updated.selectedCategoryId)
+                }
+                if (autoUpdatedPeers > 0 && !updated.upiId.isNullOrBlank()) {
+                    val catName = StatementImportReconciler.formatCategoryDisplayName(
+                        updated.selectedCategoryId,
+                        categoryMap
+                    )
+                    Toast.makeText(
+                        context,
+                        "Auto-tagged ${autoUpdatedPeers + 1} transactions (${updated.upiId}) as $catName",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
                 editingItem = null
             }
         )
@@ -585,7 +730,7 @@ private fun StatementImportEmptyView(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Supports PDF, CSV, Excel (.xlsx), TSV, HTML & text exports from Google Pay, BHIM, PhonePe, Paytm, Amazon Pay & bank statements.",
+            text = "Supports PDF, CSV, Excel (.xlsx), TSV, HTML & text exports from Google Pay, BHIM, PhonePe, CRED, Paytm, Amazon Pay & bank statements.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -648,7 +793,7 @@ private fun StatementCandidateRow(
     item: ReviewableStatementItem,
     walletName: String,
     currencySymbol: String,
-    categoryName: String,
+    categoryDisplay: String,
     onToggleSelect: (Boolean) -> Unit,
     onEdit: () -> Unit
 ) {
@@ -668,24 +813,29 @@ private fun StatementCandidateRow(
         StatementMatchStatus.POSSIBLE_DUPLICATE -> LedgeKitDesign.colors.textWarning
         StatementMatchStatus.SKIPPED_STATUS -> LedgeKitDesign.colors.textError
     }
+    val cardContainer by animateColorAsState(
+        targetValue = if (item.isSelected) {
+            MaterialTheme.colorScheme.surface
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        },
+        animationSpec = tween(180),
+        label = "rowBg"
+    )
+    val cardBorder by animateColorAsState(
+        targetValue = if (item.isSelected) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        },
+        animationSpec = tween(180),
+        label = "rowBorder"
+    )
 
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (item.isSelected) {
-                MaterialTheme.colorScheme.surface
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-            }
-        ),
-        border = BorderStroke(
-            width = if (item.isSelected) 1.2.dp else 0.7.dp,
-            color = if (item.isSelected) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            }
-        ),
+        colors = CardDefaults.cardColors(containerColor = cardContainer),
+        border = BorderStroke(width = if (item.isSelected) 1.2.dp else 0.7.dp, color = cardBorder),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onToggleSelect(!item.isSelected) }
@@ -738,17 +888,26 @@ private fun StatementCandidateRow(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onEdit() },
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "$walletName • $categoryName",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    AnimatedContent(
+                        targetState = "$walletName • $categoryDisplay",
+                        transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) },
+                        label = "rowCategoryAnim"
+                    ) { labelText ->
+                        Text(
+                            text = labelText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -777,6 +936,7 @@ private fun StatementCandidateRow(
             }
 
             val metaParts = buildList {
+                if (!item.upiId.isNullOrBlank()) add("UPI: ${item.upiId}")
                 if (!item.entry.referenceId.isNullOrBlank()) add("Ref: ${item.entry.referenceId}")
                 if (!item.entry.accountHint.isNullOrBlank()) add(item.entry.accountHint)
                 if (!item.matchReason.isNullOrBlank()) add(item.matchReason)

@@ -471,6 +471,9 @@ class FinanceViewModel(
     fun updateTransaction(tx: TransactionEntity) = viewModelScope.launch {
         if (!Money.isValidAmount(tx.amount)) return@launch
         repository.updateTransactionSynced(tx)
+        StatementImportReconciler.extractUpiId(tx.title, tx.note)?.let { upiId ->
+            upsertAssociatedTitleInternal(upiId, tx.categoryId, isExactMatch = false)
+        }
     }
     fun markTransactionPaid(tx: TransactionEntity) = viewModelScope.launch { repository.updateTransactionSynced(tx.copy(isPaid = true)) }
 
@@ -571,6 +574,9 @@ class FinanceViewModel(
         if (!Money.isValidAmount(tx.amount)) return@launch
         val targetCatId = resolveTargetCategoryId(parentCategoryName, subCategoryName, tx.categoryId, tx.type == TxType.INCOME)
         repository.updateTransactionSynced(tx.copy(categoryId = targetCatId))
+        StatementImportReconciler.extractUpiId(tx.title, tx.note)?.let { upiId ->
+            upsertAssociatedTitleInternal(upiId, targetCatId, isExactMatch = false)
+        }
     }
 
     fun mergeCategories(fromCategoryId: Long, toCategoryId: Long, onResult: (Boolean, String) -> Unit = { _, _ -> }) = viewModelScope.launch {
@@ -698,6 +704,33 @@ class FinanceViewModel(
         }
     }
     fun deleteAssociatedTitle(id: Long) = viewModelScope.launch { dao.deleteAssociatedTitleById(id) }
+
+    fun saveUpiCategoryRule(upiId: String, categoryId: Long) = viewModelScope.launch {
+        val cleanUpi = Money.sanitizeText(upiId).trim().lowercase()
+        if (cleanUpi.isNotBlank()) {
+            upsertAssociatedTitleInternal(cleanUpi, categoryId, isExactMatch = false)
+        }
+    }
+
+    private suspend fun upsertAssociatedTitleInternal(
+        key: String,
+        categoryId: Long,
+        isExactMatch: Boolean
+    ) {
+        val clean = Money.sanitizeText(key).trim()
+        if (clean.isBlank()) return
+        val existing = dao.getAssociatedTitlesOnce()
+            .filter { it.title.trim().equals(clean, ignoreCase = true) }
+        if (existing.size == 1 && existing.first().categoryId == categoryId) return
+        existing.forEach { dao.deleteAssociatedTitleById(it.id) }
+        dao.insertAssociatedTitle(
+            AssociatedTitleEntity(
+                title = clean,
+                categoryId = categoryId,
+                isExactMatch = isExactMatch
+            )
+        )
+    }
 
     fun updateBudget(budget: BudgetEntity) = viewModelScope.launch {
         val cleanName = Money.sanitizeText(budget.name)

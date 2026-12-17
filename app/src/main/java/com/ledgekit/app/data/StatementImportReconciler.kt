@@ -8,13 +8,90 @@ import kotlin.math.abs
 
 /**
  * Reconciles parsed statement entries against existing LedgeKit transactions,
- * wallets, categories, and associated title rules without mutating the database.
+ * wallets, categories, and associated title / UPI ID rules without mutating the database.
  */
 object StatementImportReconciler {
 
     private val REF_NUMBER_REGEX = Regex("\\b[0-9]{10,20}\\b")
     private val LAST_FOUR_REGEX = Regex("(?<!\\d)(\\d{4})(?!\\d)")
+    private val UPI_ID_REGEX = Regex(
+        "(?i)(?<![a-z0-9._-])([a-z0-9][a-z0-9._-]{1,63}@[a-z][a-z0-9]{1,24})(?![a-z0-9.])"
+    )
+    private val EMAIL_PROVIDER_HANDLES = setOf(
+        "gmail", "yahoo", "outlook", "hotmail", "icloud", "protonmail",
+        "live", "msn", "ymail", "rediffmail", "aol", "zoho"
+    )
     private const val FUZZY_DUPLICATE_WINDOW_MS = 36L * 60L * 60L * 1000L
+
+    /**
+     * Extracts and normalizes (lowercase) the first UPI ID (e.g. `merchant@okaxis`,
+     * `paytm.xx11lve@pty`) from the given text fields, ignoring email addresses.
+     */
+    fun extractUpiId(vararg texts: String?): String? {
+        for (raw in texts) {
+            if (raw.isNullOrBlank()) continue
+            for (match in UPI_ID_REGEX.findAll(raw)) {
+                val candidate = match.groupValues[1].trim().lowercase(Locale.US)
+                val handle = candidate.substringAfter('@', "")
+                if (handle.isNotEmpty() && handle !in EMAIL_PROVIDER_HANDLES) {
+                    return candidate
+                }
+            }
+        }
+        return null
+    }
+
+    /**
+     * Formats a category or subcategory for display with its emoji and parent path
+     * (e.g. `🍽️ Food › Dining` or `🍽️ Food`).
+     */
+    fun formatCategoryDisplayName(
+        categoryId: Long,
+        categoryMap: Map<Long, CategoryEntity>
+    ): String {
+        val cat = categoryMap[categoryId] ?: return "Uncategorized"
+        val emoji = CategoryEmojiHelper.emojiFor(cat)
+        val parentName = cat.parentCategoryId?.let { categoryMap[it]?.name }
+        return if (!parentName.isNullOrBlank()) {
+            "$emoji $parentName › ${cat.name}"
+        } else {
+            "$emoji ${cat.name}"
+        }
+    }
+
+    /**
+     * Applies an edited item to the review list. When [applyToSameUpiId] is true and the item
+     * has a detected UPI ID, all other rows sharing the same normalized UPI ID and matching
+     * income/expense polarity automatically receive the same category, while remaining editable.
+     *
+     * @return updated list and the number of *other* items whose category was auto-updated.
+     */
+    fun applyCategoryEdit(
+        items: List<ReviewableStatementItem>,
+        updatedItem: ReviewableStatementItem,
+        applyToSameUpiId: Boolean = true
+    ): Pair<List<ReviewableStatementItem>, Int> {
+        val targetUpi = updatedItem.upiId?.trim()?.lowercase(Locale.US)?.takeIf { it.isNotEmpty() }
+        val targetIsIncome = updatedItem.selectedType == TxType.INCOME
+        var peerUpdatedCount = 0
+
+        val updatedList = items.map { existing ->
+            when {
+                existing.entry.id == updatedItem.entry.id -> updatedItem
+                applyToSameUpiId &&
+                    targetUpi != null &&
+                    existing.upiId?.trim()?.lowercase(Locale.US) == targetUpi &&
+                    (existing.selectedType == TxType.INCOME) == targetIsIncome -> {
+                    if (existing.selectedCategoryId != updatedItem.selectedCategoryId) {
+                        peerUpdatedCount++
+                    }
+                    existing.copy(selectedCategoryId = updatedItem.selectedCategoryId)
+                }
+                else -> existing
+            }
+        }
+        return updatedList to peerUpdatedCount
+    }
 
     fun buildSourceOrderId(
         entry: ParsedStatementEntry,
@@ -52,7 +129,10 @@ object StatementImportReconciler {
             .toHashSet()
 
         val existingNoteRefs = HashSet<String>()
-        for (tx in existingTransactions) {
+        val existingUpiCategoryHistory = HashMap<Pair<String, Boolean>, Long>()
+        val validCategoryIds = categories.map { it.id }.toHashSet()
+
+        for (tx in existingTransactions.sortedByDescending { it.dateMillis }) {
             if (tx.note.isNotBlank()) {
                 REF_NUMBER_REGEX.findAll(tx.note).forEach { m ->
                     existingNoteRefs.add(m.value)
@@ -61,6 +141,11 @@ object StatementImportReconciler {
             val srcId = tx.sourceOrderId.orEmpty()
             if (srcId.startsWith("stmt:ref:", ignoreCase = true)) {
                 existingNoteRefs.add(srcId.substringAfter("stmt:ref:").lowercase(Locale.US))
+            }
+            val txUpi = extractUpiId(tx.title, tx.note)
+            if (txUpi != null && tx.categoryId in validCategoryIds) {
+                val key = txUpi to (tx.type == TxType.INCOME)
+                existingUpiCategoryHistory.putIfAbsent(key, tx.categoryId)
             }
         }
 
@@ -95,6 +180,7 @@ object StatementImportReconciler {
                 }
             }
 
+            val detectedUpiId = extractUpiId(entry.rawDetails, entry.title)
             val matchedWalletId = matchWalletId(entry.accountHint, wallets) ?: fallbackWalletId
             val matchedToWalletId = if (entry.type == TxType.TRANSFER) {
                 matchWalletId(entry.toAccountHint, wallets)?.takeUnless { it == matchedWalletId }
@@ -105,7 +191,9 @@ object StatementImportReconciler {
             val suggestedCatId = resolveCategoryId(
                 entry = entry,
                 categories = categories,
-                associatedTitles = associatedTitles
+                associatedTitles = associatedTitles,
+                detectedUpiId = detectedUpiId,
+                existingUpiCategoryHistory = existingUpiCategoryHistory
             )
 
             ReviewableStatementItem(
@@ -118,6 +206,7 @@ object StatementImportReconciler {
                 selectedCategoryId = suggestedCatId,
                 selectedType = entry.type,
                 editedTitle = entry.title,
+                upiId = detectedUpiId,
                 isSelected = matchStatus == StatementMatchStatus.NEW && entry.isSuccessfulStatus
             )
         }
@@ -129,12 +218,15 @@ object StatementImportReconciler {
             .ifBlank { "Payment" }
         val noteParts = buildList {
             add("Imported from ${entry.sourceApp}")
+            if (!item.upiId.isNullOrBlank()) add("UPI: ${item.upiId}")
             if (!entry.referenceId.isNullOrBlank()) add("Ref: ${entry.referenceId}")
             if (!entry.secondaryRefId.isNullOrBlank() && entry.secondaryRefId != entry.referenceId) {
                 add("Txn: ${entry.secondaryRefId}")
             }
             if (!entry.accountHint.isNullOrBlank()) add("Account: ${entry.accountHint}")
-            if (entry.rawDetails.isNotBlank() && !entry.rawDetails.equals(cleanTitle, ignoreCase = true)) {
+            val detailsAlreadyCovered = entry.rawDetails.equals(cleanTitle, ignoreCase = true) ||
+                (!item.upiId.isNullOrBlank() && entry.rawDetails.equals(item.upiId, ignoreCase = true))
+            if (entry.rawDetails.isNotBlank() && !detailsAlreadyCovered) {
                 add(entry.rawDetails.take(160))
             }
         }
@@ -211,25 +303,42 @@ object StatementImportReconciler {
     internal fun resolveCategoryId(
         entry: ParsedStatementEntry,
         categories: List<CategoryEntity>,
-        associatedTitles: List<AssociatedTitleEntity>
+        associatedTitles: List<AssociatedTitleEntity>,
+        detectedUpiId: String? = extractUpiId(entry.rawDetails, entry.title),
+        existingUpiCategoryHistory: Map<Pair<String, Boolean>, Long> = emptyMap()
     ): Long {
         if (categories.isEmpty()) return 1L
         val isIncome = entry.type == TxType.INCOME
+        val categoryById = categories.associateBy { it.id }
         val titleLower = entry.title.lowercase(Locale.US)
         val detailsLower = "${entry.title} ${entry.rawDetails}".lowercase(Locale.US)
 
-        // 1. User's AssociatedTitle auto-rules
-        associatedTitles.firstOrNull { rule ->
-            val key = rule.title.trim().lowercase(Locale.US)
-            key.isNotEmpty() && if (rule.isExactMatch) titleLower == key else detailsLower.contains(key)
-        }?.let { matched ->
-            if (categories.any { it.id == matched.categoryId }) return matched.categoryId
+        // 1. Learned UPI ID rules (explicit AssociatedTitle rules first, then recent transaction history)
+        if (!detectedUpiId.isNullOrBlank()) {
+            associatedTitles.lastOrNull { rule ->
+                rule.title.trim().equals(detectedUpiId, ignoreCase = true) &&
+                    categoryById[rule.categoryId]?.isIncome == isIncome
+            }?.let { return it.categoryId }
+
+            existingUpiCategoryHistory[detectedUpiId to isIncome]?.let { histCatId ->
+                if (categoryById[histCatId]?.isIncome == isIncome) return histCatId
+            }
         }
 
-        // 2. Shared BackupAndCsvManager smart rules
+        // 2. User's AssociatedTitle auto-rules
+        associatedTitles.lastOrNull { rule ->
+            val key = rule.title.trim().lowercase(Locale.US)
+            key.isNotEmpty() &&
+                categoryById[rule.categoryId] != null &&
+                if (rule.isExactMatch) titleLower == key else detailsLower.contains(key)
+        }?.let { matched ->
+            return matched.categoryId
+        }
+
+        // 3. Shared BackupAndCsvManager smart rules
         BackupAndCsvManager.suggestCategoryId(detailsLower, categories, isIncome)?.let { return it }
 
-        // 3. Extended UPI / utility / telecom / reward heuristics
+        // 4. Extended UPI / utility / telecom / reward heuristics
         val pool = categories.filter { it.isIncome == isIncome }.ifEmpty { categories }
         val extendedMatch = if (isIncome) {
             when {
@@ -269,7 +378,7 @@ object StatementImportReconciler {
         }
         if (extendedMatch != null) return extendedMatch.id
 
-        // 4. Fallback to first matching income/expense category
+        // 5. Fallback to first matching income/expense category
         val fallback = pool.firstOrNull {
             it.name.equals("Other", ignoreCase = true) ||
                 it.name.equals("Other Income", ignoreCase = true) ||
