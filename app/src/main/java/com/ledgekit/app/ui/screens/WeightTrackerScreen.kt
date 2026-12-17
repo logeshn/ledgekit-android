@@ -2,13 +2,10 @@ package com.ledgekit.app.ui.screens
 
 import androidx.compose.ui.res.stringResource
 import com.ledgekit.app.R
-
 import com.ledgekit.app.ui.theme.D3Colors
-
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import android.app.DatePickerDialog
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -24,8 +21,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -44,7 +39,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.AutoBackupFrequency
@@ -63,9 +57,6 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
 import com.ledgekit.app.data.DateTimeFormatters
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.abs
 
@@ -821,146 +812,28 @@ fun WeightTrackerScreen(
         }
     }
 
-    // Log / Edit Weight Dialog (with Calendar Date Picker)
+    // Log / Edit Weight Dialog (Extracted to WeightLogEntryDialog.kt)
     if (showLogDialog) {
-        var weightText by remember(editingEntry) {
-            mutableStateOf(editingEntry?.weightKg?.let { String.format(Locale.US, "%.1f", it) } ?: "")
-        }
-        var pickedDateMillis by remember(editingEntry) {
-            mutableLongStateOf(editingEntry?.dateMillis ?: System.currentTimeMillis())
-        }
-        var noteText by remember(editingEntry) { mutableStateOf(editingEntry?.note ?: "") }
-        val liveW = weightText.toDoubleOrNull()
-        val liveBmi = WeightTrackerStore.computeBmi(liveW, selectedProfile.heightCm)
-
-        AlertDialog(
-            onDismissRequest = {
+        WeightLogEntryDialog(
+            selectedPerson = selectedPerson,
+            selectedProfile = selectedProfile,
+            editingEntry = editingEntry,
+            onSave = { item ->
+                scope.launch {
+                    snapshot = WeightTrackerStore.upsertEntrySuspend(context, item)
+                    shadowSavedAt = withContext(Dispatchers.IO) { WeightTrackerStore.lastShadowBackupMillis(context) }
+                    Toast.makeText(
+                        context,
+                        "Saved ${String.format(Locale.US, "%.1f", item.weightKg)} kg & mirrored locally",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
                 showLogDialog = false
                 editingEntry = null
             },
-            containerColor = D3Colors.DarkBgCard,
-            titleContentColor = D3Colors.DarkTextPrimary,
-            textContentColor = D3Colors.DarkTextSecondary,
-            title = {
-                Text(
-                    text = if (editingEntry == null) "Log Weight ($selectedPerson)" else "Edit Entry ($selectedPerson)",
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedTextField(
-                        value = weightText,
-                        onValueChange = { weightText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text("Weight (kg)") },
-                        placeholder = { Text("e.g., 72.5") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    if (liveBmi != null) {
-                        Text(
-                            text = String.format(Locale.US, "BMI: %.1f (%s)", liveBmi.bmi, liveBmi.category),
-                            color = LedgeKitDesign.colors.textSuccess,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = D3Colors.DarkBgElevated,
-                        border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                val zone = ZoneId.systemDefault()
-                                val current = Instant.ofEpochMilli(pickedDateMillis).atZone(zone).toLocalDate()
-                                DatePickerDialog(
-                                    context,
-                                    { _, y, m, d ->
-                                        pickedDateMillis = LocalDate.of(y, m + 1, d)
-                                            .atTime(8, 0)
-                                            .atZone(zone)
-                                            .toInstant()
-                                            .toEpochMilli()
-                                    },
-                                    current.year,
-                                    current.monthValue - 1,
-                                    current.dayOfMonth
-                                ).show()
-                            }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = LedgeKitDesign.colors.textInfo, modifier = Modifier.size(18.dp))
-                                Text("Date", color = LedgeKitDesign.colors.textSecondary, fontSize = 13.sp)
-                            }
-                            Text(DateTimeFormatters.formatDayMonthYear(pickedDateMillis), color = D3Colors.DarkTextPrimary, fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = noteText,
-                        onValueChange = { noteText = it },
-                        label = { Text("Note (optional)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val w = weightText.toDoubleOrNull() ?: 0.0
-                        if (!w.isFinite() || w <= 0.0 || w > 400.0) {
-                            Toast.makeText(context, "Enter a valid weight in kg", Toast.LENGTH_SHORT).show()
-                            return@Button
-                        }
-                        val item = (editingEntry ?: WeightEntry(
-                            personName = selectedPerson,
-                            dateMillis = pickedDateMillis,
-                            weightKg = w
-                        )).copy(
-                            personName = selectedPerson,
-                            dateMillis = pickedDateMillis,
-                            weightKg = w,
-                            note = noteText.trim()
-                        )
-                        scope.launch {
-                            snapshot = WeightTrackerStore.upsertEntrySuspend(context, item)
-                            shadowSavedAt = withContext(Dispatchers.IO) { WeightTrackerStore.lastShadowBackupMillis(context) }
-                            Toast.makeText(context, "Saved ${String.format(Locale.US, "%.1f", w)} kg & mirrored locally", Toast.LENGTH_SHORT).show()
-                        }
-                        showLogDialog = false
-                        editingEntry = null
-                    }
-                ) {
-                    Text("Save")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showLogDialog = false
-                        editingEntry = null
-                    }
-                ) {
-                    Text("Cancel")
-                }
+            onDismiss = {
+                showLogDialog = false
+                editingEntry = null
             }
         )
     }

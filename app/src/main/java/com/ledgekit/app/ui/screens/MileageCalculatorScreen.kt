@@ -2,11 +2,8 @@ package com.ledgekit.app.ui.screens
 
 import androidx.compose.ui.res.stringResource
 import com.ledgekit.app.R
-
 import com.ledgekit.app.ui.components.TactileVelocityTokens
-
 import com.ledgekit.app.ui.theme.D3Colors
-
 import kotlinx.coroutines.launch
 import android.widget.Toast
 import android.net.Uri
@@ -539,137 +536,20 @@ fun MileageCalculatorScreen(
                         }
                     }
 
-                    // Card 2: Trip Fuel & Cost Estimator (with Rider Split)
+                    // Card 2: Trip Fuel & Cost Estimator (Extracted to MileageTripCostAndDialogsHost.kt)
                     item {
-                        val tripDist = (tripDistInput.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
-                        val tripMil = (tripMileageInput.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
-                        val tripPrice = (tripFuelPriceInput.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
-                        val neededLiters = if (tripDist > 0.0 && tripMil > 0.0) tripDist / tripMil else 0.0
-                        val estCost = neededLiters * tripPrice
-                        val perRiderCost = if (ridersCount > 0) estCost / ridersCount else estCost
-
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = D3Colors.DarkBgCard,
-                            border = BorderStroke(0.9.dp, D3Colors.DarkBorderStrong),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(Icons.Default.Route, contentDescription = null, tint = D3Colors.SignalBright, modifier = Modifier.size(18.dp))
-                                    Text("Trip Fuel & Cost Estimator", color = D3Colors.DarkTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    OutlinedTextField(
-                                        value = tripDistInput,
-                                        onValueChange = { tripDistInput = it },
-                                        label = { Text("Trip (km)", fontSize = 11.sp) },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    OutlinedTextField(
-                                        value = tripMileageInput,
-                                        onValueChange = { tripMileageInput = it },
-                                        label = { Text("km/L", fontSize = 11.sp) },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.weight(0.9f)
-                                    )
-                                    OutlinedTextField(
-                                        value = tripFuelPriceInput,
-                                        onValueChange = { tripFuelPriceInput = it },
-                                        label = { Text("$currencySymbol/L", fontSize = 11.sp) },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.weight(0.9f)
-                                    )
-                                }
-
-                                // Split by riders
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("Split fuel cost between riders:", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        (1..5).forEach { cnt ->
-                                            val isSel = ridersCount == cnt
-                                            Surface(
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = if (isSel) D3Colors.SignalPrimary else D3Colors.DarkBgElevated,
-                                                modifier = Modifier.clickable { ridersCount = cnt }
-                                            ) {
-                                                Text(
-                                                    text = "$cnt",
-                                                    color = if (isSel) Color.White else D3Colors.DarkTextPrimary,
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = D3Colors.SignalPrimary.copy(alpha = 0.10f),
-                                    border = BorderStroke(1.dp, D3Colors.SignalPrimary.copy(alpha = 0.5f)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column {
-                                            Text("ESTIMATED COST", color = LedgeKitDesign.colors.textInfo, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                            Text(
-                                                text = if (estCost > 0.0) formatINR(estCost, currencySymbol) else "—",
-                                                color = D3Colors.DarkTextPrimary,
-                                                fontSize = 20.sp,
-                                                fontWeight = FontWeight.ExtraBold
-                                            )
-                                            Text(
-                                                text = if (neededLiters > 0.0) String.format(Locale.US, "Fuel needed: %.2f L", neededLiters) else "Enter trip distance",
-                                                color = LedgeKitDesign.colors.textSecondary,
-                                                fontSize = 11.sp
-                                            )
-                                        }
-                                        if (ridersCount > 1 && estCost > 0.0) {
-                                            Column(horizontalAlignment = Alignment.End) {
-                                                Text("PER PERSON ($ridersCount)", color = LedgeKitDesign.colors.textSuccess, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                                Text(
-                                                    text = formatINR(perRiderCost, currencySymbol),
-                                                    color = LedgeKitDesign.colors.textSuccess,
-                                                    fontSize = 18.sp,
-                                                    fontWeight = FontWeight.ExtraBold
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        MileageTripCostEstimatorCard(
+                            tripDistInput = tripDistInput,
+                            onTripDistChange = { tripDistInput = it },
+                            tripMileageInput = tripMileageInput,
+                            onTripMileageChange = { tripMileageInput = it },
+                            tripFuelPriceInput = tripFuelPriceInput,
+                            onTripFuelPriceChange = { tripFuelPriceInput = it },
+                            ridersCount = ridersCount,
+                            onRidersCountChange = { ridersCount = it },
+                            currencySymbol = currencySymbol
+                        )
                     }
-
                     item { Spacer(Modifier.height(28.dp)) }
                 }
             } else {
@@ -1061,144 +941,58 @@ fun MileageCalculatorScreen(
         }
     }
 
-    // ==================== DIALOGS (EXTRACTED TO MileageCalculatorDialogs.kt) ====================
-    if (showLogFillDialog) {
-        LogFuelFillDialog(
-            context = context,
-            selectedVehicle = selectedVehicle,
-            selectedProfile = selectedProfile,
-            summary = summary,
-            selectedTripFilter = selectedTripFilter,
-            logFillOdoInput = logFillOdoInput,
-            onLogFillOdoChange = { logFillOdoInput = it },
-            activeCurrencySymbol = currencySymbol,
-            activeWalletId = activeWalletId,
-            defaultFuelCategoryId = defaultFuelCategoryId,
-            onRequestSpeedometerScan = { requestSpeedometerScan(OdoScanTarget.LOG_FILL_ODO) },
-            onSaveEntry = { entry, ledgerTx ->
-                scope.launch {
-                    entries = MileageStore.addEntrySuspend(context, entry)
-                    vehicleProfiles = MileageStore.loadVehicleProfilesSuspend(context)
-                }
-                if (ledgerTx != null) {
-                    onLogFuelExpenseToLedger(ledgerTx)
-                }
-                logFillOdoInput = ""
-                showLogFillDialog = false
-                Toast.makeText(context, "Fuel fill-up saved!", Toast.LENGTH_SHORT).show()
-            },
-            onDismiss = { showLogFillDialog = false }
-        )
-    }
-
-    if (showAddVehicleDialog) {
-        AddVehicleDialog(
-            newVehicleInput = newVehicleInput,
-            onNewVehicleInputChange = { newVehicleInput = it },
-            onAdd = { profile ->
-                scope.launch {
-                    vehicleProfiles = MileageStore.addVehicleProfileSuspend(context, profile)
-                }
-                selectedVehicle = profile.name
-                newVehicleInput = ""
-                showAddVehicleDialog = false
-            },
-            onDismiss = { showAddVehicleDialog = false }
-        )
-    }
-
-    if (showEditVehicleDialog) {
-        EditVehicleDialog(
-            context = context,
-            selectedProfile = selectedProfile,
-            canDelete = vehicleProfiles.size > 1,
-            onSave = { oldVehicleName, updatedProfile ->
-                scope.launch {
-                    val (updatedProfiles, updatedEntries) = MileageStore.updateVehicleProfileSuspend(
-                        context = context,
-                        oldName = oldVehicleName,
-                        updatedProfile = updatedProfile
-                    )
-                    vehicleProfiles = updatedProfiles
-                    entries = updatedEntries
-                    selectedVehicle = updatedProfile.name
-                    Toast.makeText(context, "Updated ${updatedProfile.name}!", Toast.LENGTH_SHORT).show()
-                }
-                showEditVehicleDialog = false
-            },
-            onDelete = { toDelete ->
-                scope.launch {
-                    val updated = MileageStore.deleteVehicleProfileSuspend(context, toDelete)
-                    vehicleProfiles = updated
-                    entries = MileageStore.loadEntriesSuspend(context)
-                    selectedVehicle = updated.first().name
-                    Toast.makeText(context, "Vehicle removed", Toast.LENGTH_SHORT).show()
-                }
-                showEditVehicleDialog = false
-            },
-            onDismiss = { showEditVehicleDialog = false }
-        )
-    }
-
-    if (showGuide) {
-        MileageWalkthroughDialog(
-            onDismiss = {
-                scope.launch { WalkthroughPrefs.markSeenSuspend(context, "mileage_calculator") }
-                showGuide = false
+    // ==================== DIALOGS (EXTRACTED TO MileageTripCostAndDialogsHost.kt) ====================
+    MileageCalculatorDialogsHost(
+        context = context,
+        scope = scope,
+        selectedVehicle = selectedVehicle,
+        selectedProfile = selectedProfile,
+        vehicleProfiles = vehicleProfiles,
+        summary = summary,
+        selectedTripFilter = selectedTripFilter,
+        currencySymbol = currencySymbol,
+        activeWalletId = activeWalletId,
+        defaultFuelCategoryId = defaultFuelCategoryId,
+        showLogFillDialog = showLogFillDialog,
+        logFillOdoInput = logFillOdoInput,
+        onLogFillOdoChange = { logFillOdoInput = it },
+        onRequestLogFillScan = { requestSpeedometerScan(OdoScanTarget.LOG_FILL_ODO) },
+        onLogFuelExpenseToLedger = onLogFuelExpenseToLedger,
+        onEntriesUpdated = { entries = it },
+        onProfilesUpdated = { vehicleProfiles = it },
+        onSelectedVehicleChange = { selectedVehicle = it },
+        onDismissLogFillDialog = { showLogFillDialog = false }, showAddVehicleDialog = showAddVehicleDialog,
+        newVehicleInput = newVehicleInput,
+        onNewVehicleInputChange = { newVehicleInput = it },
+        onDismissAddVehicleDialog = { showAddVehicleDialog = false }, showEditVehicleDialog = showEditVehicleDialog, onDismissEditVehicleDialog = { showEditVehicleDialog = false },
+        showGuide = showGuide,
+        onDismissGuide = { showGuide = false },
+        showScanSourceDialog = showScanSourceDialog,
+        onTakeCameraPhoto = {
+            showScanSourceDialog = false
+            val uri = OdometerScanner.createTempCaptureUri(context)
+            pendingCaptureUri = uri
+            cameraLauncher.launch(uri)
+        },
+        onPickFromGallery = {
+            showScanSourceDialog = false
+            galleryLauncher.launch("image/*")
+        },
+        onDismissScanSourceDialog = { showScanSourceDialog = false },
+        isScanningOdo = isScanningOdo,
+        scanResult = scanResult,
+        onDismissScanResult = { scanResult = null },
+        onPickScannedKm = { chosenKm ->
+            when (scanTarget) {
+                OdoScanTarget.START_ODO -> startOdoInput = chosenKm.toString()
+                OdoScanTarget.END_ODO -> endOdoInput = chosenKm.toString()
+                OdoScanTarget.LOG_FILL_ODO -> logFillOdoInput = chosenKm.toString()
+                null -> Unit
             }
-        )
-    }
-
-    if (showScanSourceDialog) {
-        OdometerScanSourceDialog(
-            onTakeCameraPhoto = {
-                showScanSourceDialog = false
-                val uri = OdometerScanner.createTempCaptureUri(context)
-                pendingCaptureUri = uri
-                cameraLauncher.launch(uri)
-            },
-            onPickFromGallery = {
-                showScanSourceDialog = false
-                galleryLauncher.launch("image/*")
-            },
-            onDismiss = { showScanSourceDialog = false }
-        )
-    }
-
-    if (isScanningOdo) {
-        OdometerScanningDialog()
-    }
-
-    scanResult?.let { result ->
-        OdometerScanResultDialog(
-            result = result,
-            onDismiss = { scanResult = null },
-            onPickKm = { chosenKm ->
-                when (scanTarget) {
-                    OdoScanTarget.START_ODO -> startOdoInput = chosenKm.toString()
-                    OdoScanTarget.END_ODO -> endOdoInput = chosenKm.toString()
-                    OdoScanTarget.LOG_FILL_ODO -> logFillOdoInput = chosenKm.toString()
-                    null -> Unit
-                }
-                scanResult = null
-                Toast.makeText(context, "Odometer set to $chosenKm km", Toast.LENGTH_SHORT).show()
-            }
-        )
-    }
-
-    adaptingMetric?.let { m ->
-        AdaptMissedFillDialog(
-            context = context,
-            metric = m,
-            currencySymbol = currencySymbol,
-            onAdapt = { updatedEntry ->
-                scope.launch {
-                    entries = MileageStore.updateEntrySuspend(context, updatedEntry)
-                }
-                adaptingMetric = null
-                Toast.makeText(context, "Adapted fill-up with missed fuel!", Toast.LENGTH_SHORT).show()
-            },
-            onDismiss = { adaptingMetric = null }
-        )
-    }
+            scanResult = null
+            Toast.makeText(context, "Odometer set to $chosenKm km", Toast.LENGTH_SHORT).show()
+        },
+        adaptingMetric = adaptingMetric,
+        onDismissAdaptingMetric = { adaptingMetric = null }
+    )
 }

@@ -13,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -44,13 +43,10 @@ import com.ledgekit.app.ui.components.formatDateOnly
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.widget.Toast
-import androidx.compose.foundation.Image
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.ledgekit.app.data.ReceiptAttachmentStore
-import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.DateTimeFormatters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -795,53 +791,15 @@ fun AddTransactionSheet(
                         }
                     }
 
-                    if (txType == TxType.TRANSFER) {
-                        Text("To Account", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(state.wallets.filter { it.id != fromWalletId }, key = { "tw_${it.id}" }) { w ->
-                                CashewPillChip(
-                                    label = w.name,
-                                    selected = toWalletId == w.id,
-                                    onClick = { toWalletId = w.id }
-                                )
-                            }
-                        }
-                        if (transferInvalid) {
-                            Text(
-                                "Select two different accounts for a transfer.",
-                                color = Color(0xFFFF6B6B),
-                                fontSize = 12.sp
-                            )
-                        }
-                    } else {
-                        // Loan chips (No loan / Borrowed / Lent)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            item {
-                                CashewPillChip(
-                                    label = "No loan",
-                                    selected = txType == TxType.EXPENSE || txType == TxType.INCOME,
-                                    onClick = {
-                                        if (txType == TxType.BORROWED || txType == TxType.LENT) txType = TxType.EXPENSE
-                                    }
-                                )
-                            }
-                            item {
-                                CashewPillChip(
-                                    label = "Borrowed",
-                                    selected = txType == TxType.BORROWED,
-                                    onClick = { txType = TxType.BORROWED }
-                                )
-                            }
-                            item {
-                                CashewPillChip(
-                                    label = "Lent",
-                                    selected = txType == TxType.LENT,
-                                    onClick = { txType = TxType.LENT }
-                                )
-                            }
-                        }
-                    }
-
+                    AddTransactionTransferOrLoanRow(
+                        txType = txType,
+                        onTxTypeChange = { txType = it },
+                        wallets = state.wallets,
+                        fromWalletId = fromWalletId,
+                        toWalletId = toWalletId,
+                        onToWalletChange = { toWalletId = it },
+                        transferInvalid = transferInvalid
+                    )
                     // Title Field (NO DropdownMenu -> zero focus loss!)
                     OutlinedTextField(
                         value = title,
@@ -887,211 +845,52 @@ fun AddTransactionSheet(
                         }
                     }
 
-                    // Notes + Online Order Template Card (Cashew style)
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = fieldDark,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column {
-                            if (!isOnlineOrder) {
-                                OutlinedTextField(
-                                    value = note,
-                                    onValueChange = { note = it },
-                                    placeholder = { Text("Notes", color = LedgeKitDesign.colors.textSecondary) },
-                                    minLines = 2,
-                                    trailingIcon = {
-                                        Icon(Icons.Default.Description, contentDescription = null, tint = LedgeKitDesign.colors.textPrimary)
-                                    },
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = Color.Transparent,
-                                        unfocusedContainerColor = Color.Transparent,
-                                        focusedBorderColor = Color.Transparent,
-                                        unfocusedBorderColor = Color.Transparent,
-                                        focusedTextColor = sheetCs.textPrimary,
-                                        unfocusedTextColor = sheetCs.textPrimary
-                                    ),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    AssistChip(
-                                        onClick = { if (!isScanningReceipt) receiptPickerLauncher.launch("image/*") },
-                                        label = {
-                                            Text(
-                                                if (isScanningReceipt) "Scanning bill..." else "Scan Bill / Receipt",
-                                                fontSize = 11.sp
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                Icons.AutoMirrored.Filled.ReceiptLong,
-                                                contentDescription = "Scan bill receipt",
-                                                modifier = Modifier.size(15.dp)
-                                            )
-                                        }
-                                    )
-                                    if (attachedReceipts.isNotEmpty()) {
-                                        val targetReceipt = attachedReceipts.last()
-                                        AssistChip(
-                                            onClick = {
-                                                viewingReceiptName = targetReceipt
-                                                viewingReceiptBitmap = null
-                                                isLoadingReceiptPreview = true
-                                                coroutineScope.launch {
-                                                    val decoded = withContext(Dispatchers.IO) {
-                                                        val bytes = ReceiptAttachmentStore.readReceiptBytes(context, targetReceipt)
-                                                            ?: return@withContext null
-                                                        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                                                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, boundsOpts)
-                                                        var sample = 1
-                                                        val maxDim = maxOf(boundsOpts.outWidth, boundsOpts.outHeight)
-                                                        while (maxDim / sample > 2048) { sample *= 2 }
-                                                        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
-                                                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
-                                                    }
-                                                    viewingReceiptBitmap = decoded
-                                                    isLoadingReceiptPreview = false
-                                                    if (decoded == null) {
-                                                        viewingReceiptName = null
-                                                        Toast.makeText(context, "Receipt file unavailable", Toast.LENGTH_SHORT).show()
-                                                    }
-                                                }
-                                            },
-                                            label = { Text("View Receipt", fontSize = 11.sp) },
-                                            leadingIcon = {
-                                                Icon(
-                                                    Icons.Default.Image,
-                                                    contentDescription = "View attached receipt",
-                                                    modifier = Modifier.size(15.dp)
-                                                )
-                                            }
-                                        )
-                                    }
-                                    listOf("work", "kulfi", "personal").forEach { quickTag ->
-                                        AssistChip(
-                                            onClick = { note = TransactionTagEngine.appendTag(note, quickTag) },
-                                            label = { Text("#$quickTag", fontSize = 11.sp) }
-                                        )
-                                    }
+                    // Notes + Online Order Template + More Options (Extracted to AddTransactionNotesAndOptionsCard.kt)
+                    AddTransactionNotesAndOptionsCard(
+                        isOnlineOrder = isOnlineOrder,
+                        onToggleOnlineOrder = { isOnlineOrder = !isOnlineOrder },
+                        note = note,
+                        onNoteChange = { note = it },
+                        isScanningReceipt = isScanningReceipt,
+                        onScanReceiptClick = { if (!isScanningReceipt) receiptPickerLauncher.launch("image/*") },
+                        attachedReceipts = attachedReceipts,
+                        onViewReceiptClick = { targetReceipt ->
+                            viewingReceiptName = targetReceipt
+                            viewingReceiptBitmap = null
+                            isLoadingReceiptPreview = true
+                            coroutineScope.launch {
+                                val decoded = withContext(Dispatchers.IO) {
+                                    decodeReceiptPreviewBitmap(context, targetReceipt)
                                 }
-                            } else {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        items(listOf("Swiggy", "Zomato", "Zepto", "Blinkit", "Instamart")) { p ->
-                                            CashewPillChip(
-                                                label = p,
-                                                selected = orderPlatform == p,
-                                                onClick = { orderPlatform = p }
-                                            )
-                                        }
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedTextField(
-                                            value = orderMerchant,
-                                            onValueChange = { orderMerchant = it },
-                                            label = { Text("Store") },
-                                            singleLine = true,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        OutlinedTextField(
-                                            value = orderLocation,
-                                            onValueChange = { orderLocation = it },
-                                            label = { Text("City") },
-                                            singleLine = true,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                    OutlinedTextField(
-                                        value = orderItems,
-                                        onValueChange = { orderItems = it },
-                                        label = { Text("Items (e.g. Chicken Biryani x1)") },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
+                                viewingReceiptBitmap = decoded
+                                isLoadingReceiptPreview = false
+                                if (decoded == null) {
+                                    viewingReceiptName = null
+                                    Toast.makeText(context, "Receipt file unavailable", Toast.LENGTH_SHORT).show()
                                 }
                             }
-                            HorizontalDivider(color = Color(0xFF4B5063), thickness = 0.8.dp)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { isOnlineOrder = !isOnlineOrder }
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, tint = LedgeKitDesign.colors.textPrimary, modifier = Modifier.size(18.dp))
-                                    Text(
-                                        if (isOnlineOrder) "Online Order Template (Active)" else "Online Order Template",
-                                        color = sheetCs.textPrimary,
-                                        fontSize = 14.sp
-                                    )
-                                }
-                                Icon(
-                                    if (isOnlineOrder) Icons.Default.Check else Icons.Default.Add,
-                                    contentDescription = null,
-                                    tint = if (isOnlineOrder) Color(0xFF10B981) else LedgeKitDesign.colors.textPrimary
-                                )
-                            }
-                        }
-                    }
-
-                    // More Options Pill (Split Ways & Recurring interval)
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = sheetCs.surfaceSecondary,
-                            modifier = Modifier.clickable { showMoreOptions = !showMoreOptions }
-                        ) {
-                            Text(
-                                if (showMoreOptions) "Hide More Options" else "More Options",
-                                color = LedgeKitDesign.colors.textSecondary,
-                                fontSize = 13.sp,
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
-                            )
-                        }
-                    }
-
-                    if (showMoreOptions) {
-                        val people = (splitCount.toIntOrNull() ?: 1).coerceAtLeast(1)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = splitCount,
-                                onValueChange = { splitCount = it.filter { ch -> ch.isDigit() } },
-                                label = { Text("Split Ways") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (isRecurring) {
-                                OutlinedTextField(
-                                    value = recurringDaysText,
-                                    onValueChange = { recurringDaysText = it.filter { ch -> ch.isDigit() } },
-                                    label = { Text("Repeat Days") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                        if (txType == TxType.EXPENSE && people > 1 && amtVal > 0.0) {
-                            Text(
-                                "Your 1/$people share: ${formatINR(amtVal / people, activeCurrencySymbol)} (1 entry created)",
-                                color = pillAccent,
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-
+                        },
+                        orderPlatform = orderPlatform,
+                        onOrderPlatformChange = { orderPlatform = it },
+                        orderMerchant = orderMerchant,
+                        onOrderMerchantChange = { orderMerchant = it },
+                        orderLocation = orderLocation,
+                        onOrderLocationChange = { orderLocation = it },
+                        orderItems = orderItems,
+                        onOrderItemsChange = { orderItems = it },
+                        showMoreOptions = showMoreOptions,
+                        onToggleMoreOptions = { showMoreOptions = !showMoreOptions },
+                        splitCount = splitCount,
+                        onSplitCountChange = { splitCount = it },
+                        isRecurring = isRecurring,
+                        recurringDaysText = recurringDaysText,
+                        onRecurringDaysChange = { recurringDaysText = it },
+                        txType = txType,
+                        amtVal = amtVal,
+                        activeCurrencySymbol = activeCurrencySymbol,
+                        fieldDark = fieldDark,
+                        pillAccent = pillAccent
+                    )
                     Spacer(Modifier.height(12.dp))
                 }
 

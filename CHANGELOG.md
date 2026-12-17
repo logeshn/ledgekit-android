@@ -1,3 +1,7 @@
+## v6.0.56 (versionCode = 243)
+- **Dependency Upgrades (Dependabot #8 & #10):** Upgraded `kotlinx-coroutines-test` (`1.8.1 → 1.11.0`), Kotlin Android & Compose plugins (`2.1.21 → 2.5.0`), and KSP (`2.1.21-2.0.1 → 2.3.16`).
+- **Modularized All >1,000-LOC Screens:** Extracted cohesive components and hosts across all 8 remaining large files (`MainActivityFileLaunchers.kt`, `WeightLogEntryDialog.kt`, `HomeTransactionFeed.kt`, `SettingsDialogsHost.kt`, `SettingsFeatureModulesCard.kt`, `OrderVaultAnalyzeLayer.kt`, `OrderVaultFloatingControlDock.kt`, `CalendarScreenSections.kt`, `MileageTripCostAndDialogsHost.kt`, and `AddTransactionNotesAndOptionsCard.kt`) so every Kotlin source file stays under 1,000 lines.
+
 ## v6.0.55 (versionCode = 242)
 - **Biometric Screen Lock Fallback Fix:** Updated `BiometricAuthHelper` so tapping **"Use Screen Lock"** on Android 11+ (`API 30+`) requests `DEVICE_CREDENTIAL` directly instead of re-opening the biometric sheet; added `BiometricAuthHelperTest` JVM unit tests.
 - **Play Store & Direct Distribution Flavors:** Split `app/build.gradle.kts` into `direct` (`ENABLE_SWIGGY_ACCESSIBILITY = true`) and `play` (`ENABLE_SWIGGY_ACCESSIBILITY = false`) product flavors, moving `SwiggyAccessibilityService` and Swiggy `<queries>` into `app/src/direct/AndroidManifest.xml` so Play Store AAB builds ship without `BIND_ACCESSIBILITY_SERVICE`. Updated CI to build `assembleDirectRelease` APK + `bundlePlayRelease` AAB and lint both flavors.

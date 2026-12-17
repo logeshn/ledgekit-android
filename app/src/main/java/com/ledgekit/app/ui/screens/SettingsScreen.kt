@@ -1,11 +1,7 @@
 package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.ui.theme.LedgeKitDesign
-
 import com.ledgekit.app.ui.theme.D3Colors
-
-import com.ledgekit.app.ui.theme.D3Radii
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -861,75 +857,19 @@ fun SettingsScreen(
             }
         }
 
-        // Feature Modules & Privacy Controls
+        // Feature Modules & Privacy Controls (Extracted to SettingsFeatureModulesCard.kt)
         item {
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Feature Modules & Kill Switches", fontWeight = FontWeight.Bold)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("OrderVault Live WebView Capture", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text("Turn off to run OrderVault in offline archive & import-only mode.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(
-                            checked = orderVaultWebCaptureEnabled,
-                            onCheckedChange = {
-                                orderVaultWebCaptureEnabled = it
-                                FeatureFlagsStore.setOrderVaultWebCaptureEnabled(ctx, it)
-                            }
-                        )
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Monthly Budget Rollover", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text("Carry unused budget surplus from last month into this month.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(
-                            checked = budgetRolloverEnabled,
-                            onCheckedChange = {
-                                budgetRolloverEnabled = it
-                                FeatureFlagsStore.setBudgetRolloverEnabled(ctx, it)
-                            }
-                        )
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Mileage Calculator Module", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text("Show Mileage shortcut on Home and More.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(
-                            checked = mileageEnabled,
-                            onCheckedChange = {
-                                mileageEnabled = it
-                                FeatureFlagsStore.setMileageModuleEnabled(ctx, it)
-                            }
-                        )
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Weight Tracker Module", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text("Show Weight Tracker card in More.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(
-                            checked = weightEnabled,
-                            onCheckedChange = {
-                                weightEnabled = it
-                                FeatureFlagsStore.setWeightTrackerEnabled(ctx, it)
-                            }
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            FeatureFlagsStore.clearOrderVaultWebSession {
-                                Toast.makeText(ctx, "OrderVault WebView cookies & storage cleared", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Clear OrderVault WebView Cookies & Cache", fontSize = 12.sp)
-                    }
-                }
-            }
+            SettingsFeatureModulesCard(
+                ctx = ctx,
+                orderVaultWebCaptureEnabled = orderVaultWebCaptureEnabled,
+                onOrderVaultWebCaptureChange = { orderVaultWebCaptureEnabled = it },
+                budgetRolloverEnabled = budgetRolloverEnabled,
+                onBudgetRolloverChange = { budgetRolloverEnabled = it },
+                mileageEnabled = mileageEnabled,
+                onMileageEnabledChange = { mileageEnabled = it },
+                weightEnabled = weightEnabled,
+                onWeightEnabledChange = { weightEnabled = it }
+            )
         }
 
         // Theme & Style
@@ -973,134 +913,73 @@ fun SettingsScreen(
         }
     }
 
-    // Dialogs & Bottom Sheets (Extracted to SettingsDialogs.kt)
-    if (showEditDataSheet) {
-        SettingsEditDataSheet(
-            onSelectSection = { section ->
-                showEditDataSheet = false
-                activeEditSection = section
-            },
-            onDismiss = { showEditDataSheet = false }
-        )
+    // Dialogs & Bottom Sheets (Extracted to SettingsDialogsHost.kt)
+    val quickDrawerTransactions = when (quickDrawer) {
+        QuickDrawerMode.ACTIVITY_LOG -> state.transactions.take(100)
+        QuickDrawerMode.SUBSCRIPTIONS -> recurringTxs
+        QuickDrawerMode.SCHEDULED -> upcomingTxs
+        QuickDrawerMode.LOANS -> loanTxs
+        QuickDrawerMode.NONE -> emptyList()
     }
-
-    if (activeEditSection != EditDataSection.NONE) {
-        ModalBottomSheet(
-            onDismissRequest = { activeEditSection = EditDataSection.NONE },
-            shape = RoundedCornerShape(topStart = D3Radii.Sheet, topEnd = D3Radii.Sheet),
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            EditDataDetailContent(
-                section = activeEditSection,
-                state = state,
-                onAddWallet = onAddWallet,
-                onUpdateWallet = onUpdateWallet,
-                onDeleteWallet = onDeleteWallet,
-                onAddCategory = onAddCategory,
-                onUpdateCategory = onUpdateCategory,
-                onDeleteCategory = onDeleteCategory,
-                onOpenMergeDialog = { showMergeDialog = true },
-                onAddAssociatedTitle = onAddAssociatedTitle,
-                onDeleteAssociatedTitle = onDeleteAssociatedTitle,
-                onAddBudget = onAddBudget,
-                onUpdateBudget = onUpdateBudget,
-                onDeleteBudget = onDeleteBudget,
-                onAddGoal = onAddGoal,
-                onUpdateGoal = onUpdateGoal,
-                onDeleteGoal = onDeleteGoal,
-                onEditTx = { tx -> activeEditSection = EditDataSection.NONE; onEditTx(tx) }
-            )
-        }
-    }
-
-    if (quickDrawer != QuickDrawerMode.NONE) {
-        val list = when (quickDrawer) {
-            QuickDrawerMode.ACTIVITY_LOG -> state.transactions.take(100)
-            QuickDrawerMode.SUBSCRIPTIONS -> recurringTxs
-            QuickDrawerMode.SCHEDULED -> upcomingTxs
-            QuickDrawerMode.LOANS -> loanTxs
-            QuickDrawerMode.NONE -> emptyList()
-        }
-        SettingsQuickDrawerSheet(
-            title = quickDrawer.title,
-            transactions = list,
-            state = state,
-            onEditTx = onEditTx,
-            onMarkTxPaid = onMarkTxPaid,
-            onDismiss = { quickDrawer = QuickDrawerMode.NONE }
-        )
-    }
-
-    if (showEditNameDialog) {
-        SettingsEditNameDialog(
-            currentName = state.userName,
-            onSave = { name ->
-                onUpdateDisplayName(name)
-                showEditNameDialog = false
-            },
-            onDismiss = { showEditNameDialog = false }
-        )
-    }
-
-    if (showDevTerminal) {
-        DeveloperTerminalDialog(onDismiss = { showDevTerminal = false })
-    }
-
-    if (showMergeDialog) {
-        SettingsMergeCategoriesDialog(
-            state = state,
-            onMerge = onMergeCategories,
-            onDismiss = { showMergeDialog = false }
-        )
-    }
-
-    if (showCurrencyPickerDialog) {
-        SettingsCurrencyPickerDialog(
-            ctx = ctx,
-            displayCurrencyCode = displayCurrencyCode,
-            onCurrencySelected = { code ->
-                displayCurrencyCode = code
-                showCurrencyPickerDialog = false
-            },
-            onDismiss = { showCurrencyPickerDialog = false }
-        )
-    }
-
-    if (showFxTableDialog) {
-        SettingsFxTableDialog(
-            ctx = ctx,
-            fxRatesVersion = fxRatesVersion,
-            onRatesUpdated = { fxRatesVersion++ },
-            onDismiss = { showFxTableDialog = false }
-        )
-    }
-
-    if (showPassphraseDialog) {
-        SettingsBackupPassphraseDialog(
-            ctx = ctx,
-            hasCloudPassphrase = hasCloudPassphrase,
-            onPassphraseChanged = { hasCloudPassphrase = it },
-            onDismiss = { showPassphraseDialog = false }
-        )
-    }
-
-    if (showConfirmRestoreDrive) {
-        SettingsConfirmRestoreDialog(
-            title = "Restore Backup from Google Drive?",
-            body = "This will replace all current local wallets, categories, transactions, budgets, and goals with the backup stored in your Google Drive.",
-            confirmLabel = "Replace & Restore",
-            onConfirm = onRestoreDriveJson,
-            onDismiss = { showConfirmRestoreDrive = false }
-        )
-    }
-
-    if (showConfirmRestoreLocalJson) {
-        SettingsConfirmRestoreDialog(
-            title = "Restore Backup from Local JSON?",
-            body = "This will replace all current local data with the selected LedgeKit JSON backup file.",
-            confirmLabel = "Select JSON & Restore",
-            onConfirm = onImportLocalJson,
-            onDismiss = { showConfirmRestoreLocalJson = false }
-        )
-    }
+    SettingsDialogsHost(
+        ctx = ctx,
+        state = state,
+        showEditDataSheet = showEditDataSheet,
+        onDismissEditDataSheet = { showEditDataSheet = false },
+        onSelectEditSection = { section ->
+            showEditDataSheet = false
+            activeEditSection = section
+        },
+        activeEditSection = activeEditSection,
+        onDismissActiveEditSection = { activeEditSection = EditDataSection.NONE },
+        quickDrawerTitle = if (quickDrawer == QuickDrawerMode.NONE) null else quickDrawer.title,
+        quickDrawerTransactions = quickDrawerTransactions,
+        onDismissQuickDrawer = { quickDrawer = QuickDrawerMode.NONE },
+        showEditNameDialog = showEditNameDialog,
+        onDismissEditNameDialog = { showEditNameDialog = false },
+        showDevTerminal = showDevTerminal,
+        onDismissDevTerminal = { showDevTerminal = false },
+        showMergeDialog = showMergeDialog,
+        onOpenMergeDialog = { showMergeDialog = true },
+        onDismissMergeDialog = { showMergeDialog = false },
+        showCurrencyPickerDialog = showCurrencyPickerDialog,
+        displayCurrencyCode = displayCurrencyCode,
+        onCurrencySelected = { code ->
+            displayCurrencyCode = code
+            showCurrencyPickerDialog = false
+        },
+        onDismissCurrencyPickerDialog = { showCurrencyPickerDialog = false },
+        showFxTableDialog = showFxTableDialog,
+        fxRatesVersion = fxRatesVersion,
+        onRatesUpdated = { fxRatesVersion++ },
+        onDismissFxTableDialog = { showFxTableDialog = false },
+        showPassphraseDialog = showPassphraseDialog,
+        hasCloudPassphrase = hasCloudPassphrase,
+        onPassphraseChanged = { hasCloudPassphrase = it },
+        onDismissPassphraseDialog = { showPassphraseDialog = false },
+        showConfirmRestoreDrive = showConfirmRestoreDrive,
+        onDismissConfirmRestoreDrive = { showConfirmRestoreDrive = false },
+        showConfirmRestoreLocalJson = showConfirmRestoreLocalJson,
+        onDismissConfirmRestoreLocalJson = { showConfirmRestoreLocalJson = false },
+        onUpdateDisplayName = onUpdateDisplayName,
+        onAddWallet = onAddWallet,
+        onUpdateWallet = onUpdateWallet,
+        onDeleteWallet = onDeleteWallet,
+        onAddCategory = onAddCategory,
+        onUpdateCategory = onUpdateCategory,
+        onDeleteCategory = onDeleteCategory,
+        onMergeCategories = onMergeCategories,
+        onAddAssociatedTitle = onAddAssociatedTitle,
+        onDeleteAssociatedTitle = onDeleteAssociatedTitle,
+        onAddBudget = onAddBudget,
+        onUpdateBudget = onUpdateBudget,
+        onDeleteBudget = onDeleteBudget,
+        onAddGoal = onAddGoal,
+        onUpdateGoal = onUpdateGoal,
+        onDeleteGoal = onDeleteGoal,
+        onEditTx = onEditTx,
+        onMarkTxPaid = onMarkTxPaid,
+        onRestoreDriveJson = onRestoreDriveJson,
+        onImportLocalJson = onImportLocalJson
+    )
 }

@@ -1,11 +1,9 @@
 package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.BuildConfig
-
 import com.ledgekit.app.ui.theme.D3Colors
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,9 +14,7 @@ import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.LedgeKitDesign
-
 import com.ledgekit.app.ui.components.D3SpringProgressBar
-
 import android.content.Context
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -30,21 +26,15 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.CompletableDeferred
@@ -822,165 +812,46 @@ fun OrderVaultScreen(
                     }
                 }
 
-                // Tactile Floating Control Dock (Browser nav + Login Page + Auto-Sync + Fetch All)
-                Surface(
-                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
-                    color = fetchCs.surfacePrimary,
-                    border = BorderStroke(1.dp, fetchCs.borderPrimary),
-                    shadowElevation = 6.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .animateContentSize(D3Springs.spec(D3SpringPreset.SETTLE))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = lastCapturedMsg,
-                                color = fetchCs.textSecondary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (autoSyncEnabled) TactileVelocityTokens.pastelGreenBg() else fetchCs.surfaceSecondary,
-                                border = BorderStroke(1.dp, if (autoSyncEnabled) Color(0xFF10B981).copy(alpha = 0.5f) else fetchCs.borderPrimary),
-                                modifier = Modifier.d3SpringPress(pressedScale = 0.94f) {
-                                    autoSyncEnabled = !autoSyncEnabled
-                                    OrderVaultStore.setAutoSyncEnabled(context, autoSyncEnabled)
-                                }
-                            ) {
-                                Text(
-                                    text = if (autoSyncEnabled) "Auto-Sync ON" else "Auto-Sync OFF",
-                                    color = if (autoSyncEnabled) TactileVelocityTokens.pastelGreenText() else fetchCs.textSecondary,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
+                // Tactile Floating Control Dock (Extracted to OrderVaultFloatingControlDock.kt)
+                OrderVaultFloatingControlDock(
+                    lastCapturedMsg = lastCapturedMsg,
+                    autoSyncEnabled = autoSyncEnabled,
+                    desktopMode = desktopMode,
+                    onToggleAutoSync = {
+                        autoSyncEnabled = !autoSyncEnabled
+                        OrderVaultStore.setAutoSyncEnabled(context, autoSyncEnabled)
+                    },
+                    onGoBack = { webViewRef?.goBack() },
+                    onGoForward = { webViewRef?.goForward() },
+                    onReload = { webViewRef?.reload() },
+                    onOpenLoginPage = {
+                        webViewRef?.let { wv ->
+                            val useDesktop = shouldUseDesktopUa(selectedPlatform)
+                            desktopMode = useDesktop
+                            wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
+                            wv.loadUrl(selectedPlatform.loginUrl)
                         }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = fetchCs.surfaceSecondary,
-                                    modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) { webViewRef?.goBack() }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = fetchCs.textPrimary, modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                                Surface(
-                                    shape = CircleShape,
-                                    color = fetchCs.surfaceSecondary,
-                                    modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) { webViewRef?.goForward() }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Forward", tint = fetchCs.textPrimary, modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                                Surface(
-                                    shape = CircleShape,
-                                    color = fetchCs.surfaceSecondary,
-                                    modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) { webViewRef?.reload() }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.Refresh, contentDescription = "Reload", tint = fetchCs.textPrimary, modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                                // Quick Login Page button
-                                Surface(
-                                    shape = CircleShape,
-                                    color = TactileVelocityTokens.pastelBlueBg(),
-                                    modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) {
-                                        webViewRef?.let { wv ->
-                                            val useDesktop = shouldUseDesktopUa(selectedPlatform)
-                                            desktopMode = useDesktop
-                                            wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
-                                            wv.loadUrl(selectedPlatform.loginUrl)
-                                        }
-                                        lastCapturedMsg = "Opened ${selectedPlatform.label} sign-in page"
-                                    }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.AutoMirrored.Filled.Login, contentDescription = "Login Page", tint = TactileVelocityTokens.pastelBlueText(), modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                                // Switch Account button
-                                Surface(
-                                    shape = CircleShape,
-                                    color = fetchCs.surfaceSecondary,
-                                    modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) { switchAccountForCurrentPlatform() }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.SwapHoriz, contentDescription = "Switch Account", tint = fetchCs.textPrimary, modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                                // Desktop / Mobile Mode toggle
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (desktopMode) TactileVelocityTokens.pastelGreenBg() else fetchCs.surfaceSecondary,
-                                    modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) {
-                                        desktopMode = !desktopMode
-                                        webViewRef?.let { wv ->
-                                            wv.settings.userAgentString = if (desktopMode) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
-                                            wv.reload()
-                                        }
-                                        lastCapturedMsg = if (desktopMode) "Desktop site mode ON" else "Mobile site mode ON"
-                                    }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = if (desktopMode) Icons.Default.DesktopWindows else Icons.Default.PhoneAndroid,
-                                            contentDescription = "Toggle Desktop Site",
-                                            tint = if (desktopMode) TactileVelocityTokens.pastelGreenText() else fetchCs.textSecondary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = fetchCs.surfaceSecondary,
-                                border = BorderStroke(1.dp, fetchCs.borderPrimary),
-                                modifier = Modifier.d3SpringPress(pressedScale = 0.94f) {
-                                    webViewRef?.let { wv ->
-                                        val useDesktop = shouldUseDesktopUa(selectedPlatform)
-                                        desktopMode = useDesktop
-                                        wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
-                                        wv.loadUrl(initialVaultUrl(selectedPlatform))
-                                    }
-                                    lastCapturedMsg = "Opened ${selectedPlatform.label} orders page"
-                                }
-                            ) {
-                                Text(
-                                    text = "Orders Page",
-                                    color = fetchCs.textPrimary,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
-                                )
-                            }
+                        lastCapturedMsg = "Opened ${selectedPlatform.label} sign-in page"
+                    },
+                    onSwitchAccount = { switchAccountForCurrentPlatform() },
+                    onToggleDesktopMode = {
+                        desktopMode = !desktopMode
+                        webViewRef?.let { wv ->
+                            wv.settings.userAgentString = if (desktopMode) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
+                            wv.reload()
                         }
+                        lastCapturedMsg = if (desktopMode) "Desktop site mode ON" else "Mobile site mode ON"
+                    },
+                    onOpenOrdersPage = {
+                        webViewRef?.let { wv ->
+                            val useDesktop = shouldUseDesktopUa(selectedPlatform)
+                            desktopMode = useDesktop
+                            wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
+                            wv.loadUrl(initialVaultUrl(selectedPlatform))
+                        }
+                        lastCapturedMsg = "Opened ${selectedPlatform.label} orders page"
                     }
-                }
+                )
             }
 
             // ================= GUIDED OVERLAY & ANALYZE POINTER COACHMARK =================
@@ -1011,214 +882,95 @@ fun OrderVaultScreen(
                 )
             }
 
-            // ================= LAYER 2: ANALYZE & DOWNLOAD =================
+            // ================= LAYER 2: ANALYZE & DOWNLOAD (Extracted to OrderVaultAnalyzeLayer.kt) =================
             if (subTab == 1) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .zIndex(2f)
-                        .background(D3Colors.DarkBgApp)
-                ) {
-                    // Sub-switcher: Tactile Dark-Ink Segmented Pill Bar
-                    val ovSubCs = LedgeKitDesign.colors
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = ovSubCs.surfacePrimary,
-                        border = BorderStroke(1.dp, ovSubCs.borderPrimary),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            val activeSubBg = if (ovSubCs.isDark) Color(0xFF1E3A5F) else Color(0xFFDCEBFF)
-                            val activeSubText = if (ovSubCs.isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
-                            listOf("Rich Insights" to 1, "Orders & Sync (${orders.size})" to 0).forEach { (lbl, idx) ->
-                                val isSel = analyzeMode == idx
-                                val pillBg by animateColorAsState(
-                                    targetValue = if (isSel) activeSubBg else Color.Transparent,
-                                    animationSpec = D3Springs.spec(D3SpringPreset.FADE),
-                                    label = "ovAnalyzeModeBg_$idx"
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = pillBg,
-                                    modifier = Modifier.weight(1f).d3SpringPress(pressedScale = 0.96f) { analyzeMode = idx }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
-                                        Text(
-                                            text = lbl,
-                                            color = if (isSel) activeSubText else ovSubCs.textSecondary,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-
-                    if (actionRequiredOrders.isNotEmpty()) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            modifier = Modifier.fillMaxWidth().clickable { showActionRequiredSheet = true }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    "Action Required: ${actionRequiredOrders.size} unmatched orders",
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    fontSize = 13.sp
-                                )
-                                Text(
-                                    "Review →",
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    fontSize = 12.sp
-                                )
-                            }
-                        }
-                    }
-
-                    if (analyzeMode == 1) {
-                        OrderVaultInsightsView(
-                            orders = orders,
-                            modifier = Modifier.weight(1f),
-                            onExportCsv = onDownloadCsv,
-                            onExportJson = onDownloadJson
-                        )
-                    } else {
-                        OrderVaultOrdersAndSyncPanel(
-                            context = context,
-                            orders = orders,
-                            existingTransactions = existingTransactions,
-                            wallets = wallets,
-                            expenseCategories = expenseCategories,
-                            syncWalletId = syncWalletId,
-                            syncCategoryId = syncCategoryId,
-                            smartCategoryEnabled = smartCategoryEnabled,
-                            syncStartDateMillis = syncStartDateMillis,
-                            includeAllOlder = includeAllOlder,
-                            autoSyncEnabled = autoSyncEnabled,
-                            syncedIds = syncedIds,
-                            onSyncedIdsChange = { syncedIds = it },
-                            selectedOrderIds = selectedOrderIds,
-                            onSelectedOrderIdsChange = { selectedOrderIds = it },
-                            isOrderMissingFromLedger = { isOrderMissingFromLedger(it) },
-                            isOrderInSyncRange = { isOrderInSyncRange(it) },
-                            onImportToLedger = onImportToLedger,
-                            onAutoReconcileOldRecords = onAutoReconcileOldRecords,
-                            onRepairSyncedData = onRepairSyncedData,
-                            onShowSyncControls = { showSyncControlsDialog = true },
-                            onShowOrdersSyncWalkthrough = { showOrdersSyncWalkthrough = true },
-                            onShowConfirmRepairSynced = { showConfirmRepairSynced = true },
-                            onShowConfirmRemoveSynced = { showConfirmRemoveSynced = true },
-                            onShowConfirmClearVault = { showConfirmClearVault = true },
-                            onDownloadCsv = onDownloadCsv,
-                            onDownloadJson = onDownloadJson,
-                            vaultScope = vaultScope
-                        )
-                    }
-                }
+                OrderVaultAnalyzeLayer(
+                    context = context,
+                    orders = orders,
+                    actionRequiredOrders = actionRequiredOrders,
+                    existingTransactions = existingTransactions,
+                    wallets = wallets,
+                    expenseCategories = expenseCategories,
+                    analyzeMode = analyzeMode,
+                    onAnalyzeModeChange = { analyzeMode = it },
+                    syncWalletId = syncWalletId,
+                    syncCategoryId = syncCategoryId,
+                    smartCategoryEnabled = smartCategoryEnabled,
+                    syncStartDateMillis = syncStartDateMillis,
+                    includeAllOlder = includeAllOlder,
+                    autoSyncEnabled = autoSyncEnabled,
+                    syncedIds = syncedIds,
+                    onSyncedIdsChange = { syncedIds = it },
+                    selectedOrderIds = selectedOrderIds,
+                    onSelectedOrderIdsChange = { selectedOrderIds = it },
+                    isOrderMissingFromLedger = { isOrderMissingFromLedger(it) },
+                    isOrderInSyncRange = { isOrderInSyncRange(it) },
+                    onImportToLedger = onImportToLedger,
+                    onAutoReconcileOldRecords = onAutoReconcileOldRecords,
+                    onRepairSyncedData = onRepairSyncedData,
+                    onShowActionRequired = { showActionRequiredSheet = true },
+                    onShowSyncControls = { showSyncControlsDialog = true },
+                    onShowOrdersSyncWalkthrough = { showOrdersSyncWalkthrough = true },
+                    onShowConfirmRepairSynced = { showConfirmRepairSynced = true },
+                    onShowConfirmRemoveSynced = { showConfirmRemoveSynced = true },
+                    onShowConfirmClearVault = { showConfirmClearVault = true },
+                    onDownloadCsv = onDownloadCsv,
+                    onDownloadJson = onDownloadJson,
+                    vaultScope = vaultScope
+                )
             }
         }
     }
 
-    if (showSyncControlsDialog) {
-        OrderVaultSyncControlsDialog(
-            context = context,
-            autoSyncEnabled = autoSyncEnabled,
-            onAutoSyncChange = { autoSyncEnabled = it },
-            syncStartDateMillis = syncStartDateMillis,
-            onSyncStartDateChange = { syncStartDateMillis = it },
-            includeAllOlder = includeAllOlder,
-            onIncludeAllOlderChange = { includeAllOlder = it },
-            wallets = wallets,
-            syncWalletId = syncWalletId,
-            onSyncWalletChange = { syncWalletId = it },
-            smartCategoryEnabled = smartCategoryEnabled,
-            onSmartCategoryChange = { smartCategoryEnabled = it },
-            expenseCategories = expenseCategories,
-            syncCategoryId = syncCategoryId,
-            onSyncCategoryChange = { syncCategoryId = it },
-            onResetSyncStatus = {
-                OrderVaultStore.clearSyncedIds(context)
-                syncedIds = emptySet()
-                selectedOrderIds = emptySet()
-                lastCapturedMsg = "Sync status reset • You can now re-sync orders"
-            },
-            onDismiss = { showSyncControlsDialog = false }
-        )
-    }
-
-    if (showConfirmRemoveSynced) {
-        OrderVaultConfirmRemoveSyncedDialog(
-            onConfirm = {
-                onRemoveAllSyncedData()
-                syncedIds = emptySet()
-                selectedOrderIds = emptySet()
-            },
-            onDismiss = { showConfirmRemoveSynced = false }
-        )
-    }
-
-    if (showConfirmClearVault) {
-        OrderVaultConfirmClearVaultDialog(
-            onConfirm = {
-                vaultScope.launch(Dispatchers.IO) {
-                    OrderVaultStore.clearOrdersSuspend(context)
-                }
-            },
-            onDismiss = { showConfirmClearVault = false }
-        )
-    }
-
-    if (showConfirmRepairSynced) {
-        val syncedCount = existingTransactions.count { !it.sourceOrderId.isNullOrBlank() }
-        OrderVaultConfirmRepairSyncedDialog(
-            syncedCount = syncedCount,
-            onConfirm = onRepairSyncedData,
-            onDismiss = { showConfirmRepairSynced = false }
-        )
-    }
-
-    if (showActionRequiredSheet) {
-        OrderVaultActionRequiredSheet(
-            actionRequiredOrders = actionRequiredOrders,
-            orders = orders,
-            existingTransactions = existingTransactions,
-            categories = categories,
-            syncWalletId = syncWalletId,
-            syncCategoryId = syncCategoryId,
-            smartCategoryEnabled = smartCategoryEnabled,
-            onDismiss = { showActionRequiredSheet = false },
-            onAutoReconcileOldRecords = onAutoReconcileOldRecords,
-            onMergeOrdersIntoTx = onMergeOrdersIntoTx,
-            onMergeOrderIntoTx = onMergeOrderIntoTx,
-            onImportToLedger = onImportToLedger,
-            onDismissOrder = { orderId ->
-                vaultScope.launch {
-                    val updated = withContext(Dispatchers.IO) {
-                        OrderVaultStore.dismissOrder(context, orderId)
-                        OrderVaultStore.loadDismissedOrderIds(context)
-                    }
-                    dismissedOrderIds = updated
-                }
-            }
-        )
-    }
-
-    if (BuildConfig.ENABLE_SWIGGY_ACCESSIBILITY && showSwiggyAppCaptureDialog) {
-        SwiggyAppCaptureDialog(
-            onDismiss = { showSwiggyAppCaptureDialog = false }
-        )
-    }
+    OrderVaultDialogsHost(
+        context = context,
+        orders = orders,
+        actionRequiredOrders = actionRequiredOrders,
+        existingTransactions = existingTransactions,
+        wallets = wallets,
+        categories = categories,
+        expenseCategories = expenseCategories,
+        showSyncControlsDialog = showSyncControlsDialog,
+        onDismissSyncControls = { showSyncControlsDialog = false },
+        autoSyncEnabled = autoSyncEnabled,
+        onAutoSyncChange = { autoSyncEnabled = it },
+        syncStartDateMillis = syncStartDateMillis,
+        onSyncStartDateChange = { syncStartDateMillis = it },
+        includeAllOlder = includeAllOlder,
+        onIncludeAllOlderChange = { includeAllOlder = it },
+        syncWalletId = syncWalletId,
+        onSyncWalletChange = { syncWalletId = it },
+        smartCategoryEnabled = smartCategoryEnabled,
+        onSmartCategoryChange = { smartCategoryEnabled = it },
+        syncCategoryId = syncCategoryId,
+        onSyncCategoryChange = { syncCategoryId = it },
+        onResetSyncStatus = {
+            OrderVaultStore.clearSyncedIds(context)
+            syncedIds = emptySet()
+            selectedOrderIds = emptySet()
+            lastCapturedMsg = "Sync status reset • You can now re-sync orders"
+        },
+        showConfirmRemoveSynced = showConfirmRemoveSynced,
+        onDismissConfirmRemoveSynced = { showConfirmRemoveSynced = false },
+        onConfirmRemoveSynced = {
+            onRemoveAllSyncedData()
+            syncedIds = emptySet()
+            selectedOrderIds = emptySet()
+        },
+        showConfirmClearVault = showConfirmClearVault,
+        onDismissConfirmClearVault = { showConfirmClearVault = false },
+        showConfirmRepairSynced = showConfirmRepairSynced,
+        onDismissConfirmRepairSynced = { showConfirmRepairSynced = false },
+        onRepairSyncedData = onRepairSyncedData,
+        showActionRequiredSheet = showActionRequiredSheet,
+        onDismissActionRequiredSheet = { showActionRequiredSheet = false },
+        onAutoReconcileOldRecords = onAutoReconcileOldRecords,
+        onMergeOrdersIntoTx = onMergeOrdersIntoTx,
+        onMergeOrderIntoTx = onMergeOrderIntoTx,
+        onImportToLedger = onImportToLedger,
+        onDismissedOrderIdsChange = { dismissedOrderIds = it },
+        showSwiggyAppCaptureDialog = showSwiggyAppCaptureDialog,
+        onDismissSwiggyAppCaptureDialog = { showSwiggyAppCaptureDialog = false },
+        vaultScope = vaultScope
+    )
 }
