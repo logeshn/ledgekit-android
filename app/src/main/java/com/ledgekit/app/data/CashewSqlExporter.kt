@@ -7,6 +7,23 @@ import java.util.UUID
 
 object CashewSqlExporter {
 
+    /**
+     * Splits a LedgeKit [CategoryEntity.iconKey] back into Cashew's `(icon_name, emoji_icon_name)`
+     * pair so both custom emojis and Cashew icon filenames round-trip cleanly.
+     */
+    internal fun splitCategoryIconForCashew(iconKey: String?): Pair<String?, String?> {
+        val customEmoji = CategoryEmojiHelper.extractCustomEmoji(iconKey)
+        if (customEmoji != null) return null to customEmoji
+        val clean = iconKey?.trim()?.takeIf { it.isNotBlank() } ?: "category"
+        return clean to null
+    }
+
+    internal fun portableTagToDisplayName(tag: String): String =
+        tag.split('_', '-')
+            .filter { it.isNotBlank() }
+            .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
+            .ifBlank { tag }
+
     private fun hexToCashewColour(colorHex: Long): String {
         val rgb = colorHex and 0xFFFFFFL
         return "0xFF" + rgb.toString(16).uppercase().padStart(6, '0')
@@ -123,6 +140,30 @@ object CashewSqlExporter {
                 """.trimIndent())
 
                 db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS "tags" (
+                        "date_created" INTEGER NOT NULL,
+                        "date_time_modified" INTEGER,
+                        "order" INTEGER NOT NULL DEFAULT 0,
+                        "archived" INTEGER NOT NULL DEFAULT 0,
+                        "name" TEXT NOT NULL,
+                        "colour" TEXT,
+                        "icon_name" TEXT,
+                        "emoji_icon_name" TEXT,
+                        "tag_pk" TEXT NOT NULL PRIMARY KEY
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS "transaction_to_tag_links" (
+                        "transaction_pk" TEXT,
+                        "tag_pk" TEXT,
+                        PRIMARY KEY ("transaction_pk", "tag_pk")
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
                     CREATE TABLE IF NOT EXISTS "objectives" (
                         "objective_pk" TEXT NOT NULL PRIMARY KEY,
                         "type" INTEGER NOT NULL DEFAULT 0,
@@ -188,18 +229,20 @@ object CashewSqlExporter {
                     categories.filter { it.parentCategoryId == null }.forEachIndexed { idx, c ->
                         val pk = UUID.randomUUID().toString()
                         catIdToPk[c.id] = pk
+                        val (iconName, emojiIconName) = splitCategoryIconForCashew(c.iconKey)
                         db.execSQL(
-                            "INSERT INTO categories (category_pk, name, colour, icon_name, date_created, date_time_modified, \"order\", income, main_category_pk, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 0)",
-                            arrayOf<Any?>(pk, c.name, hexToCashewColour(c.colorHex), c.iconKey, nowSec, nowSec, idx, if (c.isIncome) 1 else 0)
+                            "INSERT INTO categories (category_pk, name, colour, icon_name, emoji_icon_name, date_created, date_time_modified, \"order\", income, main_category_pk, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0)",
+                            arrayOf<Any?>(pk, c.name, hexToCashewColour(c.colorHex), iconName, emojiIconName, nowSec, nowSec, idx, if (c.isIncome) 1 else 0)
                         )
                     }
                     categories.filter { it.parentCategoryId != null }.forEachIndexed { idx, c ->
                         val pk = UUID.randomUUID().toString()
                         catIdToPk[c.id] = pk
                         val mainPk = c.parentCategoryId?.let { catIdToPk[it] }
+                        val (iconName, emojiIconName) = splitCategoryIconForCashew(c.iconKey)
                         db.execSQL(
-                            "INSERT INTO categories (category_pk, name, colour, icon_name, date_created, date_time_modified, \"order\", income, main_category_pk, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
-                            arrayOf<Any?>(pk, c.name, hexToCashewColour(c.colorHex), c.iconKey, nowSec, nowSec, idx, if (c.isIncome) 1 else 0, mainPk)
+                            "INSERT INTO categories (category_pk, name, colour, icon_name, emoji_icon_name, date_created, date_time_modified, \"order\", income, main_category_pk, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+                            arrayOf<Any?>(pk, c.name, hexToCashewColour(c.colorHex), iconName, emojiIconName, nowSec, nowSec, idx, if (c.isIncome) 1 else 0, mainPk)
                         )
                     }
                     val defaultCatPk = catIdToPk.values.firstOrNull() ?: "uncategorized"
@@ -238,6 +281,7 @@ object CashewSqlExporter {
                     }
 
                     val catMap = categories.associateBy { it.id }
+                    val exportedTxTags = mutableListOf<Pair<String, List<String>>>()
                     for (tx in transactions) {
                         val txPk = UUID.randomUUID().toString()
                         val wPk = walletIdToPk[tx.walletId] ?: defaultWalletPk
@@ -279,6 +323,35 @@ object CashewSqlExporter {
                             db.execSQL(
                                 "INSERT INTO transactions (transaction_pk, name, amount, note, category_fk, sub_category_fk, wallet_fk, date_created, date_time_modified, income, type, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                 arrayOf<Any?>(txPk, tx.title, signedAmt, tx.note, mainCatPk, subCatPk, wPk, dateSec, dateSec, isIncFlag, cashewType, paidInt)
+                            )
+                        }
+                        val txTags = TransactionTagEngine.extractTags(tx.note)
+                        if (txTags.isNotEmpty()) {
+                            exportedTxTags.add(txPk to txTags)
+                        }
+                    }
+
+                    val tagTokenToPk = LinkedHashMap<String, String>()
+                    exportedTxTags.forEach { (_, tagList) ->
+                        tagList.forEach { token ->
+                            if (token !in tagTokenToPk) {
+                                val tagPk = UUID.randomUUID().toString()
+                                tagTokenToPk[token] = tagPk
+                                val displayName = portableTagToDisplayName(token)
+                                val emoji = CategoryEmojiHelper.emojiFor(displayName)
+                                db.execSQL(
+                                    "INSERT INTO tags (date_created, date_time_modified, \"order\", archived, name, colour, icon_name, emoji_icon_name, tag_pk) VALUES (?, ?, ?, 0, ?, ?, NULL, ?, ?)",
+                                    arrayOf<Any?>(nowSec, nowSec, tagTokenToPk.size - 1, displayName, hexToCashewColour(0xFF3B82F6L), emoji, tagPk)
+                                )
+                            }
+                        }
+                    }
+                    exportedTxTags.forEach { (txPk, tagList) ->
+                        tagList.distinct().forEach { token ->
+                            val tagPk = tagTokenToPk[token] ?: return@forEach
+                            db.execSQL(
+                                "INSERT OR IGNORE INTO transaction_to_tag_links (transaction_pk, tag_pk) VALUES (?, ?)",
+                                arrayOf<Any?>(txPk, tagPk)
                             )
                         }
                     }

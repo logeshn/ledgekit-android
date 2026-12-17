@@ -82,6 +82,32 @@ object CashewSqlImporter {
         val objectiveLoanFk: String?
     )
 
+    /**
+     * Resolves a Cashew category's `emoji_icon_name` and `icon_name` into LedgeKit's
+     * [CategoryEntity.iconKey], prioritizing explicit emojis via [CategoryEmojiHelper.CUSTOM_EMOJI_PREFIX]
+     * while preserving custom Cashew icon filenames (e.g. `loan.png`) for lossless round-trip export.
+     */
+    internal fun resolveImportedCategoryIconKey(
+        emojiIconName: String?,
+        iconName: String?
+    ): String {
+        val encodedEmoji = emojiIconName
+            ?.takeIf { it.isNotBlank() }
+            ?.let { CategoryEmojiHelper.encodeCustomEmoji(it) }
+        if (encodedEmoji != null) return encodedEmoji
+        val cleanIcon = iconName?.trim()?.takeIf { it.isNotBlank() }
+        return cleanIcon ?: "category"
+    }
+
+    /**
+     * Converts a Cashew tag name (e.g. "Karur Online Order") into a portable LedgeKit `#tag`
+     * token (e.g. "karur_online_order").
+     */
+    internal fun cashewTagToPortableTag(rawName: String): String {
+        val underscored = rawName.trim().replace(Regex("\\s+"), "_")
+        return TransactionTagEngine.normalizeTag(underscored)
+    }
+
     suspend fun importFromUri(context: Context, db: AppDatabase, uri: Uri): CashewImportSummary {
         val dao = db.dao()
         val maxImportBytes = 100L * 1024L * 1024L
@@ -157,15 +183,26 @@ object CashewSqlImporter {
                     }
                 }
 
-                // 2. Parse Categories into memory
-                data class RawCat(val pk: String, val name: String, val colour: String?, val income: Int, val mainPk: String?)
+                // 2. Parse Categories into memory (preserving emoji_icon_name & icon_name)
+                data class RawCat(
+                    val pk: String,
+                    val name: String,
+                    val colour: String?,
+                    val income: Int,
+                    val mainPk: String?,
+                    val iconName: String?,
+                    val emojiIconName: String?
+                )
                 val rawCats = mutableListOf<RawCat>()
                 val cCols = getTableColumns(sqlDb, "categories")
                 if (cCols.isNotEmpty()) {
                     val colSel = if ("colour" in cCols) "colour" else "NULL"
                     val mainSel = if ("main_category_pk" in cCols) "main_category_pk" else "NULL"
+                    val iconSel = if ("icon_name" in cCols) "icon_name" else "NULL"
+                    val emojiSel = if ("emoji_icon_name" in cCols) "emoji_icon_name" else "NULL"
                     val orderClause = if ("order" in cCols) "ORDER BY \"order\" ASC" else ""
-                    sqlDb.rawQuery("SELECT category_pk, name, $colSel, income, $mainSel FROM categories $orderClause", null).use { c ->
+                    val catSql = "SELECT category_pk, name, $colSel, income, $mainSel, $iconSel, $emojiSel FROM categories $orderClause"
+                    sqlDb.rawQuery(catSql, null).use { c ->
                         while (c.moveToNext()) {
                             rawCats.add(
                                 RawCat(
@@ -173,7 +210,9 @@ object CashewSqlImporter {
                                     name = c.getString(1)?.takeIf { it.isNotBlank() } ?: "Category",
                                     colour = c.getString(2),
                                     income = c.getInt(3),
-                                    mainPk = c.getString(4)
+                                    mainPk = c.getString(4),
+                                    iconName = c.getString(5)?.takeIf { it.isNotBlank() },
+                                    emojiIconName = c.getString(6)?.takeIf { it.isNotBlank() }
                                 )
                             )
                         }
@@ -306,6 +345,32 @@ object CashewSqlImporter {
                     }
                 }
 
+                // 7. Parse Tags & Transaction-Tag Links into memory (mapped to portable #tags in note)
+                val tagPkToToken = mutableMapOf<String, String>()
+                val tagCols = getTableColumns(sqlDb, "tags")
+                if ("tag_pk" in tagCols && "name" in tagCols) {
+                    val whereClause = if ("archived" in tagCols) "WHERE archived = 0" else ""
+                    sqlDb.rawQuery("SELECT tag_pk, name FROM tags $whereClause", null).use { c ->
+                        while (c.moveToNext()) {
+                            val pk = c.getString(0)?.takeIf { it.isNotBlank() } ?: continue
+                            val token = cashewTagToPortableTag(c.getString(1).orEmpty())
+                            if (token.isNotBlank()) tagPkToToken[pk] = token
+                        }
+                    }
+                }
+                val tagsByTxPk = mutableMapOf<String, MutableList<String>>()
+                val linkCols = getTableColumns(sqlDb, "transaction_to_tag_links")
+                if ("transaction_pk" in linkCols && "tag_pk" in linkCols && tagPkToToken.isNotEmpty()) {
+                    sqlDb.rawQuery("SELECT transaction_pk, tag_pk FROM transaction_to_tag_links", null).use { c ->
+                        while (c.moveToNext()) {
+                            val txPk = c.getString(0)?.takeIf { it.isNotBlank() } ?: continue
+                            val tagPk = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
+                            val token = tagPkToToken[tagPk] ?: continue
+                            tagsByTxPk.getOrPut(txPk) { mutableListOf() }.add(token)
+                        }
+                    }
+                }
+
                 // Build final entities in memory before touching Room
                 val walletPkToId = mutableMapOf<String, Long>()
                 val finalWallets = mutableListOf<WalletEntity>()
@@ -332,6 +397,7 @@ object CashewSqlImporter {
                             id = id,
                             name = rc.name,
                             parentCategoryId = null,
+                            iconKey = resolveImportedCategoryIconKey(rc.emojiIconName, rc.iconName),
                             colorHex = parseCashewColor(rc.colour, if (rc.income == 1) 0xFF10B981L else 0xFFEF4444L),
                             isIncome = rc.income == 1
                         )
@@ -345,6 +411,7 @@ object CashewSqlImporter {
                             id = id,
                             name = rc.name,
                             parentCategoryId = catPkToId[rc.mainPk],
+                            iconKey = resolveImportedCategoryIconKey(rc.emojiIconName, rc.iconName),
                             colorHex = parseCashewColor(rc.colour, if (rc.income == 1) 0xFF10B981L else 0xFF6366F1L),
                             isIncome = rc.income == 1
                         )
@@ -391,7 +458,11 @@ object CashewSqlImporter {
                                     toWalletId = walletPkToId[inRow.walletFk] ?: fallbackWalletId,
                                     categoryId = mappedCatId,
                                     title = Money.sanitizeText(outRow.name.ifBlank { "Wallet Transfer" }),
-                                    note = Money.sanitizeText(outRow.note.ifBlank { inRow.note }),
+                                    note = (tagsByTxPk[outRow.pk].orEmpty() + tagsByTxPk[inRow.pk].orEmpty())
+                                        .distinct()
+                                        .fold(Money.sanitizeText(outRow.note.ifBlank { inRow.note })) { acc, tag ->
+                                            TransactionTagEngine.appendTag(acc, tag)
+                                        },
                                     amount = transferAmt,
                                     type = TxType.TRANSFER,
                                     dateMillis = outRow.dateMillis,
@@ -432,7 +503,11 @@ object CashewSqlImporter {
                             walletId = mappedWalletId,
                             categoryId = mappedCatId,
                             title = Money.sanitizeText(st.name.ifBlank { "Transaction" }),
-                            note = Money.sanitizeText(st.note),
+                            note = tagsByTxPk[st.pk].orEmpty()
+                                .distinct()
+                                .fold(Money.sanitizeText(st.note)) { acc, tag ->
+                                    TransactionTagEngine.appendTag(acc, tag)
+                                },
                             amount = sanitizedAmt,
                             type = txType,
                             dateMillis = st.dateMillis,

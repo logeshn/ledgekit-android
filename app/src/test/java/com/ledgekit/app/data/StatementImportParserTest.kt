@@ -557,4 +557,73 @@ class StatementImportParserTest {
         assertTrue(suggestions.any { it.title == "A2B" && it.categoryId == 12L })
         assertTrue(suggestions.any { it.title == "Chai Kings" && it.categoryId == 11L })
     }
+
+    @Test
+    fun transactionSubcategoryBeatsStaleParentOnlyAssociatedTitle() {
+        val categories = listOf(
+            CategoryEntity(id = 1L, name = "Bike", isIncome = false),
+            CategoryEntity(id = 2L, name = "Accessories", isIncome = false),
+            CategoryEntity(id = 3L, name = "Vehicle & Fuel", isIncome = false),
+            CategoryEntity(id = 4L, name = "Bike Service", parentCategoryId = 3L, isIncome = false),
+            CategoryEntity(id = 5L, name = "Bike Accessories", parentCategoryId = 3L, isIncome = false)
+        )
+        val staleAssoc = listOf(
+            AssociatedTitleEntity(id = 1L, title = "Bike Service", categoryId = 1L, isExactMatch = false),
+            AssociatedTitleEntity(id = 2L, title = "Bike Spares", categoryId = 2L, isExactMatch = false)
+        )
+        val history = listOf(
+            TransactionEntity(
+                id = 10L,
+                walletId = 1L,
+                categoryId = 4L,
+                title = "Bike Service",
+                amount = 2265.0,
+                amountPaise = 226_500L,
+                type = TxType.EXPENSE,
+                dateMillis = 1_760_000_000_000L
+            ),
+            TransactionEntity(
+                id = 11L,
+                walletId = 1L,
+                categoryId = 5L,
+                title = "Bike Spares",
+                amount = 55.0,
+                amountPaise = 5_500L,
+                type = TxType.EXPENSE,
+                dateMillis = 1_760_000_100_000L
+            )
+        )
+
+        assertEquals(
+            4L,
+            StatementImportReconciler.suggestCategoryIdForTitle("Bike Service", false, categories, staleAssoc, history)
+        )
+        assertEquals(
+            5L,
+            StatementImportReconciler.suggestCategoryIdForTitle("Bike Spares", false, categories, staleAssoc, history)
+        )
+
+        val suggestions = StatementImportReconciler.buildTitleSuggestions(false, categories, staleAssoc, history)
+        assertEquals(4L, suggestions.first { it.title == "Bike Service" }.categoryId)
+        assertEquals(5L, suggestions.first { it.title == "Bike Spares" }.categoryId)
+    }
+
+    @Test
+    fun cashewEmojiIconAndTagHelpersRoundTripCleanly() {
+        val emojiKey = CashewSqlImporter.resolveImportedCategoryIconKey("💉", null)
+        assertTrue(emojiKey.startsWith(CategoryEmojiHelper.CUSTOM_EMOJI_PREFIX))
+        val (iconOut1, emojiOut1) = CashewSqlExporter.splitCategoryIconForCashew(emojiKey)
+        assertEquals(null, iconOut1)
+        assertEquals("💉", emojiOut1)
+
+        val pngKey = CashewSqlImporter.resolveImportedCategoryIconKey(null, "motor-bike(2).png")
+        assertEquals("motor-bike(2).png", pngKey)
+        val (iconOut2, emojiOut2) = CashewSqlExporter.splitCategoryIconForCashew(pngKey)
+        assertEquals("motor-bike(2).png", iconOut2)
+        assertEquals(null, emojiOut2)
+
+        val portableTag = CashewSqlImporter.cashewTagToPortableTag("Karur Online Order")
+        assertEquals("karur_online_order", portableTag)
+        assertEquals("Karur Online Order", CashewSqlExporter.portableTagToDisplayName(portableTag))
+    }
 }

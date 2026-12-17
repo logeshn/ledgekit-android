@@ -34,6 +34,7 @@ import com.ledgekit.app.data.AmountInputHelper
 import com.ledgekit.app.data.BackupAndCsvManager
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.Money
+import com.ledgekit.app.data.StatementImportReconciler
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.TactileVelocityTokens
@@ -242,30 +243,18 @@ fun AddTransactionSheet(
     }
 
     // History + associated_titles suggestions (inline chips, never steals keyboard focus)
-    val allTitleSuggestions = remember(state.transactions, state.associatedTitles, isInc) {
-        val map = LinkedHashMap<String, TitleSuggestion>()
-        state.associatedTitles.forEach { a ->
-            val cat = categoryById[a.categoryId]
-            if (cat != null && cat.isIncome == isInc) {
-                val key = a.title.trim().lowercase()
-                if (key.isNotBlank() && key !in map) {
-                    map[key] = TitleSuggestion(a.title.trim(), a.categoryId, 10, "")
-                }
-            }
+    val allTitleSuggestions = remember(state.transactions, state.associatedTitles, state.categories, isInc) {
+        val sampleNotes = state.transactions
+            .filter { (it.type == TxType.INCOME) == isInc && it.title.isNotBlank() && it.note.isNotBlank() }
+            .associate { it.title.trim().lowercase() to it.note }
+        StatementImportReconciler.buildTitleSuggestions(
+            isIncome = isInc,
+            categories = state.categories,
+            associatedTitles = state.associatedTitles,
+            existingTransactions = state.transactions
+        ).map { s ->
+            TitleSuggestion(s.title, s.categoryId, s.count, sampleNotes[s.title.lowercase()].orEmpty())
         }
-        state.transactions.filter { (it.type == TxType.INCOME) == isInc }.forEach { tx ->
-            val clean = tx.title.trim()
-            val key = clean.lowercase()
-            if (clean.isNotBlank()) {
-                val existing = map[key]
-                if (existing == null) {
-                    map[key] = TitleSuggestion(clean, tx.categoryId, 1, tx.note)
-                } else {
-                    map[key] = existing.copy(count = existing.count + 1)
-                }
-            }
-        }
-        map.values.sortedByDescending { it.count }
     }
 
     val filteredTitleSuggestions = remember(title, allTitleSuggestions, categoryById) {

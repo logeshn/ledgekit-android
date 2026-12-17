@@ -115,15 +115,7 @@ object StatementImportReconciler {
         val categoryById = categories.associateBy { it.id }
         val map = LinkedHashMap<String, TitleCategorySuggestion>()
 
-        associatedTitles.forEach { rule ->
-            val cat = categoryById[rule.categoryId]
-            val clean = rule.title.trim()
-            if (cat != null && cat.isIncome == isIncome && clean.isNotBlank() && extractUpiId(clean) == null) {
-                val key = clean.lowercase(Locale.US)
-                map.putIfAbsent(key, TitleCategorySuggestion(clean, rule.categoryId, 10))
-            }
-        }
-
+        // 1. Real transaction history first (newest first, upgrading parent-only to subcategory if present)
         existingTransactions
             .asSequence()
             .filter { (it.type == TxType.INCOME) == isIncome }
@@ -137,10 +129,31 @@ object StatementImportReconciler {
                     if (prev == null) {
                         map[key] = TitleCategorySuggestion(clean, tx.categoryId, 1)
                     } else {
-                        map[key] = prev.copy(count = prev.count + 1)
+                        val prevIsSub = categoryById[prev.categoryId]?.parentCategoryId != null
+                        val curIsSub = cat.parentCategoryId != null
+                        val bestCatId = if (!prevIsSub && curIsSub) tx.categoryId else prev.categoryId
+                        map[key] = prev.copy(categoryId = bestCatId, count = prev.count + 1)
                     }
                 }
             }
+
+        // 2. Associated titles fill in unseen titles (or upgrade a parent-only history entry to a subcategory)
+        associatedTitles.asReversed().forEach { rule ->
+            val cat = categoryById[rule.categoryId]
+            val clean = rule.title.trim()
+            if (cat != null && cat.isIncome == isIncome && clean.isNotBlank() && extractUpiId(clean) == null) {
+                val key = clean.lowercase(Locale.US)
+                val prev = map[key]
+                if (prev == null) {
+                    map[key] = TitleCategorySuggestion(clean, rule.categoryId, 2)
+                } else {
+                    val prevIsSub = categoryById[prev.categoryId]?.parentCategoryId != null
+                    if (!prevIsSub && cat.parentCategoryId != null) {
+                        map[key] = prev.copy(categoryId = rule.categoryId)
+                    }
+                }
+            }
+        }
 
         return map.values.sortedByDescending { it.count }
     }
@@ -163,29 +176,43 @@ object StatementImportReconciler {
         val categoryById = categories.associateBy { it.id }
         val pool = categories.filter { it.isIncome == isIncome }.ifEmpty { categories }
 
-        // 1. Exact match in Associated Titles
-        associatedTitles.lastOrNull { rule ->
-            val key = rule.title.trim().lowercase(Locale.US)
-            key == lower && categoryById[rule.categoryId]?.isIncome == isIncome
-        }?.let { return it.categoryId }
-
-        // 2. Exact title match in existing transaction history (most recent wins)
-        existingTransactions
-            .asSequence()
-            .filter { (it.type == TxType.INCOME) == isIncome && it.title.trim().equals(clean, ignoreCase = true) }
-            .maxByOrNull { it.dateMillis }
-            ?.let { tx ->
-                if (categoryById[tx.categoryId]?.isIncome == isIncome) return tx.categoryId
+        // 1. Exact title match in existing transaction history (newest subcategory match wins over stale parent-only rules)
+        val exactHistory = existingTransactions
+            .filter {
+                (it.type == TxType.INCOME) == isIncome &&
+                    it.title.trim().equals(clean, ignoreCase = true) &&
+                    categoryById[it.categoryId]?.isIncome == isIncome
             }
+        exactHistory
+            .filter { categoryById[it.categoryId]?.parentCategoryId != null }
+            .maxByOrNull { it.dateMillis }
+            ?.let { return it.categoryId }
+        exactHistory
+            .maxByOrNull { it.dateMillis }
+            ?.let { return it.categoryId }
 
-        // 3. Substring Associated Titles rule match
-        associatedTitles.lastOrNull { rule ->
+        // 2. Exact match in Associated Titles (prefer subcategory over parent-only)
+        val exactAssoc = associatedTitles.filter { rule ->
+            rule.title.trim().equals(clean, ignoreCase = true) &&
+                categoryById[rule.categoryId]?.isIncome == isIncome
+        }
+        exactAssoc
+            .lastOrNull { categoryById[it.categoryId]?.parentCategoryId != null }
+            ?.let { return it.categoryId }
+        exactAssoc.lastOrNull()?.let { return it.categoryId }
+
+        // 3. Substring Associated Titles rule match (prefer subcategory over parent-only)
+        val subAssoc = associatedTitles.filter { rule ->
             val key = rule.title.trim().lowercase(Locale.US)
             !rule.isExactMatch &&
                 key.length >= 2 &&
                 lower.contains(key) &&
                 categoryById[rule.categoryId]?.isIncome == isIncome
-        }?.let { return it.categoryId }
+        }
+        subAssoc
+            .lastOrNull { categoryById[it.categoryId]?.parentCategoryId != null }
+            ?.let { return it.categoryId }
+        subAssoc.lastOrNull()?.let { return it.categoryId }
 
         // 4. Direct category or subcategory name match (prefers exact subcategory if typed)
         pool.firstOrNull { it.parentCategoryId != null && it.name.equals(clean, ignoreCase = true) }
