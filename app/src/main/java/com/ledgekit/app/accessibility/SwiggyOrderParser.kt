@@ -116,8 +116,9 @@ object SwiggyOrderParser {
     )
 
     private val ORDERS_SCREEN_MARKERS = listOf(
-        "past orders", "my orders", "ordered:", "ordered on ", "bill total:", "total bill:",
-        "your food rating", "delivery rating", "view more orders",
+        "past orders", "my orders", "previous orders", "your orders", "order history",
+        "account statement", "ordered:", "ordered on ", "bill total:", "total bill:",
+        "bill total", "total bill", "your food rating", "delivery rating", "view more orders",
         "delivered on", "order delivered", "order status:", "instamart orders", "food orders"
     )
 
@@ -194,6 +195,15 @@ object SwiggyOrderParser {
         val joined = screenLines.joinToString(" | ").lowercase()
         if (NON_ORDERS_BLOCKERS.any { joined.contains(it) }) return false
         return ORDERS_SCREEN_MARKERS.any { joined.contains(it) }
+    }
+
+    private fun isCardBoundaryButton(lower: String): Boolean {
+        if (lower in CARD_BOUNDARY_BUTTONS) return true
+        return lower.startsWith("reorder ") ||
+            lower.startsWith("re-order ") ||
+            lower.startsWith("order again ") ||
+            lower.startsWith("rate order") ||
+            lower.startsWith("rate food")
     }
 
     /** Returns true if a clickable button label represents "View More Orders" / pagination. */
@@ -480,7 +490,7 @@ object SwiggyOrderParser {
         var sawBoundaryInCurrent = false
         for (line in cleaned) {
             val lower = line.lowercase()
-            if (lower in CARD_BOUNDARY_BUTTONS) {
+            if (isCardBoundaryButton(lower)) {
                 sawBoundaryInCurrent = true
                 continue
             }

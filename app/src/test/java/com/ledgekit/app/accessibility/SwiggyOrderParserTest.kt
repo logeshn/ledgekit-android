@@ -326,4 +326,32 @@ class SwiggyOrderParserTest {
         assertEquals("SWIGGY_192837465001", deduped[0].id)
         assertTrue(deduped[0].itemsSummary.contains("₹195"))
     }
+
+    @Test
+    fun parseFlatScreenLines_splitsCardsOnVariantReorderLabelsAndNewOrderScreenMarkers() {
+        val screen = listOf(
+            "Previous Orders",
+            "A2B Adyar Ananda Bhavan",
+            "Karur",
+            "Delivered",
+            "1x Masala Dosa",
+            "₹185",
+            "Dec 10, 2026, 8:15 AM",
+            "Reorder from A2B Adyar Ananda Bhavan",
+            "SS Hyderabad Biryani",
+            "Ramapuram",
+            "Delivered",
+            "1x Mutton Biryani",
+            "₹340",
+            "Dec 09, 2026, 1:20 PM",
+            "Reorder from SS Hyderabad Biryani"
+        )
+        assertTrue(SwiggyOrderParser.isOrdersScreen(screen))
+        val parsed = SwiggyOrderParser.parseFlatScreenLines(screen, fixedNow)
+        assertEquals(2, parsed.size)
+        assertEquals("A2B Adyar Ananda Bhavan", parsed[0].restaurant)
+        assertEquals(185.0, parsed[0].amount, 0.001)
+        assertEquals("SS Hyderabad Biryani", parsed[1].restaurant)
+        assertEquals(340.0, parsed[1].amount, 0.001)
+    }
 }

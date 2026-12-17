@@ -74,11 +74,17 @@ internal fun SwiggyAppCaptureDialog(
                 )
 
                 // Tactile Readiness Status Card with 3-step Segmented Dot Row
-                val readinessSteps = (if (swiggyInstalled) 1 else 0) + (if (isServiceEnabled) 1 else 0) + (if (captureState.isCapturing) 1 else 0)
+                val isServiceBound = captureState.serviceConnected
+                val readinessSteps = (if (swiggyInstalled) 1 else 0) + (if (isServiceBound) 1 else 0) + (if (captureState.isCapturing) 1 else 0)
+                val readyLabel = when {
+                    isServiceBound -> "Accessibility Connected"
+                    isServiceEnabled -> "Re-toggle Service Required"
+                    else -> "Setup Required"
+                }
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = if (isServiceEnabled) TactileVelocityTokens.pastelGreenBg() else TactileVelocityTokens.pastelAmberBg(),
-                    border = BorderStroke(1.dp, if (isServiceEnabled) Color(0xFF10B981).copy(alpha = 0.5f) else Color(0xFFF59E0B).copy(alpha = 0.5f)),
+                    color = if (isServiceBound) TactileVelocityTokens.pastelGreenBg() else TactileVelocityTokens.pastelAmberBg(),
+                    border = BorderStroke(1.dp, if (isServiceBound) Color(0xFF10B981).copy(alpha = 0.5f) else Color(0xFFF59E0B).copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -91,8 +97,8 @@ internal fun SwiggyAppCaptureDialog(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = if (isServiceEnabled) "Accessibility Ready" else "Setup Required",
-                                color = if (isServiceEnabled) TactileVelocityTokens.pastelGreenText() else TactileVelocityTokens.pastelAmberText(),
+                                text = readyLabel,
+                                color = if (isServiceBound) TactileVelocityTokens.pastelGreenText() else TactileVelocityTokens.pastelAmberText(),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -105,10 +111,43 @@ internal fun SwiggyAppCaptureDialog(
                         TactileSegmentedDotRow(
                             filledCount = readinessSteps,
                             totalCount = 3,
-                            filledColor = if (isServiceEnabled) Color(0xFF10B981) else Color(0xFFF59E0B),
+                            filledColor = if (isServiceBound) Color(0xFF10B981) else Color(0xFFF59E0B),
                             emptyBorderColor = LedgeKitDesign.colors.textTertiary.copy(alpha = 0.5f),
                             dotSize = 9.dp
                         )
+                    }
+                }
+
+                if (isServiceEnabled && !isServiceBound) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = D3Colors.DarkBgApp,
+                        border = BorderStroke(0.8.dp, Color(0xFFF59E0B).copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                "Service enabled in Settings, but Android has not connected it (common after an APK update).",
+                                color = TactileVelocityTokens.pastelAmberText(),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                "Open Accessibility Settings → LedgeKit Swiggy Order Capture → turn OFF, then ON again.",
+                                color = LedgeKitDesign.colors.textSecondary,
+                                fontSize = 11.sp
+                            )
+                            OutlinedButton(
+                                onClick = { SwiggyCaptureController.openAccessibilitySettings(context) },
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            ) {
+                                Text("Open Accessibility Settings", fontSize = 11.sp)
+                            }
+                        }
                     }
                 }
 
@@ -258,7 +297,7 @@ internal fun SwiggyAppCaptureDialog(
                 }
             } else {
                 Button(
-                    enabled = isServiceEnabled,
+                    enabled = isServiceBound,
                     onClick = {
                         SwiggyCaptureController.startCapture()
                         val launched = SwiggyCaptureController.launchSwiggyApp(context)

@@ -52,6 +52,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
     private var stagnantScrolls: Int = 0
     private var scrollCount: Int = 0
     private var yearTracker: SwiggyYearTracker = SwiggyYearTracker()
+    private var announcedOrdersScreen: Boolean = false
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -188,6 +189,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
         lastDiagAtMs = 0L
         lastEventRoot = null
         yearTracker = SwiggyYearTracker()
+        announcedOrdersScreen = false
 
         captureLoopJob = serviceScope.launch {
             while (isActive) {
@@ -206,6 +208,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
                             }.distinct().take(4).joinToString(",")
                         }.getOrDefault("err")
                         logDiagThrottled("A11y waiting for Swiggy window (active=$activePkg, wins=[$winSummary], lastEvt=${lastEventPkg ?: "none"}/${lastEventClass?.substringAfterLast('.') ?: "none"})")
+                        SwiggyCaptureController.updateStatus("Waiting for Swiggy window (active: $activePkg)...")
                         continue
                     }
 
@@ -214,6 +217,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
                         val childCount = runCatching { root.childCount }.getOrDefault(-1)
                         val cls = runCatching { root.className?.toString()?.substringAfterLast('.') }.getOrNull() ?: "?"
                         logDiagThrottled("A11y Swiggy root found but 0 texts (cls=$cls, children=$childCount, lastEvt=${lastEventClass?.substringAfterLast('.') ?: "none"})")
+                        SwiggyCaptureController.updateStatus("Swiggy open, but 0 readable text nodes (cls=$cls, children=$childCount).")
                         continue
                     }
 
@@ -231,12 +235,19 @@ class SwiggyAccessibilityService : AccessibilityService() {
                         continue
                     }
 
+                    if (!announcedOrdersScreen) {
+                        announcedOrdersScreen = true
+                        showToast("LedgeKit: Reading Swiggy Past Orders...")
+                    }
+
                     // Always parse visible orders first
                     val parsedNow = extractOrdersFromTree(root, allLines)
                     if (parsedNow.isNotEmpty()) {
                         persistOrders(parsedNow)
                     } else if (scrollCount == 0) {
+                        val sample = allLines.take(10).joinToString(" | ").take(180)
                         AppLogger.vault("A11y on orders screen but 0 cards parsed yet; sample=${allLines.take(18).joinToString(" | ").take(320)}")
+                        SwiggyCaptureController.updateStatus("On Past Orders (0 cards matched yet): $sample")
                     }
 
                     if (!SwiggyCaptureController.state.value.autoScrollEnabled) {
@@ -450,6 +461,10 @@ class SwiggyAccessibilityService : AccessibilityService() {
                 if (!txt.isNullOrEmpty()) out.add(txt)
                 val desc = runCatching { node.contentDescription?.toString()?.trim() }.getOrNull()
                 if (!desc.isNullOrEmpty() && desc != txt) out.add(desc)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                    val pane = runCatching { node.paneTitle?.toString()?.trim() }.getOrNull()
+                    if (!pane.isNullOrEmpty() && pane != txt && pane != desc) out.add(pane)
+                }
             }
 
             // Push children in reverse so index 0 is popped first (preorder)

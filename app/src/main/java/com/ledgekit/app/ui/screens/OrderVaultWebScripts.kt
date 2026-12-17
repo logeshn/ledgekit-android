@@ -141,7 +141,7 @@ internal const val INTERCEPTOR_JS = """
 (function() {
   if (window.__orderVaultHooked) return;
   window.__orderVaultHooked = true;
-  const urlRe = /order|history|dapi|mapi|instamart|dash|webroutes|checkout|layout|consumer|account|graphql|bff/i;
+  const urlRe = /order|history|statement|dapi|mapi|instamart|dash|webroutes|checkout|layout|consumer|account|graphql|bff/i;
   const resolveUrl = raw => {
     try { return new URL(raw, location.href).href; } catch (e) { return String(raw || ''); }
   };
