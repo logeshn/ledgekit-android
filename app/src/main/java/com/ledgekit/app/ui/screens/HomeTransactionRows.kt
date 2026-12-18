@@ -42,6 +42,7 @@ import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -51,6 +52,7 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 internal fun DayGroupedTransactionRow(
     tx: TransactionEntity,
     emoji: String,
+    iconKey: String? = null,
     pillLabel: String,
     currencySymbol: String,
     isMuted: Boolean = false,
@@ -132,7 +134,12 @@ internal fun DayGroupedTransactionRow(
                             modifier = Modifier.size(22.dp)
                         )
                     } else {
-                        Text(text = emoji, fontSize = 18.sp)
+                        CategoryIconBadge(
+                            iconKey = iconKey,
+                            fallbackEmoji = emoji,
+                            size = 38.dp,
+                            emojiFontSize = 18.sp
+                        )
                     }
                 }
             }

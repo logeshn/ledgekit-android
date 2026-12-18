@@ -1,0 +1,306 @@
+package com.ledgekit.app.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ledgekit.app.data.CategoryEmojiHelper
+import com.ledgekit.app.data.CategoryIconPack
+import com.ledgekit.app.data.CategoryPackIcon
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
+/**
+ * Renders either the illustrated 3D Category Pack drawable (when [iconKey] is `pack:<id>`)
+ * or falls back cleanly to the existing color emoji text.
+ */
+@Composable
+fun CategoryIconBadge(
+    iconKey: String?,
+    fallbackEmoji: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 28.dp,
+    emojiFontSize: TextUnit = 18.sp,
+    contentDescription: String? = null
+) {
+    val packRes = remember(iconKey) { CategoryIconPack.drawableResForIconKey(iconKey) }
+    if (packRes != null) {
+        Image(
+            painter = painterResource(id = packRes),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+                .size(size)
+                .clip(RoundedCornerShape(size * 0.24f))
+        )
+    } else {
+        Text(
+            text = fallbackEmoji,
+            fontSize = emojiFontSize,
+            modifier = modifier
+        )
+    }
+}
+
+/**
+ * 2-tab Category Icon Picker supporting both the 30-icon illustrated Category Pack
+ * (with dynamic category-name suggestions) and the full existing Emoji picker.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CategoryIconPickerSection(
+    categoryName: String,
+    parentName: String?,
+    isIncome: Boolean,
+    selectedColor: Color,
+    selectedPackIconId: String?,
+    customEmoji: String,
+    keyboardEmojiInput: String,
+    onSelectPackIcon: (String) -> Unit,
+    onSelectEmoji: (String) -> Unit,
+    onResetAuto: () -> Unit
+) {
+    val cs = LedgeKitDesign.colors
+    var activeTab by remember(selectedPackIconId != null, customEmoji.isNotEmpty()) {
+        mutableIntStateOf(if (customEmoji.isNotEmpty() && selectedPackIconId == null) 1 else 0)
+    }
+    var selectedEmojiGroupIdx by remember { mutableIntStateOf(0) }
+    val suggestedPackIcons = remember(categoryName, parentName, isIncome) {
+        CategoryIconPack.suggestPackIcons(categoryName, parentName, isIncome, limit = 6)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Category Icon",
+                color = cs.textSecondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (selectedPackIconId != null || customEmoji.isNotEmpty()) {
+                TextButton(
+                    onClick = onResetAuto,
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text("Reset Auto", fontSize = 11.sp)
+                }
+            }
+        }
+
+        // 2-tab segmented switcher: Icon Pack (30) vs Emojis
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = cs.surfaceSecondary,
+            border = BorderStroke(1.dp, cs.borderPrimary),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(modifier = Modifier.padding(3.dp)) {
+                listOf("Icon Pack (30)" to 0, "Emojis" to 1).forEach { (title, idx) ->
+                    val isSel = activeTab == idx
+                    Surface(
+                        shape = RoundedCornerShape(9.dp),
+                        color = if (isSel) TactileVelocityTokens.royalBlueCta else Color.Transparent,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { activeTab = idx }
+                    ) {
+                        Text(
+                            text = title,
+                            color = if (isSel) Color.White else cs.textSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (activeTab == 0) {
+            if (categoryName.isNotBlank()) {
+                Text(
+                    text = "Suggested for \"${categoryName.trim()}\"",
+                    color = cs.textTertiary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(suggestedPackIcons, key = { "sug_${it.id}" }) { icon ->
+                        PackIconTile(
+                            icon = icon,
+                            isSelected = selectedPackIconId == icon.id,
+                            selectedColor = selectedColor,
+                            onClick = { onSelectPackIcon(icon.id) }
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = "All Pack Icons",
+                color = cs.textTertiary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                CategoryIconPack.ALL_ICONS.forEach { icon ->
+                    PackIconTile(
+                        icon = icon,
+                        isSelected = selectedPackIconId == icon.id,
+                        selectedColor = selectedColor,
+                        onClick = { onSelectPackIcon(icon.id) }
+                    )
+                }
+            }
+        } else {
+            OutlinedTextField(
+                value = keyboardEmojiInput,
+                onValueChange = { typed ->
+                    val encoded = CategoryEmojiHelper.encodeCustomEmoji(typed)
+                    val decoded = CategoryEmojiHelper.extractCustomEmoji(encoded).orEmpty()
+                    onSelectEmoji(decoded)
+                },
+                label = { Text("Use any emoji from mobile keyboard") },
+                placeholder = { Text("Tap here & pick emoji 😊") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(CategoryEmojiHelper.PREDEFINED_EMOJI_GROUPS.indices.toList()) { idx ->
+                    val groupName = CategoryEmojiHelper.PREDEFINED_EMOJI_GROUPS[idx].first
+                    FilterChip(
+                        selected = selectedEmojiGroupIdx == idx,
+                        onClick = { selectedEmojiGroupIdx = idx },
+                        label = { Text(groupName, fontSize = 11.sp) }
+                    )
+                }
+            }
+
+            val emojis = CategoryEmojiHelper.PREDEFINED_EMOJI_GROUPS
+                .getOrElse(selectedEmojiGroupIdx) { CategoryEmojiHelper.PREDEFINED_EMOJI_GROUPS.first() }
+                .second
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                emojis.forEach { em ->
+                    val isSel = selectedPackIconId == null && customEmoji == em
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isSel) selectedColor.copy(alpha = if (cs.isDark) 0.35f else 0.22f)
+                                else cs.surfaceSecondary
+                            )
+                            .border(
+                                width = if (isSel) 2.dp else 1.dp,
+                                color = if (isSel) selectedColor else cs.borderPrimary,
+                                shape = CircleShape
+                            )
+                            .clickable { onSelectEmoji(em) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = em, fontSize = 20.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PackIconTile(
+    icon: CategoryPackIcon,
+    isSelected: Boolean,
+    selectedColor: Color,
+    onClick: () -> Unit
+) {
+    val cs = LedgeKitDesign.colors
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .width(56.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (isSelected) selectedColor.copy(alpha = if (cs.isDark) 0.28f else 0.16f)
+                else Color.Transparent
+            )
+            .border(
+                width = if (isSelected) 1.8.dp else 0.8.dp,
+                color = if (isSelected) selectedColor else cs.borderPrimary.copy(alpha = 0.6f),
+                shape = RoundedCornerShape(14.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp, horizontal = 4.dp)
+    ) {
+        Image(
+            painter = painterResource(id = icon.drawableRes),
+            contentDescription = icon.label,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(9.dp))
+        )
+        Text(
+            text = icon.label,
+            color = if (isSelected) cs.textPrimary else cs.textSecondary,
+            fontSize = 9.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}

@@ -85,6 +85,7 @@ internal fun LazyListScope.homeTransactionFeedItems(
             DayGroupedTransactionRow(
                 tx = tx,
                 emoji = pillEmoji,
+                iconKey = cat?.iconKey,
                 pillLabel = "$pillName • ${formatDateOnly(tx.dateMillis)}",
                 currencySymbol = sym,
                 isMuted = true,
@@ -206,6 +207,7 @@ internal fun LazyListScope.homeTransactionFeedItems(
             DayGroupedTransactionRow(
                 tx = tx,
                 emoji = pillEmoji,
+                iconKey = cat?.iconKey,
                 pillLabel = pillName,
                 currencySymbol = state.wallets.firstOrNull { it.id == tx.walletId }?.currencySymbol ?: "₹",
                 isSelected = tx.id in selectedTxIds,
@@ -258,6 +260,7 @@ internal fun LazyListScope.homeTransactionFeedItems(
                 DayGroupedTransactionRow(
                     tx = tx,
                     emoji = pillEmoji,
+                iconKey = cat?.iconKey,
                     pillLabel = pillName,
                     currencySymbol = state.wallets.firstOrNull { it.id == tx.walletId }?.currencySymbol ?: "₹",
                     isSelected = tx.id in selectedTxIds,

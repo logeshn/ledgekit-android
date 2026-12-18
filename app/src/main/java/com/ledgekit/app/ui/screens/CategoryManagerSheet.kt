@@ -47,7 +47,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +62,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.data.CategoryEmojiHelper
+import com.ledgekit.app.data.CategoryIconPack
+import com.ledgekit.app.ui.components.CategoryIconBadge
+import com.ledgekit.app.ui.components.CategoryIconPickerSection
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -255,7 +257,12 @@ internal fun CategoryManagerContent(
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(text = parentEmoji, fontSize = 21.sp)
+                                    CategoryIconBadge(
+                                        iconKey = parent.iconKey,
+                                        fallbackEmoji = parentEmoji,
+                                        size = 40.dp,
+                                        emojiFontSize = 21.sp
+                                    )
                                 }
 
                                 Column(modifier = Modifier.weight(1f)) {
@@ -326,7 +333,12 @@ internal fun CategoryManagerContent(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Text(text = subEmoji, fontSize = 14.sp)
+                                            CategoryIconBadge(
+                                                iconKey = sub.iconKey,
+                                                fallbackEmoji = subEmoji,
+                                                size = 18.dp,
+                                                emojiFontSize = 14.sp
+                                            )
                                             Text(
                                                 text = sub.name,
                                                 color = cs.textPrimary,
@@ -435,11 +447,13 @@ internal fun AddEditCategoryDialog(
     var selectedColorHex by remember(initialCategory?.id) {
         mutableLongStateOf(initialCategory?.colorHex ?: CategoryEmojiHelper.CURATED_CATEGORY_COLORS.first())
     }
+    var selectedPackIconId by remember(initialCategory?.id) {
+        mutableStateOf(CategoryIconPack.extractPackIconId(initialCategory?.iconKey))
+    }
     var customEmoji by remember(initialCategory?.id) {
         mutableStateOf(CategoryEmojiHelper.extractCustomEmoji(initialCategory?.iconKey).orEmpty())
     }
     var keyboardEmojiInput by remember(initialCategory?.id) { mutableStateOf(customEmoji) }
-    var selectedEmojiGroupIdx by remember { mutableIntStateOf(0) }
 
     val matchingParents = remember(parentCategories, isIncome) {
         parentCategories.filter { it.isIncome == isIncome }
@@ -454,14 +468,18 @@ internal fun AddEditCategoryDialog(
     val preservedIconKey = initialCategory?.iconKey?.takeIf {
         it.isNotBlank() &&
             !it.startsWith(CategoryEmojiHelper.CUSTOM_EMOJI_PREFIX) &&
+            !it.startsWith(CategoryIconPack.PACK_PREFIX) &&
             it != "category" &&
             it != "subdirectory_arrow_right"
     }
+    val resolvedEditorIconKey = selectedPackIconId?.let { CategoryIconPack.encodePackIcon(it) }
+        ?: CategoryEmojiHelper.encodeCustomEmoji(customEmoji)
+        ?: preservedIconKey
     val previewEmoji = CategoryEmojiHelper.emojiFor(
         name = name.ifBlank { "Category" },
         parentName = parentName,
         isIncome = isIncome,
-        iconKey = CategoryEmojiHelper.encodeCustomEmoji(customEmoji) ?: preservedIconKey
+        iconKey = resolvedEditorIconKey
     )
     val selectedColor = Color(selectedColorHex)
 
@@ -567,7 +585,12 @@ internal fun AddEditCategoryDialog(
                             .border(2.dp, selectedColor, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(text = previewEmoji, fontSize = 28.sp)
+                        CategoryIconBadge(
+                            iconKey = resolvedEditorIconKey,
+                            fallbackEmoji = previewEmoji,
+                            size = 50.dp,
+                            emojiFontSize = 28.sp
+                        )
                     }
                     OutlinedTextField(
                         value = name,
@@ -701,95 +724,30 @@ internal fun AddEditCategoryDialog(
                     }
                 }
 
-                // Emoji Picker: Custom Mobile Keyboard Input + Curated Predefined Sets
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Category Emoji",
-                            color = cs.textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        if (customEmoji.isNotEmpty()) {
-                            TextButton(
-                                onClick = {
-                                    customEmoji = ""
-                                    keyboardEmojiInput = ""
-                                },
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text("Reset Auto", fontSize = 11.sp)
-                            }
-                        }
+                CategoryIconPickerSection(
+                    categoryName = name,
+                    parentName = parentName,
+                    isIncome = isIncome,
+                    selectedColor = selectedColor,
+                    selectedPackIconId = selectedPackIconId,
+                    customEmoji = customEmoji,
+                    keyboardEmojiInput = keyboardEmojiInput,
+                    onSelectPackIcon = { packId ->
+                        selectedPackIconId = packId
+                        customEmoji = ""
+                        keyboardEmojiInput = ""
+                    },
+                    onSelectEmoji = { em ->
+                        selectedPackIconId = null
+                        customEmoji = em
+                        keyboardEmojiInput = em
+                    },
+                    onResetAuto = {
+                        selectedPackIconId = null
+                        customEmoji = ""
+                        keyboardEmojiInput = ""
                     }
-
-                    // Mobile keyboard custom emoji field
-                    OutlinedTextField(
-                        value = keyboardEmojiInput,
-                        onValueChange = { typed ->
-                            val encoded = CategoryEmojiHelper.encodeCustomEmoji(typed)
-                            val decoded = CategoryEmojiHelper.extractCustomEmoji(encoded).orEmpty()
-                            keyboardEmojiInput = decoded
-                            customEmoji = decoded
-                        },
-                        label = { Text("Use any emoji from mobile keyboard") },
-                        placeholder = { Text("Tap here & pick emoji 😊") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    // Predefined emoji category tabs
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(CategoryEmojiHelper.PREDEFINED_EMOJI_GROUPS.indices.toList()) { idx ->
-                            val groupName = CategoryEmojiHelper.PREDEFINED_EMOJI_GROUPS[idx].first
-                            FilterChip(
-                                selected = selectedEmojiGroupIdx == idx,
-                                onClick = { selectedEmojiGroupIdx = idx },
-                                label = { Text(groupName, fontSize = 11.sp) }
-                            )
-                        }
-                    }
-
-                    // Predefined emoji grid for active group
-                    val emojis = CategoryEmojiHelper.PREDEFINED_EMOJI_GROUPS
-                        .getOrElse(selectedEmojiGroupIdx) { CategoryEmojiHelper.PREDEFINED_EMOJI_GROUPS.first() }
-                        .second
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        emojis.forEach { em ->
-                            val isSel = customEmoji == em
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isSel) selectedColor.copy(alpha = if (cs.isDark) 0.35f else 0.22f)
-                                        else cs.surfaceSecondary
-                                    )
-                                    .border(
-                                        width = if (isSel) 2.dp else 1.dp,
-                                        color = if (isSel) selectedColor else cs.borderPrimary,
-                                        shape = CircleShape
-                                    )
-                                    .clickable {
-                                        customEmoji = em
-                                        keyboardEmojiInput = em
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(text = em, fontSize = 20.sp)
-                            }
-                        }
-                    }
-                }
+                )
 
                 Spacer(Modifier.height(2.dp))
 
@@ -803,7 +761,7 @@ internal fun AddEditCategoryDialog(
                                 effectiveParentId,
                                 isIncome,
                                 selectedColorHex,
-                                CategoryEmojiHelper.encodeCustomEmoji(customEmoji)
+                                resolvedEditorIconKey
                             )
                         }
                     },

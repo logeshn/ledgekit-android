@@ -420,6 +420,7 @@ object CategoryEmojiHelper {
         isIncome: Boolean = false,
         iconKey: String? = null
     ): String {
+        CategoryIconPack.fallbackEmojiForIconKey(iconKey)?.let { return it }
         extractCustomEmoji(iconKey)?.let { return it }
         iconNameToEmoji(iconKey)?.let { return it }
         matchLabel(name)?.let { return it }
