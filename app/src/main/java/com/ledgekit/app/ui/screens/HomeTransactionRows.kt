@@ -34,6 +34,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.data.CategoryEntity
+import com.ledgekit.app.data.CategoryEmojiHelper
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
 import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatINR
@@ -62,11 +66,6 @@ internal fun DayGroupedTransactionRow(
     val baseAmountColor = if (isExpense) Color(0xFFEF4444) else Color(0xFF16A34A)
     val amountColor = if (isMuted) baseAmountColor.copy(alpha = 0.55f) else baseAmountColor
     val prefix = if (isExpense) "-" else "+"
-    val leftAccent = when {
-        isTransferOrDebt -> Color(0xFFF59E0B)
-        isExpense -> TactileVelocityTokens.royalBlueCta
-        else -> Color(0xFF16A34A)
-    }
     val tagBg = when {
         isTransferOrDebt -> TactileVelocityTokens.pastelAmberBg()
         isExpense -> TactileVelocityTokens.pastelBlueBg()
@@ -107,15 +106,6 @@ internal fun DayGroupedTransactionRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Signature 3.5dp vertical left accent bar
-            Box(
-                modifier = Modifier
-                    .width(3.5.dp)
-                    .height(38.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(if (isMuted) leftAccent.copy(alpha = 0.4f) else leftAccent)
-            )
-
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = if (isSelected) TactileVelocityTokens.royalBlueCta else Color.Transparent,
@@ -311,6 +301,71 @@ fun TransactionRow(
                     ) {
                         Text("Delete", fontSize = 11.sp, color = cs.textSecondary)
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeCategoryFilterRow(
+    categories: List<CategoryEntity>,
+    selectedCategoryId: Long?,
+    onSelectCategory: (Long?) -> Unit
+) {
+    val cs = LedgeKitDesign.colors
+    val accent = TactileVelocityTokens.royalBlueCta
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        item(key = "cat_all") {
+            val isAll = selectedCategoryId == null
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = if (isAll) accent else cs.surfacePrimary,
+                border = BorderStroke(1.dp, if (isAll) accent else cs.borderPrimary),
+                modifier = Modifier.clickable { onSelectCategory(null) }
+            ) {
+                Text(
+                    text = "All",
+                    color = if (isAll) Color.White else cs.textSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
+        }
+        items(categories, key = { it.id }) { cat ->
+            val isSelected = selectedCategoryId == cat.id
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = if (isSelected) accent.copy(alpha = 0.14f) else cs.surfacePrimary,
+                border = BorderStroke(1.dp, if (isSelected) accent else cs.borderPrimary),
+                modifier = Modifier.clickable { onSelectCategory(if (isSelected) null else cat.id) }
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CategoryIconBadge(
+                        iconKey = cat.iconKey,
+                        fallbackEmoji = CategoryEmojiHelper.emojiFor(cat),
+                        categoryName = cat.name,
+                        isIncome = cat.isIncome,
+                        size = 24.dp,
+                        emojiFontSize = 14.sp
+                    )
+                    Text(
+                        text = cat.name,
+                        color = if (isSelected) accent else cs.textPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

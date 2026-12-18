@@ -567,14 +567,12 @@ class MainActivity : FragmentActivity() {
                                     val navActivity = stringResource(R.string.nav_activity)
                                     val navBudgets = stringResource(R.string.nav_budgets)
                                     val navInsights = stringResource(R.string.nav_insights)
-                                    val navMore = stringResource(R.string.nav_more)
-                                    val navItems = remember(navHome, navActivity, navBudgets, navInsights, navMore) {
+                                    val navItems = remember(navHome, navActivity, navBudgets, navInsights) {
                                         listOf(
                                             LedgeKitNavItem(0, navHome, Icons.Default.Home),
                                             LedgeKitNavItem(1, navActivity, Icons.AutoMirrored.Filled.ReceiptLong),
                                             LedgeKitNavItem(2, navBudgets, Icons.Default.PieChart),
-                                            LedgeKitNavItem(3, navInsights, Icons.Default.Analytics),
-                                            LedgeKitNavItem(4, navMore, Icons.Default.MoreHoriz)
+                                            LedgeKitNavItem(3, navInsights, Icons.Default.Analytics)
                                         )
                                     }
                                     LedgeKitFloatingNavBar(
@@ -633,6 +631,7 @@ class MainActivity : FragmentActivity() {
                                         onOpenWeight = { navigateToOverlay(LedgeKitRoute.WeightTracker) },
                                         onOpenAskLedgeKit = { showAskLedgeKit = true },
                                         onOpenBusinessHub = { navigateToOverlay(LedgeKitRoute.BusinessHub) },
+                                        onOpenMore = { navigateToTab(4) },
                                         onFabVisibleChange = { homeFabVisible = it },
                                         onBulkCategory = vm::bulkUpdateCategoryByIds,
                                         onBulkTag = vm::bulkToggleTagByIds,

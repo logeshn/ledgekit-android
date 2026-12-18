@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,7 +22,6 @@ import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.MonitorWeight
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,7 +29,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -41,7 +38,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.BudgetRolloverEngine
-import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.effectiveAmountPaise
 import com.ledgekit.app.data.effectiveLimitAmountPaise
@@ -60,12 +56,9 @@ import com.ledgekit.app.ui.components.TactileChunkedProgressBar
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileBentoMetricTile
 import com.ledgekit.app.ui.components.TactileVelocityTokens
-import com.ledgekit.app.ui.components.d3HairlineBorderColor
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.CoreColors
-import com.ledgekit.app.ui.theme.D3Radii
 import com.ledgekit.app.ui.theme.LedgeKitDesign
-import com.ledgekit.app.ui.theme.LedgeKitRadius
 import com.ledgekit.app.ui.theme.LedgeKitSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import androidx.paging.PagingData
@@ -97,6 +90,7 @@ fun HomeScreen(
     onOpenWeight: () -> Unit = {},
     onOpenAskLedgeKit: () -> Unit = {},
     onOpenBusinessHub: () -> Unit = {},
+    onOpenMore: () -> Unit = {},
     onFabVisibleChange: (Boolean) -> Unit = {},
     onBulkCategory: (Set<Long>, Long) -> Unit = { _, _ -> },
     onBulkTag: (Set<Long>, String, Boolean) -> Unit = { _, _, _ -> },
@@ -104,7 +98,6 @@ fun HomeScreen(
     onBulkBudgetExclude: (Set<Long>, Boolean) -> Unit = { _, _ -> },
     onBulkDelete: (Set<Long>) -> Unit = {}
 ) {
-    var dialPage by remember { mutableIntStateOf(0) }
     var selectedCategoryFilterId by remember { mutableStateOf<Long?>(null) }
     var searchVisible by remember { mutableStateOf(false) }
     var quickSearch by remember { mutableStateOf("") }
@@ -242,15 +235,6 @@ fun HomeScreen(
     val topCategories = remember(state.categories) {
         state.categories.filter { it.parentCategoryId == null && !it.isIncome }
     }
-    val pagedCategories = remember(topCategories, dialPage) {
-        if (topCategories.isEmpty()) emptyList()
-        else {
-            val start = (dialPage * 4) % topCategories.size
-            (0 until minOf(4, topCategories.size)).map { idx ->
-                topCategories[(start + idx) % topCategories.size]
-            }
-        }
-    }
 
     val tagsWithCounts = remember(state.filteredTransactions) {
         TransactionTagEngine.allTags(state.filteredTransactions)
@@ -366,23 +350,75 @@ fun HomeScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Surface(
-                        shape = RoundedCornerShape(LedgeKitRadius.R12),
-                        color = homeCs.surfaceSecondary,
-                        border = BorderStroke(1.dp, homeCs.borderPrimary),
-                        modifier = Modifier
-                            .size(44.dp)
-                            .d3SpringPress(pressedScale = 0.96f, onClick = onViewAllTransactions)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Default.History,
-                                contentDescription = "View all transactions",
-                                tint = homeCs.iconDefault,
-                                modifier = Modifier.size(18.dp)
-                            )
+                        Surface(
+                            shape = CircleShape,
+                            color = homeCs.surfacePrimary,
+                            border = BorderStroke(1.dp, homeCs.borderPrimary),
+                            modifier = Modifier
+                                .size(38.dp)
+                                .d3SpringPress(pressedScale = 0.94f) {
+                                    searchVisible = !searchVisible
+                                    if (!searchVisible) quickSearch = ""
+                                }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Default.Search,
+                                    contentDescription = "Search",
+                                    tint = if (searchVisible) TactileVelocityTokens.royalBlueCta else homeCs.textPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = TactileVelocityTokens.royalBlueCta.copy(alpha = 0.14f),
+                            modifier = Modifier
+                                .size(38.dp)
+                                .d3SpringPress(pressedScale = 0.94f, onClick = onOpenAskLedgeKit)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Default.AutoAwesome,
+                                    contentDescription = "Ask LedgeKit",
+                                    tint = TactileVelocityTokens.royalBlueCta,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = homeCs.surfacePrimary,
+                            border = BorderStroke(1.dp, homeCs.borderPrimary),
+                            modifier = Modifier
+                                .size(38.dp)
+                                .d3SpringPress(pressedScale = 0.94f, onClick = onOpenMore)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Default.MoreHoriz,
+                                    contentDescription = "More & Settings",
+                                    tint = homeCs.textPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
+                }
+
+                if (searchVisible) {
+                    OutlinedTextField(
+                        value = quickSearch,
+                        onValueChange = { quickSearch = it },
+                        placeholder = { Text("Search Tea, Petrol, Biryani...") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
 
                 // Quiet monochrome module strip — uniform surface and hairline border, restrained icon tint
@@ -428,8 +464,64 @@ fun HomeScreen(
                     }
                 }
 
-                // Wallet / Account Cards Row (e.g. Expense Tracker, Kulfi Business)
+                // 3-Card Wallet Strip: All Wallets + individual wallets (e.g. Expense Tracker, Kulfi Business)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item(key = "all_wallets_card") {
+                        val allSelected = state.selectedWalletId == null
+                        val allNeg = state.totalBalance < 0.0
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = homeCs.surfacePrimary,
+                            border = BorderStroke(
+                                width = if (allSelected) 1.5.dp else 1.dp,
+                                color = if (allSelected) TactileVelocityTokens.royalBlueCta else homeCs.borderPrimary
+                            ),
+                            modifier = Modifier
+                                .width(178.dp)
+                                .d3SpringPress(pressedScale = 0.97f) { onSelectWallet(null) }
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "All Wallets",
+                                        color = if (allSelected) TactileVelocityTokens.royalBlueCta else homeCs.textSecondary,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(if (allSelected) TactileVelocityTokens.royalBlueCta else homeCs.borderPrimary)
+                                    )
+                                }
+                                LedgeKitAnimatedAmount(
+                                    amount = state.totalBalance,
+                                    prefix = if (allNeg) "▾ " else "",
+                                    formatter = { formatINR(it, state.totalBalanceCurrencySymbol) },
+                                    color = if (allNeg) homeCs.textError else homeCs.textPrimary,
+                                    style = LedgeKitTextStyles.Body1
+                                )
+                                Text(
+                                    text = "${state.transactions.size} entries",
+                                    color = homeCs.textTertiary,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
                     items(state.wallets, key = { it.id }) { w ->
                         val isSelected = state.selectedWalletId == w.id
                         val wTxCount = state.transactions.count { it.walletId == w.id || it.toWalletId == w.id }
@@ -441,14 +533,14 @@ fun HomeScreen(
                         val wBal = state.walletBalance(w)
                         val isNeg = wBal < 0.0
                         Surface(
-                            shape = RoundedCornerShape(D3Radii.Panel),
-                            color = MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(20.dp),
+                            color = homeCs.surfacePrimary,
                             border = BorderStroke(
                                 width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else d3HairlineBorderColor()
+                                color = if (isSelected) TactileVelocityTokens.royalBlueCta else homeCs.borderPrimary
                             ),
                             modifier = Modifier
-                                .width(196.dp)
+                                .width(178.dp)
                                 .d3SpringPress(pressedScale = 0.97f) {
                                     onSelectWallet(if (isSelected) null else w.id)
                                 }
@@ -464,33 +556,31 @@ fun HomeScreen(
                                 ) {
                                     Text(
                                         text = w.name,
-                                        color = homeCs.textPrimary,
-                                        fontSize = 16.sp,
+                                        color = if (isSelected) TactileVelocityTokens.royalBlueCta else homeCs.textSecondary,
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    if (isSelected) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(16.dp)
-                                                .clip(CircleShape)
-                                                .background(homeCs.textSecondary)
-                                        )
-                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isSelected) TactileVelocityTokens.royalBlueCta else homeCs.borderPrimary)
+                                    )
                                 }
                                 LedgeKitAnimatedAmount(
                                     amount = wBal,
                                     prefix = if (isNeg) "▾ " else "",
                                     formatter = { formatINR(it, w.currencySymbol.ifBlank { "₹" }) },
-                                    color = if (isNeg) homeCs.textError else homeCs.textSuccess,
+                                    color = if (isNeg) homeCs.textError else homeCs.textPrimary,
                                     style = LedgeKitTextStyles.Body1
                                 )
                                 Text(
-                                    text = if (wHasLoans) "$wTxCount tx • includes loans" else "$wTxCount transactions",
+                                    text = if (wHasLoans) "$wTxCount tx • loans" else "$wTxCount entries",
                                     color = homeCs.textTertiary,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -516,9 +606,9 @@ fun HomeScreen(
                 }
                 val overAmount = (totalBudgetSpent - totalBudgetLimit).coerceAtLeast(0.0)
 
-                // Sky-Blue Tactile Velocity Hero Card
-                val heroInk = TactileVelocityTokens.skyHeroInk()
-                val heroMuted = TactileVelocityTokens.skyHeroMutedInk()
+                // Monthly Budget Hero Card (serene single-accent surfacePrimary)
+                val heroInk = homeCs.textPrimary
+                val heroMuted = homeCs.textSecondary
                 val heroBarColor = when {
                     isOverBudget -> Color(0xFFEF4444)
                     isAheadOfPace -> Color(0xFFF59E0B)
@@ -526,14 +616,13 @@ fun HomeScreen(
                 }
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
+                    color = homeCs.surfacePrimary,
+                    border = BorderStroke(1.dp, homeCs.borderPrimary),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(TactileVelocityTokens.skyHeroBrush())
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -605,7 +694,7 @@ fun HomeScreen(
                         // Inner frosted sub-card with daily allowance + royal-blue pill CTA
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = TactileVelocityTokens.skyInnerCardBg(),
+                            color = homeCs.surfaceSecondary,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -801,142 +890,14 @@ fun HomeScreen(
             }
         }
 
-        // Radial Category Dial Header
-        item {
-            val dialRingColors = if (isLightSurface) {
-                listOf(
-                    Color(0xFFE6EAF2),
-                    Color(0xFFEBE7F5),
-                    Color(0xFFE2EBF4),
-                    Color(0xFFEEF1F6)
+        // Compact 3D Category Filter Pills
+        if (topCategories.isNotEmpty()) {
+            item(key = "home_category_pills") {
+                HomeCategoryFilterRow(
+                    categories = topCategories,
+                    selectedCategoryId = selectedCategoryFilterId,
+                    onSelectCategory = { selectedCategoryFilterId = it }
                 )
-            } else {
-                listOf(
-                    Color(0xFF232838),
-                    Color(0xFF2D2542),
-                    Color(0xFF25324B),
-                    Color(0xFF1A1E2B)
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(homeCs.surfaceSecondary)
-                    .border(1.dp, homeCs.borderPrimary, RoundedCornerShape(24.dp))
-                    .height(196.dp)
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val center = Offset(size.width * 0.56f, size.height * 0.14f)
-                    val radii = listOf(190.dp.toPx(), 145.dp.toPx(), 102.dp.toPx(), 62.dp.toPx())
-                    radii.forEachIndexed { i, r ->
-                        drawCircle(
-                            color = dialRingColors[i],
-                            radius = r,
-                            center = center,
-                            style = Stroke(width = 24.dp.toPx())
-                        )
-                    }
-                }
-
-                val positions = listOf(
-                    Alignment.TopCenter to PaddingValues(start = 18.dp, top = 22.dp),
-                    Alignment.TopEnd to PaddingValues(end = 92.dp, top = 74.dp),
-                    Alignment.BottomStart to PaddingValues(start = 112.dp, bottom = 30.dp),
-                    Alignment.CenterEnd to PaddingValues(end = 26.dp, top = 12.dp)
-                )
-
-                pagedCategories.forEachIndexed { idx, cat ->
-                    val (align, pad) = positions[idx % positions.size]
-                    val isSelected = selectedCategoryFilterId == cat.id
-                    val em = CategoryEmojiHelper.emojiFor(cat)
-                    Surface(
-                        shape = CircleShape,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else homeCs.surfacePrimary,
-                        border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else homeCs.borderPrimary),
-                        shadowElevation = 3.dp,
-                        modifier = Modifier
-                            .align(align)
-                            .padding(pad)
-                            .size(46.dp)
-                            .clickable {
-                                selectedCategoryFilterId = if (isSelected) null else cat.id
-                            }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(em, fontSize = 20.sp)
-                        }
-                    }
-                }
-
-                IconButton(
-                    onClick = {
-                        searchVisible = !searchVisible
-                        if (!searchVisible) quickSearch = ""
-                    },
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
-                ) {
-                    Icon(Icons.Default.Search, contentDescription = "Search", tint = homeCs.textSecondary)
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = homeCs.surfacePrimary,
-                    border = BorderStroke(1.dp, homeCs.borderPrimary),
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 10.dp)
-                        .clickable { dialPage = (dialPage + 1) % 4 }
-                ) {
-                    Text(
-                        text = "›‹",
-                        color = homeCs.textPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    listOf(0, 1).forEach { p ->
-                        Box(
-                            modifier = Modifier
-                                .size(if (dialPage % 2 == p) 7.dp else 5.dp)
-                                .clip(CircleShape)
-                                .background(if (dialPage % 2 == p) MaterialTheme.colorScheme.primary else homeCs.borderPrimary)
-                        )
-                    }
-                }
-            }
-
-            if (searchVisible || selectedCategoryFilterId != null) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (selectedCategoryFilterId != null) {
-                        val activeCat = state.categories.firstOrNull { it.id == selectedCategoryFilterId }
-                        FilterChip(
-                            selected = true,
-                            onClick = { selectedCategoryFilterId = null },
-                            label = { Text("Category: ${activeCat?.name ?: ""}  ✕") }
-                        )
-                    }
-                    if (searchVisible) {
-                        OutlinedTextField(
-                            value = quickSearch,
-                            onValueChange = { quickSearch = it },
-                            placeholder = { Text("Search Tea, Petrol, Biryani...") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
             }
         }
 
