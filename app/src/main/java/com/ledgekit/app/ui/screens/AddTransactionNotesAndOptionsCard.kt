@@ -217,7 +217,7 @@ internal fun AddTransactionNotesAndOptionsCard(
                     )
                 }
             }
-            HorizontalDivider(color = Color(0xFF4B5063), thickness = 0.8.dp)
+            HorizontalDivider(color = sheetCs.borderPrimary, thickness = 0.8.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

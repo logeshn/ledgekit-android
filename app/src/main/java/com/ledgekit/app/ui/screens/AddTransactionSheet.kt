@@ -37,6 +37,7 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.StatementImportReconciler
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
+import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
@@ -434,14 +435,14 @@ fun AddTransactionSheet(
     val bgDark = sheetCs.background
     val sheetDark = sheetCs.surfacePrimary
     val cardDark = sheetCs.surfaceSecondary
-    val fieldDark = Color(0xFF393D4E)
-    val pillAccent = Color(0xFFADB6E6)
-    val pillAccentText = Color(0xFF1A1E33)
+    val fieldDark = sheetCs.surfaceSecondary
+    val pillAccent = MaterialTheme.colorScheme.primary
+    val pillAccentText = MaterialTheme.colorScheme.onPrimary
     val selCat = categoryById[selectedCategoryId]
     val headerBannerColor = if (categorySelected && txType != TxType.TRANSFER) {
-        Color(selCat?.colorHex ?: 0xFF353B4E).copy(alpha = 0.28f)
+        Color(selCat?.colorHex ?: 0xFF6366F1L).copy(alpha = 0.18f)
     } else {
-        Color(0xFF2B3040)
+        sheetCs.surfaceSecondary
     }
 
     Dialog(
@@ -591,20 +592,34 @@ fun AddTransactionSheet(
                                     else sheetCs.surfaceSecondary
                                 )
                         ) {
-                            Text(
-                                text = when {
-                                    txType == TxType.TRANSFER -> "🔁"
-                                    categorySelected -> state.categoryEmoji(selectedCategoryId)
-                                    else -> "🏷️"
-                                },
-                                fontSize = 24.sp
-                            )
+                            if (txType == TxType.TRANSFER) {
+                                Text(text = "🔁", fontSize = 24.sp)
+                            } else if (categorySelected && selCat != null) {
+                                val selParent = selCat.parentCategoryId?.let { categoryById[it] }
+                                CategoryIconBadge(
+                                    iconKey = selCat.iconKey,
+                                    fallbackEmoji = state.categoryEmoji(selectedCategoryId),
+                                    size = 38.dp,
+                                    emojiFontSize = 24.sp,
+                                    categoryName = selCat.name,
+                                    parentName = selParent?.name,
+                                    isIncome = selCat.isIncome
+                                )
+                            } else {
+                                Text(text = "🏷️", fontSize = 24.sp)
+                            }
                         }
                         Column(modifier = Modifier.weight(1f, fill = false)) {
+                            val headerCategoryLabel = if (selCat != null) {
+                                val selParent = selCat.parentCategoryId?.let { categoryById[it] }
+                                if (selParent != null) "${selParent.name} › ${selCat.name}" else selCat.name
+                            } else {
+                                "Tap to pick"
+                            }
                             Text(
                                 text = when {
                                     txType == TxType.TRANSFER -> "Wallet Transfer"
-                                    categorySelected -> state.categoryDisplayName(selectedCategoryId)
+                                    categorySelected -> headerCategoryLabel
                                     else -> "Tap to pick"
                                 },
                                 color = sheetCs.textPrimary,
