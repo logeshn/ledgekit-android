@@ -186,17 +186,22 @@ class FinanceViewModel(
             lastDriveSyncMillis = auth.lastDriveSyncMillis,
             biometricLockEnabled = prefs.biometricLockEnabled,
             onboardingCompleted = prefs.onboardingCompleted,
-            authHydrated = auth.authHydrated
+            authHydrated = auth.authHydrated,
+            ledgerHydrated = true
         )
     }.distinctUntilChanged().stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
         FinanceUiState(
+            darkTheme = initialDarkTheme,
+            accentHex = initialAccentHex,
             userEmail = initialEmail,
             userName = initialName,
             lastDriveSyncMillis = initialLastSync,
             biometricLockEnabled = initialBiometricLock,
-            onboardingCompleted = initialOnboardingCompleted
+            onboardingCompleted = initialOnboardingCompleted,
+            authHydrated = false,
+            ledgerHydrated = false
         )
     )
 

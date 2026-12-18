@@ -153,7 +153,7 @@ internal fun CategoryIconPickerSection(
             }
         }
 
-        // 2-tab segmented switcher: 3D Pack (336) vs Emojis
+        // 2-tab segmented switcher: 3D Pack (500) vs Emojis
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = cs.surfaceSecondary,
@@ -203,7 +203,7 @@ internal fun CategoryIconPickerSection(
                 }
             }
 
-            // Group filter chips for fast browsing across all 336 icons
+            // Group filter chips for fast browsing across all 500 icons
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(CategoryIconPack.PACK_GROUPS, key = { "grp_$it" }) { group ->
                     FilterChip(

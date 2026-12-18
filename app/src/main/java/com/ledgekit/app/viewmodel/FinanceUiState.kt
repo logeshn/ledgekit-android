@@ -29,7 +29,8 @@ data class FinanceUiState(
     val lastDriveSyncMillis: Long = 0L,
     val biometricLockEnabled: Boolean = false,
     val onboardingCompleted: Boolean = true,
-    val authHydrated: Boolean = false
+    val authHydrated: Boolean = false,
+    val ledgerHydrated: Boolean = false
 ) {
     private val categoryById: Map<Long, CategoryEntity> by lazy {
         categories.associateBy { it.id }

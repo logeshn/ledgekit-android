@@ -13,7 +13,7 @@ data class CategoryPackIcon(
 )
 
 /**
- * Built-in 336-icon illustrated 3D clay category pack stored via [CategoryEntity.iconKey]
+ * Built-in 500-icon illustrated 3D clay category pack stored via [CategoryEntity.iconKey]
  * using the `pack:<id>` prefix (zero Room schema migration required).
  *
  * Existing categories with normal emojis or Cashew icon names are automatically upgraded
@@ -43,7 +43,7 @@ object CategoryIconPack {
         vararg kw: String
     ) = CategoryPackIcon(id, label, group, res, emoji, kw.toList())
 
-    val ALL_ICONS: List<CategoryPackIcon> = listOf(
+    private val BASE_ICONS: List<CategoryPackIcon> = listOf(
         // Food & Drinks (44)
         ic("food", "Food", G_FOOD, R.drawable.ic_cat_food, "🍽️", "food", "dining", "dinner", "lunch", "breakfast", "meal", "restaurant", "swiggy", "zomato", "mess"),
         ic("biryani_pot", "Biryani", G_FOOD, R.drawable.ic_cat_biryani_pot, "🍲", "biryani", "briyani", "dum", "handi", "pulao", "kuska"),
@@ -400,6 +400,8 @@ object CategoryIconPack {
         ic("family_photo", "Family Photo", G_FAMILY, R.drawable.ic_cat_family_photo, "🖼️", "family photo", "portrait", "frame", "album", "memory"),
         ic("festival_lantern", "Lantern", G_FAMILY, R.drawable.ic_cat_festival_lantern, "🏮", "lantern", "celebration", "lights", "festive")
     )
+
+    val ALL_ICONS: List<CategoryPackIcon> = BASE_ICONS + CategoryIconCatalogExtra.ICONS
 
     private val BY_ID: Map<String, CategoryPackIcon> = ALL_ICONS.associateBy { it.id }
 

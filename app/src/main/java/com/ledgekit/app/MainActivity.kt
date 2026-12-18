@@ -153,6 +153,19 @@ class MainActivity : FragmentActivity() {
             val appContainer = remember { com.ledgekit.app.data.LedgeKitAppContainer.getInstance(applicationContext) }
             val vm: FinanceViewModel = viewModel(factory = appContainer.financeViewModelFactory(application))
             val state by vm.uiState.collectAsStateWithLifecycle()
+            if (!state.ledgerHydrated || !state.authHydrated) {
+                LedgeKitTheme(darkTheme = state.darkTheme, accentHex = state.accentHex) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
+                return@setContent
+            }
             val context = LocalContext.current
 
             // Auto-log due recurring bills on app launch (crash-safe: Room commit first, then advance due dates)

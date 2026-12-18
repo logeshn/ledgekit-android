@@ -9,10 +9,10 @@ import org.junit.Test
 class CategoryIconPackTest {
 
     @Test
-    fun packContains336UniqueIconsWithAtLeast46PerGroup() {
-        assertEquals(336, CategoryIconPack.ALL_ICONS.size)
+    fun packContains500UniqueIconsWithAtLeast55PerGroup() {
+        assertEquals(500, CategoryIconPack.ALL_ICONS.size)
         val ids = CategoryIconPack.ALL_ICONS.map { it.id }.toSet()
-        assertEquals(336, ids.size)
+        assertEquals(500, ids.size)
         for (icon in CategoryIconPack.ALL_ICONS) {
             assertTrue(icon.label.isNotBlank())
             assertTrue(icon.group in CategoryIconPack.PACK_GROUPS)
@@ -21,9 +21,9 @@ class CategoryIconPackTest {
             assertEquals("pack:${icon.id}", CategoryIconPack.encodePackIcon(icon.id))
             assertEquals(icon.id, CategoryIconPack.extractPackIconId("pack:${icon.id}"))
         }
-        assertEquals(336, CategoryIconPack.iconsInGroup("All").size)
+        assertEquals(500, CategoryIconPack.iconsInGroup("All").size)
         for (group in CategoryIconPack.PACK_GROUPS.filter { it != "All" }) {
-            assertTrue("Group $group should have >= 46 icons", CategoryIconPack.iconsInGroup(group).size >= 46)
+            assertTrue("Group $group should have >= 55 icons", CategoryIconPack.iconsInGroup(group).size >= 55)
         }
     }
 
