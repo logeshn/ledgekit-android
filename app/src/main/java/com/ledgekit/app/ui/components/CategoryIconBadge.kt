@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -152,7 +153,7 @@ internal fun CategoryIconPickerSection(
             }
         }
 
-        // 2-tab segmented switcher: 3D Pack (200) vs Emojis
+        // 2-tab segmented switcher: 3D Pack (236) vs Emojis
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = cs.surfaceSecondary,
@@ -202,7 +203,7 @@ internal fun CategoryIconPickerSection(
                 }
             }
 
-            // Group filter chips for fast browsing across all 200 icons
+            // Group filter chips for fast browsing across all 236 icons
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(CategoryIconPack.PACK_GROUPS, key = { "grp_$it" }) { group ->
                     FilterChip(
@@ -213,18 +214,28 @@ internal fun CategoryIconPickerSection(
                 }
             }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                visiblePackIcons.forEach { icon ->
-                    PackIconTile(
-                        icon = icon,
-                        isSelected = selectedPackIconId == icon.id,
-                        selectedColor = selectedColor,
-                        onClick = { onSelectPackIcon(icon.id) }
-                    )
+                visiblePackIcons.chunked(4).forEach { rowIcons ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        rowIcons.forEach { icon ->
+                            PackIconTile(
+                                icon = icon,
+                                isSelected = selectedPackIconId == icon.id,
+                                selectedColor = selectedColor,
+                                onClick = { onSelectPackIcon(icon.id) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(4 - rowIcons.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         } else {
@@ -292,14 +303,14 @@ private fun PackIconTile(
     icon: CategoryPackIcon,
     isSelected: Boolean,
     selectedColor: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier.width(68.dp)
 ) {
     val cs = LedgeKitDesign.colors
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier
-            .width(56.dp)
+        modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(
                 if (isSelected) selectedColor.copy(alpha = if (cs.isDark) 0.28f else 0.16f)
