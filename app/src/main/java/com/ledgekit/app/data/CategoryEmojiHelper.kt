@@ -113,18 +113,36 @@ object CategoryEmojiHelper {
      * Returns the decoded custom emoji if [iconKey] stores a user-selected emoji,
      * or null when [iconKey] is empty or a legacy Material icon name (e.g. "category").
      */
+    private val TEXT_DEFAULT_EMOJI_CODEPOINTS: Set<Int> = setOf(
+        0x2601, // ☁ cloud
+        0x2640, // ♀ female sign (e.g. 👰‍♀️)
+        0x2642, // ♂ male sign (e.g. 💆‍♂️, 🤽‍♂️)
+        0x26F0, // ⛰ mountain
+        0x1F17F, // 🅿 parking
+        0x1F3D6, // 🏖 beach
+        0x1F3D8, // 🏘 houses
+        0x1F3DB, // 🏛 classical building
+        0x1F3DE, // 🏞 national park
+        0x1F6CB, // 🛋 couch
+        0x1F6E0 // 🛠 hammer and wrench
+    )
+
+    private fun ensureColorEmojiPresentation(raw: String): String {
+        val cleaned = raw.replace("\u200B", "").replace("\uFEFF", "").trim()
+        if (cleaned.isEmpty() || cleaned.endsWith("\uFE0F")) return cleaned
+        val lastCp = Character.codePointBefore(cleaned, cleaned.length)
+        return if (lastCp in TEXT_DEFAULT_EMOJI_CODEPOINTS) "$cleaned\uFE0F" else cleaned
+    }
+
     fun extractCustomEmoji(iconKey: String?): String? {
         if (iconKey.isNullOrBlank()) return null
         if (iconKey.startsWith(CUSTOM_EMOJI_PREFIX)) {
-            return iconKey.removePrefix(CUSTOM_EMOJI_PREFIX)
-                .replace("\u200B", "")
-                .replace("\uFEFF", "")
-                .trim()
+            return ensureColorEmojiPresentation(iconKey.removePrefix(CUSTOM_EMOJI_PREFIX))
                 .takeIf { it.isNotEmpty() }
         }
         // Treat raw non-ASCII glyph strings as custom emojis while ignoring legacy ASCII icon keys
         val hasNonAscii = iconKey.any { it.code > 127 }
-        return if (hasNonAscii) iconKey.trim().takeIf { it.isNotEmpty() } else null
+        return if (hasNonAscii) ensureColorEmojiPresentation(iconKey).takeIf { it.isNotEmpty() } else null
     }
 
     private val ICON_SUFFIX_REGEX = Regex("""\(\d+\)$""")

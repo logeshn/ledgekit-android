@@ -55,6 +55,12 @@ internal fun isTrustedVaultOrigin(url: String): Boolean {
     return TRUSTED_VAULT_HOSTS.any { trusted -> hostMatchesDomain(host, trusted) }
 }
 
+internal fun swiggyAccountStatementUrl(platform: VaultPlatform): String? = when (platform) {
+    VaultPlatform.SWIGGY -> "https://webviews.swiggy.com/my-account/account-statement/"
+    VaultPlatform.INSTAMART -> "https://webviews.swiggy.com/my-account/account-statement/?business_line=dash"
+    else -> null
+}
+
 internal fun shouldUseDesktopUa(platform: VaultPlatform): Boolean =
     platform == VaultPlatform.ZOMATO || platform == VaultPlatform.SWIGGY
 
@@ -146,7 +152,7 @@ internal const val INTERCEPTOR_JS = """
     try { return new URL(raw, location.href).href; } catch (e) { return String(raw || ''); }
   };
   const recordOrderUrl = absUrl => {
-    if (/(\/order\/all|\/dash\/|\/instamart\/|order_type=|\/orders?(?:\?|$|\/)|order\/history)/i.test(absUrl)) {
+    if (/(\/order\/all|\/dash\/|\/instamart\/|order_type=|\/orders?(?:\?|$|\/)|order\/history|account\/orders|account-statement)/i.test(absUrl)) {
       window.__ovOrderApiUrls = window.__ovOrderApiUrls || [];
       if (!window.__ovOrderApiUrls.includes(absUrl)) window.__ovOrderApiUrls.push(absUrl);
     }

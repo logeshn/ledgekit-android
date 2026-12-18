@@ -393,7 +393,11 @@ internal fun CategoryManagerContent(
                             parentCategoryId = parentId,
                             isIncome = isIncome,
                             colorHex = colorHex,
-                            iconKey = iconKey ?: if (parentId != null) "subdirectory_arrow_right" else "category"
+                            iconKey = iconKey
+                                ?: existing.iconKey.takeIf {
+                                    it.isNotBlank() && !it.startsWith(CategoryEmojiHelper.CUSTOM_EMOJI_PREFIX)
+                                }
+                                ?: if (parentId != null) "subdirectory_arrow_right" else "category"
                         )
                     )
                 } else {
@@ -447,11 +451,17 @@ internal fun AddEditCategoryDialog(
         null
     }
     val parentName = matchingParents.firstOrNull { it.id == effectiveParentId }?.name
+    val preservedIconKey = initialCategory?.iconKey?.takeIf {
+        it.isNotBlank() &&
+            !it.startsWith(CategoryEmojiHelper.CUSTOM_EMOJI_PREFIX) &&
+            it != "category" &&
+            it != "subdirectory_arrow_right"
+    }
     val previewEmoji = CategoryEmojiHelper.emojiFor(
         name = name.ifBlank { "Category" },
         parentName = parentName,
         isIncome = isIncome,
-        iconKey = CategoryEmojiHelper.encodeCustomEmoji(customEmoji)
+        iconKey = CategoryEmojiHelper.encodeCustomEmoji(customEmoji) ?: preservedIconKey
     )
     val selectedColor = Color(selectedColorHex)
 

@@ -34,7 +34,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.CompletableDeferred
@@ -595,34 +594,29 @@ fun OrderVaultScreen(
                             }
                         }
                     }
+                    swiggyAccountStatementUrl(selectedPlatform)?.let { statementUrl ->
+                        item {
+                            SwiggyStatementChip(
+                                label = "${selectedPlatform.label} Statement",
+                                onClick = {
+                                    desktopMode = false
+                                    webViewRef?.let { wv ->
+                                        wv.evaluateJavascript("window.__ovStop = true;", null)
+                                        wv.settings.userAgentString = MOBILE_CHROME_UA
+                                        wv.loadUrl(statementUrl)
+                                    }
+                                    lastCapturedMsg = "Opened ${selectedPlatform.label} Account Statement"
+                                }
+                            )
+                        }
+                    }
                     if (BuildConfig.ENABLE_SWIGGY_ACCESSIBILITY) {
                         item {
-                            val active = swiggyCaptureState.isCapturing
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (active) Color(0xFF10B981).copy(alpha = 0.18f) else Color(0xFFFC8019).copy(alpha = 0.12f),
-                                border = BorderStroke(1.2.dp, if (active) Color(0xFF10B981) else Color(0xFFFC8019)),
-                                modifier = Modifier.d3SpringPress(pressedScale = 0.95f) { showSwiggyAppCaptureDialog = true }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.PhoneAndroid,
-                                        contentDescription = "Swiggy App Capture",
-                                        tint = if (active) Color(0xFF10B981) else Color(0xFFFC8019),
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = if (active) "Swiggy App • ${swiggyCaptureState.capturedThisSession}" else "Swiggy App",
-                                        color = fetchCs.textPrimary,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
+                            SwiggyAppCaptureChip(
+                                active = swiggyCaptureState.isCapturing,
+                                capturedThisSession = swiggyCaptureState.capturedThisSession,
+                                onClick = { showSwiggyAppCaptureDialog = true }
+                            )
                         }
                     }
                 }

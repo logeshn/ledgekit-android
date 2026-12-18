@@ -68,4 +68,13 @@ class CategoryEmojiHelperTest {
         // Generic Cashew image.png placeholder falls back to name matching
         assertEquals("🏦", CategoryEmojiHelper.emojiFor("Debt", null, true, "image.png"))
     }
+
+    @Test
+    fun extractCustomEmoji_normalizesTextPresentationCashewEmojisToColorPresentation() {
+        assertEquals("☁️", CategoryEmojiHelper.extractCustomEmoji("emoji:☁"))
+        assertEquals("🏘️", CategoryEmojiHelper.extractCustomEmoji("emoji:🏘"))
+        assertEquals("🅿️", CategoryEmojiHelper.extractCustomEmoji("emoji:🅿"))
+        assertEquals("🛠️", CategoryEmojiHelper.extractCustomEmoji("emoji:🛠"))
+        assertEquals("💆‍♂️", CategoryEmojiHelper.extractCustomEmoji("emoji:💆\u200d♂"))
+    }
 }

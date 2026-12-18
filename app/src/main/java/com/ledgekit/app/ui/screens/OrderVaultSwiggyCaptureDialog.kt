@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PhoneAndroid
+import com.ledgekit.app.ui.theme.d3SpringPress
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -297,7 +298,7 @@ internal fun SwiggyAppCaptureDialog(
                 }
             } else {
                 Button(
-                    enabled = isServiceBound,
+                    enabled = captureState.serviceConnected,
                     onClick = {
                         SwiggyCaptureController.startCapture()
                         val launched = SwiggyCaptureController.launchSwiggyApp(context)
@@ -331,3 +332,63 @@ internal fun SwiggyAppCaptureDialog(
     )
 }
 
+@Composable
+internal fun SwiggyAppCaptureChip(
+    active: Boolean,
+    capturedThisSession: Int,
+    onClick: () -> Unit
+) {
+    val fetchCs = LedgeKitDesign.colors
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = if (active) Color(0xFF10B981).copy(alpha = 0.18f) else Color(0xFFFC8019).copy(alpha = 0.12f),
+        border = BorderStroke(1.2.dp, if (active) Color(0xFF10B981) else Color(0xFFFC8019)),
+        modifier = Modifier.d3SpringPress(pressedScale = 0.95f) { onClick() }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                Icons.Default.PhoneAndroid,
+                contentDescription = "Swiggy App Capture",
+                tint = if (active) Color(0xFF10B981) else Color(0xFFFC8019),
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = if (active) "Swiggy App • $capturedThisSession" else "Swiggy App",
+                color = fetchCs.textPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+internal fun SwiggyStatementChip(
+    label: String,
+    onClick: () -> Unit
+) {
+    val fetchCs = LedgeKitDesign.colors
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = Color(0xFF38BDF8).copy(alpha = 0.14f),
+        border = BorderStroke(1.1.dp, Color(0xFF38BDF8)),
+        modifier = Modifier.d3SpringPress(pressedScale = 0.95f) { onClick() }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(
+                text = label,
+                color = fetchCs.textPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
