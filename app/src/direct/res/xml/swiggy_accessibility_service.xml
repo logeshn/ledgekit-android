@@ -11,6 +11,7 @@
     android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
     android:canPerformGestures="true"
     android:canRetrieveWindowContent="true"
+    android:isAccessibilityTool="true"
     android:description="@string/swiggy_accessibility_description"
     android:notificationTimeout="200"
     android:packageNames="in.swiggy.android"

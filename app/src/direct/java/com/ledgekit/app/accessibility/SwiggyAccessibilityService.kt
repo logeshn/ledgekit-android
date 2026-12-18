@@ -49,6 +49,7 @@ class SwiggyAccessibilityService : AccessibilityService() {
     @Volatile private var lastEventPkg: String? = null
     @Volatile private var lastEventClass: String? = null
     @Volatile private var lastEventRoot: AccessibilityNodeInfo? = null
+    @Volatile private var lastEventAtMs: Long = 0L
     private var stagnantScrolls: Int = 0
     private var scrollCount: Int = 0
     private var yearTracker: SwiggyYearTracker = SwiggyYearTracker()
@@ -83,9 +84,13 @@ class SwiggyAccessibilityService : AccessibilityService() {
         event?.className?.toString()?.let { cls ->
             if (cls.isNotBlank()) lastEventClass = cls
         }
-        if (pkg != null && pkg != SwiggyCaptureController.SWIGGY_PACKAGE) return
+        if (pkg != null && pkg != SwiggyCaptureController.SWIGGY_PACKAGE) {
+            lastEventRoot = null
+            return
+        }
 
         // Capture event source root as a fallback if rootInActiveWindow is null on this Activity
+        lastEventAtMs = System.currentTimeMillis()
         runCatching { event?.source }.getOrNull()?.let { src ->
             lastEventRoot = climbToRoot(src)
         }
@@ -149,10 +154,10 @@ class SwiggyAccessibilityService : AccessibilityService() {
      */
     private fun findActiveSwiggyRoot(): AccessibilityNodeInfo? {
         val candidates = mutableListOf<AccessibilityNodeInfo>()
-        runCatching { rootInActiveWindow }.getOrNull()?.let { r ->
-            if (r.packageName?.toString() == SwiggyCaptureController.SWIGGY_PACKAGE) {
-                candidates.add(r)
-            }
+        val activeRoot = runCatching { rootInActiveWindow }.getOrNull()
+        val activePkg = runCatching { activeRoot?.packageName?.toString() }.getOrNull()
+        if (activeRoot != null && activePkg == SwiggyCaptureController.SWIGGY_PACKAGE) {
+            candidates.add(activeRoot)
         }
         runCatching { windows }.getOrNull()?.forEach { w ->
             val r = runCatching { w.root }.getOrNull()
@@ -160,11 +165,18 @@ class SwiggyAccessibilityService : AccessibilityService() {
                 if (candidates.none { it == r }) candidates.add(r)
             }
         }
-        lastEventRoot?.let { r ->
-            val pkg = runCatching { r.packageName?.toString() }.getOrNull()
-            if (pkg == SwiggyCaptureController.SWIGGY_PACKAGE && candidates.none { it == r }) {
-                candidates.add(r)
+        val activeIsOtherApp = activePkg != null && activePkg != SwiggyCaptureController.SWIGGY_PACKAGE
+        val recentEvent = (System.currentTimeMillis() - lastEventAtMs) <= 4000L
+        if (!activeIsOtherApp && recentEvent) {
+            lastEventRoot?.let { r ->
+                runCatching { r.refresh() }
+                val pkg = runCatching { r.packageName?.toString() }.getOrNull()
+                if (pkg == SwiggyCaptureController.SWIGGY_PACKAGE && candidates.none { it == r }) {
+                    candidates.add(r)
+                }
             }
+        } else if (activeIsOtherApp) {
+            lastEventRoot = null
         }
         if (candidates.isEmpty()) return null
         if (candidates.size == 1) return candidates[0]
@@ -214,10 +226,9 @@ class SwiggyAccessibilityService : AccessibilityService() {
 
                     val allLines = collectTexts(root, maxNodes = 2000)
                     if (allLines.isEmpty()) {
-                        val childCount = runCatching { root.childCount }.getOrDefault(-1)
-                        val cls = runCatching { root.className?.toString()?.substringAfterLast('.') }.getOrNull() ?: "?"
-                        logDiagThrottled("A11y Swiggy root found but 0 texts (cls=$cls, children=$childCount, lastEvt=${lastEventClass?.substringAfterLast('.') ?: "none"})")
-                        SwiggyCaptureController.updateStatus("Swiggy open, but 0 readable text nodes (cls=$cls, children=$childCount).")
+                        val diag = describeEmptyTree(root)
+                        logDiagThrottled("A11y Swiggy root found but 0 texts ($diag, lastEvt=${lastEventClass?.substringAfterLast('.') ?: "none"})")
+                        SwiggyCaptureController.updateStatus("Swiggy open, but 0 readable text nodes ($diag).")
                         continue
                     }
 
@@ -465,6 +476,10 @@ class SwiggyAccessibilityService : AccessibilityService() {
                     val pane = runCatching { node.paneTitle?.toString()?.trim() }.getOrNull()
                     if (!pane.isNullOrEmpty() && pane != txt && pane != desc) out.add(pane)
                 }
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    val state = runCatching { node.stateDescription?.toString()?.trim() }.getOrNull()
+                    if (!state.isNullOrEmpty() && state != txt && state != desc) out.add(state)
+                }
             }
 
             // Push children in reverse so index 0 is popped first (preorder)
@@ -531,6 +546,33 @@ class SwiggyAccessibilityService : AccessibilityService() {
             }
         }
         return null
+    }
+
+    private fun describeEmptyTree(root: AccessibilityNodeInfo): String {
+        val cls = runCatching { root.className?.toString()?.substringAfterLast('.') }.getOrNull() ?: "?"
+        val cc = runCatching { root.childCount }.getOrDefault(-1)
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.addLast(root)
+        var visited = 0
+        var sensitiveCount = 0
+        val sampleClasses = mutableListOf<String>()
+        while (stack.isNotEmpty() && visited < 200) {
+            val n = stack.removeLast()
+            visited++
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                if (runCatching { n.isAccessibilityDataSensitive }.getOrDefault(false)) sensitiveCount++
+            }
+            if (sampleClasses.size < 6) {
+                val c = runCatching { n.className?.toString()?.substringAfterLast('.') }.getOrNull() ?: "?"
+                val k = runCatching { n.childCount }.getOrDefault(0)
+                sampleClasses.add("$c($k)")
+            }
+            val k = runCatching { n.childCount }.getOrDefault(0)
+            for (i in k - 1 downTo 0) {
+                runCatching { n.getChild(i) }.getOrNull()?.let { stack.addLast(it) }
+            }
+        }
+        return "cls=$cls, children=$cc, visited=$visited, sens=$sensitiveCount, tree=${sampleClasses.joinToString(">")}"
     }
 
     private fun showToast(message: String) {
