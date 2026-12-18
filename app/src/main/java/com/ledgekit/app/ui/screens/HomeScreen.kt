@@ -17,6 +17,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.Groups
