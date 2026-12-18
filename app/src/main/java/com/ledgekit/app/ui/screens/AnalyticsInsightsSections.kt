@@ -34,6 +34,7 @@ import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.DailySpendCell
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.LedgeKitCard
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.formatINR
@@ -59,7 +60,7 @@ internal fun SpendingHeatmapCard(
     }
 
     LedgeKitCard(modifier = Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -193,9 +194,10 @@ internal fun MonthOverMonthComparisonCard(
 
     val curLabel = currentMonth.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())
     val prevLabel = currentMonth.minusMonths(1).month.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+    val catById = remember(categories) { categories.associateBy { it.id } }
 
     LedgeKitCard(modifier = Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -240,12 +242,21 @@ internal fun MonthOverMonthComparisonCard(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    CategoryIconBadge(
+                        iconKey = catById[row.categoryId]?.iconKey,
+                        fallbackEmoji = row.emoji,
+                        size = 28.dp,
+                        emojiFontSize = 16.sp,
+                        categoryName = row.name,
+                        parentName = row.parentName,
+                        isIncome = false
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${row.emoji} ${row.name}",
+                            text = row.name,
                             color = cs.textPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -289,7 +300,7 @@ internal fun TagSpendBreakdownCard(
     val maxPaise = items.first().totalPaise.coerceAtLeast(1L)
 
     LedgeKitCard(modifier = Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Column {
                 Text(
                     text = "Spend by Tag",
@@ -329,6 +340,7 @@ internal fun TagSpendBreakdownCard(
                         progress = { ratio },
                         color = TactileVelocityTokens.royalBlueCta,
                         trackColor = cs.surfaceSecondary,
+                        drawStopIndicator = {},
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)

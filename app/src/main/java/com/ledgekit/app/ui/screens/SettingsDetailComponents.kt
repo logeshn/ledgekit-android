@@ -142,7 +142,7 @@ internal fun EditDataDetailContent(
                 var newBal by remember { mutableStateOf("0") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text("Account Name") }, singleLine = true, modifier = Modifier.weight(1.4f))
-                    OutlinedTextField(value = newBal, onValueChange = { newBal = it }, label = { Text("Init $displaySym") }, singleLine = true, modifier = Modifier.weight(0.8f))
+                    OutlinedTextField(value = newBal, onValueChange = { newBal = it }, label = { Text("Opening $displaySym") }, singleLine = true, modifier = Modifier.weight(0.85f))
                     Button(onClick = {
                         if (newName.isNotBlank()) {
                             val parsedBal = newBal.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
@@ -151,14 +151,37 @@ internal fun EditDataDetailContent(
                         }
                     }) { Text("Add") }
                 }
+                val cs = LedgeKitDesign.colors
                 LazyColumn(modifier = Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.wallets, key = { "w_${it.id}" }) { w ->
                         var editName by remember(w.id, w.name) { mutableStateOf(w.name) }
-                        Card(shape = RoundedCornerShape(12.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(value = editName, onValueChange = { editName = it }, singleLine = true, modifier = Modifier.weight(1f))
-                                TextButton(onClick = { if (editName.isNotBlank()) onUpdateWallet(w.copy(name = editName.trim())) }) { Text("Save") }
-                                IconButton(onClick = { onDeleteWallet(w.id) }) { Icon(Icons.Default.DeleteOutline, contentDescription = "Delete") }
+                        val wSym = walletCurrencyById[w.id] ?: displaySym
+                        val wBal = state.walletBalance(w)
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = cs.surfacePrimary,
+                            border = BorderStroke(1.dp, cs.borderPrimary),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "Live balance",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = cs.textSecondary
+                                    )
+                                    Text(
+                                        text = formatINR(wBal, wSym),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        color = if (wBal >= 0.0) cs.textPrimary else cs.textError
+                                    )
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(value = editName, onValueChange = { editName = it }, singleLine = true, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { if (editName.isNotBlank()) onUpdateWallet(w.copy(name = editName.trim())) }) { Text("Save") }
+                                    IconButton(onClick = { onDeleteWallet(w.id) }) { Icon(Icons.Default.DeleteOutline, contentDescription = "Delete") }
+                                }
                             }
                         }
                     }

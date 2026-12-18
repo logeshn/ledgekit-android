@@ -200,46 +200,40 @@ fun BudgetsGoalsScreen(
                         height = 9.dp
                     )
 
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = TactileVelocityTokens.skyInnerCardBg(),
-                        modifier = Modifier.fillMaxWidth()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (rolloverEnabled) LedgeKitDesign.colors.surfaceInverted else LedgeKitDesign.colors.surfaceSecondary,
-                                modifier = Modifier.clickable {
-                                    FeatureFlagsStore.setBudgetRolloverEnabled(ctx, !rolloverEnabled)
-                                }
-                            ) {
-                                Text(
-                                    text = if (rolloverEnabled) "Rollover: ON" else "Rollover: OFF",
-                                    color = if (rolloverEnabled) LedgeKitDesign.colors.textInverted else LedgeKitDesign.colors.textSecondary,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                                )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (rolloverEnabled) LedgeKitDesign.colors.surfaceInverted else LedgeKitDesign.colors.surfaceSecondary,
+                            modifier = Modifier.clickable {
+                                FeatureFlagsStore.setBudgetRolloverEnabled(ctx, !rolloverEnabled)
                             }
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = TactileVelocityTokens.royalBlueCta,
-                                modifier = Modifier.d3SpringPress(pressedScale = 0.96f) { showBudgetDialog = true }
+                        ) {
+                            Text(
+                                text = if (rolloverEnabled) "Rollover: ON" else "Rollover: OFF",
+                                color = if (rolloverEnabled) LedgeKitDesign.colors.textInverted else LedgeKitDesign.colors.textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = TactileVelocityTokens.royalBlueCta,
+                            modifier = Modifier.d3SpringPress(pressedScale = 0.96f) { showBudgetDialog = true }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                    Text("Add budget", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                }
+                                Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Text("Add budget", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -271,7 +265,7 @@ fun BudgetsGoalsScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(b.name, fontWeight = FontWeight.Bold)
-                            val scopeLabel = if (b.categoryId == null) "All Categories (unscoped)" else state.categoryDisplayName(b.categoryId)
+                            val scopeLabel = if (b.categoryId == null) "All Categories" else state.categoryDisplayName(b.categoryId)
                             Text(
                                 text = scopeLabel,
                                 style = MaterialTheme.typography.labelSmall,

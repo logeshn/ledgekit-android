@@ -19,10 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,7 +41,6 @@ import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.d3SpringPress
-import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -217,9 +213,15 @@ fun TransactionRow(
     categoryLabel: String,
     categoryColor: Color,
     onEdit: () -> Unit = {},
-    onDelete: () -> Unit,
-    currencySymbol: String = "₹"
+    onDelete: () -> Unit = {},
+    currencySymbol: String = "₹",
+    iconKey: String? = null,
+    categoryName: String? = null,
+    parentName: String? = null,
+    isIncome: Boolean = false,
+    showDeleteButton: Boolean = false
 ) {
+    val cs = LedgeKitDesign.colors
     val isPositive = tx.type == TxType.INCOME || tx.type == TxType.BORROWED
     val amtColor = when (tx.type) {
         TxType.INCOME -> Color(0xFF10B981)
@@ -227,47 +229,88 @@ fun TransactionRow(
         TxType.TRANSFER -> Color(0xFF3B82F6)
         else -> Color(0xFFF59E0B)
     }
+    val prefix = if (tx.type == TxType.TRANSFER) "⇄ " else if (isPositive) "+" else "-"
 
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = D3Colors.DarkBgCard),
-        border = BorderStroke(1.dp, D3Colors.DarkBorderSubtle),
-        modifier = Modifier.clickable { onEdit() }
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = cs.surfacePrimary,
+        border = BorderStroke(1.dp, cs.borderPrimary),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onEdit() }
     ) {
-        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
-                modifier = Modifier.size(40.dp).clip(CircleShape).background(categoryColor.copy(alpha = 0.2f)),
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(categoryColor.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(categoryLabel.take(2), fontWeight = FontWeight.Bold, color = categoryColor)
+                CategoryIconBadge(
+                    iconKey = iconKey,
+                    fallbackEmoji = categoryLabel.take(2),
+                    size = 34.dp,
+                    emojiFontSize = 17.sp,
+                    categoryName = categoryName ?: categoryLabel,
+                    parentName = parentName,
+                    isIncome = isIncome || isPositive
+                )
             }
             Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(tx.title, fontWeight = FontWeight.SemiBold, color = D3Colors.DarkTextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "$categoryLabel • ${formatShortDate(tx.dateMillis)}",
+                    text = tx.title,
+                    fontWeight = FontWeight.SemiBold,
+                    color = cs.textPrimary,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "$categoryLabel • ${formatShortDate(tx.dateMillis)}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = LedgeKitDesign.colors.textSecondary,
+                    color = cs.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (tx.note.isNotBlank()) {
-                    Text(tx.note, style = MaterialTheme.typography.labelSmall, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        text = tx.note,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = cs.textTertiary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
             Spacer(Modifier.width(10.dp))
             Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    "${if (tx.type == TxType.TRANSFER) "⇄ " else if (isPositive) "+" else "-"}${formatINR(tx.amount, currencySymbol)}",
-                    fontWeight = FontWeight.Bold,
-                    color = amtColor
-                )
-                TextButton(
-                    onClick = onDelete,
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                    modifier = Modifier.height(24.dp)
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = cs.surfaceSecondary
                 ) {
-                    Text("Delete", fontSize = 11.sp, color = LedgeKitDesign.colors.textSecondary)
+                    Text(
+                        text = "$prefix${formatINR(tx.amount, currencySymbol)}",
+                        color = amtColor,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+                if (showDeleteButton) {
+                    TextButton(
+                        onClick = onDelete,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                        modifier = Modifier.height(24.dp)
+                    ) {
+                        Text("Delete", fontSize = 11.sp, color = cs.textSecondary)
+                    }
                 }
             }
         }

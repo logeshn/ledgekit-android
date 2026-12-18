@@ -2,8 +2,11 @@ package com.ledgekit.app.ui.screens
 
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -25,7 +29,6 @@ import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Title
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -51,10 +55,13 @@ import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.FxRateStore
 import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.theme.D3Radii
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.util.Locale
+import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.formatShortDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -123,30 +130,59 @@ internal fun SettingsQuickDrawerSheet(
             if (transactions.isEmpty()) {
                 Text("No entries found here yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
+                val cs = LedgeKitDesign.colors
                 LazyColumn(modifier = Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(transactions, key = { "qd_${it.id}" }) { tx ->
-                        Card(shape = RoundedCornerShape(12.dp)) {
+                        val catObj = state.categories.firstOrNull { it.id == tx.categoryId }
+                        val parentObj = catObj?.parentCategoryId?.let { pid -> state.categories.firstOrNull { it.id == pid } }
+                        val catLabel = if (parentObj != null) "${parentObj.name} › ${catObj.name}" else catObj?.name ?: "Other"
+                        val catColor = Color(catObj?.colorHex ?: 0xFF3F5BF0)
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = cs.surfacePrimary,
+                            border = BorderStroke(1.dp, cs.borderPrimary),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().clickable {
                                     onDismiss()
                                     onEditTx(tx)
                                 }.padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(catColor.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CategoryIconBadge(
+                                        iconKey = catObj?.iconKey,
+                                        fallbackEmoji = catLabel.take(2),
+                                        size = 30.dp,
+                                        emojiFontSize = 15.sp,
+                                        categoryName = catObj?.name ?: catLabel,
+                                        parentName = parentObj?.name,
+                                        isIncome = tx.type == TxType.INCOME
+                                    )
+                                }
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(tx.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(tx.title, fontWeight = FontWeight.SemiBold, color = cs.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        "${state.categoryDisplayName(tx.categoryId)} • ${formatShortDate(tx.dateMillis)}",
+                                        "$catLabel • ${formatShortDate(tx.dateMillis)}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = cs.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     if (!tx.isPaid) {
                                         TextButton(onClick = { onMarkTxPaid(tx) }) { Text("Pay", fontSize = 11.sp) }
                                     }
-                                    Text(formatINR(tx.amount), fontWeight = FontWeight.Bold)
+                                    Text(formatINR(tx.amount), fontWeight = FontWeight.Bold, color = cs.textPrimary)
                                 }
                             }
                         }

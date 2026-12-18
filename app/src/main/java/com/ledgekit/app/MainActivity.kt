@@ -539,7 +539,7 @@ class MainActivity : FragmentActivity() {
                             floatingActionButton = {
                                 val cs = LedgeKitDesign.colors
                                 AnimatedVisibility(
-                                    visible = isTopLevelTab && !isImeVisible && (activeTabIndex != 0 || homeFabVisible),
+                                    visible = isTopLevelTab && !isImeVisible && activeTabIndex == 0 && homeFabVisible,
                                     enter = fadeIn(LedgeKitMotion.stateTween()) + scaleIn(initialScale = 0.94f, animationSpec = LedgeKitMotion.stateTween()),
                                     exit = fadeOut(LedgeKitMotion.stateTween()) + scaleOut(targetScale = 0.94f, animationSpec = LedgeKitMotion.stateTween())
                                 ) {

@@ -496,7 +496,8 @@ fun TactileAnimatedBreakdownBar(
     barColor: Color,
     modifier: Modifier = Modifier,
     staggerIndex: Int = 0,
-    trackColor: Color = LedgeKitDesign.colors.surfaceSecondary
+    trackColor: Color = LedgeKitDesign.colors.surfaceSecondary,
+    leadingIcon: (@Composable () -> Unit)? = null
 ) {
     var started by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -518,15 +519,21 @@ fun TactileAnimatedBreakdownBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(
-            text = label,
-            color = cs.textPrimary,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(0.36f)
-        )
+        Row(
+            modifier = Modifier.weight(0.38f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            leadingIcon?.invoke()
+            Text(
+                text = label,
+                color = cs.textPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         Box(
             modifier = Modifier
                 .weight(0.42f)

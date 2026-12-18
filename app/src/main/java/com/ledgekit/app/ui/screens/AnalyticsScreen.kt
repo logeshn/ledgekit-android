@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.TactileAnimatedBreakdownBar
 import com.ledgekit.app.ui.components.TactileCircularProgressRing
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
@@ -366,8 +367,13 @@ fun AnalyticsScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                     if (pnlMargin != null) {
+                                        val marginSubtitle = when {
+                                            pnlMargin < -99 -> if (isBizWallet) "Net deficit" else "Expenses exceed income"
+                                            isBizWallet -> "Net margin $pnlMargin%"
+                                            else -> "Savings rate $pnlMargin%"
+                                        }
                                         Text(
-                                            text = if (isBizWallet) "Net margin $pnlMargin%" else "Savings rate $pnlMargin%",
+                                            text = marginSubtitle,
                                             color = if (pnlMargin >= 0) Color(0xFF10B981) else Color(0xFFEF4444),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold
@@ -375,14 +381,19 @@ fun AnalyticsScreen(
                                     }
                                 }
                                 if (pnlMargin != null) {
+                                    val clampedRingLabel = when {
+                                        pnlMargin < -99 -> "-99%+"
+                                        pnlMargin > 999 -> "999%+"
+                                        else -> "${pnlMargin}%"
+                                    }
                                     TactileCircularProgressRing(
                                         progress = (pnlMargin.toFloat() / 100f).coerceIn(0f, 1f),
-                                        size = 48.dp,
+                                        size = 52.dp,
                                         strokeWidth = 5.dp,
                                         activeColor = if (pnlMargin >= 0) Color(0xFF10B981) else Color(0xFFEF4444),
                                         trackColor = cs.surfaceSecondary,
                                         labelColor = cs.textPrimary,
-                                        labelOverride = "${pnlMargin}%"
+                                        labelOverride = clampedRingLabel
                                     )
                                 }
                             }
@@ -451,12 +462,23 @@ fun AnalyticsScreen(
                                     )
                                 }
                                 topCats.forEachIndexed { idx, cat ->
+                                    val pCat = catMap[cat.id.removePrefix("tree_cat_").toLongOrNull()]
                                     TactileAnimatedBreakdownBar(
-                                        label = "${cat.emoji} ${cat.name}",
+                                        label = cat.name,
                                         valueText = formatCompactINR(cat.amount, activeCurrencySymbol),
                                         fraction = (cat.amount / maxCatAmt).toFloat(),
                                         barColor = palette[idx % palette.size],
-                                        staggerIndex = idx
+                                        staggerIndex = idx,
+                                        leadingIcon = {
+                                            CategoryIconBadge(
+                                                iconKey = pCat?.iconKey,
+                                                fallbackEmoji = cat.emoji,
+                                                size = 22.dp,
+                                                emojiFontSize = 14.sp,
+                                                categoryName = cat.name,
+                                                isIncome = false
+                                            )
+                                        }
                                     )
                                 }
                             }

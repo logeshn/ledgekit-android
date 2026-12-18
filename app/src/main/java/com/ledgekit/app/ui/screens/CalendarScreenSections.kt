@@ -206,12 +206,16 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                 }
             }
             items(group.txs, key = { it.id }) { tx ->
+                val catObj = state.categories.firstOrNull { it.id == tx.categoryId }
+                val parentObj = catObj?.parentCategoryId?.let { pid -> state.categories.firstOrNull { it.id == pid } }
                 val catLabel = if (tx.type == TxType.TRANSFER) {
                     "${walletMap[tx.walletId]?.name ?: "Wallet"} → ${walletMap[tx.toWalletId]?.name ?: "Wallet"}"
+                } else if (parentObj != null) {
+                    "${parentObj.name} › ${catObj.name}"
                 } else {
-                    state.categoryDisplayName(tx.categoryId)
+                    catObj?.name ?: "Other"
                 }
-                val catColor = Color(state.categories.firstOrNull { it.id == tx.categoryId }?.colorHex ?: 0xFF3B82F6)
+                val catColor = Color(catObj?.colorHex ?: 0xFF3B82F6)
 
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     if (selectionMode) {
@@ -232,7 +236,11 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                                     categoryLabel = catLabel,
                                     categoryColor = catColor,
                                     onEdit = { onToggleSelectTx(tx.id, !isSel) },
-                                    onDelete = { onDeleteWithUndo(tx) }
+                                    onDelete = { onDeleteWithUndo(tx) },
+                                    iconKey = catObj?.iconKey,
+                                    categoryName = catObj?.name,
+                                    parentName = parentObj?.name,
+                                    isIncome = tx.type == TxType.INCOME
                                 )
                             }
                         }
@@ -314,7 +322,11 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                                     categoryLabel = catLabel,
                                     categoryColor = catColor,
                                     onEdit = { onEditTx(tx) },
-                                    onDelete = { onDeleteWithUndo(tx) }
+                                    onDelete = { onDeleteWithUndo(tx) },
+                                    iconKey = catObj?.iconKey,
+                                    categoryName = catObj?.name,
+                                    parentName = parentObj?.name,
+                                    isIncome = tx.type == TxType.INCOME
                                 )
                             }
                         )

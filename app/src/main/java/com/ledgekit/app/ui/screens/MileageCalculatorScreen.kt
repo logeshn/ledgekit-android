@@ -217,7 +217,7 @@ fun MileageCalculatorScreen(
                         Icon(
                             imageVector = Icons.Default.LocalGasStation,
                             contentDescription = null,
-                            tint = LedgeKitDesign.colors.textSuccess,
+                            tint = TactileVelocityTokens.royalBlueCta,
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
@@ -245,8 +245,8 @@ fun MileageCalculatorScreen(
             if (activeTab == 1) {
                 ExtendedFloatingActionButton(
                     onClick = { showLogFillDialog = true },
-                    containerColor = Color(0xFF10B981),
-                    contentColor = Color(0xFF052E16)
+                    containerColor = TactileVelocityTokens.royalBlueCta,
+                    contentColor = Color.White
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
@@ -488,7 +488,7 @@ fun MileageCalculatorScreen(
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     color = D3Colors.DarkBgElevated,
-                                    border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.55f)),
+                                    border = BorderStroke(1.dp, TactileVelocityTokens.royalBlueCta.copy(alpha = 0.45f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
@@ -499,7 +499,7 @@ fun MileageCalculatorScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text("MILEAGE", color = LedgeKitDesign.colors.textSuccess, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("MILEAGE", color = TactileVelocityTokens.royalBlueCta, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                             Text(
                                                 text = mileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "— km/L",
                                                 color = D3Colors.DarkTextPrimary,
@@ -570,10 +570,10 @@ fun MileageCalculatorScreen(
                                     val isSel = selectedVehicle.equals(v, ignoreCase = true)
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = if (isSel) Color(0xFF312E59) else D3Colors.DarkBgCard,
+                                        color = if (isSel) TactileVelocityTokens.royalBlueCta else D3Colors.DarkBgCard,
                                         border = BorderStroke(
                                             1.dp,
-                                            if (isSel) D3Colors.SignalBright else D3Colors.DarkBorderSubtle
+                                            if (isSel) TactileVelocityTokens.royalBlueCta else D3Colors.DarkBorderSubtle
                                         ),
                                         modifier = Modifier.combinedClickable(
                                             onClick = { selectedVehicle = v },
@@ -595,7 +595,7 @@ fun MileageCalculatorScreen(
                                             Icon(
                                                 imageVector = Icons.Default.DirectionsCar,
                                                 contentDescription = null,
-                                                tint = if (isSel) LedgeKitDesign.colors.textInfo else LedgeKitDesign.colors.textSecondary,
+                                                tint = if (isSel) Color.White else LedgeKitDesign.colors.textSecondary,
                                                 modifier = Modifier.size(15.dp)
                                             )
                                             Text(
