@@ -28,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,8 +82,8 @@ fun CategoryIconBadge(
 }
 
 /**
- * 2-tab Category Icon Picker supporting both the 30-icon illustrated Category Pack
- * (with dynamic category-name suggestions) and the full existing Emoji picker.
+ * 2-tab Category Icon Picker supporting both the 100-icon illustrated Category Pack
+ * (with dynamic category-name suggestions & group filter chips) and the full existing Emoji picker.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -102,9 +103,13 @@ internal fun CategoryIconPickerSection(
     var activeTab by remember(selectedPackIconId != null, customEmoji.isNotEmpty()) {
         mutableIntStateOf(if (customEmoji.isNotEmpty() && selectedPackIconId == null) 1 else 0)
     }
+    var selectedPackGroup by remember { mutableStateOf("All") }
     var selectedEmojiGroupIdx by remember { mutableIntStateOf(0) }
     val suggestedPackIcons = remember(categoryName, parentName, isIncome) {
-        CategoryIconPack.suggestPackIcons(categoryName, parentName, isIncome, limit = 6)
+        CategoryIconPack.suggestPackIcons(categoryName, parentName, isIncome, limit = 8)
+    }
+    val visiblePackIcons = remember(selectedPackGroup) {
+        CategoryIconPack.iconsInGroup(selectedPackGroup)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -129,7 +134,7 @@ internal fun CategoryIconPickerSection(
             }
         }
 
-        // 2-tab segmented switcher: Icon Pack (30) vs Emojis
+        // 2-tab segmented switcher: Icon Pack (100) vs Emojis
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = cs.surfaceSecondary,
@@ -137,7 +142,7 @@ internal fun CategoryIconPickerSection(
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(modifier = Modifier.padding(3.dp)) {
-                listOf("Icon Pack (30)" to 0, "Emojis" to 1).forEach { (title, idx) ->
+                listOf("Icon Pack (${CategoryIconPack.ALL_ICONS.size})" to 0, "Emojis" to 1).forEach { (title, idx) ->
                     val isSel = activeTab == idx
                     Surface(
                         shape = RoundedCornerShape(9.dp),
@@ -179,18 +184,23 @@ internal fun CategoryIconPickerSection(
                 }
             }
 
-            Text(
-                text = "All Pack Icons",
-                color = cs.textTertiary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+            // Group filter chips for fast browsing across all 100 icons
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(CategoryIconPack.PACK_GROUPS, key = { "grp_$it" }) { group ->
+                    FilterChip(
+                        selected = selectedPackGroup == group,
+                        onClick = { selectedPackGroup = group },
+                        label = { Text(group, fontSize = 11.sp) }
+                    )
+                }
+            }
+
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                CategoryIconPack.ALL_ICONS.forEach { icon ->
+                visiblePackIcons.forEach { icon ->
                     PackIconTile(
                         icon = icon,
                         isSelected = selectedPackIconId == icon.id,
