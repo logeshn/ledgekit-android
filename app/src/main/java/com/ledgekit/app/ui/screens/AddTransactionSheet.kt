@@ -2,21 +2,47 @@ package com.ledgekit.app.ui.screens
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import android.graphics.Bitmap
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -27,19 +53,15 @@ import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.data.AmountInputHelper
 import com.ledgekit.app.data.BackupAndCsvManager
 import com.ledgekit.app.data.Money
+import com.ledgekit.app.data.ReceiptAttachmentStore
 import com.ledgekit.app.data.StatementImportReconciler
 import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
-import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
-import android.graphics.Bitmap
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import com.ledgekit.app.data.ReceiptAttachmentStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,13 +72,6 @@ import java.util.Locale
 /** Strict calculator expression evaluator delegated to [AmountInputHelper]. */
 internal fun evaluateCalcExpression(expr: String): Double? =
     AmountInputHelper.evaluateCalcExpression(expr)
-
-private fun isSameDay(aMillis: Long, bMillis: Long): Boolean {
-    val zone = ZoneId.systemDefault()
-    val da = Instant.ofEpochMilli(aMillis).atZone(zone).toLocalDate()
-    val db = Instant.ofEpochMilli(bMillis).atZone(zone).toLocalDate()
-    return da == db
-}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -70,7 +85,7 @@ fun AddTransactionSheet(
     onUpdateSmart: ((TransactionEntity, String, String) -> Unit)? = null,
     onDeleteTx: ((TransactionEntity) -> Unit)? = null
 ) {
-    // Cashew flow: new transactions start on Enter Title sheet; edits open Full Form directly
+    // New transactions start on Enter Title sheet; edits open Full Form directly
     var step by remember(initialTx?.id) {
         mutableStateOf(if (initialTx != null) CashewAddStep.FULL_FORM else CashewAddStep.ENTER_TITLE)
     }
@@ -122,7 +137,6 @@ fun AddTransactionSheet(
     var orderLocation by remember { mutableStateOf(initialLocation) }
     var orderItems by remember { mutableStateOf(initialItems) }
     var showMoreOptions by remember { mutableStateOf(false) }
-    var showWalletPicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val defaultWalletId = initialTx?.walletId ?: state.selectedWalletId ?: state.wallets.firstOrNull()?.id ?: 1L
@@ -171,7 +185,9 @@ fun AddTransactionSheet(
                         }
                         val msg = buildString {
                             append(if (alreadyHasReceipt) "Receipt scanned" else "Receipt attached")
-                            parsed.totalAmountPaise?.let { append(" • Total $activeCurrencySymbol${String.format(Locale.US, "%.2f", it / 100.0)}") }
+                            parsed.totalAmountPaise?.let {
+                                append(" • Total $activeCurrencySymbol${String.format(Locale.US, "%.2f", it / 100.0)}")
+                            }
                             parsed.merchantName?.let { append(" • $it") }
                         }
                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -196,8 +212,6 @@ fun AddTransactionSheet(
         mutableStateOf(initialTx != null)
     }
 
-    // Preserve the chosen category when toggling Borrowed/Lent/No loan (all share isInc=false,
-    // txType != TRANSFER). Only reset if the existing selection is invalid for the new type.
     val isTransfer = txType == TxType.TRANSFER
     var selectedCategoryId by remember(initialTx?.id) {
         val initialCat = initialTx?.categoryId
@@ -236,7 +250,7 @@ fun AddTransactionSheet(
         }
     }
 
-    // History + associated_titles suggestions (inline chips, never steals keyboard focus)
+    // History + associated_titles suggestions
     val allTitleSuggestions = remember(state.transactions, state.associatedTitles, state.categories, isInc) {
         val sampleNotes = state.transactions
             .filter { (it.type == TxType.INCOME) == isInc && it.title.isNotBlank() && it.note.isNotBlank() }
@@ -423,16 +437,13 @@ fun AddTransactionSheet(
         onDismiss()
     }
 
-    // Theme-aware Structured Ledger palette
     val sheetCs = LedgeKitDesign.colors
-    val bgDark = sheetCs.background
-    val sheetDark = sheetCs.surfacePrimary
-    val cardDark = sheetCs.surfaceSecondary
-    val pillAccent = MaterialTheme.colorScheme.primary
-    val pillAccentText = MaterialTheme.colorScheme.onPrimary
+    val canvasBg = if (sheetCs.isDark) sheetCs.background else EditSheetPalette.CanvasLight
     val selCat = categoryById[selectedCategoryId]
     val selParentName = selCat?.parentCategoryId?.let { categoryById[it]?.name }
-    val activeWalletName = state.wallets.firstOrNull { it.id == fromWalletId }?.name ?: "Account"
+    val availableTags = remember(state.transactions) {
+        TransactionTagEngine.allTags(state.transactions).map { it.first }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -444,7 +455,7 @@ fun AddTransactionSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(bgDark)
+                .background(canvasBg)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()
@@ -459,71 +470,13 @@ fun AddTransactionSheet(
                     onRequestDelete = { showDeleteConfirm = true }
                 )
 
-                // Segmented Type Pills: Expense | Income | Transfer
-                val primaryType = when (txType) {
-                    TxType.INCOME -> TxType.INCOME
-                    TxType.TRANSFER -> TxType.TRANSFER
-                    else -> TxType.EXPENSE
-                }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = sheetCs.surfacePrimary,
-                    border = BorderStroke(1.dp, sheetCs.borderPrimary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        val tabs = listOf(
-                            Triple(TxType.EXPENSE, "Expense", Color(0xFFEF4444)),
-                            Triple(TxType.INCOME, "Income", Color(0xFF10B981)),
-                            Triple(TxType.TRANSFER, "Transfer", Color(0xFF60A5FA))
-                        )
-                        tabs.forEach { (typeKey, label, dotColor) ->
-                            val selected = primaryType == typeKey
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(if (selected) sheetCs.surfaceInverted else Color.Transparent)
-                                    .clickable {
-                                        txType = typeKey
-                                        if (typeKey == TxType.TRANSFER) categorySelected = true
-                                    }
-                                    .padding(vertical = 9.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = when (typeKey) {
-                                            TxType.EXPENSE -> Icons.Default.ArrowDropDown
-                                            TxType.INCOME -> Icons.Default.ArrowDropUp
-                                            else -> Icons.Default.SwapHoriz
-                                        },
-                                        contentDescription = null,
-                                        tint = if (selected) dotColor else sheetCs.textTertiary,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                    Text(
-                                        label,
-                                        color = if (selected) sheetCs.textInverted else sheetCs.textSecondary,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 13.sp
-                                    )
-                                }
-                            }
-                        }
+                val formattedNumberOnly = remember(amtVal, activeCurrencySymbol) {
+                    if (amtVal > 0.0) {
+                        formatINR(amtVal, activeCurrencySymbol).removePrefix(activeCurrencySymbol).trim()
+                    } else {
+                        "0"
                     }
                 }
-
-                // Scrollable Structured Body
-                val bannerAmountText = if (amtVal > 0.0) formatINR(amtVal, activeCurrencySymbol) else "${activeCurrencySymbol}0"
                 val fullFormSuggestions = remember(filteredTitleSuggestions, title) {
                     val trimmed = title.trim()
                     filteredTitleSuggestions
@@ -536,65 +489,55 @@ fun AddTransactionSheet(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // 1. Centered Amount + 3D Category Hero Card
+                    // 1. Segmented Type Switch
+                    AddTransactionTypeSwitch(
+                        txType = txType,
+                        onSelectType = { typeKey ->
+                            txType = typeKey
+                            if (typeKey == TxType.TRANSFER) categorySelected = true
+                        }
+                    )
+
+                    // 2. Centered Amount + Embedded 3D Category Hero Card
                     AddTransactionHeroCard(
                         txType = txType,
-                        bannerAmountText = bannerAmountText,
+                        currencySymbol = activeCurrencySymbol,
+                        formattedNumberOnly = formattedNumberOnly,
                         categorySelected = categorySelected,
                         selCat = selCat,
                         selParentName = selParentName,
                         fallbackEmoji = state.categoryEmoji(selectedCategoryId),
                         onTapAmount = { step = CashewAddStep.ENTER_AMOUNT },
-                        onTapCategory = { step = CashewAddStep.SELECT_CATEGORY }
+                        onTapCategory = {
+                            categorySearch = ""
+                            step = CashewAddStep.SELECT_CATEGORY
+                        }
                     )
 
-                    // 2. 2-Column Metadata Grid (Date & Time | Account)
-                    AddTransactionMetaGrid(
+                    // 3. Split Date + Time Row
+                    AddTransactionDateTimeRow(
                         txDateMillis = txDateMillis,
-                        activeWalletName = activeWalletName,
-                        wallets = state.wallets,
-                        fromWalletId = fromWalletId,
-                        showWalletPicker = showWalletPicker,
-                        onToggleWalletPicker = { showWalletPicker = !showWalletPicker },
-                        onSelectWallet = {
-                            fromWalletId = it
-                            showWalletPicker = false
-                        },
                         onOpenDatePicker = { openDatePicker() },
                         onOpenTimePicker = { openTimePicker() }
                     )
 
-                    if (txType == TxType.TRANSFER) {
-                        AddTransactionTransferDestinationRow(
-                            wallets = state.wallets,
-                            fromWalletId = fromWalletId,
-                            toWalletId = toWalletId,
-                            onToWalletChange = { toWalletId = it },
-                            transferInvalid = transferInvalid
-                        )
-                    }
-
-                    // 3. Clean Title Card + Inline Recent Suggestions
-                    AddTransactionTitleCard(
+                    // 4. Unified Details Card (Title, Recent, Notes, Scan receipt, Template)
+                    AddTransactionDetailsCard(
                         title = title,
                         onTitleChange = { newVal ->
                             title = newVal
                             applyTitleAutoCategory(newVal)
                         },
-                        suggestions = if (title.isNotBlank() && step == CashewAddStep.FULL_FORM) fullFormSuggestions else emptyList(),
-                        onPickSuggestion = { sugTitle, sugCatId ->
+                        titleSuggestions = if (step == CashewAddStep.FULL_FORM) fullFormSuggestions else emptyList(),
+                        onPickTitleSuggestion = { sugTitle, sugCatId ->
                             title = sugTitle
                             selectedCategoryId = sugCatId
                             categorySelected = true
                             categoryManuallyChosen = true
-                        }
-                    )
-
-                    // 4. Notes, Parsed Order Badge, Tags & Collapsible More Options
-                    AddTransactionNotesAndOptionsCard(
+                        },
                         isOnlineOrder = isOnlineOrder,
                         onToggleOnlineOrder = { isOnlineOrder = !isOnlineOrder },
                         note = note,
@@ -625,11 +568,27 @@ fun AddTransactionSheet(
                         orderLocation = orderLocation,
                         onOrderLocationChange = { orderLocation = it },
                         orderItems = orderItems,
-                        onOrderItemsChange = { orderItems = it },
+                        onOrderItemsChange = { orderItems = it }
+                    )
+
+                    // 5. Unified Organise Card (Book, Transfer destination, Tags, Exclude switch)
+                    AddTransactionOrganiseCard(
+                        wallets = state.wallets,
+                        fromWalletId = fromWalletId,
+                        onSelectFromWallet = { fromWalletId = it },
+                        toWalletId = toWalletId,
+                        onSelectToWallet = { toWalletId = it },
+                        transferInvalid = transferInvalid,
+                        txType = txType,
+                        note = note,
+                        onNoteChange = { note = it },
+                        availableTags = availableTags
+                    )
+
+                    // 6. Collapsible More Options (Status, Loan, Split ways, Repeat days)
+                    AddTransactionMoreOptionsDrawer(
                         showMoreOptions = showMoreOptions,
                         onToggleMoreOptions = { showMoreOptions = !showMoreOptions },
-                        splitCount = splitCount,
-                        onSplitCountChange = { splitCount = it },
                         isPaid = isPaid,
                         onIsPaidChange = { isPaid = it },
                         isRecurring = isRecurring,
@@ -638,52 +597,64 @@ fun AddTransactionSheet(
                         onRecurringDaysChange = { recurringDaysText = it },
                         txType = txType,
                         onTxTypeChange = { txType = it },
+                        splitCount = splitCount,
+                        onSplitCountChange = { splitCount = it },
                         amtVal = amtVal,
-                        activeCurrencySymbol = activeCurrencySymbol,
-                        pillAccent = pillAccent,
-                        availableTags = remember(state.transactions) {
-                            com.ledgekit.app.data.TransactionTagEngine.allTags(state.transactions).map { it.first }
-                        }
+                        activeCurrencySymbol = activeCurrencySymbol
                     )
-                    Spacer(Modifier.height(12.dp))
+
+                    Spacer(Modifier.height(4.dp))
                 }
 
-                // Bottom Tactile Royal-Blue Pill CTA
+                // Sticky Bottom Cobalt Pill CTA
                 val bottomCtaLabel = when {
-                    txType != TxType.TRANSFER && !categorySelected -> "Select Category"
-                    amtVal <= 0.0 -> "Enter Amount"
-                    initialTx != null -> "Update Transaction"
-                    else -> "Add Transaction"
+                    txType != TxType.TRANSFER && !categorySelected -> "Pick category"
+                    amtVal <= 0.0 -> "Enter amount"
+                    initialTx != null -> "Update transaction"
+                    else -> "Add transaction"
                 }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .background(canvasBg)
+                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (transferInvalid) sheetCs.surfaceSecondary else TactileVelocityTokens.royalBlueCta,
+                        shape = RoundedCornerShape(28.dp),
+                        color = if (transferInvalid) sheetCs.surfaceSecondary else EditSheetPalette.Cobalt,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .height(56.dp)
                             .d3SpringPress(pressedScale = 0.98f) {
                                 if (!transferInvalid) {
                                     when {
-                                        txType != TxType.TRANSFER && !categorySelected -> step = CashewAddStep.SELECT_CATEGORY
+                                        txType != TxType.TRANSFER && !categorySelected -> {
+                                            categorySearch = ""
+                                            step = CashewAddStep.SELECT_CATEGORY
+                                        }
                                         amtVal <= 0.0 -> step = CashewAddStep.ENTER_AMOUNT
                                         else -> commitTransaction()
                                     }
                                 }
                             }
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(vertical = 15.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.fillMaxSize()
                         ) {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = null,
+                                tint = if (transferInvalid) sheetCs.textDisabled else Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
                             Text(
-                                bottomCtaLabel,
+                                text = bottomCtaLabel,
                                 color = if (transferInvalid) sheetCs.textDisabled else Color.White,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
+                                fontSize = 16.sp,
+                                modifier = Modifier.padding(start = 8.dp)
                             )
                         }
                     }
@@ -693,9 +664,11 @@ fun AddTransactionSheet(
             if (showDeleteConfirm && initialTx != null && onDeleteTx != null) {
                 AlertDialog(
                     onDismissRequest = { showDeleteConfirm = false },
-                    title = { Text("Delete Transaction?") },
+                    title = { Text("Delete transaction?") },
                     text = {
-                        Text("Remove "${initialTx.title}" (${formatINR(initialTx.amount, activeCurrencySymbol)})? This cannot be undone.")
+                        Text(
+                            "Remove \"${initialTx.title}\" (${formatINR(initialTx.amount, activeCurrencySymbol)})? This cannot be undone."
+                        )
                     },
                     confirmButton = {
                         TextButton(
@@ -705,7 +678,7 @@ fun AddTransactionSheet(
                                 onDismiss()
                             }
                         ) {
-                            Text("Delete", color = Color(0xFFE11D48), fontWeight = FontWeight.Bold)
+                            Text("Delete", color = EditSheetPalette.ExpenseRed, fontWeight = FontWeight.Bold)
                         }
                     },
                     dismissButton = {
@@ -727,7 +700,25 @@ fun AddTransactionSheet(
                 )
             }
 
-            if (step != CashewAddStep.FULL_FORM) {
+            if (step == CashewAddStep.SELECT_CATEGORY) {
+                AddTransactionCategoryPicker(
+                    state = state,
+                    isIncome = isInc,
+                    parentCats = parentCats,
+                    filteredCats = filteredCats,
+                    categoryById = categoryById,
+                    selectedCategoryId = selectedCategoryId,
+                    categorySearch = categorySearch,
+                    onCategorySearchChange = { categorySearch = it },
+                    onPickCategory = { catId ->
+                        selectedCategoryId = catId
+                        categorySelected = true
+                        categoryManuallyChosen = true
+                        step = if (amtVal <= 0.0) CashewAddStep.ENTER_AMOUNT else CashewAddStep.FULL_FORM
+                    },
+                    onBack = { step = CashewAddStep.FULL_FORM }
+                )
+            } else if (step != CashewAddStep.FULL_FORM) {
                 AddTransactionStepSheetsOverlay(
                     step = step,
                     onStepChange = { step = it },

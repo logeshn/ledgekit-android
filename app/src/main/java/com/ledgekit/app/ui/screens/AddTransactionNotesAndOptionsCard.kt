@@ -6,35 +6,48 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,7 +60,75 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 @Composable
-internal fun AddTransactionNotesAndOptionsCard(
+private fun SectionUpperLabel(text: String) {
+    val cs = LedgeKitDesign.colors
+    val muted = if (cs.isDark) cs.textSecondary else EditSheetPalette.MutedLight
+    Text(
+        text = text.uppercase(),
+        color = muted,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.4.sp
+    )
+}
+
+@Composable
+internal fun SegmentedOptionBar(
+    options: List<Pair<String, String>>,
+    selectedKey: String,
+    onSelect: (String) -> Unit
+) {
+    val cs = LedgeKitDesign.colors
+    val trackBg = if (cs.isDark) cs.surfaceSecondary else EditSheetPalette.InnerTrackLight
+    val activeBg = if (cs.isDark) cs.surfacePrimary else Color.White
+    val activeFg = if (cs.isDark) Color(0xFF93A8FF) else EditSheetPalette.CobaltDeep
+    val inactiveFg = if (cs.isDark) cs.textSecondary else EditSheetPalette.MutedLight
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = trackBg,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            options.forEach { (key, label) ->
+                val isSelected = key == selectedKey
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isSelected) activeBg else Color.Transparent,
+                    shadowElevation = if (isSelected && !cs.isDark) 2.dp else 0.dp,
+                    border = if (isSelected && cs.isDark) BorderStroke(1.dp, cs.borderPrimary) else null,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onSelect(key) }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = label,
+                            color = if (isSelected) activeFg else inactiveFg,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AddTransactionDetailsCard(
+    title: String,
+    onTitleChange: (String) -> Unit,
+    titleSuggestions: List<Pair<String, Long>>,
+    onPickTitleSuggestion: (String, Long) -> Unit,
     isOnlineOrder: Boolean,
     onToggleOnlineOrder: () -> Unit,
     note: String,
@@ -63,227 +144,165 @@ internal fun AddTransactionNotesAndOptionsCard(
     orderLocation: String,
     onOrderLocationChange: (String) -> Unit,
     orderItems: String,
-    onOrderItemsChange: (String) -> Unit,
-    showMoreOptions: Boolean,
-    onToggleMoreOptions: () -> Unit,
-    splitCount: String,
-    onSplitCountChange: (String) -> Unit,
-    isPaid: Boolean,
-    onIsPaidChange: (Boolean) -> Unit,
-    isRecurring: Boolean,
-    onIsRecurringChange: (Boolean) -> Unit,
-    recurringDaysText: String,
-    onRecurringDaysChange: (String) -> Unit,
-    txType: String,
-    onTxTypeChange: (String) -> Unit,
-    amtVal: Double,
-    activeCurrencySymbol: String,
-    pillAccent: Color,
-    availableTags: List<String> = emptyList()
+    onOrderItemsChange: (String) -> Unit
 ) {
-    val sheetCs = LedgeKitDesign.colors
-    val primary = MaterialTheme.colorScheme.primary
-    val excludedFromBudget = BudgetEnhancementsStore.isExcludedFromBudget(note)
-    val activeTags = TransactionTagEngine.extractTags(note).toSet()
+    val cs = LedgeKitDesign.colors
+    val cardBg = if (cs.isDark) cs.surfacePrimary else Color.White
+    val cardBorder = if (cs.isDark) BorderStroke(1.dp, cs.borderPrimary) else null
+    val fieldBorder = if (cs.isDark) cs.borderPrimary else EditSheetPalette.BorderLight
+    val fieldBg = if (cs.isDark) cs.surfaceSecondary else Color.White
+    val ink = if (cs.isDark) cs.textPrimary else EditSheetPalette.InkLight
+    val muted = if (cs.isDark) cs.textSecondary else EditSheetPalette.MutedLight
+    val softPillBg = if (cs.isDark) EditSheetPalette.Cobalt.copy(alpha = 0.18f) else EditSheetPalette.CobaltSoftLight
+    val softPillFg = if (cs.isDark) Color(0xFF9FB2FF) else EditSheetPalette.CobaltDeep
 
-    // Notes & Receipt Card
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = sheetCs.surfacePrimary,
-        border = BorderStroke(1.dp, sheetCs.borderPrimary),
+        shape = RoundedCornerShape(24.dp),
+        color = cardBg,
+        border = cardBorder,
+        shadowElevation = if (cs.isDark) 0.dp else 1.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column {
-            if (!isOnlineOrder) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Notes & receipt",
-                        color = sheetCs.textTertiary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (attachedReceipts.isNotEmpty()) {
-                            val targetReceipt = attachedReceipts.last()
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = sheetCs.surfaceSecondary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .clickable { onViewReceiptClick(targetReceipt) }
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.Image,
-                                        contentDescription = "View receipt",
-                                        tint = sheetCs.textPrimary,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Text("Receipt", color = sheetCs.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = primary.copy(alpha = 0.12f),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable(onClick = onScanReceiptClick)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.ReceiptLong,
-                                    contentDescription = "Scan bill",
-                                    tint = primary,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = if (isScanningReceipt) "Scanning..." else "Scan bill",
-                                    color = primary,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Smart parsed Swiggy / Zomato / Zepto order summary badge when pipe-delimited
-                val pipeParts = note.trim().takeIf { it.contains("|") }
-                    ?.split("|")
-                    ?.map { it.trim() }
-                    ?.filter { it.isNotEmpty() }
-                    .orEmpty()
-                if (pipeParts.size >= 2) {
-                    val platformBadge = pipeParts[0]
-                    val merchantName = pipeParts[1].takeUnless { it.startsWith("Items:", ignoreCase = true) }
-                    if (merchantName != null) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = Color(0xFFF97316).copy(alpha = 0.14f)
-                            ) {
-                                Text(
-                                    text = platformBadge,
-                                    color = Color(0xFFEA580C),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                )
-                            }
-                            Text(
-                                text = merchantName,
-                                color = sheetCs.textPrimary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Title field + Recent suggestion pills
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionUpperLabel("Title")
                 OutlinedTextField(
-                    value = note,
-                    onValueChange = onNoteChange,
-                    placeholder = { Text("Add notes, items, or #tags...", color = sheetCs.textTertiary) },
-                    minLines = 2,
+                    value = title,
+                    onValueChange = onTitleChange,
+                    placeholder = { Text("Add a title", color = muted) },
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = ink
+                    ),
+                    shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedTextColor = sheetCs.textPrimary,
-                        unfocusedTextColor = sheetCs.textPrimary
+                        focusedContainerColor = fieldBg,
+                        unfocusedContainerColor = fieldBg,
+                        focusedBorderColor = EditSheetPalette.Cobalt,
+                        unfocusedBorderColor = fieldBorder,
+                        focusedTextColor = ink,
+                        unfocusedTextColor = ink
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
-
-                HorizontalDivider(color = sheetCs.borderPrimary, thickness = 0.8.dp)
-
-                val pillTags = (availableTags + listOf("work", "kulfi", "personal"))
-                    .filterNot { it == BudgetEnhancementsStore.NO_BUDGET_TAG }
-                    .distinct()
-                    .take(12)
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    item(key = "toggle_nobudget") {
-                        FilterChip(
-                            selected = excludedFromBudget,
-                            onClick = { onNoteChange(BudgetEnhancementsStore.toggleBudgetExcluded(note)) },
-                            label = {
-                                Text(
-                                    if (excludedFromBudget) "Excluded" else "Exclude budget",
-                                    fontSize = 11.sp
-                                )
-                            }
-                        )
-                    }
-                    items(pillTags, key = { "tx_pill_$it" }) { tag ->
-                        val isSelected = tag in activeTags
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = {
-                                val updated = if (isSelected) {
-                                    TransactionTagEngine.removeTag(note, tag)
-                                } else {
-                                    TransactionTagEngine.appendTag(note, tag)
+                if (titleSuggestions.isNotEmpty()) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        item(key = "rec_lbl") {
+                            Text("Recent", color = muted, fontSize = 12.sp)
+                        }
+                        items(titleSuggestions, key = { "ts_${it.first}" }) { (sugTitle, sugCatId) ->
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (cs.isDark) cs.surfaceSecondary else EditSheetPalette.CobaltSoftLight,
+                                modifier = Modifier
+                                    .height(32.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { onPickTitleSuggestion(sugTitle, sugCatId) }
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                ) {
+                                    Text(
+                                        text = sugTitle,
+                                        color = ink,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
-                                onNoteChange(updated)
-                            },
-                            label = { Text("#$tag", fontSize = 11.sp) }
-                        )
+                            }
+                        }
                     }
                 }
+            }
+
+            // Notes or Online Order Template
+            if (!isOnlineOrder) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionUpperLabel("Notes")
+
+                    val pipeParts = note.trim().takeIf { it.contains("|") }
+                        ?.split("|")
+                        ?.map { it.trim() }
+                        ?.filter { it.isNotEmpty() }
+                        .orEmpty()
+                    if (pipeParts.size >= 2) {
+                        val platformBadge = pipeParts[0]
+                        val merchantName = pipeParts[1].takeUnless { it.startsWith("Items:", ignoreCase = true) }
+                        if (merchantName != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color(0xFFF97316).copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = platformBadge,
+                                        color = Color(0xFFEA580C),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
+                                Text(
+                                    text = merchantName,
+                                    color = ink,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = note,
+                        onValueChange = onNoteChange,
+                        placeholder = { Text("Add a note", color = muted) },
+                        minLines = 3,
+                        textStyle = TextStyle(fontSize = 15.sp, color = ink),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = fieldBg,
+                            unfocusedContainerColor = fieldBg,
+                            focusedBorderColor = EditSheetPalette.Cobalt,
+                            unfocusedBorderColor = fieldBorder,
+                            focusedTextColor = ink,
+                            unfocusedTextColor = ink
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             } else {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        SectionUpperLabel("Online order template")
                         Text(
-                            "Online Order Template",
-                            color = sheetCs.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            "Raw note",
-                            color = primary,
+                            text = "Raw note",
+                            color = EditSheetPalette.Cobalt,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable { onToggleOnlineOrder() }
+                                .clickable(onClick = onToggleOnlineOrder)
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -302,6 +321,7 @@ internal fun AddTransactionNotesAndOptionsCard(
                             onValueChange = onOrderMerchantChange,
                             label = { Text("Store") },
                             singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
@@ -309,6 +329,7 @@ internal fun AddTransactionNotesAndOptionsCard(
                             onValueChange = onOrderLocationChange,
                             label = { Text("City") },
                             singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -316,142 +337,545 @@ internal fun AddTransactionNotesAndOptionsCard(
                         value = orderItems,
                         onValueChange = onOrderItemsChange,
                         label = { Text("Items (e.g. Chicken Biryani x1)") },
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
+
+            // Action Buttons: Scan receipt (+ View receipt if attached) | Template
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = softPillBg,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onScanReceiptClick)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 10.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.DocumentScanner,
+                            contentDescription = "Scan receipt",
+                            tint = softPillFg,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (isScanningReceipt) "Scanning..." else "Scan receipt",
+                            color = softPillFg,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 7.dp)
+                        )
+                    }
+                }
+
+                if (attachedReceipts.isNotEmpty()) {
+                    val targetReceipt = attachedReceipts.last()
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (cs.isDark) cs.surfaceSecondary else EditSheetPalette.InnerTrackLight,
+                        modifier = Modifier
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onViewReceiptClick(targetReceipt) }
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Image,
+                                contentDescription = "View receipt",
+                                tint = ink,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isOnlineOrder) EditSheetPalette.Cobalt else softPillBg,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onToggleOnlineOrder)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 10.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ReceiptLong,
+                            contentDescription = "Template",
+                            tint = if (isOnlineOrder) Color.White else softPillFg,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Template",
+                            color = if (isOnlineOrder) Color.White else softPillFg,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 7.dp)
+                        )
+                    }
+                }
+            }
         }
     }
+}
 
-    // Collapsible More Options Drawer (replaces bulky chip rows on the main screen)
-    val statusSummary = when {
-        isRecurring -> "Subscription"
-        !isPaid -> "Upcoming"
-        else -> "Paid"
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AddTransactionOrganiseCard(
+    wallets: List<WalletEntity>,
+    fromWalletId: Long,
+    onSelectFromWallet: (Long) -> Unit,
+    toWalletId: Long,
+    onSelectToWallet: (Long) -> Unit,
+    transferInvalid: Boolean,
+    txType: String,
+    note: String,
+    onNoteChange: (String) -> Unit,
+    availableTags: List<String>
+) {
+    val cs = LedgeKitDesign.colors
+    val cardBg = if (cs.isDark) cs.surfacePrimary else Color.White
+    val cardBorder = if (cs.isDark) BorderStroke(1.dp, cs.borderPrimary) else null
+    val dividerColor = if (cs.isDark) cs.borderPrimary else Color(0xFFECEEF6)
+    val ink = if (cs.isDark) cs.textPrimary else EditSheetPalette.InkLight
+    val muted = if (cs.isDark) cs.textSecondary else EditSheetPalette.MutedLight
+    val softTagBg = if (cs.isDark) cs.surfaceSecondary else EditSheetPalette.CobaltSoftLight
+    val accentFg = if (cs.isDark) Color(0xFF9FB2FF) else EditSheetPalette.CobaltDeep
+
+    val excludedFromBudget = BudgetEnhancementsStore.isExcludedFromBudget(note)
+    val activeTags = remember(note) {
+        TransactionTagEngine.extractTags(note)
+            .filterNot { it == BudgetEnhancementsStore.NO_BUDGET_TAG }
     }
-    val loanSummary = when (txType) {
-        TxType.BORROWED -> "Borrowed"
-        TxType.LENT -> "Lent"
-        else -> "No loan"
+    val activeTagSet = remember(activeTags) { activeTags.toSet() }
+    val suggestedTags = remember(availableTags, activeTagSet) {
+        (availableTags + listOf("online_order", "work", "kulfi", "personal"))
+            .filterNot { it == BudgetEnhancementsStore.NO_BUDGET_TAG || it in activeTagSet }
+            .distinct()
+            .take(6)
     }
-    val budgetSummary = if (excludedFromBudget) "Excluded" else "In budget"
-    val people = (splitCount.toIntOrNull() ?: 1).coerceAtLeast(1)
-    val splitSuffix = if (people > 1) " · Split $people ways" else ""
-    val summaryText = "$statusSummary · $loanSummary · $budgetSummary$splitSuffix"
+    var showAddTagRow by remember { mutableStateOf(false) }
+    var customTagInput by remember { mutableStateOf("") }
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = sheetCs.surfacePrimary,
-        border = BorderStroke(1.dp, sheetCs.borderPrimary),
+        shape = RoundedCornerShape(24.dp),
+        color = cardBg,
+        border = cardBorder,
+        shadowElevation = if (cs.isDark) 0.dp else 1.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onToggleMoreOptions() }
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "More options",
-                        color = sheetCs.textPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = summaryText,
-                        color = sheetCs.textSecondary,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Book / Account selector
+            if (wallets.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionUpperLabel(if (txType == TxType.TRANSFER) "From book" else "Book")
+                    if (wallets.size <= 2) {
+                        SegmentedOptionBar(
+                            options = wallets.map { it.id.toString() to it.name },
+                            selectedKey = fromWalletId.toString(),
+                            onSelect = { idStr -> idStr.toLongOrNull()?.let(onSelectFromWallet) }
+                        )
+                    } else {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(wallets, key = { "bk_${it.id}" }) { w ->
+                                CashewPillChip(
+                                    label = w.name,
+                                    selected = fromWalletId == w.id,
+                                    onClick = { onSelectFromWallet(w.id) }
+                                )
+                            }
+                        }
+                    }
                 }
-                Icon(
-                    imageVector = if (showMoreOptions) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = "Toggle more options",
-                    tint = sheetCs.textSecondary
-                )
             }
 
-            if (showMoreOptions) {
-                HorizontalDivider(color = sheetCs.borderPrimary, thickness = 0.8.dp)
-                Column(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Status row
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Payment status", color = sheetCs.textTertiary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            // Transfer destination book
+            if (txType == TxType.TRANSFER) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionUpperLabel("To book")
+                    val destWallets = wallets.filter { it.id != fromWalletId }
+                    if (destWallets.size <= 2 && destWallets.isNotEmpty()) {
+                        SegmentedOptionBar(
+                            options = destWallets.map { it.id.toString() to it.name },
+                            selectedKey = toWalletId.toString(),
+                            onSelect = { idStr -> idStr.toLongOrNull()?.let(onSelectToWallet) }
+                        )
+                    } else {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            item {
+                            items(destWallets, key = { "to_${it.id}" }) { w ->
                                 CashewPillChip(
-                                    label = "Paid",
-                                    selected = isPaid && !isRecurring,
-                                    onClick = { onIsPaidChange(true); onIsRecurringChange(false) }
+                                    label = w.name,
+                                    selected = toWalletId == w.id,
+                                    onClick = { onSelectToWallet(w.id) }
                                 )
                             }
-                            item {
-                                CashewPillChip(
-                                    label = "Upcoming",
-                                    selected = !isPaid,
-                                    onClick = { onIsPaidChange(false); onIsRecurringChange(false) }
+                        }
+                    }
+                    if (transferInvalid) {
+                        Text(
+                            text = "Select two different accounts for a transfer.",
+                            color = if (cs.isDark) EditSheetPalette.ExpenseRedDark else EditSheetPalette.ExpenseRed,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = dividerColor, thickness = 1.dp)
+
+            // Tags section (active tags removable + suggested/custom Add)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionUpperLabel("Tags")
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    activeTags.forEach { tag ->
+                        Surface(
+                            shape = RoundedCornerShape(17.dp),
+                            color = EditSheetPalette.Cobalt.copy(alpha = if (cs.isDark) 0.28f else 0.14f),
+                            border = BorderStroke(1.dp, EditSheetPalette.Cobalt.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(17.dp))
+                                .clickable { onNoteChange(TransactionTagEngine.removeTag(note, tag)) }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            ) {
+                                Text(
+                                    text = "#$tag",
+                                    color = accentFg,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
-                            }
-                            item {
-                                CashewPillChip(
-                                    label = "Subscription",
-                                    selected = isRecurring,
-                                    onClick = { onIsRecurringChange(true); onIsPaidChange(true) }
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Remove #$tag",
+                                    tint = accentFg,
+                                    modifier = Modifier.size(13.dp)
                                 )
                             }
                         }
                     }
 
-                    // Loan row (hidden for Transfer)
+                    suggestedTags.take(if (activeTags.isEmpty()) 3 else 2).forEach { tag ->
+                        Surface(
+                            shape = RoundedCornerShape(17.dp),
+                            color = softTagBg,
+                            modifier = Modifier
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(17.dp))
+                                .clickable { onNoteChange(TransactionTagEngine.appendTag(note, tag)) }
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            ) {
+                                Text(
+                                    text = "#$tag",
+                                    color = ink,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(17.dp),
+                        color = Color.Transparent,
+                        border = BorderStroke(1.5.dp, if (cs.isDark) cs.borderPrimary else Color(0xFFAEB5D6)),
+                        modifier = Modifier
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(17.dp))
+                            .clickable { showAddTagRow = !showAddTagRow }
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = "Add tag",
+                                tint = accentFg,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Add",
+                                color = accentFg,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+
+                if (showAddTagRow) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = customTagInput,
+                            onValueChange = { customTagInput = it },
+                            placeholder = { Text("Enter tag name", color = muted, fontSize = 13.sp) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(
+                                onDone = {
+                                    val cleaned = customTagInput.trim().removePrefix("#").replace(" ", "_")
+                                    if (cleaned.isNotBlank()) {
+                                        onNoteChange(TransactionTagEngine.appendTag(note, cleaned))
+                                        customTagInput = ""
+                                        showAddTagRow = false
+                                    }
+                                }
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = EditSheetPalette.Cobalt,
+                            modifier = Modifier
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    val cleaned = customTagInput.trim().removePrefix("#").replace(" ", "_")
+                                    if (cleaned.isNotBlank()) {
+                                        onNoteChange(TransactionTagEngine.appendTag(note, cleaned))
+                                        customTagInput = ""
+                                        showAddTagRow = false
+                                    }
+                                }
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 14.dp)
+                            ) {
+                                Text("Add", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Exclude from budget switch
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onNoteChange(BudgetEnhancementsStore.toggleBudgetExcluded(note)) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    Text(
+                        text = "Exclude from budget",
+                        color = ink,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Won't count toward monthly limits",
+                        color = muted,
+                        fontSize = 12.sp
+                    )
+                }
+                Switch(
+                    checked = excludedFromBudget,
+                    onCheckedChange = { onNoteChange(BudgetEnhancementsStore.toggleBudgetExcluded(note)) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = EditSheetPalette.Cobalt,
+                        uncheckedThumbColor = Color.White,
+                        uncheckedTrackColor = if (cs.isDark) cs.surfaceSecondary else Color(0xFFA9AEC6),
+                        uncheckedBorderColor = Color.Transparent
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AddTransactionMoreOptionsDrawer(
+    showMoreOptions: Boolean,
+    onToggleMoreOptions: () -> Unit,
+    isPaid: Boolean,
+    onIsPaidChange: (Boolean) -> Unit,
+    isRecurring: Boolean,
+    onIsRecurringChange: (Boolean) -> Unit,
+    recurringDaysText: String,
+    onRecurringDaysChange: (String) -> Unit,
+    txType: String,
+    onTxTypeChange: (String) -> Unit,
+    splitCount: String,
+    onSplitCountChange: (String) -> Unit,
+    amtVal: Double,
+    activeCurrencySymbol: String
+) {
+    val cs = LedgeKitDesign.colors
+    val cardBg = if (cs.isDark) cs.surfacePrimary else Color.White
+    val cardBorder = if (cs.isDark) BorderStroke(1.dp, cs.borderPrimary) else null
+    val muted = if (cs.isDark) cs.textSecondary else EditSheetPalette.MutedLight
+
+    val people = (splitCount.toIntOrNull() ?: 1).coerceAtLeast(1)
+    val badges = buildList {
+        if (isRecurring) add("Subscription")
+        else if (!isPaid) add("Upcoming")
+        if (txType == TxType.BORROWED) add("Borrowed")
+        else if (txType == TxType.LENT) add("Lent")
+        if (people > 1) add("Split ${people}x")
+    }
+    val headerLabel = if (badges.isEmpty()) "More options" else "More options · ${badges.joinToString(" · ")}"
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onToggleMoreOptions)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = headerLabel,
+                    color = if (badges.isEmpty()) muted else EditSheetPalette.Cobalt,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Icon(
+                    imageVector = if (showMoreOptions) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = "Toggle more options",
+                    tint = if (badges.isEmpty()) muted else EditSheetPalette.Cobalt,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        if (showMoreOptions) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = cardBg,
+                border = cardBorder,
+                shadowElevation = if (cs.isDark) 0.dp else 1.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    // Status segmented bar
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionUpperLabel("Status")
+                        val statusKey = when {
+                            isRecurring -> "subscription"
+                            !isPaid -> "upcoming"
+                            else -> "paid"
+                        }
+                        SegmentedOptionBar(
+                            options = listOf(
+                                "paid" to "Paid",
+                                "upcoming" to "Upcoming",
+                                "subscription" to "Subscription"
+                            ),
+                            selectedKey = statusKey,
+                            onSelect = { key ->
+                                when (key) {
+                                    "paid" -> {
+                                        onIsPaidChange(true)
+                                        onIsRecurringChange(false)
+                                    }
+                                    "upcoming" -> {
+                                        onIsPaidChange(false)
+                                        onIsRecurringChange(false)
+                                    }
+                                    "subscription" -> {
+                                        onIsRecurringChange(true)
+                                        onIsPaidChange(true)
+                                    }
+                                }
+                            }
+                        )
+                    }
+
+                    // Loan segmented bar (hidden for Transfer)
                     if (txType != TxType.TRANSFER) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Loan", color = sheetCs.textTertiary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                item {
-                                    CashewPillChip(
-                                        label = "No loan",
-                                        selected = txType == TxType.EXPENSE || txType == TxType.INCOME,
-                                        onClick = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SectionUpperLabel("Loan")
+                            val loanKey = when (txType) {
+                                TxType.BORROWED -> "borrowed"
+                                TxType.LENT -> "lent"
+                                else -> "none"
+                            }
+                            SegmentedOptionBar(
+                                options = listOf(
+                                    "none" to "No loan",
+                                    "borrowed" to "Borrowed",
+                                    "lent" to "Lent"
+                                ),
+                                selectedKey = loanKey,
+                                onSelect = { key ->
+                                    when (key) {
+                                        "none" -> {
                                             if (txType == TxType.BORROWED || txType == TxType.LENT) {
                                                 onTxTypeChange(TxType.EXPENSE)
                                             }
                                         }
-                                    )
+                                        "borrowed" -> onTxTypeChange(TxType.BORROWED)
+                                        "lent" -> onTxTypeChange(TxType.LENT)
+                                    }
                                 }
-                                item {
-                                    CashewPillChip(
-                                        label = "Borrowed",
-                                        selected = txType == TxType.BORROWED,
-                                        onClick = { onTxTypeChange(TxType.BORROWED) }
-                                    )
-                                }
-                                item {
-                                    CashewPillChip(
-                                        label = "Lent",
-                                        selected = txType == TxType.LENT,
-                                        onClick = { onTxTypeChange(TxType.LENT) }
-                                    )
-                                }
-                            }
+                            )
                         }
                     }
 
-                    // Split & Repeat Days
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Split ways & Repeat days
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
                             value = splitCount,
                             onValueChange = { onSplitCountChange(it.filter { ch -> ch.isDigit() }) },
                             label = { Text("Split ways") },
                             singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f)
                         )
                         if (isRecurring) {
@@ -460,49 +884,18 @@ internal fun AddTransactionNotesAndOptionsCard(
                                 onValueChange = { onRecurringDaysChange(it.filter { ch -> ch.isDigit() }) },
                                 label = { Text("Repeat days") },
                                 singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.weight(1f)
                             )
                         }
                     }
+
                     if (txType == TxType.EXPENSE && people > 1 && amtVal > 0.0) {
                         Text(
-                            "Your 1/$people share: ${formatINR(amtVal / people, activeCurrencySymbol)} (1 entry created)",
-                            color = pillAccent,
-                            fontSize = 12.sp
-                        )
-                    }
-
-                    // Online Order Template toggle
-                    HorizontalDivider(color = sheetCs.borderPrimary, thickness = 0.8.dp)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onToggleOnlineOrder() }
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ReceiptLong,
-                                contentDescription = null,
-                                tint = sheetCs.textPrimary,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Text(
-                                if (isOnlineOrder) "Online Order Template (Active)" else "Use Online Order Template",
-                                color = sheetCs.textPrimary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                        Icon(
-                            if (isOnlineOrder) Icons.Default.Check else Icons.Default.Add,
-                            contentDescription = null,
-                            tint = if (isOnlineOrder) Color(0xFF10B981) else sheetCs.textSecondary
+                            text = "Your 1/$people share: ${formatINR(amtVal / people, activeCurrencySymbol)} (1 entry created)",
+                            color = EditSheetPalette.Cobalt,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
@@ -522,49 +915,4 @@ internal fun decodeReceiptPreviewBitmap(context: Context, receiptName: String): 
     }
     val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
-}
-
-@Composable
-internal fun AddTransactionTransferDestinationRow(
-    wallets: List<WalletEntity>,
-    fromWalletId: Long,
-    toWalletId: Long,
-    onToWalletChange: (Long) -> Unit,
-    transferInvalid: Boolean
-) {
-    val cs = LedgeKitDesign.colors
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = cs.surfacePrimary,
-        border = BorderStroke(1.dp, cs.borderPrimary),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                "To Account",
-                color = cs.textTertiary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium
-            )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(wallets.filter { it.id != fromWalletId }, key = { "tw_${it.id}" }) { w ->
-                    CashewPillChip(
-                        label = w.name,
-                        selected = toWalletId == w.id,
-                        onClick = { onToWalletChange(w.id) }
-                    )
-                }
-            }
-            if (transferInvalid) {
-                Text(
-                    "Select two different accounts for a transfer.",
-                    color = Color(0xFFE11D48),
-                    fontSize = 12.sp
-                )
-            }
-        }
-    }
 }
