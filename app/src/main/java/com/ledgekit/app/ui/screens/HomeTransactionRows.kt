@@ -121,9 +121,9 @@ internal fun DayGroupedTransactionRow(
             )
 
             Surface(
-                shape = CircleShape,
-                color = if (isSelected) TactileVelocityTokens.royalBlueCta else cs.surfaceSecondary,
-                modifier = Modifier.size(40.dp)
+                shape = RoundedCornerShape(12.dp),
+                color = if (isSelected) TactileVelocityTokens.royalBlueCta else Color.Transparent,
+                modifier = Modifier.size(42.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     if (isSelected) {
@@ -139,8 +139,8 @@ internal fun DayGroupedTransactionRow(
                             fallbackEmoji = emoji,
                             categoryName = pillLabel,
                             isIncome = tx.type == TxType.INCOME,
-                            size = 38.dp,
-                            emojiFontSize = 18.sp
+                            size = 42.dp,
+                            emojiFontSize = 20.sp
                         )
                     }
                 }

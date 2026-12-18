@@ -86,10 +86,10 @@ fun CategoryIconBadge(
         Image(
             painter = painterResource(id = resolvedRes),
             contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.Fit,
             modifier = modifier
                 .size(size)
-                .clip(RoundedCornerShape(size * 0.24f))
+                .clip(RoundedCornerShape(size * 0.22f))
         )
     } else {
         Text(

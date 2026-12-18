@@ -246,9 +246,9 @@ internal fun CategoryManagerContent(
                                 Box(
                                     modifier = Modifier
                                         .size(46.dp)
-                                        .clip(CircleShape)
+                                        .clip(RoundedCornerShape(14.dp))
                                         .background(badgeColor.copy(alpha = if (cs.isDark) 0.28f else 0.18f))
-                                        .border(1.5.dp, badgeColor.copy(alpha = 0.65f), CircleShape)
+                                        .border(1.5.dp, badgeColor.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
                                         .clickable {
                                             editingCategory = parent
                                             preselectedParentId = null
@@ -585,9 +585,9 @@ internal fun AddEditCategoryDialog(
                     Box(
                         modifier = Modifier
                             .size(58.dp)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(16.dp))
                             .background(selectedColor.copy(alpha = if (cs.isDark) 0.30f else 0.20f))
-                            .border(2.dp, selectedColor, CircleShape),
+                            .border(2.dp, selectedColor, RoundedCornerShape(16.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         CategoryIconBadge(
@@ -595,7 +595,7 @@ internal fun AddEditCategoryDialog(
                             fallbackEmoji = previewEmoji,
                             categoryName = name.trim().ifBlank { null },
                             isIncome = isIncome,
-                            size = 50.dp,
+                            size = 52.dp,
                             emojiFontSize = 28.sp
                         )
                     }
