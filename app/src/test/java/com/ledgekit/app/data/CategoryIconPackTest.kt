@@ -9,10 +9,10 @@ import org.junit.Test
 class CategoryIconPackTest {
 
     @Test
-    fun packContains100UniqueIconsWithValidGroupsAndFallbacks() {
-        assertEquals(100, CategoryIconPack.ALL_ICONS.size)
+    fun packContains236UniqueIconsWithAtLeast30PerGroup() {
+        assertEquals(236, CategoryIconPack.ALL_ICONS.size)
         val ids = CategoryIconPack.ALL_ICONS.map { it.id }.toSet()
-        assertEquals(100, ids.size)
+        assertEquals(236, ids.size)
         for (icon in CategoryIconPack.ALL_ICONS) {
             assertTrue(icon.label.isNotBlank())
             assertTrue(icon.group in CategoryIconPack.PACK_GROUPS)
@@ -21,7 +21,10 @@ class CategoryIconPackTest {
             assertEquals("pack:${icon.id}", CategoryIconPack.encodePackIcon(icon.id))
             assertEquals(icon.id, CategoryIconPack.extractPackIconId("pack:${icon.id}"))
         }
-        assertEquals(100, CategoryIconPack.iconsInGroup("All").size)
+        assertEquals(236, CategoryIconPack.iconsInGroup("All").size)
+        for (group in CategoryIconPack.PACK_GROUPS.filter { it != "All" }) {
+            assertTrue("Group $group should have >= 30 icons", CategoryIconPack.iconsInGroup(group).size >= 30)
+        }
     }
 
     @Test
@@ -39,6 +42,21 @@ class CategoryIconPackTest {
         assertEquals("crackers", CategoryIconPack.suggestPackIcons("Crackers").first().id)
         assertEquals("devotional", CategoryIconPack.suggestPackIcons("Sabarimala", "Devotional").first().id)
         assertEquals("transfer", CategoryIconPack.suggestPackIcons("Amma", "Transfer to Family").first().id)
+        assertEquals("biryani_pot", CategoryIconPack.suggestPackIcons("Chicken Biryani").first().id)
+        assertEquals("idli", CategoryIconPack.suggestPackIcons("Idli Sambar").first().id)
+        assertEquals("chaat", CategoryIconPack.suggestPackIcons("Paani Poori").first().id)
+        assertEquals("xray", CategoryIconPack.suggestPackIcons("Blood Test Lab").first().id)
+        assertEquals("stocks_chart", CategoryIconPack.suggestPackIcons("Mutual Fund SIP").first().id)
+        assertEquals("credit_card", CategoryIconPack.suggestPackIcons("Credit Card Bill").first().id)
+    }
+
+    @Test
+    fun resolveIconForCategoryUpgradesExistingCategoriesAutomatically() {
+        assertEquals("coffee", CategoryIconPack.resolveIconForCategory("Tea & Coffee", iconKey = "emoji:☕").id)
+        assertEquals("fuel", CategoryIconPack.resolveIconForCategory("Petrol", iconKey = "category").id)
+        assertEquals("bike", CategoryIconPack.resolveIconForCategory("Service", iconKey = "motor-bike(2).png").id)
+        assertEquals("income", CategoryIconPack.resolveIconForCategory("Unknown", isIncome = true).id)
+        assertEquals("tag_label", CategoryIconPack.resolveIconForCategory("Completely Random Xyz").id)
     }
 
     @Test

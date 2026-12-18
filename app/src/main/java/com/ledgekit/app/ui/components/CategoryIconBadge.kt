@@ -50,8 +50,11 @@ import com.ledgekit.app.data.CategoryPackIcon
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 /**
- * Renders either the illustrated 3D Category Pack drawable (when [iconKey] is `pack:<id>`)
- * or falls back cleanly to the existing color emoji text.
+ * Renders the 3D Category Pack drawable for any category:
+ * - Explicit `pack:<id>` key always wins.
+ * - Explicit custom keyboard emoji (`emoji:...`) renders as emoji when [prefer3dOverDefaultEmoji]
+ *   is true and the user manually picked a custom emoji, OR auto-upgrades all existing default/legacy
+ *   categories to their matching 3D clay icon when [categoryName] is provided.
  */
 @Composable
 fun CategoryIconBadge(
@@ -60,12 +63,27 @@ fun CategoryIconBadge(
     modifier: Modifier = Modifier,
     size: Dp = 28.dp,
     emojiFontSize: TextUnit = 18.sp,
+    categoryName: String? = null,
+    parentName: String? = null,
+    isIncome: Boolean = false,
+    prefer3dOverDefaultEmoji: Boolean = true,
     contentDescription: String? = null
 ) {
-    val packRes = remember(iconKey) { CategoryIconPack.drawableResForIconKey(iconKey) }
-    if (packRes != null) {
+    val isExplicitCustomEmoji = iconKey?.startsWith(CategoryEmojiHelper.CUSTOM_EMOJI_PREFIX) == true
+    val resolvedRes = remember(iconKey, categoryName, parentName, isIncome, prefer3dOverDefaultEmoji) {
+        CategoryIconPack.drawableResForIconKey(iconKey)
+            ?: if (prefer3dOverDefaultEmoji && !isExplicitCustomEmoji && !categoryName.isNullOrBlank()) {
+                CategoryIconPack.resolveIconForCategory(categoryName, parentName, isIncome, iconKey).drawableRes
+            } else if (prefer3dOverDefaultEmoji && isExplicitCustomEmoji && !categoryName.isNullOrBlank()) {
+                // Upgrade previously imported Cashew normal emojis to 3D icons seamlessly
+                CategoryIconPack.bestAutoMatch(categoryName, parentName, isIncome)?.drawableRes
+            } else {
+                null
+            }
+    }
+    if (resolvedRes != null) {
         Image(
-            painter = painterResource(id = packRes),
+            painter = painterResource(id = resolvedRes),
             contentDescription = contentDescription,
             contentScale = ContentScale.Crop,
             modifier = modifier
@@ -82,7 +100,7 @@ fun CategoryIconBadge(
 }
 
 /**
- * 2-tab Category Icon Picker supporting both the 100-icon illustrated Category Pack
+ * 2-tab Category Icon Picker supporting all 200 illustrated 3D Category Pack icons
  * (with dynamic category-name suggestions & group filter chips) and the full existing Emoji picker.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -134,7 +152,7 @@ internal fun CategoryIconPickerSection(
             }
         }
 
-        // 2-tab segmented switcher: Icon Pack (100) vs Emojis
+        // 2-tab segmented switcher: 3D Pack (200) vs Emojis
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = cs.surfaceSecondary,
@@ -142,7 +160,7 @@ internal fun CategoryIconPickerSection(
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(modifier = Modifier.padding(3.dp)) {
-                listOf("Icon Pack (${CategoryIconPack.ALL_ICONS.size})" to 0, "Emojis" to 1).forEach { (title, idx) ->
+                listOf("3D Pack (${CategoryIconPack.ALL_ICONS.size})" to 0, "Emojis" to 1).forEach { (title, idx) ->
                     val isSel = activeTab == idx
                     Surface(
                         shape = RoundedCornerShape(9.dp),
@@ -184,7 +202,7 @@ internal fun CategoryIconPickerSection(
                 }
             }
 
-            // Group filter chips for fast browsing across all 100 icons
+            // Group filter chips for fast browsing across all 200 icons
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(CategoryIconPack.PACK_GROUPS, key = { "grp_$it" }) { group ->
                     FilterChip(

@@ -260,6 +260,8 @@ internal fun CategoryManagerContent(
                                     CategoryIconBadge(
                                         iconKey = parent.iconKey,
                                         fallbackEmoji = parentEmoji,
+                                        categoryName = parent.name,
+                                        isIncome = parent.isIncome,
                                         size = 40.dp,
                                         emojiFontSize = 21.sp
                                     )
@@ -336,6 +338,9 @@ internal fun CategoryManagerContent(
                                             CategoryIconBadge(
                                                 iconKey = sub.iconKey,
                                                 fallbackEmoji = subEmoji,
+                                                categoryName = sub.name,
+                                                parentName = parent.name,
+                                                isIncome = sub.isIncome,
                                                 size = 18.dp,
                                                 emojiFontSize = 14.sp
                                             )
@@ -588,6 +593,8 @@ internal fun AddEditCategoryDialog(
                         CategoryIconBadge(
                             iconKey = resolvedEditorIconKey,
                             fallbackEmoji = previewEmoji,
+                            categoryName = name.trim().ifBlank { null },
+                            isIncome = isIncome,
                             size = 50.dp,
                             emojiFontSize = 28.sp
                         )

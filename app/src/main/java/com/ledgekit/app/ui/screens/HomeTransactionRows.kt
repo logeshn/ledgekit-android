@@ -137,6 +137,8 @@ internal fun DayGroupedTransactionRow(
                         CategoryIconBadge(
                             iconKey = iconKey,
                             fallbackEmoji = emoji,
+                            categoryName = pillLabel,
+                            isIncome = tx.type == TxType.INCOME,
                             size = 38.dp,
                             emojiFontSize = 18.sp
                         )
