@@ -384,7 +384,7 @@ object CategoryIconPack {
         ic("puzzle", "Board Games", G_FAMILY, R.drawable.ic_cat_puzzle, "🧩", "puzzle", "board game", "chess", "carrom", "ludo"),
         ic("globe_news", "News & World", G_FAMILY, R.drawable.ic_cat_globe_news, "🌍", "news", "world", "globe", "international", "media"),
         ic("misc", "Explore / Other", G_FAMILY, R.drawable.ic_cat_misc, "🧭", "explore", "explore new", "other", "misc", "initial"),
-        ic("tag_label", "General Tag", G_FAMILY, R.drawable.ic_cat_tag_label, "🏷️", "general", "uncategorized", "tag", "default", "category")
+        ic("tag_label", "General Tag", G_FAMILY, R.drawable.ic_cat_tag_label, "🏷️", "general", "uncategorized", "tag", "default", "category"),
         ic("diya_lamp", "Diya / Pooja", G_FAMILY, R.drawable.ic_cat_diya_lamp, "🪔", "diya", "pooja", "deepam", "diwali", "karthigai", "lamp"),
         ic("rangoli", "Rangoli", G_FAMILY, R.drawable.ic_cat_rangoli, "🌸", "rangoli", "pongal decor", "festival", "flower decor"),
         ic("kolam_lotus", "Kolam / Lotus", G_FAMILY, R.drawable.ic_cat_kolam_lotus, "🪷", "kolam", "lotus", "margazhi", "navaratri"),
@@ -398,11 +398,19 @@ object CategoryIconPack {
         ic("donation_box", "Charity Box", G_FAMILY, R.drawable.ic_cat_donation_box, "❤️", "hundi", "charity box", "orphanage", "ngo", "seva", "help"),
         ic("elder_cane", "Elder Care", G_FAMILY, R.drawable.ic_cat_elder_cane, "🦯", "elder", "grandparent", "senior care", "thatha", "paati"),
         ic("family_photo", "Family Photo", G_FAMILY, R.drawable.ic_cat_family_photo, "🖼️", "family photo", "portrait", "frame", "album", "memory"),
-        ic("festival_lantern", "Lantern", G_FAMILY, R.drawable.ic_cat_festival_lantern, "🏮", "lantern", "celebration", "lights", "festive"),
-
+        ic("festival_lantern", "Lantern", G_FAMILY, R.drawable.ic_cat_festival_lantern, "🏮", "lantern", "celebration", "lights", "festive")
     )
 
     private val BY_ID: Map<String, CategoryPackIcon> = ALL_ICONS.associateBy { it.id }
+
+    private fun matchesKeyword(text: String, kw: String): Boolean {
+        if (text.isEmpty() || kw.isEmpty()) return false
+        return if (kw.length <= 3 && kw.all { it.isLetterOrDigit() }) {
+            Regex("\\b${Regex.escape(kw)}\\b").containsMatchIn(text)
+        } else {
+            text.contains(kw)
+        }
+    }
 
     fun iconsInGroup(group: String): List<CategoryPackIcon> =
         if (group == "All") ALL_ICONS else ALL_ICONS.filter { it.group == group }
@@ -490,13 +498,13 @@ object CategoryIconPack {
             if (nameLower.isNotBlank()) {
                 if (nameLower == icon.id || nameLower == icon.label.lowercase()) score += 100
                 for (kw in icon.keywords) {
-                    if (nameLower.contains(kw)) score += 30 + kw.length
+                    if (matchesKeyword(nameLower, kw)) score += 30 + kw.length
                 }
             }
             if (parentLower.isNotBlank()) {
                 if (parentLower == icon.id || parentLower == icon.label.lowercase()) score += 40
                 for (kw in icon.keywords) {
-                    if (parentLower.contains(kw)) score += 14 + kw.length / 2
+                    if (matchesKeyword(parentLower, kw)) score += 14 + kw.length / 2
                 }
             }
             if (isIncome && icon.id == "income") score += 20
@@ -521,13 +529,13 @@ object CategoryIconPack {
             var score = 0
             if (nameLower == icon.id || nameLower == icon.label.lowercase()) score += 100
             for (kw in icon.keywords) {
-                if (nameLower.contains(kw)) score += 30 + kw.length
-                if (parentLower.isNotBlank() && parentLower.contains(kw)) score += 14 + kw.length / 2
+                if (matchesKeyword(nameLower, kw)) score += 30 + kw.length
+                if (parentLower.isNotBlank() && matchesKeyword(parentLower, kw)) score += 14 + kw.length / 2
             }
             if (isIncome && icon.id == "income") score += 20
             score
         }?.takeIf { icon ->
-            icon.keywords.any { nameLower.contains(it) || (parentLower.isNotBlank() && parentLower.contains(it)) } ||
+            icon.keywords.any { matchesKeyword(nameLower, it) || (parentLower.isNotBlank() && matchesKeyword(parentLower, it)) } ||
                 nameLower == icon.id || nameLower == icon.label.lowercase() ||
                 (isIncome && icon.id == "income")
         }
