@@ -919,7 +919,8 @@ class MainActivity : FragmentActivity() {
                                     onSaveBatch = vm::addTransactions,
                                     onUpdateTx = vm::updateTransaction,
                                     onSaveSmart = vm::saveTransactionsSmart,
-                                    onUpdateSmart = vm::updateTransactionSmart
+                                    onUpdateSmart = vm::updateTransactionSmart,
+                                    onDeleteTx = vm::deleteTransaction
                                 )
                             }
                         }
