@@ -3,7 +3,6 @@ package com.ledgekit.app.ui.screens
 import androidx.compose.ui.res.stringResource
 import com.ledgekit.app.R
 import com.ledgekit.app.ui.components.TactileVelocityTokens
-import com.ledgekit.app.ui.theme.D3Colors
 import kotlinx.coroutines.launch
 import android.widget.Toast
 import android.net.Uri
@@ -20,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -33,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -210,47 +207,45 @@ fun MileageCalculatorScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.LocalGasStation,
-                            contentDescription = null,
-                            tint = TactileVelocityTokens.royalBlueCta,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.screen_mileage_calculator),
-                            color = D3Colors.DarkTextPrimary,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.screen_mileage_calculator),
+                        color = cs.textPrimary,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = D3Colors.DarkTextPrimary)
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = cs.textPrimary
+                        )
                     }
                 },
                 actions = {
                     IconButton(onClick = { showGuide = true }) {
-                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = "Guide", tint = D3Colors.SignalBright)
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.HelpOutline,
+                            contentDescription = "Guide",
+                            tint = TactileVelocityTokens.royalBlueCta
+                        )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = D3Colors.DarkBgWindow)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = cs.background)
             )
         },
         floatingActionButton = {
             if (activeTab == 1) {
                 ExtendedFloatingActionButton(
                     onClick = { showLogFillDialog = true },
+                    shape = RoundedCornerShape(24.dp),
                     containerColor = TactileVelocityTokens.royalBlueCta,
                     contentColor = Color.White
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Log Fill-Up", fontWeight = FontWeight.ExtraBold)
+                    Text("Log Fill-Up", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -262,21 +257,20 @@ fun MileageCalculatorScreen(
                 .imePadding()
                 .background(cs.background)
         ) {
-            // Top Mode Switcher: Tactile Dark-Ink Segmented Pill Bar
+            // Segmented Mode Switcher (Prototype soft track + elevated active pill)
             Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = cs.surfacePrimary,
-                border = BorderStroke(1.dp, cs.borderPrimary),
+                shape = RoundedCornerShape(16.dp),
+                color = cs.surfaceSecondary,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
             ) {
                 Row(
                     modifier = Modifier.padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    val activePillBg = if (cs.isDark) Color(0xFF1E3A5F) else Color(0xFFDCEBFF)
-                    val activePillText = if (cs.isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
+                    val activePillBg = cs.surfacePrimary
+                    val activePillText = TactileVelocityTokens.pastelBlueText()
                     listOf(
                         Triple("Quick Calculator", Icons.Default.Calculate, 0),
                         Triple("Fuel Log (${entries.size})", Icons.Default.LocalGasStation, 1)
@@ -288,14 +282,14 @@ fun MileageCalculatorScreen(
                             label = "mileageTabBg_$idx"
                         )
                         Surface(
-                            shape = RoundedCornerShape(999.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = pillBg,
                             modifier = Modifier
                                 .weight(1f)
-                                .d3SpringPress(pressedScale = 0.96f) { activeTab = idx }
+                                .d3SpringPress(pressedScale = 0.97f) { activeTab = idx }
                         ) {
                             Row(
-                                modifier = Modifier.padding(vertical = 9.dp),
+                                modifier = Modifier.padding(vertical = 10.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -309,8 +303,8 @@ fun MileageCalculatorScreen(
                                 Text(
                                     text = label,
                                     color = if (isSel) activePillText else cs.textSecondary,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
@@ -348,195 +342,63 @@ fun MileageCalculatorScreen(
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Card 1: Instant Mileage Calculator
+                    // Card 1: Instant Mileage Calculator (Extracted to MileageTripCostAndDialogsHost.kt)
                     item {
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = D3Colors.DarkBgCard,
-                            border = BorderStroke(0.9.dp, D3Colors.DarkBorderStrong),
-                            modifier = Modifier.fillMaxWidth()
+                        MileageQuickCalculatorCard(
+                            useOdometerMode = useOdometerMode,
+                            onUseOdometerModeChange = { useOdometerMode = it },
+                            distanceInput = distanceInput,
+                            onDistanceChange = { distanceInput = it },
+                            startOdoInput = startOdoInput,
+                            onStartOdoChange = { startOdoInput = it },
+                            endOdoInput = endOdoInput,
+                            onEndOdoChange = { endOdoInput = it },
+                            fuelInputMode = fuelInputMode,
+                            onFuelInputModeChange = { fuelInputMode = it },
+                            amountInput = amountInput,
+                            onAmountChange = { amountInput = it },
+                            litersInput = litersInput,
+                            onLitersChange = { litersInput = it },
+                            pricePerLiterInput = pricePerLiterInput,
+                            onPricePerLiterChange = { pricePerLiterInput = it },
+                            currencySymbol = currencySymbol,
+                            onScanStartOdo = { requestSpeedometerScan(OdoScanTarget.START_ODO) },
+                            onScanEndOdo = { requestSpeedometerScan(OdoScanTarget.END_ODO) }
+                        )
+                    }
+
+                    // 3-Tile Readout Strip (Prototype Mileage / Cost per km / Fuel spend)
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Mileage & Cost / km",
-                                        color = D3Colors.DarkTextPrimary,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        FilterChip(
-                                            selected = !useOdometerMode,
-                                            onClick = { useOdometerMode = false },
-                                            label = { Text("Distance", fontSize = 11.sp) }
-                                        )
-                                        FilterChip(
-                                            selected = useOdometerMode,
-                                            onClick = { useOdometerMode = true },
-                                            label = { Text("Odometer", fontSize = 11.sp) }
-                                        )
-                                    }
-                                }
-
-                                if (!useOdometerMode) {
-                                    OutlinedTextField(
-                                        value = distanceInput,
-                                        onValueChange = { distanceInput = it },
-                                        label = { Text("Distance Driven (km)", fontSize = 12.sp) },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                } else {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        OutlinedTextField(
-                                            value = startOdoInput,
-                                            onValueChange = { startOdoInput = it },
-                                            label = { Text("Start Odo (km)", fontSize = 11.sp) },
-                                            trailingIcon = {
-                                                IconButton(onClick = { requestSpeedometerScan(OdoScanTarget.START_ODO) }) {
-                                                    Icon(Icons.Default.PhotoCamera, contentDescription = "Scan Start Odo", tint = LedgeKitDesign.colors.textSuccess, modifier = Modifier.size(18.dp))
-                                                }
-                                            },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        OutlinedTextField(
-                                            value = endOdoInput,
-                                            onValueChange = { endOdoInput = it },
-                                            label = { Text("End Odo (km)", fontSize = 11.sp) },
-                                            trailingIcon = {
-                                                IconButton(onClick = { requestSpeedometerScan(OdoScanTarget.END_ODO) }) {
-                                                    Icon(Icons.Default.PhotoCamera, contentDescription = "Scan End Odo", tint = LedgeKitDesign.colors.textSuccess, modifier = Modifier.size(18.dp))
-                                                }
-                                            },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                }
-
-                                // Fuel input mode chips
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(
-                                        selected = fuelInputMode == 0,
-                                        onClick = { fuelInputMode = 0 },
-                                        label = { Text("By $currencySymbol Paid & Price/L", fontSize = 11.sp) }
-                                    )
-                                    FilterChip(
-                                        selected = fuelInputMode == 1,
-                                        onClick = { fuelInputMode = 1 },
-                                        label = { Text("By Liters (L)", fontSize = 11.sp) }
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    if (fuelInputMode == 0) {
-                                        OutlinedTextField(
-                                            value = amountInput,
-                                            onValueChange = { amountInput = it },
-                                            label = { Text("Amount Paid ($currencySymbol)", fontSize = 12.sp) },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    } else {
-                                        OutlinedTextField(
-                                            value = litersInput,
-                                            onValueChange = { litersInput = it },
-                                            label = { Text("Fuel Used (L)", fontSize = 12.sp) },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                    OutlinedTextField(
-                                        value = pricePerLiterInput,
-                                        onValueChange = { pricePerLiterInput = it },
-                                        label = { Text("Price / L ($currencySymbol)", fontSize = 12.sp) },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-
-                                // Result Highlight Card
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = D3Colors.DarkBgElevated,
-                                    border = BorderStroke(1.dp, TactileVelocityTokens.royalBlueCta.copy(alpha = 0.45f)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text("MILEAGE", color = TactileVelocityTokens.royalBlueCta, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                            Text(
-                                                text = mileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "— km/L",
-                                                color = D3Colors.DarkTextPrimary,
-                                                fontSize = 22.sp,
-                                                fontWeight = FontWeight.ExtraBold
-                                            )
-                                            if (computedLiters > 0.0) {
-                                                Text(
-                                                    text = String.format(Locale.US, "%.2f L • %.0f km", computedLiters, computedDistanceKm),
-                                                    color = LedgeKitDesign.colors.textSecondary,
-                                                    fontSize = 11.sp
-                                                )
-                                            }
-                                        }
-                                        Column(horizontalAlignment = Alignment.End) {
-                                            Text("COST / KM", color = LedgeKitDesign.colors.textInfo, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                            Text(
-                                                text = costPerKm?.let { String.format(Locale.US, "%s%.2f/km", currencySymbol, it) } ?: "—",
-                                                color = D3Colors.SignalBright,
-                                                fontSize = 18.sp,
-                                                fontWeight = FontWeight.ExtraBold
-                                            )
-                                            if (computedSpend > 0.0) {
-                                                Text(
-                                                    text = "Total ${formatINR(computedSpend, currencySymbol)}",
-                                                    color = LedgeKitDesign.colors.textSecondary,
-                                                    fontSize = 11.sp
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                            MileageStatTile(
+                                label = "Mileage",
+                                value = mileageKmPerL?.let { String.format(Locale.US, "%.1f", it) } ?: "—",
+                                sub = "km/L",
+                                isHero = true,
+                                modifier = Modifier.weight(1.1f)
+                            )
+                            MileageStatTile(
+                                label = "Cost / km",
+                                value = costPerKm?.let { String.format(Locale.US, "%s%.2f", currencySymbol, it) } ?: "—",
+                                sub = if (computedDistanceKm > 0.0) String.format(Locale.US, "%.0f km", computedDistanceKm) else "Distance",
+                                modifier = Modifier.weight(1f)
+                            )
+                            MileageStatTile(
+                                label = "Fuel spend",
+                                value = if (computedSpend > 0.0) formatINR(computedSpend, currencySymbol) else "—",
+                                sub = if (computedLiters > 0.0) String.format(Locale.US, "%.2f L", computedLiters) else "Litres",
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
 
-                    // Card 2: Trip Fuel & Cost Estimator (Extracted to MileageTripCostAndDialogsHost.kt)
+                    // Card 2: Trip Fuel & Cost Estimator
                     item {
                         MileageTripCostEstimatorCard(
                             tripDistInput = tripDistInput,
@@ -556,12 +418,12 @@ fun MileageCalculatorScreen(
                 // ==================== TAB 1: VEHICLE FUEL LOG & HISTORY ====================
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 92.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Vehicle Selector Strip (single-tap to select, double-tap to rename / edit tank)
+                    // Vehicle Selector Strip + Compact Tank Summary Pill
                     item {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             LazyRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -569,12 +431,8 @@ fun MileageCalculatorScreen(
                                 items(vehicles) { v ->
                                     val isSel = selectedVehicle.equals(v, ignoreCase = true)
                                     Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (isSel) TactileVelocityTokens.royalBlueCta else D3Colors.DarkBgCard,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (isSel) TactileVelocityTokens.royalBlueCta else D3Colors.DarkBorderSubtle
-                                        ),
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (isSel) TactileVelocityTokens.royalBlueCta else cs.surfaceSecondary,
                                         modifier = Modifier.combinedClickable(
                                             onClick = { selectedVehicle = v },
                                             onDoubleClick = {
@@ -588,77 +446,115 @@ fun MileageCalculatorScreen(
                                         )
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.DirectionsCar,
                                                 contentDescription = null,
-                                                tint = if (isSel) Color.White else LedgeKitDesign.colors.textSecondary,
+                                                tint = if (isSel) Color.White else cs.textSecondary,
                                                 modifier = Modifier.size(15.dp)
                                             )
                                             Text(
                                                 text = v,
-                                                color = if (isSel) Color.White else LedgeKitDesign.colors.textPrimary,
+                                                color = if (isSel) Color.White else cs.textPrimary,
                                                 fontSize = 12.sp,
-                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                                fontWeight = FontWeight.SemiBold
                                             )
                                         }
                                     }
                                 }
                                 item {
-                                    AssistChip(
-                                        onClick = { showAddVehicleDialog = true },
-                                        leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                                        label = { Text("Add Vehicle", fontSize = 12.sp) }
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = cs.surfaceSecondary,
+                                        modifier = Modifier.clickable { showAddVehicleDialog = true }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Add,
+                                                contentDescription = null,
+                                                tint = TactileVelocityTokens.royalBlueCta,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Text(
+                                                text = "Add vehicle",
+                                                color = cs.textPrimary,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = cs.surfacePrimary,
+                                border = BorderStroke(1.dp, cs.borderPrimary),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showEditVehicleDialog = true }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = String.format(
+                                            Locale.US,
+                                            "Tank %.1f L · Reserve %.1f L · Usable %.1f L",
+                                            selectedProfile.tankCapacityLiters,
+                                            selectedProfile.reserveCapacityLiters,
+                                            selectedProfile.usableCapacityLiters
+                                        ),
+                                        color = cs.textSecondary,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = "Edit",
+                                        color = TactileVelocityTokens.royalBlueCta,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
-                            Text(
-                                text = String.format(
-                                    Locale.US,
-                                    "Tank %.1f L (Reserve %.1f L • Usable %.1f L) • Double-tap vehicle name to edit",
-                                    selectedProfile.tankCapacityLiters,
-                                    selectedProfile.reserveCapacityLiters,
-                                    selectedProfile.usableCapacityLiters
-                                ),
-                                color = Color(0xFF64748B),
-                                fontSize = 11.sp,
-                                modifier = Modifier
-                                    .padding(horizontal = 2.dp)
-                                    .combinedClickable(
-                                        onClick = {},
-                                        onDoubleClick = { showEditVehicleDialog = true }
-                                    )
-                            )
                         }
                     }
 
-                    // 4-Metric KPI Summary Card
+                    // 2x2 KPI Summary Grid
                     item {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 MileageKpiCard(
-                                    label = "Common Avg",
+                                    label = "Common avg",
                                     value = summary.averageMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "—",
                                     sub = if (summary.missedGapCount > 0) {
                                         "${summary.missedGapCount} missed gap(s) adapted"
                                     } else {
                                         summary.bestMileageKmPerL?.let { String.format(Locale.US, "Best %.1f km/L", it) } ?: "Log 2+ fill-ups"
                                     },
-                                    accent = Color(0xFF34D399),
+                                    accent = TactileVelocityTokens.royalBlueCta,
+                                    isHero = true,
                                     modifier = Modifier.weight(1f)
                                 )
                                 MileageKpiCard(
-                                    label = "Latest Fill",
+                                    label = "Latest fill",
                                     value = summary.latestMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "—",
                                     sub = if (summary.totalDistanceKm > 0.0) String.format(Locale.US, "%.0f km tracked", summary.totalDistanceKm) else "${summary.fillCount} fills",
-                                    accent = D3Colors.SignalBright,
+                                    accent = cs.textPrimary,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 MileageKpiCard(
                                     label = "Cost per km",
                                     value = summary.avgCostPerKm?.let { String.format(Locale.US, "%s%.2f/km", currencySymbol, it) } ?: "—",
@@ -667,10 +563,10 @@ fun MileageCalculatorScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 MileageKpiCard(
-                                    label = "Total Fuel Spend",
+                                    label = "Total fuel spend",
                                     value = formatINR(summary.totalSpend, currencySymbol),
                                     sub = "${summary.fillCount} fill-ups",
-                                    accent = Color(0xFFF87171),
+                                    accent = cs.textPrimary,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -688,16 +584,16 @@ fun MileageCalculatorScreen(
                                 ) {
                                     Text(
                                         text = "Trips & Refill Groups (${summary.trips.size})",
-                                        color = LedgeKitDesign.colors.textSecondary,
+                                        color = cs.textSecondary,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     if (selectedTripFilter != null) {
                                         Text(
                                             text = "Show All",
-                                            color = D3Colors.SignalBright,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            color = TactileVelocityTokens.royalBlueCta,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.clickable { selectedTripFilter = null }
                                         )
                                     }
@@ -706,19 +602,19 @@ fun MileageCalculatorScreen(
                                     items(summary.trips, key = { it.tripName }) { tr ->
                                         val isTripSel = selectedTripFilter.equals(tr.tripName, ignoreCase = true)
                                         Surface(
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = if (isTripSel) D3Colors.SignalPrimary.copy(alpha = 0.18f) else D3Colors.DarkBgCard,
-                                            border = BorderStroke(if (isTripSel) 1.2.dp else 0.8.dp, if (isTripSel) D3Colors.SignalBright else D3Colors.DarkBorderStrong),
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = if (isTripSel) TactileVelocityTokens.pastelBlueBg() else cs.surfacePrimary,
+                                            border = BorderStroke(1.dp, if (isTripSel) TactileVelocityTokens.royalBlueCta else cs.borderPrimary),
                                             modifier = Modifier
                                                 .widthIn(min = 165.dp)
                                                 .clickable {
                                                     selectedTripFilter = if (isTripSel) null else tr.tripName
                                                 }
                                         ) {
-                                            Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                 Text(
                                                     text = tr.tripName,
-                                                    color = D3Colors.DarkTextPrimary,
+                                                    color = cs.textPrimary,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     maxLines = 1,
@@ -726,22 +622,15 @@ fun MileageCalculatorScreen(
                                                 )
                                                 Text(
                                                     text = tr.avgMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "Baseline fill",
-                                                    color = LedgeKitDesign.colors.textSuccess,
+                                                    color = TactileVelocityTokens.royalBlueCta,
                                                     fontSize = 15.sp,
-                                                    fontWeight = FontWeight.ExtraBold
+                                                    fontWeight = FontWeight.Bold
                                                 )
                                                 Text(
-                                                    text = "${tr.fillCount} refill${if (tr.fillCount == 1) "" else "s"} • ${formatINR(tr.totalSpend, currencySymbol)}",
-                                                    color = LedgeKitDesign.colors.textSecondary,
-                                                    fontSize = 10.sp
+                                                    text = "${tr.fillCount} refill${if (tr.fillCount == 1) "" else "s"} · ${formatINR(tr.totalSpend, currencySymbol)}",
+                                                    color = cs.textSecondary,
+                                                    fontSize = 11.sp
                                                 )
-                                                if (tr.totalDistanceKm > 0.0) {
-                                                    Text(
-                                                        text = String.format(Locale.US, "%.0f km • %s%.2f/km", tr.totalDistanceKm, currencySymbol, tr.avgCostPerKm ?: 0.0),
-                                                        color = Color(0xFF64748B),
-                                                        fontSize = 10.sp
-                                                    )
-                                                }
                                             }
                                         }
                                     }
@@ -759,21 +648,26 @@ fun MileageCalculatorScreen(
                     if (displayedMetrics.isEmpty()) {
                         item {
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = D3Colors.DarkBgCard,
-                                border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                                shape = RoundedCornerShape(24.dp),
+                                color = cs.surfacePrimary,
+                                border = BorderStroke(1.dp, cs.borderPrimary),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(18.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    modifier = Modifier.padding(20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Text("No fill-ups logged for $selectedVehicle yet", color = D3Colors.DarkTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                     Text(
-                                        "Tap '+ Log Fill-Up' below whenever you refuel. Log at least 2 odometer readings to track tank-to-tank mileage & cost/km automatically.",
-                                        color = LedgeKitDesign.colors.textSecondary,
+                                        text = "No fill-ups logged for $selectedVehicle yet",
+                                        color = cs.textPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    )
+                                    Text(
+                                        text = "Tap '+ Log Fill-Up' below whenever you refuel. Log at least 2 odometer readings to track tank-to-tank mileage & cost/km automatically.",
+                                        color = cs.textSecondary,
                                         fontSize = 12.sp,
-                                        lineHeight = 17.sp
+                                        lineHeight = 18.sp
                                     )
                                 }
                             }
@@ -782,81 +676,94 @@ fun MileageCalculatorScreen(
                         items(displayedMetrics, key = { it.entry.id }) { m ->
                             val e = m.entry
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = D3Colors.DarkBgCard,
-                                border = BorderStroke(0.7.dp, D3Colors.DarkBorderStrong),
+                                shape = RoundedCornerShape(20.dp),
+                                color = cs.surfacePrimary,
+                                border = BorderStroke(1.dp, cs.borderPrimary),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.padding(14.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(13.dp),
+                                        color = TactileVelocityTokens.pastelBlueBg(),
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.LocalGasStation,
+                                                contentDescription = null,
+                                                tint = TactileVelocityTokens.pastelBlueText(),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Text(
-                                                text = String.format(Locale.US, "Odo: %.0f km", e.odometerKm),
-                                                color = D3Colors.DarkTextPrimary,
+                                                text = String.format(Locale.US, "%.0f km", e.odometerKm),
+                                                color = cs.textPrimary,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
                                             if (m.mileageKmPerL != null) {
                                                 Surface(
-                                                    shape = RoundedCornerShape(99.dp),
-                                                    color = Color(0xFF10B981).copy(alpha = 0.2f),
-                                                    border = BorderStroke(0.7.dp, Color(0xFF34D399).copy(alpha = 0.6f))
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    color = cs.textSuccess.copy(alpha = 0.14f)
                                                 ) {
                                                     Text(
                                                         text = String.format(Locale.US, "%.1f km/L", m.mileageKmPerL),
-                                                        color = LedgeKitDesign.colors.textSuccess,
-                                                        fontSize = 10.sp,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                        color = cs.textSuccess,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                                     )
                                                 }
                                             }
                                             if (e.tripName.isNotBlank()) {
                                                 Surface(
-                                                    shape = RoundedCornerShape(99.dp),
-                                                    color = D3Colors.SignalPrimary.copy(alpha = 0.22f)
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    color = TactileVelocityTokens.pastelBlueBg()
                                                 ) {
                                                     Text(
                                                         text = e.tripName,
-                                                        color = LedgeKitDesign.colors.textInfo,
-                                                        fontSize = 9.sp,
-                                                        fontWeight = FontWeight.Bold,
+                                                        color = TactileVelocityTokens.pastelBlueText(),
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.SemiBold,
                                                         maxLines = 1,
-                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                                     )
                                                 }
                                             }
                                             if (m.isAdaptedWithMissedEstimate) {
                                                 Surface(
-                                                    shape = RoundedCornerShape(99.dp),
-                                                    color = TactileVelocityTokens.softIceBlueBg()
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    color = cs.surfaceSecondary
                                                 ) {
                                                     Text(
                                                         text = "Adapted",
-                                                        color = Color(0xFF7DD3FC),
-                                                        fontSize = 9.sp,
-                                                        fontWeight = FontWeight.Bold,
+                                                        color = cs.textSecondary,
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.SemiBold,
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                     )
                                                 }
                                             }
                                             if (e.isReserve) {
                                                 Surface(
-                                                    shape = RoundedCornerShape(6.dp),
-                                                    color = Color(0xFF10B981).copy(alpha = 0.16f)
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    color = cs.textSuccess.copy(alpha = 0.14f)
                                                 ) {
                                                     Text(
                                                         text = if (m.calculationMethod.isNotBlank()) m.calculationMethod else "Reserve",
-                                                        color = LedgeKitDesign.colors.textSuccess,
-                                                        fontSize = 9.sp,
-                                                        fontWeight = FontWeight.Bold,
+                                                        color = cs.textSuccess,
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.SemiBold,
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                     )
                                                 }
@@ -868,29 +775,28 @@ fun MileageCalculatorScreen(
                                             text = buildString {
                                                 append(formatDateWithYear(e.dateMillis))
                                                 if (m.distanceSincePrevKm != null) {
-                                                    append(String.format(Locale.US, " • +%.0f km", m.distanceSincePrevKm))
+                                                    append(String.format(Locale.US, " · +%.0f km", m.distanceSincePrevKm))
                                                 }
                                                 if (m.costPerKm != null) {
-                                                    append(String.format(Locale.US, " • %s%.2f/km", currencySymbol, m.costPerKm))
+                                                    append(String.format(Locale.US, " · %s%.2f/km", currencySymbol, m.costPerKm))
                                                 }
                                             },
-                                            color = LedgeKitDesign.colors.textSecondary,
+                                            color = cs.textSecondary,
                                             fontSize = 11.sp
                                         )
                                         Text(
                                             text = String.format(Locale.US, "%.2f L @ %s%.2f/L", e.liters, currencySymbol, e.pricePerLiter) +
                                                 (if (e.estimatedMissedLiters > 0.0) String.format(Locale.US, " (+%.1f L missed)", e.estimatedMissedLiters) else "") +
-                                                if (e.note.isNotBlank()) " • ${e.note}" else "",
-                                            color = Color(0xFF64748B),
+                                                if (e.note.isNotBlank()) " · ${e.note}" else "",
+                                            color = cs.textTertiary,
                                             fontSize = 11.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         if (m.isMissedFillGap) {
                                             Surface(
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = Color(0xFFF59E0B).copy(alpha = 0.16f),
-                                                border = BorderStroke(0.7.dp, Color(0xFFF59E0B).copy(alpha = 0.5f)),
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = Color(0xFFF59E0B).copy(alpha = 0.14f),
                                                 modifier = Modifier
                                                     .padding(top = 3.dp)
                                                     .clickable { adaptingMetric = m }
@@ -899,13 +805,13 @@ fun MileageCalculatorScreen(
                                                     text = if (m.autoDetectedMissedLiters != null) {
                                                         String.format(
                                                             Locale.US,
-                                                            "Missed fill detected (~%.1f L) • Excluded from avg • Tap to adapt →",
+                                                            "Missed fill detected (~%.1f L) · Tap to adapt →",
                                                             m.autoDetectedMissedLiters
                                                         )
                                                     } else {
-                                                        "Missed previous fill • Baseline reset • Tap to add missed fuel →"
+                                                        "Missed previous fill · Tap to add missed fuel →"
                                                     },
-                                                    color = Color(0xFFFCD34D),
+                                                    color = Color(0xFFD97706),
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -916,7 +822,7 @@ fun MileageCalculatorScreen(
                                     Column(horizontalAlignment = Alignment.End) {
                                         Text(
                                             text = formatINR(e.amountPaid, currencySymbol),
-                                            color = LedgeKitDesign.colors.textError,
+                                            color = cs.textPrimary,
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -927,7 +833,7 @@ fun MileageCalculatorScreen(
                                             Icon(
                                                 imageVector = Icons.Default.Delete,
                                                 contentDescription = "Delete",
-                                                tint = Color(0xFF64748B),
+                                                tint = cs.textTertiary,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }

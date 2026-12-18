@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import android.content.Context
@@ -866,18 +867,42 @@ internal fun MileageKpiCard(
     value: String,
     sub: String,
     accent: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isHero: Boolean = false
 ) {
+    val cs = LedgeKitDesign.colors
+    val container = if (isHero) TactileVelocityTokens.pastelBlueBg() else cs.surfacePrimary
+    val border = if (isHero) Color.Transparent else cs.borderPrimary
+    val labelColor = if (isHero) TactileVelocityTokens.pastelBlueText() else cs.textSecondary
+    val valueColor = if (isHero) TactileVelocityTokens.pastelBlueText() else accent
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = D3Colors.DarkBgCard,
-        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+        shape = RoundedCornerShape(20.dp),
+        color = container,
+        border = BorderStroke(1.dp, border),
         modifier = modifier
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
-            Text(value, color = accent, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                text = label,
+                color = labelColor,
+                fontSize = 12.sp,
+                fontWeight = if (isHero) FontWeight.SemiBold else FontWeight.Medium
+            )
+            Text(
+                text = value,
+                color = valueColor,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = sub,
+                color = if (isHero) labelColor.copy(alpha = 0.85f) else cs.textSecondary,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
