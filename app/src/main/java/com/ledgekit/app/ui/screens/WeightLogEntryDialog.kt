@@ -7,7 +7,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -16,13 +20,18 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -31,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,13 +50,15 @@ import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.WeightEntry
 import com.ledgekit.app.data.WeightPersonProfile
 import com.ledgekit.app.data.WeightTrackerStore
-import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.components.CategoryIconBadge
+import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WeightLogEntryDialog(
     selectedPerson: String,
@@ -56,6 +68,10 @@ internal fun WeightLogEntryDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val cs = LedgeKitDesign.colors
+    val accent = TactileVelocityTokens.royalBlueCta
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
     var weightText by remember(editingEntry) {
         mutableStateOf(editingEntry?.weightKg?.let { String.format(Locale.US, "%.1f", it) } ?: "")
     }
@@ -66,47 +82,109 @@ internal fun WeightLogEntryDialog(
     val liveW = weightText.toDoubleOrNull()
     val liveBmi = WeightTrackerStore.computeBmi(liveW, selectedProfile.heightCm)
 
-    AlertDialog(
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = cs.surfacePrimary,
+        unfocusedContainerColor = cs.surfaceSecondary,
+        focusedBorderColor = accent,
+        unfocusedBorderColor = Color.Transparent,
+        focusedTextColor = cs.textPrimary,
+        unfocusedTextColor = cs.textPrimary,
+        cursorColor = accent
+    )
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = D3Colors.DarkBgCard,
-        titleContentColor = D3Colors.DarkTextPrimary,
-        textContentColor = D3Colors.DarkTextSecondary,
-        title = {
-            Text(
-                text = if (editingEntry == null) "Log Weight ($selectedPerson)" else "Edit Entry ($selectedPerson)",
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+        sheetState = sheetState,
+        containerColor = cs.surfacePrimary,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CategoryIconBadge(
+                        iconKey = "pack:scale_weight",
+                        fallbackEmoji = "⚖️",
+                        size = 34.dp
+                    )
+                    Column {
+                        Text(
+                            text = if (editingEntry == null) "Log Weight" else "Edit Entry",
+                            color = cs.textPrimary,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = selectedPerson,
+                            color = cs.textSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, contentDescription = "Close", tint = cs.textSecondary)
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Weight (kg)",
+                    color = cs.textSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
                 OutlinedTextField(
                     value = weightText,
                     onValueChange = { weightText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    label = { Text("Weight (kg)") },
-                    placeholder = { Text("e.g., 72.5") },
+                    placeholder = { Text("e.g. 72.5", color = cs.textTertiary) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
 
-                if (liveBmi != null) {
+            if (liveBmi != null) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = cs.surfaceSuccessSubtle
+                ) {
                     Text(
-                        text = String.format(Locale.US, "BMI: %.1f (%s)", liveBmi.bmi, liveBmi.category),
-                        color = LedgeKitDesign.colors.textSuccess,
+                        text = String.format(Locale.US, "Live BMI: %.1f • %s", liveBmi.bmi, liveBmi.category),
+                        color = cs.textSuccess,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
+            }
 
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Date",
+                    color = cs.textSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = D3Colors.DarkBgElevated,
-                    border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
+                    shape = RoundedCornerShape(14.dp),
+                    color = cs.surfaceSecondary,
+                    border = BorderStroke(1.dp, cs.borderPrimary),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
@@ -128,7 +206,7 @@ internal fun WeightLogEntryDialog(
                         }
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -139,29 +217,40 @@ internal fun WeightLogEntryDialog(
                             Icon(
                                 Icons.Default.CalendarMonth,
                                 contentDescription = null,
-                                tint = LedgeKitDesign.colors.textInfo,
+                                tint = accent,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Text("Date", color = LedgeKitDesign.colors.textSecondary, fontSize = 13.sp)
+                            Text("Entry date", color = cs.textSecondary, fontSize = 13.sp)
                         }
                         Text(
-                            DateTimeFormatters.formatDayMonthYear(pickedDateMillis),
-                            color = D3Colors.DarkTextPrimary,
+                            text = DateTimeFormatters.formatDayMonthYear(pickedDateMillis),
+                            color = cs.textPrimary,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
+            }
 
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Note (optional)",
+                    color = cs.textSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
                 OutlinedTextField(
                     value = noteText,
                     onValueChange = { noteText = it },
-                    label = { Text("Note (optional)") },
+                    placeholder = { Text("Morning weigh-in, post-workout…", color = cs.textTertiary) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        },
-        confirmButton = {
+
+            Spacer(Modifier.height(2.dp))
             Button(
                 onClick = {
                     val w = weightText.toDoubleOrNull() ?: 0.0
@@ -180,15 +269,22 @@ internal fun WeightLogEntryDialog(
                         note = noteText.trim()
                     )
                     onSave(item)
-                }
+                },
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accent,
+                    contentColor = Color.White
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
             ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(
+                    text = if (editingEntry == null) "Save weight" else "Update weight",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
-    )
+    }
 }
