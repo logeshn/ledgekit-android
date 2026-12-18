@@ -13,7 +13,7 @@ data class CategoryPackIcon(
 )
 
 /**
- * Built-in 236-icon illustrated 3D clay category pack stored via [CategoryEntity.iconKey]
+ * Built-in 336-icon illustrated 3D clay category pack stored via [CategoryEntity.iconKey]
  * using the `pack:<id>` prefix (zero Room schema migration required).
  *
  * Existing categories with normal emojis or Cashew icon names are automatically upgraded
@@ -90,6 +90,21 @@ object CategoryIconPack {
         ic("dry_fruits", "Dry Fruits", G_FOOD, R.drawable.ic_cat_dry_fruits, "🥜", "dry fruit", "almond", "cashew", "pistachio", "nuts", "raisin", "dates"),
         ic("honey_jar", "Honey & Jam", G_FOOD, R.drawable.ic_cat_honey_jar, "🍯", "honey", "jam", "peanut butter", "spread", "syrup"),
 
+        ic("samosa", "Samosa", G_FOOD, R.drawable.ic_cat_samosa, "🥟", "samosa", "puff", "bajji", "bonda", "tea snack"),
+        ic("pongal", "Pongal", G_FOOD, R.drawable.ic_cat_pongal, "🍚", "pongal", "ven pongal", "khichdi", "ghee pongal"),
+        ic("vada", "Medu Vada", G_FOOD, R.drawable.ic_cat_vada, "🍩", "vada", "vadai", "medu vada", "ulundu", "fritter"),
+        ic("upma", "Upma", G_FOOD, R.drawable.ic_cat_upma, "🥣", "upma", "rava", "semiya", "kichadi"),
+        ic("chole_bhature", "Chole Bhature", G_FOOD, R.drawable.ic_cat_chole_bhature, "🍛", "chole", "bhature", "poori", "puri", "masala"),
+        ic("paneer", "Paneer", G_FOOD, R.drawable.ic_cat_paneer, "🍲", "paneer", "butter masala", "kadai", "tikka", "north indian"),
+        ic("fried_rice", "Fried Rice", G_FOOD, R.drawable.ic_cat_fried_rice, "🍚", "fried rice", "chinese", "manchurian", "schezwan"),
+        ic("shawarma", "Shawarma / Roll", G_FOOD, R.drawable.ic_cat_shawarma, "🌯", "shawarma", "roll", "wrap", "kathi", "frankie", "burrito"),
+        ic("falooda", "Falooda", G_FOOD, R.drawable.ic_cat_falooda, "🍨", "falooda", "jigarthanda", "sundae", "parfait", "rose milk"),
+        ic("lassi", "Lassi / Buttermilk", G_FOOD, R.drawable.ic_cat_lassi, "🥛", "lassi", "buttermilk", "moru", "chaas", "curd drink"),
+        ic("tea_kettle", "Tea Kettle", G_FOOD, R.drawable.ic_cat_tea_kettle, "🫖", "kettle", "chai", "green tea", "black tea", "herbal tea"),
+        ic("soda_can", "Soft Drink", G_FOOD, R.drawable.ic_cat_soda_can, "🥤", "soda", "coke", "pepsi", "sprite", "fizz", "tin", "can"),
+        ic("sugar_bag", "Sugar / Salt", G_FOOD, R.drawable.ic_cat_sugar_bag, "🧂", "sugar", "salt", "jaggery", "atta", "flour", "maida"),
+        ic("pickles_jar", "Pickle / Jam", G_FOOD, R.drawable.ic_cat_pickles_jar, "🫙", "pickle", "oorugai", "jam", "sauce", "chutney jar", "condiment"),
+
         // Home & Bills (32)
         ic("groceries", "Groceries", G_HOME, R.drawable.ic_cat_groceries, "🛒", "grocer", "instamart", "blinkit", "zepto", "bigbasket", "dmart", "daily essential", "supermarket", "provisions", "kirana"),
         ic("rice_bag", "Rice & Grains", G_HOME, R.drawable.ic_cat_rice_bag, "🌾", "rice", "wheat", "atta", "flour", "grain", "dal bag", "ration"),
@@ -123,6 +138,21 @@ object CategoryIconPack {
         ic("plumbing", "Plumbing", G_HOME, R.drawable.ic_cat_plumbing, "🔧", "plumb", "pipe", "leak", "bathroom", "faucet", "wrench"),
         ic("paint_roller", "Painting", G_HOME, R.drawable.ic_cat_paint_roller, "🖌️", "paint", "whitewash", "wall", "renovation"),
         ic("construction", "Construction", G_HOME, R.drawable.ic_cat_construction, "🏗️", "construction", "builder", "cement", "brick", "sand", "plot", "interior", "house build"),
+
+        ic("ro_filter", "RO Purifier", G_HOME, R.drawable.ic_cat_ro_filter, "💧", "ro", "purifier", "water filter", "aquaguard", "kent"),
+        ic("inverter_ups", "Inverter / UPS", G_HOME, R.drawable.ic_cat_inverter_ups, "🔋", "inverter", "ups", "backup", "power backup", "battery"),
+        ic("microwave", "Microwave", G_HOME, R.drawable.ic_cat_microwave, "🍽️", "microwave", "oven", "otg", "air fryer", "toaster"),
+        ic("mixer_grinder", "Mixer Grinder", G_HOME, R.drawable.ic_cat_mixer_grinder, "⚙️", "mixer", "mixie", "grinder", "blender", "juicer"),
+        ic("gas_stove", "Gas Stove", G_HOME, R.drawable.ic_cat_gas_stove, "🔥", "stove", "hob", "burner", "induction", "chimney"),
+        ic("geyser", "Geyser", G_HOME, R.drawable.ic_cat_geyser, "🚿", "geyser", "water heater", "boiler", "hot water"),
+        ic("door_lock", "Door Lock", G_HOME, R.drawable.ic_cat_door_lock, "🔐", "lock", "smart lock", "keyless", "latch", "gate lock"),
+        ic("sofa", "Sofa", G_HOME, R.drawable.ic_cat_sofa, "🛋️", "sofa", "couch", "recliner", "living room", "cushion"),
+        ic("dining_table", "Dining Table", G_HOME, R.drawable.ic_cat_dining_table, "🪑", "dining table", "table", "chair", "furniture"),
+        ic("wardrobe", "Wardrobe", G_HOME, R.drawable.ic_cat_wardrobe, "🚪", "wardrobe", "cupboard", "almirah", "closet", "shelf"),
+        ic("lamp_light", "Lamp / Lighting", G_HOME, R.drawable.ic_cat_lamp_light, "💡", "lamp", "bulb", "led", "tube light", "lighting"),
+        ic("broom_mop", "Broom / Mop", G_HOME, R.drawable.ic_cat_broom_mop, "🧹", "broom", "mop", "wiper", "sweep", "maid", "househelp"),
+        ic("detergent", "Detergent", G_HOME, R.drawable.ic_cat_detergent, "🧴", "detergent", "surf", "ariel", "tide", "fabric", "softener"),
+        ic("pest_control", "Pest Control", G_HOME, R.drawable.ic_cat_pest_control, "🧴", "pest", "mosquito", "repellent", "spray", "fumigation"),
 
         // Vehicles & Travel (32)
         ic("fuel", "Fuel", G_TRAVEL, R.drawable.ic_cat_fuel, "⛽", "fuel", "petrol", "diesel", "petrol - chennai", "petrol - karur", "petrol - others", "vehicle"),
@@ -158,6 +188,21 @@ object CategoryIconPack {
         ic("fuel_can", "Engine Oil", G_TRAVEL, R.drawable.ic_cat_fuel_can, "🛢️", "engine oil", "lubricant", "coolant", "jerrycan", "spare fuel", "oil change"),
         ic("parking_ticket", "Traffic Fine", G_TRAVEL, R.drawable.ic_cat_parking_ticket, "⚠️", "fine", "challan", "penalty", "traffic fine", "violation", "ticket fine"),
 
+        ic("scooter_ev", "EV Scooter", G_TRAVEL, R.drawable.ic_cat_scooter_ev, "🛵", "scooter", "scooty", "activa", "ather", "ola electric", "ev bike"),
+        ic("suv_car", "SUV / Car", G_TRAVEL, R.drawable.ic_cat_suv_car, "🚙", "suv", "jeep", "innova", "ertiga", "sedan", "hatchback"),
+        ic("truck_cargo", "Mini Truck", G_TRAVEL, R.drawable.ic_cat_truck_cargo, "🚚", "truck", "tempo", "porter", "shifting", "cargo", "mover"),
+        ic("ferry_ship", "Ferry / Cruise", G_TRAVEL, R.drawable.ic_cat_ferry_ship, "⛴️", "ferry", "cruise", "ship", "steamer", "harbour"),
+        ic("cable_car", "Ropeway / Cable", G_TRAVEL, R.drawable.ic_cat_cable_car, "🚡", "cable car", "ropeway", "gondola", "hill ride"),
+        ic("boarding_pass", "Boarding Pass", G_TRAVEL, R.drawable.ic_cat_boarding_pass, "🎫", "boarding", "airfare", "indigo", "air india", "airline"),
+        ic("hotel_key", "Hotel Key", G_TRAVEL, R.drawable.ic_cat_hotel_key, "🔑", "hotel key", "resort", "check in", "suite", "villa"),
+        ic("fuel_pump", "Petrol Pump", G_TRAVEL, R.drawable.ic_cat_fuel_pump, "⛽", "petrol pump", "diesel", "hp", "indian oil", "bharat petroleum"),
+        ic("brake_disc", "Brake / Service", G_TRAVEL, R.drawable.ic_cat_brake_disc, "🛞", "brake", "clutch", "chain", "alignment", "spare part"),
+        ic("car_insurance", "Car Insurance", G_TRAVEL, R.drawable.ic_cat_car_insurance, "🛡️", "car insurance", "bike insurance", "vehicle policy", "third party"),
+        ic("dashcam", "Dashcam", G_TRAVEL, R.drawable.ic_cat_dashcam, "📹", "dashcam", "car camera", "gps tracker", "accessory"),
+        ic("gps_pin", "Location / Map", G_TRAVEL, R.drawable.ic_cat_gps_pin, "📍", "map", "route", "location", "destination", "gps"),
+        ic("bus_pass", "Bus Pass", G_TRAVEL, R.drawable.ic_cat_bus_pass, "🪪", "bus pass", "season pass", "commute pass", "metro card"),
+        ic("toll_fastag", "FASTag", G_TRAVEL, R.drawable.ic_cat_toll_fastag, "🏷️", "fastag", "nhai", "toll tag", "highway"),
+
         // Health & Care (32)
         ic("medical", "Medical", G_HEALTH, R.drawable.ic_cat_medical, "🏥", "medical", "hospital", "doctor", "clinic", "checkup", "lab", "scan", "health", "consultation"),
         ic("ambulance", "Emergency", G_HEALTH, R.drawable.ic_cat_ambulance, "🚑", "ambulance", "emergency", "icu", "urgent"),
@@ -192,6 +237,21 @@ object CategoryIconPack {
         ic("scale_weight", "Weight Scale", G_HEALTH, R.drawable.ic_cat_scale_weight, "⚖️", "weight", "scale", "bmi", "diet", "nutrition"),
         ic("salon_chair", "Salon / Cut", G_HEALTH, R.drawable.ic_cat_salon_chair, "💈", "salon", "barber", "haircut", "grooming", "parlour", "beard", "trim"),
 
+        ic("blood_drop", "Blood Test", G_HEALTH, R.drawable.ic_cat_blood_drop, "🩸", "blood", "cbc", "sugar test", "thyroid", "donation"),
+        ic("iv_drip", "IV / Drip", G_HEALTH, R.drawable.ic_cat_iv_drip, "💉", "drip", "saline", "infusion", "inpatient", "ward"),
+        ic("glasses_rx", "Eyeglasses", G_HEALTH, R.drawable.ic_cat_glasses_rx, "👓", "glasses", "spectacles", "lenskart", "frame", "optics", "lens"),
+        ic("hearing_aid", "Hearing Care", G_HEALTH, R.drawable.ic_cat_hearing_aid, "🦻", "hearing", "ent", "ear", "audiology"),
+        ic("crutches", "Ortho / Crutches", G_HEALTH, R.drawable.ic_cat_crutches, "🩼", "ortho", "fracture", "crutches", "knee", "bone", "physio"),
+        ic("mask_n95", "Face Mask", G_HEALTH, R.drawable.ic_cat_mask_n95, "😷", "mask", "n95", "sanitizer", "covid", "protection"),
+        ic("ice_pack", "Ice Pack", G_HEALTH, R.drawable.ic_cat_ice_pack, "🧊", "ice pack", "hot bag", "pain relief", "compress"),
+        ic("protein_scoop", "Protein Powder", G_HEALTH, R.drawable.ic_cat_protein_scoop, "🥤", "protein", "creatine", "bcaa", "mass gainer", "nutrition"),
+        ic("meditation_lotus", "Meditation", G_HEALTH, R.drawable.ic_cat_meditation_lotus, "🧘", "meditation", "mindfulness", "zen", "pranayama", "breathing"),
+        ic("nail_polish", "Nail Care", G_HEALTH, R.drawable.ic_cat_nail_polish, "💅", "nail", "manicure", "pedicure", "polish"),
+        ic("razor", "Shaving / Razor", G_HEALTH, R.drawable.ic_cat_razor, "🪒", "razor", "shave", "blade", "trimmer", "foam"),
+        ic("hair_dryer", "Hair Dryer", G_HEALTH, R.drawable.ic_cat_hair_dryer, "💇", "hair dryer", "straightener", "styling", "blowdry"),
+        ic("sunscreen", "Sunscreen", G_HEALTH, R.drawable.ic_cat_sunscreen, "🧴", "sunscreen", "spf", "uv", "tan"),
+        ic("body_lotion", "Body Lotion", G_HEALTH, R.drawable.ic_cat_body_lotion, "🧴", "lotion", "aloe", "vaseline", "body cream", "moisturize"),
+
         // Shopping & Fun (30)
         ic("shopping", "Shopping", G_SHOP, R.drawable.ic_cat_shopping, "🛍️", "shopping", "amazon", "flipkart", "myntra", "mall", "store", "online"),
         ic("percent_offer", "Offers / Deals", G_SHOP, R.drawable.ic_cat_percent_offer, "🏷️", "offer", "discount", "sale", "deal", "coupon", "cashback deal"),
@@ -223,6 +283,23 @@ object CategoryIconPack {
         ic("photography", "Camera", G_SHOP, R.drawable.ic_cat_photography, "📷", "camera", "photo", "studio", "lens", "print", "album"),
         ic("art_paint", "Art & Hobby", G_SHOP, R.drawable.ic_cat_art_paint, "🎨", "art", "drawing", "sketch", "canvas", "hobby", "craft"),
         ic("crackers", "Crackers", G_SHOP, R.drawable.ic_cat_crackers, "🎆", "cracker", "diwali", "firework", "festival"),
+
+        ic("saree", "Saree / Silk", G_SHOP, R.drawable.ic_cat_saree, "🥻", "saree", "silk", "kanchipuram", "pattoo", "pattu", "ethnic wear"),
+        ic("kurta", "Kurta / Ethnic", G_SHOP, R.drawable.ic_cat_kurta, "👘", "kurta", "veshti", "dhoti", "kurti", "traditional", "sherwani"),
+        ic("jeans", "Jeans / Pants", G_SHOP, R.drawable.ic_cat_jeans, "👖", "jeans", "pants", "trousers", "denim", "chinos", "shorts"),
+        ic("sneakers", "Sneakers", G_SHOP, R.drawable.ic_cat_sneakers, "👟", "sneaker", "nike", "adidas", "puma", "running shoe", "kicks"),
+        ic("handbag", "Handbag / Purse", G_SHOP, R.drawable.ic_cat_handbag, "👜", "handbag", "purse", "tote", "sling bag", "clutch"),
+        ic("belt_leather", "Belt", G_SHOP, R.drawable.ic_cat_belt_leather, "🪢", "belt", "leather", "buckle", "accessories"),
+        ic("ring_diamond", "Diamond Ring", G_SHOP, R.drawable.ic_cat_ring_diamond, "💍", "ring", "diamond", "engagement", "solitaire"),
+        ic("necklace", "Necklace", G_SHOP, R.drawable.ic_cat_necklace, "📿", "necklace", "chain", "pendant", "bangle", "earring"),
+        ic("movie_reel", "Cinema / Movie", G_SHOP, R.drawable.ic_cat_movie_reel, "🎬", "movie", "cinema", "theatre", "pvr", "inox", "bookmyshow", "film"),
+        ic("concert_stage", "Concert / Show", G_SHOP, R.drawable.ic_cat_concert_stage, "🎤", "concert", "standup", "live show", "event", "stage", "festival"),
+        ic("controller_pro", "Console Gaming", G_SHOP, R.drawable.ic_cat_controller_pro, "🎮", "ps5", "xbox", "nintendo", "steam", "console", "gamepad"),
+        ic("vr_headset", "VR / AR", G_SHOP, R.drawable.ic_cat_vr_headset, "🥽", "vr", "meta quest", "headset", "virtual reality", "arcade"),
+        ic("chess_board", "Board Games", G_SHOP, R.drawable.ic_cat_chess_board, "♟️", "chess", "board game", "carrom", "uno", "puzzle game"),
+        ic("kite", "Kite / Outdoor", G_SHOP, R.drawable.ic_cat_kite, "🪁", "kite", "park", "outdoor", "picnic", "fair"),
+        ic("cricket_bat", "Cricket", G_SHOP, R.drawable.ic_cat_cricket_bat, "🏏", "cricket", "bat", "turf", "ipl", "match", "jersey"),
+        ic("football", "Football", G_SHOP, R.drawable.ic_cat_football, "⚽", "football", "soccer", "futsal", "boot", "ground"),
 
         // Finance & Work (33)
         ic("income", "Income", G_FINANCE, R.drawable.ic_cat_income, "💵", "income", "salary", "bonus", "stipend", "dividend", "cashback", "refund", "payout"),
@@ -259,6 +336,21 @@ object CategoryIconPack {
         ic("home_loan", "EMI / Home Loan", G_FINANCE, R.drawable.ic_cat_home_loan, "🏠", "emi", "home loan", "mortgage", "installment", "housing loan"),
         ic("coin_stack", "Tips / Change", G_FINANCE, R.drawable.ic_cat_coin_stack, "🪙", "tip", "change", "loose change", "coins", "petty cash"),
 
+        ic("fd_certificate", "Fixed Deposit", G_FINANCE, R.drawable.ic_cat_fd_certificate, "📜", "fd", "fixed deposit", "bond", "term deposit"),
+        ic("ppf_shield", "PPF / EPF", G_FINANCE, R.drawable.ic_cat_ppf_shield, "🛡️", "ppf", "epf", "pf", "provident", "sukanya"),
+        ic("nps_pension", "NPS / Pension", G_FINANCE, R.drawable.ic_cat_nps_pension, "🏦", "nps", "pension", "retirement", "annuity", "senior"),
+        ic("cheque_book", "Cheque Book", G_FINANCE, R.drawable.ic_cat_cheque_book, "🧾", "cheque", "check", "dd", "demand draft", "neft", "rtgs"),
+        ic("bank_transfer", "Bank Transfer", G_FINANCE, R.drawable.ic_cat_bank_transfer, "🔄", "bank transfer", "imps", "neft", "remittance", "wire"),
+        ic("emi_calendar", "EMI Due", G_FINANCE, R.drawable.ic_cat_emi_calendar, "📅", "emi due", "due date", "autopay", "standing instruction"),
+        ic("audit_magnifier", "Audit / CA", G_FINANCE, R.drawable.ic_cat_audit_magnifier, "🔍", "audit", "ca", "accountant", "gst filing", "itr", "bookkeeping"),
+        ic("tax_refund", "Tax Refund", G_FINANCE, R.drawable.ic_cat_tax_refund, "💵", "tax refund", "tds", "reimbursement", "claim"),
+        ic("dividend_tree", "Compound Growth", G_FINANCE, R.drawable.ic_cat_dividend_tree, "🌳", "compound", "wealth", "corpus", "roi", "returns", "yield"),
+        ic("office_chair", "Office Setup", G_FINANCE, R.drawable.ic_cat_office_chair, "🪑", "office chair", "desk setup", "ergonomic", "workstation"),
+        ic("desk_lamp", "Study / Desk Lamp", G_FINANCE, R.drawable.ic_cat_desk_lamp, "💡", "desk lamp", "study", "workspace"),
+        ic("whiteboard", "Presentation", G_FINANCE, R.drawable.ic_cat_whiteboard, "📊", "whiteboard", "meeting", "workshop", "seminar", "training"),
+        ic("id_badge", "ID / Pass", G_FINANCE, R.drawable.ic_cat_id_badge, "🪪", "id card", "badge", "lanyard", "employee", "access"),
+        ic("stamp_seal", "Stamp / Notary", G_FINANCE, R.drawable.ic_cat_stamp_seal, "📮", "stamp", "notary", "registration", "affidavit", "deed"),
+
         // Family & Culture (33)
         ic("transfer", "Family", G_FAMILY, R.drawable.ic_cat_transfer, "👨‍👩‍👦", "family", "transfer to family", "amma", "ammachi", "appa", "mom", "dad", "parent", "home send"),
         ic("gifts", "Gifts", G_FAMILY, R.drawable.ic_cat_gifts, "🎁", "gift", "present", "return gift", "surprise", "hamper"),
@@ -293,6 +385,21 @@ object CategoryIconPack {
         ic("globe_news", "News & World", G_FAMILY, R.drawable.ic_cat_globe_news, "🌍", "news", "world", "globe", "international", "media"),
         ic("misc", "Explore / Other", G_FAMILY, R.drawable.ic_cat_misc, "🧭", "explore", "explore new", "other", "misc", "initial"),
         ic("tag_label", "General Tag", G_FAMILY, R.drawable.ic_cat_tag_label, "🏷️", "general", "uncategorized", "tag", "default", "category")
+        ic("diya_lamp", "Diya / Pooja", G_FAMILY, R.drawable.ic_cat_diya_lamp, "🪔", "diya", "pooja", "deepam", "diwali", "karthigai", "lamp"),
+        ic("rangoli", "Rangoli", G_FAMILY, R.drawable.ic_cat_rangoli, "🌸", "rangoli", "pongal decor", "festival", "flower decor"),
+        ic("kolam_lotus", "Kolam / Lotus", G_FAMILY, R.drawable.ic_cat_kolam_lotus, "🪷", "kolam", "lotus", "margazhi", "navaratri"),
+        ic("church", "Church", G_FAMILY, R.drawable.ic_cat_church, "⛪", "church", "christmas", "chapel", "sunday", "donation"),
+        ic("kalash", "Kalash / Ritual", G_FAMILY, R.drawable.ic_cat_kalash, "🏺", "kalash", "gruhapravesam", "housewarming", "homam", "ceremony"),
+        ic("wedding_card", "Wedding Invite", G_FAMILY, R.drawable.ic_cat_wedding_card, "💌", "invite", "invitation", "moi", "shagun", "envelope"),
+        ic("baby_stroller", "Baby Gear", G_FAMILY, R.drawable.ic_cat_baby_stroller, "🍼", "stroller", "pram", "crib", "diaper", "newborn", "infant"),
+        ic("school_bus", "School Bus", G_FAMILY, R.drawable.ic_cat_school_bus, "🚌", "school bus", "van fee", "tuition bus", "kids travel"),
+        ic("graduation_cap", "College / Degree", G_FAMILY, R.drawable.ic_cat_graduation_cap, "🎓", "graduation", "college", "degree", "semester", "university", "tuition"),
+        ic("report_card", "Exam / Fees", G_FAMILY, R.drawable.ic_cat_report_card, "📝", "exam fee", "report card", "course fee", "certification"),
+        ic("donation_box", "Charity Box", G_FAMILY, R.drawable.ic_cat_donation_box, "❤️", "hundi", "charity box", "orphanage", "ngo", "seva", "help"),
+        ic("elder_cane", "Elder Care", G_FAMILY, R.drawable.ic_cat_elder_cane, "🦯", "elder", "grandparent", "senior care", "thatha", "paati"),
+        ic("family_photo", "Family Photo", G_FAMILY, R.drawable.ic_cat_family_photo, "🖼️", "family photo", "portrait", "frame", "album", "memory"),
+        ic("festival_lantern", "Lantern", G_FAMILY, R.drawable.ic_cat_festival_lantern, "🏮", "lantern", "celebration", "lights", "festive"),
+
     )
 
     private val BY_ID: Map<String, CategoryPackIcon> = ALL_ICONS.associateBy { it.id }
