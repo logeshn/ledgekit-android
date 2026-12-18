@@ -3,11 +3,9 @@ package com.ledgekit.app.ui.screens
 import androidx.compose.ui.res.stringResource
 import com.ledgekit.app.R
 
-import com.ledgekit.app.data.Money
 import com.ledgekit.app.ui.theme.D3Colors
 
 import kotlinx.coroutines.launch
-import android.app.DatePickerDialog
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -19,8 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -32,12 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ledgekit.app.data.BillCycle
-import com.ledgekit.app.data.BillTag
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.RecurringBill
 import com.ledgekit.app.data.RecurringBillsStore
@@ -52,9 +45,6 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
 import com.ledgekit.app.data.DateTimeFormatters
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -477,10 +467,9 @@ fun RecurringBillsScreen(
     }
 
     if (showEditDialog) {
-        AddOrEditBillDialog(
+        AddOrEditBillSheet(
             initialBill = editingBill,
             wallets = wallets,
-            categories = categories,
             defaultWalletId = resolvedWalletId,
             defaultCategoryId = defaultExpenseCatId,
             onDismiss = {
@@ -586,278 +575,4 @@ private fun BillKpiCard(
             Text(value, color = accent, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
-}
-
-@Composable
-private fun AddOrEditBillDialog(
-    initialBill: RecurringBill?,
-    wallets: List<WalletEntity>,
-    categories: List<CategoryEntity>,
-    defaultWalletId: Long,
-    defaultCategoryId: Long,
-    onDismiss: () -> Unit,
-    onSave: (RecurringBill) -> Unit,
-    onDelete: (String) -> Unit
-) {
-    val context = LocalContext.current
-    var name by remember { mutableStateOf(initialBill?.name ?: "") }
-    var amountText by remember { mutableStateOf(initialBill?.amount?.let { if (it > 0) String.format(Locale.US, "%.0f", it) else "" } ?: "") }
-    var cycle by remember { mutableStateOf(initialBill?.cycle ?: BillCycle.MONTHLY) }
-    var tag by remember { mutableStateOf(initialBill?.tag ?: BillTag.EMI) }
-    var nextDueMillis by remember { mutableLongStateOf(initialBill?.nextDueMillis ?: System.currentTimeMillis()) }
-    var remindDays by remember { mutableIntStateOf(initialBill?.remindDaysBefore ?: 2) }
-    var autoLog by remember { mutableStateOf(initialBill?.autoLogToLedger ?: false) }
-    var isActive by remember { mutableStateOf(initialBill?.isActive ?: true) }
-    var walletId by remember { mutableLongStateOf(initialBill?.walletId ?: defaultWalletId) }
-    var note by remember { mutableStateOf(initialBill?.note ?: "") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = D3Colors.DarkBgCard,
-        titleContentColor = D3Colors.DarkTextPrimary,
-        textContentColor = LedgeKitDesign.colors.textPrimary,
-        title = {
-            Text(
-                text = if (initialBill == null) "Add Recurring Bill" else "Edit Recurring Bill",
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Quick Presets
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    BillTag.entries.forEach { t ->
-                        val sel = tag == t
-                        Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = if (sel) D3Colors.SignalPrimary else D3Colors.DarkBgElevated,
-                            modifier = Modifier.clickable {
-                                tag = t
-                                if (name.isBlank()) name = t.label
-                            }
-                        ) {
-                            Text(
-                                text = "${t.emoji} ${t.label}",
-                                color = if (sel) Color.White else LedgeKitDesign.colors.textPrimary,
-                                fontSize = 11.sp,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Bill Name (e.g., Home Rent, Netflix)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                val dialogSym = wallets.firstOrNull { it.id == walletId }?.currencySymbol?.ifBlank { null } ?: "₹"
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    label = { Text("Amount ($dialogSym)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // Cycle selector
-                Text("Billing Cycle", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    BillCycle.entries.forEach { c ->
-                        val sel = cycle == c
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (sel) D3Colors.SignalPrimary else D3Colors.DarkBgElevated,
-                            modifier = Modifier.clickable { cycle = c }
-                        ) {
-                            Text(
-                                text = c.label,
-                                color = if (sel) Color.White else LedgeKitDesign.colors.textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
-                }
-
-                // Due date picker button
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = D3Colors.DarkBgElevated,
-                    border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            val zone = ZoneId.systemDefault()
-                            val current = Instant.ofEpochMilli(nextDueMillis).atZone(zone).toLocalDate()
-                            DatePickerDialog(
-                                context,
-                                { _, y, m, d ->
-                                    nextDueMillis = LocalDate.of(y, m + 1, d)
-                                        .atTime(9, 0)
-                                        .atZone(zone)
-                                        .toInstant()
-                                        .toEpochMilli()
-                                },
-                                current.year,
-                                current.monthValue - 1,
-                                current.dayOfMonth
-                            ).show()
-                        }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Next Due Date", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
-                        Text(DateTimeFormatters.formatDayMonthYear(nextDueMillis), color = D3Colors.DarkTextPrimary, fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                // Wallet picker
-                if (wallets.isNotEmpty()) {
-                    Text("Pay From Wallet", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        wallets.forEach { w ->
-                            val sel = walletId == w.id
-                            Surface(
-                                shape = RoundedCornerShape(99.dp),
-                                color = if (sel) Color(0xFF10B981) else D3Colors.DarkBgElevated,
-                                modifier = Modifier.clickable { walletId = w.id }
-                            ) {
-                                Text(
-                                    text = w.name,
-                                    color = if (sel) Color(0xFF052E16) else LedgeKitDesign.colors.textPrimary,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Remind days selector
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Due Alert Lead Time", color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(0, 1, 2, 3, 5).forEach { d ->
-                            val sel = remindDays == d
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (sel) D3Colors.SignalPrimary else D3Colors.DarkBgElevated,
-                                modifier = Modifier.clickable { remindDays = d }
-                            ) {
-                                Text(
-                                    text = if (d == 0) "Same day" else "${d}d",
-                                    color = if (sel) Color.White else LedgeKitDesign.colors.textPrimary,
-                                    fontSize = 11.sp,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Auto-Log on Due Date", color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Automatically adds expense to ledger when due", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
-                    }
-                    Switch(checked = autoLog, onCheckedChange = { autoLog = it })
-                }
-
-                if (initialBill != null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Active", color = D3Colors.DarkTextPrimary, fontSize = 13.sp)
-                        Switch(checked = isActive, onCheckedChange = { isActive = it })
-                    }
-                }
-
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text("Note (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val amt = amountText.toDoubleOrNull() ?: 0.0
-                    if (name.isBlank() || !Money.isValidAmount(amt)) {
-                        Toast.makeText(context, "Enter a bill name and valid amount", Toast.LENGTH_SHORT).show()
-                        return@Button
-                    }
-                    onSave(
-                        (initialBill ?: RecurringBill(
-                            name = name.trim(),
-                            amount = amt,
-                            nextDueMillis = nextDueMillis
-                        )).copy(
-                            name = name.trim(),
-                            amount = amt,
-                            cycle = cycle,
-                            tag = tag,
-                            nextDueMillis = nextDueMillis,
-                            remindDaysBefore = remindDays,
-                            autoLogToLedger = autoLog,
-                            walletId = walletId,
-                            categoryId = initialBill?.categoryId ?: defaultCategoryId,
-                            note = note.trim(),
-                            isActive = isActive
-                        )
-                    )
-                }
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (initialBill != null) {
-                    TextButton(onClick = { onDelete(initialBill.id) }) {
-                        Text("Delete", color = Color(0xFFFB7185))
-                    }
-                }
-                TextButton(onClick = onDismiss) {
-                    Text("Cancel")
-                }
-            }
-        }
-    )
 }
