@@ -53,6 +53,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -215,11 +220,25 @@ internal fun CategoryManagerContent(
                 }
             }
         } else {
+            val absorbSheetDrag = remember {
+                object : NestedScrollConnection {
+                    override fun onPostScroll(
+                        consumed: Offset,
+                        available: Offset,
+                        source: NestedScrollSource
+                    ): Offset = available
+
+                    override suspend fun onPostFling(
+                        consumed: Velocity,
+                        available: Velocity
+                    ): Velocity = available
+                }
+            }
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 430.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .heightIn(max = 520.dp)
+                    .nestedScroll(absorbSheetDrag)
             ) {
                 items(filteredParents, key = { "cat_parent_${it.id}" }) { parent ->
                     val subs = subCategoriesByParent[parent.id].orEmpty()
@@ -228,6 +247,11 @@ internal fun CategoryManagerContent(
                     val parentEmoji = CategoryEmojiHelper.emojiFor(parent)
                     val badgeColor = Color(parent.colorHex)
 
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                    ) {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = cs.surfaceSecondary,
@@ -405,6 +429,7 @@ internal fun CategoryManagerContent(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
