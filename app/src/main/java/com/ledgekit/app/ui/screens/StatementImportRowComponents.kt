@@ -13,6 +13,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,25 +24,27 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CallSplit
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,7 +55,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,90 +77,380 @@ import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun StatementImportEmptyView(
     modifier: Modifier = Modifier,
     warnings: List<String>,
+    loadedFileName: String? = null,
+    onDismissWarnings: () -> Unit = {},
     onPickFile: () -> Unit,
     onPasteText: () -> Unit,
     onScanGmail: () -> Unit,
     onLoadLiveCaptured: (List<ParsedStatementEntry>, Set<String>) -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
+    val primarySoft = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+    val dashColor = primary.copy(alpha = 0.34f)
+    val formats = remember { listOf("PDF", "CSV", "Excel (.xlsx)", "TSV", "HTML") }
+
     Column(
-        modifier = modifier.padding(24.dp),
-        verticalArrangement = Arrangement.Center,
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        UpiNotificationCaptureBanner(onLoadPendingEntries = onLoadLiveCaptured)
-        Spacer(Modifier.height(16.dp))
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-            modifier = Modifier.size(64.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Default.Description,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(34.dp)
-                )
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = "Import Any Payment Statement",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.ExtraBold
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "Supports PDF, CSV, Excel (.xlsx), TSV, HTML, Gmail bank/receipt emails & exports from Google Pay, BHIM, PhonePe, CRED, Paytm, Amazon Pay & banks.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = "100% on-device. Nothing is added automatically — duplicates are flagged and you choose exactly which transactions to add.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.primary
-        )
         if (warnings.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            warnings.forEach { warn ->
+            StatementParseErrorBanner(
+                warnings = warnings,
+                loadedFileName = loadedFileName,
+                onDismiss = onDismissWarnings,
+                onPasteText = onPasteText,
+                onPickFile = onPickFile
+            )
+        }
+
+        // Hero Statement Upload Card
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    val strokePx = 1.5.dp.toPx()
+                    val radiusPx = 26.dp.toPx()
+                    drawRoundRect(
+                        color = dashColor,
+                        cornerRadius = CornerRadius(radiusPx, radiusPx),
+                        style = Stroke(
+                            width = strokePx,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f)
+                        )
+                    )
+                }
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(primarySoft.copy(alpha = 0.35f), Color.Transparent)
+                        )
+                    )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Layered Document Emblem
+                    Box(
+                        modifier = Modifier.size(64.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(58.dp)
+                                .rotate(7f)
+                                .background(primarySoft.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = primarySoft,
+                            border = BorderStroke(1.dp, primary.copy(alpha = 0.25f)),
+                            modifier = Modifier.size(56.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.UploadFile,
+                                    contentDescription = null,
+                                    tint = primary,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = "Import a bank or UPI statement",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Duplicates are flagged automatically, and you review every entry before it's added.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(14.dp))
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        formats.forEach { label ->
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(18.dp))
+                    Button(
+                        onClick = onPickFile,
+                        shape = RoundedCornerShape(16.dp),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.UploadFile,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Choose statement file",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "Works with SBI, HDFC, ICICI, Google Pay, BHIM, PhonePe, Paytm, CRED & Amazon Pay",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+
+        // Secondary Channels: 2-Column Quick Import Grid
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            QuickImportSourceCard(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Default.Email,
+                iconTint = LedgeKitDesign.colors.textInfo,
+                iconBg = LedgeKitDesign.colors.textInfo.copy(alpha = 0.12f),
+                title = "Scan Gmail",
+                subtitle = "Bank alerts & order receipts",
+                onClick = onScanGmail
+            )
+            QuickImportSourceCard(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Default.ContentPaste,
+                iconTint = primary,
+                iconBg = primarySoft,
+                title = "Paste text",
+                subtitle = "Copied SMS, email or rows",
+                onClick = onPasteText
+            )
+        }
+
+        // Live UPI & Bank Capture Strip
+        UpiNotificationCaptureBanner(onLoadPendingEntries = onLoadLiveCaptured)
+
+        // Quiet Privacy Footer
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Lock,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                modifier = Modifier.size(13.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = "Parsed offline on your device. Never auto-adds.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickImportSourceCard(
+    modifier: Modifier = Modifier,
+    icon: ImageVector,
+    iconTint: Color,
+    iconBg: Color,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = iconBg,
+                modifier = Modifier.size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = warn,
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = LedgeKitDesign.colors.textError
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        Spacer(Modifier.height(22.dp))
-        Button(
-            onClick = onPickFile,
-            modifier = Modifier.fillMaxWidth()
+    }
+}
+
+@Composable
+private fun StatementParseErrorBanner(
+    warnings: List<String>,
+    loadedFileName: String?,
+    onDismiss: () -> Unit,
+    onPasteText: () -> Unit,
+    onPickFile: () -> Unit
+) {
+    val errColor = LedgeKitDesign.colors.textError
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = errColor.copy(alpha = 0.08f),
+        border = BorderStroke(1.dp, errColor.copy(alpha = 0.28f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Choose Statement File (PDF / CSV / XLSX)")
-        }
-        Spacer(Modifier.height(10.dp))
-        FilledTonalButton(
-            onClick = onScanGmail,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Scan Gmail for Bank & Receipt Emails")
-        }
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(
-            onClick = onPasteText,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Paste Statement Text")
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = errColor.copy(alpha = 0.14f),
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.ErrorOutline,
+                            contentDescription = null,
+                            tint = errColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Couldn't read transactions",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = errColor
+                    )
+                    if (!loadedFileName.isNullOrBlank()) {
+                        Text(
+                            text = loadedFileName,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = errColor.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    warnings.forEach { warn ->
+                        Text(
+                            text = warn,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = errColor.copy(alpha = 0.9f)
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Dismiss warning",
+                        tint = errColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    onClick = onPasteText,
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, errColor.copy(alpha = 0.35f))
+                ) {
+                    Text(
+                        text = "Paste text instead",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = errColor,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
+                TextButton(onClick = onPickFile) {
+                    Text(
+                        text = "Choose another file",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = errColor
+                    )
+                }
+            }
         }
     }
 }

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -426,14 +427,41 @@ fun StatementImportScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showGmailDialog = true }) {
-                        Icon(Icons.Default.Email, contentDescription = "Scan Gmail transactions")
-                    }
-                    IconButton(onClick = { showPasteDialog = true }) {
-                        Icon(Icons.Default.ContentPaste, contentDescription = "Paste statement text")
-                    }
-                    IconButton(onClick = { launchFilePicker() }) {
-                        Icon(Icons.Default.UploadFile, contentDescription = "Choose statement file")
+                    if (items.isEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                            modifier = Modifier.padding(end = 12.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Shield,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "On-device",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    } else {
+                        IconButton(onClick = { showGmailDialog = true }) {
+                            Icon(Icons.Default.Email, contentDescription = "Scan Gmail transactions")
+                        }
+                        IconButton(onClick = { showPasteDialog = true }) {
+                            Icon(Icons.Default.ContentPaste, contentDescription = "Paste statement text")
+                        }
+                        IconButton(onClick = { launchFilePicker() }) {
+                            Icon(Icons.Default.UploadFile, contentDescription = "Choose statement file")
+                        }
                     }
                 }
             )
@@ -541,6 +569,11 @@ fun StatementImportScreen(
                 StatementImportEmptyView(
                     modifier = Modifier.fillMaxSize().padding(padding),
                     warnings = warnings,
+                    loadedFileName = loadedFileName,
+                    onDismissWarnings = {
+                        warnings = emptyList()
+                        loadedFileName = null
+                    },
                     onPickFile = { launchFilePicker() },
                     onPasteText = { showPasteDialog = true },
                     onScanGmail = { showGmailDialog = true },
