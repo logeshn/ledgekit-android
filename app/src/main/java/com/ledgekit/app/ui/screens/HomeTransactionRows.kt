@@ -42,7 +42,6 @@ import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
-import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -57,59 +56,40 @@ internal fun DayGroupedTransactionRow(
     currencySymbol: String,
     isMuted: Boolean = false,
     isSelected: Boolean = false,
+    inUnifiedCard: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
-    val cs = LedgeKitDesign.colors
+    val palette = homePalette(LedgeKitDesign.colors.isDark)
     val isExpense = tx.type == TxType.EXPENSE || tx.type == TxType.LENT
-    val isTransferOrDebt = tx.type == TxType.TRANSFER || tx.type == TxType.LENT || tx.type == TxType.BORROWED
-    val baseAmountColor = if (isExpense) Color(0xFFEF4444) else Color(0xFF16A34A)
-    val amountColor = if (isMuted) baseAmountColor.copy(alpha = 0.55f) else baseAmountColor
+    val baseAmountColor = if (isExpense) palette.er else palette.ok
+    val amountColor = if (isMuted) baseAmountColor.copy(alpha = 0.65f) else baseAmountColor
+    val amountBg = if (isExpense) palette.erBg else palette.okBg
     val prefix = if (isExpense) "-" else "+"
-    val tagBg = when {
-        isTransferOrDebt -> TactileVelocityTokens.pastelAmberBg()
-        isExpense -> TactileVelocityTokens.pastelBlueBg()
-        else -> TactileVelocityTokens.pastelGreenBg()
-    }
-    val tagFg = when {
-        isTransferOrDebt -> TactileVelocityTokens.pastelAmberText()
-        isExpense -> TactileVelocityTokens.pastelBlueText()
-        else -> TactileVelocityTokens.pastelGreenText()
-    }
 
-    val rowModifier = if (onLongClick != null) {
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 3.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    val clickModifier = if (onLongClick != null) {
+        Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
     } else {
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 3.dp)
-            .d3SpringPress(pressedScale = 0.985f, onClick = onClick)
+        Modifier.d3SpringPress(pressedScale = 0.985f, onClick = onClick)
     }
 
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = if (isSelected) TactileVelocityTokens.royalBlueCta.copy(alpha = 0.12f) else cs.surfacePrimary,
-        border = BorderStroke(
-            if (isSelected) 1.5.dp else 1.dp,
-            if (isSelected) TactileVelocityTokens.royalBlueCta else cs.borderPrimary
-        ),
-        modifier = rowModifier
-    ) {
+    val rowContent: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .then(if (inUnifiedCard) clickModifier else Modifier)
+                .background(if (inUnifiedCard && isSelected) palette.acs.copy(alpha = 0.45f) else Color.Transparent)
+                .padding(
+                    horizontal = if (inUnifiedCard) 0.dp else 14.dp,
+                    vertical = 12.dp
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = if (isSelected) TactileVelocityTokens.royalBlueCta else Color.Transparent,
-                modifier = Modifier.size(42.dp)
+                color = if (isSelected) palette.ac else Color.Transparent,
+                modifier = Modifier.size(40.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     if (isSelected) {
@@ -117,7 +97,7 @@ internal fun DayGroupedTransactionRow(
                             Icons.Default.CheckCircle,
                             contentDescription = "Selected",
                             tint = Color.White,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     } else {
                         CategoryIconBadge(
@@ -125,8 +105,8 @@ internal fun DayGroupedTransactionRow(
                             fallbackEmoji = emoji,
                             categoryName = pillLabel,
                             isIncome = tx.type == TxType.INCOME,
-                            size = 42.dp,
-                            emojiFontSize = 20.sp
+                            size = 40.dp,
+                            emojiFontSize = 19.sp
                         )
                     }
                 }
@@ -138,7 +118,7 @@ internal fun DayGroupedTransactionRow(
             ) {
                 Text(
                     text = tx.title.ifBlank { pillLabel },
-                    color = if (isMuted) cs.textTertiary else cs.textPrimary,
+                    color = if (isMuted) palette.txSecondary else palette.txPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -151,12 +131,12 @@ internal fun DayGroupedTransactionRow(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = tagBg
+                        color = palette.acs
                     ) {
                         Text(
                             text = pillLabel,
-                            color = tagFg,
-                            fontSize = 10.sp,
+                            color = palette.act,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -166,12 +146,12 @@ internal fun DayGroupedTransactionRow(
                     txTags.take(2).forEach { tag ->
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = cs.surfaceSecondary
+                            color = palette.s2
                         ) {
                             Text(
                                 text = "#$tag",
-                                color = cs.textSecondary,
-                                fontSize = 9.sp,
+                                color = palette.txSecondary,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -183,7 +163,7 @@ internal fun DayGroupedTransactionRow(
 
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = cs.surfaceSecondary
+                color = amountBg
             ) {
                 Text(
                     text = "$prefix${formatINR(tx.amount, currencySymbol)}",
@@ -193,6 +173,26 @@ internal fun DayGroupedTransactionRow(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                 )
             }
+        }
+    }
+
+    if (inUnifiedCard) {
+        rowContent()
+    } else {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = if (isSelected) palette.acs.copy(alpha = 0.45f) else palette.s1,
+            border = BorderStroke(
+                if (isSelected) 1.5.dp else 1.dp,
+                if (isSelected) palette.ac else palette.bd
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 3.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .then(clickModifier)
+        ) {
+            rowContent()
         }
     }
 }
@@ -313,10 +313,9 @@ internal fun HomeCategoryFilterRow(
     selectedCategoryId: Long?,
     onSelectCategory: (Long?) -> Unit
 ) {
-    val cs = LedgeKitDesign.colors
-    val accent = TactileVelocityTokens.royalBlueCta
+    val palette = homePalette(LedgeKitDesign.colors.isDark)
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -324,31 +323,39 @@ internal fun HomeCategoryFilterRow(
             val isAll = selectedCategoryId == null
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = if (isAll) accent else cs.surfacePrimary,
-                border = BorderStroke(1.dp, if (isAll) accent else cs.borderPrimary),
-                modifier = Modifier.clickable { onSelectCategory(null) }
+                color = if (isAll) palette.acs else palette.s1,
+                border = BorderStroke(1.dp, if (isAll) palette.ac else palette.bd),
+                modifier = Modifier
+                    .height(36.dp)
+                    .clickable { onSelectCategory(null) }
             ) {
-                Text(
-                    text = "All",
-                    color = if (isAll) Color.White else cs.textSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 14.dp)
+                ) {
+                    Text(
+                        text = "All",
+                        color = if (isAll) palette.act else palette.txPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
         items(categories, key = { it.id }) { cat ->
             val isSelected = selectedCategoryId == cat.id
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = if (isSelected) accent.copy(alpha = 0.14f) else cs.surfacePrimary,
-                border = BorderStroke(1.dp, if (isSelected) accent else cs.borderPrimary),
-                modifier = Modifier.clickable { onSelectCategory(if (isSelected) null else cat.id) }
+                color = if (isSelected) palette.acs else palette.s1,
+                border = BorderStroke(1.dp, if (isSelected) palette.ac else palette.bd),
+                modifier = Modifier
+                    .height(36.dp)
+                    .clickable { onSelectCategory(if (isSelected) null else cat.id) }
             ) {
                 Row(
-                    modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+                    modifier = Modifier.padding(start = 6.dp, end = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     CategoryIconBadge(
                         iconKey = cat.iconKey,
@@ -360,7 +367,7 @@ internal fun HomeCategoryFilterRow(
                     )
                     Text(
                         text = cat.name,
-                        color = if (isSelected) accent else cs.textPrimary,
+                        color = if (isSelected) palette.act else palette.txPrimary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,

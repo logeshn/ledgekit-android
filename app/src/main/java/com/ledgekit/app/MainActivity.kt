@@ -16,14 +16,10 @@ import com.ledgekit.app.ui.navigation.LedgeKitRoute
 import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
@@ -51,14 +47,9 @@ import kotlinx.coroutines.withContext
 import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.ui.screens.*
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.ledgekit.app.ui.components.LedgeKitFloatingNavBar
 import com.ledgekit.app.ui.components.LedgeKitNavItem
-import com.ledgekit.app.ui.components.d3SpringScale
-import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitMotion
-import com.ledgekit.app.ui.theme.LedgeKitRadius
-import com.ledgekit.app.ui.theme.LedgeKitSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTheme
 import com.ledgekit.app.viewmodel.FinanceViewModel
 
@@ -528,39 +519,12 @@ class MainActivity : FragmentActivity() {
                     )
                 } else {
                     val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-                    var homeFabVisible by remember { mutableStateOf(true) }
                     val homeSnackbarHostState = remember { SnackbarHostState() }
                     val homeSnackbarScope = rememberCoroutineScope()
-                    LaunchedEffect(activeTabIndex) { if (activeTabIndex != 0) homeFabVisible = true }
 
                     Box(modifier = Modifier.fillMaxSize().imePadding()) {
                         Scaffold(
                             snackbarHost = { SnackbarHost(homeSnackbarHostState) },
-                            floatingActionButton = {
-                                val cs = LedgeKitDesign.colors
-                                AnimatedVisibility(
-                                    visible = isTopLevelTab && !isImeVisible && activeTabIndex == 0 && homeFabVisible,
-                                    enter = fadeIn(LedgeKitMotion.stateTween()) + scaleIn(initialScale = 0.94f, animationSpec = LedgeKitMotion.stateTween()),
-                                    exit = fadeOut(LedgeKitMotion.stateTween()) + scaleOut(targetScale = 0.94f, animationSpec = LedgeKitMotion.stateTween())
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.End,
-                                        verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S100)
-                                    ) {
-                                        val askInteraction = remember { MutableInteractionSource() }
-                                        SmallFloatingActionButton(
-                                            onClick = { showAskLedgeKit = true },
-                                            interactionSource = askInteraction,
-                                            shape = RoundedCornerShape(LedgeKitRadius.R12),
-                                            modifier = Modifier.d3SpringScale(askInteraction, pressedScale = 0.98f),
-                                            containerColor = cs.surfaceSecondary,
-                                            contentColor = cs.textPrimary
-                                        ) {
-                                            Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit")
-                                        }
-                                    }
-                                }
-                            },
                             bottomBar = {
                                 if (isTopLevelTab && !isImeVisible) {
                                     val navHome = stringResource(R.string.nav_home)
@@ -632,7 +596,6 @@ class MainActivity : FragmentActivity() {
                                         onOpenAskLedgeKit = { showAskLedgeKit = true },
                                         onOpenBusinessHub = { navigateToOverlay(LedgeKitRoute.BusinessHub) },
                                         onOpenMore = { navigateToTab(4) },
-                                        onFabVisibleChange = { homeFabVisible = it },
                                         onBulkCategory = vm::bulkUpdateCategoryByIds,
                                         onBulkTag = vm::bulkToggleTagByIds,
                                         onBulkWallet = vm::bulkMoveWalletByIds,

@@ -53,7 +53,6 @@ import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.WalletEntity
-import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 @Composable
@@ -63,25 +62,25 @@ internal fun HomeTagFilterRow(
     onSelectTag: (String?) -> Unit
 ) {
     if (tagsWithCounts.isEmpty()) return
-    val cs = LedgeKitDesign.colors
+    val palette = homePalette(LedgeKitDesign.colors.isDark)
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item(key = "tag_all") {
             val active = selectedTag == null
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = if (active) cs.surfaceInverted else cs.surfaceSecondary,
-                border = BorderStroke(1.dp, if (active) cs.surfaceInverted else cs.borderPrimary),
+                color = if (active) palette.inv else palette.s1,
+                border = if (active) null else BorderStroke(1.dp, palette.bd),
                 modifier = Modifier.clickable { onSelectTag(null) }
             ) {
                 Text(
                     text = "All Tags",
-                    color = if (active) cs.textInverted else cs.textSecondary,
-                    fontSize = 11.sp,
+                    color = if (active) palette.onInv else palette.txSecondary,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
                 )
             }
         }
@@ -89,19 +88,16 @@ internal fun HomeTagFilterRow(
             val active = selectedTag == tag
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = if (active) TactileVelocityTokens.royalBlueCta else cs.surfaceSecondary,
-                border = BorderStroke(
-                    1.dp,
-                    if (active) TactileVelocityTokens.royalBlueCta else cs.borderPrimary
-                ),
+                color = if (active) palette.inv else palette.s1,
+                border = if (active) null else BorderStroke(1.dp, palette.bd),
                 modifier = Modifier.clickable { onSelectTag(if (active) null else tag) }
             ) {
                 Text(
                     text = "#$tag ($count)",
-                    color = if (active) Color.White else cs.textPrimary,
-                    fontSize = 11.sp,
+                    color = if (active) palette.onInv else palette.txSecondary,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
                 )
             }
         }

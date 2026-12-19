@@ -431,11 +431,13 @@ fun LedgeKitFloatingNavBar(
             .padding(horizontal = LedgeKitSpacing.S200, vertical = LedgeKitSpacing.S100),
         contentAlignment = Alignment.Center
     ) {
+        val navSurface = if (cs.isDark) Color(0xFF181B33) else Color(0xFFFFFFFF)
+        val navBorder = if (cs.isDark) Color(0xFF262B4E) else Color(0xFFE8EBF5)
         Surface(
             shape = RoundedCornerShape(999.dp),
-            color = cs.surfacePrimary.copy(alpha = 0.96f),
-            border = BorderStroke(1.dp, cs.borderPrimary),
-            shadowElevation = 6.dp,
+            color = navSurface.copy(alpha = 0.98f),
+            border = BorderStroke(1.dp, navBorder),
+            shadowElevation = 10.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -457,11 +459,11 @@ fun LedgeKitFloatingNavBar(
                         )
                         Surface(
                             shape = CircleShape,
-                            color = TactileVelocityTokens.royalBlueCta,
-                            shadowElevation = 6.dp,
+                            color = if (cs.isDark) Color(0xFF4F6BFF) else Color(0xFF3F5BF0),
+                            shadowElevation = 8.dp,
                             modifier = Modifier
                                 .padding(horizontal = LedgeKitSpacing.S50)
-                                .size(44.dp)
+                                .size(48.dp)
                                 .graphicsLayer {
                                     scaleX = centerScale
                                     scaleY = centerScale
@@ -487,8 +489,8 @@ fun LedgeKitFloatingNavBar(
                         }
                     }
                     val selected = item.index == selectedIndex
-                    val activePillBg = if (cs.isDark) Color(0xFF1E3A5F) else Color(0xFFDCEBFF)
-                    val activeTintColor = if (cs.isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
+                    val activePillBg = if (cs.isDark) Color(0xFF26306B) else Color(0xFFDDE3FF)
+                    val activeTintColor = if (cs.isDark) Color(0xFF8EA0FF) else Color(0xFF2A3FB8)
                     val pillColor by animateColorAsState(
                         targetValue = if (selected) activePillBg else Color.Transparent,
                         animationSpec = LedgeKitMotion.stateTween(),
