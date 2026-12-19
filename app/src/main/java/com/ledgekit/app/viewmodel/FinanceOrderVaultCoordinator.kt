@@ -59,6 +59,7 @@ class FinanceOrderVaultCoordinator(
             val ledgerMatcher = OrderVaultStore.LedgerMatcher(existingTxs)
 
             val toInsert = mutableListOf<TransactionEntity>()
+            val mergedSyncedIds = mutableListOf<String>()
             var existingCount = 0
             var undatedCount = 0
 
@@ -77,9 +78,44 @@ class FinanceOrderVaultCoordinator(
                     continue
                 }
                 if (o.hasValidDate) {
-                    val match = ledgerMatcher.findMatchingLedgerTx(o, claimedManualIds)
-                    if (match != null) {
-                        claimedManualIds.add(match.id)
+                    val directMatch = ledgerMatcher.findMatchingLedgerTx(o, claimedManualIds)
+                    val exactSameDayMatch = if (directMatch != null) {
+                        directMatch
+                    } else {
+                        val sameDayUnlinked = OrderVaultStore.findSameDayExpenseCandidates(
+                            order = o,
+                            existingTransactions = existingTxs,
+                            windowDays = 0
+                        ).filter { tx ->
+                            tx.id !in claimedManualIds &&
+                                tx.sourceOrderId.isNullOrBlank() &&
+                                kotlin.math.abs(tx.effectiveAmountPaise - Money.toPaise(cleanAmount)) <= 150L
+                        }
+                        if (sameDayUnlinked.size == 1) sameDayUnlinked.first() else null
+                    }
+                    if (exactSameDayMatch != null) {
+                        claimedManualIds.add(exactSameDayMatch.id)
+                        val mergedNote = OrderVaultStore.buildMergedLedgerNote(exactSameDayMatch.note, listOf(o))
+                        val isManualOrigin = exactSameDayMatch.sourceOrderId.isNullOrBlank() ||
+                            OrderVaultStore.isMergedManualTransaction(exactSameDayMatch.sourceOrderId)
+                        val newIds = if (canonId.isNotBlank()) listOf(canonId) else emptyList()
+                        val combinedSourceId = OrderVaultStore.combineSourceOrderIds(
+                            existing = exactSameDayMatch.sourceOrderId,
+                            newIds = newIds,
+                            markAsMergedManual = isManualOrigin
+                        )
+                        if (mergedNote != exactSameDayMatch.note || combinedSourceId != exactSameDayMatch.sourceOrderId) {
+                            dao.updateTransaction(
+                                exactSameDayMatch.copy(
+                                    note = Money.sanitizeText(mergedNote),
+                                    sourceOrderId = combinedSourceId
+                                )
+                            )
+                        }
+                        if (canonId.isNotBlank()) {
+                            existingSourceIds.add(canonId)
+                            mergedSyncedIds.add(canonId)
+                        }
                         existingCount++
                         continue
                     }
@@ -117,10 +153,10 @@ class FinanceOrderVaultCoordinator(
                 toInsert.chunked(400).forEach { batch ->
                     dao.insertTransactionsIgnoreConflicts(batch)
                 }
-                OrderVaultStore.markOrdersSynced(
-                    appContext,
-                    toInsert.mapNotNull { it.sourceOrderId }
-                )
+            }
+            val allSyncedIds = (toInsert.mapNotNull { it.sourceOrderId } + mergedSyncedIds).distinct()
+            if (allSyncedIds.isNotEmpty()) {
+                OrderVaultStore.markOrdersSynced(appContext, allSyncedIds)
             }
             Triple(toInsert.size, existingCount, undatedCount)
         }
@@ -245,10 +281,10 @@ class FinanceOrderVaultCoordinator(
                 )
                 val mergedNote = OrderVaultStore.buildMergedLedgerNote(target.note, action.orders)
                 val catName = cats.firstOrNull { it.id == target.categoryId }?.name
-                val cleanTitle = when {
-                    action.isConsolidated && target.title.isNotBlank() -> target.title
-                    target.title.contains("Online Order", ignoreCase = true) -> target.title
-                    else -> OrderVaultStore.buildCleanLedgerTitle(action.orders.first(), catName)
+                val cleanTitle = if (target.title.isNotBlank()) {
+                    target.title
+                } else {
+                    OrderVaultStore.buildCleanLedgerTitle(action.orders.first(), catName)
                 }
 
                 dao.updateTransaction(

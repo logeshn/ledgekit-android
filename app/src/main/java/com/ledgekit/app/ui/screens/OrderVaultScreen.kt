@@ -177,6 +177,24 @@ fun OrderVaultScreen(
                 isOrderMissingFromLedger(o)
         }
     }
+    var lastAutoMergedKey by remember { mutableStateOf("") }
+    val actionRequiredKey = remember(actionRequiredOrders) {
+        actionRequiredOrders.joinToString(",") { OrderVaultStore.canonicalOrderId(it.id).ifBlank { it.id } }
+    }
+    LaunchedEffect(actionRequiredKey) {
+        if (actionRequiredOrders.isNotEmpty() && actionRequiredKey != lastAutoMergedKey) {
+            lastAutoMergedKey = actionRequiredKey
+            onAutoReconcileOldRecords(actionRequiredOrders) { updated, _ ->
+                if (updated > 0) {
+                    Toast.makeText(
+                        context,
+                        "Auto-merged notes into $updated existing expenses",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
     var pageProgress by remember { mutableIntStateOf(100) }
     var desktopMode by rememberSaveable { mutableStateOf(true) }
     var lastCapturedMsg by remember { mutableStateOf("Ready • Tap Fetch App or Fetch All Apps") }
