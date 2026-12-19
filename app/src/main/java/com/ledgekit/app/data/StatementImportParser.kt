@@ -151,21 +151,19 @@ object StatementImportParser {
 
         // Strategy 1: Delimited CSV/TSV table (best for CSV, TSV, XLSX exports)
         val csvEntries = parseDelimitedTable(cleaned, sourceLabel, zoneId)
-        if (csvEntries.isNotEmpty()) {
-            return StatementParseResult(sourceLabel, csvEntries)
-        }
+        if (csvEntries.isNotEmpty()) return StatementParseResult(sourceLabel, csvEntries)
+
+        // Strategy 1b: Multi-line bank account PDFs (SBI/HDFC/ICICI Value+Post Date)
+        val bankEntries = BankAccountStatementParser.parse(cleaned, sourceLabel, zoneId)
+        if (bankEntries.isNotEmpty()) return StatementParseResult(sourceLabel, bankEntries)
 
         // Strategy 2: Single-line tabular PDF/text rows (BHIM PDF, Bank PDFs)
         val tabularEntries = parseTabularTextRows(cleaned, sourceLabel, zoneId)
-        if (tabularEntries.isNotEmpty()) {
-            return StatementParseResult(sourceLabel, tabularEntries)
-        }
+        if (tabularEntries.isNotEmpty()) return StatementParseResult(sourceLabel, tabularEntries)
 
         // Strategy 3: Multi-line payment app blocks (Google Pay PDF, PhonePe PDF, Paytm PDF)
         val blockEntries = parseMultiLineBlocks(cleaned, sourceLabel, zoneId)
-        if (blockEntries.isNotEmpty()) {
-            return StatementParseResult(sourceLabel, blockEntries)
-        }
+        if (blockEntries.isNotEmpty()) return StatementParseResult(sourceLabel, blockEntries)
 
         // Strategy 4: Universal heuristic fallback for arbitrary text/SMS/email dumps
         val fallbackEntries = parseUniversalFallback(cleaned, sourceLabel, zoneId)
