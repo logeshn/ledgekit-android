@@ -9,7 +9,7 @@ enum class VaultPlatform(
     ZOMATO(
         label = "Zomato",
         ordersUrl = "https://www.zomato.com/",
-        loginUrl = "https://www.zomato.com/",
+        loginUrl = "https://www.zomato.com/login",
         accentHex = 0xFFE23744
     ),
     SWIGGY(

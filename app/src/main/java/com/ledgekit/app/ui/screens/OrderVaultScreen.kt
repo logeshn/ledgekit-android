@@ -969,10 +969,11 @@ fun OrderVaultScreen(
             context = context,
             platform = selectedPlatform,
             profiles = savedProfiles,
+            currentPageUrl = webViewRef?.url.orEmpty(),
             onProfilesChanged = { savedProfiles = it },
             onSwitchToProfile = { profile ->
                 OrderVaultAccountProfileStore.applyProfileCookies(selectedPlatform, profile.cookiesByOrigin)
-                webViewRef?.loadUrl(initialVaultUrl(selectedPlatform))
+                webViewRef?.loadUrl(profile.ordersUrl.ifBlank { initialVaultUrl(selectedPlatform) })
                 lastCapturedMsg = "Switched ${selectedPlatform.label} to ${profile.label}"
             },
             onFetchAllProfiles = { list -> startMultiAccountFetch(selectedPlatform, list) },

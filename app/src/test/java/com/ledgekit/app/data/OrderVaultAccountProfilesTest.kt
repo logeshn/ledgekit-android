@@ -16,7 +16,8 @@ class OrderVaultAccountProfilesTest {
                 cookiesByOrigin = mapOf(
                     "https://www.swiggy.com" to "_is_logged_in=1; user_id=101; token=abc==;"
                 ),
-                savedAtMillis = 1_700_000_000_000L
+                savedAtMillis = 1_700_000_000_000L,
+                ordersUrl = "https://www.zomato.com/users/sample-123/ordering"
             ),
             VaultAccountProfile(
                 id = "p2",

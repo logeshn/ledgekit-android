@@ -15,7 +15,8 @@ data class VaultAccountProfile(
     val platformName: String,
     val label: String,
     val cookiesByOrigin: Map<String, String>,
-    val savedAtMillis: Long = System.currentTimeMillis()
+    val savedAtMillis: Long = System.currentTimeMillis(),
+    val ordersUrl: String = ""
 )
 
 object OrderVaultAccountProfileStore {
@@ -73,16 +74,22 @@ object OrderVaultAccountProfileStore {
 
     fun createProfileFromCurrentSession(
         platform: VaultPlatform,
-        label: String
+        label: String,
+        ordersUrl: String = ""
     ): VaultAccountProfile? {
         val cookies = captureCurrentSessionCookies(platform)
         if (cookies.isEmpty()) return null
+        val cleanUrl = ordersUrl.trim().takeIf {
+            it.startsWith("https://", ignoreCase = true) &&
+                (it.contains("/ordering", ignoreCase = true) || it.contains("/orders", ignoreCase = true))
+        }.orEmpty()
         return VaultAccountProfile(
             id = UUID.randomUUID().toString(),
             platformName = platform.name,
             label = label.trim().ifBlank { "Account" },
             cookiesByOrigin = cookies,
-            savedAtMillis = System.currentTimeMillis()
+            savedAtMillis = System.currentTimeMillis(),
+            ordersUrl = cleanUrl
         )
     }
 
@@ -130,6 +137,7 @@ object OrderVaultAccountProfileStore {
                 .put("platformName", p.platformName)
                 .put("label", p.label)
                 .put("savedAtMillis", p.savedAtMillis)
+                .put("ordersUrl", p.ordersUrl)
                 .put("cookies", cookiesObj)
             arr.put(obj)
         }
@@ -161,7 +169,8 @@ object OrderVaultAccountProfileStore {
                             platformName = platformName,
                             label = label.ifBlank { "Account" },
                             cookiesByOrigin = map,
-                            savedAtMillis = savedAt
+                            savedAtMillis = savedAt,
+                            ordersUrl = obj.optString("ordersUrl", "").trim()
                         )
                     )
                 }

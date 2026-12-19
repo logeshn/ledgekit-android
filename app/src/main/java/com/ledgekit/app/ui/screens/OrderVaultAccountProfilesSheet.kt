@@ -61,6 +61,7 @@ internal fun OrderVaultAccountProfilesSheet(
     context: Context,
     platform: VaultPlatform,
     profiles: List<VaultAccountProfile>,
+    currentPageUrl: String = "",
     onProfilesChanged: (List<VaultAccountProfile>) -> Unit,
     onSwitchToProfile: (VaultAccountProfile) -> Unit,
     onFetchAllProfiles: (List<VaultAccountProfile>) -> Unit,
@@ -298,7 +299,7 @@ internal suspend fun runMultiAccountPlatformFetch(
 
             val pageDeferred = CompletableDeferred<String>()
             pendingPageLoadRef.set(pageDeferred)
-            wv.loadUrl(initialVaultUrl(platform))
+            wv.loadUrl(profile.ordersUrl.ifBlank { initialVaultUrl(platform) })
             withTimeoutOrNull(12_000L) { pageDeferred.await() }
             pendingPageLoadRef.set(null)
             if (!isStillRunning()) break

@@ -566,8 +566,23 @@ internal fun buildFetchAllJs(
         const orderKeys = Object.keys(orderMap);
         if (!orderKeys.length) {
           if (page === 1) {
-            // Try fallback Zomato user orders endpoint
-            const fbUrl = 'https://www.zomato.com/webroutes/getPage?page_url=/users/orders';
+            // Resolve logged-in Zomato /users/<slug>/ordering path dynamically
+            let orderingPath = '/users/orders';
+            try {
+              const pathMatch = (location.pathname || '').match(/^(\/users\/[^\/]+)/i);
+              if (pathMatch && pathMatch[1]) {
+                orderingPath = pathMatch[1] + '/ordering';
+              } else {
+                const userLink = Array.from(document.querySelectorAll('a[href*="/users/"]'))
+                  .map(a => a.getAttribute('href') || '')
+                  .find(h => /\/users\/[a-z0-9_-]+-\d+/i.test(h));
+                if (userLink) {
+                  const lm = userLink.match(/(\/users\/[^\/?#]+)/i);
+                  if (lm && lm[1]) orderingPath = lm[1] + '/ordering';
+                }
+              }
+            } catch (e) {}
+            const fbUrl = 'https://www.zomato.com/webroutes/getPage?page_url=' + encodeURIComponent(orderingPath);
             const fbResp = await fetch(fbUrl, { credentials: 'include', headers });
             if (fbResp.ok) {
               const fbTxt = await fbResp.text();
