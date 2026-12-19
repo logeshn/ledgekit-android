@@ -53,6 +53,7 @@ object GmailTransactionReader {
     )
     private val ACCOUNT_HINT_PATTERNS = listOf(
         Regex("""((?:ICICI|HDFC|SBI|Axis|Kotak|Indian|IOB|Canara|IDFC|IndusInd|Yes|Federal|RBL|AU|HSBC|Amex|Citi)[^.\n,]{0,28}?(?:Card|Account|A/c)\s*(?:ending\s*(?:with|in)?\s*)?(?:XX|X+|\*+)?\d{3,4})""", RegexOption.IGNORE_CASE),
+        Regex("""((?:Pluxee|Sodexo)\s+(?:Meal|Fuel|Gift|Benefits?)?\s*(?:Card|Wallet)(?:[^.\n,]{0,20})?)""", RegexOption.IGNORE_CASE),
         Regex("""((?:Credit|Debit)\s*Card\s*(?:ending\s*(?:with|in)?\s*)?(?:XX|X+|\*+)?\d{3,4})""", RegexOption.IGNORE_CASE),
         Regex("""((?:A/c|Acct|Account)\s*(?:No\.?\s*)?(?:ending\s*(?:with|in)?\s*)?(?:XX|X+|\*+)?\d{3,4})""", RegexOption.IGNORE_CASE)
     )
@@ -124,7 +125,7 @@ object GmailTransactionReader {
 
     fun buildSearchQuery(lookbackDays: Int): String {
         val safeDays = lookbackDays.coerceIn(1, 365)
-        return """(debited OR credited OR "transaction alert" OR "payment of" OR "spent on" OR "spent using" OR "UPI" OR "order confirmed" OR "receipt") (INR OR Rs OR "₹") newer_than:${safeDays}d -category:promotions -category:social"""
+        return """(debited OR credited OR "transaction alert" OR "payment of" OR "spent on" OR "spent using" OR "spent from Pluxee" OR "Pluxee" OR from:pluxee.in OR from:sodexo.com OR "UPI" OR "order confirmed" OR "receipt") (INR OR Rs OR "₹") newer_than:${safeDays}d -category:promotions -category:social"""
     }
 
     suspend fun fetchTransactions(

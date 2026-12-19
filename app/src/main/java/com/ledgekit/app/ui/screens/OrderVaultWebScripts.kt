@@ -21,7 +21,7 @@ internal const val DESKTOP_CHROME_UA =
 /** Hosts allowed to feed the OrderVault JS bridge. Everything else is dropped. */
 internal val TRUSTED_VAULT_HOSTS = listOf(
     "swiggy.com", "zomato.com", "zeptonow.com", "zepto.com", "zepto.co.in", "blinkit.com",
-    "instamart.in", "instamart.com", "flipkart.com", "amazon.in", "amazon.com", "bigbasket.com"
+    "instamart.in", "instamart.com", "flipkart.com", "amazon.in", "amazon.com", "bigbasket.com", "pluxee.in", "zeta.in", "sodexobrs.com"
 )
 
 internal fun extractUrlScheme(url: String): String? =
@@ -48,6 +48,7 @@ internal fun platformDomains(platform: VaultPlatform): List<String> = when (plat
     VaultPlatform.AMAZON -> listOf("amazon.in", "amazon.com")
     VaultPlatform.FLIPKART -> listOf("flipkart.com")
     VaultPlatform.BIGBASKET -> listOf("bigbasket.com")
+    VaultPlatform.PLUXEE -> listOf("pluxee.in", "zeta.in", "sodexobrs.com")
 }
 
 internal fun isTrustedVaultOrigin(url: String): Boolean {
@@ -726,6 +727,58 @@ internal fun buildFetchAllJs(
           }
         } catch (e) {}
       }
+    } else if (host.includes('pluxee.in') || host.includes('zeta.in') || host.includes('sodexobrs.com')) {
+      report('Scanning Pluxee transactions...');
+      const scrapePluxeeDom = () => {
+        const rows = [];
+        const candidates = Array.from(document.querySelectorAll('tr, [class*="transaction"], [class*="txn"], [class*="history"] li, [role="row"]'));
+        for (const el of candidates) {
+          const txt = (el.innerText || '').replace(/\s+/g, ' ').trim();
+          if (txt.length < 10 || txt.length > 320) continue;
+          const amtM = txt.match(/(?:₹|Rs\.?|INR)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i);
+          if (!amtM) continue;
+          const dateM = txt.match(/(\d{1,2}[-/\s](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[-/\s]\d{2,4}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4})/i);
+          const isCredit = /\b(?:credited|received|reload|refund|cr)\b/i.test(txt) && !/\b(?:debited|spent|paid|dr)\b/i.test(txt);
+          const isFailed = /\b(?:failed|declined|cancelled|rejected)\b/i.test(txt);
+          if (isCredit || isFailed) continue;
+          const merchant = txt.split(/(?:₹|Rs\.?|INR)/i)[0]
+            .replace(/\d{1,2}[-/\s](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[-/\s]\d{2,4}/gi, '')
+            .replace(/\b(?:debit|debited|spend|spent|success|completed|meal\s*card|fuel\s*card|gift\s*card)\b/gi, '')
+            .replace(/[\s|:-]{2,}/g, ' ')
+            .trim() || 'Pluxee Spend';
+          const amtNum = parseFloat(amtM[1].replace(/,/g, ''));
+          if (!amtNum || amtNum <= 0) continue;
+          const id = 'PLX_DOM_' + (dateM ? dateM[1] : 'ND') + '_' + Math.round(amtNum * 100) + '_' + merchant.slice(0, 18).replace(/[^a-z0-9]/gi, '');
+          rows.push({
+            transactionId: id,
+            merchantName: merchant.slice(0, 64),
+            amount: amtNum,
+            transactionType: 'DEBIT',
+            benefitName: /fuel/i.test(txt) ? 'Fuel Card' : (/gift/i.test(txt) ? 'Gift Card' : 'Meal Card'),
+            status: 'SUCCESS',
+            transactionDate: dateM ? dateM[1] : ''
+          });
+        }
+        return rows;
+      };
+      let prevHeight = 0;
+      for (let i = 0; i < 18 && !window.__ovStop && !window.__ovCaughtUp; i++) {
+        const found = scrapePluxeeDom();
+        if (found.length > 0) {
+          apiSucceeded = true;
+          sendBody(location.href, JSON.stringify({ transactions: found }));
+          if (checkPageCaughtUp(found.map(x => x.transactionId))) {
+            report('Pluxee: caught up with saved transactions');
+            break;
+          }
+        }
+        window.scrollTo(0, document.body.scrollHeight);
+        await sleep(800);
+        const h = document.body.scrollHeight;
+        if (h === prevHeight && i > 2) break;
+        prevHeight = h;
+      }
+      report('Pluxee scan complete');
     }
   } catch (e) {
     report('Switching to auto-scroll...');

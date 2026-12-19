@@ -149,6 +149,9 @@ object StatementImportParser {
             return StatementParseResult(sourceLabel, emptyList(), listOf("Statement file is empty."))
         }
 
+        val pluxeeEntries = PluxeeStatementParser.parse(cleaned, sourceLabel, zoneId)
+        if (pluxeeEntries.isNotEmpty()) return StatementParseResult(sourceLabel, pluxeeEntries)
+
         // Strategy 1: Delimited CSV/TSV table (best for CSV, TSV, XLSX exports)
         val csvEntries = parseDelimitedTable(cleaned, sourceLabel, zoneId)
         if (csvEntries.isNotEmpty()) return StatementParseResult(sourceLabel, csvEntries)

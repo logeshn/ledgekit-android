@@ -53,6 +53,12 @@ enum class VaultPlatform(
         ordersUrl = "https://www.bigbasket.com/member/order/",
         loginUrl = "https://www.bigbasket.com/auth/login/",
         accentHex = 0xFF84C225
+    ),
+    PLUXEE(
+        label = "Pluxee",
+        ordersUrl = "https://www.pluxee.in/login/",
+        loginUrl = "https://www.pluxee.in/login/",
+        accentHex = 0xFF00C4B4
     )
 }
 

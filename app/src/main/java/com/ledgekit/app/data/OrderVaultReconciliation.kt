@@ -55,6 +55,18 @@ internal object OrderVaultReconciliation {
             } ?: findByName("Food Delivery", "Food")
         }
 
+        if (plat.contains("pluxee")) {
+            if (hay.contains("fuel") || hay.contains("petrol") || hay.contains("hpcl") || hay.contains("bpcl") || hay.contains("indian oil")) {
+                findByName("Fuel", "Petrol", "Transport")?.let { return it }
+            }
+            if (hay.contains("instamart") || hay.contains("zepto") || hay.contains("blinkit") || hay.contains("bigbasket") ||
+                hay.contains("supermarket") || hay.contains("mart") || hay.contains("grocery") || hay.contains("reliance")
+            ) {
+                findSubOrParent(arrayOf("Daily Essentials"), "Home & Groceries", "Groceries")?.let { return it }
+            }
+            resolveMealByTime()?.let { return it }
+        }
+
         if (plat.contains("zepto") || plat.contains("blinkit") || plat.contains("instamart")) {
             if (hay.contains("medicine") || hay.contains("tablet") || hay.contains("pharmacy") || hay.contains("syrup") || hay.contains("bandage")) {
                 findSubOrParent(arrayOf("Medicine"), "Medical Expense", "Medical", "Pharmacy")?.let { return it }

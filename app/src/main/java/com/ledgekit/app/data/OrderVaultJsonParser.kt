@@ -211,6 +211,9 @@ internal object OrderVaultJsonParser {
         urlHintInstamart: Boolean,
         isDedicatedInstamartApi: Boolean = false
     ): CandidateParseResult {
+        if (platform == VaultPlatform.PLUXEE) {
+            return parsePluxeeTransaction(obj)
+        }
         val hasExplicitOrderKey = obj.has("order_id") || obj.has("orderId") ||
             obj.has("order_job_id") || obj.has("orderJobId") || obj.has("job_id") ||
             obj.has("dash_order_id") || obj.has("dashOrderId") ||
@@ -880,5 +883,83 @@ internal object OrderVaultJsonParser {
         }
         val slash = Regex("\\b(\\d{1,2}/\\d{1,2}/20\\d{2})\\b").find(text)
         return if (slash != null) parseTimestampOrNull(slash.groupValues[1]) else null
+    }
+
+    private fun parsePluxeeTransaction(obj: JSONObject): CandidateParseResult {
+        val hasTxnId = obj.has("transactionId") || obj.has("txnId") || obj.has("transaction_id") ||
+            obj.has("order_id") || obj.has("dom_order_id")
+        val hasMerchantOrAmt = obj.has("merchantName") || obj.has("merchant") ||
+            obj.has("transactionAmount") || obj.has("amount")
+        if (!hasTxnId || !hasMerchantOrAmt) return CandidateParseResult.NotAnOrder
+
+        val id = firstNonBlank(
+            obj.optString("transactionId"),
+            obj.optString("txnId"),
+            obj.optString("transaction_id"),
+            obj.optString("order_id"),
+            obj.optString("dom_order_id")
+        )
+        if (id.isBlank()) return CandidateParseResult.NotAnOrder
+
+        val canonicalId = OrderVaultStore.canonicalOrderId("PLUXEE_$id")
+        val txnType = firstNonBlank(
+            obj.optString("transactionType"),
+            obj.optString("txnType"),
+            obj.optString("type"),
+            obj.optString("debitCredit")
+        ).uppercase()
+        if (txnType.contains("CREDIT") || txnType == "CR" || txnType.contains("RELOAD")) {
+            return CandidateParseResult.Rejected(canonicalId)
+        }
+        val status = firstNonBlank(obj.optString("status"), obj.optString("txnStatus"), "Delivered")
+        if (OrderVaultStatusClassifier.isStatusCancelledOrFailed(status) ||
+            status.contains("DECLIN", ignoreCase = true) ||
+            status.contains("REJECT", ignoreCase = true)
+        ) {
+            return CandidateParseResult.Rejected(canonicalId)
+        }
+
+        val amount = firstPositiveDouble(
+            extractDoubleField(obj, "amount"),
+            extractDoubleField(obj, "transactionAmount"),
+            extractDoubleField(obj, "txnAmount"),
+            extractDoubleField(obj, "debitAmount")
+        )
+        if (amount <= 0.0) return CandidateParseResult.NotAnOrder
+
+        val merchant = firstNonBlank(
+            obj.optString("merchantName"),
+            obj.optString("merchant"),
+            obj.optString("outletName"),
+            obj.optString("description"),
+            "Pluxee Spend"
+        )
+        val benefit = firstNonBlank(
+            obj.optString("benefitName"),
+            obj.optString("walletName"),
+            obj.optString("cardType"),
+            "Meal Card"
+        )
+        val rawDate = firstNonBlank(
+            obj.optString("transactionDate"),
+            obj.optString("txnDate"),
+            obj.optString("createdAt"),
+            obj.optString("date")
+        )
+        val dateMillis = parseFlexibleTimestamp(rawDate)
+        val hasValidDate = dateMillis > 0L
+        return CandidateParseResult.Accepted(
+            VaultOrder(
+                id = canonicalId,
+                platform = VaultPlatform.PLUXEE.label,
+                restaurant = merchant,
+                amount = amount,
+                dateMillis = if (hasValidDate) dateMillis else System.currentTimeMillis(),
+                itemsSummary = "Pluxee $benefit",
+                status = "Delivered",
+                hasValidDate = hasValidDate,
+                hasTimeComponent = rawDate.contains(":")
+            )
+        )
     }
 }

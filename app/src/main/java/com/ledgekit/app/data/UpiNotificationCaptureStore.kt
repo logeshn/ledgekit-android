@@ -43,6 +43,8 @@ object UpiNotificationCaptureStore {
         "in.org.npci.upiapp" to "BHIM UPI",
         "com.dreamplug.androidapp" to "CRED",
         "in.amazon.mShop.android.shopping" to "Amazon Pay",
+        "in.zeta.android" to "Pluxee",
+        "com.sodexo.in" to "Pluxee",
         "com.csam.icici.bank.imobile" to "ICICI iMobile",
         "com.snapwork.hdfc" to "HDFC Bank",
         "com.sbi.lotusintouch" to "YONO SBI",
@@ -108,7 +110,7 @@ object UpiNotificationCaptureStore {
         """(?i)\b(?:trf\s+to|transfer\s+from)\s+([A-Za-z0-9][A-Za-z0-9 .&'_-]{1,40}?)(?:\s+Ref|\s*$)"""
     )
     private val PLUXEE_MERCHANT = Regex(
-        """(?i)\bspent\s+from\s+Pluxee.*?\bat\s+([A-Za-z0-9][A-Za-z0-9 .&'_-]{1,40})"""
+        """(?i)\b(?:spent|debited|paid)\s+(?:from|on|using)\s+(?:your\s+)?(?:Pluxee|Sodexo).*?\bat\s+([A-Za-z0-9][A-Za-z0-9 .&'_-]{1,40})"""
     )
     private val ICICI_POS_MERCHANT = Regex(
         """(?i)\bspent\s+(?:using|on)\s+ICICI\s+Bank\s+Card\s+[A-Z0-9]+\s+on\s+\d{2}-[A-Za-z]{3}-\d{2,4}\s+(?:on|at)\s+([A-Za-z0-9][A-Za-z0-9 .&'_-]{1,40})"""
@@ -132,7 +134,7 @@ object UpiNotificationCaptureStore {
     )
     private val ACCOUNT_HINT_PATTERNS = listOf(
         Regex("""(?i)(ICICI\s+Bank\s+(?:Credit\s+)?Card\s+[A-Z0-9*xX]{4,12})"""),
-        Regex("""(?i)(Pluxee\s+Meal\s+Card(?:\s+wallet)?(?:,\s*card\s+no\.?\s*[A-Z0-9*xX]{4,10})?)"""),
+        Regex("""(?i)((?:Pluxee|Sodexo)\s+(?:Meal|Fuel|Gift|Benefits?)?\s*(?:Card|Wallet)(?:\s+wallet)?(?:,\s*card\s+no\.?\s*[A-Z0-9*xX]{4,10})?)"""),
         Regex("""(?i)((?:SBI|Axis\s+Bank|HDFC\s+Bank|Indian\s+Bank|IOB|Kotak)[^.\n]{0,24}?(?:A/[cC]|Acc|Card)\s*(?:no\.?)?\s*[A-Z0-9*xX-]{4,14})"""),
         Regex("""(?i)(A/[cC]\s*(?:no\.?)?\s*[A-Z0-9*xX-]{4,14})"""),
         Regex("""(?i)(Card\s+(?:no\.?)?\s*[A-Z0-9*xX]{4,12})""")
