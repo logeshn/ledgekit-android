@@ -958,7 +958,7 @@ internal object OrderVaultJsonParser {
                 itemsSummary = "Pluxee $benefit",
                 status = "Delivered",
                 hasValidDate = hasValidDate,
-                hasTimeComponent = parsedTs?.hasTimeComponent ?: rawDate.contains(":")
+                hasTimeComponent = rawDate.contains(":")
             )
         )
     }
