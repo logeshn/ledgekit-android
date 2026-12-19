@@ -274,7 +274,7 @@ internal fun CategoryIconPickerSection(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No icons match "${iconSearchQuery.trim()}"",
+                            text = "No icons match \"${iconSearchQuery.trim()}\"",
                             color = cs.textSecondary,
                             fontSize = 12.sp
                         )
