@@ -90,8 +90,8 @@ internal fun SimSliderRow(label: String, pct: Float, monthlySave: Double, curren
 internal fun MiniStatCard(title: String, value: String, badge: String, badgeColor: Color, modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = D3Colors.DarkBgCard,
-        border = BorderStroke(0.7.dp, D3Colors.DarkBorderStrong),
+        color = LedgeKitDesign.colors.surfacePrimary,
+        border = BorderStroke(0.7.dp, LedgeKitDesign.colors.borderPrimary),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -99,7 +99,7 @@ internal fun MiniStatCard(title: String, value: String, badge: String, badgeColo
                 Text(title, color = LedgeKitDesign.colors.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                 Text(badge, color = badgeColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
-            Text(value, color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -108,8 +108,8 @@ internal fun MiniStatCard(title: String, value: String, badge: String, badgeColo
 internal fun KpiCard(title: String, value: String, sub: String, accent: Color, modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = D3Colors.DarkBgCard,
-        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+        color = LedgeKitDesign.colors.surfacePrimary,
+        border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -174,7 +174,7 @@ internal fun CategoryTreeSection(
             }
 
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(node.name, color = D3Colors.DarkTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(node.name, color = LedgeKitDesign.colors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${node.pctOfOutgoing}% of outgoing", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
             }
 
@@ -271,13 +271,13 @@ internal fun InlineTxDrillDown(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = D3Colors.DarkBgCard,
+        color = LedgeKitDesign.colors.surfacePrimary,
         border = BorderStroke(0.8.dp, Color(0xFF2B3245)),
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = D3Colors.DarkTextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(title, color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 TextButton(onClick = onHide, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(24.dp)) {
                     Icon(Icons.Default.Close, contentDescription = "Hide", tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
@@ -287,12 +287,12 @@ internal fun InlineTxDrillDown(
             txs.take(25).forEach { tx ->
                 val catName = state.categoryDisplayName(tx.categoryId)
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(D3Colors.DarkBgElevated).padding(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(LedgeKitDesign.colors.surfaceSecondary).padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(tx.title.ifBlank { catName }, color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(tx.title.ifBlank { catName }, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("$catName • ${formatShortDate(tx.dateMillis)}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (tx.note.isNotBlank()) Text(tx.note, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -314,7 +314,7 @@ internal fun SectionLabel(text: String) {
 
 @Composable
 internal fun EmptyInsightCard(msg: String = "No expense data in this range.") {
-    Surface(shape = RoundedCornerShape(16.dp), color = D3Colors.DarkBgCard, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(16.dp), color = LedgeKitDesign.colors.surfacePrimary, modifier = Modifier.fillMaxWidth()) {
         Text(msg, color = LedgeKitDesign.colors.textSecondary, modifier = Modifier.padding(16.dp))
     }
 }

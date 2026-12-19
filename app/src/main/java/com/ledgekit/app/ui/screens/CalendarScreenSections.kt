@@ -41,7 +41,6 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatINR
-import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlin.math.abs
@@ -55,8 +54,8 @@ internal fun CalendarSummaryPillBar(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = D3Colors.DarkBgCard,
-        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+        color = LedgeKitDesign.colors.surfacePrimary,
+        border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp)
@@ -83,7 +82,7 @@ internal fun CalendarSummaryPillBar(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Box(Modifier.width(1.dp).height(16.dp).background(D3Colors.DarkBorderStrong))
+            Box(Modifier.width(1.dp).height(16.dp).background(LedgeKitDesign.colors.borderPrimary))
             Row(
                 modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.Center,
@@ -99,7 +98,7 @@ internal fun CalendarSummaryPillBar(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Box(Modifier.width(1.dp).height(16.dp).background(D3Colors.DarkBorderStrong))
+            Box(Modifier.width(1.dp).height(16.dp).background(LedgeKitDesign.colors.borderPrimary))
             Row(
                 modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.Center,
@@ -145,8 +144,8 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
         item {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = D3Colors.DarkBgCard,
-                border = BorderStroke(0.7.dp, D3Colors.DarkBorderStrong),
+                color = LedgeKitDesign.colors.surfacePrimary,
+                border = BorderStroke(0.7.dp, LedgeKitDesign.colors.borderPrimary),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -158,7 +157,7 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                 ) {
                     Text(
                         text = "No transactions here",
-                        color = D3Colors.DarkTextPrimary,
+                        color = LedgeKitDesign.colors.textPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )

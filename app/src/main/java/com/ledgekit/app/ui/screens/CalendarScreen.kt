@@ -344,7 +344,7 @@ fun CalendarScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(D3Colors.DarkBgApp)
+            .background(LedgeKitDesign.colors.background)
     ) {
         LazyColumn(
             modifier = Modifier
@@ -680,7 +680,7 @@ fun CalendarScreen(
                             )
                         }
                     }
-                    HorizontalDivider(color = D3Colors.DarkBorderSubtle, thickness = 1.dp)
+                    HorizontalDivider(color = LedgeKitDesign.colors.borderPrimary, thickness = 1.dp)
                 }
             }
 
@@ -704,7 +704,7 @@ fun CalendarScreen(
                             )
                         }
                     }
-                    HorizontalDivider(color = D3Colors.DarkBorderSubtle, thickness = 1.dp)
+                    HorizontalDivider(color = LedgeKitDesign.colors.borderPrimary, thickness = 1.dp)
                 }
             }
 
@@ -727,7 +727,7 @@ fun CalendarScreen(
                             )
                         }
                     }
-                    HorizontalDivider(color = D3Colors.DarkBorderSubtle, thickness = 1.dp)
+                    HorizontalDivider(color = LedgeKitDesign.colors.borderPrimary, thickness = 1.dp)
                 }
             }
 
@@ -747,19 +747,19 @@ fun CalendarScreen(
                         IconButton(onClick = {
                             if (month == 0) { month = 11; year -= 1 } else month -= 1
                             selectedDay = 1
-                        }) { Icon(Icons.Default.ChevronLeft, contentDescription = "Previous", tint = D3Colors.DarkTextSecondary) }
+                        }) { Icon(Icons.Default.ChevronLeft, contentDescription = "Previous", tint = LedgeKitDesign.colors.textSecondary) }
 
                         Text(
                             text = monthTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = D3Colors.DarkTextPrimary
+                            color = LedgeKitDesign.colors.textPrimary
                         )
 
                         IconButton(onClick = {
                             if (month == 11) { month = 0; year += 1 } else month += 1
                             selectedDay = 1
-                        }) { Icon(Icons.Default.ChevronRight, contentDescription = "Next", tint = D3Colors.DarkTextSecondary) }
+                        }) { Icon(Icons.Default.ChevronRight, contentDescription = "Next", tint = LedgeKitDesign.colors.textSecondary) }
                     }
 
                     Row(modifier = Modifier.fillMaxWidth()) {
@@ -792,10 +792,10 @@ fun CalendarScreen(
                                                 .weight(1f)
                                                 .height(46.dp)
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .background(if (isSel) D3Colors.SignalPrimary.copy(alpha = 0.24f) else D3Colors.DarkBgCard)
+                                                .background(if (isSel) D3Colors.SignalPrimary.copy(alpha = 0.24f) else LedgeKitDesign.colors.surfacePrimary)
                                                 .border(
                                                     width = if (isSel) 1.5.dp else 0.5.dp,
-                                                    color = if (isSel) D3Colors.SignalBright else D3Colors.DarkBorderStrong,
+                                                    color = if (isSel) D3Colors.SignalBright else LedgeKitDesign.colors.borderPrimary,
                                                     shape = RoundedCornerShape(10.dp)
                                                 )
                                                 .clickable { selectedDay = dayNum }
@@ -809,7 +809,7 @@ fun CalendarScreen(
                                                 Text(
                                                     "$dayNum",
                                                     fontSize = 11.sp,
-                                                    color = D3Colors.DarkTextPrimary,
+                                                    color = LedgeKitDesign.colors.textPrimary,
                                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                                 )
                                                 if (inc > 0) Text("+${formatCompactINR(inc, activeCurrencySymbol)}", fontSize = 8.sp, color = Color(0xFF10B981), maxLines = 1)
@@ -865,8 +865,8 @@ fun CalendarScreen(
                 displayedTxs.filter { it.id in selectedTxIds }
             }
             Surface(
-                color = D3Colors.DarkBgElevated,
-                border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
+                color = LedgeKitDesign.colors.surfaceSecondary,
+                border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -918,8 +918,8 @@ fun CalendarScreen(
         // Swipe-Delete Undo Bar
         recentlyDeletedTx?.let { deleted ->
             Surface(
-                color = D3Colors.DarkBgElevated,
-                border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
+                color = LedgeKitDesign.colors.surfaceSecondary,
+                border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -934,7 +934,7 @@ fun CalendarScreen(
                         ?.currencySymbol?.ifBlank { null } ?: activeCurrencySymbol
                     Text(
                         text = "Deleted '${deleted.title.ifBlank { "Transaction" }}' (${formatINR(deleted.amount, deletedSymbol)})",
-                        color = D3Colors.DarkTextPrimary,
+                        color = LedgeKitDesign.colors.textPrimary,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

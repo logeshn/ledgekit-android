@@ -122,7 +122,7 @@ fun RecurringBillsScreen(
                         )
                         Text(
                             text = stringResource(R.string.screen_recurring_bills),
-                            color = D3Colors.DarkTextPrimary,
+                            color = LedgeKitDesign.colors.textPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -130,7 +130,7 @@ fun RecurringBillsScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = D3Colors.DarkTextPrimary)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = LedgeKitDesign.colors.textPrimary)
                     }
                 },
                 actions = {
@@ -138,7 +138,7 @@ fun RecurringBillsScreen(
                         Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = "Guide", tint = D3Colors.SignalBright)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = D3Colors.DarkBgWindow)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = LedgeKitDesign.colors.surfacePrimary)
             )
         },
         floatingActionButton = {
@@ -272,8 +272,8 @@ fun RecurringBillsScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -289,7 +289,7 @@ fun RecurringBillsScreen(
                             )
                             Text(
                                 text = if (bills.isEmpty()) "No recurring bills yet" else "No bills match this filter",
-                                color = D3Colors.DarkTextPrimary,
+                                color = LedgeKitDesign.colors.textPrimary,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -358,7 +358,7 @@ fun RecurringBillsScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = bill.name,
-                                            color = if (bill.isActive) D3Colors.DarkTextPrimary else LedgeKitDesign.colors.textSecondary,
+                                            color = if (bill.isActive) LedgeKitDesign.colors.textPrimary else LedgeKitDesign.colors.textSecondary,
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
@@ -377,7 +377,7 @@ fun RecurringBillsScreen(
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
                                         text = "$billSym${String.format(Locale.US, "%.0f", bill.amount)}",
-                                        color = D3Colors.DarkTextPrimary,
+                                        color = LedgeKitDesign.colors.textPrimary,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -418,7 +418,7 @@ fun RecurringBillsScreen(
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(99.dp),
-                                        color = D3Colors.DarkBgElevated
+                                        color = LedgeKitDesign.colors.surfaceSecondary
                                     ) {
                                         Text(
                                             text = "Alert ${bill.remindDaysBefore}d before",
@@ -565,8 +565,8 @@ private fun BillKpiCard(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = D3Colors.DarkBgCard,
-        border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
+        color = LedgeKitDesign.colors.surfacePrimary,
+        border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(12.dp)) {

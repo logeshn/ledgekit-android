@@ -144,7 +144,7 @@ internal fun InlinePeriodTabItem(
         ) {
             Text(
                 text = title,
-                color = if (isSelected) D3Colors.DarkTextPrimary else Color(0xFF64748B),
+                color = if (isSelected) LedgeKitDesign.colors.textPrimary else Color(0xFF64748B),
                 fontSize = 15.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1
@@ -174,7 +174,7 @@ internal fun InlinePeriodTabItem(
                 .width(if (isSelected) 54.dp else 0.dp)
                 .height(3.dp)
                 .clip(RoundedCornerShape(99.dp))
-                .background(if (isSelected) D3Colors.DarkTextPrimary else Color.Transparent)
+                .background(if (isSelected) LedgeKitDesign.colors.textPrimary else Color.Transparent)
         )
     }
 }

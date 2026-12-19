@@ -1,7 +1,6 @@
 package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.data.Money
-import com.ledgekit.app.ui.theme.D3Colors
 
 
 import androidx.compose.foundation.BorderStroke
@@ -443,7 +442,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                     }
                 }
 
-                HorizontalDivider(color = D3Colors.DarkBgElevated)
+                HorizontalDivider(color = LedgeKitDesign.colors.surfaceSecondary)
 
                 if (levelFilter == "CRASH") {
                     val crashBody = lastCrash
@@ -505,7 +504,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(D3Colors.DarkBgWindow, RoundedCornerShape(8.dp))
+                                        .background(LedgeKitDesign.colors.surfacePrimary, RoundedCornerShape(8.dp))
                                         .padding(8.dp)
                                 ) {
                                     Text(

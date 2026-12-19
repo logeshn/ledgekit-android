@@ -556,12 +556,12 @@ fun AnalyticsScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Monthly Spend Trend (Normal vs Online)", color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Monthly Spend Trend (Normal vs Online)", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             val bars = intel.monthlyBars.takeLast(8)
                             val maxVal = bars.maxOfOrNull { it.normal + it.online }?.coerceAtLeast(1.0) ?: 1.0
                             if (bars.isEmpty()) {
@@ -577,7 +577,7 @@ fun AnalyticsScreen(
                                             Text("${formatINR(tot)} (Online ${formatCompactINR(b.online, activeCurrencySymbol)})", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                         }
                                         Row(
-                                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)
+                                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)
                                         ) {
                                             if (normFrac > 0f) Box(Modifier.fillMaxWidth(normFrac).fillMaxHeight().background(Color(0xFF475569)))
                                             if (onFrac > 0f) Box(Modifier.fillMaxWidth(onFrac).fillMaxHeight().background(D3Colors.SignalPrimary))
@@ -593,12 +593,12 @@ fun AnalyticsScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Day of Week Pattern (Mon–Sun)", color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Day of Week Pattern (Mon–Sun)", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             val labels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
                             val maxDow = intel.dowTotals.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
                             Row(
@@ -702,14 +702,14 @@ fun AnalyticsScreen(
                         }
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = D3Colors.DarkBgCard,
-                            border = BorderStroke(if (isExp) 1.4.dp else 0.8.dp, if (isExp) D3Colors.SignalPrimary else D3Colors.DarkBorderStrong),
+                            color = LedgeKitDesign.colors.surfacePrimary,
+                            border = BorderStroke(if (isExp) 1.4.dp else 0.8.dp, if (isExp) D3Colors.SignalPrimary else LedgeKitDesign.colors.borderPrimary),
                             modifier = Modifier.fillMaxWidth().clickable { expandedTileId = if (isExp) null else tileKey }
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(r.name, color = D3Colors.DarkTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(r.name, color = LedgeKitDesign.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("${r.platform.ifBlank { "Online" }} • ${r.orders} orders • Avg ${formatINR(r.total / r.orders.coerceAtLeast(1))}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                     }
                                     Text(formatINR(r.total), color = Color(0xFFFF6B6B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -741,19 +741,19 @@ fun AnalyticsScreen(
 
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
-                                .background(D3Colors.DarkBgCard)
+                                .background(LedgeKitDesign.colors.surfacePrimary)
                                 .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column {
-                                    Text("What-If Savings Simulator", color = D3Colors.DarkTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Text("What-If Savings Simulator", color = LedgeKitDesign.colors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                     Text("Slide to test monthly habit cuts", color = LedgeKitDesign.colors.textInfo, fontSize = 11.sp)
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
@@ -781,21 +781,21 @@ fun AnalyticsScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Spending by Time of Day", color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Spending by Time of Day", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             val slots = listOf("🌅 Morning (5–11)", "☀️ Afternoon (11–16)", "🌆 Evening (16–20)", "🌙 Night (20–05)")
                             val maxTod = slots.indices.maxOfOrNull { intel.todNormal[it] + intel.todOnline[it] }?.coerceAtLeast(1.0) ?: 1.0
                             slots.forEachIndexed { i, lbl ->
                                 val tot = intel.todNormal[i] + intel.todOnline[i]
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(lbl, color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp)
-                                    Text(formatINR(tot), color = D3Colors.DarkTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(formatINR(tot), color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
+                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                                     Box(Modifier.fillMaxWidth((tot / maxTod).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().background(D3Colors.SignalBright))
                                 }
                             }
@@ -806,12 +806,12 @@ fun AnalyticsScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Transaction Size Distribution", color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Transaction Size Distribution", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             val bLabels = listOf("< ${activeCurrencySymbol}50", "${activeCurrencySymbol}50–150", "${activeCurrencySymbol}150–500", "${activeCurrencySymbol}500–2K", "${activeCurrencySymbol}2K+")
                             val maxB = intel.ticketBucketSums.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
                             bLabels.forEachIndexed { i, lbl ->
@@ -819,9 +819,9 @@ fun AnalyticsScreen(
                                 val cnt = intel.ticketBucketCounts.getOrElse(i) { 0 }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("$lbl ($cnt tx)", color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp)
-                                    Text(formatINR(sum), color = D3Colors.DarkTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(formatINR(sum), color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
+                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                                     Box(Modifier.fillMaxWidth((sum / maxB).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().background(Color(0xFF38BDF8)))
                                 }
                             }
@@ -839,14 +839,14 @@ fun AnalyticsScreen(
                     }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(if (isExp) 1.4.dp else 0.7.dp, if (isExp) Color(0xFFF59E0B) else D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(if (isExp) 1.4.dp else 0.7.dp, if (isExp) Color(0xFFF59E0B) else LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth().clickable { expandedTileId = if (isExp) null else tileKey }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(h.title, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(h.title, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text("${h.count}× • Avg ${formatINR(h.total / h.count.coerceAtLeast(1))}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                 }
                                 Text(formatINR(h.total), color = Color(0xFFF59E0B), fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -863,13 +863,13 @@ fun AnalyticsScreen(
                 items(intel.largestExpenses.take(10), key = { "big_${it.tx.id}" }) { e ->
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(0.7.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(0.7.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(e.tx.title.ifBlank { e.parentCategory }, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(e.tx.title.ifBlank { e.parentCategory }, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${e.parentCategory} • ${e.dateKey}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                             }
                             Text(formatINR(Money.fromPaise(e.tx.effectiveAmountPaise)), color = Color(0xFFFF5A5F), fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -897,12 +897,12 @@ fun AnalyticsScreen(
                     val discPct = 100 - essPct
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Spend DNA: Essential vs Discretionary", color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Spend DNA: Essential vs Discretionary", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             Row(modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(99.dp))) {
                                 Box(Modifier.weight(essPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(Color(0xFF10B981)))
                                 Box(Modifier.weight(discPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(D3Colors.SignalPrimary))
@@ -924,13 +924,13 @@ fun AnalyticsScreen(
                         val isUp = m.changePct > 0
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = D3Colors.DarkBgCard,
-                            border = BorderStroke(0.7.dp, D3Colors.DarkBorderStrong),
+                            color = LedgeKitDesign.colors.surfacePrimary,
+                            border = BorderStroke(0.7.dp, LedgeKitDesign.colors.borderPrimary),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(m.category, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(m.category, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text("Prior ${formatINR(m.priorAvg)}/mo → Recent ${formatINR(m.recentAvg)}/mo", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                 }
                                 Surface(

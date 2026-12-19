@@ -731,7 +731,7 @@ internal fun OdometerScanResultDialog(
                 // Big Detected KM preview card
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = D3Colors.DarkBgElevated,
+                    color = LedgeKitDesign.colors.surfaceSecondary,
                     border = BorderStroke(1.2.dp, Color(0xFF10B981)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -748,7 +748,7 @@ internal fun OdometerScanResultDialog(
                         )
                         Text(
                             text = "${parsedKm ?: resolvedKm} km",
-                            color = D3Colors.DarkTextPrimary,
+                            color = LedgeKitDesign.colors.textPrimary,
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold
                         )

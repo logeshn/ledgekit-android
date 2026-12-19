@@ -123,7 +123,7 @@ fun SplitBillsScreen(
                         )
                         Text(
                             text = stringResource(R.string.screen_split_bills),
-                            color = D3Colors.DarkTextPrimary,
+                            color = LedgeKitDesign.colors.textPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -131,7 +131,7 @@ fun SplitBillsScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = D3Colors.DarkTextPrimary)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = LedgeKitDesign.colors.textPrimary)
                     }
                 },
                 actions = {
@@ -147,7 +147,7 @@ fun SplitBillsScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = D3Colors.DarkBgWindow)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = LedgeKitDesign.colors.surfacePrimary)
             )
         },
         floatingActionButton = {
@@ -184,7 +184,7 @@ fun SplitBillsScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(99.dp),
-                        color = D3Colors.DarkBgElevated,
+                        color = LedgeKitDesign.colors.surfaceSecondary,
                         border = BorderStroke(1.dp, TactileVelocityTokens.royalBlueCta),
                         modifier = Modifier.clickable { showCreateGroupDialog = true }
                     ) {
@@ -221,8 +221,8 @@ fun SplitBillsScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -231,7 +231,7 @@ fun SplitBillsScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(40.dp))
-                            Text("Split Trips, Dinners & Shared Bills", color = D3Colors.DarkTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text("Split Trips, Dinners & Shared Bills", color = LedgeKitDesign.colors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Text(
                                 "Create a group, add who paid what, share a live link with friends, and settle balances directly into your LedgeKit wallet.",
                                 color = LedgeKitDesign.colors.textSecondary,
@@ -404,8 +404,8 @@ fun SplitBillsScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -425,7 +425,7 @@ fun SplitBillsScreen(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = "${t.from} → ${t.to}",
-                                                color = D3Colors.DarkTextPrimary,
+                                                color = LedgeKitDesign.colors.textPrimary,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -476,8 +476,8 @@ fun SplitBillsScreen(
                     items(selectedGroup.expenses.sortedByDescending { it.dateMillis }, key = { it.id }) { exp ->
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = D3Colors.DarkBgCard,
-                            border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
+                            color = LedgeKitDesign.colors.surfacePrimary,
+                            border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -486,7 +486,7 @@ fun SplitBillsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(exp.title, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(exp.title, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                     val splitInfo = if (exp.customShares.isNotEmpty()) {
                                         "Custom split"
                                     } else {
@@ -504,7 +504,7 @@ fun SplitBillsScreen(
                                 ) {
                                     Text(
                                         "$activeCurrencySymbol${String.format(Locale.US, "%.0f", exp.amount)}",
-                                        color = D3Colors.DarkTextPrimary,
+                                        color = LedgeKitDesign.colors.textPrimary,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
