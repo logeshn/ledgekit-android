@@ -139,7 +139,7 @@ object BankAccountStatementParser {
         sourceApp: String,
         zoneId: ZoneId
     ): ParsedStatementEntry? {
-        val dateMillis = StatementImportParser.parseDateTimeMillis(dateStr, null, zoneId) ?: return null
+        val dateMillis = StatementImportParser.parseDateTimeMillis(dateStr, "", zoneId) ?: return null
 
         var amountPaise: Long? = null
         var txType: String? = null
