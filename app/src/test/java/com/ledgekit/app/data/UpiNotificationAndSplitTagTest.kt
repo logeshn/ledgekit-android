@@ -223,9 +223,9 @@ class UpiNotificationAndSplitTagTest {
     @Test
     fun statementExportFilterHonorsWalletTagAndTransferToggle() {
         val txs = listOf(
-            TransactionEntity(id = 1L, walletId = 1L, categoryId = 1L, title = "Coffee", note = "#karur #snacks", amountPaise = 3_000L, type = TxType.EXPENSE, dateMillis = 1L),
-            TransactionEntity(id = 2L, walletId = 2L, categoryId = 1L, title = "Kulfi Stock", note = "#business", amountPaise = 50_000L, type = TxType.EXPENSE, dateMillis = 2L),
-            TransactionEntity(id = 3L, walletId = 1L, toWalletId = 2L, categoryId = 1L, title = "Self Transfer", note = "#karur", amountPaise = 10_000L, type = TxType.TRANSFER, dateMillis = 3L)
+            TransactionEntity(id = 1L, walletId = 1L, categoryId = 1L, title = "Coffee", note = "#karur #snacks", amount = 30.0, amountPaise = 3_000L, type = TxType.EXPENSE, dateMillis = 1L),
+            TransactionEntity(id = 2L, walletId = 2L, categoryId = 1L, title = "Kulfi Stock", note = "#business", amount = 500.0, amountPaise = 50_000L, type = TxType.EXPENSE, dateMillis = 2L),
+            TransactionEntity(id = 3L, walletId = 1L, toWalletId = 2L, categoryId = 1L, title = "Self Transfer", note = "#karur", amount = 100.0, amountPaise = 10_000L, type = TxType.TRANSFER, dateMillis = 3L)
         )
         val filtered = filterTransactionsForStatementExport(
             transactions = txs,
