@@ -946,19 +946,19 @@ internal object OrderVaultJsonParser {
             obj.optString("createdAt"),
             obj.optString("date")
         )
-        val dateMillis = parseFlexibleTimestamp(rawDate)
-        val hasValidDate = dateMillis > 0L
+        val parsedTs = parseTimestampDetailed(rawDate)
+        val hasValidDate = parsedTs != null && parsedTs.millis > 0L
         return CandidateParseResult.Accepted(
             VaultOrder(
                 id = canonicalId,
                 platform = VaultPlatform.PLUXEE.label,
                 restaurant = merchant,
                 amount = amount,
-                dateMillis = if (hasValidDate) dateMillis else System.currentTimeMillis(),
+                dateMillis = parsedTs?.millis ?: System.currentTimeMillis(),
                 itemsSummary = "Pluxee $benefit",
                 status = "Delivered",
                 hasValidDate = hasValidDate,
-                hasTimeComponent = rawDate.contains(":")
+                hasTimeComponent = parsedTs?.hasTimeComponent ?: rawDate.contains(":")
             )
         )
     }

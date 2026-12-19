@@ -1,6 +1,9 @@
 package com.ledgekit.app.data
 
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatterBuilder
+import java.time.format.ResolverStyle
 import java.util.Locale
 
 /**
@@ -86,7 +89,7 @@ object PluxeeStatementParser {
             if (status.isNotBlank() && FAILED_STATUS_REGEX.containsMatchIn(status)) continue
 
             val dateRaw = cols[dateCol].trim()
-            val dateMillis = StatementImportParser.parseFlexibleDateMillis(dateRaw, zoneId) ?: continue
+            val dateMillis = parseDateMillis(dateRaw, zoneId) ?: continue
 
             val merchantRaw = cols[merchantCol].trim().ifBlank { "Pluxee Transaction" }
             val benefit = benefitCol.takeIf { it in cols.indices }?.let { cols[it].trim() }.orEmpty()
@@ -141,7 +144,7 @@ object PluxeeStatementParser {
         lines.forEachIndexed { idx, line ->
             if (FAILED_STATUS_REGEX.containsMatchIn(line)) return@forEachIndexed
             val dateMatch = DATE_TOKEN_REGEX.find(line) ?: return@forEachIndexed
-            val dateMillis = StatementImportParser.parseFlexibleDateMillis(dateMatch.groupValues[1], zoneId)
+            val dateMillis = parseDateMillis(dateMatch.groupValues[1], zoneId)
                 ?: return@forEachIndexed
 
             val remainder = line.removeRange(dateMatch.range).trim()
@@ -196,7 +199,7 @@ object PluxeeStatementParser {
         creditCol: Int,
         typeRaw: String,
         merchantRaw: String
-    ): Pair<Long, TxType>? {
+    ): Pair<Long, String>? {
         val debitPaise = debitCol.takeIf { it in cols.indices }?.let { parsePaise(cols[it]) }
         val creditPaise = creditCol.takeIf { it in cols.indices }?.let { parsePaise(cols[it]) }
         if (debitPaise != null && debitPaise > 0L) return debitPaise to TxType.EXPENSE
@@ -242,5 +245,29 @@ object PluxeeStatementParser {
         }
         result.add(cur.toString().trim())
         return result
+    }
+
+    private val DATE_FORMATTERS = listOf(
+        "dd-MMM-yyyy", "d-MMM-yyyy", "dd MMM yyyy", "d MMM yyyy",
+        "dd-MMM-yy", "d-MMM-yy", "dd/MM/yyyy", "d/M/yyyy",
+        "dd-MM-yyyy", "d-M-yyyy", "dd/MM/yy", "dd-MM-yy", "yyyy-MM-dd"
+    ).map { pattern ->
+        DateTimeFormatterBuilder()
+            .parseCaseInsensitive()
+            .appendPattern(pattern)
+            .toFormatter(Locale.US)
+            .withResolverStyle(ResolverStyle.SMART)
+    }
+
+    private fun parseDateMillis(raw: String, zoneId: ZoneId): Long? {
+        val token = DATE_TOKEN_REGEX.find(raw.trim())?.groupValues?.get(1)?.trim() ?: raw.trim()
+        if (token.isEmpty()) return null
+        for (fmt in DATE_FORMATTERS) {
+            val parsed = runCatching { LocalDate.parse(token, fmt) }.getOrNull()
+            if (parsed != null) {
+                return parsed.atStartOfDay(zoneId).toInstant().toEpochMilli()
+            }
+        }
+        return null
     }
 }
