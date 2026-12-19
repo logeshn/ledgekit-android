@@ -67,7 +67,7 @@ object UpiNotificationCaptureStore {
         Regex("""(?:utr|ref(?:erence)?\s*(?:no\.?|id)?|refno|txn(?:\s*id)?|upi\s*ref(?:\s*no\.?)?)[:#\s-]*([A-Za-z0-9]{8,24})""", RegexOption.IGNORE_CASE)
     )
     private val DEBIT_KEYWORDS = listOf(
-        "paid", "debited", "sent", "spent", "payment of", "charged", "withdrawn", "purchase"
+        "paid", "debited", "debit inr", "debit rs", "debit ₹", "sent", "spent", "payment of", "charged", "withdrawn", "purchase"
     )
     private val CREDIT_KEYWORDS = listOf(
         "received", "credited", "deposited", "refund of", "refund credited",
