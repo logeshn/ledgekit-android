@@ -55,6 +55,7 @@ data class ReviewableStatementItem(
     val selectedCategoryId: Long,
     val selectedType: String = entry.type,
     val editedTitle: String = entry.title,
+    val editedNote: String = "",
     val upiId: String? = null,
     val isSelected: Boolean = matchStatus == StatementMatchStatus.NEW && entry.isSuccessfulStatus
 )

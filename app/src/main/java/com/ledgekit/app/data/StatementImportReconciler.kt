@@ -343,22 +343,46 @@ object StatementImportReconciler {
         }
     }
 
-    fun buildTransactionEntity(item: ReviewableStatementItem): TransactionEntity {
+    fun buildStatementProvenanceLine(item: ReviewableStatementItem): String {
         val entry = item.entry
-        val cleanTitle = Money.sanitizeText(item.editedTitle.ifBlank { entry.title })
-            .ifBlank { "Payment" }
-        val noteParts = buildList {
-            add("Imported from ${entry.sourceApp}")
+        val parts = buildList {
             if (!item.upiId.isNullOrBlank()) add("UPI: ${item.upiId}")
             if (!entry.referenceId.isNullOrBlank()) add("Ref: ${entry.referenceId}")
             if (!entry.secondaryRefId.isNullOrBlank() && entry.secondaryRefId != entry.referenceId) {
                 add("Txn: ${entry.secondaryRefId}")
             }
-            if (!entry.accountHint.isNullOrBlank()) add("Account: ${entry.accountHint}")
-            val detailsAlreadyCovered = entry.rawDetails.equals(cleanTitle, ignoreCase = true) ||
-                (!item.upiId.isNullOrBlank() && entry.rawDetails.equals(item.upiId, ignoreCase = true))
-            if (entry.rawDetails.isNotBlank() && !detailsAlreadyCovered) {
+            if (!entry.accountHint.isNullOrBlank()) add(entry.accountHint)
+            if (isEmpty() && entry.rawDetails.isNotBlank()) {
                 add(entry.rawDetails.take(160))
+            }
+        }
+        return parts.joinToString(" • ").ifBlank { "Imported from ${entry.sourceApp}" }
+    }
+
+    fun buildTransactionEntity(item: ReviewableStatementItem): TransactionEntity {
+        val entry = item.entry
+        val cleanTitle = Money.sanitizeText(item.editedTitle.ifBlank { entry.title })
+            .ifBlank { "Payment" }
+        val userNote = Money.sanitizeText(item.editedNote.trim())
+        val provenance = buildStatementProvenanceLine(item)
+        val noteParts = buildList {
+            if (userNote.isNotBlank()) add(userNote)
+            val userAlreadyUsedProvenance = userNote.isNotBlank() &&
+                provenance.isNotBlank() &&
+                userNote.contains(provenance, ignoreCase = true)
+            if (!userAlreadyUsedProvenance) {
+                add("Imported from ${entry.sourceApp}")
+                if (!item.upiId.isNullOrBlank()) add("UPI: ${item.upiId}")
+                if (!entry.referenceId.isNullOrBlank()) add("Ref: ${entry.referenceId}")
+                if (!entry.secondaryRefId.isNullOrBlank() && entry.secondaryRefId != entry.referenceId) {
+                    add("Txn: ${entry.secondaryRefId}")
+                }
+                if (!entry.accountHint.isNullOrBlank()) add("Account: ${entry.accountHint}")
+                val detailsAlreadyCovered = entry.rawDetails.equals(cleanTitle, ignoreCase = true) ||
+                    (!item.upiId.isNullOrBlank() && entry.rawDetails.equals(item.upiId, ignoreCase = true))
+                if (entry.rawDetails.isNotBlank() && !detailsAlreadyCovered) {
+                    add(entry.rawDetails.take(160))
+                }
             }
         }
         val tx = TransactionEntity(

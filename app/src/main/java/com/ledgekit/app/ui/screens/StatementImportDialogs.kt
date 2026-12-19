@@ -1,6 +1,5 @@
 package com.ledgekit.app.ui.screens
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -11,7 +10,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,17 +33,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -81,6 +77,7 @@ import com.ledgekit.app.data.StatementImportReconciler
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
+import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 @Composable
@@ -186,55 +183,55 @@ internal fun EditStatementItemDialog(
     onDismiss: () -> Unit,
     onSave: (ReviewableStatementItem, Boolean) -> Unit
 ) {
+    val cs = LedgeKitDesign.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var title by remember(item) { mutableStateOf(item.editedTitle) }
+    var note by remember(item) { mutableStateOf(item.editedNote.take(MAX_STATEMENT_NOTE_LENGTH)) }
     var selectedType by remember(item) { mutableStateOf(item.selectedType) }
     var selectedWalletId by remember(item) { mutableStateOf(item.selectedWalletId) }
     var selectedToWalletId by remember(item) { mutableStateOf(item.selectedToWalletId) }
     var selectedCategoryId by remember(item) { mutableStateOf(item.selectedCategoryId) }
+    var categoryPickerOpen by remember(item) { mutableStateOf(false) }
     var categorySearch by remember(item) { mutableStateOf("") }
     var applyToSameUpiId by remember(item) { mutableStateOf(true) }
     var autoMatchedFromTitle by remember(item) { mutableStateOf(false) }
 
     val walletMap = remember(wallets) { wallets.associateBy { it.id } }
     val categoryById = remember(categories) { categories.associateBy { it.id } }
+    val provenanceText = remember(item) { StatementImportReconciler.buildStatementProvenanceLine(item) }
+
     val matchingCategories = remember(categories, selectedType) {
         val isInc = selectedType == TxType.INCOME
         categories.filter { it.isIncome == isInc }.ifEmpty { categories }
     }
     val parentCategories = remember(matchingCategories) {
-        matchingCategories.filter { it.parentCategoryId == null }
-            .ifEmpty { matchingCategories }
+        matchingCategories.filter { it.parentCategoryId == null }.ifEmpty { matchingCategories }
     }
     val searchQ = categorySearch.trim()
-    val filteredParents = remember(parentCategories, matchingCategories, searchQ) {
-        if (searchQ.isBlank()) {
-            parentCategories
-        } else {
-            parentCategories.filter { parent ->
-                Money.relaxedSearchMatches(searchQ, parent.name) ||
-                    matchingCategories.any { child ->
-                        child.parentCategoryId == parent.id &&
-                            Money.relaxedSearchMatches(searchQ, parent.name, child.name)
-                    }
-            }
-        }
-    }
-    val matchingSubcategories = remember(matchingCategories, categoryById, searchQ) {
+    val searchResults = remember(matchingCategories, categoryById, searchQ) {
         if (searchQ.isBlank()) {
             emptyList()
         } else {
-            matchingCategories.filter { sub ->
-                val pName = sub.parentCategoryId?.let { categoryById[it]?.name }.orEmpty()
-                sub.parentCategoryId != null && Money.relaxedSearchMatches(searchQ, pName, sub.name)
-            }
+            matchingCategories.filter { cat ->
+                val pName = cat.parentCategoryId?.let { categoryById[it]?.name }.orEmpty()
+                Money.relaxedSearchMatches(searchQ, pName, cat.name)
+            }.take(8)
         }
     }
-    val activeParentId = categoryById[selectedCategoryId]?.parentCategoryId ?: selectedCategoryId
-    val activeParentName = categoryById[activeParentId]?.name.orEmpty()
+
+    val selectedCategory = categoryById[selectedCategoryId]
+    val activeParentId = selectedCategory?.parentCategoryId ?: selectedCategoryId
+    val activeParent = categoryById[activeParentId]
+    val activeParentName = activeParent?.name.orEmpty()
+    val activeSubLabel = when {
+        selectedCategory?.parentCategoryId != null -> selectedCategory.name
+        activeParentName.isNotBlank() -> "General ($activeParentName)"
+        else -> "General"
+    }
     val subCategoriesForParent = remember(matchingCategories, activeParentId) {
         matchingCategories.filter { it.parentCategoryId == activeParentId }
     }
+
     val allTitleSuggestions = remember(existingTransactions, associatedTitles, categories, selectedType) {
         StatementImportReconciler.buildTitleSuggestions(
             isIncome = selectedType == TxType.INCOME,
@@ -262,19 +259,29 @@ internal fun EditStatementItemDialog(
     }
 
     val targetAmountColor = when (selectedType) {
-        TxType.INCOME -> LedgeKitDesign.colors.textSuccess
-        TxType.TRANSFER -> LedgeKitDesign.colors.textInfo
-        else -> LedgeKitDesign.colors.textError
+        TxType.INCOME -> cs.textSuccess
+        TxType.TRANSFER -> cs.textInfo
+        else -> cs.textError
+    }
+    val targetAmountBg = when (selectedType) {
+        TxType.INCOME -> cs.surfaceSuccessSubtle
+        TxType.TRANSFER -> cs.actionPrimary.copy(alpha = 0.14f)
+        else -> cs.surfaceErrorSubtle
     }
     val animatedAmountColor by animateColorAsState(
         targetValue = targetAmountColor,
-        animationSpec = tween(durationMillis = 220),
+        animationSpec = tween(durationMillis = 200),
         label = "editAmountColor"
+    )
+    val animatedAmountBg by animateColorAsState(
+        targetValue = targetAmountBg,
+        animationSpec = tween(durationMillis = 200),
+        label = "editAmountBg"
     )
     val amountPrefix = when (selectedType) {
         TxType.INCOME -> "+"
         TxType.TRANSFER -> "⇄ "
-        else -> "-"
+        else -> "−"
     }
     val currencySymbol = walletMap[selectedWalletId]?.currencySymbol ?: "₹"
 
@@ -282,8 +289,8 @@ internal fun EditStatementItemDialog(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        containerColor = cs.surfacePrimary,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = cs.borderTertiary) }
     ) {
         Column(
             modifier = Modifier
@@ -292,7 +299,7 @@ internal fun EditStatementItemDialog(
                 .imePadding()
                 .padding(horizontal = 20.dp)
         ) {
-            // Hero Header with Transaction Amount & Date
+            // Hero Header: Edit transaction + date + semantic amount pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -300,38 +307,52 @@ internal fun EditStatementItemDialog(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Edit Transaction",
-                        style = MaterialTheme.typography.titleLarge,
+                        text = "Edit transaction",
+                        color = cs.textPrimary,
+                        fontSize = 21.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
-                    Text(
-                        text = DateTimeFormatters.formatDateWithYear(item.entry.dateMillis),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Spacer(Modifier.height(3.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.CalendarMonth,
+                            contentDescription = null,
+                            tint = cs.textSecondary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = DateTimeFormatters.formatDateWithYear(item.entry.dateMillis),
+                            color = cs.textSecondary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
+                Spacer(Modifier.width(12.dp))
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = animatedAmountColor.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, animatedAmountColor.copy(alpha = 0.35f))
+                    shape = RoundedCornerShape(19.dp),
+                    color = animatedAmountBg
                 ) {
                     Text(
                         text = "$amountPrefix${Money.format(Money.fromPaise(item.entry.amountPaise), currencySymbol)}",
                         color = animatedAmountColor,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 16.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
 
             // Scrollable Form Body
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 470.dp)
+                    .heightIn(max = 500.dp)
                     .verticalScroll(rememberScrollState())
                     .animateContentSize(
                         animationSpec = spring(
@@ -339,10 +360,54 @@ internal fun EditStatementItemDialog(
                             stiffness = Spring.StiffnessMediumLow
                         )
                     ),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Title / Merchant Input (auto-loads matching category & subcategory)
+                // Statement Provenance Banner
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = cs.surfaceSecondary,
+                    border = BorderStroke(1.dp, cs.borderPrimary),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            Icons.Default.Description,
+                            contentDescription = null,
+                            tint = cs.textInfo,
+                            modifier = Modifier
+                                .padding(top = 1.dp)
+                                .size(18.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "From statement · ${item.matchStatus.label}",
+                                color = cs.textInfo,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = provenanceText,
+                                color = cs.textSecondary,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp
+                            )
+                        }
+                    }
+                }
+
+                // Title / Merchant Input + Past Merchant Suggestions with 3D Clay Icons
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Title or merchant",
+                        color = cs.textSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                     OutlinedTextField(
                         value = title,
                         onValueChange = { newTitle ->
@@ -359,7 +424,7 @@ internal fun EditStatementItemDialog(
                                 autoMatchedFromTitle = true
                             }
                         },
-                        label = { Text("Title / Merchant") },
+                        placeholder = { Text("Who was this paid to?", fontSize = 14.sp) },
                         singleLine = true,
                         trailingIcon = {
                             if (title.isNotEmpty()) {
@@ -383,7 +448,7 @@ internal fun EditStatementItemDialog(
                     )
 
                     AnimatedVisibility(
-                        visible = filteredTitleSuggestions.isNotEmpty(),
+                        visible = filteredTitleSuggestions.isNotEmpty() && selectedType != TxType.TRANSFER,
                         enter = expandVertically(tween(180)) + fadeIn(tween(180)),
                         exit = shrinkVertically(tween(140)) + fadeOut(tween(140))
                     ) {
@@ -392,42 +457,61 @@ internal fun EditStatementItemDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             filteredTitleSuggestions.forEach { sug ->
-                                val catLabel = StatementImportReconciler.formatCategoryDisplayName(
-                                    sug.categoryId,
-                                    categoryById
-                                )
-                                FilterChip(
-                                    selected = title.trim().equals(sug.title, ignoreCase = true),
-                                    onClick = {
+                                val sugCat = categoryById[sug.categoryId]
+                                val sugParentName = sugCat?.parentCategoryId?.let { categoryById[it]?.name }
+                                val catLabel = sugParentName ?: sugCat?.name.orEmpty()
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = cs.surfaceSecondary,
+                                    border = BorderStroke(1.dp, cs.borderPrimary),
+                                    modifier = Modifier.clickable {
                                         title = sug.title
                                         selectedCategoryId = sug.categoryId
                                         autoMatchedFromTitle = true
-                                    },
-                                    label = {
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(start = 7.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        if (sugCat != null) {
+                                            CategoryIconBadge(
+                                                iconKey = sugCat.iconKey,
+                                                fallbackEmoji = CategoryEmojiHelper.emojiFor(sugCat),
+                                                size = 18.dp,
+                                                emojiFontSize = 13.sp,
+                                                categoryName = sugCat.name,
+                                                parentName = sugParentName,
+                                                isIncome = sugCat.isIncome
+                                            )
+                                        }
                                         Text(
-                                            text = "${sug.title} • $catLabel",
-                                            fontSize = 11.sp,
+                                            text = if (catLabel.isNotBlank()) "${sug.title} · $catLabel" else sug.title,
+                                            color = cs.textPrimary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                )
+                                }
                             }
                         }
                     }
                 }
 
-                // Segmented Type Selector
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // Segmented Transaction Type Selector
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Transaction Type",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Transaction type",
+                        color = cs.textSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        shape = RoundedCornerShape(15.dp),
+                        color = cs.surfaceSecondary,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -435,41 +519,49 @@ internal fun EditStatementItemDialog(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             listOf(
-                                Triple(TxType.EXPENSE, "Expense", LedgeKitDesign.colors.textError),
-                                Triple(TxType.INCOME, "Income", LedgeKitDesign.colors.textSuccess),
-                                Triple(TxType.TRANSFER, "Transfer", LedgeKitDesign.colors.textInfo)
+                                Triple(TxType.EXPENSE, "Expense", cs.textError),
+                                Triple(TxType.INCOME, "Income", cs.textSuccess),
+                                Triple(TxType.TRANSFER, "Transfer", cs.textInfo)
                             ).forEach { (typeKey, label, accent) ->
                                 val isSel = selectedType == typeKey
                                 val chipBg by animateColorAsState(
-                                    targetValue = if (isSel) MaterialTheme.colorScheme.surface else Color.Transparent,
-                                    animationSpec = tween(180),
+                                    targetValue = if (isSel) cs.surfacePrimary else Color.Transparent,
+                                    animationSpec = tween(160),
                                     label = "typeBg_$typeKey"
                                 )
                                 val chipText by animateColorAsState(
-                                    targetValue = if (isSel) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    animationSpec = tween(180),
+                                    targetValue = if (isSel) accent else cs.textSecondary,
+                                    animationSpec = tween(160),
                                     label = "typeTxt_$typeKey"
                                 )
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(RoundedCornerShape(11.dp))
                                         .background(chipBg)
                                         .clickable {
                                             selectedType = typeKey
-                                            val pool = categories.filter { it.isIncome == (typeKey == TxType.INCOME) }
-                                            if (pool.isNotEmpty() && pool.none { it.id == selectedCategoryId }) {
-                                                selectedCategoryId = pool.firstOrNull { it.parentCategoryId == null }?.id
-                                                    ?: pool.first().id
+                                            if (typeKey == TxType.TRANSFER) {
+                                                categoryPickerOpen = false
+                                                if (selectedToWalletId == null || selectedToWalletId == selectedWalletId) {
+                                                    selectedToWalletId = wallets.firstOrNull { it.id != selectedWalletId }?.id
+                                                }
+                                            } else {
+                                                val pool = categories.filter { it.isIncome == (typeKey == TxType.INCOME) }
+                                                if (pool.isNotEmpty() && pool.none { it.id == selectedCategoryId }) {
+                                                    selectedCategoryId = pool.firstOrNull { it.parentCategoryId == null }?.id
+                                                        ?: pool.first().id
+                                                }
                                             }
+                                            autoMatchedFromTitle = false
                                         }
                                         .padding(vertical = 10.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = label,
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
                                         color = chipText
                                     )
                                 }
@@ -478,28 +570,29 @@ internal fun EditStatementItemDialog(
                     }
                 }
 
-                // Account Selector
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // Account / From Account Selector
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = if (selectedType == TxType.TRANSFER) "From Account" else "Account",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = if (selectedType == TxType.TRANSFER) "From account" else "Account",
+                        color = cs.textSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         wallets.forEach { w ->
-                            FilterChip(
+                            StatementAccountChip(
+                                name = w.name,
                                 selected = selectedWalletId == w.id,
-                                onClick = { selectedWalletId = w.id },
-                                leadingIcon = if (selectedWalletId == w.id) {
-                                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(15.dp)) }
-                                } else {
-                                    null
-                                },
-                                label = { Text(w.name, fontSize = 12.sp) }
+                                onClick = {
+                                    selectedWalletId = w.id
+                                    if (selectedToWalletId == w.id) {
+                                        selectedToWalletId = wallets.firstOrNull { it.id != w.id }?.id
+                                    }
+                                }
                             )
                         }
                     }
@@ -511,309 +604,146 @@ internal fun EditStatementItemDialog(
                     enter = expandVertically(tween(200)) + fadeIn(tween(200)),
                     exit = shrinkVertically(tween(160)) + fadeOut(tween(160))
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "To Account",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "To account",
+                            color = cs.textSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            wallets.filter { it.id != selectedWalletId }.forEach { w ->
-                                FilterChip(
-                                    selected = selectedToWalletId == w.id,
-                                    onClick = { selectedToWalletId = w.id },
-                                    leadingIcon = if (selectedToWalletId == w.id) {
-                                        { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(15.dp)) }
-                                    } else {
-                                        null
-                                    },
-                                    label = { Text(w.name, fontSize = 12.sp) }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-
-                // Category & Subcategory Search Picker
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "Category",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (autoMatchedFromTitle) {
-                                Text(
-                                    text = "Loaded from title",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontSize = 10.sp
-                                )
-                            }
-                        }
-                        AnimatedContent(
-                            targetState = StatementImportReconciler.formatCategoryDisplayName(
-                                selectedCategoryId,
-                                categoryById
-                            ),
-                            transitionSpec = {
-                                fadeIn(tween(180)) togetherWith fadeOut(tween(120))
-                            },
-                            label = "selectedCatBadge"
-                        ) { displayLabel ->
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                            ) {
-                                Text(
-                                    text = displayLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = categorySearch,
-                        onValueChange = { categorySearch = it },
-                        placeholder = { Text("Search category or subcategory…", fontSize = 13.sp) },
-                        singleLine = true,
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        trailingIcon = {
-                            if (categorySearch.isNotEmpty()) {
-                                IconButton(
-                                    onClick = { categorySearch = "" },
-                                    modifier = Modifier.size(28.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = "Clear search",
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    // Direct Subcategory Search Hits
-                    AnimatedVisibility(
-                        visible = searchQ.isNotBlank() && matchingSubcategories.isNotEmpty(),
-                        enter = expandVertically(tween(180)) + fadeIn(tween(180)),
-                        exit = shrinkVertically(tween(140)) + fadeOut(tween(140))
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "Matching Subcategories",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                matchingSubcategories.forEach { sub ->
-                                    val pName = sub.parentCategoryId?.let { categoryById[it]?.name }.orEmpty()
-                                    val chipLabel = if (pName.isNotBlank()) {
-                                        "${CategoryEmojiHelper.emojiFor(sub)} $pName › ${sub.name}"
-                                    } else {
-                                        "${CategoryEmojiHelper.emojiFor(sub)} ${sub.name}"
-                                    }
-                                    FilterChip(
-                                        selected = selectedCategoryId == sub.id,
-                                        onClick = { selectedCategoryId = sub.id; autoMatchedFromTitle = false },
-                                        label = { Text(chipLabel, fontSize = 12.sp) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Parent Categories
-                    if (filteredParents.isEmpty() && matchingSubcategories.isEmpty()) {
-                        Text(
-                            text = "No categories matching \"$searchQ\"",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else if (filteredParents.isNotEmpty()) {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            filteredParents.forEach { parent ->
-                                val isSelectedParent = selectedCategoryId == parent.id ||
-                                    categoryById[selectedCategoryId]?.parentCategoryId == parent.id
-                                FilterChip(
-                                    selected = isSelectedParent,
-                                    onClick = { selectedCategoryId = parent.id; autoMatchedFromTitle = false },
-                                    label = {
-                                        Text(
-                                            "${CategoryEmojiHelper.emojiFor(parent)} ${parent.name}",
-                                            fontSize = 12.sp,
-                                            fontWeight = if (isSelectedParent) FontWeight.Bold else FontWeight.Normal
-                                        )
-                                    }
+                            wallets.filter { it.id != selectedWalletId }.forEach { w ->
+                                StatementAccountChip(
+                                    name = w.name,
+                                    selected = selectedToWalletId == w.id,
+                                    onClick = { selectedToWalletId = w.id }
                                 )
-                            }
-                        }
-                    }
-
-                    // Animated Subcategory Drawer right after selecting a Parent Category
-                    AnimatedVisibility(
-                        visible = subCategoriesForParent.isNotEmpty(),
-                        enter = expandVertically(
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            )
-                        ) + fadeIn(tween(200)),
-                        exit = shrinkVertically(tween(160)) + fadeOut(tween(140))
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            border = BorderStroke(
-                                0.8.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = if (activeParentName.isNotBlank()) {
-                                        "Subcategory of $activeParentName"
-                                    } else {
-                                        "Select Subcategory"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    FilterChip(
-                                        selected = selectedCategoryId == activeParentId,
-                                        onClick = { selectedCategoryId = activeParentId; autoMatchedFromTitle = false },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
-                                        ),
-                                        label = { Text("General ($activeParentName)", fontSize = 12.sp) }
-                                    )
-                                    subCategoriesForParent.forEach { sub ->
-                                        FilterChip(
-                                            selected = selectedCategoryId == sub.id,
-                                            onClick = { selectedCategoryId = sub.id; autoMatchedFromTitle = false },
-                                            colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
-                                            ),
-                                            label = {
-                                                Text(
-                                                    "${CategoryEmojiHelper.emojiFor(sub)} ${sub.name}",
-                                                    fontSize = 12.sp
-                                                )
-                                            }
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
                 }
 
-                // UPI ID Auto-Tag & Remember Banner
+                // Collapsible Category Card & Inline 3D Icon Picker
+                AnimatedVisibility(
+                    visible = selectedType != TxType.TRANSFER,
+                    enter = expandVertically(tween(200)) + fadeIn(tween(200)),
+                    exit = shrinkVertically(tween(160)) + fadeOut(tween(160))
+                ) {
+                    StatementCategoryPickerSection(
+                        selectedCategory = selectedCategory,
+                        activeParent = activeParent,
+                        activeParentName = activeParentName,
+                        activeSubLabel = activeSubLabel,
+                        autoMatchedFromTitle = autoMatchedFromTitle,
+                        categoryPickerOpen = categoryPickerOpen,
+                        categorySearch = categorySearch,
+                        searchResults = searchResults,
+                        parentCategories = parentCategories,
+                        subCategoriesForParent = subCategoriesForParent,
+                        matchingCategories = matchingCategories,
+                        categoryById = categoryById,
+                        onToggleOpen = {
+                            categoryPickerOpen = !categoryPickerOpen
+                            if (!categoryPickerOpen) categorySearch = ""
+                        },
+                        onSearchChange = { categorySearch = it },
+                        onSelectCategory = { catId, closePicker ->
+                            selectedCategoryId = catId
+                            autoMatchedFromTitle = false
+                            if (closePicker) {
+                                categoryPickerOpen = false
+                                categorySearch = ""
+                            }
+                        }
+                    )
+                }
+
+                // Notes Section + Statement Text & Quick Chips
+                StatementNotesSection(
+                    note = note,
+                    provenanceText = provenanceText,
+                    onNoteChange = { note = it }
+                )
+
+                // UPI ID Auto-Tag & Remember Card
                 if (!item.upiId.isNullOrBlank()) {
                     val bannerBorder by animateColorAsState(
-                        targetValue = if (applyToSameUpiId) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        },
-                        animationSpec = tween(180),
+                        targetValue = if (applyToSameUpiId) cs.actionPrimary else cs.borderPrimary,
+                        animationSpec = tween(160),
                         label = "upiBannerBorder"
+                    )
+                    val bannerBg by animateColorAsState(
+                        targetValue = if (applyToSameUpiId) {
+                            cs.actionPrimary.copy(alpha = 0.12f)
+                        } else {
+                            cs.surfaceSecondary
+                        },
+                        animationSpec = tween(160),
+                        label = "upiBannerBg"
                     )
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = if (applyToSameUpiId) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                        },
-                        border = BorderStroke(1.dp, bannerBorder),
+                        color = bannerBg,
+                        border = BorderStroke(1.5.dp, bannerBorder),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { applyToSameUpiId = !applyToSameUpiId }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Checkbox(
-                                checked = applyToSameUpiId,
-                                onCheckedChange = { applyToSameUpiId = it },
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.AutoAwesome,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = if (sameUpiPeerCount > 0) {
-                                            "Auto-tag $sameUpiPeerCount other transaction(s) with same UPI ID"
-                                        } else {
-                                            "Remember category for this UPI ID"
-                                        },
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                            Surface(
+                                shape = RoundedCornerShape(7.dp),
+                                color = if (applyToSameUpiId) cs.actionPrimary else cs.surfacePrimary,
+                                border = BorderStroke(
+                                    width = 1.5.dp,
+                                    color = if (applyToSameUpiId) cs.actionPrimary else cs.borderTertiary
+                                ),
+                                modifier = Modifier
+                                    .padding(top = 1.dp)
+                                    .size(22.dp)
+                            ) {
+                                if (applyToSameUpiId) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "UPI: ${item.upiId} • Still editable individually anytime",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    text = if (sameUpiPeerCount > 0) {
+                                        "Auto-tag $sameUpiPeerCount other transaction(s) with the same UPI ID"
+                                    } else {
+                                        "Remember category for this UPI ID"
+                                    },
+                                    color = cs.textPrimary,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    lineHeight = 18.sp
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    text = "UPI: ${item.upiId}",
+                                    color = cs.textSecondary,
+                                    fontSize = 12.sp,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Still editable individually any time",
+                                    color = cs.textTertiary,
+                                    fontSize = 11.5.sp
                                 )
                             }
                         }
@@ -826,28 +756,30 @@ internal fun EditStatementItemDialog(
             // Pinned Footer Actions
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 10.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                color = cs.borderPrimary
             )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp),
+                    .padding(bottom = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(25.dp),
+                    border = BorderStroke(1.5.dp, cs.borderTertiary),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .height(50.dp)
                 ) {
-                    Text("Cancel", fontWeight = FontWeight.SemiBold)
+                    Text("Cancel", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
                 }
                 Button(
                     onClick = {
                         onSave(
                             item.copy(
                                 editedTitle = title.trim().ifBlank { item.entry.title },
+                                editedNote = note.trim(),
                                 selectedType = selectedType,
                                 selectedWalletId = selectedWalletId,
                                 selectedToWalletId = if (selectedType == TxType.TRANSFER) selectedToWalletId else null,
@@ -857,14 +789,18 @@ internal fun EditStatementItemDialog(
                             applyToSameUpiId
                         )
                     },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(25.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = cs.actionPrimary,
+                        contentColor = Color.White
+                    ),
                     modifier = Modifier
-                        .weight(1.4f)
-                        .height(48.dp)
+                        .weight(1.45f)
+                        .height(50.dp)
                 ) {
                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Save Changes", fontWeight = FontWeight.Bold)
+                    Text("Save changes", fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
                 }
             }
         }
