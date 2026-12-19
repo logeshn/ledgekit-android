@@ -47,7 +47,7 @@ object GmailTransactionReader {
         Regex("""\bUPI/(?:P2A|P2M|P2P)/(\d{8,20})/""", RegexOption.IGNORE_CASE),
         Regex("""\bUPI[:\s]+(\d{8,20})\b""", RegexOption.IGNORE_CASE),
         Regex(
-            """(?:utr|ref(?:erence)?\s*(?:no\.?|id)?|refno|txn(?:\s*id)?|order\s*(?:id|no\.?)?|upi\s*ref(?:\s*no\.?)?)[:#\s-]*([A-Za-z0-9-]{6,26})""",
+            """\b(?:utr|ref(?:erence)?\s*(?:no\.?|id)?|refno|txn\s*id|order\s*(?:id|no\.?|number|#)|upi\s*ref(?:\s*no\.?)?)[:#\s-]+([A-Za-z0-9-]{6,26})""",
             RegexOption.IGNORE_CASE
         )
     )
@@ -352,8 +352,10 @@ object GmailTransactionReader {
 
     private fun extractReference(text: String): String {
         for (pattern in UTR_PATTERNS) {
-            val hit = pattern.find(text)?.groupValues?.getOrNull(1)?.trim()
-            if (!hit.isNullOrBlank()) return hit
+            for (match in pattern.findAll(text)) {
+                val hit = match.groupValues.getOrNull(1)?.trim()
+                if (!hit.isNullOrBlank() && hit.any { it.isDigit() }) return hit
+            }
         }
         return ""
     }
