@@ -21,7 +21,7 @@ class CategoryIconPackTest {
             assertEquals("pack:${icon.id}", CategoryIconPack.encodePackIcon(icon.id))
             assertEquals(icon.id, CategoryIconPack.extractPackIconId("pack:${icon.id}"))
         }
-        assertEquals(503, CategoryIconPack.iconsInGroup("All").size)
+        assertEquals(512, CategoryIconPack.iconsInGroup("All").size)
         for (group in CategoryIconPack.PACK_GROUPS.filter { it != "All" }) {
             assertTrue("Group $group should have >= 55 icons", CategoryIconPack.iconsInGroup(group).size >= 55)
         }
