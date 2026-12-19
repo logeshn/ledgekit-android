@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,7 +28,6 @@ import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.data.WalletEntity
-import com.ledgekit.app.ui.theme.D3Colors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -70,7 +71,7 @@ internal fun OrderVaultAnalyzeLayer(
         modifier = Modifier
             .fillMaxSize()
             .zIndex(2f)
-            .background(D3Colors.DarkBgApp)
+            .background(LedgeKitDesign.colors.background)
     ) {
 
         if (actionRequiredOrders.isNotEmpty()) {

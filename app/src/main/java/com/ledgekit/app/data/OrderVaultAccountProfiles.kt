@@ -19,6 +19,15 @@ data class VaultAccountProfile(
     val ordersUrl: String = ""
 )
 
+data class VendorSessionStatus(
+    val platform: VaultPlatform,
+    val hasLiveSessionCookie: Boolean,
+    val savedProfiles: List<VaultAccountProfile>
+) {
+    val isEffectivelyLoggedIn: Boolean
+        get() = hasLiveSessionCookie || savedProfiles.isNotEmpty()
+}
+
 object OrderVaultAccountProfileStore {
     private const val PREFS_NAME = "order_vault_account_profiles_prefs"
     private const val KEY_PROFILES_JSON = "saved_profiles_v1"
@@ -177,5 +186,66 @@ object OrderVaultAccountProfileStore {
             }
             list
         }.getOrDefault(emptyList())
+    }
+
+    fun getAllVendorSessionStatuses(context: Context): List<VendorSessionStatus> {
+        val allProfiles = getAllProfiles(context)
+        return VaultPlatform.entries.map { platform ->
+            val saved = allProfiles.filter { it.platformName.equals(platform.name, ignoreCase = true) }
+            val liveCookies = captureCurrentSessionCookies(platform)
+            VendorSessionStatus(
+                platform = platform,
+                hasLiveSessionCookie = hasLikelyLoggedInSessionCookie(platform, liveCookies),
+                savedProfiles = saved
+            )
+        }
+    }
+
+    internal fun hasLikelyLoggedInSessionCookie(
+        platform: VaultPlatform,
+        cookiesByOrigin: Map<String, String>
+    ): Boolean {
+        if (cookiesByOrigin.isEmpty()) return false
+        val cookieMap = LinkedHashMap<String, String>()
+        for (header in cookiesByOrigin.values) {
+            for (part in header.split(";")) {
+                val idx = part.indexOf('=')
+                if (idx <= 0) continue
+                val key = part.substring(0, idx).trim()
+                val value = part.substring(idx + 1).trim()
+                if (key.isNotEmpty() && value.isNotEmpty() &&
+                    !value.equals("0", ignoreCase = true) &&
+                    !value.equals("false", ignoreCase = true) &&
+                    !value.equals("null", ignoreCase = true)
+                ) {
+                    cookieMap[key.lowercase()] = value
+                }
+            }
+        }
+        if (cookieMap.isEmpty()) return false
+
+        val keys = cookieMap.keys
+        return when (platform) {
+            VaultPlatform.ZOMATO ->
+                keys.any { it in setOf("zat", "zomato_user_id", "uid", "user_id", "cid", "session_id", "auth_token") }
+            VaultPlatform.SWIGGY, VaultPlatform.INSTAMART ->
+                cookieMap["_is_logged_in"] == "1" ||
+                    keys.any { it in setOf("user_id", "_sid", "_session_tid", "tid", "auth_token") }
+            VaultPlatform.ZEPTO ->
+                keys.any { it in setOf("access_token", "refresh_token", "userid", "user_id", "isloggedin", "auth_token") }
+            VaultPlatform.BLINKIT ->
+                keys.any { it in setOf("gr_1_accesstoken", "auth_key", "access_token", "user_id", "session_id") }
+            VaultPlatform.AMAZON ->
+                keys.any { it in setOf("x-main", "at-acbin", "sess-at-acbin", "x-acbin") }
+            VaultPlatform.FLIPKART ->
+                keys.any { it in setOf("at", "sn", "vd", "t", "s") } && cookieMap.size >= 2
+            VaultPlatform.BIGBASKET ->
+                keys.any { it in setOf("bbauthtoken", "sessionid", "auth_token", "user_id") }
+            VaultPlatform.PLUXEE ->
+                keys.any {
+                    it in setOf("access_token", "auth_token", "token", "jsessionid", "session_id", "uid", "user_id") ||
+                        it.contains("auth") || it.contains("session") || it.contains("zeta") || it.contains("pluxee")
+                }
+        }
     }
 }

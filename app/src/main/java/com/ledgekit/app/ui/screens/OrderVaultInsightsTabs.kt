@@ -32,7 +32,6 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.ui.components.formatDateWithYear
 import com.ledgekit.app.ui.components.formatINR
-import com.ledgekit.app.ui.theme.D3Colors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -122,8 +121,8 @@ internal fun LazyListScope.itemsTreeTab(
 
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = D3Colors.DarkBgCard,
-            border = BorderStroke(if (isTreeOpen || isGrpStatsOpen) 1.3.dp else 0.8.dp, if (isTreeOpen || isGrpStatsOpen) grp.accent else D3Colors.DarkBorderStrong),
+            color = LedgeKitDesign.colors.surfacePrimary,
+            border = BorderStroke(if (isTreeOpen || isGrpStatsOpen) 1.3.dp else 0.8.dp, if (isTreeOpen || isGrpStatsOpen) grp.accent else LedgeKitDesign.colors.borderPrimary),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -154,7 +153,7 @@ internal fun LazyListScope.itemsTreeTab(
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 grp.groupName,
-                                color = D3Colors.DarkTextPrimary,
+                                color = LedgeKitDesign.colors.textPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -185,13 +184,13 @@ internal fun LazyListScope.itemsTreeTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
+                    Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                         Box(Modifier.fillMaxWidth((grp.estimatedSpend / grand).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(grp.accent))
                     }
                     Spacer(Modifier.width(10.dp))
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = if (isGrpStatsOpen) grp.accent.copy(alpha = 0.2f) else D3Colors.DarkBgElevated,
+                        color = if (isGrpStatsOpen) grp.accent.copy(alpha = 0.2f) else LedgeKitDesign.colors.surfaceSecondary,
                         modifier = Modifier.clickable {
                             onExpandedKeyChange(if (isGrpStatsOpen) null else grp.id)
                         }
@@ -224,7 +223,7 @@ internal fun LazyListScope.itemsTreeTab(
                             val subPct = if (grp.estimatedSpend > 0) ((sub.estimatedSpend / grp.estimatedSpend) * 100.0).roundToInt() else 0
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = D3Colors.DarkBgCard,
+                                color = LedgeKitDesign.colors.surfacePrimary,
                                 border = BorderStroke(if (subOpen) 1.dp else 0.5.dp, if (subOpen) grp.accent else Color(0xFF2B3245)),
                                 modifier = Modifier.fillMaxWidth().clickable {
                                     onExpandedKeyChange(if (subOpen) null else sub.id)
@@ -252,7 +251,7 @@ internal fun LazyListScope.itemsTreeTab(
                                             )
                                         }
                                         Spacer(Modifier.width(8.dp))
-                                        Text(formatINR(sub.estimatedSpend), color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text(formatINR(sub.estimatedSpend), color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     }
                                     if (subOpen) {
                                         YearlyStatsDrillDownCard("${sub.name} • Yearly Breakdown", sub.orders) { onExpandedKeyChange(null) }
@@ -264,7 +263,7 @@ internal fun LazyListScope.itemsTreeTab(
                         if (grp.subItems.size > 15 && query.isBlank()) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = D3Colors.DarkBgElevated,
+                                color = LedgeKitDesign.colors.surfaceSecondary,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
@@ -319,19 +318,19 @@ internal fun LazyListScope.dishInflationTab(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = D3Colors.DarkBgCard,
-                    border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                    color = LedgeKitDesign.colors.surfacePrimary,
+                    border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(Modifier.padding(11.dp)) {
                         Text("Tracked Dishes", color = LedgeKitDesign.colors.textSecondary, fontSize = 10.sp)
-                        Text("${inflationStats.size}", color = D3Colors.DarkTextPrimary, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("${inflationStats.size}", color = LedgeKitDesign.colors.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = D3Colors.DarkBgCard,
-                    border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                    color = LedgeKitDesign.colors.surfacePrimary,
+                    border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(Modifier.padding(11.dp)) {
@@ -348,7 +347,7 @@ internal fun LazyListScope.dishInflationTab(
                 if (topHike != null && topHike.pctChange > 0.5) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = D3Colors.DarkBgCard,
+                        color = LedgeKitDesign.colors.surfacePrimary,
                         border = BorderStroke(0.8.dp, Color(0xFFEF4444).copy(alpha = 0.45f)),
                         modifier = Modifier.weight(1.2f)
                     ) {
@@ -383,8 +382,8 @@ internal fun LazyListScope.dishInflationTab(
         item {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = D3Colors.DarkBgCard,
-                border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                color = LedgeKitDesign.colors.surfacePrimary,
+                border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
@@ -414,8 +413,8 @@ internal fun LazyListScope.dishInflationTab(
             }
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = D3Colors.DarkBgCard,
-                border = BorderStroke(if (isOpen) 1.dp else 0.7.dp, if (isOpen) badgeColor else D3Colors.DarkBorderStrong),
+                color = LedgeKitDesign.colors.surfacePrimary,
+                border = BorderStroke(if (isOpen) 1.dp else 0.7.dp, if (isOpen) badgeColor else LedgeKitDesign.colors.borderPrimary),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onExpandedKeyChange(if (isOpen) null else stat.key) }
@@ -429,7 +428,7 @@ internal fun LazyListScope.dishInflationTab(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stat.dishName,
-                                color = D3Colors.DarkTextPrimary,
+                                color = LedgeKitDesign.colors.textPrimary,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -478,7 +477,7 @@ internal fun LazyListScope.dishInflationTab(
                         )
                     }
                     if (isOpen) {
-                        HorizontalDivider(color = D3Colors.DarkBorderStrong, thickness = 0.7.dp)
+                        HorizontalDivider(color = LedgeKitDesign.colors.borderPrimary, thickness = 0.7.dp)
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             stat.points.reversed().forEach { pt ->
                                 Row(
@@ -492,7 +491,7 @@ internal fun LazyListScope.dishInflationTab(
                                     )
                                     Text(
                                         text = "${formatINR(pt.unitPrice)} / unit",
-                                        color = D3Colors.DarkTextPrimary,
+                                        color = LedgeKitDesign.colors.textPrimary,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -572,8 +571,8 @@ internal fun LazyListScope.orderVaultWrappedTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(D3Colors.DarkBgCard)
-                    .border(1.dp, D3Colors.DarkBorderStrong, RoundedCornerShape(16.dp))
+                    .background(LedgeKitDesign.colors.surfacePrimary)
+                    .border(1.dp, LedgeKitDesign.colors.borderPrimary, RoundedCornerShape(16.dp))
                     .padding(16.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -592,7 +591,7 @@ internal fun LazyListScope.orderVaultWrappedTab(
                             )
                             Text(
                                 text = periodLabel,
-                                color = D3Colors.DarkTextPrimary,
+                                color = LedgeKitDesign.colors.textPrimary,
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -616,24 +615,24 @@ internal fun LazyListScope.orderVaultWrappedTab(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = D3Colors.DarkBgElevated,
+                            color = LedgeKitDesign.colors.surfaceSecondary,
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(Modifier.padding(12.dp)) {
                                 Text("TOTAL SPENT", color = LedgeKitDesign.colors.textInfo, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text(formatINR(wrappedTotal), color = D3Colors.DarkTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                                Text("Avg ${formatINR(wrappedAvg)} / order", color = D3Colors.DarkTextSecondary, fontSize = 11.sp)
+                                Text(formatINR(wrappedTotal), color = LedgeKitDesign.colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Avg ${formatINR(wrappedAvg)} / order", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                             }
                         }
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = D3Colors.DarkBgElevated,
+                            color = LedgeKitDesign.colors.surfaceSecondary,
                             modifier = Modifier.weight(0.75f)
                         ) {
                             Column(Modifier.padding(12.dp)) {
                                 Text("ORDERS", color = LedgeKitDesign.colors.textSuccess, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text("${wrappedOrders.size}", color = D3Colors.DarkTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                                Text(topPlatform?.let { "${it.key} #1" } ?: "—", color = D3Colors.DarkTextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${wrappedOrders.size}", color = LedgeKitDesign.colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(topPlatform?.let { "${it.key} #1" } ?: "—", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }

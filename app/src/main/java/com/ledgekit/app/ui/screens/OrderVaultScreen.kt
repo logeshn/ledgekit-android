@@ -1,7 +1,6 @@
 package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.BuildConfig
-import com.ledgekit.app.ui.theme.D3Colors
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
@@ -101,6 +100,9 @@ fun OrderVaultScreen(
     var isFetchingAllApps by remember { mutableStateOf(false) }
     var fullSyncMode by remember { mutableStateOf(false) }
     var showAccountProfilesSheet by remember { mutableStateOf(false) }
+    var showVendorStatusSheet by remember { mutableStateOf(false) }
+    var pendingAutoSaveLoginPlatform by remember { mutableStateOf<VaultPlatform?>(null) }
+    var vendorStatusRefreshTick by remember { mutableIntStateOf(0) }
     var savedProfiles by remember(selectedPlatform) { mutableStateOf(OrderVaultAccountProfileStore.getProfiles(context, selectedPlatform)) }
     var multiAppCurrentIndex by remember { mutableIntStateOf(0) }
     var multiAppTotalCount by remember { mutableIntStateOf(VaultPlatform.entries.size) }
@@ -369,7 +371,7 @@ fun OrderVaultScreen(
     }
 
     Scaffold(
-        containerColor = D3Colors.DarkBgApp,
+        containerColor = LedgeKitDesign.colors.background,
         topBar = {
             val pendingSyncCount = remember(orders, syncedIds, syncStartDateMillis, includeAllOlder, existingTransactions) {
                 orders.count { o ->
@@ -378,14 +380,17 @@ fun OrderVaultScreen(
                         isOrderInSyncRange(o)
                 }
             }
-            val totalSavedAccountsCount = remember(savedProfiles, selectedPlatform) {
-                OrderVaultAccountProfileStore.getAllProfiles(context).size
+            val vendorStatuses = remember(savedProfiles, selectedPlatform, vendorStatusRefreshTick) {
+                OrderVaultAccountProfileStore.getAllVendorSessionStatuses(context)
             }
+            val totalSavedAccountsCount = vendorStatuses.sumOf { it.savedProfiles.size }
+            val loggedInVendorsCount = vendorStatuses.count { it.isEffectivelyLoggedIn }
             val isGuideActive = if (subTab == 1 && analyzeMode == 0) showOrdersSyncWalkthrough else showVaultGuideOverlay
             OrderVaultTopWorkspaceBar(
                 orderCount = orders.size,
                 pendingSyncCount = pendingSyncCount,
                 savedAccountsCount = totalSavedAccountsCount,
+                loggedInVendorsCount = loggedInVendorsCount,
                 subTab = subTab,
                 analyzeMode = analyzeMode,
                 highlightAnalyze = highlightAnalyze,
@@ -407,6 +412,10 @@ fun OrderVaultScreen(
                     showFetchDoneAnalyzeHint = false
                     dismissVaultGuide()
                 },
+                onOpenVendorLogins = {
+                    vendorStatusRefreshTick++
+                    showVendorStatusSheet = true
+                },
                 onToggleGuide = {
                     if (subTab == 1 && analyzeMode == 0) {
                         showOrdersSyncWalkthrough = !showOrdersSyncWalkthrough
@@ -421,7 +430,7 @@ fun OrderVaultScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(D3Colors.DarkBgApp)
+                .background(LedgeKitDesign.colors.background)
         ) {
             // ================= LAYER 1: CAPTURE (WEBVIEW STAYS MOUNTED SO IT NEVER REFRESHES!) =================
             Column(
@@ -710,6 +719,27 @@ fun OrderVaultScreen(
                             if (pendingPageLoadRef.get() != null && isPlatformUrlMatch(selectedPlatform, loadedUrl)) {
                                 pendingPageLoadRef.getAndSet(null)?.complete(loadedUrl)
                             }
+                            val targetLoginPlatform = pendingAutoSaveLoginPlatform
+                            val lowerUrl = loadedUrl.lowercase()
+                            val stillOnLoginScreen = lowerUrl.contains("/login") || lowerUrl.contains("/signin") || lowerUrl.contains("/auth/")
+                            if (targetLoginPlatform == selectedPlatform && !stillOnLoginScreen) {
+                                val cookies = OrderVaultAccountProfileStore.captureCurrentSessionCookies(targetLoginPlatform)
+                                if (OrderVaultAccountProfileStore.hasLikelyLoggedInSessionCookie(targetLoginPlatform, cookies)) {
+                                    val existing = OrderVaultAccountProfileStore.getProfiles(context, targetLoginPlatform)
+                                    val label = "${targetLoginPlatform.label} Account ${existing.size + 1}"
+                                    val created = OrderVaultAccountProfileStore.createProfileFromCurrentSession(
+                                        platform = targetLoginPlatform,
+                                        label = label,
+                                        ordersUrl = loadedUrl
+                                    )
+                                    if (created != null) {
+                                        savedProfiles = OrderVaultAccountProfileStore.saveProfile(context, created)
+                                        vendorStatusRefreshTick++
+                                        pendingAutoSaveLoginPlatform = null
+                                        lastCapturedMsg = "Saved ${targetLoginPlatform.label} login cookies ($label)"
+                                    }
+                                }
+                            }
                         },
                         isIncrementalFetch = !fullSyncMode
                     )
@@ -901,7 +931,48 @@ fun OrderVaultScreen(
             },
             onFetchAllProfiles = { list -> startMultiAccountFetch(selectedPlatform, list) },
             onSignOutForNewAccount = { switchAccountForCurrentPlatform() },
-            onDismiss = { showAccountProfilesSheet = false }
+            onDismiss = {
+                showAccountProfilesSheet = false
+                vendorStatusRefreshTick++
+            }
+        )
+    }
+
+    if (showVendorStatusSheet) {
+        val statuses = remember(savedProfiles, selectedPlatform, vendorStatusRefreshTick) {
+            OrderVaultAccountProfileStore.getAllVendorSessionStatuses(context)
+        }
+        OrderVaultVendorStatusSheet(
+            statuses = statuses,
+            onLoginVendor = { platform ->
+                stopAllFetching("Opening ${platform.label} login")
+                subTab = 0
+                selectedPlatformName = platform.name
+                savedProfiles = OrderVaultAccountProfileStore.getProfiles(context, platform)
+                pendingAutoSaveLoginPlatform = platform
+                val useDesktop = shouldUseDesktopUa(platform)
+                desktopMode = useDesktop
+                webViewRef?.let { wv ->
+                    wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
+                    wv.loadUrl(platform.loginUrl)
+                }
+                lastCapturedMsg = "Sign in to ${platform.label} • Cookies will save automatically"
+            },
+            onAddAnotherLogin = { platform ->
+                stopAllFetching("Adding ${platform.label} account")
+                subTab = 0
+                selectedPlatformName = platform.name
+                savedProfiles = OrderVaultAccountProfileStore.getProfiles(context, platform)
+                pendingAutoSaveLoginPlatform = platform
+                performSwitchAccountForPlatform(webViewRef, platform) { desktopMode = it }
+                lastCapturedMsg = "Sign in to next ${platform.label} account • Cookies will save automatically"
+            },
+            onManageVendor = { platform ->
+                selectedPlatformName = platform.name
+                savedProfiles = OrderVaultAccountProfileStore.getProfiles(context, platform)
+                showAccountProfilesSheet = true
+            },
+            onDismiss = { showVendorStatusSheet = false }
         )
     }
 }

@@ -140,7 +140,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
         modifier = Modifier
             .fillMaxSize()
             .zIndex(2f)
-            .background(D3Colors.DarkBgApp),
+            .background(LedgeKitDesign.colors.background),
         contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -483,7 +483,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         enabled = unsyncedOlderThan2Years.isNotEmpty(),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = D3Colors.DarkBgElevated,
+                            containerColor = LedgeKitDesign.colors.surfaceSecondary,
                             contentColor = Color(0xFF38BDF8)
                         ),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
@@ -650,8 +650,8 @@ internal fun OrderVaultOrdersAndSyncPanel(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = D3Colors.DarkBgCard,
-                    border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                    color = LedgeKitDesign.colors.surfacePrimary,
+                    border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
@@ -662,8 +662,8 @@ internal fun OrderVaultOrdersAndSyncPanel(
                 }
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = D3Colors.DarkBgCard,
-                    border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                    color = LedgeKitDesign.colors.surfacePrimary,
+                    border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
@@ -680,12 +680,12 @@ internal fun OrderVaultOrdersAndSyncPanel(
                 val grandTot = Money.fromPaise(orders.sumOf { Money.toPaise(it.amount) }).coerceAtLeast(1.0)
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = D3Colors.DarkBgCard,
-                    border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                    color = LedgeKitDesign.colors.surfacePrimary,
+                    border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Spend by Platform", color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("Spend by Platform", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         byPlatform.forEach { (plat, cnt, sum) ->
                             val frac = (sum / grandTot).toFloat().coerceIn(0.03f, 1f)
                             val pAccent = Color(
@@ -697,9 +697,9 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("$plat ($cnt)", color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                    Text(formatINR(sum), color = D3Colors.DarkTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(formatINR(sum), color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
+                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                                     Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(pAccent))
                                 }
                             }
@@ -782,7 +782,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
 
         if (filteredOrders.isEmpty()) {
             item {
-                Surface(shape = RoundedCornerShape(16.dp), color = D3Colors.DarkBgCard, modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(16.dp), color = LedgeKitDesign.colors.surfacePrimary, modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = if (orders.isEmpty()) "No orders captured yet. Switch to 'Capture', sign in once, and tap 'Fetch All Orders'."
                         else "No orders match your filter.",
@@ -804,8 +804,8 @@ internal fun OrderVaultOrdersAndSyncPanel(
                 )
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = if (isSelected) D3Colors.SignalPrimary.copy(alpha = 0.16f) else D3Colors.DarkBgCard,
-                    border = BorderStroke(if (isSelected) 1.2.dp else 0.7.dp, if (isSelected) D3Colors.SignalPrimary else D3Colors.DarkBorderStrong),
+                    color = if (isSelected) D3Colors.SignalPrimary.copy(alpha = 0.16f) else LedgeKitDesign.colors.surfacePrimary,
+                    border = BorderStroke(if (isSelected) 1.2.dp else 0.7.dp, if (isSelected) D3Colors.SignalPrimary else LedgeKitDesign.colors.borderPrimary),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable(enabled = !isSynced) {
@@ -832,7 +832,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(pColor))
                                 Text(
                                     text = o.restaurant,
-                                    color = D3Colors.DarkTextPrimary,
+                                    color = LedgeKitDesign.colors.textPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,

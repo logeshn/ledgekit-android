@@ -34,7 +34,6 @@ import com.ledgekit.app.data.VaultAccountProfile
 import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.D3SpringProgressBar
 import com.ledgekit.app.ui.components.d3SpringPress
-import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -44,6 +43,7 @@ internal fun OrderVaultTopWorkspaceBar(
     orderCount: Int,
     pendingSyncCount: Int,
     savedAccountsCount: Int,
+    loggedInVendorsCount: Int = 0,
     subTab: Int,
     analyzeMode: Int,
     highlightAnalyze: Boolean,
@@ -55,6 +55,7 @@ internal fun OrderVaultTopWorkspaceBar(
     onSelectCapture: () -> Unit,
     onSelectOrders: () -> Unit,
     onSelectInsights: () -> Unit,
+    onOpenVendorLogins: () -> Unit = {},
     onToggleGuide: () -> Unit
 ) {
     val cs = LedgeKitDesign.colors
@@ -115,6 +116,26 @@ internal fun OrderVaultTopWorkspaceBar(
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = if (loggedInVendorsCount > 0) successSoft else cs.surfaceSecondary,
+                border = BorderStroke(
+                    1.dp,
+                    if (loggedInVendorsCount > 0) Color.Transparent else cs.borderPrimary
+                ),
+                modifier = Modifier.d3SpringPress(pressedScale = 0.94f) { onOpenVendorLogins() }
+            ) {
+                Text(
+                    text = "Logins $loggedInVendorsCount/${VaultPlatform.entries.size}",
+                    color = if (loggedInVendorsCount > 0) successText else cs.textSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
                 )
             }
 
@@ -256,7 +277,7 @@ internal fun OrderVaultTopWorkspaceBar(
             D3SpringProgressBar(
                 progress = pageProgress / 100f,
                 color = Color(selectedPlatform.accentHex),
-                trackColor = D3Colors.DarkBgElevated,
+                trackColor = cs.surfaceSecondary,
                 height = 3.dp
             )
         } else {

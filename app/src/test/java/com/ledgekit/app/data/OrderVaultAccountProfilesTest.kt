@@ -1,6 +1,7 @@
 package com.ledgekit.app.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -54,5 +55,39 @@ class OrderVaultAccountProfilesTest {
         assertTrue(headers.any { it == "_is_logged_in=1; Path=/; Secure" })
         assertTrue(headers.any { it == "auth_tok=YWJj==; Domain=.swiggy.com; Path=/; Secure" })
         assertTrue(OrderVaultAccountProfileStore.buildCookieRestoreHeaders("", "swiggy.com").isEmpty())
+    }
+
+    @Test
+    fun hasLikelyLoggedInSessionCookie_distinguishesAuthCookiesFromAnonymousTrackers() {
+        assertFalse(
+            OrderVaultAccountProfileStore.hasLikelyLoggedInSessionCookie(
+                VaultPlatform.ZOMATO,
+                mapOf("https://www.zomato.com" to "_ga=GA1.2.123; _fbp=fb.1.456; csrf=abc")
+            )
+        )
+        assertTrue(
+            OrderVaultAccountProfileStore.hasLikelyLoggedInSessionCookie(
+                VaultPlatform.ZOMATO,
+                mapOf("https://www.zomato.com" to "_ga=GA1.2.123; zat=real_auth_token_123")
+            )
+        )
+        assertTrue(
+            OrderVaultAccountProfileStore.hasLikelyLoggedInSessionCookie(
+                VaultPlatform.SWIGGY,
+                mapOf("https://www.swiggy.com" to "_is_logged_in=1; _sid=xyz")
+            )
+        )
+        assertFalse(
+            OrderVaultAccountProfileStore.hasLikelyLoggedInSessionCookie(
+                VaultPlatform.SWIGGY,
+                mapOf("https://www.swiggy.com" to "_is_logged_in=0; _ga=GA1.1")
+            )
+        )
+        assertTrue(
+            OrderVaultAccountProfileStore.hasLikelyLoggedInSessionCookie(
+                VaultPlatform.PLUXEE,
+                mapOf("https://www.pluxee.in" to "pluxee_session=abc123; access_token=tok999")
+            )
+        )
     }
 }
