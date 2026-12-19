@@ -2,6 +2,7 @@ package com.ledgekit.app.ui.screens
 
 import android.webkit.CookieManager
 import android.webkit.WebStorage
+import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.data.VaultPlatform
 import java.net.URI
 
@@ -245,9 +246,89 @@ internal const val INTERCEPTOR_JS = """
 })();
 """
 
-internal fun buildFetchAllJs(platform: VaultPlatform): String = """
+internal fun extractKnownPlatformOrderIds(
+    platform: VaultPlatform,
+    orders: List<VaultOrder>,
+    limit: Int = 2500
+): Set<String> {
+    if (orders.isEmpty()) return emptySet()
+    val prefix = "${platform.name}_"
+    val out = LinkedHashSet<String>()
+    orders
+        .asSequence()
+        .filter { o ->
+            o.platform.equals(platform.label, ignoreCase = true) ||
+                o.platform.equals(platform.name, ignoreCase = true) ||
+                o.id.startsWith(prefix, ignoreCase = true)
+        }
+        .sortedByDescending { it.dateMillis }
+        .take(limit)
+        .forEach { o ->
+            val rawId = o.id.trim()
+            if (rawId.isNotEmpty()) {
+                out.add(rawId)
+                if (rawId.startsWith(prefix, ignoreCase = true)) {
+                    val stripped = rawId.substring(prefix.length).trim()
+                    if (stripped.isNotEmpty()) out.add(stripped)
+                }
+                if (platform == VaultPlatform.INSTAMART && rawId.startsWith("SWIGGY_", ignoreCase = true)) {
+                    val stripped = rawId.substring("SWIGGY_".length).trim()
+                    if (stripped.isNotEmpty()) out.add(stripped)
+                }
+            }
+        }
+    return out
+}
+
+private fun encodeJsStringArray(values: Collection<String>): String {
+    if (values.isEmpty()) return "[]"
+    return values.joinToString(prefix = "[", postfix = "]") { v ->
+        val escaped = v
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "")
+            .replace("\r", "")
+        "\"$escaped\""
+    }
+}
+
+internal fun buildFetchAllJs(
+    platform: VaultPlatform,
+    knownOrderIds: Set<String> = emptySet(),
+    fullSync: Boolean = false
+): String {
+    val incremental = !fullSync && knownOrderIds.isNotEmpty()
+    val knownIdsLiteral = if (incremental) encodeJsStringArray(knownOrderIds) else "[]"
+    val instamartFirstCount = if (incremental) 25 else 10000
+    return """
 (async function() {
   window.__ovStop = false;
+  window.__ovCaughtUp = false;
+  const incremental = $incremental;
+  const knownIds = new Set($knownIdsLiteral);
+  const extractObjOrderId = o => {
+    if (!o || typeof o !== 'object') return '';
+    const raw = o.order_id || o.orderId || o.order_job_id || o.job_id || o.dash_order_id ||
+      (o.order_details && (o.order_details.order_id || o.order_details.orderId)) || o.id || '';
+    return String(raw || '').trim();
+  };
+  const isKnownOrderId = rawId => {
+    if (!rawId) return false;
+    const s = String(rawId).trim();
+    return knownIds.has(s) || knownIds.has('${platform.name}_' + s);
+  };
+  const checkPageCaughtUp = ids => {
+    if (!incremental || !ids || !ids.length) return false;
+    let knownHits = 0;
+    for (const id of ids) {
+      if (isKnownOrderId(id)) knownHits++;
+    }
+    if (knownHits >= 2 || (ids.length === 1 && knownHits === 1) || (knownHits > 0 && knownHits === ids.length)) {
+      window.__ovCaughtUp = true;
+      return true;
+    }
+    return false;
+  };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const report = msg => {
     if (window.OrderVaultBridge) window.OrderVaultBridge.onSyncStatus(msg);
@@ -314,6 +395,10 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
       if (orders.some(isInstamartOrderObj)) hasInstamartOrders = true;
       if (markApiSucceeded || hasInstamartOrders) apiSucceeded = true;
       report(label + ': page ' + page + ' (' + totalOrders + ' orders)');
+      if (checkPageCaughtUp(orders.map(extractObjOrderId))) {
+        report(label + ': caught up at page ' + page + ' (' + totalOrders + ' checked)');
+        break;
+      }
 
       let nextCursor = '';
       if (root && (root.next_page_token || root.nextPageToken)) {
@@ -362,7 +447,7 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
         if (Array.isArray(root)) return root;
         return [];
       };
-      const bulkUrl = origin + '/api/instamart/orders?order_type=DASH&count=10000&from_time=' + nowMs;
+      const bulkUrl = origin + '/api/instamart/orders?order_type=DASH&count=$instamartFirstCount&from_time=' + nowMs;
       let gotBulk = false;
       let lastStatus = '';
       try {
@@ -374,9 +459,14 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
           const data = JSON.parse(txt);
           const orders = extractImOrders(data);
           if (orders.length > 0) {
-            gotBulk = true;
             apiSucceeded = true;
-            report('Instamart: captured ' + orders.length + ' orders');
+            const caughtUpBulk = checkPageCaughtUp(orders.map(extractObjOrderId));
+            if (!incremental || caughtUpBulk || orders.length < $instamartFirstCount) {
+              gotBulk = true;
+              report(caughtUpBulk
+                ? ('Instamart: caught up (' + orders.length + ' recent checked)')
+                : ('Instamart: captured ' + orders.length + ' orders'));
+            }
           } else {
             lastStatus = 'HTTP 200 (0 orders, keys: ' + Object.keys((data && data.data) || data || {}).slice(0, 4).join(',') + ')';
           }
@@ -415,6 +505,10 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
           total += orders.length;
           apiSucceeded = true;
           report('Instamart: page ' + page + ' (' + total + ' orders)');
+          if (checkPageCaughtUp(orders.map(extractObjOrderId))) {
+            report('Instamart: caught up at page ' + page + ' (' + total + ' checked)');
+            break;
+          }
           const last = orders[orders.length - 1] || {};
           const rawTs = last.ordered_time_in_seconds || last.order_time || last.created_at || last.placed_at || last.timestamp;
           let nextTime = 0;
@@ -485,6 +579,10 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
         apiSucceeded = true;
         totalFound += orderKeys.length;
         report('Zomato: page ' + page + ' (' + totalFound + ' orders found)');
+        if (checkPageCaughtUp(orderKeys)) {
+          report('Zomato: caught up at page ' + page + ' (' + totalFound + ' checked)');
+          break;
+        }
         const sections = data && data.sections && data.sections.SECTION_USER_ORDER_HISTORY;
         const totalPages = sections && sections.totalPages ? Number(sections.totalPages) : 0;
         if (sections && sections.hasMore === false) break;
@@ -523,7 +621,7 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
         };
 
         let lastShowing = getShowingText();
-        for (let p = 2; p <= 80 && !window.__ovStop; p++) {
+        for (let p = 2; p <= 80 && !window.__ovStop && !window.__ovCaughtUp; p++) {
           window.scrollTo(0, document.body.scrollHeight);
           await sleep(300);
           const nextBtn = findNextBtn();
@@ -591,7 +689,7 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
         try {
           let nextUrl = bReq.url;
           const seenBlinkit = new Set();
-          for (let page = 1; page <= 40 && nextUrl && !seenBlinkit.has(nextUrl) && !window.__ovStop; page++) {
+          for (let page = 1; page <= 40 && nextUrl && !seenBlinkit.has(nextUrl) && !window.__ovStop && !window.__ovCaughtUp; page++) {
             seenBlinkit.add(nextUrl);
             const resp = await fetch(nextUrl, {
               method: 'POST',
@@ -622,7 +720,7 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
     report('Loading older ${platform.label} orders...');
     let idleRounds = 0;
     let lastHeight = 0;
-    for (let step = 1; step <= 80 && !window.__ovStop; step++) {
+    for (let step = 1; step <= 80 && !window.__ovStop && !window.__ovCaughtUp; step++) {
       const btns = Array.from(document.querySelectorAll('button, a, div[role="button"]'));
       let clicked = false;
       for (const b of btns) {
@@ -705,8 +803,12 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
   }
 
   if (window.OrderVaultBridge) {
-    window.OrderVaultBridge.onSyncFinished(window.__ovStop ? 'Stopped' : 'Sync complete');
+    const doneMsg = window.__ovCaughtUp
+      ? 'Caught up (new orders synced)'
+      : (window.__ovStop ? 'Stopped' : 'Sync complete');
+    window.OrderVaultBridge.onSyncFinished(doneMsg);
   }
 })();
 """
+}
 

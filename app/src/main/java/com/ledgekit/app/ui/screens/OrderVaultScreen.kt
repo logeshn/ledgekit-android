@@ -103,6 +103,7 @@ fun OrderVaultScreen(
     var sessionCapturedNew by remember { mutableIntStateOf(0) }
     var isFetchingAll by remember { mutableStateOf(false) }
     var isFetchingAllApps by remember { mutableStateOf(false) }
+    var fullSyncMode by remember { mutableStateOf(false) }
     var multiAppCurrentIndex by remember { mutableIntStateOf(0) }
     var multiAppTotalCount by remember { mutableIntStateOf(VaultPlatform.entries.size) }
     var multiAppJob by remember { mutableStateOf<Job?>(null) }
@@ -274,7 +275,7 @@ fun OrderVaultScreen(
         isFetchingAll = true
         sessionCapturedNew = 0
         lastCapturedMsg = "Fetching ${selectedPlatform.label}... (Total: ${orders.size})"
-        webViewRef?.evaluateJavascript(buildFetchAllJs(selectedPlatform), null)
+        webViewRef?.evaluateJavascript(buildFetchAllJs(selectedPlatform, extractKnownPlatformOrderIds(selectedPlatform, orders), fullSyncMode), null)
     }
 
     DisposableEffect(Unit) {
@@ -329,7 +330,7 @@ fun OrderVaultScreen(
                     lastCapturedMsg = "Fetching ${platform.label} (${idx + 1}/${queue.size})..."
                     val syncDeferred = CompletableDeferred<String>()
                     pendingSyncDoneRef.set(syncDeferred)
-                    wv.evaluateJavascript(buildFetchAllJs(platform), null)
+                    wv.evaluateJavascript(buildFetchAllJs(platform, extractKnownPlatformOrderIds(platform, orders), fullSyncMode), null)
                     withTimeoutOrNull(25_000L) { syncDeferred.await() }
                     pendingSyncDoneRef.set(null)
                     if (!isFetchingAllApps) break
@@ -806,7 +807,8 @@ fun OrderVaultScreen(
                             if (isFetchingAllApps && isPlatformUrlMatch(selectedPlatform, loadedUrl)) {
                                 pendingPageLoadRef.getAndSet(null)?.complete(loadedUrl)
                             }
-                        }
+                        },
+                        isIncrementalFetch = !fullSyncMode
                     )
                     // Floating Fetch Action Pills: Fetch current app OR Fetch All Apps at once
                     OrderVaultFloatingFetchActions(
@@ -830,6 +832,8 @@ fun OrderVaultScreen(
                     lastCapturedMsg = lastCapturedMsg,
                     autoSyncEnabled = autoSyncEnabled,
                     desktopMode = desktopMode,
+                    fullSyncMode = fullSyncMode,
+                    onToggleFullSyncMode = { fullSyncMode = !fullSyncMode },
                     onToggleAutoSync = {
                         autoSyncEnabled = !autoSyncEnabled
                         OrderVaultStore.setAutoSyncEnabled(context, autoSyncEnabled)

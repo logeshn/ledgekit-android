@@ -44,9 +44,11 @@ internal fun OrderVaultWebView(
     onPurgeFailedOrderIds: (Set<String>) -> Unit = {},
     onSyncStatus: (String) -> Unit,
     onSyncFinished: (String) -> Unit,
-    onPageLoaded: (String) -> Unit = {}
+    onPageLoaded: (String) -> Unit = {},
+    isIncrementalFetch: Boolean = true
 ) {
     val currentPlatform by rememberUpdatedState(platform)
+    val currentIncremental by rememberUpdatedState(isIncrementalFetch)
     val currentCallback by rememberUpdatedState(onOrdersCaptured)
     val currentPurgeFailed by rememberUpdatedState(onPurgeFailedOrderIds)
     val currentStatus by rememberUpdatedState(onSyncStatus)
@@ -115,7 +117,13 @@ internal fun OrderVaultWebView(
                         onOrdersCaptured = { parsed, mergeRes -> currentCallback(parsed, mergeRes) },
                         onPurgeFailed = { ids -> currentPurgeFailed(ids) },
                         onStatus = { msg -> currentStatus(msg) },
-                        onFinished = { msg -> currentFinished(msg) }
+                        onFinished = { msg -> currentFinished(msg) },
+                        isIncrementalFetch = { currentIncremental },
+                        onCaughtUp = {
+                            if (!isReleased.get()) {
+                                evaluateJavascript("window.__ovCaughtUp = true; window.__ovStop = true;", null)
+                            }
+                        }
                     ),
                     "OrderVaultBridge"
                 )
@@ -444,7 +452,9 @@ internal class OrderVaultJsBridge(
     private val onOrdersCaptured: (List<VaultOrder>, VaultMergeResult) -> Unit,
     private val onPurgeFailed: (Set<String>) -> Unit,
     private val onStatus: (String) -> Unit,
-    private val onFinished: (String) -> Unit
+    private val onFinished: (String) -> Unit,
+    private val isIncrementalFetch: () -> Boolean = { true },
+    private val onCaughtUp: () -> Unit = {}
 ) {
     @JavascriptInterface
     fun onApiResponse(url: String, body: String) {
@@ -476,7 +486,11 @@ internal class OrderVaultJsBridge(
                 val rejCount = failedIds.size
                 val mergeRes = OrderVaultStore.mergeOrdersDetailedSuspend(appContext, parsed)
                 AppLogger.vault("[$platformLabel] OK ${bodyLen}B -> parsed=${parsed.size}, new=${mergeRes.newlyAddedCount}, upd=${mergeRes.updatedCount}, rej=$rejCount | $url")
-                postToUi { onOrdersCaptured(parsed, mergeRes) }
+                val caughtUp = isIncrementalFetch() && parsed.size >= 2 && mergeRes.newlyAddedCount == 0
+                postToUi {
+                    onOrdersCaptured(parsed, mergeRes)
+                    if (caughtUp) onCaughtUp()
+                }
             } else {
                 val isOrderEndpoint = url.contains("/order", ignoreCase = true) ||
                     url.contains("order_history", ignoreCase = true) ||

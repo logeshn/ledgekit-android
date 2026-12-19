@@ -43,6 +43,8 @@ internal fun OrderVaultFloatingControlDock(
     lastCapturedMsg: String,
     autoSyncEnabled: Boolean,
     desktopMode: Boolean,
+    fullSyncMode: Boolean = false,
+    onToggleFullSyncMode: () -> Unit = {},
     onToggleAutoSync: () -> Unit,
     onGoBack: () -> Unit,
     onGoForward: () -> Unit,
@@ -81,7 +83,25 @@ internal fun OrderVaultFloatingControlDock(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (fullSyncMode) TactileVelocityTokens.pastelBlueBg() else fetchCs.surfaceSecondary,
+                    border = BorderStroke(
+                        1.dp,
+                        if (fullSyncMode) TactileVelocityTokens.pastelBlueText().copy(alpha = 0.45f) else fetchCs.borderPrimary
+                    ),
+                    modifier = Modifier.d3SpringPress(pressedScale = 0.94f) { onToggleFullSyncMode() }
+                ) {
+                    Text(
+                        text = if (fullSyncMode) "Full Sync" else "New Only",
+                        color = if (fullSyncMode) TactileVelocityTokens.pastelBlueText() else fetchCs.textSecondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                }
+                Spacer(Modifier.width(5.dp))
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = if (autoSyncEnabled) TactileVelocityTokens.pastelGreenBg() else fetchCs.surfaceSecondary,
