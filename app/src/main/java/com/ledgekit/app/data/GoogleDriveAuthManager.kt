@@ -42,9 +42,21 @@ object GoogleDriveAuthManager {
         Scope("https://www.googleapis.com/auth/drive.appdata")
     )
 
+    val GMAIL_READONLY_SCOPE: Scope = Scope("https://www.googleapis.com/auth/gmail.readonly")
+
     fun buildAuthorizationRequest(): AuthorizationRequest {
         return AuthorizationRequest.builder()
             .setRequestedScopes(REQUIRED_SCOPES)
+            .build()
+    }
+
+    /**
+     * Incremental read-only Gmail authorization requested ONLY when the user taps "Scan Gmail".
+     * Normal Drive backup sign-in never requests Gmail access.
+     */
+    fun buildGmailAuthorizationRequest(): AuthorizationRequest {
+        return AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope("email"), GMAIL_READONLY_SCOPE))
             .build()
     }
 

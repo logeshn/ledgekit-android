@@ -1,8 +1,10 @@
 package com.ledgekit.app.ui.screens
 
+import android.app.Activity
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -60,6 +63,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.AssociatedTitleEntity
 import com.ledgekit.app.data.CategoryEntity
+import com.ledgekit.app.data.GmailTransactionReader
+import com.ledgekit.app.data.GmailUnauthorizedException
+import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.ReviewableStatementItem
 import com.ledgekit.app.data.StatementExtractionResult
@@ -122,6 +128,9 @@ fun StatementImportScreen(
     }
 
     var showPasteDialog by remember { mutableStateOf(false) }
+    var showGmailDialog by remember { mutableStateOf(false) }
+    var pendingGmailLookbackDays by remember { mutableStateOf(30) }
+    var parsingStatusMessage by remember { mutableStateOf("Reading statement on-device…") }
     var editingItem by remember { mutableStateOf<ReviewableStatementItem?>(null) }
     var splittingItem by remember { mutableStateOf<ReviewableStatementItem?>(null) }
     var showBulkTagDialog by remember { mutableStateOf(false) }
@@ -225,6 +234,118 @@ fun StatementImportScreen(
         }
     }
 
+    fun runGmailScanWithToken(accessToken: String, lookbackDays: Int) {
+        scope.launch {
+            parsingStatusMessage = "Scanning Gmail (last $lookbackDays days)…"
+            isParsing = true
+            try {
+                val result = GmailTransactionReader.fetchTransactions(
+                    accessToken = accessToken,
+                    lookbackDays = lookbackDays
+                )
+                val reconciled = withContext(Dispatchers.Default) {
+                    StatementImportReconciler.reconcile(
+                        entries = result.entries,
+                        existingTransactions = existingTransactions,
+                        wallets = wallets,
+                        categories = categories,
+                        associatedTitles = associatedTitles,
+                        defaultWalletId = globalWalletId
+                    )
+                }
+                sourceLabel = "Gmail Scan (Last ${lookbackDays}d)"
+                loadedFileName = "${result.entries.size} found from ${result.scannedMessages} email(s)"
+                warnings = result.warnings
+                items = reconciled
+                loadedLiveIds = emptySet()
+                activeFilter = StatementFilter.ALL
+                ignoreIncome = false
+                ignoreExpense = false
+                if (result.entries.isEmpty()) {
+                    Toast.makeText(
+                        context,
+                        result.warnings.firstOrNull() ?: "No transaction emails found.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            } catch (e: GmailUnauthorizedException) {
+                Toast.makeText(context, e.message ?: "Gmail permission required.", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(
+                    context,
+                    "Gmail scan failed: ${e.message ?: "Check internet connection"}",
+                    Toast.LENGTH_LONG
+                ).show()
+            } finally {
+                isParsing = false
+                parsingStatusMessage = "Reading statement on-device…"
+            }
+        }
+    }
+
+    val gmailAuthLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        onRelockRestored()
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            try {
+                val authResult = GoogleDriveAuthManager
+                    .getAuthorizationClient(context)
+                    .getAuthorizationResultFromIntent(result.data)
+                val token = authResult.accessToken
+                if (!token.isNullOrBlank()) {
+                    runGmailScanWithToken(token, pendingGmailLookbackDays)
+                } else {
+                    Toast.makeText(context, "Could not obtain Gmail access token.", Toast.LENGTH_LONG).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(
+                    context,
+                    e.message ?: "Gmail authorization failed.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        } else {
+            Toast.makeText(context, "Gmail authorization was cancelled.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun startGmailScan(lookbackDays: Int) {
+        pendingGmailLookbackDays = lookbackDays
+        showGmailDialog = false
+        onSuppressRelock()
+        val req = GoogleDriveAuthManager.buildGmailAuthorizationRequest()
+        GoogleDriveAuthManager.getAuthorizationClient(context)
+            .authorize(req)
+            .addOnSuccessListener { authResult ->
+                if (authResult.hasResolution()) {
+                    val pi = authResult.pendingIntent
+                    if (pi != null) {
+                        gmailAuthLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+                    } else {
+                        onRelockRestored()
+                        Toast.makeText(context, "Missing Gmail authorization prompt.", Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    onRelockRestored()
+                    val token = authResult.accessToken
+                    if (!token.isNullOrBlank()) {
+                        runGmailScanWithToken(token, lookbackDays)
+                    } else {
+                        Toast.makeText(context, "Could not obtain Gmail access token.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            .addOnFailureListener { err ->
+                onRelockRestored()
+                Toast.makeText(
+                    context,
+                    err.message ?: "Google Play Services authorization failed.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+    }
+
     fun launchFilePicker() {
         onSuppressRelock()
         filePickerLauncher.launch(
@@ -305,6 +426,9 @@ fun StatementImportScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showGmailDialog = true }) {
+                        Icon(Icons.Default.Email, contentDescription = "Scan Gmail transactions")
+                    }
                     IconButton(onClick = { showPasteDialog = true }) {
                         Icon(Icons.Default.ContentPaste, contentDescription = "Paste statement text")
                     }
@@ -403,7 +527,7 @@ fun StatementImportScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         CircularProgressIndicator()
-                        Text("Reading statement on-device…", fontWeight = FontWeight.SemiBold)
+                        Text(parsingStatusMessage, fontWeight = FontWeight.SemiBold)
                         Text(
                             "Nothing is added automatically — you'll review every entry first.",
                             style = MaterialTheme.typography.bodySmall,
@@ -419,6 +543,7 @@ fun StatementImportScreen(
                     warnings = warnings,
                     onPickFile = { launchFilePicker() },
                     onPasteText = { showPasteDialog = true },
+                    onScanGmail = { showGmailDialog = true },
                     onLoadLiveCaptured = ::loadLiveCapturedEntries
                 )
             }
@@ -744,6 +869,13 @@ fun StatementImportScreen(
                 splittingItem = null
                 Toast.makeText(context, "Split into ${parts.size} transactions", Toast.LENGTH_SHORT).show()
             }
+        )
+    }
+
+    if (showGmailDialog) {
+        GmailScanDialog(
+            onDismiss = { showGmailDialog = false },
+            onStartScan = { days -> startGmailScan(days) }
         )
     }
 

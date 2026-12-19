@@ -12,13 +12,19 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
@@ -214,27 +220,29 @@ internal fun CategoryIconPickerSection(
                 }
             }
 
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = cs.surfaceSecondary.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, cs.borderPrimary),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                visiblePackIcons.chunked(4).forEach { rowIcons ->
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        rowIcons.forEach { icon ->
-                            PackIconTile(
-                                icon = icon,
-                                isSelected = selectedPackIconId == icon.id,
-                                selectedColor = selectedColor,
-                                onClick = { onSelectPackIcon(icon.id) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        repeat(4 - rowIcons.size) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4),
+                    contentPadding = PaddingValues(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(232.dp)
+                ) {
+                    items(visiblePackIcons, key = { "pack_${it.id}" }) { icon ->
+                        PackIconTile(
+                            icon = icon,
+                            isSelected = selectedPackIconId == icon.id,
+                            selectedColor = selectedColor,
+                            onClick = { onSelectPackIcon(icon.id) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
@@ -267,30 +275,41 @@ internal fun CategoryIconPickerSection(
             val emojis = CategoryEmojiHelper.PREDEFINED_EMOJI_GROUPS
                 .getOrElse(selectedEmojiGroupIdx) { CategoryEmojiHelper.PREDEFINED_EMOJI_GROUPS.first() }
                 .second
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = cs.surfaceSecondary.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, cs.borderPrimary),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                emojis.forEach { em ->
-                    val isSel = selectedPackIconId == null && customEmoji == em
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isSel) selectedColor.copy(alpha = if (cs.isDark) 0.35f else 0.22f)
-                                else cs.surfaceSecondary
-                            )
-                            .border(
-                                width = if (isSel) 2.dp else 1.dp,
-                                color = if (isSel) selectedColor else cs.borderPrimary,
-                                shape = CircleShape
-                            )
-                            .clickable { onSelectEmoji(em) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(text = em, fontSize = 20.sp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 200.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(8.dp)
+                ) {
+                    emojis.forEach { em ->
+                        val isSel = selectedPackIconId == null && customEmoji == em
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isSel) selectedColor.copy(alpha = if (cs.isDark) 0.35f else 0.22f)
+                                    else cs.surfacePrimary
+                                )
+                                .border(
+                                    width = if (isSel) 2.dp else 1.dp,
+                                    color = if (isSel) selectedColor else cs.borderPrimary,
+                                    shape = CircleShape
+                                )
+                                .clickable { onSelectEmoji(em) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(text = em, fontSize = 20.sp)
+                        }
                     }
                 }
             }

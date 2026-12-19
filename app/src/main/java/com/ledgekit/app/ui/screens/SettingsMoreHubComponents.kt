@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import java.util.Locale
 
 internal data class MoreShortcutItem(
     val id: String,
@@ -417,9 +419,11 @@ internal fun MoreShortcutDock(items: List<MoreShortcutItem>) {
                             .clip(RoundedCornerShape(16.dp))
                             .clickable(onClick = item.onClick)
                     ) {
-                        Box(modifier = Modifier.padding(horizontal = 4.dp, vertical = 11.dp)) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
                             Column(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp, vertical = 11.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -447,18 +451,35 @@ internal fun MoreShortcutDock(items: List<MoreShortcutItem>) {
                                     textAlign = TextAlign.Center
                                 )
                             }
-                            if (!item.badge.isNullOrBlank() && item.badge != "0") {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = cs.textPrimary,
-                                    modifier = Modifier.align(Alignment.TopEnd)
+                            val rawBadge = item.badge?.trim().orEmpty()
+                            val displayBadge = rawBadge.toIntOrNull()?.let { count ->
+                                when {
+                                    count >= 10_000 -> "${count / 1000}k"
+                                    count >= 1_000 -> String.format(Locale.US, "%.1fk", count / 1000.0)
+                                        .replace(".0k", "k")
+                                    else -> count.toString()
+                                }
+                            } ?: rawBadge
+                            if (displayBadge.isNotBlank() && displayBadge != "0") {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(top = 5.dp, end = 5.dp)
+                                        .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
+                                        .clip(CircleShape)
+                                        .background(cs.textPrimary)
+                                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = item.badge,
+                                        text = displayBadge,
                                         color = cs.background,
                                         fontSize = 9.sp,
+                                        lineHeight = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        textAlign = TextAlign.Center
                                     )
                                 }
                             }

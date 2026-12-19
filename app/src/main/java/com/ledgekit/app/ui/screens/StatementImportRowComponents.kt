@@ -27,8 +27,12 @@ import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -39,9 +43,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -64,6 +71,7 @@ internal fun StatementImportEmptyView(
     warnings: List<String>,
     onPickFile: () -> Unit,
     onPasteText: () -> Unit,
+    onScanGmail: () -> Unit,
     onLoadLiveCaptured: (List<ParsedStatementEntry>, Set<String>) -> Unit
 ) {
     Column(
@@ -95,7 +103,7 @@ internal fun StatementImportEmptyView(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Supports PDF, CSV, Excel (.xlsx), TSV, HTML & text exports from Google Pay, BHIM, PhonePe, CRED, Paytm, Amazon Pay & bank statements.",
+            text = "Supports PDF, CSV, Excel (.xlsx), TSV, HTML, Gmail bank/receipt emails & exports from Google Pay, BHIM, PhonePe, CRED, Paytm, Amazon Pay & banks.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -123,6 +131,15 @@ internal fun StatementImportEmptyView(
             Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("Choose Statement File (PDF / CSV / XLSX)")
+        }
+        Spacer(Modifier.height(10.dp))
+        FilledTonalButton(
+            onClick = onScanGmail,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Scan Gmail for Bank & Receipt Emails")
         }
         Spacer(Modifier.height(10.dp))
         OutlinedButton(
@@ -341,4 +358,56 @@ internal fun StatementCandidateRow(
             }
         }
     }
+}
+
+
+@Composable
+internal fun GmailScanDialog(
+    onDismiss: () -> Unit,
+    onStartScan: (Int) -> Unit
+) {
+    var selectedDays by remember { mutableIntStateOf(30) }
+    val options = listOf(7 to "Last 7 days", 30 to "Last 30 days", 90 to "Last 90 days")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Default.Email, contentDescription = null) },
+        title = { Text("Scan Gmail Transactions", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Reads bank, credit card, UPI, and order receipt emails directly on your device using read-only Gmail access.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Nothing is added automatically — you review, split, tag, and approve every entry first.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    options.forEach { (days, label) ->
+                        FilterChip(
+                            selected = selectedDays == days,
+                            onClick = { selectedDays = days },
+                            label = { Text(label, fontSize = 12.sp) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onStartScan(selectedDays) }) {
+                Text("Scan Gmail")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }

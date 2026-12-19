@@ -49,7 +49,11 @@ object UpiNotificationCaptureStore {
         "com.axis.mobile" to "Axis Mobile",
         "com.msf.kbank.mobile" to "Kotak Bank",
         "com.google.android.apps.messaging" to "SMS",
-        "com.samsung.android.messaging" to "SMS"
+        "com.samsung.android.messaging" to "SMS",
+        "com.google.android.gm" to "Gmail",
+        "com.microsoft.office.outlook" to "Outlook",
+        "com.samsung.android.email.provider" to "Samsung Email",
+        "com.yahoo.mobile.client.android.mail" to "Yahoo Mail"
     )
 
     private val AMOUNT_REGEX = Regex(
