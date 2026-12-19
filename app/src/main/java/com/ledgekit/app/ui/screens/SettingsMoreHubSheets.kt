@@ -58,7 +58,7 @@ import com.ledgekit.app.data.AppDatabase
 import com.ledgekit.app.data.AutoBackupFrequency
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.FxRateStore
-import com.ledgekit.app.data.SpendAlert
+import com.ledgekit.app.data.SpendAlertItem
 import com.ledgekit.app.data.SpendAlertManager
 import com.ledgekit.app.data.SpendAlertSeverity
 import com.ledgekit.app.data.TransactionEntity
@@ -81,7 +81,7 @@ internal fun MoreHubModalSheet(
     isExportingPdf: Boolean,
     spendAlertsEnabled: Boolean,
     onSpendAlertsEnabledChange: (Boolean) -> Unit,
-    activeAlerts: List<SpendAlert>,
+    activeAlerts: List<SpendAlertItem>,
     onRequestNotifPermission: () -> Unit,
     screenPrivacyEnabled: Boolean,
     onScreenPrivacyChange: (Boolean) -> Unit,

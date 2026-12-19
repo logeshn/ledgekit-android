@@ -817,7 +817,7 @@ internal fun AddEditCategoryDialog(
                         ) {
                             if (filteredParentChoices.isEmpty()) {
                                 Text(
-                                    text = "No parent category matches "$parentQuery"",
+                                    text = "No parent category matches \"$parentQuery\"",
                                     color = cs.textSecondary,
                                     fontSize = 12.sp,
                                     modifier = Modifier.padding(12.dp)
