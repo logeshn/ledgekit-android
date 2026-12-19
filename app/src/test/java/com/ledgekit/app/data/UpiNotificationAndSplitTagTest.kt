@@ -138,16 +138,18 @@ class UpiNotificationAndSplitTagTest {
                     id = "real1",
                     packageName = "com.google.android.apps.messaging",
                     appLabel = "SMS",
-                    merchant = "SUMATHY",
+                    merchant = "dispute call 18001080",
                     amountPaise = 3_000L,
                     txType = TxType.EXPENSE,
-                    rawText = "ICICI Bank Credit Card XX0009 debited for INR 30.00 for UPI-124726571249-SUMATHY"
+                    rawText = "AX-ICICIT-S - ICICI Bank Credit Card XX0009 debited for INR 30.00 on 19-Dec-26 for UPI-124726571249-SUMATHY. To dispute call 18001080/SMS BLOCK 0009 to 9215676766"
                 )
             )
         )
         val loaded = UpiNotificationCaptureStore.deserializeQueue(raw)
         assertEquals(1, loaded.size)
         assertEquals("real1", loaded.first().id)
+        assertEquals("SUMATHY", loaded.first().merchant)
+        assertEquals("124726571249", loaded.first().referenceId)
     }
 
     @Test
