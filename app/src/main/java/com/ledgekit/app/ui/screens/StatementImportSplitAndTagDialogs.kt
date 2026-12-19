@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
@@ -56,11 +57,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ledgekit.app.data.AssociatedTitleEntity
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.ReviewableStatementItem
+import com.ledgekit.app.data.StatementImportReconciler
 import com.ledgekit.app.data.StatementSplitPart
+import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.CategoryIconBadge
@@ -249,6 +253,8 @@ internal fun SplitStatementItemDialog(
     categories: List<CategoryEntity>,
     currencySymbol: String,
     existingTagNames: List<String>,
+    existingTransactions: List<TransactionEntity> = emptyList(),
+    associatedTitles: List<AssociatedTitleEntity> = emptyList(),
     onDismiss: () -> Unit,
     onApplySplit: (List<StatementSplitPart>) -> Unit
 ) {
@@ -285,6 +291,16 @@ internal fun SplitStatementItemDialog(
         )
     }
     var expandedCatKey by remember(item) { mutableStateOf<Int?>(null) }
+    var activeTitleKey by remember(item) { mutableStateOf<Int?>(null) }
+    var categorySearch by remember(item, expandedCatKey) { mutableStateOf("") }
+    val allTitleSuggestions = remember(existingTransactions, associatedTitles, categories, isIncome) {
+        StatementImportReconciler.buildTitleSuggestions(
+            isIncome = isIncome,
+            categories = categories,
+            associatedTitles = associatedTitles,
+            existingTransactions = existingTransactions
+        )
+    }
 
     val allocatedPaise = legs.sumOf { parseAmountToPaise(it.amountText) }
     val remainingPaise = totalPaise - allocatedPaise
@@ -441,6 +457,7 @@ internal fun SplitStatementItemDialog(
                                 OutlinedTextField(
                                     value = leg.title,
                                     onValueChange = { v ->
+                                        activeTitleKey = leg.key
                                         legs = legs.map { if (it.key == leg.key) it.copy(title = v) else it }
                                     },
                                     label = { Text("Title", fontSize = 11.sp) },
@@ -460,6 +477,73 @@ internal fun SplitStatementItemDialog(
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.weight(1f)
                                 )
+                            }
+
+                            val titleQuery = leg.title.trim()
+                            val legSuggestions = remember(titleQuery, allTitleSuggestions, categoryById, activeTitleKey, leg.key) {
+                                if (activeTitleKey != leg.key || titleQuery.isBlank()) {
+                                    emptyList()
+                                } else {
+                                    allTitleSuggestions.filter { sug ->
+                                        !sug.title.equals(titleQuery, ignoreCase = true) &&
+                                            Money.relaxedSearchMatches(
+                                                titleQuery,
+                                                sug.title,
+                                                StatementImportReconciler.formatCategoryDisplayName(sug.categoryId, categoryById)
+                                            )
+                                    }.take(6)
+                                }
+                            }
+                            if (legSuggestions.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    legSuggestions.forEach { sug ->
+                                        val sugCat = categoryById[sug.categoryId]
+                                        val sugParent = sugCat?.parentCategoryId?.let { categoryById[it]?.name }
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = cs.actionPrimary.copy(alpha = 0.10f),
+                                            border = BorderStroke(1.dp, cs.actionPrimary.copy(alpha = 0.35f)),
+                                            modifier = Modifier.clickable {
+                                                legs = legs.map {
+                                                    if (it.key == leg.key) {
+                                                        it.copy(title = sug.title, categoryId = sug.categoryId)
+                                                    } else {
+                                                        it
+                                                    }
+                                                }
+                                                activeTitleKey = null
+                                            }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                if (sugCat != null) {
+                                                    CategoryIconBadge(
+                                                        iconKey = sugCat.iconKey,
+                                                        fallbackEmoji = CategoryEmojiHelper.emojiFor(sugCat),
+                                                        size = 15.dp,
+                                                        emojiFontSize = 10.sp,
+                                                        categoryName = sugCat.name,
+                                                        parentName = sugParent,
+                                                        isIncome = sugCat.isIncome
+                                                    )
+                                                }
+                                                Text(
+                                                    text = sug.title,
+                                                    color = cs.textInfo,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
 
                             // Category selector pill for this split leg
@@ -509,12 +593,53 @@ internal fun SplitStatementItemDialog(
                             }
 
                             AnimatedVisibility(visible = isCatOpen) {
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    matchingCategories.take(24).forEach { candidate ->
+                                val catQ = categorySearch.trim()
+                                val filteredCategories = remember(matchingCategories, categoryById, catQ) {
+                                    if (catQ.isBlank()) {
+                                        matchingCategories
+                                    } else {
+                                        matchingCategories.filter { c ->
+                                            val pName = c.parentCategoryId?.let { categoryById[it]?.name }.orEmpty()
+                                            Money.relaxedSearchMatches(catQ, pName, c.name)
+                                        }
+                                    }
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = categorySearch,
+                                        onValueChange = { categorySearch = it },
+                                        placeholder = { Text("Search categories…", fontSize = 12.sp) },
+                                        leadingIcon = {
+                                            Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        },
+                                        trailingIcon = {
+                                            if (categorySearch.isNotEmpty()) {
+                                                IconButton(onClick = { categorySearch = "" }, modifier = Modifier.size(28.dp)) {
+                                                    Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(15.dp))
+                                                }
+                                            }
+                                        },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    if (filteredCategories.isEmpty()) {
+                                        Text(
+                                            text = "No matching categories",
+                                            color = cs.textSecondary,
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.padding(vertical = 6.dp)
+                                        )
+                                    } else {
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(max = 180.dp)
+                                                .verticalScroll(rememberScrollState())
+                                        ) {
+                                            filteredCategories.forEach { candidate ->
                                         val isSel = candidate.id == leg.categoryId
                                         val candParent = candidate.parentCategoryId?.let { categoryById[it]?.name }
                                         val label = if (!candParent.isNullOrBlank()) "$candParent › ${candidate.name}" else candidate.name
@@ -553,6 +678,8 @@ internal fun SplitStatementItemDialog(
                                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
                                                     maxLines = 1
                                                 )
+                                                    }
+                                                }
                                             }
                                         }
                                     }

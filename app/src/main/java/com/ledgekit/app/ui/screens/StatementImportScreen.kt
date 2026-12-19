@@ -863,6 +863,8 @@ fun StatementImportScreen(
             categories = categories,
             currencySymbol = walletMap[target.selectedWalletId]?.currencySymbol ?: "₹",
             existingTagNames = existingTagNames,
+            existingTransactions = existingTransactions,
+            associatedTitles = associatedTitles,
             onDismiss = { splittingItem = null },
             onApplySplit = { parts ->
                 items = StatementImportReconciler.splitStatementItem(items, target.entry.id, parts)
