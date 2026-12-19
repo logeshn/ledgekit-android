@@ -14,7 +14,6 @@ import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.LedgeKitDesign
-import com.ledgekit.app.ui.components.D3SpringProgressBar
 import android.content.Context
 import android.widget.Toast
 import android.webkit.WebView
@@ -32,8 +31,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.CompletableDeferred
@@ -374,127 +371,50 @@ fun OrderVaultScreen(
     Scaffold(
         containerColor = D3Colors.DarkBgApp,
         topBar = {
-            Column(modifier = Modifier.background(D3Colors.DarkBgWindow)) {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = D3Colors.DarkBgWindow),
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = D3Colors.DarkTextPrimary)
-                        }
-                    },
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "OrderVault",
-                                color = D3Colors.DarkTextPrimary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(99.dp),
-                                color = if (isFetchingAll) Color(0xFF10B981).copy(alpha = 0.25f) else D3Colors.SignalPrimary.copy(alpha = 0.22f)
-                            ) {
-                                Text(
-                                    text = if (sessionCapturedNew > 0 && isFetchingAll) "${orders.size} (+$sessionCapturedNew)" else "${orders.size}",
-                                    color = if (isFetchingAll) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textInfo,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    },
-                    actions = {
-                        IconButton(
-                            onClick = {
-                                if (subTab == 1 && analyzeMode == 0) {
-                                    showOrdersSyncWalkthrough = !showOrdersSyncWalkthrough
-                                } else {
-                                    showVaultGuideOverlay = !showVaultGuideOverlay
-                                }
-                            },
-                            modifier = Modifier.size(30.dp)
-                        ) {
-                            val isGuideActive = if (subTab == 1 && analyzeMode == 0) showOrdersSyncWalkthrough else showVaultGuideOverlay
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = if (subTab == 1 && analyzeMode == 0) "Orders & Sync walkthrough" else "How OrderVault works",
-                                tint = if (isGuideActive) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        val ovCs = LedgeKitDesign.colors
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = ovCs.surfacePrimary,
-                            border = BorderStroke(
-                                width = if (highlightAnalyze) 1.4.dp else 1.dp,
-                                color = if (highlightAnalyze) LedgeKitDesign.colors.textSuccess.copy(alpha = analyzeGlowAlpha) else ovCs.borderPrimary
-                            ),
-                            modifier = Modifier.padding(end = 8.dp)
-                        ) {
-                            Row(modifier = Modifier.padding(3.dp)) {
-                                listOf("Capture" to 0, "Analyze" to 1).forEach { (lbl, idx) ->
-                                    val isSel = subTab == idx
-                                    val isAnalyzeSpotlight = idx == 1 && highlightAnalyze && !isSel
-                                    val activePillBg = if (ovCs.isDark) Color(0xFF1E3A5F) else Color(0xFFDCEBFF)
-                                    val activePillText = if (ovCs.isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
-                                    val tabBg by animateColorAsState(
-                                        targetValue = when {
-                                            isSel -> activePillBg
-                                            isAnalyzeSpotlight -> Color(0xFF10B981).copy(alpha = 0.25f + 0.35f * analyzeGlowAlpha)
-                                            else -> Color.Transparent
-                                        },
-                                        animationSpec = D3Springs.spec(D3SpringPreset.FADE),
-                                        label = "ovSubTabBg_$idx"
-                                    )
-                                    Surface(
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = tabBg,
-                                        border = if (isAnalyzeSpotlight) {
-                                            BorderStroke(1.2.dp, Color(0xFF34D399).copy(alpha = analyzeGlowAlpha))
-                                        } else null,
-                                        modifier = Modifier.d3SpringPress(pressedScale = 0.95f) {
-                                            subTab = idx
-                                            if (idx == 1) {
-                                                showFetchDoneAnalyzeHint = false
-                                                dismissVaultGuide()
-                                            }
-                                        }
-                                    ) {
-                                        Text(
-                                            text = lbl,
-                                            color = when {
-                                                isSel -> activePillText
-                                                isAnalyzeSpotlight -> Color(0xFF10B981)
-                                                else -> ovCs.textSecondary
-                                            },
-                                            fontSize = 11.sp,
-                                            fontWeight = if (isSel || isAnalyzeSpotlight) FontWeight.Bold else FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                )
-                if (subTab == 0 && pageProgress in 1..99) {
-                    D3SpringProgressBar(
-                        progress = pageProgress / 100f,
-                        color = Color(selectedPlatform.accentHex),
-                        trackColor = D3Colors.DarkBgElevated,
-                        height = 3.dp
-                    )
+            val pendingSyncCount = remember(orders, syncedIds, syncStartDateMillis, includeAllOlder, existingTransactions) {
+                orders.count { o ->
+                    !o.status.equals("Cancelled", ignoreCase = true) &&
+                        isOrderMissingFromLedger(o) &&
+                        isOrderInSyncRange(o)
                 }
             }
+            val totalSavedAccountsCount = remember(savedProfiles, selectedPlatform) {
+                OrderVaultAccountProfileStore.getAllProfiles(context).size
+            }
+            val isGuideActive = if (subTab == 1 && analyzeMode == 0) showOrdersSyncWalkthrough else showVaultGuideOverlay
+            OrderVaultTopWorkspaceBar(
+                orderCount = orders.size,
+                pendingSyncCount = pendingSyncCount,
+                savedAccountsCount = totalSavedAccountsCount,
+                subTab = subTab,
+                analyzeMode = analyzeMode,
+                highlightAnalyze = highlightAnalyze,
+                analyzeGlowAlpha = analyzeGlowAlpha,
+                isGuideActive = isGuideActive,
+                pageProgress = pageProgress,
+                selectedPlatform = selectedPlatform,
+                onBack = onBack,
+                onSelectCapture = { subTab = 0 },
+                onSelectOrders = {
+                    subTab = 1
+                    analyzeMode = 0
+                    showFetchDoneAnalyzeHint = false
+                    dismissVaultGuide()
+                },
+                onSelectInsights = {
+                    subTab = 1
+                    analyzeMode = 1
+                    showFetchDoneAnalyzeHint = false
+                    dismissVaultGuide()
+                },
+                onToggleGuide = {
+                    if (subTab == 1 && analyzeMode == 0) {
+                        showOrdersSyncWalkthrough = !showOrdersSyncWalkthrough
+                    } else {
+                        showVaultGuideOverlay = !showVaultGuideOverlay
+                    }
+                }
+            )
         }
     ) { padding ->
         Box(
@@ -615,6 +535,16 @@ fun OrderVaultScreen(
                         }
                     }
                 }
+
+                // Always-visible Active Account Strip (encrypted multi-account profiles)
+                OrderVaultActiveAccountStrip(
+                    platform = selectedPlatform,
+                    profiles = savedProfiles,
+                    onOpenAccounts = {
+                        savedProfiles = OrderVaultAccountProfileStore.getProfiles(context, selectedPlatform)
+                        showAccountProfilesSheet = true
+                    }
+                )
 
                 // Live Capture Telemetry HUD (smooth spring reveal during WebView fetch or Swiggy App capture)
                 AnimatedVisibility(
@@ -783,29 +713,24 @@ fun OrderVaultScreen(
                         },
                         isIncrementalFetch = !fullSyncMode
                     )
-                    // Floating Fetch Action Pills: Fetch current app OR Fetch All Apps at once
-                    OrderVaultFloatingFetchActions(
-                        selectedPlatform = selectedPlatform,
-                        isFetchingAll = isFetchingAll,
-                        isFetchingAllApps = isFetchingAllApps,
-                        multiAppCurrentIndex = multiAppCurrentIndex,
-                        multiAppTotalCount = multiAppTotalCount,
-                        onStartSingleAppFetch = { startSingleAppFetch() },
-                        onStartAllAppsFetch = { startAllAppsFetch() },
-                        onStopFetching = { reason -> stopAllFetching(reason) },
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 12.dp, bottom = 12.dp)
-                    )
                     }
                 }
 
                 // Tactile Floating Control Dock (Extracted to OrderVaultFloatingControlDock.kt)
                 OrderVaultFloatingControlDock(
+                    selectedPlatform = selectedPlatform,
+                    savedProfileCount = savedProfiles.size,
+                    isFetchingAll = isFetchingAll,
+                    isFetchingAllApps = isFetchingAllApps,
+                    multiAppCurrentIndex = multiAppCurrentIndex,
+                    multiAppTotalCount = multiAppTotalCount,
                     lastCapturedMsg = lastCapturedMsg,
                     autoSyncEnabled = autoSyncEnabled,
                     desktopMode = desktopMode,
                     fullSyncMode = fullSyncMode,
+                    onStartSingleAppFetch = { startSingleAppFetch() },
+                    onStartAllAppsFetch = { startAllAppsFetch() },
+                    onStopFetching = { reason -> stopAllFetching(reason) },
                     onToggleFullSyncMode = { fullSyncMode = !fullSyncMode },
                     onToggleAutoSync = {
                         autoSyncEnabled = !autoSyncEnabled
@@ -823,7 +748,6 @@ fun OrderVaultScreen(
                         }
                         lastCapturedMsg = "Opened ${selectedPlatform.label} sign-in page"
                     },
-                    onSwitchAccount = { savedProfiles = OrderVaultAccountProfileStore.getProfiles(context, selectedPlatform); showAccountProfilesSheet = true },
                     onToggleDesktopMode = {
                         desktopMode = !desktopMode
                         webViewRef?.let { wv ->
@@ -882,7 +806,6 @@ fun OrderVaultScreen(
                     wallets = wallets,
                     expenseCategories = expenseCategories,
                     analyzeMode = analyzeMode,
-                    onAnalyzeModeChange = { analyzeMode = it },
                     syncWalletId = syncWalletId,
                     syncCategoryId = syncCategoryId,
                     smartCategoryEnabled = smartCategoryEnabled,
