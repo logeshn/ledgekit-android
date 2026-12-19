@@ -12,29 +12,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.SaveAlt
-import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,7 +34,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -130,169 +120,44 @@ internal fun MoreHubModalSheet(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = sheet.title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold,
-                color = LedgeKitDesign.colors.textPrimary
-            )
+            if (sheet == MoreHubSheet.BACKUP) {
+                BackupHubSheetHeader(onReplayWalkthrough = onReplayWalkthrough)
+            } else {
+                Text(
+                    text = sheet.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = LedgeKitDesign.colors.textPrimary
+                )
+            }
 
             when (sheet) {
                 MoreHubSheet.BACKUP -> {
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    val shownName = state.userName?.takeIf {
-                                        it.isNotBlank() && !it.equals("Local User", ignoreCase = true)
-                                    }
-                                    Text(
-                                        text = when {
-                                            isLocalAccount && shownName != null -> "$shownName • Local-First Mode"
-                                            isLocalAccount -> "Local-First Mode (On-Device)"
-                                            else -> state.userName ?: "Google Account"
-                                        },
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = if (isLocalAccount) {
-                                            "All data stays on your phone • Google Drive optional"
-                                        } else {
-                                            state.userEmail.orEmpty()
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                TextButton(onClick = onSignOut) {
-                                    Text(if (isLocalAccount) "Connect" else "Disconnect")
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = onBackupDriveJson, modifier = Modifier.weight(1f)) { Text("Sync to Drive", fontSize = 12.sp) }
-                                FilledTonalButton(onClick = onRequestRestoreDrive, modifier = Modifier.weight(1f)) { Text("Restore Drive", fontSize = 12.sp) }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = onOpenEditName, modifier = Modifier.weight(1f)) { Text("Edit Name", fontSize = 12.sp) }
-                                OutlinedButton(onClick = onReplayWalkthrough, modifier = Modifier.weight(1f)) { Text("Walkthrough", fontSize = 12.sp) }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = if (hasCloudPassphrase) "Cloud Backup Encryption: Active" else "Cloud Backup Encryption: Off",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (hasCloudPassphrase) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "Optional passphrase to end-to-end encrypt Drive backups.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                TextButton(onClick = onOpenPassphrase) {
-                                    Text(if (hasCloudPassphrase) "Manage" else "Set")
-                                }
-                            }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Auto Drive Backup", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                Text("Last: $lastSyncStr", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AutoBackupFrequency.entries.forEach { freq ->
-                                    FilterChip(
-                                        selected = autoBackupFreq == freq,
-                                        onClick = {
-                                            onAutoBackupFreqChange(freq)
-                                            SpendAlertManager.setAutoBackupFrequency(ctx, freq)
-                                            Toast.makeText(ctx, "Auto Drive backup: ${freq.label}", Toast.LENGTH_SHORT).show()
-                                        },
-                                        label = { Text(freq.label, fontSize = 12.sp) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Payment & Bank Statements (PDF / CSV / Excel)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                            Button(
-                                onClick = {
-                                    onDismiss()
-                                    onOpenStatementImport()
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Import Payment Statement (Review & Select)", fontSize = 12.sp)
-                            }
-
-                            Text("Monthly Financial Report (.pdf)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilledTonalButton(enabled = !isExportingPdf, onClick = { onExportMonthlyPdf(YearMonth.now(), state.transactions) }, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(if (isExportingPdf) "Exporting…" else "This Month", fontSize = 11.sp)
-                                }
-                                OutlinedButton(enabled = !isExportingPdf, onClick = { onExportMonthlyPdf(YearMonth.now().minusMonths(1), state.transactions) }, modifier = Modifier.weight(1f)) {
-                                    Text("Last Month", fontSize = 11.sp)
-                                }
-                                OutlinedButton(enabled = !isExportingPdf, onClick = onOpenStatementExportOptions) {
-                                    Text("Options", fontSize = 11.sp)
-                                }
-                            }
-
-                            Text("Cashew Database (.sql)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = onImportCashewSql, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Text("Import .sql", fontSize = 12.sp)
-                                }
-                                FilledTonalButton(onClick = onExportCashewSql, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Text("Export .sql", fontSize = 12.sp)
-                                }
-                            }
-
-                            Text("LedgeKit Full Snapshot (.json)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilledTonalButton(onClick = onExportLocalJson, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Default.SaveAlt, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Text("Export JSON", fontSize = 12.sp)
-                                }
-                                OutlinedButton(onClick = onRequestRestoreLocalJson, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Text("Restore JSON", fontSize = 12.sp)
-                                }
-                            }
-
-                            Text("Spreadsheets & OrderVault (.csv)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilledTonalButton(onClick = onExportCsv, modifier = Modifier.weight(1f)) { Text("Export CSV", fontSize = 12.sp) }
-                                OutlinedButton(onClick = onImportCsv, modifier = Modifier.weight(1f)) { Text("Import CSV", fontSize = 12.sp) }
-                            }
-                        }
-                    }
+                    BackupHubContent(
+                        ctx = ctx,
+                        state = state,
+                        isLocalAccount = isLocalAccount,
+                        lastSyncStr = lastSyncStr,
+                        hasCloudPassphrase = hasCloudPassphrase,
+                        autoBackupFreq = autoBackupFreq,
+                        onAutoBackupFreqChange = onAutoBackupFreqChange,
+                        isExportingPdf = isExportingPdf,
+                        onSignOut = onSignOut,
+                        onBackupDriveJson = onBackupDriveJson,
+                        onRequestRestoreDrive = onRequestRestoreDrive,
+                        onOpenEditName = onOpenEditName,
+                        onOpenPassphrase = onOpenPassphrase,
+                        onOpenStatementImport = onOpenStatementImport,
+                        onExportMonthlyPdf = onExportMonthlyPdf,
+                        onOpenStatementExportOptions = onOpenStatementExportOptions,
+                        onImportCashewSql = onImportCashewSql,
+                        onExportCashewSql = onExportCashewSql,
+                        onExportLocalJson = onExportLocalJson,
+                        onRequestRestoreLocalJson = onRequestRestoreLocalJson,
+                        onExportCsv = onExportCsv,
+                        onImportCsv = onImportCsv,
+                        onDismiss = onDismiss
+                    )
                 }
 
                 MoreHubSheet.SECURITY -> {
