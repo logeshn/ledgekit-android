@@ -31,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import android.os.SystemClock
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -251,6 +253,12 @@ class MainActivity : FragmentActivity() {
             val navBackStackEntry by navController.currentBackStackEntryAsState()
             val currentRoute = navBackStackEntry?.destination?.route ?: LedgeKitRoute.Home.route
             val currentLedgeKitRoute = LedgeKitRoute.fromRoute(currentRoute)
+            val focusManager = LocalFocusManager.current
+            val keyboardController = LocalSoftwareKeyboardController.current
+            LaunchedEffect(currentRoute) {
+                focusManager.clearFocus(force = true)
+                keyboardController?.hide()
+            }
             val activeTabIndex = currentLedgeKitRoute.tabIndex
             val isTopLevelTab = activeTabIndex != null
 

@@ -53,6 +53,8 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlinx.coroutines.flow.Flow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.FeatureFlagsStore
 import java.time.Instant
@@ -270,6 +272,14 @@ fun HomeScreen(
     }
 
     val listState = rememberLazyListState()
+    val homeFocusManager = LocalFocusManager.current
+    val homeKeyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) {
+            homeFocusManager.clearFocus(force = true)
+            homeKeyboardController?.hide()
+        }
+    }
     LaunchedEffect(listState) {
         var prevIndex = listState.firstVisibleItemIndex
         var prevOffset = listState.firstVisibleItemScrollOffset
