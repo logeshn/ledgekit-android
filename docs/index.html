@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LedgeKit — Offline-First Expense Tracker for Android</title>
+  <meta name="description" content="LedgeKit is a local-first, AES-256 encrypted personal and business expense tracker for Android with statement import, budgets, split bills, and optional Google Drive backup." />
+  <style>
+    :root {
+      --bg: #f7f9fc;
+      --card: #ffffff;
+      --border: #dce3f9;
+      --ink: #0f172a;
+      --muted: #475569;
+      --accent: #4f6ef7;
+      --accent-soft: #eef2ff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 20px;
+    }
+    .nav {
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--ink);
+      text-decoration: none;
+      letter-spacing: -0.02em;
+    }
+    .nav-links {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .nav-links a:hover { color: var(--accent); }
+    main {
+      max-width: 900px;
+      margin: 32px auto 64px;
+      padding: 0 20px;
+    }
+    .hero {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 36px 32px;
+      box-shadow: 0 8px 30px rgba(15, 23, 42, 0.04);
+      margin-bottom: 24px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--green-soft);
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 32px;
+      line-height: 1.2;
+      letter-spacing: -0.03em;
+    }
+    .lead {
+      font-size: 16px;
+      color: var(--muted);
+      margin: 0 0 22px;
+      max-width: 680px;
+    }
+    .cta-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-block;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .btn-secondary {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 17px;
+    }
+    .card p, .section p, .section li {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14.5px;
+    }
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 26px 28px;
+      margin-bottom: 24px;
+    }
+    .section h2 {
+      margin: 0 0 10px;
+      font-size: 20px;
+    }
+    .section ul {
+      margin: 10px 0 0;
+      padding-left: 20px;
+    }
+    .section li { margin-bottom: 8px; }
+    code {
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    footer {
+      max-width: 900px;
+      margin: 0 auto 40px;
+      padding: 18px 20px 0;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <header>
+    <nav class="nav">
+      <a class="brand" href="./">LedgeKit</a>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#google-data">Google Permissions</a>
+        <a href="./PRIVACY_POLICY">Privacy Policy</a>
+        <a href="https://github.com/logeshn/ledgekit-android">GitHub</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <span class="badge">SQLCipher AES-256 • 100% Local-First Android App</span>
+      <h1>LedgeKit</h1>
+      <p class="lead">
+        LedgeKit is a privacy-first personal and small-business expense tracker for Android.
+        Track daily expenses, budgets, multi-wallet accounts, recurring bills, split bills, and bank or UPI statements—all stored locally in an encrypted database on your device with zero LedgeKit backend servers.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="./PRIVACY_POLICY">Read Privacy Policy</a>
+        <a class="btn btn-secondary" href="https://github.com/logeshn/ledgekit-android">View Source on GitHub</a>
+      </div>
+    </section>
+
+    <section id="features" class="grid">
+      <div class="card">
+        <h2>Encrypted Local Ledger</h2>
+        <p>Every wallet, transaction, budget, goal, and split bill is stored locally in an encrypted SQLite database (SQLCipher AES-256 wrapped by Android Keystore).</p>
+      </div>
+      <div class="card">
+        <h2>Statement &amp; Email Import</h2>
+        <p>Import PDF, CSV, Excel, UPI alerts, or optional read-only Gmail transaction emails on-device with duplicate detection, split-the-bill, multi-tagging, and review-before-add.</p>
+      </div>
+      <div class="card">
+        <h2>Budgets, Insights &amp; Tools</h2>
+        <p>Monthly spending analytics, category budgets, recurring subscriptions, debt &amp; loan tracking, mileage logs, and exportable PDF/CSV statements.</p>
+      </div>
+    </section>
+
+    <section id="google-data" class="section">
+      <h2>How LedgeKit Uses Optional Google Account Permissions</h2>
+      <p>LedgeKit works fully offline without signing in. Google sign-in is completely optional and only requests permissions for features you explicitly enable:</p>
+      <ul>
+        <li><strong>Google Drive Backup (<code>drive.appdata</code>):</strong> Stores your encrypted LedgeKit backup file strictly inside your own hidden Google Drive app data folder so you can restore your ledger across devices. LedgeKit cannot see or access any other files in your Google Drive.</li>
+        <li><strong>Optional Gmail Transaction Scan (<code>gmail.readonly</code>):</strong> Requested incrementally only when you tap <em>Scan Gmail</em> in Statement Import. Reads recent bank, card, UPI, and order receipt emails directly on your device so you can review and approve transactions before adding them. Email data is never sent to any external server, shared with third parties, or used for advertising.</li>
+      </ul>
+      <p style="margin-top: 12px;">
+        Full details on data access, retention, deletion, and Google API Limited Use compliance are available in the
+        <a href="./PRIVACY_POLICY" style="color: var(--accent); font-weight: 700;">LedgeKit Privacy Policy</a>.
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    <span>&copy; 2026 LedgeKit Android. All financial data stays on your device.</span>
+    <span>
+      <a href="./PRIVACY_POLICY">Privacy Policy</a> &middot;
+      <a href="https://github.com/logeshn/ledgekit-android/issues">Support &amp; Contact</a>
+    </span>
+  </footer>
+</body>
+</html>

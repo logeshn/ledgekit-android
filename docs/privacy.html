@@ -24,13 +24,21 @@
       line-height: 1.65;
     }
     main {
-      max-width: 760px;
+      max-width: 780px;
       margin: 0 auto;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 24px;
       padding: 32px 28px;
       box-shadow: 0 8px 30px rgba(15, 23, 42, 0.04);
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 8px;
     }
     .badge {
       display: inline-block;
@@ -41,10 +49,9 @@
       font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.02em;
-      margin-bottom: 12px;
     }
     h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -0.02em; }
-    h2 { margin: 28px 0 10px; font-size: 18px; color: var(--ink); }
+    h2 { margin: 26px 0 10px; font-size: 18px; color: var(--ink); }
     p, li { color: var(--muted); font-size: 15px; }
     ul { padding-left: 20px; }
     li { margin-bottom: 8px; }
@@ -58,55 +65,85 @@
     }
     a { color: var(--accent); text-decoration: none; font-weight: 600; }
     a:hover { text-decoration: underline; }
+    .callout {
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin: 14px 0;
+      color: var(--ink);
+      font-size: 14.5px;
+    }
     footer {
       margin-top: 32px;
       padding-top: 16px;
       border-top: 1px solid var(--border);
       font-size: 13px;
       color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
     }
   </style>
 </head>
 <body>
   <main>
-    <span class="badge">Local-First &amp; Encrypted</span>
+    <div class="topbar">
+      <span class="badge">Local-First &amp; Encrypted</span>
+      <a href="https://logeshn.github.io/ledgekit-android/">&larr; Back to LedgeKit Home</a>
+    </div>
     <h1>LedgeKit Privacy Policy</h1>
-    <p><strong>Effective Date:</strong> December 2026</p>
-    <p>LedgeKit ("the App") is a local-first personal and business expense tracker. Your financial data belongs to you and stays on your device.</p>
+    <p><strong>Effective Date:</strong> December 19, 2026</p>
+    <p>LedgeKit ("the App") is a local-first personal and small-business expense tracker for Android. Your financial data belongs solely to you and remains on your device.</p>
 
-    <h2>1. Data Storage &amp; Encryption</h2>
+    <h2>1. Data Storage, Encryption &amp; Zero Backend Servers</h2>
     <ul>
-      <li><strong>On-Device Storage:</strong> All wallets, transactions, budgets, goals, recurring bills, split bills, mileage logs, weight entries, and OrderVault records are stored locally on your device in an encrypted SQLite database (SQLCipher, wrapped by Android Keystore AES-256-GCM).</li>
-      <li><strong>No LedgeKit Servers:</strong> LedgeKit does not operate any backend servers and does not collect, sell, or transmit your financial records to the developer or third parties.</li>
+      <li><strong>On-Device Storage:</strong> All wallets, transactions, budgets, goals, recurring bills, split bills, mileage logs, weight entries, and OrderVault records are stored locally on your Android device in an encrypted SQLite database (SQLCipher AES-256, wrapped by Android Keystore AES-256-GCM).</li>
+      <li><strong>No LedgeKit Servers:</strong> LedgeKit does not operate backend servers and does not collect, sell, rent, or transmit your personal or financial data to the developer or any third party.</li>
+      <li><strong>No Advertising or Analytics SDKs:</strong> LedgeKit contains no third-party advertising networks, behavioral trackers, or telemetry SDKs.</li>
     </ul>
 
-    <h2>2. Optional Google Drive Backup</h2>
+    <h2>2. Optional Google Drive Backup (<code>drive.appdata</code>)</h2>
     <ul>
-      <li>If you explicitly sign in with Google to enable cloud backup, LedgeKit requests only the <code>email</code>, <code>profile</code>, and <code>drive.appdata</code> scopes.</li>
-      <li>Backups are stored strictly inside your own Google Drive hidden <code>appDataFolder</code>, isolated to your Google account, with optional passphrase encryption. You can revoke access or delete backups at any time from your Google Account settings.</li>
+      <li><strong>Data Accessed:</strong> If you explicitly enable Google Drive backup, LedgeKit requests <code>email</code>, <code>profile</code>, and <code>https://www.googleapis.com/auth/drive.appdata</code>.</li>
+      <li><strong>How It Is Used:</strong> Your email and display name are shown in Settings to confirm which Google account is connected. Backup files are uploaded strictly to your own hidden Google Drive <code>appDataFolder</code> (isolated to LedgeKit) with optional passphrase encryption so you can restore your ledger on another device.</li>
+      <li><strong>Scope Isolation:</strong> LedgeKit cannot view, read, modify, or delete any other files in your Google Drive.</li>
     </ul>
 
-    <h2>3. Optional Accessibility Service (Swiggy Order Capture)</h2>
+    <h2>3. Optional On-Device Gmail Transaction Scanning (<code>gmail.readonly</code>)</h2>
     <ul>
-      <li>LedgeKit offers an <strong>optional</strong> Android Accessibility Service (<code>SwiggyAccessibilityService</code>) that is disabled by default and requires explicit in-app disclosure consent and manual activation in Android Settings.</li>
-      <li>When enabled, it is strictly scoped to <code>in.swiggy.android</code> solely to read order history rows (merchant name, order amount, date, and items) for local expense logging in OrderVault.</li>
-      <li>It does <strong>not</strong> capture passwords, payment card details, OTPs, or content from any other app, and never transmits captured data off your device.</li>
+      <li><strong>Strictly Optional &amp; User-Initiated:</strong> LedgeKit requests the incremental read-only scope <code>https://www.googleapis.com/auth/gmail.readonly</code> only when you explicitly tap <em>Scan Gmail</em> inside Statement Import. Standard Google Drive backup sign-in never requests Gmail access.</li>
+      <li><strong>Data Accessed &amp; Processed Locally:</strong> LedgeKit queries recent bank, credit card, UPI, and order receipt emails (7, 30, or 90 days as chosen by you) directly from the Gmail REST API on your device to extract merchant names, amounts, dates, and reference numbers into a temporary review list.</li>
+      <li><strong>Review Before Add:</strong> Nothing is added to your ledger automatically. Raw email bodies are discarded immediately after local parsing and are never stored in the database, never uploaded to any external server, never shared with third parties, and never used to train generalized AI/ML models.</li>
     </ul>
 
-    <h2>4. On-Device Camera &amp; Odometer OCR</h2>
+    <h2>4. Google API Services User Data Policy (Limited Use Disclosure)</h2>
+    <div class="callout">
+      LedgeKit's use and transfer to any other app of information received from Google APIs will adhere to the
+      <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+      including the Limited Use requirements. Specifically, Google user data obtained via Drive or Gmail APIs is used strictly to provide user-requested backup/restore and on-device expense extraction inside LedgeKit, is never sold or transferred to third parties, and is never used for advertising.
+    </div>
+
+    <h2>5. Optional Notification &amp; Accessibility Capture</h2>
     <ul>
-      <li>When you scan an odometer photo in the Mileage Calculator, text recognition runs on-device using Google Play Services ML Kit. Temporary capture images are stored in app cache and are not uploaded to any server.</li>
+      <li><strong>Live UPI / Bank Notification Capture:</strong> Optional and disabled by default. When enabled in Android Notification Access settings, parses incoming payment alerts locally on-device into a review queue.</li>
+      <li><strong>On-Device Camera &amp; Odometer OCR:</strong> Runs locally via Google Play Services ML Kit; temporary capture images are never uploaded to any server.</li>
     </ul>
 
-    <h2>5. Split Bill Share Links</h2>
+    <h2>6. Data Retention, Deletion &amp; Revoking Access</h2>
     <ul>
-      <li>Shared split-bill links encode the group summary directly inside the URL fragment (<code>#...</code>). The static viewer page (<code>split.html</code>) decodes the link locally in your browser without sending data to a server.</li>
+      <li><strong>Local Data:</strong> You can delete individual transactions or wipe all local app data at any time from LedgeKit Settings or Android App Info.</li>
+      <li><strong>Google Access &amp; Cloud Backups:</strong> You can disconnect Google Sign-In inside LedgeKit, delete LedgeKit's hidden app data from Google Drive Settings (&rarr; Manage Apps &rarr; LedgeKit), and revoke OAuth permissions at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
     </ul>
 
-    <h2>6. Contact</h2>
-    <p>For privacy questions or data inquiries, open an issue on the <a href="https://github.com/logeshn/ledgekit-android/issues">LedgeKit GitHub repository</a>.</p>
+    <h2>7. Contact</h2>
+    <p>For privacy questions, support, or data inquiries, please open an issue on the <a href="https://github.com/logeshn/ledgekit-android/issues">LedgeKit GitHub repository</a>.</p>
 
-    <footer>&copy; 2026 LedgeKit Android. All data stays on-device.</footer>
+    <footer>
+      <span>&copy; 2026 LedgeKit Android. All data stays on-device.</span>
+      <a href="https://logeshn.github.io/ledgekit-android/">LedgeKit Home</a>
+    </footer>
   </main>
 </body>
 </html>
