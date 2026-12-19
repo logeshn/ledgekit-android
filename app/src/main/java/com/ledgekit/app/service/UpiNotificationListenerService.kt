@@ -14,6 +14,7 @@ import com.ledgekit.app.data.UpiNotificationCaptureStore
  *
  * Strictly privacy-first:
  * - Only inspects packages in [UpiNotificationCaptureStore.SUPPORTED_PACKAGES].
+ * - Skips promotional, ongoing, and group-summary notifications.
  * - NEVER auto-inserts into Room; items wait in the review queue until approved.
  */
 class UpiNotificationListenerService : NotificationListenerService() {
@@ -23,6 +24,7 @@ class UpiNotificationListenerService : NotificationListenerService() {
         val pkg = sbn.packageName ?: return
         if (pkg !in UpiNotificationCaptureStore.SUPPORTED_PACKAGES) return
         if (!UpiNotificationCaptureStore.isCaptureEnabled(applicationContext)) return
+        if (isNonTransactionalNotification(notification)) return
 
         val extras = notification.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
@@ -42,6 +44,15 @@ class UpiNotificationListenerService : NotificationListenerService() {
         UpiNotificationCaptureStore.enqueue(applicationContext, parsed)
     }
 
+    private fun isNonTransactionalNotification(notification: Notification): Boolean {
+        val isOngoingOrSummary = (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0 ||
+            (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0
+        val isPromoCategory = notification.category == Notification.CATEGORY_PROMO ||
+            notification.category == Notification.CATEGORY_RECOMMENDATION ||
+            notification.category == Notification.CATEGORY_SOCIAL
+        return isOngoingOrSummary || isPromoCategory
+    }
+
     companion object {
         fun isNotificationAccessGranted(context: Context): Boolean {
             val flat = Settings.Secure.getString(
@@ -49,7 +60,10 @@ class UpiNotificationListenerService : NotificationListenerService() {
                 "enabled_notification_listeners"
             ) ?: return false
             val target = ComponentName(context, UpiNotificationListenerService::class.java).flattenToString()
-            return flat.split(':').any { it.equals(target, ignoreCase = true) || it.contains(UpiNotificationListenerService::class.java.simpleName) }
+            return flat.split(':').any {
+                it.equals(target, ignoreCase = true) ||
+                    it.contains(UpiNotificationListenerService::class.java.simpleName)
+            }
         }
     }
 }

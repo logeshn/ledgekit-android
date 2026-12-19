@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
@@ -75,6 +76,7 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.ReviewableStatementItem
 import com.ledgekit.app.data.StatementImportReconciler
 import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.CategoryIconBadge
@@ -181,6 +183,7 @@ internal fun EditStatementItemDialog(
     associatedTitles: List<AssociatedTitleEntity> = emptyList(),
     sameUpiPeerCount: Int = 0,
     onDismiss: () -> Unit,
+    onSplitRequest: (() -> Unit)? = null,
     onSave: (ReviewableStatementItem, Boolean) -> Unit
 ) {
     val cs = LedgeKitDesign.colors
@@ -199,6 +202,7 @@ internal fun EditStatementItemDialog(
     val walletMap = remember(wallets) { wallets.associateBy { it.id } }
     val categoryById = remember(categories) { categories.associateBy { it.id } }
     val provenanceText = remember(item) { StatementImportReconciler.buildStatementProvenanceLine(item) }
+    val existingTagNames = remember(existingTransactions) { TransactionTagEngine.allTags(existingTransactions).map { it.first } }
 
     val matchingCategories = remember(categories, selectedType) {
         val isInc = selectedType == TxType.INCOME
@@ -397,6 +401,29 @@ internal fun EditStatementItemDialog(
                                 lineHeight = 16.sp
                             )
                         }
+                    }
+                }
+
+                if (onSplitRequest != null && item.entry.amountPaise >= 2L) {
+                    OutlinedButton(
+                        onClick = onSplitRequest,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.2.dp, cs.actionPrimary.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            Icons.Default.CallSplit,
+                            contentDescription = null,
+                            tint = cs.textInfo,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Split this bill into multiple categories / parts",
+                            color = cs.textInfo,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
 
@@ -661,6 +688,13 @@ internal fun EditStatementItemDialog(
                         }
                     )
                 }
+
+                // Multi-Tag Section (#tags)
+                StatementMultiTagSection(
+                    note = note,
+                    existingTagNames = existingTagNames,
+                    onNoteChange = { note = it }
+                )
 
                 // Notes Section + Statement Text & Quick Chips
                 StatementNotesSection(

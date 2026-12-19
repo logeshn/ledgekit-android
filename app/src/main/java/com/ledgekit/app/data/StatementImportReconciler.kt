@@ -94,6 +94,69 @@ object StatementImportReconciler {
     }
 
     /**
+     * Splits a single reviewable statement item into multiple categorized/tagged items
+     * in-place, assigning unique `entry.id` and `sourceOrderId` suffixes so Room dedupe
+     * accepts every split leg cleanly.
+     */
+    fun splitStatementItem(
+        items: List<ReviewableStatementItem>,
+        targetItemId: String,
+        parts: List<StatementSplitPart>
+    ): List<ReviewableStatementItem> {
+        val validParts = parts.filter { it.amountPaise > 0L }
+        if (validParts.size < 2) return items
+        return items.flatMap { existing ->
+            if (existing.entry.id != targetItemId) {
+                listOf(existing)
+            } else {
+                validParts.mapIndexed { idx, part ->
+                    val partNum = idx + 1
+                    val cleanTitle = part.title.trim().ifBlank { "${existing.editedTitle} ($partNum)" }
+                    val newEntry = existing.entry.copy(
+                        id = "${existing.entry.id}_split_$partNum",
+                        title = cleanTitle,
+                        amountPaise = part.amountPaise
+                    )
+                    existing.copy(
+                        entry = newEntry,
+                        sourceOrderId = "${existing.sourceOrderId}#split$partNum",
+                        selectedCategoryId = part.categoryId,
+                        editedTitle = cleanTitle,
+                        editedNote = part.note.trim(),
+                        isSelected = true
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Appends one or more `#tags` (via [TransactionTagEngine]) to the `editedNote`
+     * of every reviewable item in [targetItemIds].
+     */
+    fun applyTagsToItems(
+        items: List<ReviewableStatementItem>,
+        targetItemIds: Set<String>,
+        rawTags: List<String>
+    ): List<ReviewableStatementItem> {
+        val normalized = rawTags.mapNotNull { t ->
+            TransactionTagEngine.normalizeTag(t).takeIf { it.isNotEmpty() }
+        }.distinct()
+        if (targetItemIds.isEmpty() || normalized.isEmpty()) return items
+        return items.map { item ->
+            if (item.entry.id !in targetItemIds) {
+                item
+            } else {
+                var nextNote = item.editedNote
+                for (tag in normalized) {
+                    nextNote = TransactionTagEngine.appendTag(nextNote, tag)
+                }
+                item.copy(editedNote = nextNote)
+            }
+        }
+    }
+
+    /**
      * Title suggestion paired with its learned category/subcategory ID and frequency.
      */
     data class TitleCategorySuggestion(
@@ -498,12 +561,21 @@ object StatementImportReconciler {
         val extendedMatch = matchExtendedHeuristics(detailsLower, isIncome, pool)
         if (extendedMatch != null) return extendedMatch.id
 
-        // 5. Fallback to first matching income/expense category
+        // 5. Fallback to an Other / Misc / General / Uncategorized category (never arbitrary alphabetical first like Accessories)
         val fallback = pool.firstOrNull {
-            it.name.equals("Other", ignoreCase = true) ||
-                it.name.equals("Other Income", ignoreCase = true) ||
-                it.name.equals("General", ignoreCase = true) ||
-                it.name.equals("Uncategorized", ignoreCase = true)
+            val n = it.name.trim()
+            n.equals("Other", ignoreCase = true) ||
+                n.equals("Others", ignoreCase = true) ||
+                n.equals("Misc", ignoreCase = true) ||
+                n.equals("Miscellaneous", ignoreCase = true) ||
+                n.equals("Other Expense", ignoreCase = true) ||
+                n.equals("Other Expenses", ignoreCase = true) ||
+                n.equals("Other Income", ignoreCase = true) ||
+                n.equals("General", ignoreCase = true) ||
+                n.equals("Uncategorized", ignoreCase = true)
+        } ?: pool.firstOrNull {
+            val n = it.name.lowercase(Locale.US)
+            it.parentCategoryId == null && ("other" in n || "misc" in n || "uncategor" in n)
         } ?: pool.firstOrNull { it.parentCategoryId == null } ?: pool.first()
         return fallback.id
     }
@@ -541,11 +613,18 @@ object StatementImportReconciler {
                     CategoryMatcher.findFirst(arrayOf("Shopping", "Online Shopping"), pool)
                 detailsLower.contains("mess") || detailsLower.contains("cafe") ||
                     detailsLower.contains("food") || detailsLower.contains("snacks") ||
-                    detailsLower.contains("bakery") || detailsLower.contains("hotel") ->
-                    CategoryMatcher.findFirst(arrayOf("Food", "Dining", "Snacks"), pool)
+                    detailsLower.contains("bakery") || detailsLower.contains("hotel") ||
+                    detailsLower.contains("chai") || detailsLower.contains("tea") ||
+                    detailsLower.contains("coffee") || detailsLower.contains("puff") ||
+                    detailsLower.contains("bonda") || detailsLower.contains("vada") ||
+                    detailsLower.contains("samosa") ->
+                    CategoryMatcher.findFirst(arrayOf("Snacks", "Tea & Coffee", "Food", "Dining"), pool)
                 detailsLower.contains("fuels") || detailsLower.contains("petrol") ||
-                    detailsLower.contains("hpcl") || detailsLower.contains("bpcl") ->
-                    CategoryMatcher.findFirst(arrayOf("Fuel", "Transport"), pool)
+                    detailsLower.contains("pump") || detailsLower.contains("indian oil") ||
+                    detailsLower.contains("iocl") || detailsLower.contains("bharat petroleum") ||
+                    detailsLower.contains("hpcl") || detailsLower.contains("bpcl") ||
+                    detailsLower.contains("nayara") || detailsLower.contains("shell") ->
+                    CategoryMatcher.findFirst(arrayOf("Fuel", "Petrol", "Vehicle & Fuel", "Transport"), pool)
                 else -> null
             }
         }

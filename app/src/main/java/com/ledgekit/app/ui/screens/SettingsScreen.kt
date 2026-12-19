@@ -120,6 +120,7 @@ fun SettingsScreen(
     val ctx = LocalContext.current
     val settingsScope = rememberCoroutineScope()
     var isExportingPdf by remember { mutableStateOf(false) }
+    var showStatementExportOptions by remember { mutableStateOf(false) }
     var hasCloudPassphrase by remember(ctx) { mutableStateOf(GoogleDriveAuthManager.hasBackupPassphrase(ctx)) }
     var orderVaultWebCaptureEnabled by remember(ctx) { mutableStateOf(FeatureFlagsStore.isOrderVaultWebCaptureEnabled(ctx)) }
     var mileageEnabled by remember(ctx) { mutableStateOf(FeatureFlagsStore.isMileageModuleEnabled(ctx)) }
@@ -497,15 +498,14 @@ fun SettingsScreen(
                     }
 
                     // Row 4: Monthly Financial Statement PDF Export (100% On-Device)
-                    val exportMonthlyPdf: (YearMonth) -> Unit = { ym ->
+                    val exportMonthlyPdf: (YearMonth, List<com.ledgekit.app.data.TransactionEntity>) -> Unit = { ym, filteredTxs ->
                         isExportingPdf = true
                         val walletsSnap = state.wallets
                         val categoriesSnap = state.categories
-                        val txsSnap = state.transactions
                         settingsScope.launch {
                             val res = runCatching {
                                 withContext(Dispatchers.IO) {
-                                    MonthlyReportPdfGenerator.generatePdfFile(ctx, walletsSnap, categoriesSnap, txsSnap, ym)
+                                    MonthlyReportPdfGenerator.generatePdfFile(ctx, walletsSnap, categoriesSnap, filteredTxs, ym)
                                 }
                             }
                             isExportingPdf = false
@@ -519,14 +519,29 @@ fun SettingsScreen(
                     }
                     Text("Monthly Financial Report (.pdf)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(enabled = !isExportingPdf, onClick = { exportMonthlyPdf(YearMonth.now()) }, modifier = Modifier.weight(1f)) {
+                        FilledTonalButton(enabled = !isExportingPdf, onClick = { exportMonthlyPdf(YearMonth.now(), state.transactions) }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (isExportingPdf) "Exporting…" else "This Month PDF", fontSize = 12.sp)
+                            Text(if (isExportingPdf) "Exporting…" else "This Month", fontSize = 12.sp)
                         }
-                        OutlinedButton(enabled = !isExportingPdf, onClick = { exportMonthlyPdf(YearMonth.now().minusMonths(1)) }, modifier = Modifier.weight(1f)) {
-                            Text("Last Month PDF", fontSize = 12.sp)
+                        OutlinedButton(enabled = !isExportingPdf, onClick = { exportMonthlyPdf(YearMonth.now().minusMonths(1), state.transactions) }, modifier = Modifier.weight(1f)) {
+                            Text("Last Month", fontSize = 12.sp)
                         }
+                        OutlinedButton(enabled = !isExportingPdf, onClick = { showStatementExportOptions = true }) {
+                            Text("Options", fontSize = 12.sp)
+                        }
+                    }
+                    if (showStatementExportOptions) {
+                        StatementExportOptionsDialog(
+                            wallets = state.wallets,
+                            transactions = state.transactions,
+                            isExporting = isExportingPdf,
+                            onDismiss = { showStatementExportOptions = false },
+                            onExport = { opts ->
+                                showStatementExportOptions = false
+                                exportMonthlyPdf(opts.yearMonth, filterTransactionsForStatementExport(state.transactions, opts))
+                            }
+                        )
                     }
                 }
             }

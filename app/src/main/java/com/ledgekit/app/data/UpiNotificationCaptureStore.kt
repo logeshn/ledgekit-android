@@ -24,7 +24,8 @@ data class PendingCapturedNotification(
     val txType: String,
     val referenceId: String = "",
     val rawText: String = "",
-    val timestampMillis: Long = System.currentTimeMillis()
+    val timestampMillis: Long = System.currentTimeMillis(),
+    val accountHint: String = ""
 )
 
 object UpiNotificationCaptureStore {
@@ -55,22 +56,82 @@ object UpiNotificationCaptureStore {
         """(?:₹|rs\.?|inr)\s*([0-9,]+(?:\.[0-9]{1,2})?)""",
         RegexOption.IGNORE_CASE
     )
-    private val UTR_REGEX = Regex(
-        """(?:utr|ref(?:erence)?|txn(?:\s*id)?|upi\s*ref)[:#\s-]*([A-Za-z0-9]{8,24})""",
+    private val BARE_BANK_AMOUNT_REGEX = Regex(
+        """\b(?:debited|credited)\s+(?:by|for)\s+([0-9,]+(?:\.[0-9]{1,2})?)\b""",
         RegexOption.IGNORE_CASE
+    )
+    private val UTR_PATTERNS = listOf(
+        Regex("""\bUPI-(\d{8,20})-[A-Za-z0-9]""", RegexOption.IGNORE_CASE),
+        Regex("""\bUPI/(?:P2A|P2M|P2P)/(\d{8,20})/""", RegexOption.IGNORE_CASE),
+        Regex("""\bUPI[:\s]+(\d{8,20})\b""", RegexOption.IGNORE_CASE),
+        Regex("""(?:utr|ref(?:erence)?\s*(?:no\.?|id)?|refno|txn(?:\s*id)?|upi\s*ref(?:\s*no\.?)?)[:#\s-]*([A-Za-z0-9]{8,24})""", RegexOption.IGNORE_CASE)
     )
     private val DEBIT_KEYWORDS = listOf(
         "paid", "debited", "sent", "spent", "payment of", "charged", "withdrawn", "purchase"
     )
     private val CREDIT_KEYWORDS = listOf(
-        "received", "credited", "refund", "cashback", "deposited"
+        "received", "credited", "deposited", "refund of", "refund credited",
+        "reversal of", "cashback credited", "cashback received"
     )
     private val IGNORE_KEYWORDS = listOf(
-        "otp", "one time password", "verification code", "declined", "failed", "request from", "collect request", "reminder", "due on"
+        "otp", "one time password", "verification code", "declined", "failed",
+        "request from", "collect request", "has requested money", "requested money",
+        "on approving", "will be debited", "reminder", "due on", "is due by",
+        "total due", "minimum due", "pay total due", "overdue", "emi due",
+        "statement is sent", "unlock", "use code", "promo code", "coupon",
+        "offer", "get up to", "upto", "up to", "apply now", "avail now",
+        "recharge now", "shop now", "wishlist", "% off", "sale is here",
+        "biggest sale", "lifetime free", "endless rewards", "invite a friend",
+        "plan expired", "t&ca", "t&c", "click http", "https://", "http://",
+        "pay above", "on your mobile recharge", "cashback is yours", "cashback today",
+        "earn ₹", "earn rs", "earn points", "scratch card", "win ₹", "win rs",
+        "jackpot", "pre-approved", "loan offer", "credit limit", "cooling period",
+        "usage settings", "cancellation request", "ready to spend", "activated",
+        "no longer linked", "one-view", "consent", "kyc"
     )
+    private val BOILERPLATE_CUT_REGEX = Regex(
+        """(?i)(?:\.\s*|\s+)(?:to\s+dispute|if\s+not\s+you|if\s+not\s+u\?|not\s+you\??|sms\s+block|avl\s+limit|avl\s+lmt|avl\s+bal|cl\s+bal|total\s+bal|clrbal|acbal|bal\s*:|bal\s+inr|dial\s+1930|for\s+any\s+queries|for\s+help|refer\s+txn|revised\s+total\s+due|always\s+use)\b.*"""
+    )
+
+    // Structured Indian bank SMS merchant extractors (highest priority)
+    private val ICICI_UPI_CC_MERCHANT = Regex(
+        """(?i)\bfor\s+UPI-\d{6,20}-([A-Za-z0-9][A-Za-z0-9 .&'_-]{1,40})"""
+    )
+    private val AXIS_HDFC_UPI_SLASH_MERCHANT = Regex(
+        """(?i)\bUPI/(?:P2A|P2M|P2P)/\d{6,20}/([^/\n]{2,40})"""
+    )
+    private val SBI_UPI_MERCHANT = Regex(
+        """(?i)\b(?:trf\s+to|transfer\s+from)\s+([A-Za-z0-9][A-Za-z0-9 .&'_-]{1,40}?)(?:\s+Ref|\s*$)"""
+    )
+    private val PLUXEE_MERCHANT = Regex(
+        """(?i)\bspent\s+from\s+Pluxee.*?\bat\s+([A-Za-z0-9][A-Za-z0-9 .&'_-]{1,40})"""
+    )
+    private val ICICI_POS_MERCHANT = Regex(
+        """(?i)\bspent\s+(?:using|on)\s+ICICI\s+Bank\s+Card\s+[A-Z0-9]+\s+on\s+\d{2}-[A-Za-z]{3}-\d{2,4}\s+(?:on|at)\s+([A-Za-z0-9][A-Za-z0-9 .&'_-]{1,40})"""
+    )
+    private val INDIAN_BANK_DEBIT_MERCHANT = Regex(
+        """(?i)\bdebited\s+(?:rs\.?|inr|₹)?\s*[0-9,.]+\s+on\s+[0-9/-]+\s+to\s+([A-Za-z0-9][A-Za-z0-9 .&'_-]{1,40}?)(?:\.\s*UPI|\s+UPI|\s*$)"""
+    )
+    private val VPA_CREDIT_MERCHANT = Regex(
+        """(?i)\blinked\s+to\s+VPA\s+([A-Za-z0-9._-]+@[A-Za-z0-9]+)"""
+    )
+    private val AXIS_CARD_POS_MERCHANT = Regex(
+        """(?i)\bSpent\s+Card\s+no\.\s*[A-Z0-9]+\s+(?:INR|Rs\.?|₹)\s*[0-9,.]+\s+\d{2}-\d{2}-\d{2,4}\s+[\d:]+\s+([A-Za-z0-9][A-Za-z0-9 .&'_-]{1,40})"""
+    )
+    private val BRACKET_MERCHANT = Regex("""\[([A-Za-z0-9][A-Za-z0-9 .&'_-]{1,40})\]""")
     private val MERCHANT_TO_REGEX = Regex(
         """(?:paid|sent|spent|at|to|from)\s+(?:₹|rs\.?|inr)?\s*[0-9,.]*\s*(?:to|at|from|for)?\s*([A-Za-z][A-Za-z0-9 .&'_-]{1,42})""",
         RegexOption.IGNORE_CASE
+    )
+    private val NOISE_MERCHANT_REGEX = Regex(
+        """(?i)^(?:dispute|call|sms|block|bank|card|account|a/c|wallet|your|upi|inr|rs)\b"""
+    )
+    private val ACCOUNT_HINT_PATTERNS = listOf(
+        Regex("""(?i)(ICICI\s+Bank\s+(?:Credit\s+)?Card\s+[A-Z0-9*xX]{4,12})"""),
+        Regex("""(?i)(Pluxee\s+Meal\s+Card(?:\s+wallet)?(?:,\s*card\s+no\.?\s*[A-Z0-9*xX]{4,10})?)"""),
+        Regex("""(?i)((?:SBI|Axis\s+Bank|HDFC\s+Bank|Indian\s+Bank|IOB|Kotak)[^.\n]{0,24}?(?:A/[cC]|Acc|Card)\s*(?:no\.?)?\s*[A-Z0-9*xX-]{4,14})"""),
+        Regex("""(?i)(A/[cC]\s*(?:no\.?)?\s*[A-Z0-9*xX-]{4,14})"""),
+        Regex("""(?i)(Card\s+(?:no\.?)?\s*[A-Z0-9*xX]{4,12})""")
     )
 
     private val queueState = MutableStateFlow<List<PendingCapturedNotification>>(emptyList())
@@ -144,15 +205,27 @@ object UpiNotificationCaptureStore {
                 dateMillis = n.timestampMillis,
                 hasTimeComponent = true,
                 referenceId = n.referenceId.takeIf { it.isNotBlank() },
-                accountHint = n.appLabel,
+                accountHint = n.accountHint.ifBlank { n.appLabel },
                 sourceApp = "Live • ${n.appLabel}"
             )
         }
     }
 
+    internal fun isPromotionalOrIgnored(text: String): Boolean {
+        val lower = text.lowercase(Locale.US)
+        if (IGNORE_KEYWORDS.any { it in lower }) return true
+        val mentionsCashback = "cashback" in lower
+        val hasSettlementVerb = "credited" in lower || "received" in lower || "deposited" in lower
+        return mentionsCashback && !hasSettlementVerb
+    }
+
+    internal fun stripSmsBoilerplate(raw: String): String {
+        return BOILERPLATE_CUT_REGEX.replace(raw, "").trim().trimEnd('.', ',', ';')
+    }
+
     /**
      * Pure-JVM parser for Android UPI & bank notification payloads.
-     * Returns null for OTPs, promos, failed payments, or non-transactional alerts.
+     * Returns null for OTPs, promos, failed payments, collect requests, or non-transactional alerts.
      */
     fun parseNotificationPayload(
         packageName: String,
@@ -162,23 +235,34 @@ object UpiNotificationCaptureStore {
     ): PendingCapturedNotification? {
         val combined = listOf(title.trim(), body.trim()).filter { it.isNotEmpty() }.joinToString(" - ")
         if (combined.length < 8) return null
-        val lower = combined.lowercase(Locale.US)
-        if (IGNORE_KEYWORDS.any { it in lower }) return null
+        if (isPromotionalOrIgnored(combined)) return null
+
+        val cleanedBody = stripSmsBoilerplate(body.trim())
+        val cleanedCombined = listOf(title.trim(), cleanedBody).filter { it.isNotEmpty() }.joinToString(" - ")
+        val lower = cleanedCombined.lowercase(Locale.US)
 
         val isDebit = DEBIT_KEYWORDS.any { it in lower }
         val isCredit = CREDIT_KEYWORDS.any { it in lower }
         if (!isDebit && !isCredit) return null
 
-        val amtMatch = AMOUNT_REGEX.find(combined) ?: return null
+        val amtMatch = AMOUNT_REGEX.find(cleanedCombined) ?: BARE_BANK_AMOUNT_REGEX.find(cleanedCombined) ?: return null
         val amtDouble = amtMatch.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
         val amtPaise = Money.toPaise(amtDouble)
         if (amtPaise <= 0L) return null
 
-        val txType = if (isCredit && !isDebit) TxType.INCOME else TxType.EXPENSE
-        val ref = UTR_REGEX.find(combined)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        val isCardBillPaymentConfirmation = "payment of" in lower &&
+            "received" in lower &&
+            ("credit card" in lower || "card" in lower)
+        val txType = when {
+            isCardBillPaymentConfirmation -> TxType.TRANSFER
+            isCredit && !isDebit -> TxType.INCOME
+            else -> TxType.EXPENSE
+        }
+        val ref = extractReference(cleanedCombined)
         val appLabel = SUPPORTED_PACKAGES[packageName] ?: "UPI / Bank"
+        val accountHint = extractAccountHint(cleanedCombined)
+        val merchant = extractMerchant(title, cleanedBody, appLabel)
 
-        val merchant = extractMerchant(title, body, appLabel)
         return PendingCapturedNotification(
             id = UUID.randomUUID().toString(),
             packageName = packageName,
@@ -188,15 +272,52 @@ object UpiNotificationCaptureStore {
             txType = txType,
             referenceId = ref,
             rawText = combined.take(240),
-            timestampMillis = timestampMillis
+            timestampMillis = timestampMillis,
+            accountHint = accountHint
         )
     }
 
-    private fun extractMerchant(title: String, body: String, appLabel: String): String {
-        val fromBody = MERCHANT_TO_REGEX.find(body)?.groupValues?.getOrNull(1)
+    private fun extractReference(text: String): String {
+        for (pattern in UTR_PATTERNS) {
+            val hit = pattern.find(text)?.groupValues?.getOrNull(1)?.trim()
+            if (!hit.isNullOrBlank()) return hit
+        }
+        return ""
+    }
+
+    private fun extractAccountHint(text: String): String {
+        for (pattern in ACCOUNT_HINT_PATTERNS) {
+            val hit = pattern.find(text)?.groupValues?.getOrNull(1)?.trim()
+            if (!hit.isNullOrBlank()) return hit.replace(Regex("""\s{2,}"""), " ")
+        }
+        return ""
+    }
+
+    private fun extractMerchant(title: String, cleanedBody: String, appLabel: String): String {
+        val structuredPatterns = listOf(
+            ICICI_UPI_CC_MERCHANT,
+            AXIS_HDFC_UPI_SLASH_MERCHANT,
+            SBI_UPI_MERCHANT,
+            PLUXEE_MERCHANT,
+            ICICI_POS_MERCHANT,
+            INDIAN_BANK_DEBIT_MERCHANT,
+            VPA_CREDIT_MERCHANT,
+            AXIS_CARD_POS_MERCHANT,
+            BRACKET_MERCHANT
+        )
+        for (pattern in structuredPatterns) {
+            val hit = pattern.find(cleanedBody)?.groupValues?.getOrNull(1)
+                ?.trim()
+                ?.trimEnd('.', ',', ';', '-')
+                ?.takeIf { it.length in 2..40 && !NOISE_MERCHANT_REGEX.containsMatchIn(it) }
+            if (hit != null) return hit
+        }
+
+        val fromBody = MERCHANT_TO_REGEX.find(cleanedBody)?.groupValues?.getOrNull(1)
             ?.replace(Regex("""\b(on|via|using|from|upi|a/c|acct|bank|ref|utr)\b.*""", RegexOption.IGNORE_CASE), "")
             ?.trim()
-            ?.takeIf { it.length in 2..40 }
+            ?.trimEnd('.', ',', ';')
+            ?.takeIf { it.length in 2..40 && !NOISE_MERCHANT_REGEX.containsMatchIn(it) }
         if (fromBody != null) return fromBody
 
         val cleanTitle = title
@@ -204,7 +325,8 @@ object UpiNotificationCaptureStore {
             .replace(Regex("""(?i)\b(paid|received|sent|debited|credited|to|from|payment|successful|upi)\b"""), "")
             .replace(Regex("""\s{2,}"""), " ")
             .trim()
-        return cleanTitle.takeIf { it.length in 2..40 } ?: "$appLabel Payment"
+        return cleanTitle.takeIf { it.length in 2..40 && !NOISE_MERCHANT_REGEX.containsMatchIn(it) }
+            ?: "$appLabel Payment"
     }
 
     private fun ensureLoaded(context: Context) {
@@ -213,7 +335,8 @@ object UpiNotificationCaptureStore {
                 if (!loaded) {
                     val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                     enabledState.value = prefs.getBoolean(KEY_ENABLED, true)
-                    queueState.value = deserializeQueue(prefs.getString(KEY_QUEUE, null))
+                    val deserialized = deserializeQueue(prefs.getString(KEY_QUEUE, null))
+                    queueState.value = deserialized
                     loaded = true
                 }
             }
@@ -240,6 +363,7 @@ object UpiNotificationCaptureStore {
                     put("referenceId", item.referenceId)
                     put("rawText", item.rawText)
                     put("timestampMillis", item.timestampMillis)
+                    put("accountHint", item.accountHint)
                 }
             )
         }
@@ -256,6 +380,8 @@ object UpiNotificationCaptureStore {
                     val id = o.optString("id").takeIf { it.isNotBlank() } ?: continue
                     val paise = o.optLong("amountPaise", 0L)
                     if (paise <= 0L) continue
+                    val rawText = o.optString("rawText")
+                    if (rawText.isNotBlank() && isPromotionalOrIgnored(rawText)) continue
                     add(
                         PendingCapturedNotification(
                             id = id,
@@ -265,8 +391,9 @@ object UpiNotificationCaptureStore {
                             amountPaise = paise,
                             txType = o.optString("txType", TxType.EXPENSE),
                             referenceId = o.optString("referenceId"),
-                            rawText = o.optString("rawText"),
-                            timestampMillis = o.optLong("timestampMillis", System.currentTimeMillis())
+                            rawText = rawText,
+                            timestampMillis = o.optLong("timestampMillis", System.currentTimeMillis()),
+                            accountHint = o.optString("accountHint")
                         )
                     )
                 }

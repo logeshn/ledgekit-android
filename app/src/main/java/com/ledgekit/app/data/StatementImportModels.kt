@@ -42,6 +42,17 @@ data class StatementParseResult(
 )
 
 /**
+ * One leg of a split statement transaction (e.g. splitting a single ₹200 UPI bill
+ * into Lunch ₹140 + Coffee ₹60 with independent categories and `#tags`).
+ */
+data class StatementSplitPart(
+    val title: String,
+    val amountPaise: Long,
+    val categoryId: Long,
+    val note: String = ""
+)
+
+/**
  * UI-ready review item pairing a parsed entry with its duplicate check,
  * suggested wallet/category, detected UPI ID, and user selection state.
  */
