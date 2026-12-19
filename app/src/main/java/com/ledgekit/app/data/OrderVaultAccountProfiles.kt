@@ -1,0 +1,172 @@
+package com.ledgekit.app.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.webkit.CookieManager
+import com.ledgekit.app.security.SecurePrefsHelper
+import com.ledgekit.app.ui.screens.clearPlatformWebSession
+import com.ledgekit.app.ui.screens.platformDomains
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+data class VaultAccountProfile(
+    val id: String,
+    val platformName: String,
+    val label: String,
+    val cookiesByOrigin: Map<String, String>,
+    val savedAtMillis: Long = System.currentTimeMillis()
+)
+
+object OrderVaultAccountProfileStore {
+    private const val PREFS_NAME = "order_vault_account_profiles_prefs"
+    private const val KEY_PROFILES_JSON = "saved_profiles_v1"
+
+    private fun prefs(context: Context): SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun getAllProfiles(context: Context): List<VaultAccountProfile> {
+        val raw = SecurePrefsHelper.getString(prefs(context), KEY_PROFILES_JSON, null)
+        return if (raw.isNullOrBlank()) emptyList() else deserializeProfiles(raw)
+    }
+
+    fun getProfiles(context: Context, platform: VaultPlatform): List<VaultAccountProfile> =
+        getAllProfiles(context).filter { it.platformName.equals(platform.name, ignoreCase = true) }
+
+    fun saveProfile(context: Context, profile: VaultAccountProfile): List<VaultAccountProfile> {
+        val existing = getAllProfiles(context).toMutableList()
+        val matchIdx = existing.indexOfFirst {
+            it.id == profile.id || (
+                it.platformName.equals(profile.platformName, ignoreCase = true) &&
+                    it.label.equals(profile.label.trim(), ignoreCase = true)
+                )
+        }
+        val normalized = profile.copy(label = profile.label.trim().ifBlank { "Account" })
+        if (matchIdx >= 0) {
+            existing[matchIdx] = normalized.copy(id = existing[matchIdx].id)
+        } else {
+            existing.add(normalized)
+        }
+        SecurePrefsHelper.putString(prefs(context), KEY_PROFILES_JSON, serializeProfiles(existing))
+        return existing.filter { it.platformName.equals(profile.platformName, ignoreCase = true) }
+    }
+
+    fun deleteProfile(context: Context, profileId: String, platform: VaultPlatform): List<VaultAccountProfile> {
+        val remaining = getAllProfiles(context).filterNot { it.id == profileId }
+        SecurePrefsHelper.putString(prefs(context), KEY_PROFILES_JSON, serializeProfiles(remaining))
+        return remaining.filter { it.platformName.equals(platform.name, ignoreCase = true) }
+    }
+
+    fun captureCurrentSessionCookies(platform: VaultPlatform): Map<String, String> {
+        val cm = CookieManager.getInstance()
+        val captured = LinkedHashMap<String, String>()
+        for (domain in platformDomains(platform)) {
+            for (origin in listOf("https://$domain", "https://www.$domain")) {
+                val cookie = runCatching { cm.getCookie(origin).orEmpty().trim() }.getOrDefault("")
+                if (cookie.isNotEmpty()) {
+                    captured[origin] = cookie
+                }
+            }
+        }
+        return captured
+    }
+
+    fun createProfileFromCurrentSession(
+        platform: VaultPlatform,
+        label: String
+    ): VaultAccountProfile? {
+        val cookies = captureCurrentSessionCookies(platform)
+        if (cookies.isEmpty()) return null
+        return VaultAccountProfile(
+            id = UUID.randomUUID().toString(),
+            platformName = platform.name,
+            label = label.trim().ifBlank { "Account" },
+            cookiesByOrigin = cookies,
+            savedAtMillis = System.currentTimeMillis()
+        )
+    }
+
+    fun applyProfileCookies(platform: VaultPlatform, cookiesByOrigin: Map<String, String>) {
+        clearPlatformWebSession(platform)
+        val cm = CookieManager.getInstance()
+        for ((origin, cookieHeader) in cookiesByOrigin) {
+            val host = origin.removePrefix("https://").removePrefix("http://").substringBefore("/")
+            val rootDomain = platformDomains(platform).firstOrNull {
+                host.equals(it, ignoreCase = true) || host.endsWith(".$it", ignoreCase = true)
+            } ?: host.removePrefix("www.")
+            for (setCookie in buildCookieRestoreHeaders(cookieHeader, rootDomain)) {
+                runCatching { cm.setCookie(origin, setCookie) }
+            }
+        }
+        runCatching { cm.flush() }
+    }
+
+    internal fun buildCookieRestoreHeaders(cookieHeader: String, domain: String): List<String> {
+        val cleanDomain = domain.trim().lowercase().removePrefix(".")
+        if (cookieHeader.isBlank() || cleanDomain.isEmpty()) return emptyList()
+        val headers = mutableListOf<String>()
+        for (part in cookieHeader.split(";")) {
+            val trimmed = part.trim()
+            val eqIdx = trimmed.indexOf('=')
+            if (eqIdx <= 0) continue
+            val name = trimmed.substring(0, eqIdx).trim()
+            val value = trimmed.substring(eqIdx + 1).trim()
+            if (name.isEmpty()) continue
+            headers.add("$name=$value; Domain=.$cleanDomain; Path=/; Secure")
+            headers.add("$name=$value; Path=/; Secure")
+        }
+        return headers
+    }
+
+    internal fun serializeProfiles(profiles: List<VaultAccountProfile>): String {
+        val arr = JSONArray()
+        for (p in profiles) {
+            val cookiesObj = JSONObject()
+            for ((k, v) in p.cookiesByOrigin) {
+                cookiesObj.put(k, v)
+            }
+            val obj = JSONObject()
+                .put("id", p.id)
+                .put("platformName", p.platformName)
+                .put("label", p.label)
+                .put("savedAtMillis", p.savedAtMillis)
+                .put("cookies", cookiesObj)
+            arr.put(obj)
+        }
+        return arr.toString()
+    }
+
+    internal fun deserializeProfiles(raw: String): List<VaultAccountProfile> {
+        return runCatching {
+            val arr = JSONArray(raw)
+            val list = mutableListOf<VaultAccountProfile>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val id = obj.optString("id").trim()
+                val platformName = obj.optString("platformName").trim()
+                val label = obj.optString("label").trim()
+                val savedAt = obj.optLong("savedAtMillis", 0L)
+                val cookiesObj = obj.optJSONObject("cookies") ?: JSONObject()
+                val map = LinkedHashMap<String, String>()
+                val keys = cookiesObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = cookiesObj.optString(k)
+                    if (k.isNotBlank() && v.isNotBlank()) map[k] = v
+                }
+                if (id.isNotEmpty() && platformName.isNotEmpty() && map.isNotEmpty()) {
+                    list.add(
+                        VaultAccountProfile(
+                            id = id,
+                            platformName = platformName,
+                            label = label.ifBlank { "Account" },
+                            cookiesByOrigin = map,
+                            savedAtMillis = savedAt
+                        )
+                    )
+                }
+            }
+            list
+        }.getOrDefault(emptyList())
+    }
+}

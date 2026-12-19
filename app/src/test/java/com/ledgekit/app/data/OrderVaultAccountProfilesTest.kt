@@ -1,0 +1,57 @@
+package com.ledgekit.app.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OrderVaultAccountProfilesTest {
+
+    @Test
+    fun serializeAndDeserializeProfilesRoundTripsMultipleAccounts() {
+        val input = listOf(
+            VaultAccountProfile(
+                id = "p1",
+                platformName = VaultPlatform.SWIGGY.name,
+                label = "Personal",
+                cookiesByOrigin = mapOf(
+                    "https://www.swiggy.com" to "_is_logged_in=1; user_id=101; token=abc==;"
+                ),
+                savedAtMillis = 1_700_000_000_000L
+            ),
+            VaultAccountProfile(
+                id = "p2",
+                platformName = VaultPlatform.ZOMATO.name,
+                label = "Family",
+                cookiesByOrigin = mapOf(
+                    "https://www.zomato.com" to "zat=xyz123; fbcity=1"
+                ),
+                savedAtMillis = 1_700_000_050_000L
+            )
+        )
+
+        val json = OrderVaultAccountProfileStore.serializeProfiles(input)
+        val parsed = OrderVaultAccountProfileStore.deserializeProfiles(json)
+
+        assertEquals(2, parsed.size)
+        assertEquals("Personal", parsed[0].label)
+        assertEquals(VaultPlatform.SWIGGY.name, parsed[0].platformName)
+        assertEquals(
+            "_is_logged_in=1; user_id=101; token=abc==;",
+            parsed[0].cookiesByOrigin["https://www.swiggy.com"]
+        )
+        assertEquals("Family", parsed[1].label)
+        assertEquals("zat=xyz123; fbcity=1", parsed[1].cookiesByOrigin["https://www.zomato.com"])
+    }
+
+    @Test
+    fun buildCookieRestoreHeadersPreservesEqualsInValuesAndSetsRootDomain() {
+        val headers = OrderVaultAccountProfileStore.buildCookieRestoreHeaders(
+            cookieHeader = "_is_logged_in=1; auth_tok=YWJj==; empty_key=",
+            domain = "swiggy.com"
+        )
+        assertTrue(headers.any { it == "_is_logged_in=1; Domain=.swiggy.com; Path=/; Secure" })
+        assertTrue(headers.any { it == "_is_logged_in=1; Path=/; Secure" })
+        assertTrue(headers.any { it == "auth_tok=YWJj==; Domain=.swiggy.com; Path=/; Secure" })
+        assertTrue(OrderVaultAccountProfileStore.buildCookieRestoreHeaders("", "swiggy.com").isEmpty())
+    }
+}

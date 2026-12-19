@@ -17,7 +17,6 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.D3SpringProgressBar
 import android.content.Context
 import android.widget.Toast
-import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
@@ -40,10 +39,8 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +56,9 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ledgekit.app.accessibility.SwiggyCaptureController
 import com.ledgekit.app.data.CategoryEntity
+import com.ledgekit.app.data.OrderVaultAccountProfileStore
 import com.ledgekit.app.data.OrderVaultStore
+import com.ledgekit.app.data.VaultAccountProfile
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.data.VaultOrder
@@ -104,6 +103,8 @@ fun OrderVaultScreen(
     var isFetchingAll by remember { mutableStateOf(false) }
     var isFetchingAllApps by remember { mutableStateOf(false) }
     var fullSyncMode by remember { mutableStateOf(false) }
+    var showAccountProfilesSheet by remember { mutableStateOf(false) }
+    var savedProfiles by remember(selectedPlatform) { mutableStateOf(OrderVaultAccountProfileStore.getProfiles(context, selectedPlatform)) }
     var multiAppCurrentIndex by remember { mutableIntStateOf(0) }
     var multiAppTotalCount by remember { mutableIntStateOf(VaultPlatform.entries.size) }
     var multiAppJob by remember { mutableStateOf<Job?>(null) }
@@ -268,12 +269,37 @@ fun OrderVaultScreen(
         lastCapturedMsg = "$reason • ${orders.size} total"
     }
 
-    fun startSingleAppFetch() {
+    fun startMultiAccountFetch(platform: VaultPlatform, profiles: List<VaultAccountProfile>) {
+        val wv = webViewRef ?: return
         multiAppJob?.cancel()
-        multiAppJob = null
         isFetchingAllApps = false
         isFetchingAll = true
         sessionCapturedNew = 0
+        multiAppJob = vaultScope.launch {
+            try {
+                runMultiAccountPlatformFetch(
+                    wv = wv, platform = platform, profiles = profiles,
+                    getLatestOrders = { orders }, fullSyncMode = fullSyncMode,
+                    isStillRunning = { isFetchingAll },
+                    pendingPageLoadRef = pendingPageLoadRef, pendingSyncDoneRef = pendingSyncDoneRef,
+                    onStatus = { lastCapturedMsg = it }
+                )
+            } finally {
+                val wasRunning = isFetchingAll
+                isFetchingAll = false
+                if (wasRunning) {
+                    lastCapturedMsg = "Synced ${profiles.size} ${platform.label} accounts (+$sessionCapturedNew new) • ${orders.size} total"
+                    if (subTab == 0 && (orders.isNotEmpty() || sessionCapturedNew > 0)) showFetchDoneAnalyzeHint = true
+                }
+                multiAppJob = null
+            }
+        }
+    }
+
+    fun startSingleAppFetch() {
+        val profiles = OrderVaultAccountProfileStore.getProfiles(context, selectedPlatform)
+        if (profiles.size >= 2 && webViewRef != null) { startMultiAccountFetch(selectedPlatform, profiles); return }
+        multiAppJob?.cancel(); multiAppJob = null; isFetchingAllApps = false; isFetchingAll = true; sessionCapturedNew = 0
         lastCapturedMsg = "Fetching ${selectedPlatform.label}... (Total: ${orders.size})"
         webViewRef?.evaluateJavascript(buildFetchAllJs(selectedPlatform, extractKnownPlatformOrderIds(selectedPlatform, orders), fullSyncMode), null)
     }
@@ -300,42 +326,16 @@ fun OrderVaultScreen(
         multiAppJob = vaultScope.launch {
             var completedNormally = false
             try {
-                for ((idx, platform) in queue.withIndex()) {
-                    if (!isFetchingAllApps) break
-                    multiAppCurrentIndex = idx + 1
-                    val needNavigate = idx > 0 || selectedPlatform != platform
-                    if (needNavigate) {
-                        selectedPlatformName = platform.name
-                        val useDesktop = shouldUseDesktopUa(platform)
-                        desktopMode = useDesktop
-                        val pageDeferred = CompletableDeferred<String>()
-                        pendingPageLoadRef.set(pageDeferred)
-                        lastCapturedMsg = "Opening ${platform.label} (${idx + 1}/${queue.size})..."
-                        wv.evaluateJavascript("window.__ovStop = true;", null)
-                        wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
-                        wv.loadUrl(initialVaultUrl(platform))
-                        withTimeoutOrNull(12_000L) { pageDeferred.await() }
-                        pendingPageLoadRef.set(null)
-                        if (!isFetchingAllApps) break
-                        delay(800L)
-                    } else if (pageProgress < 100) {
-                        val pageDeferred = CompletableDeferred<String>()
-                        pendingPageLoadRef.set(pageDeferred)
-                        lastCapturedMsg = "Waiting for ${platform.label} to finish loading..."
-                        withTimeoutOrNull(6_000L) { pageDeferred.await() }
-                        pendingPageLoadRef.set(null)
-                        if (!isFetchingAllApps) break
-                    }
-                    if (!isFetchingAllApps) break
-                    lastCapturedMsg = "Fetching ${platform.label} (${idx + 1}/${queue.size})..."
-                    val syncDeferred = CompletableDeferred<String>()
-                    pendingSyncDoneRef.set(syncDeferred)
-                    wv.evaluateJavascript(buildFetchAllJs(platform, extractKnownPlatformOrderIds(platform, orders), fullSyncMode), null)
-                    withTimeoutOrNull(25_000L) { syncDeferred.await() }
-                    pendingSyncDoneRef.set(null)
-                    if (!isFetchingAllApps) break
-                    delay(400L)
-                }
+                runAllAppsVaultFetch(
+                    context = context, wv = wv, queue = queue,
+                    getSelectedPlatform = { selectedPlatform }, getPageProgress = { pageProgress },
+                    getLatestOrders = { orders }, fullSyncMode = fullSyncMode,
+                    isStillRunning = { isFetchingAllApps },
+                    pendingPageLoadRef = pendingPageLoadRef, pendingSyncDoneRef = pendingSyncDoneRef,
+                    onSelectPlatform = { p, useDesk -> selectedPlatformName = p.name; desktopMode = useDesk },
+                    onIndexChanged = { multiAppCurrentIndex = it },
+                    onStatus = { lastCapturedMsg = it }
+                )
                 completedNormally = isFetchingAllApps
             } finally {
                 val wasRunning = isFetchingAllApps
@@ -354,35 +354,10 @@ fun OrderVaultScreen(
         }
     }
 
-    // Helper: per-platform WebView session wipe (cookies, WebStorage, IndexedDB for current platform only)
     fun switchAccountForCurrentPlatform() {
-        multiAppJob?.cancel()
-        multiAppJob = null
-        isFetchingAll = false
-        isFetchingAllApps = false
-        val targetPlatform = selectedPlatform
-        val wv = webViewRef
-        wv?.stopLoading()
-        wv?.evaluateJavascript(
-            "window.__ovStop = true; try { localStorage.clear(); sessionStorage.clear(); if (window.caches) { caches.keys().then(ks => ks.forEach(k => caches.delete(k))); } if (indexedDB && indexedDB.databases) { indexedDB.databases().then(dbs => dbs.forEach(d => d.name && indexedDB.deleteDatabase(d.name))); } } catch(e) {}",
-            null
-        )
-        wv?.clearCache(true)
-        wv?.clearFormData()
-        wv?.clearHistory()
-        wv?.tag = 0L
-
-        clearPlatformWebSession(targetPlatform) {
-            wv?.postDelayed({
-                val useDesktop = shouldUseDesktopUa(targetPlatform)
-                desktopMode = useDesktop
-                wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
-                wv.settings.cacheMode = WebSettings.LOAD_NO_CACHE
-                wv.loadUrl(targetPlatform.loginUrl)
-                wv.postDelayed({ wv.settings.cacheMode = WebSettings.LOAD_DEFAULT }, 3000L)
-            }, 250L)
-        }
-        lastCapturedMsg = "Cleared session for ${targetPlatform.label} only • Sign in to next account (other apps kept)"
+        stopAllFetching("Switching account")
+        performSwitchAccountForPlatform(webViewRef, selectedPlatform) { desktopMode = it }
+        lastCapturedMsg = "Cleared session for ${selectedPlatform.label} only • Sign in to next account"
     }
 
     // Smart Back button: navigate back inside WebView before exiting OrderVault
@@ -793,18 +768,16 @@ fun OrderVaultScreen(
                             lastCapturedMsg = "$status • Total: ${orders.size}"
                         },
                         onSyncFinished = { msg ->
-                            if (isFetchingAllApps) {
+                            if (pendingSyncDoneRef.get() != null) {
                                 pendingSyncDoneRef.getAndSet(null)?.complete(msg)
                             } else {
                                 isFetchingAll = false
                                 lastCapturedMsg = "$msg • ${orders.size} total"
-                                if (subTab == 0 && (orders.isNotEmpty() || sessionCapturedNew > 0)) {
-                                    showFetchDoneAnalyzeHint = true
-                                }
+                                if (subTab == 0 && (orders.isNotEmpty() || sessionCapturedNew > 0)) showFetchDoneAnalyzeHint = true
                             }
                         },
                         onPageLoaded = { loadedUrl ->
-                            if (isFetchingAllApps && isPlatformUrlMatch(selectedPlatform, loadedUrl)) {
+                            if (pendingPageLoadRef.get() != null && isPlatformUrlMatch(selectedPlatform, loadedUrl)) {
                                 pendingPageLoadRef.getAndSet(null)?.complete(loadedUrl)
                             }
                         },
@@ -850,7 +823,7 @@ fun OrderVaultScreen(
                         }
                         lastCapturedMsg = "Opened ${selectedPlatform.label} sign-in page"
                     },
-                    onSwitchAccount = { switchAccountForCurrentPlatform() },
+                    onSwitchAccount = { savedProfiles = OrderVaultAccountProfileStore.getProfiles(context, selectedPlatform); showAccountProfilesSheet = true },
                     onToggleDesktopMode = {
                         desktopMode = !desktopMode
                         webViewRef?.let { wv ->
@@ -990,4 +963,21 @@ fun OrderVaultScreen(
         onDismissSwiggyAppCaptureDialog = { showSwiggyAppCaptureDialog = false },
         vaultScope = vaultScope
     )
+
+    if (showAccountProfilesSheet) {
+        OrderVaultAccountProfilesSheet(
+            context = context,
+            platform = selectedPlatform,
+            profiles = savedProfiles,
+            onProfilesChanged = { savedProfiles = it },
+            onSwitchToProfile = { profile ->
+                OrderVaultAccountProfileStore.applyProfileCookies(selectedPlatform, profile.cookiesByOrigin)
+                webViewRef?.loadUrl(initialVaultUrl(selectedPlatform))
+                lastCapturedMsg = "Switched ${selectedPlatform.label} to ${profile.label}"
+            },
+            onFetchAllProfiles = { list -> startMultiAccountFetch(selectedPlatform, list) },
+            onSignOutForNewAccount = { switchAccountForCurrentPlatform() },
+            onDismiss = { showAccountProfilesSheet = false }
+        )
+    }
 }
