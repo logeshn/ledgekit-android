@@ -73,6 +73,8 @@ object StatementImportReconciler {
     ): Pair<List<ReviewableStatementItem>, Int> {
         val targetUpi = updatedItem.upiId?.trim()?.lowercase(Locale.US)?.takeIf { it.isNotEmpty() }
         val targetIsIncome = updatedItem.selectedType == TxType.INCOME
+        val targetAmountPaise = updatedItem.entry.amountPaise
+        val targetTitle = updatedItem.editedTitle.trim()
         var peerUpdatedCount = 0
 
         val updatedList = items.map { existing ->
@@ -82,10 +84,21 @@ object StatementImportReconciler {
                     targetUpi != null &&
                     existing.upiId?.trim()?.lowercase(Locale.US) == targetUpi &&
                     (existing.selectedType == TxType.INCOME) == targetIsIncome -> {
-                    if (existing.selectedCategoryId != updatedItem.selectedCategoryId) {
+                    val sameExactAmount = existing.entry.amountPaise == targetAmountPaise
+                    val nextTitle = if (sameExactAmount && targetTitle.isNotBlank()) {
+                        targetTitle
+                    } else {
+                        existing.editedTitle
+                    }
+                    val changed = existing.selectedCategoryId != updatedItem.selectedCategoryId ||
+                        existing.editedTitle != nextTitle
+                    if (changed) {
                         peerUpdatedCount++
                     }
-                    existing.copy(selectedCategoryId = updatedItem.selectedCategoryId)
+                    existing.copy(
+                        selectedCategoryId = updatedItem.selectedCategoryId,
+                        editedTitle = nextTitle
+                    )
                 }
                 else -> existing
             }
@@ -324,6 +337,8 @@ object StatementImportReconciler {
 
         val existingNoteRefs = HashSet<String>()
         val existingUpiCategoryHistory = HashMap<Pair<String, Boolean>, Long>()
+        val existingUpiAmountTitleHistory = HashMap<Triple<String, Long, Boolean>, String>()
+        val existingUpiAmountCategoryHistory = HashMap<Triple<String, Long, Boolean>, Long>()
         val validCategoryIds = categories.map { it.id }.toHashSet()
 
         for (tx in existingTransactions.sortedByDescending { it.dateMillis }) {
@@ -337,9 +352,17 @@ object StatementImportReconciler {
                 existingNoteRefs.add(srcId.substringAfter("stmt:ref:").lowercase(Locale.US))
             }
             val txUpi = extractUpiId(tx.title, tx.note)
-            if (txUpi != null && tx.categoryId in validCategoryIds) {
-                val key = txUpi to (tx.type == TxType.INCOME)
-                existingUpiCategoryHistory.putIfAbsent(key, tx.categoryId)
+            if (txUpi != null) {
+                val isInc = tx.type == TxType.INCOME
+                val exactKey = Triple(txUpi, tx.effectiveAmountPaise, isInc)
+                val cleanTitle = tx.title.trim()
+                if (cleanTitle.isNotBlank() && !cleanTitle.equals(txUpi, ignoreCase = true)) {
+                    existingUpiAmountTitleHistory.putIfAbsent(exactKey, cleanTitle)
+                }
+                if (tx.categoryId in validCategoryIds) {
+                    existingUpiCategoryHistory.putIfAbsent(txUpi to isInc, tx.categoryId)
+                    existingUpiAmountCategoryHistory.putIfAbsent(exactKey, tx.categoryId)
+                }
             }
         }
 
@@ -382,13 +405,18 @@ object StatementImportReconciler {
             } else {
                 null
             }
-            val suggestedCatId = resolveCategoryId(
+            val exactUpiAmountKey = detectedUpiId?.let {
+                Triple(it, entry.amountPaise, entry.type == TxType.INCOME)
+            }
+            val exactMatchedCatId = exactUpiAmountKey?.let { existingUpiAmountCategoryHistory[it] }
+            val suggestedCatId = exactMatchedCatId ?: resolveCategoryId(
                 entry = entry,
                 categories = categories,
                 associatedTitles = associatedTitles,
                 detectedUpiId = detectedUpiId,
                 existingUpiCategoryHistory = existingUpiCategoryHistory
             )
+            val resolvedTitle = exactUpiAmountKey?.let { existingUpiAmountTitleHistory[it] } ?: entry.title
 
             ReviewableStatementItem(
                 entry = entry,
@@ -399,7 +427,7 @@ object StatementImportReconciler {
                 selectedToWalletId = matchedToWalletId,
                 selectedCategoryId = suggestedCatId,
                 selectedType = entry.type,
-                editedTitle = entry.title,
+                editedTitle = resolvedTitle,
                 upiId = detectedUpiId,
                 isSelected = matchStatus == StatementMatchStatus.NEW && entry.isSuccessfulStatus
             )
