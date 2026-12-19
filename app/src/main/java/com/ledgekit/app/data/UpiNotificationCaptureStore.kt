@@ -382,18 +382,48 @@ object UpiNotificationCaptureStore {
                     if (paise <= 0L) continue
                     val rawText = o.optString("rawText")
                     if (rawText.isNotBlank() && isPromotionalOrIgnored(rawText)) continue
+                    val pkg = o.optString("packageName")
+                    val appLabel = o.optString("appLabel", "UPI")
+                    val storedMerchant = o.optString("merchant", "Payment")
+                    val storedRef = o.optString("referenceId")
+                    val storedAccountHint = o.optString("accountHint")
+                    val ts = o.optLong("timestampMillis", System.currentTimeMillis())
+                    val reparsed = if (rawText.isNotBlank()) {
+                        parseNotificationPayload(
+                            packageName = pkg,
+                            title = "",
+                            body = rawText,
+                            timestampMillis = ts
+                        )
+                    } else {
+                        null
+                    }
+                    val merchantLooksCorrupted = storedMerchant.isBlank() ||
+                        storedMerchant.equals("Payment", ignoreCase = true) ||
+                        storedMerchant.contains("dispute", ignoreCase = true) ||
+                        storedMerchant.contains("1800", ignoreCase = true) ||
+                        storedMerchant.contains("block ", ignoreCase = true) ||
+                        storedMerchant.contains("not you", ignoreCase = true) ||
+                        storedMerchant.contains("call ", ignoreCase = true)
+                    val resolvedMerchant = when {
+                        reparsed != null &&
+                            reparsed.merchant.isNotBlank() &&
+                            !reparsed.merchant.equals("Payment", ignoreCase = true) &&
+                            (merchantLooksCorrupted || reparsed.merchant != appLabel) -> reparsed.merchant
+                        else -> storedMerchant
+                    }
                     add(
                         PendingCapturedNotification(
                             id = id,
-                            packageName = o.optString("packageName"),
-                            appLabel = o.optString("appLabel", "UPI"),
-                            merchant = o.optString("merchant", "Payment"),
+                            packageName = pkg,
+                            appLabel = appLabel,
+                            merchant = resolvedMerchant,
                             amountPaise = paise,
                             txType = o.optString("txType", TxType.EXPENSE),
-                            referenceId = o.optString("referenceId"),
+                            referenceId = storedRef.ifBlank { reparsed?.referenceId.orEmpty() },
                             rawText = rawText,
-                            timestampMillis = o.optLong("timestampMillis", System.currentTimeMillis()),
-                            accountHint = o.optString("accountHint")
+                            timestampMillis = ts,
+                            accountHint = storedAccountHint.ifBlank { reparsed?.accountHint.orEmpty() }
                         )
                     )
                 }
