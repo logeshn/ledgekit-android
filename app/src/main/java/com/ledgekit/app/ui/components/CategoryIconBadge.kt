@@ -27,7 +27,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -129,12 +134,26 @@ internal fun CategoryIconPickerSection(
         mutableIntStateOf(if (customEmoji.isNotEmpty() && selectedPackIconId == null) 1 else 0)
     }
     var selectedPackGroup by remember { mutableStateOf("All") }
+    var iconSearchQuery by remember { mutableStateOf("") }
     var selectedEmojiGroupIdx by remember { mutableIntStateOf(0) }
     val suggestedPackIcons = remember(categoryName, parentName, isIncome) {
         CategoryIconPack.suggestPackIcons(categoryName, parentName, isIncome, limit = 8)
     }
-    val visiblePackIcons = remember(selectedPackGroup) {
-        CategoryIconPack.iconsInGroup(selectedPackGroup)
+    val visiblePackIcons = remember(selectedPackGroup, iconSearchQuery) {
+        val tokens = iconSearchQuery.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (tokens.isEmpty()) {
+            CategoryIconPack.iconsInGroup(selectedPackGroup)
+        } else {
+            CategoryIconPack.ALL_ICONS.filter { icon ->
+                val haystack = buildString {
+                    append(icon.id.lowercase()).append(' ')
+                    append(icon.label.lowercase()).append(' ')
+                    append(icon.group.lowercase()).append(' ')
+                    icon.keywords.forEach { kw -> append(kw.lowercase()).append(' ') }
+                }
+                tokens.all { tok -> haystack.contains(tok) }
+            }
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -209,7 +228,27 @@ internal fun CategoryIconPickerSection(
                 }
             }
 
-            // Group filter chips for fast browsing across all 500 icons
+            OutlinedTextField(
+                value = iconSearchQuery,
+                onValueChange = { iconSearchQuery = it },
+                placeholder = { Text("Search icons (e.g. pen, notebook, coffee…)", fontSize = 12.sp) },
+                leadingIcon = {
+                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                },
+                trailingIcon = {
+                    if (iconSearchQuery.isNotEmpty()) {
+                        IconButton(onClick = { iconSearchQuery = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear icon search", modifier = Modifier.size(16.dp))
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Group filter chips for fast browsing across all icons
+            if (iconSearchQuery.isBlank()) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(CategoryIconPack.PACK_GROUPS, key = { "grp_$it" }) { group ->
                     FilterChip(
@@ -219,6 +258,7 @@ internal fun CategoryIconPickerSection(
                     )
                 }
             }
+            }
 
             Surface(
                 shape = RoundedCornerShape(14.dp),
@@ -226,6 +266,20 @@ internal fun CategoryIconPickerSection(
                 border = BorderStroke(1.dp, cs.borderPrimary),
                 modifier = Modifier.fillMaxWidth()
             ) {
+                if (visiblePackIcons.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(120.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No icons match "${iconSearchQuery.trim()}"",
+                            color = cs.textSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+                } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(4),
                     contentPadding = PaddingValues(8.dp),
@@ -244,6 +298,7 @@ internal fun CategoryIconPickerSection(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
+                }
                 }
             }
         } else {
