@@ -55,9 +55,9 @@ class StatementImportUpiAmountTitleRuleTest {
         val upi = "vyapar.80575@hdfcbank"
         val wallets = listOf(WalletEntity(id = 1L, name = "Expense Tracker", currencySymbol = "₹"))
         val categories = listOf(
-            CategoryEntity(id = 10L, name = "Other", iconKey = "other", colorHex = "#64748B", isIncome = false),
-            CategoryEntity(id = 20L, name = "Coffee", iconKey = "coffee", colorHex = "#92400E", isIncome = false),
-            CategoryEntity(id = 30L, name = "Dinner", iconKey = "food", colorHex = "#EF4444", isIncome = false)
+            CategoryEntity(id = 10L, name = "Other", iconKey = "other", colorHex = 0xFF64748BL, isIncome = false),
+            CategoryEntity(id = 20L, name = "Coffee", iconKey = "coffee", colorHex = 0xFF92400EL, isIncome = false),
+            CategoryEntity(id = 30L, name = "Dinner", iconKey = "food", colorHex = 0xFFEF4444L, isIncome = false)
         )
         val pastTx = listOf(
             TransactionEntity(
