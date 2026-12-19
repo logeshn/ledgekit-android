@@ -285,6 +285,22 @@ internal fun CategoryManagerContent(
 
                                 IconButton(
                                     onClick = {
+                                        editingCategory = null
+                                        preselectedParentId = parent.id
+                                        preselectedIsIncome = parent.isIncome
+                                        showEditor = true
+                                    },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = "Add subcategory under ${parent.name}",
+                                        tint = TactileVelocityTokens.royalBlueCta,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
                                         editingCategory = parent
                                         preselectedParentId = null
                                         preselectedIsIncome = parent.isIncome
@@ -514,7 +530,11 @@ internal fun AddEditCategoryDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = if (initialCategory == null) "Add Category" else "Edit Category",
+                        text = when {
+                            initialCategory != null -> "Edit Category"
+                            isSubcategory -> "Add Subcategory"
+                            else -> "Add Category"
+                        },
                         color = cs.textPrimary,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -704,28 +724,152 @@ internal fun AddEditCategoryDialog(
                     }
                 }
 
-                // Parent picker when Subcategory is selected
+                // Searchable 3D-icon Parent Category picker when Subcategory is selected
                 if (isSubcategory && matchingParents.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    var parentQuery by remember(initialCategory?.id, initialParentId) { mutableStateOf("") }
+                    val selectedParent = matchingParents.firstOrNull { it.id == effectiveParentId }
+                    val filteredParentChoices = remember(matchingParents, parentQuery, effectiveParentId) {
+                        val q = parentQuery.trim().lowercase()
+                        val matches = if (q.isEmpty()) {
+                            matchingParents
+                        } else {
+                            matchingParents.filter { it.name.lowercase().contains(q) }
+                        }
+                        // Pin the currently selected parent first so preselection is always visible
+                        matches.sortedWith(
+                            compareByDescending<CategoryEntity> { it.id == effectiveParentId }
+                                .thenBy { it.name.lowercase() }
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Parent Category",
                             color = cs.textSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(matchingParents, key = { "parent_pick_${it.id}" }) { p ->
-                                val isSel = effectiveParentId == p.id
-                                FilterChip(
-                                    selected = isSel,
-                                    onClick = { selectedParentId = p.id },
-                                    label = {
+                        if (selectedParent != null) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = TactileVelocityTokens.royalBlueCta.copy(alpha = if (cs.isDark) 0.22f else 0.10f),
+                                border = BorderStroke(1.2.dp, TactileVelocityTokens.royalBlueCta.copy(alpha = 0.65f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    CategoryIconBadge(
+                                        iconKey = selectedParent.iconKey,
+                                        fallbackEmoji = CategoryEmojiHelper.emojiFor(selectedParent),
+                                        categoryName = selectedParent.name,
+                                        isIncome = selectedParent.isIncome,
+                                        size = 26.dp,
+                                        emojiFontSize = 16.sp
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "${CategoryEmojiHelper.emojiFor(p)} ${p.name}",
-                                            fontSize = 12.sp
+                                            text = "Selected parent",
+                                            color = cs.textSecondary,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        Text(
+                                            text = selectedParent.name,
+                                            color = cs.textPrimary,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
+                                }
+                            }
+                        }
+                        if (matchingParents.size >= 5) {
+                            OutlinedTextField(
+                                value = parentQuery,
+                                onValueChange = { parentQuery = it },
+                                placeholder = { Text("Search parent category...", fontSize = 12.sp) },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                trailingIcon = {
+                                    if (parentQuery.isNotEmpty()) {
+                                        IconButton(onClick = { parentQuery = "" }) {
+                                            Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(15.dp))
+                                        }
+                                    }
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = cs.surfaceSecondary,
+                            border = BorderStroke(1.dp, cs.borderPrimary),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 176.dp)
+                        ) {
+                            if (filteredParentChoices.isEmpty()) {
+                                Text(
+                                    text = "No parent category matches "$parentQuery"",
+                                    color = cs.textSecondary,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(12.dp)
                                 )
+                            } else {
+                                FlowRow(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    filteredParentChoices.forEach { p ->
+                                        val isSel = effectiveParentId == p.id
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (isSel) TactileVelocityTokens.royalBlueCta else cs.surfacePrimary,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isSel) TactileVelocityTokens.royalBlueCta else cs.borderPrimary
+                                            ),
+                                            modifier = Modifier.clickable {
+                                                selectedParentId = p.id
+                                                parentQuery = ""
+                                            }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                CategoryIconBadge(
+                                                    iconKey = p.iconKey,
+                                                    fallbackEmoji = CategoryEmojiHelper.emojiFor(p),
+                                                    categoryName = p.name,
+                                                    isIncome = p.isIncome,
+                                                    size = 18.dp,
+                                                    emojiFontSize = 13.sp
+                                                )
+                                                Text(
+                                                    text = p.name,
+                                                    color = if (isSel) Color.White else cs.textPrimary,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

@@ -53,6 +53,8 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.PersonLoanSummary
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.ui.components.LedgeKitCard
+import com.ledgekit.app.data.CategoryEmojiHelper
+import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
@@ -415,15 +417,27 @@ internal fun BudgetSubLimitsSection(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "${item.categoryEmoji} ${item.categoryName}",
-                            color = cs.textPrimary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            CategoryIconBadge(
+                                iconKey = null,
+                                fallbackEmoji = item.categoryEmoji,
+                                categoryName = item.categoryName,
+                                size = 18.dp,
+                                emojiFontSize = 13.sp
+                            )
+                            Text(
+                                text = item.categoryName,
+                                color = cs.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         Text(
                             text = "${formatINR(Money.fromPaise(item.spentPaise), currencySymbol)} / ${formatINR(Money.fromPaise(item.subLimit.limitPaise), currencySymbol)}",
                             color = if (item.isOver) Color(0xFFEF4444) else cs.textSecondary,
@@ -508,13 +522,28 @@ internal fun AddBudgetSubLimitDialog(
                                 .fillMaxWidth()
                                 .clickable { selectedCatId = cat.id }
                         ) {
-                            Text(
-                                text = cat.name,
-                                color = LedgeKitDesign.colors.textPrimary,
-                                fontSize = 13.sp,
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CategoryIconBadge(
+                                    iconKey = cat.iconKey,
+                                    fallbackEmoji = CategoryEmojiHelper.emojiFor(cat),
+                                    categoryName = cat.name,
+                                    isIncome = cat.isIncome,
+                                    size = 20.dp,
+                                    emojiFontSize = 14.sp
+                                )
+                                Text(
+                                    text = cat.name,
+                                    color = LedgeKitDesign.colors.textPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }

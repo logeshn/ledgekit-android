@@ -35,6 +35,7 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.effectiveAmountPaise
+import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.viewmodel.FinanceUiState
@@ -53,6 +54,7 @@ internal data class SubcategoryTreeNode(
     val id: String,
     val name: String,
     val emoji: String,
+    val iconKey: String? = null,
     val amount: Double,
     val pctOfCategory: Int,
     val txCount: Int,
@@ -63,6 +65,7 @@ internal data class CategoryTreeNode(
     val id: String,
     val name: String,
     val emoji: String,
+    val iconKey: String? = null,
     val amount: Double,
     val pctOfOutgoing: Int,
     val ringFraction: Float,
@@ -158,7 +161,15 @@ internal fun CategoryTreeSection(
                     drawArc(Color(0xFF94A3B8), -90f, 360f * animatedRing, false, Offset(inset, inset), arcSize, style = Stroke(strokeW, cap = StrokeCap.Round))
                 }
                 Surface(shape = CircleShape, color = Color(0xFF282E42), modifier = Modifier.size(44.dp)) {
-                    Box(contentAlignment = Alignment.Center) { Text(node.emoji, fontSize = 21.sp) }
+                    Box(contentAlignment = Alignment.Center) {
+                        CategoryIconBadge(
+                            iconKey = node.iconKey,
+                            fallbackEmoji = node.emoji,
+                            categoryName = node.name,
+                            size = 34.dp,
+                            emojiFontSize = 21.sp
+                        )
+                    }
                 }
             }
 
@@ -207,15 +218,28 @@ internal fun CategoryTreeSection(
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFF202536)) {
-                                Text(
-                                    text = "${sub.emoji} ${sub.name}",
-                                    color = LedgeKitDesign.colors.textPrimary,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    CategoryIconBadge(
+                                        iconKey = sub.iconKey,
+                                        fallbackEmoji = sub.emoji,
+                                        categoryName = sub.name,
+                                        parentName = node.name,
+                                        size = 18.dp,
+                                        emojiFontSize = 13.sp
+                                    )
+                                    Text(
+                                        text = sub.name,
+                                        color = LedgeKitDesign.colors.textPrimary,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                             Text("${sub.pctOfCategory}% of category", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
                         }

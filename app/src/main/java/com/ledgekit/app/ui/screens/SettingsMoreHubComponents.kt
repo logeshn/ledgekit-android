@@ -1,0 +1,542 @@
+package com.ledgekit.app.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
+internal data class MoreShortcutItem(
+    val id: String,
+    val icon: ImageVector,
+    val label: String,
+    val badge: String?,
+    val onClick: () -> Unit
+)
+
+internal data class MoreListRowItem(
+    val id: String,
+    val icon: ImageVector,
+    val accentColor: Color,
+    val title: String,
+    val subtitle: String,
+    val searchKeywords: String,
+    val onClick: () -> Unit
+)
+
+@Composable
+internal fun MoreHubTopBar(
+    securityScore: Int,
+    isDark: Boolean,
+    onOpenSecurity: () -> Unit,
+    onToggleTheme: () -> Unit
+) {
+    val cs = LedgeKitDesign.colors
+    val okColor = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+    val okBg = if (isDark) Color(0x2410B981) else Color(0xFFECFDF5)
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = "More",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = cs.textPrimary
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = okBg,
+                border = BorderStroke(1.dp, okColor.copy(alpha = 0.28f)),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenSecurity)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Shield,
+                        contentDescription = "Vault protection",
+                        tint = okColor,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = "$securityScore/3 Protected",
+                        color = okColor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Surface(
+                shape = CircleShape,
+                color = cs.surfacePrimary,
+                border = BorderStroke(1.dp, cs.borderPrimary),
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onToggleTheme)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
+                        contentDescription = "Toggle theme",
+                        tint = cs.textSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MoreHubSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit
+) {
+    val cs = LedgeKitDesign.colors
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = {
+            Text(
+                text = "Search tools, backup, currency, vault…",
+                fontSize = 13.sp,
+                color = cs.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = null,
+                tint = cs.textTertiary,
+                modifier = Modifier.size(18.dp)
+            )
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Clear search",
+                        tint = cs.textSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(16.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = cs.surfacePrimary,
+            unfocusedContainerColor = cs.surfacePrimary,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = cs.borderPrimary
+        ),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+internal fun MoreSpendingHeroCard(
+    isEncrypted: Boolean,
+    driveStatusText: String,
+    isExportingPdf: Boolean,
+    onOpenSummary: () -> Unit,
+    onImportStatement: () -> Unit,
+    onExportMonthlyPdf: () -> Unit
+) {
+    val isDark = LedgeKitDesign.colors.isDark
+    val heroBg = if (isDark) Color(0xFF172136) else Color(0xFF0F172A)
+    val heroInk = Color(0xFFF8FAFC)
+    val heroSub = Color(0xFF94A3B8)
+    val pillBg = Color(0x1EFFFFFF)
+    val accent = MaterialTheme.colorScheme.primary
+    val statusGreen = Color(0xFF34D399)
+
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = heroBg,
+        border = BorderStroke(1.dp, Color(0x18FFFFFF)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "All Spending Summary",
+                        color = heroInk,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "Your spending statistics all in one place",
+                        color = heroSub,
+                        fontSize = 12.sp
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = accent,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onOpenSummary)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Open",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = pillBg,
+                    border = BorderStroke(1.dp, Color(0x1AFFFFFF)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onImportStatement)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.UploadFile,
+                            contentDescription = null,
+                            tint = heroInk,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Import Statement",
+                            color = heroInk,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = pillBg,
+                    border = BorderStroke(1.dp, Color(0x1AFFFFFF)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = !isExportingPdf, onClick = onExportMonthlyPdf)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.BarChart,
+                            contentDescription = null,
+                            tint = heroInk,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (isExportingPdf) "Exporting…" else "Monthly PDF",
+                            color = heroInk,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = Color(0x16FFFFFF))
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(if (isEncrypted) statusGreen else Color(0xFFF59E0B))
+                    )
+                    Text(
+                        text = if (isEncrypted) "SQLCipher AES-256" else "Encryption fallback",
+                        color = if (isEncrypted) statusGreen else Color(0xFFFBBF24),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Text(
+                    text = driveStatusText,
+                    color = heroSub,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MoreSectionHeader(
+    title: String,
+    hint: String? = null
+) {
+    val cs = LedgeKitDesign.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = title,
+            color = cs.textPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold
+        )
+        if (!hint.isNullOrBlank()) {
+            Text(
+                text = hint,
+                color = cs.textTertiary,
+                fontSize = 12.sp
+            )
+        }
+    }
+}
+
+@Composable
+internal fun MoreShortcutDock(items: List<MoreShortcutItem>) {
+    val cs = LedgeKitDesign.colors
+    val primary = MaterialTheme.colorScheme.primary
+    val rows = items.chunked(4)
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rows.forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rowItems.forEach { item ->
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = cs.surfacePrimary,
+                        border = BorderStroke(1.dp, cs.borderPrimary),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable(onClick = item.onClick)
+                    ) {
+                        Box(modifier = Modifier.padding(horizontal = 4.dp, vertical = 11.dp)) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(primary.copy(alpha = if (cs.isDark) 0.20f else 0.11f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = item.icon,
+                                        contentDescription = null,
+                                        tint = primary,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                                Text(
+                                    text = item.label,
+                                    color = cs.textPrimary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            if (!item.badge.isNullOrBlank() && item.badge != "0") {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = cs.textPrimary,
+                                    modifier = Modifier.align(Alignment.TopEnd)
+                                ) {
+                                    Text(
+                                        text = item.badge,
+                                        color = cs.background,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                repeat(4 - rowItems.size) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MoreGroupedListCard(rows: List<MoreListRowItem>) {
+    val cs = LedgeKitDesign.colors
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = cs.surfacePrimary,
+        border = BorderStroke(1.dp, cs.borderPrimary),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            rows.forEachIndexed { idx, row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = row.onClick)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(row.accentColor.copy(alpha = if (cs.isDark) 0.20f else 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = row.icon,
+                            contentDescription = null,
+                            tint = row.accentColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = row.title,
+                            color = cs.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = row.subtitle,
+                            color = cs.textSecondary,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = cs.textTertiary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                if (idx < rows.lastIndex) {
+                    HorizontalDivider(
+                        color = cs.borderPrimary.copy(alpha = 0.65f),
+                        modifier = Modifier.padding(start = 66.dp)
+                    )
+                }
+            }
+        }
+    }
+}

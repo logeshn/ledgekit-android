@@ -74,6 +74,7 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.util.Locale
 import com.ledgekit.app.data.CategoryEmojiHelper
+import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.formatINR
 
 internal data class TitleSuggestion(
@@ -400,10 +401,21 @@ internal fun AddTransactionStepSheetsOverlay(
                             ) {
                                 matchingSubs.forEach { sc ->
                                     val pName = sc.parentCategoryId?.let { categoryById[it]?.name }.orEmpty()
-                                    val label = if (pName.isNotBlank()) "${state.categoryEmoji(sc.id)} $pName › ${sc.name}" else "${state.categoryEmoji(sc.id)} ${sc.name}"
+                                    val label = if (pName.isNotBlank()) "$pName › ${sc.name}" else sc.name
                                     CashewPillChip(
                                         label = label,
                                         selected = selectedCategoryId == sc.id,
+                                        leadingContent = {
+                                            CategoryIconBadge(
+                                                iconKey = sc.iconKey,
+                                                fallbackEmoji = state.categoryEmoji(sc.id),
+                                                categoryName = sc.name,
+                                                parentName = pName.takeIf { it.isNotBlank() },
+                                                isIncome = sc.isIncome,
+                                                size = 18.dp,
+                                                emojiFontSize = 13.sp
+                                            )
+                                        },
                                         onClick = {
                                             onPickCategory(sc.id, true)
                                             onStepChange(if (amtVal <= 0.0) CashewAddStep.ENTER_AMOUNT else CashewAddStep.FULL_FORM)
@@ -422,8 +434,18 @@ internal fun AddTransactionStepSheetsOverlay(
                                 val isSel = selectedCategoryId == p.id || categoryById[selectedCategoryId]?.parentCategoryId == p.id
                                 val hasKids = filteredCats.any { it.parentCategoryId == p.id }
                                 CashewPillChip(
-                                    label = "${CategoryEmojiHelper.emojiFor(p)} ${p.name}",
+                                    label = p.name,
                                     selected = isSel,
+                                    leadingContent = {
+                                        CategoryIconBadge(
+                                            iconKey = p.iconKey,
+                                            fallbackEmoji = CategoryEmojiHelper.emojiFor(p),
+                                            categoryName = p.name,
+                                            isIncome = p.isIncome,
+                                            size = 18.dp,
+                                            emojiFontSize = 13.sp
+                                        )
+                                    },
                                     onClick = {
                                         onPickCategory(p.id, true)
                                         if (!hasKids) {
@@ -457,8 +479,19 @@ internal fun AddTransactionStepSheetsOverlay(
                                 )
                                 subCats.forEach { sc ->
                                     CashewPillChip(
-                                        label = "${state.categoryEmoji(sc.id)} ${sc.name}",
+                                        label = sc.name,
                                         selected = selectedCategoryId == sc.id,
+                                        leadingContent = {
+                                            CategoryIconBadge(
+                                                iconKey = sc.iconKey,
+                                                fallbackEmoji = state.categoryEmoji(sc.id),
+                                                categoryName = sc.name,
+                                                parentName = activeParentName.takeIf { it.isNotBlank() },
+                                                isIncome = sc.isIncome,
+                                                size = 18.dp,
+                                                emojiFontSize = 13.sp
+                                            )
+                                        },
                                         onClick = {
                                             onPickCategory(sc.id, true)
                                             onStepChange(if (amtVal <= 0.0) CashewAddStep.ENTER_AMOUNT else CashewAddStep.FULL_FORM)
@@ -691,6 +724,7 @@ internal fun AddTransactionStepSheetsOverlay(
 internal fun CashewPillChip(
     label: String,
     selected: Boolean,
+    leadingContent: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
     Surface(
@@ -704,14 +738,20 @@ internal fun CashewPillChip(
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
     ) {
-        Text(
-            text = label,
-            color = if (selected) D3Colors.DarkTextPrimary else D3Colors.DarkTextSecondary,
-            fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            leadingContent?.invoke()
+            Text(
+                text = label,
+                color = if (selected) D3Colors.DarkTextPrimary else D3Colors.DarkTextSecondary,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

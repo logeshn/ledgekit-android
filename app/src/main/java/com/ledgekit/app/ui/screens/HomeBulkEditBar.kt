@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.CategoryEmojiHelper
+import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -362,7 +363,7 @@ private fun BulkCategoryPickerDialog(
                     items(filtered, key = { "bcat_${it.id}" }) { cat ->
                         val parent = cat.parentCategoryId?.let { catById[it]?.name }
                         val emoji = CategoryEmojiHelper.emojiFor(cat, parent)
-                        val label = if (parent != null) "$emoji $parent › ${cat.name}" else "$emoji ${cat.name}"
+                        val label = if (parent != null) "$parent › ${cat.name}" else cat.name
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = LedgeKitDesign.colors.surfaceSecondary,
@@ -370,14 +371,28 @@ private fun BulkCategoryPickerDialog(
                                 .fillMaxWidth()
                                 .clickable { onPick(cat.id) }
                         ) {
-                            Text(
-                                text = label,
-                                color = LedgeKitDesign.colors.textPrimary,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CategoryIconBadge(
+                                    iconKey = cat.iconKey,
+                                    fallbackEmoji = emoji,
+                                    categoryName = cat.name,
+                                    parentName = parent,
+                                    isIncome = cat.isIncome,
+                                    size = 22.dp,
+                                    emojiFontSize = 15.sp
+                                )
+                                Text(
+                                    text = label,
+                                    color = LedgeKitDesign.colors.textPrimary,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }

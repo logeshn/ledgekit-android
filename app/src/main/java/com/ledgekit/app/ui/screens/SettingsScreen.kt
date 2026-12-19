@@ -1,47 +1,70 @@
 package com.ledgekit.app.ui.screens
 
-import com.ledgekit.app.ui.theme.LedgeKitDesign
-import com.ledgekit.app.ui.theme.D3Colors
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import android.app.Activity
-import android.view.WindowManager
 import android.Manifest
-import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.CurrencyExchange
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.EventRepeat
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.MonitorWeight
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ledgekit.app.data.AppDatabase
+import com.ledgekit.app.data.BudgetEntity
+import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.DateTimeFormatters
+import com.ledgekit.app.data.FeatureFlagsStore
+import com.ledgekit.app.data.FxRateStore
+import com.ledgekit.app.data.GoalEntity
+import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.MonthlyReportPdfGenerator
+import com.ledgekit.app.data.SpendAlertManager
+import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.data.TxType
+import com.ledgekit.app.data.WalletEntity
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.YearMonth
-import com.ledgekit.app.data.*
-import com.ledgekit.app.ui.components.TactileTimelineStep
-import com.ledgekit.app.ui.components.TactileTimelineStepState
-import com.ledgekit.app.ui.components.TactileVelocityTokens
-import com.ledgekit.app.ui.components.TactileVerticalStatusTimeline
-import com.ledgekit.app.ui.components.d3SpringPress
-import com.ledgekit.app.ui.components.formatShortDate
-import com.ledgekit.app.viewmodel.FinanceUiState
 
 internal enum class EditDataSection(val label: String) {
     NONE(""),
@@ -61,7 +84,14 @@ private enum class QuickDrawerMode(val title: String) {
     LOANS("Loans (Borrowed & Lent)")
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+internal enum class MoreHubSheet(val title: String) {
+    NONE(""),
+    BACKUP("Import, Export & Backup"),
+    SECURITY("Vault, Security & Alerts"),
+    CURRENCY("Currency & Offline FX"),
+    APPEARANCE("Appearance & Modules")
+}
+
 @Composable
 fun SettingsScreen(
     state: FinanceUiState,
@@ -107,6 +137,8 @@ fun SettingsScreen(
     onOpenBusinessHub: () -> Unit = {},
     onOpenStatementImport: () -> Unit = {}
 ) {
+    var searchQuery by remember { mutableStateOf("") }
+    var activeHubSheet by remember { mutableStateOf(MoreHubSheet.NONE) }
     var showEditDataSheet by remember { mutableStateOf(false) }
     var activeEditSection by remember { mutableStateOf(EditDataSection.NONE) }
     var quickDrawer by remember { mutableStateOf(QuickDrawerMode.NONE) }
@@ -132,6 +164,8 @@ fun SettingsScreen(
     var showFxTableDialog by remember { mutableStateOf(false) }
     var autoBackupFreq by remember { mutableStateOf(SpendAlertManager.getAutoBackupFrequency(ctx)) }
     var spendAlertsEnabled by remember { mutableStateOf(SpendAlertManager.isAlertsEnabled(ctx)) }
+    var screenPrivacyEnabled by remember { mutableStateOf(SpendAlertManager.isScreenPrivacyEnabled(ctx)) }
+
     val activeAlerts = remember(state.transactions, state.budgets, state.categories) {
         SpendAlertManager.evaluateAlerts(state.transactions, state.budgets, state.categories, state.wallets)
     }
@@ -144,8 +178,8 @@ fun SettingsScreen(
     val appVersionLabel = remember(ctx) {
         runCatching {
             val pInfo = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
-            "LedgeKit v${pInfo.versionName ?: "3.5.9"}"
-        }.getOrDefault("LedgeKit v3.5.9")
+            "LedgeKit v${pInfo.versionName ?: "6.0.58"}"
+        }.getOrDefault("LedgeKit v6.0.58")
     }
     val accents = listOf(0xFF2563EBL, 0xFF6366F1L, 0xFF10B981L, 0xFFEF4444L, 0xFFF59E0BL, 0xFFEC4899L, 0xFF0EA5E9L)
 
@@ -154,6 +188,190 @@ fun SettingsScreen(
     val loanTxs = remember(state.transactions) {
         state.transactions.filter { it.type == TxType.BORROWED || it.type == TxType.LENT }
     }
+    val isLocalAccount = state.userEmail == "offline@local" || state.userEmail.isNullOrBlank()
+    val lastSyncMs = remember(ctx, state.lastDriveSyncMillis) {
+        maxOf(state.lastDriveSyncMillis, GoogleDriveAuthManager.getLastSyncTime(ctx))
+    }
+    val lastSyncStr = remember(lastSyncMs) {
+        if (lastSyncMs > 0L) DateTimeFormatters.formatShortDate(lastSyncMs) else "Never"
+    }
+    val dbEncrypted = AppDatabase.isEncryptionActive
+    val securityScore = (if (dbEncrypted) 1 else 0) +
+        (if (state.biometricLockEnabled) 1 else 0) +
+        (if (!isLocalAccount) 1 else 0)
+    val activeModuleCount = listOf(
+        orderVaultWebCaptureEnabled,
+        budgetRolloverEnabled,
+        mileageEnabled,
+        weightEnabled
+    ).count { it }
+
+    val exportMonthlyPdf: (YearMonth, List<TransactionEntity>) -> Unit = { ym, filteredTxs ->
+        isExportingPdf = true
+        val walletsSnap = state.wallets
+        val categoriesSnap = state.categories
+        settingsScope.launch {
+            val res = runCatching {
+                withContext(Dispatchers.IO) {
+                    MonthlyReportPdfGenerator.generatePdfFile(ctx, walletsSnap, categoriesSnap, filteredTxs, ym)
+                }
+            }
+            isExportingPdf = false
+            res.onSuccess { file ->
+                runCatching {
+                    val label = "${ym.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${ym.year}"
+                    MonthlyReportPdfGenerator.sharePdfFile(ctx, file, label)
+                }.onFailure { Toast.makeText(ctx, "PDF share failed: ${it.message}", Toast.LENGTH_LONG).show() }
+            }.onFailure { Toast.makeText(ctx, "PDF export failed: ${it.message}", Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    val allShortcuts = listOf(
+        MoreShortcutItem("cal", Icons.Default.CalendarMonth, "Calendar", null) { onNavigateToCalendar() },
+        MoreShortcutItem("act", Icons.Default.History, "Activity", "${state.transactions.size}") { quickDrawer = QuickDrawerMode.ACTIVITY_LOG },
+        MoreShortcutItem("acc", Icons.Default.AccountBalanceWallet, "Accounts", "${state.wallets.size}") { activeEditSection = EditDataSection.ACCOUNTS },
+        MoreShortcutItem("bud", Icons.Default.PieChart, "Budgets", "${state.budgets.size}") { onNavigateToBudgets() },
+        MoreShortcutItem("sub", Icons.Default.Autorenew, "Subscriptions", "${recurringTxs.size}") { quickDrawer = QuickDrawerMode.SUBSCRIPTIONS },
+        MoreShortcutItem("sch", Icons.Default.EventRepeat, "Scheduled", "${upcomingTxs.size}") { quickDrawer = QuickDrawerMode.SCHEDULED },
+        MoreShortcutItem("goal", Icons.Default.Savings, "Goals", "${state.goals.size}") { onNavigateToBudgets() },
+        MoreShortcutItem("loan", Icons.Default.AccountBalance, "Loans", "${loanTxs.size}") { quickDrawer = QuickDrawerMode.LOANS }
+    )
+
+    val allTools = buildList {
+        add(
+            MoreListRowItem(
+                id = "ask",
+                icon = Icons.Default.AutoAwesome,
+                accentColor = Color(0xFF7C3AED),
+                title = "Ask LedgeKit",
+                subtitle = "Offline natural-language answers on spend, net worth & P&L",
+                searchKeywords = "ai offline natural language query ask",
+                onClick = onOpenAskLedgeKit
+            )
+        )
+        add(
+            MoreListRowItem(
+                id = "splits",
+                icon = Icons.Default.Group,
+                accentColor = Color(0xFF2563EB),
+                title = "Split Bills & IOU Tracker",
+                subtitle = "Group trips, shareable links, UPI pay & settle into wallet",
+                searchKeywords = "split bills iou group trips settle",
+                onClick = onOpenSplits
+            )
+        )
+        add(
+            MoreListRowItem(
+                id = "pnl",
+                icon = Icons.Default.AccountBalance,
+                accentColor = Color(0xFF059669),
+                title = "Net Worth & Business P&L",
+                subtitle = "Assets vs liabilities, daily closing & monthly business profit",
+                searchKeywords = "net worth business profit loss closing",
+                onClick = onOpenBusinessHub
+            )
+        )
+        add(
+            MoreListRowItem(
+                id = "bills",
+                icon = Icons.Default.Autorenew,
+                accentColor = Color(0xFFE11D48),
+                title = "Recurring Bills & Subscriptions",
+                subtitle = "EMIs, rent, broadband & OTT renewals with alerts",
+                searchKeywords = "emi rent broadband ott recurring bills subscriptions",
+                onClick = onOpenBills
+            )
+        )
+        if (mileageEnabled) {
+            add(
+                MoreListRowItem(
+                    id = "mileage",
+                    icon = Icons.Default.LocalGasStation,
+                    accentColor = Color(0xFFD97706),
+                    title = "Mileage Calculator & Fuel Log",
+                    subtitle = "Calculate km/L, trip fuel cost & track vehicle fill-ups",
+                    searchKeywords = "mileage fuel petrol diesel car bike km",
+                    onClick = onOpenMileage
+                )
+            )
+        }
+        if (weightEnabled) {
+            add(
+                MoreListRowItem(
+                    id = "weight",
+                    icon = Icons.Default.MonitorWeight,
+                    accentColor = Color(0xFF0D9488),
+                    title = "Weight Tracker",
+                    subtitle = "Multi-person weight log, calendar & progress chart",
+                    searchKeywords = "weight bmi health tracker",
+                    onClick = onOpenWeight
+                )
+            )
+        }
+        add(
+            MoreListRowItem(
+                id = "manage",
+                icon = Icons.Default.EditNote,
+                accentColor = Color(0xFF475569),
+                title = "Edit, Delete & Manage Data",
+                subtitle = "Accounts, Categories, Auto-Titles, Budgets, Goals & Loans",
+                searchKeywords = "edit delete manage categories accounts titles budgets goals loans",
+                onClick = { showEditDataSheet = true }
+            )
+        )
+    }
+
+    val preferenceRows = listOf(
+        MoreListRowItem(
+            id = "backup",
+            icon = Icons.Default.CloudSync,
+            accentColor = Color(0xFF2563EB),
+            title = "Import, Export & Cloud Backup",
+            subtitle = if (isLocalAccount) {
+                "Local-first • PDF, Cashew .sql, JSON & CSV"
+            } else {
+                "Drive ${autoBackupFreq.label} • Last $lastSyncStr • PDF, SQL, JSON, CSV"
+            },
+            searchKeywords = "import export pdf sql cashew json csv google drive backup restore statement walkthrough name",
+            onClick = { activeHubSheet = MoreHubSheet.BACKUP }
+        ),
+        MoreListRowItem(
+            id = "security",
+            icon = Icons.Default.Shield,
+            accentColor = Color(0xFF059669),
+            title = "Vault, Security & Alerts",
+            subtitle = "${if (dbEncrypted) "AES-256 active" else "Fallback"} • Biometrics ${if (state.biometricLockEnabled) "on" else "off"} • Alerts ${if (spendAlertsEnabled) "on" else "off"}",
+            searchKeywords = "vault security sqlcipher biometric fingerprint screenshot flag_secure alerts budget",
+            onClick = { activeHubSheet = MoreHubSheet.SECURITY }
+        ),
+        MoreListRowItem(
+            id = "currency",
+            icon = Icons.Default.CurrencyExchange,
+            accentColor = Color(0xFFD97706),
+            title = "Currency & Offline FX Rates",
+            subtitle = "Display in $displayCurrencyCode (${FxRateStore.symbolForCode(displayCurrencyCode)}) • Multi-currency rollup",
+            searchKeywords = "currency fx rates exchange inr usd eur",
+            onClick = { activeHubSheet = MoreHubSheet.CURRENCY }
+        ),
+        MoreListRowItem(
+            id = "appearance",
+            icon = Icons.Default.Palette,
+            accentColor = Color(0xFF7C3AED),
+            title = "Appearance & Feature Modules",
+            subtitle = "${if (state.darkTheme) "Dark" else "Light"} theme • $activeModuleCount of 4 modules active",
+            searchKeywords = "theme dark light accent colour ordervault rollover mileage weight kill switch",
+            onClick = { activeHubSheet = MoreHubSheet.APPEARANCE }
+        )
+    )
+
+    val q = searchQuery.trim().lowercase()
+    val filteredShortcuts = allShortcuts.filter { q.isEmpty() || it.label.lowercase().contains(q) }
+    val filteredTools = allTools.filter {
+        q.isEmpty() || it.title.lowercase().contains(q) || it.subtitle.lowercase().contains(q) || it.searchKeywords.contains(q)
+    }
+    val filteredPrefs = preferenceRows.filter {
+        q.isEmpty() || it.title.lowercase().contains(q) || it.subtitle.lowercase().contains(q) || it.searchKeywords.contains(q)
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -161,713 +379,78 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("More", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+            MoreHubTopBar(
+                securityScore = securityScore,
+                isDark = state.darkTheme,
+                onOpenSecurity = { activeHubSheet = MoreHubSheet.SECURITY },
+                onToggleTheme = onToggleDark
+            )
         }
 
-        // Top Banner: Lime-Green Tactile Spending Summary Hero
         item {
-            val limeInk = TactileVelocityTokens.limeHeroInk()
-            val limeSub = TactileVelocityTokens.limeHeroSubInk()
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = Color.Transparent,
-                border = BorderStroke(1.dp, TactileVelocityTokens.limeHeroBorder()),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .d3SpringPress(pressedScale = 0.98f) { onNavigateToInsights() }
-            ) {
-                Row(
+            MoreHubSearchBar(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it }
+            )
+        }
+
+        if (q.isEmpty()) {
+            item {
+                MoreSpendingHeroCard(
+                    isEncrypted = dbEncrypted,
+                    driveStatusText = if (isLocalAccount) "Local-first mode" else "Drive: $lastSyncStr",
+                    isExportingPdf = isExportingPdf,
+                    onOpenSummary = onNavigateToInsights,
+                    onImportStatement = onOpenStatementImport,
+                    onExportMonthlyPdf = { showStatementExportOptions = true }
+                )
+            }
+        }
+
+        if (filteredShortcuts.isNotEmpty()) {
+            item {
+                MoreSectionHeader("Shortcuts", "${filteredShortcuts.size} views")
+            }
+            item {
+                MoreShortcutDock(filteredShortcuts)
+            }
+        }
+
+        if (filteredTools.isNotEmpty()) {
+            item {
+                MoreSectionHeader("Tools & trackers", "${filteredTools.size} active")
+            }
+            item {
+                MoreGroupedListCard(filteredTools)
+            }
+        }
+
+        if (filteredPrefs.isNotEmpty()) {
+            item {
+                MoreSectionHeader("Preferences & vault")
+            }
+            item {
+                MoreGroupedListCard(filteredPrefs)
+            }
+        }
+
+        if (filteredShortcuts.isEmpty() && filteredTools.isEmpty() && filteredPrefs.isEmpty()) {
+            item {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(TactileVelocityTokens.limeHeroBrush())
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(vertical = 28.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = TactileVelocityTokens.royalFrostedPillBg(),
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.BarChart, contentDescription = null, tint = limeInk, modifier = Modifier.size(24.dp))
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("All Spending Summary", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = limeInk)
-                        Text("Your spending statistics all in one place", fontSize = 12.sp, color = limeSub)
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = TactileVelocityTokens.limeActiveDayBg()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Text("Open", color = TactileVelocityTokens.limeActiveDayText(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = TactileVelocityTokens.limeActiveDayText(), modifier = Modifier.size(16.dp))
-                        }
-                    }
-                }
-            }
-        }
-
-        // Live Encrypted Vault & Sync Status Timeline
-        item {
-            val isBiometricOn = state.biometricLockEnabled
-            val isSignedIn = !state.userEmail.isNullOrBlank()
-            TactileVerticalStatusTimeline(
-                steps = listOf(
-                    TactileTimelineStep(
-                        title = "SQLCipher AES-256 Encryption",
-                        subtitle = if (com.ledgekit.app.data.AppDatabase.isEncryptionActive) {
-                            "Local database encrypted at rest via Android Keystore"
-                        } else {
-                            "Unencrypted fallback — restart app to retry encryption"
-                        },
-                        state = if (com.ledgekit.app.data.AppDatabase.isEncryptionActive) {
-                            TactileTimelineStepState.COMPLETED
-                        } else {
-                            TactileTimelineStepState.ACTIVE
-                        }
-                    ),
-                    TactileTimelineStep(
-                        title = "Biometric Vault Lock",
-                        subtitle = if (isBiometricOn) "Fingerprint / device lock active" else "Optional — enable in Security below",
-                        state = if (isBiometricOn) TactileTimelineStepState.COMPLETED else TactileTimelineStepState.ACTIVE
-                    ),
-                    TactileTimelineStep(
-                        title = "Google Drive Backup",
-                        subtitle = if (isSignedIn) "Connected as ${state.userEmail}" else "Sign in below for encrypted cloud backups",
-                        state = if (isSignedIn) TactileTimelineStepState.COMPLETED else TactileTimelineStepState.PENDING
-                    )
-                )
-            )
-        }
-
-        // 2-Column Cashew-Style Quick Hub Grid
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MoreHubTile(Icons.Default.CalendarMonth, "Calendar", null, Modifier.weight(1f)) { onNavigateToCalendar() }
-                    MoreHubTile(Icons.Default.History, "Activity Log", "${state.transactions.size}", Modifier.weight(1f)) { quickDrawer = QuickDrawerMode.ACTIVITY_LOG }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MoreHubTile(Icons.Default.Autorenew, "Subscriptions", "${recurringTxs.size}", Modifier.weight(1f)) { quickDrawer = QuickDrawerMode.SUBSCRIPTIONS }
-                    MoreHubTile(Icons.Default.EventRepeat, "Scheduled", "${upcomingTxs.size}", Modifier.weight(1f)) { quickDrawer = QuickDrawerMode.SCHEDULED }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MoreHubTile(Icons.Default.Savings, "Goals", "${state.goals.size}", Modifier.weight(1f)) { onNavigateToBudgets() }
-                    MoreHubTile(Icons.Default.AccountBalance, "Loans", "${loanTxs.size}", Modifier.weight(1f)) { quickDrawer = QuickDrawerMode.LOANS }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MoreHubTile(Icons.Default.AccountBalanceWallet, "Accounts", "${state.wallets.size}", Modifier.weight(1f)) { activeEditSection = EditDataSection.ACCOUNTS }
-                    MoreHubTile(Icons.Default.PieChart, "Budgets", "${state.budgets.size}", Modifier.weight(1f)) { onNavigateToBudgets() }
-                }
-            }
-        }
-
-        // Mileage Calculator & Fuel Log Card (optional module toggle)
-        if (mileageEnabled) {
-        item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.45f)),
-                modifier = Modifier.fillMaxWidth().clickable { onOpenMileage() }
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Icon(Icons.Default.LocalGasStation, contentDescription = null, tint = LedgeKitDesign.colors.textSuccess, modifier = Modifier.size(28.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Mileage Calculator & Fuel Log", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("Calculate km/L, trip fuel cost & track vehicle fill-ups", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null)
-                }
-            }
-        }
-
-        }
-        // Recurring Bills & Subscriptions Card
-        item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.45f)),
-                modifier = Modifier.fillMaxWidth().clickable { onOpenBills() }
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Icon(Icons.Default.EventRepeat, contentDescription = null, tint = LedgeKitDesign.colors.textWarning, modifier = Modifier.size(28.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Recurring Bills & Subscriptions", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("EMIs, rent, broadband & OTT renewals with alerts & auto-logging", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null)
-                }
-            }
-        }
-
-        // Split Bills & IOU Tracker Card
-        item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.45f)),
-                modifier = Modifier.fillMaxWidth().clickable { onOpenSplits() }
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(28.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Split Bills & IOU Tracker", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("Group trips, shareable links, UPI pay & settle into your wallet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null)
-                }
-            }
-        }
-
-        // Ask LedgeKit AI Card
-        item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, D3Colors.SignalBright.copy(alpha = 0.55f)),
-                modifier = Modifier.fillMaxWidth().clickable { onOpenAskLedgeKit() }
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = "Ask LedgeKit", tint = D3Colors.SignalBright, modifier = Modifier.size(28.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Ask LedgeKit", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("100% offline natural-language answers on spend, net worth & P&L", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null)
-                }
-            }
-        }
-
-        // Net Worth & Business P&L Card
-        item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, Color(0xFF34D399).copy(alpha = 0.55f)),
-                modifier = Modifier.fillMaxWidth().clickable { onOpenBusinessHub() }
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Icon(Icons.Default.AccountBalance, contentDescription = "Net Worth and Business P&L", tint = LedgeKitDesign.colors.textSuccess, modifier = Modifier.size(28.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Net Worth & Business P&L", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("Assets vs liabilities, daily closing & monthly business profit", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null)
-                }
-            }
-        }
-
-        // Weight Tracker Card (optional module toggle)
-        if (weightEnabled) {
-        item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, Color(0xFFA78BFA).copy(alpha = 0.45f)),
-                modifier = Modifier.fillMaxWidth().clickable { onOpenWeight() }
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Icon(Icons.Default.MonitorWeight, contentDescription = null, tint = LedgeKitDesign.colors.textInfo, modifier = Modifier.size(28.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Weight Tracker", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("Multi-person weight log, calendar entries, progress chart & auto backup", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null)
-                }
-            }
-        }
-
-        }
-        // Edit, Delete, and Reorder Data Card (opens 6-tile Cashew Edit Data Sheet)
-        item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth().clickable { showEditDataSheet = true }
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Icon(Icons.Default.EditNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Edit, Delete & Manage Data", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("Accounts, Categories, Auto-Titles, Budgets, Goals & Loans", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null)
-                }
-            }
-        }
-
-        // Import & Export Data Hub (Cashew .sql Import + Export, JSON Backup + Restore, CSV Import + Export)
-        item {
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Default.ImportExport, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text("Import & Export Data", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    }
                     Text(
-                        "Import statements from any payment app or bank, plus full Cashew (.sql), JSON, and CSV compatibility.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "No matching tools or settings for \"$searchQuery\".",
+                        color = LedgeKitDesign.colors.textSecondary,
+                        fontSize = 13.sp
                     )
-
-                    // Row 0: Generic Payment & Bank Statement Importer (PDF, CSV, XLSX, TXT — Review before adding)
-                    Text("Payment & Bank Statements (PDF / CSV / Excel)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    Button(onClick = onOpenStatementImport, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Import Payment Statement (Review & Select)", fontSize = 12.sp)
-                    }
-
-                    // Row 1: Cashew SQLite (.sql) Import & Export
-                    Text("Cashew Database (.sql)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onImportCashewSql, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Import .sql", fontSize = 12.sp)
-                        }
-                        FilledTonalButton(onClick = onExportCashewSql, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Export .sql", fontSize = 12.sp)
-                        }
-                    }
-
-                    // Row 2: Full JSON Backup & Restore (Local File)
-                    Text("LedgeKit Full Snapshot (.json)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = onExportLocalJson, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.SaveAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Export JSON", fontSize = 12.sp)
-                        }
-                        OutlinedButton(onClick = { showConfirmRestoreLocalJson = true }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Restore JSON", fontSize = 12.sp)
-                        }
-                    }
-
-                    // Row 3: CSV Export & Import (Ledger + OrderVault CSV)
-                    Text("Spreadsheets & OrderVault (.csv)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = onExportCsv, modifier = Modifier.weight(1f)) {
-                            Text("Export CSV", fontSize = 12.sp)
-                        }
-                        OutlinedButton(onClick = onImportCsv, modifier = Modifier.weight(1f)) {
-                            Text("Import CSV", fontSize = 12.sp)
-                        }
-                    }
-
-                    // Row 4: Monthly Financial Statement PDF Export (100% On-Device)
-                    val exportMonthlyPdf: (YearMonth, List<com.ledgekit.app.data.TransactionEntity>) -> Unit = { ym, filteredTxs ->
-                        isExportingPdf = true
-                        val walletsSnap = state.wallets
-                        val categoriesSnap = state.categories
-                        settingsScope.launch {
-                            val res = runCatching {
-                                withContext(Dispatchers.IO) {
-                                    MonthlyReportPdfGenerator.generatePdfFile(ctx, walletsSnap, categoriesSnap, filteredTxs, ym)
-                                }
-                            }
-                            isExportingPdf = false
-                            res.onSuccess { file ->
-                                runCatching {
-                                    val label = "${ym.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${ym.year}"
-                                    MonthlyReportPdfGenerator.sharePdfFile(ctx, file, label)
-                                }.onFailure { Toast.makeText(ctx, "PDF share failed: ${it.message}", Toast.LENGTH_LONG).show() }
-                            }.onFailure { Toast.makeText(ctx, "PDF export failed: ${it.message}", Toast.LENGTH_LONG).show() }
-                        }
-                    }
-                    Text("Monthly Financial Report (.pdf)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(enabled = !isExportingPdf, onClick = { exportMonthlyPdf(YearMonth.now(), state.transactions) }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (isExportingPdf) "Exporting…" else "This Month", fontSize = 12.sp)
-                        }
-                        OutlinedButton(enabled = !isExportingPdf, onClick = { exportMonthlyPdf(YearMonth.now().minusMonths(1), state.transactions) }, modifier = Modifier.weight(1f)) {
-                            Text("Last Month", fontSize = 12.sp)
-                        }
-                        OutlinedButton(enabled = !isExportingPdf, onClick = { showStatementExportOptions = true }) {
-                            Text("Options", fontSize = 12.sp)
-                        }
-                    }
-                    if (showStatementExportOptions) {
-                        StatementExportOptionsDialog(
-                            wallets = state.wallets,
-                            transactions = state.transactions,
-                            isExporting = isExportingPdf,
-                            onDismiss = { showStatementExportOptions = false },
-                            onExport = { opts ->
-                                showStatementExportOptions = false
-                                exportMonthlyPdf(opts.yearMonth, filterTransactionsForStatementExport(state.transactions, opts))
-                            }
-                        )
-                    }
                 }
             }
         }
 
-        // Google Drive Cloud Backup
-        item {
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            val isLocal = state.userEmail == "offline@local" || state.userEmail.isNullOrBlank()
-                            val shownName = state.userName?.takeIf { it.isNotBlank() && !it.equals("Local User", ignoreCase = true) }
-                            Text(
-                                text = when {
-                                    isLocal && shownName != null -> "$shownName • Local-First Mode"
-                                    isLocal -> "Local-First Mode (On-Device)"
-                                    else -> state.userName ?: "Google Account"
-                                },
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(if (isLocal) "All data stays on your phone • Google Drive optional" else state.userEmail.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                        }
-                        TextButton(onClick = onSignOut) {
-                            Text(if (state.userEmail == "offline@local" || state.userEmail.isNullOrBlank()) "Connect Google" else "Disconnect")
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = onBackupDriveJson, modifier = Modifier.weight(1f)) { Text("Sync to Drive") }
-                        FilledTonalButton(onClick = { showConfirmRestoreDrive = true }, modifier = Modifier.weight(1f)) { Text("Restore Drive") }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { showEditNameDialog = true }, modifier = Modifier.weight(1f)) {
-                            Text("Edit Name", fontSize = 12.sp)
-                        }
-                        OutlinedButton(onClick = onReplayWalkthrough, modifier = Modifier.weight(1f)) {
-                            Text("App Walkthrough", fontSize = 12.sp)
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (hasCloudPassphrase) "Cloud Backup Encryption: Active" else "Cloud Backup Encryption: Off",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (hasCloudPassphrase) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (hasCloudPassphrase) {
-                                    "AES-256-GCM passphrase active for manual & auto Drive syncs."
-                                } else {
-                                    "Optional passphrase to end-to-end encrypt Drive backups across devices."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        TextButton(onClick = { showPassphraseDialog = true }) {
-                            Text(if (hasCloudPassphrase) "Manage" else "Set Passphrase")
-                        }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    val lastSyncMs = remember(ctx, state.lastDriveSyncMillis) {
-                        maxOf(state.lastDriveSyncMillis, GoogleDriveAuthManager.getLastSyncTime(ctx))
-                    }
-                    val lastSyncStr = remember(lastSyncMs) {
-                        if (lastSyncMs > 0L) DateTimeFormatters.formatShortDate(lastSyncMs)
-                        else "Never"
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Auto Drive Backup", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                            Text("Last: $lastSyncStr", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AutoBackupFrequency.entries.forEach { freq ->
-                                FilterChip(
-                                    selected = autoBackupFreq == freq,
-                                    onClick = {
-                                        autoBackupFreq = freq
-                                        SpendAlertManager.setAutoBackupFrequency(ctx, freq)
-                                        Toast.makeText(ctx, "Auto Drive backup: ${freq.label}", Toast.LENGTH_SHORT).show()
-                                    },
-                                    label = { Text(freq.label, fontSize = 12.sp) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Smart Budget & Delivery Spend Alerts
-        item {
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Budget & Delivery Spend Alerts", fontWeight = FontWeight.Bold)
-                            Text(
-                                "Notify at 80%/100% of monthly budgets or weekly delivery spend spikes.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = spendAlertsEnabled,
-                            onCheckedChange = { enabled ->
-                                spendAlertsEnabled = enabled
-                                SpendAlertManager.setAlertsEnabled(ctx, enabled)
-                                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !SpendAlertManager.hasNotificationPermission(ctx)) {
-                                    notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            }
-                        )
-                    }
-                    if (activeAlerts.isEmpty()) {
-                        Text(
-                            "All monthly budgets & weekly delivery spend look healthy ✓",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF10B981),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            activeAlerts.forEach { alert ->
-                                val tint = when (alert.severity) {
-                                    SpendAlertSeverity.CRITICAL -> Color(0xFFEF4444)
-                                    SpendAlertSeverity.WARNING -> Color(0xFFF59E0B)
-                                    SpendAlertSeverity.INFO -> Color(0xFF38BDF8)
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = tint.copy(alpha = 0.14f),
-                                    border = BorderStroke(0.8.dp, tint.copy(alpha = 0.45f)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(alert.title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tint)
-                                        Text(alert.message, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
-                                    }
-                                }
-                            }
-                            FilledTonalButton(
-                                onClick = {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !SpendAlertManager.hasNotificationPermission(ctx)) {
-                                        notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    } else {
-                                        val posted = SpendAlertManager.maybePostDailyNotification(ctx, activeAlerts, force = true)
-                                        Toast.makeText(
-                                            ctx,
-                                            if (posted) "Alert notification sent!" else "Enable notifications in Android Settings",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Send Alert Notification Now", fontSize = 12.sp)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Security, Fingerprint Lock & Optional FLAG_SECURE Screen Privacy
-        item {
-            var screenPrivacyEnabled by remember { mutableStateOf(SpendAlertManager.isScreenPrivacyEnabled(ctx)) }
-            val lastBgRun = remember { SpendAlertManager.getLastBackgroundRunMillis(ctx) }
-            val dbEncrypted = remember { com.ledgekit.app.data.AppDatabase.isEncryptionActive }
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = if (dbEncrypted) "Database Encryption: SQLCipher AES-256 Active" else "Database Encryption: Unencrypted Fallback",
-                            fontWeight = FontWeight.Bold,
-                            color = if (dbEncrypted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                        )
-                        Text(
-                            text = if (dbEncrypted) {
-                                "Your local ledger and shadow backups are encrypted at rest with Android Keystore."
-                            } else {
-                                val reason = com.ledgekit.app.data.AppDatabase.lastEncryptionError
-                                if (reason.isNullOrBlank()) {
-                                    "Warning: SQLCipher or Android Keystore could not initialize. Your local ledger is currently stored unencrypted on this device."
-                                } else {
-                                    "Warning: SQLCipher or Android Keystore could not initialize ($reason). Your local ledger is currently stored unencrypted on this device."
-                                }
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (dbEncrypted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
-                        )
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Biometric / Fingerprint Lock", fontWeight = FontWeight.Bold)
-                            Text("Require fingerprint or screen lock when opening LedgeKit.", style = MaterialTheme.typography.bodySmall)
-                        }
-                        Switch(checked = state.biometricLockEnabled, onCheckedChange = onToggleBiometricLock)
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Block Screenshots (FLAG_SECURE)", fontWeight = FontWeight.Bold)
-                            Text("Hide LedgeKit from screenshots and the recent-apps switcher.", style = MaterialTheme.typography.bodySmall)
-                        }
-                        Switch(
-                            checked = screenPrivacyEnabled,
-                            onCheckedChange = { enabled ->
-                                screenPrivacyEnabled = enabled
-                                SpendAlertManager.setScreenPrivacyEnabled(ctx, enabled)
-                                val act = ctx as? Activity
-                                if (enabled) {
-                                    act?.window?.setFlags(
-                                        WindowManager.LayoutParams.FLAG_SECURE,
-                                        WindowManager.LayoutParams.FLAG_SECURE
-                                    )
-                                } else {
-                                    act?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                                }
-                            }
-                        )
-                    }
-                    if (lastBgRun > 0L) {
-                        Text(
-                            text = "Last background check (WorkManager): ${DateTimeFormatters.formatShortDate(lastBgRun)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-        }
-
-        // Display Currency & Multi-Currency FX Rates
-        item {
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Display Currency & FX Rates", fontWeight = FontWeight.Bold)
-                            Text(
-                                text = "Roll up multi-currency wallets into $displayCurrencyCode (${FxRateStore.symbolForCode(displayCurrencyCode)}) using local offline rates.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(
-                            onClick = { showCurrencyPickerDialog = true },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Currency: $displayCurrencyCode", fontSize = 12.sp)
-                        }
-                        OutlinedButton(
-                            onClick = { showFxTableDialog = true },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Edit FX Rates", fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-        }
-
-        // Feature Modules & Privacy Controls (Extracted to SettingsFeatureModulesCard.kt)
-        item {
-            SettingsFeatureModulesCard(
-                ctx = ctx,
-                orderVaultWebCaptureEnabled = orderVaultWebCaptureEnabled,
-                onOrderVaultWebCaptureChange = { orderVaultWebCaptureEnabled = it },
-                budgetRolloverEnabled = budgetRolloverEnabled,
-                onBudgetRolloverChange = { budgetRolloverEnabled = it },
-                mileageEnabled = mileageEnabled,
-                onMileageEnabledChange = { mileageEnabled = it },
-                weightEnabled = weightEnabled,
-                onWeightEnabledChange = { weightEnabled = it }
-            )
-        }
-
-        // Theme & Style
-        item {
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Dark Mode", fontWeight = FontWeight.SemiBold)
-                        Switch(checked = state.darkTheme, onCheckedChange = { onToggleDark() })
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        accents.forEach { hex ->
-                            Box(modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(hex)).clickable { onSelectAccent(hex) })
-                        }
-                    }
-                }
-            }
-        }
-
-        // Subtle version footer (tap 5 times to open hidden Developer Terminal)
         item {
             Box(
                 modifier = Modifier
@@ -883,15 +466,79 @@ fun SettingsScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = appVersionLabel,
+                    text = "$appVersionLabel • Offline-first",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                 )
             }
         }
     }
 
-    // Dialogs & Bottom Sheets (Extracted to SettingsDialogsHost.kt)
+    if (activeHubSheet != MoreHubSheet.NONE) {
+        MoreHubModalSheet(
+            sheet = activeHubSheet,
+            ctx = ctx,
+            state = state,
+            isLocalAccount = isLocalAccount,
+            lastSyncStr = lastSyncStr,
+            dbEncrypted = dbEncrypted,
+            hasCloudPassphrase = hasCloudPassphrase,
+            autoBackupFreq = autoBackupFreq,
+            onAutoBackupFreqChange = { autoBackupFreq = it },
+            isExportingPdf = isExportingPdf,
+            spendAlertsEnabled = spendAlertsEnabled,
+            onSpendAlertsEnabledChange = { spendAlertsEnabled = it },
+            activeAlerts = activeAlerts,
+            onRequestNotifPermission = { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+            screenPrivacyEnabled = screenPrivacyEnabled,
+            onScreenPrivacyChange = { screenPrivacyEnabled = it },
+            displayCurrencyCode = displayCurrencyCode,
+            accents = accents,
+            orderVaultWebCaptureEnabled = orderVaultWebCaptureEnabled,
+            onOrderVaultWebCaptureChange = { orderVaultWebCaptureEnabled = it },
+            budgetRolloverEnabled = budgetRolloverEnabled,
+            onBudgetRolloverChange = { budgetRolloverEnabled = it },
+            mileageEnabled = mileageEnabled,
+            onMileageEnabledChange = { mileageEnabled = it },
+            weightEnabled = weightEnabled,
+            onWeightEnabledChange = { weightEnabled = it },
+            onToggleDark = onToggleDark,
+            onToggleBiometricLock = onToggleBiometricLock,
+            onSelectAccent = onSelectAccent,
+            onSignOut = onSignOut,
+            onBackupDriveJson = onBackupDriveJson,
+            onRequestRestoreDrive = { showConfirmRestoreDrive = true },
+            onOpenEditName = { showEditNameDialog = true },
+            onReplayWalkthrough = onReplayWalkthrough,
+            onOpenPassphrase = { showPassphraseDialog = true },
+            onOpenStatementImport = onOpenStatementImport,
+            onExportMonthlyPdf = exportMonthlyPdf,
+            onOpenStatementExportOptions = { showStatementExportOptions = true },
+            onImportCashewSql = onImportCashewSql,
+            onExportCashewSql = onExportCashewSql,
+            onExportLocalJson = onExportLocalJson,
+            onRequestRestoreLocalJson = { showConfirmRestoreLocalJson = true },
+            onExportCsv = onExportCsv,
+            onImportCsv = onImportCsv,
+            onOpenCurrencyPicker = { showCurrencyPickerDialog = true },
+            onOpenFxTable = { showFxTableDialog = true },
+            onDismiss = { activeHubSheet = MoreHubSheet.NONE }
+        )
+    }
+
+    if (showStatementExportOptions) {
+        StatementExportOptionsDialog(
+            wallets = state.wallets,
+            transactions = state.transactions,
+            isExporting = isExportingPdf,
+            onDismiss = { showStatementExportOptions = false },
+            onExport = { opts ->
+                showStatementExportOptions = false
+                exportMonthlyPdf(opts.yearMonth, filterTransactionsForStatementExport(state.transactions, opts))
+            }
+        )
+    }
+
     val quickDrawerTransactions = when (quickDrawer) {
         QuickDrawerMode.ACTIVITY_LOG -> state.transactions.take(100)
         QuickDrawerMode.SUBSCRIPTIONS -> recurringTxs
