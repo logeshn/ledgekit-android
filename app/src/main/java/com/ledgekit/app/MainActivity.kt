@@ -902,6 +902,7 @@ class MainActivity : FragmentActivity() {
                                         onSuppressRelock = { suppressNextRelock = true },
                                         onRelockRestored = { suppressNextRelock = false },
                                         onSaveUpiCategoryRule = vm::saveUpiCategoryRule,
+                                        onUpdateTransaction = vm::updateTransaction,
                                         onImportTransactions = vm::importStatementTransactions
                                     )
                                 }

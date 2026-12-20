@@ -446,7 +446,8 @@ internal fun StatementCandidateRow(
     categoryDisplay: String,
     onToggleSelect: (Boolean) -> Unit,
     onEdit: () -> Unit,
-    onSplit: () -> Unit
+    onSplit: () -> Unit,
+    onReviewMatch: () -> Unit = {}
 ) {
     val amountColor = when (item.selectedType) {
         TxType.INCOME -> LedgeKitDesign.colors.textSuccess
@@ -564,17 +565,37 @@ internal fun StatementCandidateRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .background(statusColor.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = item.matchStatus.label,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = statusColor
-                        )
+                    val canReviewMatch = item.matchedExistingTransaction != null &&
+                        (item.matchStatus == StatementMatchStatus.POSSIBLE_DUPLICATE ||
+                            item.matchStatus == StatementMatchStatus.DUPLICATE_REFERENCE)
+                    if (canReviewMatch) {
+                        Surface(
+                            onClick = onReviewMatch,
+                            shape = RoundedCornerShape(8.dp),
+                            color = statusColor.copy(alpha = 0.16f),
+                            border = BorderStroke(0.9.dp, statusColor.copy(alpha = 0.55f))
+                        ) {
+                            Text(
+                                text = "Review",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = statusColor,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .background(statusColor.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = item.matchStatus.label,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = statusColor
+                            )
+                        }
                     }
                     if (item.entry.amountPaise >= 2L) {
                         IconButton(onClick = onSplit, modifier = Modifier.size(28.dp)) {

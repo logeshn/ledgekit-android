@@ -492,6 +492,87 @@ class StatementImportParserTest {
     }
 
     @Test
+    fun reconcilerMatchesSameDayWithinTenRupeesAndMergesIntoExistingTransaction() {
+        val wallets = listOf(WalletEntity(id = 1L, name = "Expense Tracker"))
+        val categories = listOf(CategoryEntity(id = 10L, name = "Snacks", isIncome = false))
+
+        val dec20Morning = StatementImportParser.parseDateTimeMillis("20 Dec, 2026", "10:00 AM", istZone)!!
+        val dec20Noon = StatementImportParser.parseDateTimeMillis("20 Dec, 2026", "01:02 PM", istZone)!!
+
+        val existing = listOf(
+            TransactionEntity(
+                id = 300L,
+                walletId = 1L,
+                categoryId = 10L,
+                title = "Kongu Tea",
+                note = "Manual entry",
+                amount = 40.0,
+                amountPaise = 4_000L,
+                type = TxType.EXPENSE,
+                dateMillis = dec20Morning
+            )
+        )
+
+        val candidates = listOf(
+            // Same day, ₹35 vs ₹40 (diff = -₹5, within ±₹10) -> POSSIBLE_DUPLICATE with matchedExistingTransaction
+            ParsedStatementEntry(
+                id = "near-minus-5",
+                title = "KONGU",
+                rawDetails = "ICICI Bank Credit Card XX0009",
+                amountPaise = 3_500L,
+                type = TxType.EXPENSE,
+                dateMillis = dec20Noon,
+                referenceId = "130235786587",
+                accountHint = "ICICI Bank Credit Card XX0009"
+            ),
+            // Same day, ₹55 vs ₹40 (diff = +₹15, outside ±₹10) -> NEW
+            ParsedStatementEntry(
+                id = "outside-10",
+                title = "KONGU",
+                rawDetails = "ICICI Bank Credit Card XX0009",
+                amountPaise = 5_500L,
+                type = TxType.EXPENSE,
+                dateMillis = dec20Noon,
+                referenceId = "130235786599",
+                accountHint = "ICICI Bank Credit Card XX0009"
+            )
+        )
+
+        val reviewed = StatementImportReconciler.reconcile(
+            entries = candidates,
+            existingTransactions = existing,
+            wallets = wallets,
+            categories = categories,
+            defaultWalletId = 1L,
+            zoneId = istZone
+        )
+
+        assertEquals(StatementMatchStatus.POSSIBLE_DUPLICATE, reviewed[0].matchStatus)
+        assertEquals(300L, reviewed[0].matchedExistingTransaction?.id)
+        assertTrue(reviewed[0].matchReason.orEmpty().contains("Kongu Tea"))
+
+        assertEquals(StatementMatchStatus.NEW, reviewed[1].matchStatus)
+        assertEquals(null, reviewed[1].matchedExistingTransaction)
+
+        val mergedKeepAmount = StatementImportReconciler.buildMergedTransaction(
+            existing = existing[0],
+            incoming = reviewed[0],
+            useIncomingAmount = false
+        )
+        assertEquals(4_000L, mergedKeepAmount.amountPaise)
+        assertEquals("stmt:ref:130235786587", mergedKeepAmount.sourceOrderId)
+        assertTrue(mergedKeepAmount.note.contains("Manual entry"))
+        assertTrue(mergedKeepAmount.note.contains("130235786587"))
+
+        val mergedUpdateAmount = StatementImportReconciler.buildMergedTransaction(
+            existing = existing[0],
+            incoming = reviewed[0],
+            useIncomingAmount = true
+        )
+        assertEquals(3_500L, mergedUpdateAmount.amountPaise)
+    }
+
+    @Test
     fun extractsUpiIdAndIgnoresEmailAddresses() {
         assertEquals(
             "paytm.xx11lve@pty",

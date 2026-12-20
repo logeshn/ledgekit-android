@@ -108,6 +108,7 @@ fun StatementImportScreen(
     onSuppressRelock: () -> Unit = {},
     onRelockRestored: () -> Unit = {},
     onSaveUpiCategoryRule: (String, Long) -> Unit = { _, _ -> },
+    onUpdateTransaction: (TransactionEntity) -> Unit = {},
     onImportTransactions: (List<TransactionEntity>, (Result<Int>) -> Unit) -> Unit
 ) {
     val context = LocalContext.current
@@ -136,6 +137,7 @@ fun StatementImportScreen(
     var parsingStatusMessage by remember { mutableStateOf("Reading statement on-device…") }
     var editingItem by remember { mutableStateOf<ReviewableStatementItem?>(null) }
     var splittingItem by remember { mutableStateOf<ReviewableStatementItem?>(null) }
+    var reviewingMatchItem by remember { mutableStateOf<ReviewableStatementItem?>(null) }
     var showBulkTagDialog by remember { mutableStateOf(false) }
     var pendingPasswordUri by remember { mutableStateOf<Uri?>(null) }
     var pendingPasswordFileName by remember { mutableStateOf("") }
@@ -816,7 +818,8 @@ fun StatementImportScreen(
                                 }
                             },
                             onEdit = { editingItem = item },
-                            onSplit = { splittingItem = item }
+                            onSplit = { splittingItem = item },
+                            onReviewMatch = { reviewingMatchItem = item }
                         )
                     }
                 }
@@ -936,6 +939,79 @@ fun StatementImportScreen(
                 Toast.makeText(context, "Tagged ${ids.size} transaction(s)", Toast.LENGTH_SHORT).show()
             }
         )
+    }
+
+    reviewingMatchItem?.let { current ->
+        val matchedTx = current.matchedExistingTransaction
+        if (matchedTx != null) {
+            StatementImportMatchReviewSheet(
+                item = current,
+                existing = matchedTx,
+                incomingWalletName = walletMap[current.selectedWalletId]?.name ?: "Account",
+                existingWalletName = walletMap[matchedTx.walletId]?.name ?: "Account",
+                existingCategoryDisplay = StatementImportReconciler.formatCategoryDisplayName(
+                    matchedTx.categoryId,
+                    categoryMap
+                ),
+                currencySymbol = walletMap[matchedTx.walletId]?.currencySymbol
+                    ?: walletMap[current.selectedWalletId]?.currencySymbol
+                    ?: "₹",
+                onDismiss = { reviewingMatchItem = null },
+                onMerge = { useIncomingAmount ->
+                    val merged = StatementImportReconciler.buildMergedTransaction(
+                        existing = matchedTx,
+                        incoming = current,
+                        useIncomingAmount = useIncomingAmount
+                    )
+                    onUpdateTransaction(merged)
+                    items = items.map { row ->
+                        if (row.entry.id == current.entry.id) {
+                            row.copy(
+                                isSelected = false,
+                                matchStatus = StatementMatchStatus.DUPLICATE_REFERENCE,
+                                matchReason = "Merged into ${matchedTx.title}",
+                                matchedExistingTransaction = merged
+                            )
+                        } else {
+                            row
+                        }
+                    }
+                    if (current.entry.id in loadedLiveIds) {
+                        UpiNotificationCaptureStore.removeByIds(context, setOf(current.entry.id))
+                        loadedLiveIds = loadedLiveIds - current.entry.id
+                    }
+                    reviewingMatchItem = null
+                    Toast.makeText(context, "Merged into "${matchedTx.title}"", Toast.LENGTH_SHORT).show()
+                },
+                onAddNew = {
+                    items = items.map { row ->
+                        if (row.entry.id == current.entry.id) {
+                            row.copy(
+                                isSelected = true,
+                                matchStatus = StatementMatchStatus.NEW,
+                                matchReason = "Marked as new",
+                                matchedExistingTransaction = null
+                            )
+                        } else {
+                            row
+                        }
+                    }
+                    reviewingMatchItem = null
+                    Toast.makeText(context, "Marked as new — ready to add", Toast.LENGTH_SHORT).show()
+                },
+                onIgnoreNew = {
+                    items = items.filterNot { it.entry.id == current.entry.id }
+                    if (current.entry.id in loadedLiveIds) {
+                        UpiNotificationCaptureStore.removeByIds(context, setOf(current.entry.id))
+                        loadedLiveIds = loadedLiveIds - current.entry.id
+                    }
+                    reviewingMatchItem = null
+                    Toast.makeText(context, "Ignored incoming transaction", Toast.LENGTH_SHORT).show()
+                }
+            )
+        } else {
+            reviewingMatchItem = null
+        }
     }
 }
 

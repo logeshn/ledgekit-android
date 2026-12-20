@@ -22,7 +22,7 @@ object StatementImportReconciler {
         "gmail", "yahoo", "outlook", "hotmail", "icloud", "protonmail",
         "live", "msn", "ymail", "rediffmail", "aol", "zoho"
     )
-    private const val FUZZY_DUPLICATE_WINDOW_MS = 2L * 60L * 60L * 1000L
+    private const val NEAR_AMOUNT_TOLERANCE_PAISE = 1_000L // ±₹10.00 on same calendar day
 
     /**
      * Extracts and normalizes (lowercase) the first UPI ID (e.g. `merchant@okaxis`,
@@ -331,26 +331,25 @@ object StatementImportReconciler {
             ?: wallets.firstOrNull()?.id
             ?: 1L
 
-        val existingSourceIds = existingTransactions
-            .mapNotNull { it.sourceOrderId?.trim()?.lowercase(Locale.US) }
-            .filter { it.isNotEmpty() }
-            .toHashSet()
-
-        val existingNoteRefs = HashSet<String>()
+        val existingBySourceId = HashMap<String, TransactionEntity>()
+        val existingByNoteRef = HashMap<String, TransactionEntity>()
         val existingUpiCategoryHistory = HashMap<Pair<String, Boolean>, Long>()
         val existingUpiAmountTitleHistory = HashMap<Triple<String, Long, Boolean>, String>()
         val existingUpiAmountCategoryHistory = HashMap<Triple<String, Long, Boolean>, Long>()
         val validCategoryIds = categories.map { it.id }.toHashSet()
 
         for (tx in existingTransactions.sortedByDescending { it.dateMillis }) {
+            val normSrc = tx.sourceOrderId?.trim()?.lowercase(Locale.US).orEmpty()
+            if (normSrc.isNotEmpty()) {
+                existingBySourceId.putIfAbsent(normSrc, tx)
+            }
             if (tx.note.isNotBlank()) {
                 REF_NUMBER_REGEX.findAll(tx.note).forEach { m ->
-                    existingNoteRefs.add(m.value)
+                    existingByNoteRef.putIfAbsent(m.value.lowercase(Locale.US), tx)
                 }
             }
-            val srcId = tx.sourceOrderId.orEmpty()
-            if (srcId.startsWith("stmt:ref:", ignoreCase = true)) {
-                existingNoteRefs.add(srcId.substringAfter("stmt:ref:").lowercase(Locale.US))
+            if (normSrc.startsWith("stmt:ref:")) {
+                existingByNoteRef.putIfAbsent(normSrc.substringAfter("stmt:ref:"), tx)
             }
             val txUpi = extractUpiId(tx.title, tx.note)
             if (txUpi != null) {
@@ -367,7 +366,9 @@ object StatementImportReconciler {
             }
         }
 
-        val existingByAmount = existingTransactions.groupBy { it.effectiveAmountPaise }
+        val existingByDay = existingTransactions.groupBy {
+            Instant.ofEpochMilli(it.dateMillis).atZone(zoneId).toLocalDate()
+        }
         val seenBatchSourceIds = HashSet<String>()
 
         return entries.map { entry ->
@@ -378,30 +379,43 @@ object StatementImportReconciler {
             val normSecRef = entry.secondaryRefId?.trim()?.lowercase(Locale.US)
                 ?.replace(Regex("[^a-z0-9]"), "")
 
-            val (matchStatus, matchReason) = when {
+            val exactRefTx = existingBySourceId[normSourceId]
+                ?: normRef?.takeIf { it.length >= 8 }?.let { existingByNoteRef[it] }
+                ?: normSecRef?.takeIf { it.length >= 8 }?.let { existingByNoteRef[it] }
+
+            val entryDay = Instant.ofEpochMilli(entry.dateMillis).atZone(zoneId).toLocalDate()
+            val (matchStatus, matchReason, matchedExistingTx) = when {
                 !entry.isSuccessfulStatus -> {
-                    StatementMatchStatus.SKIPPED_STATUS to "Status: ${entry.status}"
+                    Triple(StatementMatchStatus.SKIPPED_STATUS, "Status: ${entry.status}", null)
                 }
-                normSourceId in existingSourceIds ||
-                    (normRef != null && normRef.length >= 8 && normRef in existingNoteRefs) ||
-                    (normSecRef != null && normSecRef.length >= 8 && normSecRef in existingNoteRefs) -> {
-                    StatementMatchStatus.DUPLICATE_REFERENCE to "Matching reference already in LedgeKit"
+                exactRefTx != null -> {
+                    Triple(
+                        StatementMatchStatus.DUPLICATE_REFERENCE,
+                        "Matching reference already in LedgeKit",
+                        exactRefTx
+                    )
                 }
                 !seenBatchSourceIds.add(normSourceId) -> {
-                    StatementMatchStatus.DUPLICATE_REFERENCE to "Duplicate entry inside this statement"
+                    Triple(
+                        StatementMatchStatus.DUPLICATE_REFERENCE,
+                        "Duplicate entry inside this statement",
+                        null
+                    )
                 }
                 else -> {
-                    val fuzzyMatch = findFuzzyDuplicate(entry, existingByAmount[entry.amountPaise].orEmpty(), zoneId)
+                    val fuzzyMatch = findSameDayMatch(entry, existingByDay[entryDay].orEmpty())
                     if (fuzzyMatch != null) {
-                        val matchTitle = fuzzyMatch.title.trim().take(36)
-                        val reason = if (matchTitle.isNotEmpty()) {
-                            "Possible match: $matchTitle (same amount & date)"
-                        } else {
-                            "Same amount & date already in LedgeKit"
+                        val diffPaise = entry.amountPaise - fuzzyMatch.effectiveAmountPaise
+                        val matchTitle = fuzzyMatch.title.trim().take(32)
+                        val titleSuffix = if (matchTitle.isNotEmpty()) " • $matchTitle" else ""
+                        val reason = when {
+                            diffPaise == 0L -> "Same day & exact amount$titleSuffix"
+                            diffPaise > 0L -> "Same day (+${Money.format(Money.fromPaise(diffPaise), "₹")})$titleSuffix"
+                            else -> "Same day (-${Money.format(Money.fromPaise(abs(diffPaise)), "₹")})$titleSuffix"
                         }
-                        StatementMatchStatus.POSSIBLE_DUPLICATE to reason
+                        Triple(StatementMatchStatus.POSSIBLE_DUPLICATE, reason, fuzzyMatch)
                     } else {
-                        StatementMatchStatus.NEW to null
+                        Triple(StatementMatchStatus.NEW, null, null)
                     }
                 }
             }
@@ -438,6 +452,7 @@ object StatementImportReconciler {
                 selectedType = entry.type,
                 editedTitle = resolvedTitle,
                 upiId = detectedUpiId,
+                matchedExistingTransaction = matchedExistingTx,
                 isSelected = matchStatus == StatementMatchStatus.NEW && entry.isSuccessfulStatus
             )
         }
@@ -499,6 +514,35 @@ object StatementImportReconciler {
             sourceOrderId = item.sourceOrderId
         )
         return LedgerInvariants.synchronizeTransactionAmounts(tx)
+    }
+
+    /**
+     * Merges bank/UPI provenance details (and optionally the incoming amount on a ±₹10 near-match)
+     * into an existing LedgeKit transaction without creating a duplicate row.
+     */
+    fun buildMergedTransaction(
+        existing: TransactionEntity,
+        incoming: ReviewableStatementItem,
+        useIncomingAmount: Boolean = false
+    ): TransactionEntity {
+        val provenance = buildStatementProvenanceLine(incoming).trim()
+        val existingNote = existing.note.trim()
+        val mergedNote = when {
+            provenance.isBlank() -> existingNote
+            existingNote.isBlank() -> provenance
+            existingNote.contains(provenance, ignoreCase = true) -> existingNote
+            else -> "$existingNote • $provenance"
+        }
+        val mergedSourceOrderId = existing.sourceOrderId?.takeIf { it.isNotBlank() }
+            ?: incoming.sourceOrderId
+        val nextAmountPaise = if (useIncomingAmount) incoming.entry.amountPaise else existing.effectiveAmountPaise
+        val updated = existing.copy(
+            note = Money.sanitizeText(mergedNote.take(400)),
+            sourceOrderId = mergedSourceOrderId,
+            amount = Money.fromPaise(nextAmountPaise),
+            amountPaise = nextAmountPaise
+        )
+        return LedgerInvariants.synchronizeTransactionAmounts(updated)
     }
 
     internal fun matchWalletId(accountHint: String?, wallets: List<WalletEntity>): Long? {
@@ -564,29 +608,35 @@ object StatementImportReconciler {
         }
     }
 
-    private fun findFuzzyDuplicate(
+    /**
+     * Matches an incoming entry against existing transactions on the SAME calendar day
+     * whose amount is either exact or within ±₹10 ([NEAR_AMOUNT_TOLERANCE_PAISE]).
+     * Never matches across different days or when both sides carry distinct bank/UPI refs.
+     */
+    private fun findSameDayMatch(
         entry: ParsedStatementEntry,
-        sameAmountTxs: List<TransactionEntity>,
-        zoneId: ZoneId
+        sameDayTxs: List<TransactionEntity>
     ): TransactionEntity? {
-        if (sameAmountTxs.isEmpty()) return null
-        val entryDay = Instant.ofEpochMilli(entry.dateMillis).atZone(zoneId).toLocalDate()
+        if (sameDayTxs.isEmpty()) return null
         val entryRefs = extractEntryReferences(entry)
-        return sameAmountTxs.firstOrNull { tx ->
-            if (tx.type != entry.type) return@firstOrNull false
-            val txDay = Instant.ofEpochMilli(tx.dateMillis).atZone(zoneId).toLocalDate()
-            val sameDay = txDay == entryDay
-            val closeAcrossMidnight = abs(tx.dateMillis - entry.dateMillis) <= FUZZY_DUPLICATE_WINDOW_MS
-            if (!sameDay && !closeAcrossMidnight) return@firstOrNull false
-            // If both transactions carry bank/UPI references and none overlap, they are distinct payments.
-            if (entryRefs.isNotEmpty()) {
-                val txRefs = extractTransactionReferences(tx)
-                if (txRefs.isNotEmpty() && entryRefs.none { it in txRefs }) {
-                    return@firstOrNull false
+        return sameDayTxs
+            .asSequence()
+            .filter { tx ->
+                if (tx.type != entry.type) return@filter false
+                val amountDiff = abs(tx.effectiveAmountPaise - entry.amountPaise)
+                if (amountDiff > NEAR_AMOUNT_TOLERANCE_PAISE) return@filter false
+                if (entryRefs.isNotEmpty()) {
+                    val txRefs = extractTransactionReferences(tx)
+                    if (txRefs.isNotEmpty() && entryRefs.none { it in txRefs }) {
+                        return@filter false
+                    }
                 }
+                true
             }
-            true
-        }
+            .minWithOrNull(
+                compareBy<TransactionEntity> { abs(it.effectiveAmountPaise - entry.amountPaise) }
+                    .thenBy { abs(it.dateMillis - entry.dateMillis) }
+            )
     }
 
     internal fun resolveCategoryId(
