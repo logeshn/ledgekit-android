@@ -365,7 +365,7 @@ object DebtManagerStore {
         return savePeople(context, merged) to entryCount
     }
 
-    fun importFromDmV8Sqlite(context: Context, dbFile: File): Pair<List<DebtPerson>, Int> {
+    fun importFromDmV8Sqlite(context: Context, dbFile: File, replaceExisting: Boolean = false): Pair<List<DebtPerson>, Int> {
         val db = SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
         val contactsMap = mutableMapOf<String, String>()
         val peopleByName = linkedMapOf<String, MutableList<DebtEntry>>()
@@ -463,7 +463,7 @@ object DebtManagerStore {
                 entries = entries.sortedByDescending { it.dateMillis }
             )
         }
-        val merged = mergePeople(loadPeople(context), imported)
+        val merged = if (replaceExisting) imported else mergePeople(loadPeople(context), imported)
         val totalEntries = imported.sumOf { it.entries.size }
         return savePeople(context, merged) to totalEntries
     }

@@ -3,7 +3,6 @@ package com.ledgekit.app.ui.screens
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import java.io.File
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -26,23 +26,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.NorthEast
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SouthWest
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -58,13 +59,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.DebtEntryKind
+import com.ledgekit.app.data.DebtGlobalTotals
 import com.ledgekit.app.data.DebtManagerStore
 import com.ledgekit.app.data.DebtPerson
+import com.ledgekit.app.data.DebtPersonStats
 import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
@@ -72,6 +76,78 @@ import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import java.io.File
+
+internal data class DebtPalette(
+    val canvas: Color,
+    val surface: Color,
+    val ink: Color,
+    val textSecondary: Color,
+    val muted: Color,
+    val accent: Color,
+    val accentText: Color,
+    val tint: Color,
+    val neutral: Color,
+    val segTrack: Color,
+    val borderSubtle: Color,
+    val borderStrong: Color,
+    val divider: Color,
+    val err: Color,
+    val ok: Color,
+    val errSurface: Color,
+    val okSurface: Color,
+    val btn: Color,
+    val btnText: Color,
+    val handle: Color
+)
+
+internal fun debtPaletteFor(isDark: Boolean): DebtPalette = if (isDark) {
+    DebtPalette(
+        canvas = Color(0xFF0E1020),
+        surface = Color(0xFF181B33),
+        ink = Color(0xFFF2F3FA),
+        textSecondary = Color(0xFFA7ACC6),
+        muted = Color(0xFF8A90AD),
+        accent = Color(0xFF7B90FF),
+        accentText = Color(0xFFB4C2FF),
+        tint = Color(0xFF2A3470),
+        neutral = Color(0xFF232748),
+        segTrack = Color(0xFF232748),
+        borderSubtle = Color(0xFF2A2F55),
+        borderStrong = Color(0xFF8088AD),
+        divider = Color(0xFF262A4A),
+        err = Color(0xFFFF8A8A),
+        ok = Color(0xFF3DD68C),
+        errSurface = Color(0xFF3A1F2E),
+        okSurface = Color(0xFF14352A),
+        btn = Color(0xFF7B90FF),
+        btnText = Color(0xFF0E1020),
+        handle = Color(0xFF2E3566)
+    )
+} else {
+    DebtPalette(
+        canvas = Color(0xFFF5F6FB),
+        surface = Color(0xFFFFFFFF),
+        ink = Color(0xFF11142B),
+        textSecondary = Color(0xFF5B6075),
+        muted = Color(0xFF6B7088),
+        accent = Color(0xFF3F5BF0),
+        accentText = Color(0xFF2A3FB8),
+        tint = Color(0xFFDDE3FF),
+        neutral = Color(0xFFEEF0FA),
+        segTrack = Color(0xFFE9EBF5),
+        borderSubtle = Color(0xFFE1E4F0),
+        borderStrong = Color(0xFF8D93AE),
+        divider = Color(0xFFECEEF6),
+        err = Color(0xFFC23636),
+        ok = Color(0xFF17795A),
+        errSurface = Color(0xFFFBE9E9),
+        okSurface = Color(0xFFE2F4EC),
+        btn = Color(0xFF3F5BF0),
+        btnText = Color(0xFFFFFFFF),
+        handle = Color(0xFFD5D9EA)
+    )
+}
 
 private enum class DebtFilter(val label: String) {
     ALL("All"),
@@ -80,12 +156,28 @@ private enum class DebtFilter(val label: String) {
     SETTLED("Settled")
 }
 
-private fun initialsFor(name: String): String {
+private val DEBT_AVATAR_COLORS = listOf(
+    Color(0xFF2F5FE8),
+    Color(0xFF0B6B4C),
+    Color(0xFF8A4B08),
+    Color(0xFF5B3FB8),
+    Color(0xFF0F766E),
+    Color(0xFFB45309),
+    Color(0xFFBE185D),
+    Color(0xFF4338CA)
+)
+
+internal fun debtInitialsFor(name: String): String {
     val parts = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
     val first = parts.firstOrNull()?.firstOrNull()?.uppercaseChar()?.toString().orEmpty()
     val second = parts.getOrNull(1)?.firstOrNull()?.uppercaseChar()?.toString()
         ?: parts.firstOrNull()?.getOrNull(1)?.uppercaseChar()?.toString().orEmpty()
     return (first + second).ifBlank { "?" }
+}
+
+internal fun debtAvatarColorFor(person: DebtPerson): Color {
+    val idx = (person.name.hashCode() and 0x7FFFFFFF) % DEBT_AVATAR_COLORS.size
+    return DEBT_AVATAR_COLORS[idx]
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,13 +191,16 @@ fun DebtManagerScreen(
 ) {
     val ctx = LocalContext.current
     val cs = LedgeKitDesign.colors
+    val palette = remember(cs.isDark) { debtPaletteFor(cs.isDark) }
     val includeInExpenseTracker by FeatureFlagsStore.debtInExpenseTrackerFlow(ctx).collectAsState()
 
     var people by remember { mutableStateOf(DebtManagerStore.loadPeople(ctx)) }
     var searchQuery by remember { mutableStateOf("") }
     var activeFilter by remember { mutableStateOf(DebtFilter.ALL) }
 
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showSettingsSheet by remember { mutableStateOf(false) }
+    var pendingReplaceImport by remember { mutableStateOf(false) }
+    var showAddSheet by remember { mutableStateOf(false) }
     var addTargetPerson by remember { mutableStateOf<DebtPerson?>(null) }
     var settleTargetPerson by remember { mutableStateOf<DebtPerson?>(null) }
     var historyTargetPerson by remember { mutableStateOf<DebtPerson?>(null) }
@@ -122,15 +217,21 @@ fun DebtManagerScreen(
                     val tmp = File(ctx.cacheDir, "dm_import_temp.db")
                     tmp.writeBytes(bytes)
                     try {
-                        DebtManagerStore.importFromDmV8Sqlite(ctx, tmp)
+                        DebtManagerStore.importFromDmV8Sqlite(ctx, tmp, replaceExisting = pendingReplaceImport)
                     } finally {
                         tmp.delete()
                     }
                 } else {
-                    DebtManagerStore.importJsonString(ctx, String(bytes, Charsets.UTF_8))
+                    DebtManagerStore.importJsonString(
+                        ctx,
+                        String(bytes, Charsets.UTF_8),
+                        replaceExisting = pendingReplaceImport
+                    )
                 }
                 people = updated
-                Toast.makeText(ctx, "Imported $count debt records", Toast.LENGTH_LONG).show()
+                showSettingsSheet = false
+                val verb = if (pendingReplaceImport) "Replaced with" else "Imported"
+                Toast.makeText(ctx, "$verb $count debt records", Toast.LENGTH_LONG).show()
             }.onFailure { err ->
                 Toast.makeText(ctx, "Import failed: ${err.message}", Toast.LENGTH_LONG).show()
             }
@@ -144,7 +245,7 @@ fun DebtManagerScreen(
             runCatching {
                 val jsonOut = DebtManagerStore.exportJsonString(ctx)
                 ctx.contentResolver.openOutputStream(uri)?.use { it.write(jsonOut.toByteArray(Charsets.UTF_8)) }
-                Toast.makeText(ctx, "Exported Debt Manager backup", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "Exported all debts", Toast.LENGTH_SHORT).show()
             }.onFailure { err ->
                 Toast.makeText(ctx, "Export failed: ${err.message}", Toast.LENGTH_LONG).show()
             }
@@ -171,18 +272,16 @@ fun DebtManagerScreen(
             .sortedByDescending { (_, stats) -> kotlin.math.abs(stats.netPaise) }
     }
 
-    val gaveColor = if (cs.isDark) Color(0xFF34D399) else Color(0xFF15803D)
-    val borrowedColor = if (cs.isDark) Color(0xFFF87171) else Color(0xFFDC2626)
-
     Scaffold(
-        containerColor = cs.background,
+        containerColor = palette.canvas,
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = "Debt Manager",
+                        text = "Debt manager",
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
-                        color = cs.textPrimary
+                        color = palette.ink
                     )
                 },
                 navigationIcon = {
@@ -190,39 +289,33 @@ fun DebtManagerScreen(
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = cs.textPrimary
+                            tint = palette.ink
                         )
                     }
                 },
                 actions = {
-                    IconButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
+                    IconButton(onClick = { showSettingsSheet = true }) {
                         Icon(
-                            Icons.Default.FileUpload,
-                            contentDescription = "Import Debt Manager (.json or DM-v8 .db)",
-                            tint = cs.textPrimary
-                        )
-                    }
-                    IconButton(onClick = { exportLauncher.launch("ledgekit-debt-manager.json") }) {
-                        Icon(
-                            Icons.Default.FileDownload,
-                            contentDescription = "Export Debt Manager JSON",
-                            tint = cs.textPrimary
+                            Icons.Default.Tune,
+                            contentDescription = "Debt settings",
+                            tint = palette.ink
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = cs.background)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = palette.canvas)
             )
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = {
                     addTargetPerson = null
-                    showAddDialog = true
+                    showAddSheet = true
                 },
-                icon = { Icon(Icons.Default.Add, contentDescription = "Add Record") },
-                text = { Text("Add Record", fontWeight = FontWeight.SemiBold) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = Color.White
+                shape = RoundedCornerShape(28.dp),
+                icon = { Icon(Icons.Default.Add, contentDescription = "Add record") },
+                text = { Text("Add record", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
+                containerColor = palette.btn,
+                contentColor = palette.btnText
             )
         }
     ) { innerPadding ->
@@ -230,413 +323,168 @@ fun DebtManagerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Isolation / Expense Tracker sync config banner
-            item(key = "debt_mode_banner") {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = cs.surfacePrimary,
-                    border = BorderStroke(1.dp, cs.borderSecondary),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                            Text(
-                                text = "Include in Expense Tracker",
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = cs.textPrimary
-                            )
-                            Text(
-                                text = if (includeInExpenseTracker) {
-                                    "ON · Counted in monthly balance & shown in Activity"
-                                } else {
-                                    "OFF · Isolated here, excluded from monthly balance & Home"
-                                },
-                                fontSize = 11.5.sp,
-                                color = cs.textSecondary
-                            )
-                        }
-                        Switch(
-                            checked = includeInExpenseTracker,
-                            onCheckedChange = { enabled ->
-                                FeatureFlagsStore.setDebtInExpenseTrackerEnabled(ctx, enabled)
-                                Toast.makeText(
-                                    ctx,
-                                    if (enabled) "Debt included in Expense Tracker" else "Debt isolated in Debt Manager",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        )
-                    }
-                }
-            }
-
-            // Hero Summary Card
             item(key = "debt_hero_card") {
-                val netPrefix = when {
-                    totals.netPaise > 0L -> "+"
-                    totals.netPaise < 0L -> "-"
-                    else -> ""
-                }
-                val netColor = when {
-                    totals.netPaise > 0L -> gaveColor
-                    totals.netPaise < 0L -> borrowedColor
-                    else -> cs.textPrimary
-                }
-                val totalVol = (totals.toReceivePaise + totals.toPayPaise).coerceAtLeast(1L)
-                val gaveFraction = if (totals.toReceivePaise + totals.toPayPaise == 0L) {
-                    0.5f
-                } else {
-                    (totals.toReceivePaise.toFloat() / totalVol.toFloat()).coerceIn(0.05f, 0.95f)
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = cs.surfacePrimary,
-                    border = BorderStroke(1.dp, cs.borderSecondary),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Column {
-                                Text(
-                                    text = "Net Debt Position",
-                                    fontSize = 12.5.sp,
-                                    color = cs.textSecondary
-                                )
-                                Text(
-                                    text = "$netPrefix${formatINR(Money.fromPaise(kotlin.math.abs(totals.netPaise)), currencySymbol)}",
-                                    fontSize = 26.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = netColor
-                                )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = cs.surfaceSecondary
-                            ) {
-                                Text(
-                                    text = "${totals.oweMeCount + totals.iOweCount} active",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = cs.textSecondary,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = gaveColor.copy(alpha = 0.12f),
-                                border = BorderStroke(1.dp, gaveColor.copy(alpha = 0.28f)),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Text("↗ I Gave (To Receive)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = gaveColor)
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text = formatINR(Money.fromPaise(totals.toReceivePaise), currencySymbol),
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = cs.textPrimary
-                                    )
-                                    Text(
-                                        text = "${totals.oweMeCount} ${if (totals.oweMeCount == 1) "person owes" else "people owe"} you",
-                                        fontSize = 11.sp,
-                                        color = cs.textSecondary
-                                    )
-                                }
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = borrowedColor.copy(alpha = 0.12f),
-                                border = BorderStroke(1.dp, borrowedColor.copy(alpha = 0.28f)),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Text("↙ I Borrowed (To Pay)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = borrowedColor)
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text = formatINR(Money.fromPaise(totals.toPayPaise), currencySymbol),
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = cs.textPrimary
-                                    )
-                                    Text(
-                                        text = "You owe ${totals.iOweCount} ${if (totals.iOweCount == 1) "person" else "people"}",
-                                        fontSize = 11.sp,
-                                        color = cs.textSecondary
-                                    )
-                                }
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(cs.surfaceSecondary),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(gaveFraction)
-                                    .fillMaxSize()
-                                    .background(gaveColor)
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f - gaveFraction)
-                                    .fillMaxSize()
-                                    .background(borrowedColor)
-                            )
-                        }
-                    }
-                }
+                DebtHeroSummaryCard(
+                    totals = totals,
+                    currencySymbol = currencySymbol,
+                    palette = palette
+                )
             }
 
-            // Search & Filter Bar
-            item(key = "debt_search_filters") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search person or phone…") },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
+            item(key = "debt_search") {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription = null,
+                            tint = palette.muted,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    placeholder = {
+                        Text(
+                            text = "Search person or phone",
+                            color = palette.muted,
+                            fontSize = 15.sp
+                        )
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = palette.surface,
+                        unfocusedContainerColor = palette.surface,
+                        focusedBorderColor = palette.accent,
+                        unfocusedBorderColor = palette.borderStrong,
+                        focusedTextColor = palette.ink,
+                        unfocusedTextColor = palette.ink
                     )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(DebtFilter.entries) { filter ->
-                            val count = when (filter) {
-                                DebtFilter.ALL -> people.size
-                                DebtFilter.OWE_ME -> totals.oweMeCount
-                                DebtFilter.I_OWE -> totals.iOweCount
-                                DebtFilter.SETTLED -> totals.settledCount
+                )
+            }
+
+            item(key = "debt_filters") {
+                val filterCounts = mapOf(
+                    DebtFilter.ALL to people.size,
+                    DebtFilter.OWE_ME to totals.oweMeCount,
+                    DebtFilter.I_OWE to totals.iOweCount,
+                    DebtFilter.SETTLED to totals.settledCount
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(DebtFilter.entries) { filter ->
+                        val selected = activeFilter == filter
+                        val count = filterCounts[filter] ?: 0
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = if (selected) palette.tint else palette.surface,
+                            border = BorderStroke(
+                                1.5.dp,
+                                if (selected) palette.accent else palette.borderSubtle
+                            ),
+                            modifier = Modifier
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .clickable { activeFilter = filter }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = filter.label,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (selected) palette.accentText else palette.textSecondary
+                                )
+                                if (filter != DebtFilter.SETTLED || count > 0) {
+                                    Text(
+                                        text = count.toString(),
+                                        fontSize = 12.5.sp,
+                                        color = (if (selected) palette.accentText else palette.textSecondary)
+                                            .copy(alpha = 0.85f)
+                                    )
+                                }
                             }
-                            FilterChip(
-                                selected = activeFilter == filter,
-                                onClick = { activeFilter = filter },
-                                label = { Text("${filter.label} ($count)") }
-                            )
                         }
                     }
                 }
             }
 
             if (filteredPeople.isEmpty()) {
-                item(key = "debt_empty_state") {
+                item(key = "debt_empty") {
+                    val emptyMsg = when {
+                        activeFilter == DebtFilter.I_OWE -> "You do not owe anyone right now."
+                        activeFilter == DebtFilter.SETTLED -> "No settled records yet."
+                        searchQuery.isNotBlank() -> "No one matches that search."
+                        else -> "No lend or borrow records yet. Tap Add record or open Debt settings to import."
+                    }
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = cs.surfacePrimary,
-                        border = BorderStroke(1.dp, cs.borderSecondary),
+                        shape = RoundedCornerShape(24.dp),
+                        color = palette.surface,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
-                            modifier = Modifier.padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "No lend or borrow records yet",
-                                fontWeight = FontWeight.Bold,
-                                color = cs.textPrimary
-                            )
-                            Text(
-                                text = "Tap + Add Record to pick a person from Contacts or type a name manually.",
-                                fontSize = 12.5.sp,
-                                color = cs.textSecondary
-                            )
-                        }
+                        Text(
+                            text = emptyMsg,
+                            fontSize = 14.sp,
+                            color = palette.textSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 32.dp)
+                        )
                     }
                 }
             } else {
-                items(filteredPeople, key = { it.first.id }) { (person, stats) ->
-                    val isSettled = stats.netPaise == 0L
-                    val isOweMe = stats.netPaise > 0L
-                    val amtColor = when {
-                        isSettled -> cs.textSecondary
-                        isOweMe -> gaveColor
-                        else -> borrowedColor
-                    }
-                    val dirLabel = when {
-                        isSettled -> "All settled"
-                        isOweMe -> "Owes you"
-                        else -> "You owe"
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = cs.surfacePrimary,
-                        border = BorderStroke(1.dp, cs.borderSecondary),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { historyTargetPerson = person },
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(42.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(person.colorHex)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = initialsFor(person.name),
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text(
-                                            text = person.name,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 15.sp,
-                                            color = cs.textPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        if (person.fromContacts) {
-                                            Icon(
-                                                Icons.Default.Phone,
-                                                contentDescription = "From Contacts",
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = "${person.phone.ifBlank { "Manual entry" }} · ${person.entries.size} ${if (person.entries.size == 1) "record" else "records"}",
-                                        fontSize = 12.sp,
-                                        color = cs.textSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(
-                                        text = if (isSettled) {
-                                            formatINR(0.0, currencySymbol)
-                                        } else {
-                                            formatINR(Money.fromPaise(stats.remainingPaise), currencySymbol)
-                                        },
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 15.5.sp,
-                                        color = amtColor
-                                    )
-                                    Text(dirLabel, fontSize = 11.5.sp, color = cs.textSecondary)
-                                }
-                            }
-
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = "Settled ${formatINR(Money.fromPaise(stats.settledPaise), currencySymbol)} of ${formatINR(Money.fromPaise(stats.principalPaise), currencySymbol)}",
-                                        fontSize = 11.5.sp,
-                                        color = cs.textSecondary
-                                    )
-                                    Text(
-                                        text = "${stats.progressPct}%",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = cs.textSecondary
-                                    )
-                                }
-                                LinearProgressIndicator(
-                                    progress = { stats.progressPct / 100f },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(5.dp)
-                                        .clip(RoundedCornerShape(999.dp)),
-                                    color = if (isSettled) gaveColor else MaterialTheme.colorScheme.primary,
-                                    trackColor = cs.surfaceSecondary
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                if (!isSettled) {
-                                    Button(
-                                        onClick = { settleTargetPerson = person },
-                                        modifier = Modifier.weight(1f),
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                                    ) {
-                                        Text("Settle", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        addTargetPerson = person
-                                        showAddDialog = true
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                                ) {
-                                    Text("+ Entry", fontSize = 12.sp)
-                                }
-                                OutlinedButton(
-                                    onClick = { historyTargetPerson = person },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                                ) {
-                                    Text("History", fontSize = 12.sp)
-                                }
-                            }
+                items(filteredPeople, key = { (person, _) -> person.id }) { (person, stats) ->
+                    DebtPersonCard(
+                        person = person,
+                        stats = stats,
+                        currencySymbol = currencySymbol,
+                        palette = palette,
+                        onOpenDetail = { historyTargetPerson = person },
+                        onOpenSettle = { settleTargetPerson = person },
+                        onOpenAdd = {
+                            addTargetPerson = person
+                            showAddSheet = true
                         }
-                    }
+                    )
                 }
             }
         }
     }
 
-    if (showAddDialog) {
-        AddDebtRecordDialog(
+    if (showSettingsSheet) {
+        DebtSettingsSheet(
+            includeInExpenseTracker = includeInExpenseTracker,
+            palette = palette,
+            onToggleInclude = { enabled ->
+                FeatureFlagsStore.setDebtInExpenseTracker(ctx, enabled)
+            },
+            onExportAll = {
+                exportLauncher.launch("ledgekit-debt-manager.json")
+            },
+            onImport = { replaceAll ->
+                pendingReplaceImport = replaceAll
+                importLauncher.launch(arrayOf("*/*"))
+            },
+            onDismiss = { showSettingsSheet = false }
+        )
+    }
+
+    if (showAddSheet) {
+        AddDebtRecordSheet(
             preselectedPerson = addTargetPerson,
             includeInExpenseTracker = includeInExpenseTracker,
             wallets = wallets,
             currencySymbol = currencySymbol,
+            palette = palette,
             onDismiss = {
-                showAddDialog = false
+                showAddSheet = false
                 addTargetPerson = null
             },
             onSave = { name, phone, fromContacts, kind, amountPaise, note, walletId ->
@@ -654,7 +502,8 @@ fun DebtManagerScreen(
                     existingPersonId = addTargetPerson?.id
                 )
                 if (includeInExpenseTracker && walletId != null) {
-                    val defaultCatId = categories.firstOrNull { !it.isIncome }?.id ?: categories.firstOrNull()?.id ?: 1L
+                    val defaultCatId = categories.firstOrNull { !it.isIncome }?.id
+                        ?: categories.firstOrNull()?.id ?: 1L
                     val txType = if (kind == DebtEntryKind.GAVE) TxType.LENT else TxType.BORROWED
                     val titlePrefix = if (kind == DebtEntryKind.GAVE) "Lent to" else "Borrowed from"
                     onLogToLedger(
@@ -671,11 +520,11 @@ fun DebtManagerScreen(
                         )
                     )
                 }
-                showAddDialog = false
+                showAddSheet = false
                 addTargetPerson = null
                 Toast.makeText(
                     ctx,
-                    "Saved ${if (kind == DebtEntryKind.GAVE) "Gave" else "Borrowed"} ${formatINR(Money.fromPaise(amountPaise), currencySymbol)}",
+                    "Saved ${if (kind == DebtEntryKind.GAVE) "I gave" else "I borrowed"} ${formatINR(Money.fromPaise(amountPaise), currencySymbol)}",
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -683,9 +532,10 @@ fun DebtManagerScreen(
     }
 
     settleTargetPerson?.let { target ->
-        DebtSettlementDialog(
+        DebtSettlementSheet(
             person = target,
             currencySymbol = currencySymbol,
+            palette = palette,
             onDismiss = { settleTargetPerson = null },
             onConfirm = { amountPaise, note ->
                 people = DebtManagerStore.recordSettlement(
@@ -709,9 +559,10 @@ fun DebtManagerScreen(
         if (fresh == null) {
             historyTargetPerson = null
         } else {
-            DebtPersonHistoryDialog(
+            DebtPersonHistorySheet(
                 person = fresh,
                 currencySymbol = currencySymbol,
+                palette = palette,
                 onDismiss = { historyTargetPerson = null },
                 onSettle = {
                     historyTargetPerson = null
@@ -720,13 +571,347 @@ fun DebtManagerScreen(
                 onAddMore = {
                     historyTargetPerson = null
                     addTargetPerson = fresh
-                    showAddDialog = true
+                    showAddSheet = true
                 },
                 onDeleteEntry = { entryId ->
                     people = DebtManagerStore.deleteEntry(ctx, fresh.id, entryId)
                     Toast.makeText(ctx, "Entry deleted", Toast.LENGTH_SHORT).show()
                 }
             )
+        }
+    }
+}
+
+@Composable
+private fun DebtHeroSummaryCard(
+    totals: DebtGlobalTotals,
+    currencySymbol: String,
+    palette: DebtPalette
+) {
+    val activeCount = totals.oweMeCount + totals.iOweCount
+    val netSign = when {
+        totals.netPaise > 0L -> "+"
+        totals.netPaise < 0L -> "-"
+        else -> ""
+    }
+    val netColor = when {
+        totals.netPaise > 0L -> palette.ok
+        totals.netPaise < 0L -> palette.err
+        else -> palette.ink
+    }
+    val oweMeSub = if (totals.oweMeCount == 1) "1 person owes you" else "${totals.oweMeCount} people owe you"
+    val iOweSub = if (totals.iOweCount == 1) "You owe 1 person" else "You owe ${totals.iOweCount} people"
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = palette.surface,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "NET DEBT POSITION",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.6.sp,
+                    color = palette.textSecondary
+                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = palette.neutral
+                ) {
+                    Text(
+                        text = "$activeCount active",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.textSecondary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                    )
+                }
+            }
+
+            Text(
+                text = "$netSign${formatINR(Money.fromPaise(kotlin.math.abs(totals.netPaise)), currencySymbol)}",
+                fontSize = 36.sp,
+                fontWeight = FontWeight.Bold,
+                color = netColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = palette.okSurface,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.NorthEast,
+                                contentDescription = null,
+                                tint = palette.ok,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "I gave",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.ok
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = formatINR(Money.fromPaise(totals.toReceivePaise), currencySymbol),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = oweMeSub,
+                            fontSize = 12.5.sp,
+                            color = palette.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = palette.errSurface,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.SouthWest,
+                                contentDescription = null,
+                                tint = palette.err,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "I borrowed",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.err
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = formatINR(Money.fromPaise(totals.toPayPaise), currencySymbol),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = iOweSub,
+                            fontSize = 12.5.sp,
+                            color = palette.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DebtPersonCard(
+    person: DebtPerson,
+    stats: DebtPersonStats,
+    currencySymbol: String,
+    palette: DebtPalette,
+    onOpenDetail: () -> Unit,
+    onOpenSettle: () -> Unit,
+    onOpenAdd: () -> Unit
+) {
+    val isSettled = stats.netPaise == 0L
+    val isOweMe = stats.netPaise > 0L
+    val amountColor = when {
+        isSettled -> palette.textSecondary
+        isOweMe -> palette.ok
+        else -> palette.err
+    }
+    val dirLabel = when {
+        isSettled -> "All settled"
+        isOweMe -> "Owes you"
+        else -> "You owe"
+    }
+    val recCount = person.entries.size
+    val recText = if (recCount == 1) "1 record" else "$recCount records"
+    val subtitle = "${person.phone.ifBlank { "Manual entry" }} · $recText"
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = palette.surface,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenDetail),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(debtAvatarColorFor(person)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = debtInitialsFor(person.name),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = person.name,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        fontSize = 13.sp,
+                        color = palette.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = if (isSettled) "${currencySymbol}0" else formatINR(Money.fromPaise(stats.remainingPaise), currencySymbol),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = amountColor
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = dirLabel,
+                        fontSize = 12.5.sp,
+                        color = palette.textSecondary
+                    )
+                }
+            }
+
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Settled ${formatINR(Money.fromPaise(stats.settledPaise), currencySymbol)} of ${formatINR(Money.fromPaise(stats.principalPaise), currencySymbol)}",
+                        fontSize = 12.5.sp,
+                        color = palette.textSecondary
+                    )
+                    Text(
+                        text = "${stats.progressPct}%",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.ink
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { stats.progressPct / 100f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = if (isSettled) palette.ok else palette.accent,
+                    trackColor = palette.segTrack
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (!isSettled) {
+                    Button(
+                        onClick = onOpenSettle,
+                        modifier = Modifier
+                            .weight(1.2f)
+                            .height(44.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.btn,
+                            contentColor = palette.btnText
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp)
+                    ) {
+                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Settle", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
+                OutlinedButton(
+                    onClick = onOpenAdd,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.5.dp, palette.borderStrong),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Entry", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onOpenDetail,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.5.dp, palette.borderStrong),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("History", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
         }
     }
 }

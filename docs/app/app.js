@@ -1495,6 +1495,9 @@ document.addEventListener('click', (e) => {
   else if (action === 'open-debt-history') {
     openDebtHistoryModal(target.dataset.id);
   }
+  else if (action === 'open-debt-settings') {
+    openDebtSettingsModal();
+  }
   else if (action === 'export-debt-json') {
     const payload = {
       format: 'ledgekit-debt-manager',
@@ -1581,74 +1584,229 @@ document.addEventListener('click', (e) => {
 
 /* ---------------- Debt Manager Modals ---------------- */
 
+const DM_MODAL_PALETTE = [
+  '#2F5FE8', '#0B6B4C', '#8A4B08', '#5B3FB8',
+  '#0F766E', '#B45309', '#BE185D', '#4338CA'
+];
+
+function dmModalInitials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  const a = parts[0][0] || '';
+  const b = parts[1]?.[0] || parts[0][1] || '';
+  return (a + b).toUpperCase();
+}
+
+function dmModalAvatarColor(person) {
+  if (person && person.colorHex && /^#[0-9a-fA-F]{6}$/.test(String(person.colorHex))) {
+    return person.colorHex;
+  }
+  const s = String(person?.name || '');
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return DM_MODAL_PALETTE[h % DM_MODAL_PALETTE.length];
+}
+
+function dmModalSvg(name, size = 18) {
+  const paths = {
+    ur: '<path d="M7 17L17 7M8 7h9v9"/>',
+    dl: '<path d="M17 7L7 17M16 17H7V8"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    up: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
+    down: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>',
+    warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
+  };
+  const sw = name === 'check' ? '2.4' : '2';
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ''}</svg>`;
+}
+
+function openDebtSettingsModal() {
+  let importMode = 'merge';
+
+  const renderSettings = () => {
+    const include = store.isDebtInExpenseTrackerEnabled();
+    const isMerge = importMode === 'merge';
+    const includeNote = include
+      ? 'On · Entries count toward monthly balance and Home'
+      : 'Off · Kept separate from monthly balance and Home';
+    const importNote = isMerge
+      ? 'Adds records from the file and keeps everything you already have. Duplicates are skipped.'
+      : 'Deletes all current debt records and replaces them with the file. This cannot be undone. Export first.';
+    const importLabel = isMerge ? 'Import and merge' : 'Replace everything';
+
+    openModal(`
+      <div class="dm-sheet">
+        <div class="dm-handle"></div>
+        <h2 class="dm-sg dm-sheet-title">Debt settings</h2>
+
+        <div style="display:flex;align-items:center;gap:12px;padding:4px 0;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:15px;font-weight:600;color:var(--dm-ink);">Include in Expense Tracker</div>
+            <div style="margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--dm-t2);">${includeNote}</div>
+          </div>
+          <button type="button" id="dmSettingsIncludeBtn" role="switch" aria-checked="${include}" aria-label="Include in Expense Tracker" style="width:64px;height:48px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+            <span class="dm-sw ${include ? 'on' : ''}"><i></i></span>
+          </button>
+        </div>
+
+        <div class="dm-divider"></div>
+
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div class="dm-lab">Backup</div>
+          <button type="button" class="dm-btn lg" id="dmSettingsExportBtn" style="justify-content:flex-start;padding:0 18px;">
+            ${dmModalSvg('up', 20)}<span>Export all debts</span>
+          </button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div class="dm-lab">Import</div>
+          <div class="dm-seg2">
+            <button type="button" class="gave ${isMerge ? 'on' : ''}" id="dmModeMergeBtn" aria-pressed="${isMerge}" style="min-height:48px;font-size:14px;">Merge</button>
+            <button type="button" class="bor ${!isMerge ? 'on' : ''}" id="dmModeReplaceBtn" aria-pressed="${!isMerge}" style="min-height:48px;font-size:14px;">Replace all</button>
+          </div>
+          <div class="dm-info-row ${!isMerge ? 'danger' : ''}">
+            <span style="margin-top:1px;flex:none;">${dmModalSvg('warn', 18)}</span>
+            <span>${importNote}</span>
+          </div>
+          <button type="button" class="dm-btn lg ${isMerge ? 'pri' : 'danger'}" id="dmSettingsImportBtn">
+            ${dmModalSvg('down', 20)}<span>${importLabel}</span>
+          </button>
+        </div>
+
+        <button type="button" class="dm-btn lg" id="dmSettingsCloseBtn">Close</button>
+      </div>
+    `);
+
+    document.getElementById('dmSettingsIncludeBtn').onclick = () => {
+      const next = !store.isDebtInExpenseTrackerEnabled();
+      store.setDebtInExpenseTrackerEnabled(next);
+      showToast(next ? 'Debt Manager now included in Expense Tracker' : 'Debt Manager isolated from Expense Tracker');
+      renderSettings();
+    };
+    document.getElementById('dmSettingsExportBtn').onclick = () => {
+      const payload = {
+        format: 'ledgekit-debt-manager',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        debtManager: store.data.debtManager || []
+      };
+      triggerFileDownload(`ledgekit-debt-manager-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json');
+      showToast('Exported Debt Manager JSON');
+    };
+    document.getElementById('dmModeMergeBtn').onclick = () => {
+      importMode = 'merge';
+      renderSettings();
+    };
+    document.getElementById('dmModeReplaceBtn').onclick = () => {
+      importMode = 'replace';
+      renderSettings();
+    };
+    document.getElementById('dmSettingsImportBtn').onclick = () => {
+      triggerImportDebtJson(importMode === 'replace', () => closeModal());
+    };
+    document.getElementById('dmSettingsCloseBtn').onclick = closeModal;
+  };
+
+  renderSettings();
+}
+
 function openAddDebtModal(preselectedPersonId = null) {
   const existingPeople = store.data.debtManager || [];
   const prePerson = preselectedPersonId ? existingPeople.find((p) => p.id === preselectedPersonId) : null;
   const debtOn = store.isDebtInExpenseTrackerEnabled();
   const wallets = store.data.wallets || [];
   const todayIso = new Date().toISOString().slice(0, 10);
+  const addNote = debtOn
+    ? 'This entry counts toward your monthly balance and Home.'
+    : 'Kept separate: this entry will not change your monthly balance or Activity.';
 
   openModal(`
-    <div class="modal-header">
-      <div class="modal-title">${prePerson ? `Add Record · ${esc(prePerson.name)}` : 'Add Debt Record'}</div>
-      <button type="button" class="icon-btn" id="closeDebtModalBtn">${icon('close', 16)}</button>
-    </div>
-    <form id="addDebtForm" class="stack-md" style="padding:16px 20px 20px;">
-      <div class="row-sm" style="gap:8px;">
-        <button type="button" class="chip active" data-debt-kind="GAVE" style="flex:1;justify-content:center;">I Gave (To Receive)</button>
-        <button type="button" class="chip" data-debt-kind="BORROWED" style="flex:1;justify-content:center;">I Borrowed (To Pay)</button>
+    <form id="addDebtForm" class="dm-sheet">
+      <div class="dm-handle"></div>
+      <div>
+        <h2 class="dm-sg dm-sheet-title">Add entry</h2>
+        <div class="dm-sheet-sub">${prePerson ? `For ${esc(prePerson.name)}` : 'Add a new lend or borrow record'}</div>
+      </div>
+
+      <div class="dm-seg2">
+        <button type="button" class="gave on" data-debt-kind="GAVE" aria-pressed="true">${dmModalSvg('ur', 18)}<span>I gave</span></button>
+        <button type="button" class="bor" data-debt-kind="BORROWED" aria-pressed="false">${dmModalSvg('dl', 18)}<span>I borrowed</span></button>
       </div>
       <input type="hidden" id="debtKindInput" value="GAVE" />
-      <div>
-        <label class="field-label">Person Name</label>
-        <input type="text" id="debtPersonName" class="input" list="debtPeopleList" required placeholder="Type name or pick existing…" value="${esc(prePerson ? prePerson.name : '')}" />
-        <datalist id="debtPeopleList">
-          ${existingPeople.map((p) => `<option value="${esc(p.name)}"></option>`).join('')}
-        </datalist>
-      </div>
-      <div>
-        <label class="field-label">Phone (optional)</label>
-        <input type="tel" id="debtPersonPhone" class="input" placeholder="+91 98765 43210" value="${esc(prePerson ? prePerson.phone || '' : '')}" />
-      </div>
-      <div class="grid-2" style="gap:10px;">
-        <div>
-          <label class="field-label">Amount (₹)</label>
-          <input type="number" id="debtAmountInput" class="input" step="0.01" min="0.01" required placeholder="0.00" />
+
+      ${prePerson ? `
+        <input type="hidden" id="debtPersonName" value="${esc(prePerson.name)}" />
+        <input type="hidden" id="debtPersonPhone" value="${esc(prePerson.phone || '')}" />
+      ` : `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <label class="dm-lab" for="debtPersonName">Person</label>
+          <input type="text" id="debtPersonName" class="dm-field" list="debtPeopleList" required placeholder="Type name or pick existing" />
+          <datalist id="debtPeopleList">
+            ${existingPeople.map((p) => `<option value="${esc(p.name)}"></option>`).join('')}
+          </datalist>
         </div>
-        <div>
-          <label class="field-label">Date</label>
-          <input type="date" id="debtDateInput" class="input" value="${todayIso}" />
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <label class="dm-lab" for="debtPersonPhone">Phone (optional)</label>
+          <input type="tel" id="debtPersonPhone" class="dm-field" placeholder="+91 98765 43210" />
+        </div>
+      `}
+
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <label class="dm-lab" for="debtAmountInput">Amount</label>
+        <div class="dm-amt-box">
+          <span class="dm-sg dm-amt-prefix">₹</span>
+          <input id="debtAmountInput" type="number" inputmode="decimal" step="0.01" min="0.01" required placeholder="0" class="dm-sg dm-amt-input" />
+        </div>
+        <div style="display:flex;gap:8px;">
+          ${[100, 500, 1000, 2000].map((v) => `<button type="button" class="dm-fchip" style="flex:1;padding:0 4px;" data-quick-amt="${v}">+${v}</button>`).join('')}
         </div>
       </div>
-      <div class="row-xs" style="flex-wrap:wrap;gap:6px;">
-        ${[500, 1000, 2000, 5000, 10000].map((v) => `<button type="button" class="chip" data-quick-amt="${v}">+₹${v.toLocaleString('en-IN')}</button>`).join('')}
+
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <label class="dm-lab" for="debtNoteInput">Note or reason</label>
+        <input id="debtNoteInput" class="dm-field" type="text" placeholder="Optional" />
       </div>
-      <div>
-        <label class="field-label">Note (optional)</label>
-        <input type="text" id="debtNoteInput" class="input" placeholder="e.g., Dinner split, Urgent help…" />
-      </div>
-      ${debtOn && wallets.length ? `
-        <div>
-          <label class="field-label">Also record in Wallet (Expense Tracker is ON)</label>
-          <select id="debtWalletSelect" class="input">
-            <option value="">Keep in Debt Manager only</option>
-            ${wallets.map((w) => `<option value="${w.id}">${esc(w.name)}</option>`).join('')}
-          </select>
+
+      <div style="display:grid;grid-template-columns:${debtOn && wallets.length ? '1fr 1fr' : '1fr'};gap:10px;">
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <label class="dm-lab" for="debtDateInput">Date</label>
+          <input type="date" id="debtDateInput" class="dm-field" value="${todayIso}" />
         </div>
-      ` : ''}
-      <div class="row-sm" style="justify-content:flex-end;margin-top:6px;">
-        <button type="button" class="btn btn-secondary" id="cancelDebtModalBtn">Cancel</button>
-        <button type="submit" class="btn btn-primary">Save Record</button>
+        ${debtOn && wallets.length ? `
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <label class="dm-lab" for="debtWalletSelect">Wallet</label>
+            <select id="debtWalletSelect" class="dm-field">
+              <option value="">Debt Manager only</option>
+              ${wallets.map((w) => `<option value="${w.id}">${esc(w.name)}</option>`).join('')}
+            </select>
+          </div>
+        ` : ''}
+      </div>
+
+      <div class="dm-info-row">
+        <span style="margin-top:1px;flex:none;">${dmModalSvg('info', 18)}</span>
+        <span>${addNote}</span>
+      </div>
+
+      <div style="display:flex;gap:12px;">
+        <button type="button" class="dm-btn xl" style="flex:1;" id="cancelDebtModalBtn">Cancel</button>
+        <button type="submit" class="dm-btn pri xl" style="flex:1.5;">Save record</button>
       </div>
     </form>
   `);
 
-  document.getElementById('closeDebtModalBtn').onclick = closeModal;
   document.getElementById('cancelDebtModalBtn').onclick = closeModal;
   document.querySelectorAll('[data-debt-kind]').forEach((btn) => {
     btn.onclick = () => {
-      document.querySelectorAll('[data-debt-kind]').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
+      document.querySelectorAll('[data-debt-kind]').forEach((b) => {
+        b.classList.remove('on');
+        b.setAttribute('aria-pressed', 'false');
+      });
+      btn.classList.add('on');
+      btn.setAttribute('aria-pressed', 'true');
       document.getElementById('debtKindInput').value = btn.dataset.debtKind;
     };
   });
@@ -1685,7 +1843,7 @@ function openAddDebtModal(preselectedPersonId = null) {
       walletId
     });
     closeModal();
-    showToast(`Saved ${kind === 'GAVE' ? 'I Gave' : 'I Borrowed'} ${formatINR(Math.round(rupees * 100))} for ${name}`);
+    showToast(`Saved ${kind === 'GAVE' ? 'I gave' : 'I borrowed'} ${formatINR(Math.round(rupees * 100))} for ${name}`);
   };
 }
 
@@ -1699,46 +1857,55 @@ function openSettleDebtModal(personId) {
   }
   const remRupees = (stats.remaining / 100).toFixed(2).replace(/\.00$/, '');
   const todayIso = new Date().toISOString().slice(0, 10);
+  const sumCls = stats.net > 0 ? 'pos' : 'neg';
 
   openModal(`
-    <div class="modal-header">
-      <div class="modal-title">Settle · ${esc(person.name)}</div>
-      <button type="button" class="icon-btn" id="closeSettleModalBtn">${icon('close', 16)}</button>
-    </div>
-    <form id="settleDebtForm" class="stack-md" style="padding:16px 20px 20px;">
-      <div class="card" style="padding:12px 14px;background:var(--surface-secondary);">
-        <div class="muted text-xs">${stats.net > 0 ? 'They owe you' : 'You owe them'}</div>
-        <div style="font-size:20px;font-weight:700;margin-top:2px;">${formatINR(stats.remaining)}</div>
-      </div>
-      <div class="row-xs" style="flex-wrap:wrap;gap:6px;">
-        <button type="button" class="chip active" data-settle-pct="100">Full (100%)</button>
-        <button type="button" class="chip" data-settle-pct="50">50%</button>
-        <button type="button" class="chip" data-settle-pct="25">25%</button>
-        <button type="button" class="chip" data-settle-pct="75">75%</button>
-      </div>
-      <div class="grid-2" style="gap:10px;">
-        <div>
-          <label class="field-label">Settlement Amount (₹)</label>
-          <input type="number" id="settleAmountInput" class="input" step="0.01" min="0.01" max="${(stats.remaining / 100).toFixed(2)}" required value="${remRupees}" />
-        </div>
-        <div>
-          <label class="field-label">Date</label>
-          <input type="date" id="settleDateInput" class="input" value="${todayIso}" />
-        </div>
-      </div>
-      <div id="settleRemainingHint" class="muted text-xs">Remaining after settlement: ₹0</div>
+    <form id="settleDebtForm" class="dm-sheet">
+      <div class="dm-handle"></div>
       <div>
-        <label class="field-label">Note (optional)</label>
-        <input type="text" id="settleNoteInput" class="input" placeholder="e.g., GPay UPI, Cash…" />
+        <h2 class="dm-sg dm-sheet-title">Settle · ${esc(person.name)}</h2>
+        <div class="dm-sheet-sub">${stats.net > 0 ? 'Record payment received' : 'Record payment you made'}</div>
       </div>
-      <div class="row-sm" style="justify-content:flex-end;margin-top:6px;">
-        <button type="button" class="btn btn-secondary" id="cancelSettleModalBtn">Cancel</button>
-        <button type="submit" class="btn btn-primary">Record Settlement</button>
+
+      <div class="dm-detail-summary ${sumCls}">
+        <div class="dm-detail-kicker">${stats.net > 0 ? 'Remaining to receive' : 'Remaining to pay'}</div>
+        <div class="dm-sg dm-detail-big">${formatINR(stats.remaining)}</div>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="dm-fchip on" style="flex:1;" data-settle-pct="100">Full</button>
+        <button type="button" class="dm-fchip" style="flex:1;" data-settle-pct="75">75%</button>
+        <button type="button" class="dm-fchip" style="flex:1;" data-settle-pct="50">50%</button>
+        <button type="button" class="dm-fchip" style="flex:1;" data-settle-pct="25">25%</button>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <label class="dm-lab" for="settleAmountInput">Settlement amount</label>
+        <div class="dm-amt-box">
+          <span class="dm-sg dm-amt-prefix">₹</span>
+          <input type="number" id="settleAmountInput" class="dm-sg dm-amt-input" step="0.01" min="0.01" max="${(stats.remaining / 100).toFixed(2)}" required value="${remRupees}" />
+        </div>
+        <div id="settleRemainingHint" style="font-size:12.5px;color:var(--dm-t2);">Remaining after settlement: ₹0 (Fully settled)</div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <label class="dm-lab" for="settleDateInput">Date</label>
+          <input type="date" id="settleDateInput" class="dm-field" value="${todayIso}" />
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <label class="dm-lab" for="settleNoteInput">Note</label>
+          <input type="text" id="settleNoteInput" class="dm-field" placeholder="UPI, Cash…" />
+        </div>
+      </div>
+
+      <div style="display:flex;gap:12px;">
+        <button type="button" class="dm-btn xl" style="flex:1;" id="cancelSettleModalBtn">Cancel</button>
+        <button type="submit" class="dm-btn pri xl" style="flex:1.5;">Record settlement</button>
       </div>
     </form>
   `);
 
-  document.getElementById('closeSettleModalBtn').onclick = closeModal;
   document.getElementById('cancelSettleModalBtn').onclick = closeModal;
   const amtInput = document.getElementById('settleAmountInput');
   const hint = document.getElementById('settleRemainingHint');
@@ -1752,8 +1919,8 @@ function openSettleDebtModal(personId) {
   amtInput.oninput = updateHint;
   document.querySelectorAll('[data-settle-pct]').forEach((btn) => {
     btn.onclick = () => {
-      document.querySelectorAll('[data-settle-pct]').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
+      document.querySelectorAll('[data-settle-pct]').forEach((b) => b.classList.remove('on'));
+      btn.classList.add('on');
       const pct = Number(btn.dataset.settlePct);
       const val = ((stats.remaining * pct) / 10000).toFixed(2).replace(/\.00$/, '');
       amtInput.value = val;
@@ -1781,38 +1948,77 @@ function openDebtHistoryModal(personId) {
   if (!person) return;
   const stats = store.getDebtPersonStats(person);
   const kindLabel = {
-    GAVE: 'I Gave',
-    BORROWED: 'I Borrowed',
-    SETTLE_RECEIVED: 'Received Settlement',
-    SETTLE_PAID: 'Paid Settlement'
+    GAVE: 'You gave',
+    BORROWED: 'You borrowed',
+    SETTLE_RECEIVED: 'Received',
+    SETTLE_PAID: 'Paid back'
   };
   const sorted = [...(person.entries || [])].sort((a, b) => (b.dateMillis || 0) - (a.dateMillis || 0));
+  const isSettled = stats.net === 0;
+  const isOweMe = stats.net > 0;
+  const sumCls = isSettled ? 'zero' : (isOweMe ? 'pos' : 'neg');
+  const sumKicker = isSettled ? 'All settled' : (isOweMe ? 'Remaining to receive' : 'Remaining to pay');
+  const recLbl = sorted.length === 1 ? '1 record' : `${sorted.length} records`;
+  const subText = `${person.phone ? esc(person.phone) : 'Manual entry'} · ${recLbl}`;
+  const col = dmModalAvatarColor(person);
+  const ini = dmModalInitials(person.name);
 
   openModal(`
-    <div class="modal-header">
-      <div>
-        <div class="modal-title">${esc(person.name)}</div>
-        <div class="muted text-xs">${person.phone ? `${esc(person.phone)} · ` : ''}${sorted.length} entries · ${stats.net === 0 ? 'Settled' : (stats.net > 0 ? `Owes you ${formatINR(stats.remaining)}` : `You owe ${formatINR(stats.remaining)}`)}</div>
-      </div>
-      <button type="button" class="icon-btn" id="closeDebtHistBtn">${icon('close', 16)}</button>
-    </div>
-    <div class="stack-sm" style="padding:16px 20px 20px;max-height:65vh;overflow:auto;">
-      ${sorted.length ? sorted.map((e) => `
-        <div class="card" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
-          <div>
-            <div style="font-weight:600;font-size:13px;">${kindLabel[e.kind] || e.kind}</div>
-            <div class="muted text-xs">${formatDateShort(e.dateMillis)}${e.note ? ` · ${esc(e.note)}` : ''}</div>
-          </div>
-          <div class="row-sm" style="align-items:center;gap:8px;">
-            <strong style="color:${(e.kind === 'GAVE' || e.kind === 'SETTLE_PAID') ? 'var(--success)' : 'var(--error)'};">${formatINR(e.amountPaise)}</strong>
-            <button type="button" class="icon-btn" data-del-debt-entry="${esc(e.id)}" title="Delete entry">${icon('trash', 14)}</button>
-          </div>
+    <div class="dm-sheet">
+      <div class="dm-handle"></div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div class="dm-sg dm-avatar" style="background:${col}">${esc(ini)}</div>
+        <div style="min-width:0;flex:1;">
+          <h2 class="dm-sg dm-sheet-title">${esc(person.name)}</h2>
+          <div class="dm-sheet-sub">${subText}</div>
         </div>
-      `).join('') : '<div class="muted text-sm">No entries yet.</div>'}
+      </div>
+
+      <div class="dm-detail-summary ${sumCls}">
+        <div class="dm-detail-kicker">${sumKicker}</div>
+        <div class="dm-sg dm-detail-big">${isSettled ? '₹0' : formatINR(stats.remaining)}</div>
+        <div class="dm-detail-track">
+          <div class="dm-detail-fill" style="width:${stats.pct}%"></div>
+        </div>
+        <div style="margin-top:6px;font-size:12.5px;color:var(--dm-t2);">Settled ${formatINR(stats.settled)} of ${formatINR(stats.principal)}</div>
+      </div>
+
+      <div style="display:flex;gap:10px;">
+        ${!isSettled ? `<button type="button" class="dm-btn pri lg" style="flex:1;" id="dmDetailSettleBtn">${dmModalSvg('check', 18)}<span>Settle</span></button>` : ''}
+        <button type="button" class="dm-btn lg" style="flex:1;" id="dmDetailAddBtn">${dmModalSvg('plus', 18)}<span>Add entry</span></button>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div class="dm-lab">Entries</div>
+        <div class="dm-entry-list">
+          ${sorted.length ? sorted.map((e) => {
+            const isPos = e.kind === 'GAVE' || e.kind === 'SETTLE_RECEIVED';
+            return `
+              <div class="dm-entry-row">
+                <div style="flex:1;min-width:0;">
+                  <div class="dm-entry-kind ${isPos ? 'pos' : 'neg'}">${kindLabel[e.kind] || e.kind}</div>
+                  <div class="dm-entry-when">${formatDateShort(e.dateMillis)}${e.note ? ` · ${esc(e.note)}` : ''}</div>
+                </div>
+                <div class="dm-sg dm-entry-amt">${formatINR(e.amountPaise)}</div>
+                <button type="button" class="dm-iconbtn" style="color:var(--dm-t2);" data-del-debt-entry="${esc(e.id)}" aria-label="Delete entry" title="Delete entry">
+                  ${dmModalSvg('trash', 20)}
+                </button>
+              </div>
+            `;
+          }).join('') : '<div style="font-size:13.5px;color:var(--dm-t2);padding:8px 0;">No entries yet.</div>'}
+        </div>
+      </div>
+
+      <button type="button" class="dm-btn lg" id="closeDebtHistBtn">Close</button>
     </div>
   `);
 
   document.getElementById('closeDebtHistBtn').onclick = closeModal;
+  const settleBtn = document.getElementById('dmDetailSettleBtn');
+  if (settleBtn) {
+    settleBtn.onclick = () => openSettleDebtModal(person.id);
+  }
+  document.getElementById('dmDetailAddBtn').onclick = () => openAddDebtModal(person.id);
   document.querySelectorAll('[data-del-debt-entry]').forEach((btn) => {
     btn.onclick = () => {
       store.deleteDebtEntry(person.id, btn.dataset.delDebtEntry);
@@ -1824,7 +2030,7 @@ function openDebtHistoryModal(personId) {
   });
 }
 
-function triggerImportDebtJson() {
+function triggerImportDebtJson(replaceExisting = false, onDone = null) {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.json,application/json';
@@ -1834,12 +2040,13 @@ function triggerImportDebtJson() {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      const res = store.importDebtPeople(parsed, false);
+      const res = store.importDebtPeople(parsed, replaceExisting);
       if (!res.peopleCount) {
         showToast('No debt records found in JSON file');
         return;
       }
-      showToast(`Imported ${res.peopleCount} people (${res.entryCount} entries) into Debt Manager`);
+      if (typeof onDone === 'function') onDone();
+      showToast(`${replaceExisting ? 'Replaced with' : 'Imported'} ${res.peopleCount} people (${res.entryCount} entries)`);
     } catch (err) {
       showToast(`Import failed: ${err.message || 'Invalid JSON'}`);
     }

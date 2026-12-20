@@ -1294,15 +1294,52 @@ export function renderSyncView() {
 
 /* ---------------- Debt Manager View ---------------- */
 
+const DM_AVATAR_PALETTE = [
+  '#2F5FE8', '#0B6B4C', '#8A4B08', '#5B3FB8',
+  '#0F766E', '#B45309', '#BE185D', '#4338CA'
+];
+
+function dmInitials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  const a = parts[0][0] || '';
+  const b = parts[1]?.[0] || parts[0][1] || '';
+  return (a + b).toUpperCase();
+}
+
+function dmAvatarColor(person, idx) {
+  if (person && person.colorHex && /^#[0-9a-fA-F]{6}$/.test(String(person.colorHex))) {
+    return person.colorHex;
+  }
+  const s = String(person?.name || '');
+  let h = idx || 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return DM_AVATAR_PALETTE[h % DM_AVATAR_PALETTE.length];
+}
+
+function dmSvg(name, size = 18) {
+  const paths = {
+    gear: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/>',
+    ur: '<path d="M7 17L17 7M8 7h9v9"/>',
+    dl: '<path d="M17 7L7 17M16 17H7V8"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+  };
+  const sw = name === 'check' ? '2.4' : '2';
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ''}</svg>`;
+}
+
 export function renderDebtView() {
-  const debtOn = store.isDebtInExpenseTrackerEnabled();
   const people = store.data.debtManager || [];
   const totals = store.getDebtGlobalTotals();
   const q = (store.debtSearch || '').trim().toLowerCase();
   const filter = store.debtFilter || 'all';
+  const activeCount = totals.oweMeCount + totals.iOweCount;
 
   const filtered = people
-    .map((p) => ({ person: p, stats: store.getDebtPersonStats(p) }))
+    .map((p, idx) => ({ person: p, stats: store.getDebtPersonStats(p), idx }))
     .filter(({ person, stats }) => {
       if (filter === 'owe_me' && stats.net <= 0) return false;
       if (filter === 'i_owe' && stats.net >= 0) return false;
@@ -1313,89 +1350,117 @@ export function renderDebtView() {
     .sort((a, b) => Math.abs(b.stats.net) - Math.abs(a.stats.net));
 
   const netSign = totals.net > 0 ? '+' : totals.net < 0 ? '-' : '';
-  const netColor = totals.net > 0 ? 'var(--success)' : totals.net < 0 ? 'var(--error)' : 'var(--text-primary)';
+  const netCls = totals.net > 0 ? 'pos' : totals.net < 0 ? 'neg' : 'zero';
+  const oweMeSub = totals.oweMeCount === 1 ? '1 person owes you' : `${totals.oweMeCount} people owe you`;
+  const iOweSub = totals.iOweCount === 1 ? 'You owe 1 person' : `You owe ${totals.iOweCount} people`;
+
+  const emptyText = filter === 'i_owe'
+    ? 'You do not owe anyone right now.'
+    : filter === 'settled'
+      ? 'No settled records yet.'
+      : q
+        ? 'No one matches that search.'
+        : 'No lend or borrow records yet. Tap Add record or open Debt settings to import.';
 
   return `
-    <div class="card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Debt Manager (Lend &amp; Borrow)</h2>
-          <div class="card-sub">
-            ${debtOn
-              ? '<strong>Included in Expense Tracker:</strong> Lent &amp; borrowed entries also count in monthly balance and Home.'
-              : '<strong>Isolated Mode:</strong> Excluded from monthly balance, Home, and Activity.'}
+    <div class="dm-root">
+      <div class="dm-topbar">
+        <h2 class="dm-sg dm-topbar-title">Debt manager</h2>
+        <button type="button" class="dm-iconbtn" data-action="open-debt-settings" aria-label="Debt settings" title="Debt settings (Expense Tracker, Import & Export)">
+          ${dmSvg('gear', 22)}
+        </button>
+      </div>
+
+      <div class="dm-hero">
+        <div class="dm-hero-top">
+          <span class="dm-lab">Net debt position</span>
+          <span class="dm-active-pill">${activeCount} active</span>
+        </div>
+        <div class="dm-sg dm-hero-net ${netCls}">${netSign}${formatINR(Math.abs(totals.net))}</div>
+        <div class="dm-stat-row">
+          <div class="dm-stat-box gave">
+            <div class="dm-stat-head">${dmSvg('ur', 16)}<span>I gave</span></div>
+            <div class="dm-sg dm-stat-val">${formatINR(totals.toReceive)}</div>
+            <div class="dm-stat-sub">${oweMeSub}</div>
+          </div>
+          <div class="dm-stat-box bor">
+            <div class="dm-stat-head">${dmSvg('dl', 16)}<span>I borrowed</span></div>
+            <div class="dm-sg dm-stat-val">${formatINR(totals.toPay)}</div>
+            <div class="dm-stat-sub">${iOweSub}</div>
           </div>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="stmt-toggle-chip ${debtOn ? 'active' : 'ignore-active'}" data-action="toggle-debt-in-tracker">
-            ${debtOn ? 'Expense Tracker: ON' : 'Expense Tracker: OFF'}
-          </button>
-          <button type="button" class="btn btn-secondary" data-action="import-debt-json">Import JSON</button>
-          <button type="button" class="btn btn-secondary" data-action="export-debt-json">Export JSON</button>
-          <button type="button" class="btn btn-primary" data-action="open-add-debt">+ Add Record</button>
-        </div>
       </div>
 
-      <div class="lent-grid" style="grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); margin-top:8px;">
-        <div class="lent-card">
-          <div class="lent-top"><span>Net Position</span></div>
-          <div class="lent-val" style="color:${netColor}">${netSign}${formatINR(Math.abs(totals.net))}</div>
-        </div>
-        <div class="lent-card">
-          <div class="lent-top"><span>I Gave (To Receive)</span><span style="color:var(--success)">${totals.oweMeCount}</span></div>
-          <div class="lent-val" style="color:var(--success)">${formatINR(totals.toReceive)}</div>
-        </div>
-        <div class="lent-card">
-          <div class="lent-top"><span>I Borrowed (To Pay)</span><span style="color:var(--error)">${totals.iOweCount}</span></div>
-          <div class="lent-val" style="color:var(--error)">${formatINR(totals.toPay)}</div>
-        </div>
+      <div class="dm-search-wrap">
+        <span class="dm-search-ic">${dmSvg('search', 20)}</span>
+        <input type="search" class="dm-field dm-search-input" id="debtSearchInput" placeholder="Search person or phone" value="${esc(store.debtSearch || '')}" aria-label="Search person or phone" />
       </div>
-    </div>
 
-    <div class="card">
-      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-bottom:14px;">
-        <input type="search" class="input" id="debtSearchInput" style="max-width:300px;" placeholder="Search person or phone…" value="${esc(store.debtSearch || '')}" />
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="chip ${filter === 'all' ? 'active' : ''}" data-action="set-debt-filter" data-filter="all">All (${people.length})</button>
-          <button type="button" class="chip ${filter === 'owe_me' ? 'active' : ''}" data-action="set-debt-filter" data-filter="owe_me">Owe me (${totals.oweMeCount})</button>
-          <button type="button" class="chip ${filter === 'i_owe' ? 'active' : ''}" data-action="set-debt-filter" data-filter="i_owe">I owe (${totals.iOweCount})</button>
-          <button type="button" class="chip ${filter === 'settled' ? 'active' : ''}" data-action="set-debt-filter" data-filter="settled">Settled (${totals.settledCount})</button>
-        </div>
+      <div class="dm-chips" role="tablist" aria-label="Filter debts">
+        <button type="button" class="dm-fchip ${filter === 'all' ? 'on' : ''}" data-action="set-debt-filter" data-filter="all" aria-pressed="${filter === 'all'}">
+          All <span class="dm-fchip-cnt">${people.length}</span>
+        </button>
+        <button type="button" class="dm-fchip ${filter === 'owe_me' ? 'on' : ''}" data-action="set-debt-filter" data-filter="owe_me" aria-pressed="${filter === 'owe_me'}">
+          Owe me <span class="dm-fchip-cnt">${totals.oweMeCount}</span>
+        </button>
+        <button type="button" class="dm-fchip ${filter === 'i_owe' ? 'on' : ''}" data-action="set-debt-filter" data-filter="i_owe" aria-pressed="${filter === 'i_owe'}">
+          I owe <span class="dm-fchip-cnt">${totals.iOweCount}</span>
+        </button>
+        <button type="button" class="dm-fchip ${filter === 'settled' ? 'on' : ''}" data-action="set-debt-filter" data-filter="settled" aria-pressed="${filter === 'settled'}">
+          Settled ${totals.settledCount > 0 ? `<span class="dm-fchip-cnt">${totals.settledCount}</span>` : ''}
+        </button>
       </div>
 
       ${filtered.length === 0 ? `
-        <div style="text-align:center; padding:32px 16px; color:var(--text-secondary);">
-          No lend or borrow records yet. Click <strong>+ Add Record</strong> or <strong>Import JSON</strong>.
-        </div>
+        <div class="dm-empty">${esc(emptyText)}</div>
       ` : `
-        <div style="display:flex; flex-direction:column; gap:10px;">
-          ${filtered.map(({ person, stats }) => {
+        <div class="dm-list">
+          ${filtered.map(({ person, stats, idx }) => {
             const isSettled = stats.net === 0;
             const isOweMe = stats.net > 0;
-            const amtColor = isSettled ? 'var(--text-secondary)' : (isOweMe ? 'var(--success)' : 'var(--error)');
+            const amtCls = isSettled ? 'zero' : (isOweMe ? 'pos' : 'neg');
             const dirLbl = isSettled ? 'All settled' : (isOweMe ? 'Owes you' : 'You owe');
+            const recCount = (person.entries || []).length;
+            const recLbl = recCount === 1 ? '1 record' : `${recCount} records`;
+            const subText = `${person.phone ? esc(person.phone) : 'Manual entry'} · ${recLbl}`;
+            const col = dmAvatarColor(person, idx);
+            const ini = dmInitials(person.name);
             return `
-              <div style="padding:14px; border-radius:14px; border:1px solid var(--border-subtle); background:var(--surface-secondary);">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-                  <div>
-                    <strong style="font-size:15px;">${esc(person.name)}</strong>
-                    <div style="font-size:12px; color:var(--text-secondary);">${esc(person.phone || 'Manual entry')} • ${(person.entries || []).length} records • Settled ${stats.pct}%</div>
+              <div class="dm-person-card">
+                <div class="dm-person-head" data-action="open-debt-history" data-id="${esc(person.id)}">
+                  <div class="dm-sg dm-avatar" style="background:${col}">${esc(ini)}</div>
+                  <div class="dm-person-info">
+                    <div class="dm-person-name">${esc(person.name)}</div>
+                    <div class="dm-person-sub">${subText}</div>
                   </div>
-                  <div style="text-align:right;">
-                    <div style="font-size:16px; font-weight:800; color:${amtColor};">${isSettled ? '₹0' : formatINR(stats.remaining)}</div>
-                    <div style="font-size:11.5px; color:var(--text-secondary);">${dirLbl}</div>
+                  <div class="dm-person-amt-col">
+                    <div class="dm-sg dm-person-amt ${amtCls}">${isSettled ? '₹0' : formatINR(stats.remaining)}</div>
+                    <div class="dm-person-dir">${dirLbl}</div>
                   </div>
                 </div>
-                <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
-                  ${!isSettled ? `<button type="button" class="btn btn-primary" data-action="open-settle-debt" data-id="${esc(person.id)}">Settle (Partial / Full)</button>` : ''}
-                  <button type="button" class="btn btn-secondary" data-action="open-add-debt" data-id="${esc(person.id)}">+ Gave / Borrowed</button>
-                  <button type="button" class="btn btn-secondary" data-action="open-debt-history" data-id="${esc(person.id)}">History</button>
+                <div>
+                  <div class="dm-prog-meta">
+                    <span>Settled ${formatINR(stats.settled)} of ${formatINR(stats.principal)}</span>
+                    <span class="dm-prog-pct">${stats.pct}%</span>
+                  </div>
+                  <div class="dm-prog-track">
+                    <div class="dm-prog-fill ${isSettled ? 'settled' : ''}" style="width:${stats.pct}%"></div>
+                  </div>
+                </div>
+                <div class="dm-card-actions">
+                  ${!isSettled ? `<button type="button" class="dm-btn pri" style="flex:1.2" data-action="open-settle-debt" data-id="${esc(person.id)}">${dmSvg('check', 16)}<span>Settle</span></button>` : ''}
+                  <button type="button" class="dm-btn" style="flex:1" data-action="open-add-debt" data-id="${esc(person.id)}">${dmSvg('plus', 16)}<span>Entry</span></button>
+                  <button type="button" class="dm-btn" style="flex:1" data-action="open-debt-history" data-id="${esc(person.id)}">${dmSvg('clock', 16)}<span>History</span></button>
                 </div>
               </div>
             `;
           }).join('')}
         </div>
       `}
+
+      <button type="button" class="dm-fab" data-action="open-add-debt">
+        ${dmSvg('plus', 20)}<span>Add record</span>
+      </button>
     </div>
   `;
 }

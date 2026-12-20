@@ -9,34 +9,41 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Contacts
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.NorthEast
+import androidx.compose.material.icons.filled.SouthWest
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,22 +51,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.DebtEntryKind
 import com.ledgekit.app.data.DebtManagerStore
 import com.ledgekit.app.data.DebtPerson
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatINR
-import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 internal data class PickedContactResult(
     val name: String,
@@ -104,11 +111,31 @@ private fun resolvePickedContact(context: Context, contactUri: Uri): PickedConta
 }
 
 @Composable
-internal fun AddDebtRecordDialog(
+internal fun SheetDragHandle(palette: DebtPalette) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .width(40.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(palette.handle)
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AddDebtRecordSheet(
     preselectedPerson: DebtPerson?,
     includeInExpenseTracker: Boolean,
     wallets: List<WalletEntity>,
     currencySymbol: String,
+    palette: DebtPalette,
     onDismiss: () -> Unit,
     onSave: (
         personName: String,
@@ -121,7 +148,7 @@ internal fun AddDebtRecordDialog(
     ) -> Unit
 ) {
     val ctx = LocalContext.current
-    val cs = LedgeKitDesign.colors
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var direction by remember { mutableStateOf(DebtEntryKind.GAVE) }
     var nameText by remember { mutableStateOf(preselectedPerson?.name.orEmpty()) }
     var phoneText by remember { mutableStateOf(preselectedPerson?.phone.orEmpty()) }
@@ -167,452 +194,622 @@ internal fun AddDebtRecordDialog(
         }
     }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = if (preselectedPerson != null) {
-                    "Add Entry · ${preselectedPerson.name}"
-                } else {
-                    "Add Lend / Borrow Record"
-                },
-                fontWeight = FontWeight.Bold,
-                fontSize = 17.sp
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = direction == DebtEntryKind.GAVE,
-                        onClick = { direction = DebtEntryKind.GAVE },
-                        label = { Text("↗ I Gave") },
-                        modifier = Modifier.weight(1f)
-                    )
-                    FilterChip(
-                        selected = direction == DebtEntryKind.BORROWED,
-                        onClick = { direction = DebtEntryKind.BORROWED },
-                        label = { Text("↙ I Borrowed") },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = palette.surface,
+        dragHandle = { SheetDragHandle(palette) }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Column {
+                Text(
+                    text = "Add entry",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.ink
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = if (preselectedPerson != null) "For ${preselectedPerson.name}" else "Add a lend or borrow record",
+                    fontSize = 13.sp,
+                    color = palette.textSecondary
+                )
+            }
 
-                if (preselectedPerson == null) {
-                    OutlinedButton(
-                        onClick = { launchContactPicker() },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val isGave = direction == DebtEntryKind.GAVE
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (isGave) palette.okSurface else palette.surface,
+                    border = BorderStroke(1.5.dp, if (isGave) palette.ok else palette.borderSubtle),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { direction = DebtEntryKind.GAVE }
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            Icons.Default.Contacts,
-                            contentDescription = "Pick from Contacts",
-                            modifier = Modifier.size(16.dp)
+                            Icons.Default.NorthEast,
+                            contentDescription = null,
+                            tint = if (isGave) palette.ok else palette.textSecondary,
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(Modifier.size(6.dp))
-                        Text("Pick from Contacts", fontWeight = FontWeight.SemiBold)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "I gave",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isGave) palette.ok else palette.textSecondary
+                        )
                     }
+                }
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (!isGave) palette.errSurface else palette.surface,
+                    border = BorderStroke(1.5.dp, if (!isGave) palette.err else palette.borderSubtle),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { direction = DebtEntryKind.BORROWED }
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            Icons.Default.SouthWest,
+                            contentDescription = null,
+                            tint = if (!isGave) palette.err else palette.textSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "I borrowed",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (!isGave) palette.err else palette.textSecondary
+                        )
+                    }
+                }
+            }
 
+            if (preselectedPerson == null) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "PERSON",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.6.sp,
+                        color = palette.textSecondary
+                    )
                     OutlinedTextField(
                         value = nameText,
-                        onValueChange = {
-                            nameText = it
-                            if (it.isBlank()) fromContacts = false
-                        },
-                        label = { Text("Person name") },
+                        onValueChange = { nameText = it },
+                        modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        shape = RoundedCornerShape(14.dp),
+                        placeholder = { Text("Enter name", color = palette.muted) },
+                        trailingIcon = {
+                            IconButton(onClick = { launchContactPicker() }) {
+                                Icon(
+                                    Icons.Default.Contacts,
+                                    contentDescription = "Pick contact",
+                                    tint = palette.accent
+                                )
+                            }
+                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = palette.surface,
+                            unfocusedContainerColor = palette.surface,
+                            focusedBorderColor = palette.accent,
+                            unfocusedBorderColor = palette.borderStrong,
+                            focusedTextColor = palette.ink,
+                            unfocusedTextColor = palette.ink
+                        )
                     )
-
                     OutlinedTextField(
                         value = phoneText,
                         onValueChange = { phoneText = it },
-                        label = { Text("Phone (optional)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it },
-                    label = { Text("Amount ($currencySymbol)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf(100, 500, 1000, 2000).forEach { delta ->
-                        OutlinedButton(
-                            onClick = {
-                                val cur = amountText.toDoubleOrNull() ?: 0.0
-                                val next = cur + delta
-                                amountText = if (next % 1.0 == 0.0) next.toLong().toString() else next.toString()
-                            },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp)
-                        ) {
-                            Text("+$delta", fontSize = 11.sp, maxLines = 1)
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = noteText,
-                    onValueChange = { noteText = it },
-                    label = { Text("Note / Reason (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (includeInExpenseTracker && wallets.isNotEmpty()) {
-                    Text(
-                        text = "Wallet (counted in Expense Tracker)",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = cs.textSecondary
-                    )
-                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        placeholder = { Text("Phone (optional)", color = palette.muted) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = palette.surface,
+                            unfocusedContainerColor = palette.surface,
+                            focusedBorderColor = palette.accent,
+                            unfocusedBorderColor = palette.borderStrong,
+                            focusedTextColor = palette.ink,
+                            unfocusedTextColor = palette.ink
+                        )
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "AMOUNT",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.6.sp,
+                    color = palette.textSecondary
+                )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = palette.surface,
+                    border = BorderStroke(1.5.dp, palette.borderStrong),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        wallets.take(3).forEach { w ->
-                            FilterChip(
-                                selected = selectedWalletId == w.id,
-                                onClick = { selectedWalletId = w.id },
-                                label = { Text(w.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp) }
+                        Text(
+                            text = currencySymbol,
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textSecondary
+                        )
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            if (amountText.isEmpty()) {
+                                Text(
+                                    text = "0",
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.muted
+                                )
+                            }
+                            BasicTextField(
+                                value = amountText,
+                                onValueChange = { raw ->
+                                    val clean = raw.filter { it.isDigit() || it == '.' }
+                                    if (clean.count { it == '.' } <= 1) amountText = clean
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                textStyle = TextStyle(
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.ink
+                                ),
+                                cursorBrush = SolidColor(palette.accent),
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
-                } else {
-                    Text(
-                        text = "Isolated mode: this entry will not affect your monthly balance or Activity.",
-                        fontSize = 11.5.sp,
-                        color = cs.textSecondary
-                    )
                 }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val cleanName = nameText.trim()
-                    val amt = amountText.toDoubleOrNull() ?: 0.0
-                    if (cleanName.isBlank()) {
-                        Toast.makeText(ctx, "Enter or pick a person name.", Toast.LENGTH_SHORT).show()
-                        return@Button
-                    }
-                    if (amt <= 0.0) {
-                        Toast.makeText(ctx, "Enter an amount greater than 0.", Toast.LENGTH_SHORT).show()
-                        return@Button
-                    }
-                    onSave(
-                        cleanName,
-                        phoneText.trim(),
-                        fromContacts,
-                        direction,
-                        Money.toPaise(amt),
-                        noteText.trim(),
-                        if (includeInExpenseTracker) selectedWalletId else null
-                    )
-                }
-            ) {
-                Text("Save Record")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-@Composable
-internal fun DebtSettlementDialog(
-    person: DebtPerson,
-    currencySymbol: String,
-    onDismiss: () -> Unit,
-    onConfirm: (amountPaise: Long, note: String) -> Unit
-) {
-    val ctx = LocalContext.current
-    val cs = LedgeKitDesign.colors
-    val stats = remember(person) { DebtManagerStore.computePersonStats(person) }
-    val remaining = Money.fromPaise(stats.remainingPaise)
-    val isOweMe = stats.netPaise > 0L
-
-    var fullSettlement by remember { mutableStateOf(true) }
-    var amountText by remember {
-        mutableStateOf(
-            if (remaining % 1.0 == 0.0) remaining.toLong().toString() else String.format("%.2f", remaining)
-        )
-    }
-    var noteText by remember { mutableStateOf("") }
-
-    val parsedAmount = (amountText.toDoubleOrNull() ?: 0.0).coerceIn(0.0, remaining)
-    val afterRemaining = (remaining - parsedAmount).coerceAtLeast(0.0)
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text("Settle with ${person.name}", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = if (isOweMe) {
-                        "${person.name} owes you ${formatINR(remaining, currencySymbol)}"
-                    } else {
-                        "You owe ${person.name} ${formatINR(remaining, currencySymbol)}"
-                    },
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isOweMe) Color(0xFF15803D) else Color(0xFFDC2626),
-                    fontSize = 13.5.sp
-                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilterChip(
-                        selected = fullSettlement,
-                        onClick = {
-                            fullSettlement = true
-                            amountText = if (remaining % 1.0 == 0.0) {
-                                remaining.toLong().toString()
-                            } else {
-                                String.format("%.2f", remaining)
-                            }
-                        },
-                        label = { Text("Full") },
-                        modifier = Modifier.weight(1f)
-                    )
-                    FilterChip(
-                        selected = !fullSettlement,
-                        onClick = {
-                            fullSettlement = false
-                            val half = (remaining / 2.0)
-                            amountText = if (half % 1.0 == 0.0) {
-                                half.toLong().toString()
-                            } else {
-                                String.format("%.2f", half)
-                            }
-                        },
-                        label = { Text("Partial") },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { if (!fullSettlement) amountText = it },
-                    enabled = !fullSettlement,
-                    label = { Text("Settlement Amount ($currencySymbol)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (!fullSettlement) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf(25, 50, 75).forEach { pct ->
-                            OutlinedButton(
-                                onClick = {
-                                    val calc = (remaining * pct / 100.0)
-                                    amountText = if (calc % 1.0 == 0.0) {
-                                        calc.toLong().toString()
+                    listOf(100, 500, 1000, 2000).forEach { delta ->
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = palette.surface,
+                            border = BorderStroke(1.5.dp, palette.borderSubtle),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .clickable {
+                                    val cur = amountText.toDoubleOrNull() ?: 0.0
+                                    val next = cur + delta
+                                    amountText = if (next % 1.0 == 0.0) {
+                                        next.toLong().toString()
                                     } else {
-                                        String.format("%.2f", calc)
+                                        String.format(java.util.Locale.US, "%.2f", next)
                                     }
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("$pct%", fontSize = 12.sp)
+                                }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "+$delta",
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = palette.textSecondary
+                                )
                             }
                         }
                     }
                 }
+            }
 
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Remaining after settlement: ${formatINR(afterRemaining, currencySymbol)}",
-                    fontSize = 12.5.sp,
-                    color = cs.textSecondary
+                    text = "NOTE OR REASON",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.6.sp,
+                    color = palette.textSecondary
                 )
-
                 OutlinedTextField(
                     value = noteText,
                     onValueChange = { noteText = it },
-                    label = { Text("Note (e.g. GPay / Cash)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val amt = amountText.toDoubleOrNull() ?: 0.0
-                    val paise = Money.toPaise(amt)
-                    if (paise <= 0L || paise > stats.remainingPaise) {
-                        Toast.makeText(
-                            ctx,
-                            "Enter an amount up to ${formatINR(remaining, currencySymbol)}",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        return@Button
-                    }
-                    onConfirm(paise, noteText.trim())
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-            ) {
-                Text(if (fullSettlement) "Mark Fully Settled" else "Record Partial Settlement")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-@Composable
-internal fun DebtPersonHistoryDialog(
-    person: DebtPerson,
-    currencySymbol: String,
-    onDismiss: () -> Unit,
-    onSettle: () -> Unit,
-    onAddMore: () -> Unit,
-    onDeleteEntry: (entryId: String) -> Unit
-) {
-    val cs = LedgeKitDesign.colors
-    val stats = remember(person) { DebtManagerStore.computePersonStats(person) }
-    val isSettled = stats.netPaise == 0L
-    val isOweMe = stats.netPaise > 0L
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Column {
-                Text(person.name, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                if (person.phone.isNotBlank()) {
-                    Text(person.phone, fontSize = 12.sp, color = cs.textSecondary)
-                }
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = when {
-                        isSettled -> "All settled (${formatINR(0.0, currencySymbol)})"
-                        isOweMe -> "Remaining to receive: ${formatINR(Money.fromPaise(stats.remainingPaise), currencySymbol)}"
-                        else -> "Remaining to pay: ${formatINR(Money.fromPaise(stats.remainingPaise), currencySymbol)}"
-                    },
-                    fontWeight = FontWeight.SemiBold,
-                    color = when {
-                        isSettled -> cs.textSecondary
-                        isOweMe -> Color(0xFF15803D)
-                        else -> Color(0xFFDC2626)
-                    },
-                    fontSize = 13.5.sp
-                )
-
-                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (!isSettled) {
-                        Button(onClick = onSettle, modifier = Modifier.weight(1f)) {
-                            Text("Settle", fontSize = 12.5.sp)
-                        }
-                    }
-                    OutlinedButton(onClick = onAddMore, modifier = Modifier.weight(1f)) {
-                        Text("+ Entry", fontSize = 12.5.sp)
-                    }
-                }
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    placeholder = { Text("Optional", color = palette.muted) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = palette.surface,
+                        unfocusedContainerColor = palette.surface,
+                        focusedBorderColor = palette.accent,
+                        unfocusedBorderColor = palette.borderStrong,
+                        focusedTextColor = palette.ink,
+                        unfocusedTextColor = palette.ink
+                    )
+                )
+            }
 
-                Spacer(Modifier.height(2.dp))
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 260.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(person.entries, key = { it.id }) { entry ->
-                        val (label, tint) = when (entry.kind) {
-                            DebtEntryKind.GAVE -> "You gave" to Color(0xFF15803D)
-                            DebtEntryKind.BORROWED -> "You borrowed" to Color(0xFFDC2626)
-                            DebtEntryKind.SETTLE_RECEIVED -> "Received settlement" to MaterialTheme.colorScheme.primary
-                            DebtEntryKind.SETTLE_PAID -> "Paid settlement" to MaterialTheme.colorScheme.primary
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = cs.surfaceSecondary,
-                            border = BorderStroke(1.dp, cs.borderSecondary),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
+            if (includeInExpenseTracker && wallets.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "WALLET (EXPENSE TRACKER ON)",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.6.sp,
+                        color = palette.textSecondary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        wallets.take(3).forEach { w ->
+                            val picked = selectedWalletId == w.id
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = if (picked) palette.tint else palette.surface,
+                                border = BorderStroke(
+                                    1.5.dp,
+                                    if (picked) palette.accent else palette.borderSubtle
+                                ),
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .clickable { selectedWalletId = w.id }
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = tint)
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
                                     Text(
-                                        text = buildString {
-                                            if (entry.note.isNotBlank()) {
-                                                append(entry.note)
-                                                append(" · ")
-                                            }
-                                            append(DateTimeFormatters.formatDayMonthYear(entry.dateMillis))
-                                        },
-                                        fontSize = 11.5.sp,
-                                        color = cs.textSecondary,
+                                        text = w.name,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (picked) palette.accentText else palette.textSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = formatINR(Money.fromPaise(entry.amountPaise), currencySymbol),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp,
-                                        color = cs.textPrimary
-                                    )
-                                    IconButton(
-                                        onClick = { onDeleteEntry(entry.id) },
-                                        modifier = Modifier.size(30.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            contentDescription = "Delete entry",
-                                            tint = cs.textSecondary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Icon(
+                    Icons.Default.Info,
+                    contentDescription = null,
+                    tint = palette.textSecondary,
+                    modifier = Modifier
+                        .padding(top = 1.dp)
+                        .size(18.dp)
+                )
+                Text(
+                    text = if (includeInExpenseTracker) {
+                        "This entry counts toward your monthly balance and Home."
+                    } else {
+                        "Kept separate: this entry will not change your monthly balance or Activity."
+                    },
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
+                    color = palette.textSecondary
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    border = BorderStroke(1.5.dp, palette.borderStrong),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink)
+                ) {
+                    Text("Cancel", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Button(
+                    onClick = {
+                        val cleanName = nameText.trim()
+                        val amountPaise = ((amountText.toDoubleOrNull() ?: 0.0) * 100.0).toLong()
+                        if (cleanName.isBlank() || amountPaise <= 0L) {
+                            Toast.makeText(ctx, "Enter a valid name and amount", Toast.LENGTH_SHORT).show()
+                        } else {
+                            onSave(
+                                cleanName,
+                                phoneText.trim(),
+                                fromContacts,
+                                direction,
+                                amountPaise,
+                                noteText.trim(),
+                                if (includeInExpenseTracker) selectedWalletId else null
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1.5f)
+                        .height(56.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.btn,
+                        contentColor = palette.btnText
+                    )
+                ) {
+                    Text("Save record", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
-    )
+    }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DebtSettlementSheet(
+    person: DebtPerson,
+    currencySymbol: String,
+    palette: DebtPalette,
+    onDismiss: () -> Unit,
+    onConfirm: (amountPaise: Long, note: String) -> Unit
+) {
+    val ctx = LocalContext.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val stats = remember(person) { DebtManagerStore.computePersonStats(person) }
+    val defaultRupees = remember(stats) {
+        val v = stats.remainingPaise / 100.0
+        if (stats.remainingPaise % 100L == 0L) (stats.remainingPaise / 100L).toString()
+        else String.format(java.util.Locale.US, "%.2f", v)
+    }
+    var amountText by remember { mutableStateOf(defaultRupees) }
+    var noteText by remember { mutableStateOf("") }
+    var activePct by remember { mutableStateOf(100) }
+    val isOweMe = stats.netPaise > 0L
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = palette.surface,
+        dragHandle = { SheetDragHandle(palette) }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Column {
+                Text(
+                    text = "Settle · ${person.name}",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.ink
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = if (isOweMe) "Record payment received" else "Record payment you made",
+                    fontSize = 13.sp,
+                    color = palette.textSecondary
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = if (isOweMe) palette.okSurface else palette.errSurface,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = if (isOweMe) "Remaining to receive" else "Remaining to pay",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isOweMe) palette.ok else palette.err
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = formatINR(Money.fromPaise(stats.remainingPaise), currencySymbol),
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.ink
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(100 to "Full", 75 to "75%", 50 to "50%", 25 to "25%").forEach { (pct, lbl) ->
+                    val selected = activePct == pct
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = if (selected) palette.tint else palette.surface,
+                        border = BorderStroke(1.5.dp, if (selected) palette.accent else palette.borderSubtle),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .clickable {
+                                activePct = pct
+                                val paise = (stats.remainingPaise * pct) / 100L
+                                amountText = if (paise % 100L == 0L) {
+                                    (paise / 100L).toString()
+                                } else {
+                                    String.format(java.util.Locale.US, "%.2f", paise / 100.0)
+                                }
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = lbl,
+                                fontSize = 13.5.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (selected) palette.accentText else palette.textSecondary
+                            )
+                        }
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "SETTLEMENT AMOUNT",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.6.sp,
+                    color = palette.textSecondary
+                )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = palette.surface,
+                    border = BorderStroke(1.5.dp, palette.borderStrong),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = currencySymbol,
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textSecondary
+                        )
+                        BasicTextField(
+                            value = amountText,
+                            onValueChange = { raw ->
+                                val clean = raw.filter { it.isDigit() || it == '.' }
+                                if (clean.count { it == '.' } <= 1) {
+                                    amountText = clean
+                                    activePct = -1
+                                }
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            textStyle = TextStyle(
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.ink
+                            ),
+                            cursorBrush = SolidColor(palette.accent),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                val enteredPaise = ((amountText.toDoubleOrNull() ?: 0.0) * 100.0).toLong()
+                val leftPaise = (stats.remainingPaise - enteredPaise).coerceAtLeast(0L)
+                Text(
+                    text = if (leftPaise == 0L) {
+                        "Remaining after settlement: ${currencySymbol}0 (Fully settled)"
+                    } else {
+                        "Remaining after settlement: ${formatINR(Money.fromPaise(leftPaise), currencySymbol)} (Partial)"
+                    },
+                    fontSize = 12.5.sp,
+                    color = palette.textSecondary
+                )
+            }
+
+            OutlinedTextField(
+                value = noteText,
+                onValueChange = { noteText = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                placeholder = { Text("Note (e.g., GPay UPI, Cash)", color = palette.muted) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = palette.surface,
+                    unfocusedContainerColor = palette.surface,
+                    focusedBorderColor = palette.accent,
+                    unfocusedBorderColor = palette.borderStrong,
+                    focusedTextColor = palette.ink,
+                    unfocusedTextColor = palette.ink
+                )
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    border = BorderStroke(1.5.dp, palette.borderStrong),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink)
+                ) {
+                    Text("Cancel", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Button(
+                    onClick = {
+                        val amtPaise = ((amountText.toDoubleOrNull() ?: 0.0) * 100.0).toLong()
+                        if (amtPaise <= 0L) {
+                            Toast.makeText(ctx, "Enter a valid settlement amount", Toast.LENGTH_SHORT).show()
+                        } else {
+                            onConfirm(amtPaise, noteText.trim())
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1.5f)
+                        .height(56.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.btn,
+                        contentColor = palette.btnText
+                    )
+                ) {
+                    Text("Record settlement", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
