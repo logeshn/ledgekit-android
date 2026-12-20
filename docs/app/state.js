@@ -5,6 +5,7 @@
 
 const LS_SNAPSHOT_KEY = 'ledgekit_web_local_snapshot_v1';
 const LS_THEME_KEY = 'ledgekit_web_theme';
+const LS_INCOME_ENABLED_KEY = 'ledgekit_income_tracking_enabled';
 
 export const CATEGORY_EMOJI = {
   food: '🍽️', dining: '🍽️', dinner: '🍛', lunch: '🍱', breakfast: '🥞',
@@ -288,6 +289,36 @@ class LedgeKitStore {
     this.notify();
   }
 
+  isIncomeTrackingEnabled() {
+    const raw = localStorage.getItem(LS_INCOME_ENABLED_KEY);
+    return raw === null ? true : raw === 'true';
+  }
+
+  setIncomeTrackingEnabled(enabled) {
+    localStorage.setItem(LS_INCOME_ENABLED_KEY, enabled ? 'true' : 'false');
+    if (!enabled) {
+      this.importMeta.ignoreIncome = true;
+      if (this.importMeta.filter === 'INCOME') this.importMeta.filter = 'ALL';
+      this.importCandidates = (this.importCandidates || []).map((c) =>
+        c.type === 'INCOME' ? { ...c, selected: false } : c
+      );
+    } else {
+      this.importMeta.ignoreIncome = false;
+    }
+    this.notify();
+  }
+
+  getWalletSpentPaise(walletId, includeFuture = false) {
+    const now = Date.now();
+    return this.data.transactions.reduce((acc, tx) => {
+      if (!includeFuture && tx.dateMillis > now) return acc;
+      if (tx.type === 'EXPENSE' && (walletId === 'all' || Number(tx.walletId) === Number(walletId))) {
+        return acc + tx.amountPaise;
+      }
+      return acc;
+    }, 0);
+  }
+
   /* ---- Derived Ledger Helpers ---- */
 
   getWalletMap() {
@@ -340,8 +371,12 @@ class LedgeKitStore {
   }
 
   getFilteredTransactions(walletId = this.selectedWalletId) {
+    const incOn = this.isIncomeTrackingEnabled();
     return this.data.transactions
-      .filter((t) => walletId === 'all' || t.walletId === Number(walletId) || t.toWalletId === Number(walletId))
+      .filter((t) => {
+        if (!incOn && t.type === 'INCOME') return false;
+        return walletId === 'all' || t.walletId === Number(walletId) || t.toWalletId === Number(walletId);
+      })
       .sort((a, b) => b.dateMillis - a.dateMillis);
   }
 
@@ -631,7 +666,7 @@ class LedgeKitStore {
       : pool;
 
     const expensePaise = matched.filter((t) => t.type === 'EXPENSE').reduce((s, t) => s + t.amountPaise, 0);
-    const incomePaise = matched.filter((t) => t.type === 'INCOME').reduce((s, t) => s + t.amountPaise, 0);
+    const incomePaise = this.isIncomeTrackingEnabled() ? matched.filter((t) => t.type === 'INCOME').reduce((s, t) => s + t.amountPaise, 0) : 0;
     const biggest = matched.filter((t) => t.type === 'EXPENSE').sort((a, b) => b.amountPaise - a.amountPaise)[0] || null;
 
     return {

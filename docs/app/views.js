@@ -108,7 +108,8 @@ export function renderHomeView() {
     `;
   }
 
-  const totalBal = store.getTotalBalancePaise();
+  const incOn = store.isIncomeTrackingEnabled();
+  const totalBal = incOn ? store.getTotalBalancePaise() : store.getWalletSpentPaise('all');
   const { start: monthStart, end: monthEnd } = getMonthRange(0);
   const now = Date.now();
   const { lent, borrowed } = store.getLentBorrowedTotals();
@@ -155,12 +156,12 @@ export function renderHomeView() {
         <span class="wallet-name">All Wallets</span>
         <span class="wallet-dot" style="background:var(--primary)"></span>
       </div>
-      <div class="wallet-balance ${totalBal < 0 ? 'neg' : 'pos'}">${formatINR(totalBal)}</div>
-      <div class="wallet-count">${store.data.transactions.length} entries</div>
+      <div class="wallet-balance ${!incOn ? '' : (totalBal < 0 ? 'neg' : 'pos')}">${incOn ? formatINR(totalBal) : formatINR(totalBal)}</div>
+      <div class="wallet-count">${incOn ? store.data.transactions.length + ' entries' : 'Total spent (expense-only)'}</div>
     </button>
     ${wallets.map((w) => {
-      const bal = store.getWalletBalancePaise(w.id);
-      const cnt = store.data.transactions.filter((t) => t.walletId === w.id || t.toWalletId === w.id).length;
+      const bal = incOn ? store.getWalletBalancePaise(w.id) : store.getWalletSpentPaise(w.id);
+      const cnt = store.data.transactions.filter((t) => (incOn || t.type !== 'INCOME') && (t.walletId === w.id || t.toWalletId === w.id)).length;
       return `
         <button class="wallet-card ${String(store.selectedWalletId) === String(w.id) ? 'selected' : ''}" data-select-wallet="${w.id}">
           <div class="wallet-card-top">
@@ -1044,7 +1045,20 @@ export function renderSyncView() {
   const candidates = store.importCandidates || [];
   const selectedCount = candidates.filter((c) => c.selected).length;
 
+  const incOn = store.isIncomeTrackingEnabled();
   return `
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">App Mode &amp; Preferences</h2>
+          <div class="card-sub">Turn off Income Tracking to run LedgeKit as a <strong>100% Pure Expense Tracker</strong>. Your historical income records stay safely preserved in backups.</div>
+        </div>
+        <button type="button" class="stmt-toggle-chip ${incOn ? 'active' : 'ignore-active'}" data-action="toggle-income-tracking">
+          ${incOn ? 'Income Tracking: ON' : 'Pure Expense Mode'}
+        </button>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-header">
         <div>
@@ -1149,7 +1163,7 @@ export function renderSyncView() {
         const expenseCount = candidates.filter((c) => c.type === 'EXPENSE').length;
 
         const visible = candidates.filter((c) => {
-          if (meta.ignoreIncome && c.type === 'INCOME') return false;
+          if ((meta.ignoreIncome || !store.isIncomeTrackingEnabled()) && c.type === 'INCOME') return false;
           if (meta.ignoreExpense && c.type === 'EXPENSE') return false;
           if (meta.filter === 'NEW') return c.matchStatus === 'NEW';
           if (meta.filter === 'EXPENSE') return c.type === 'EXPENSE';
@@ -1195,7 +1209,7 @@ export function renderSyncView() {
           </div>
 
           <div class="stmt-controls-row">
-            <button type="button" class="stmt-toggle-chip ${meta.ignoreIncome ? 'ignore-active' : ''}" data-action="stmt-toggle-ignore-income">Ignore Income (${incomeCount})</button>
+            ${store.isIncomeTrackingEnabled() ? `<button type="button" class="stmt-toggle-chip ${meta.ignoreIncome ? 'ignore-active' : ''}" data-action="stmt-toggle-ignore-income">Ignore Income (${incomeCount})</button>` : `<span class="pill pill-warning">Pure Expense Mode • Auto-skipping ${incomeCount} credit(s)</span>`}
             <button type="button" class="stmt-toggle-chip ${meta.ignoreExpense ? 'ignore-active' : ''}" data-action="stmt-toggle-ignore-expense">Ignore Expense (${expenseCount})</button>
           </div>
 
@@ -1204,7 +1218,7 @@ export function renderSyncView() {
               ['ALL', `All (${candidates.length})`],
               ['NEW', `Ready to Add (${newCount})`],
               ['EXPENSE', `Expenses (${expenseCount})`],
-              ['INCOME', `Income (${incomeCount})`],
+              ...(store.isIncomeTrackingEnabled() ? [['INCOME', `Income (${incomeCount})`]] : []),
               ['DUPLICATES', `Review / Dupes (${existingCount})`]
             ].map(([k, lbl]) => `
               <button type="button" class="stmt-toggle-chip ${meta.filter === k ? 'active' : ''}" data-stmt-filter="${k}">${lbl}</button>

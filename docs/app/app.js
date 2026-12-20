@@ -340,7 +340,7 @@ function openTransactionModal(existingTx = null) {
       <div class="field">
         <label>Type</label>
         <div class="segmented" style="width:100%;">
-          ${['EXPENSE', 'INCOME', 'TRANSFER'].map((tp) => `
+          ${(store.isIncomeTrackingEnabled() ? ['EXPENSE', 'INCOME', 'TRANSFER'] : ['EXPENSE', 'TRANSFER']).map((tp) => `
             <button type="button" class="seg-btn ${tx.type === tp ? 'active' : ''}" data-tx-type="${tp}" style="flex:1;">
               ${tp.charAt(0) + tp.slice(1).toLowerCase()}
             </button>
@@ -636,7 +636,7 @@ async function handleStatementFile(file, password = null) {
     store.importMeta.sourceLabel = sourceLabel;
     store.importMeta.fileName = res.fileName || file.name;
     store.importMeta.filter = 'ALL';
-    store.importMeta.ignoreIncome = false;
+    store.importMeta.ignoreIncome = !store.isIncomeTrackingEnabled();
     store.importMeta.ignoreExpense = false;
     store.importMeta.showPasteBox = false;
     store.importCandidates = reconcileStatementEntries(entries, store);
@@ -1006,8 +1006,10 @@ function mountInsightsChartIfNeeded() {
     type: 'bar',
     data: {
       labels: keys,
-      datasets: [
+      datasets: store.isIncomeTrackingEnabled() ? [
         { label: 'Income (₹)', data: keys.map((k) => buckets.get(k).inc), backgroundColor: '#16A34A', borderRadius: 6 },
+        { label: 'Expense (₹)', data: keys.map((k) => buckets.get(k).exp), backgroundColor: '#2F66E8', borderRadius: 6 }
+      ] : [
         { label: 'Expense (₹)', data: keys.map((k) => buckets.get(k).exp), backgroundColor: '#2F66E8', borderRadius: 6 }
       ]
     },
@@ -1417,9 +1419,14 @@ document.addEventListener('click', (e) => {
     store.importMeta.sourceLabel = '';
     store.importMeta.fileName = '';
     store.importMeta.filter = 'ALL';
-    store.importMeta.ignoreIncome = false;
+    store.importMeta.ignoreIncome = !store.isIncomeTrackingEnabled();
     store.importMeta.ignoreExpense = false;
     store.notify();
+  }
+  else if (action === 'toggle-income-tracking') {
+    const next = !store.isIncomeTrackingEnabled();
+    store.setIncomeTrackingEnabled(next);
+    showToast(next ? 'Income tracking turned ON' : 'Pure Expense Mode enabled — income hidden & auto-skipped');
   }
   else if (action === 'stmt-toggle-ignore-income') {
     store.importMeta.ignoreIncome = !store.importMeta.ignoreIncome;
@@ -1454,7 +1461,7 @@ document.addEventListener('click', (e) => {
     }
     store.importMeta.sourceLabel = sourceLabel;
     store.importMeta.filter = 'ALL';
-    store.importMeta.ignoreIncome = false;
+    store.importMeta.ignoreIncome = !store.isIncomeTrackingEnabled();
     store.importMeta.ignoreExpense = false;
     store.importMeta.showPasteBox = false;
     store.importCandidates = reconcileStatementEntries(entries, store);
