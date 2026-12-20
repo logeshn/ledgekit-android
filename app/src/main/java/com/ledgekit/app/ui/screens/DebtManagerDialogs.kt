@@ -640,7 +640,7 @@ internal fun AddDebtRecordSheet(
                                             text = if (nameText.isBlank()) {
                                                 "No saved contacts yet."
                                             } else {
-                                                "No match — keep typing to add "${nameText.trim()}""
+                                                "No match — keep typing to add \"${nameText.trim()}\""
                                             },
                                             fontSize = 12.5.sp,
                                             color = palette.textSecondary,
