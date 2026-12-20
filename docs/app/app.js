@@ -1483,17 +1483,17 @@ document.addEventListener('click', (e) => {
     showToast(next ? 'Debt Manager now included in Expense Tracker' : 'Debt Manager isolated from Expense Tracker');
   }
   else if (action === 'set-debt-filter') {
-    store.debtFilter = btn.dataset.filter || 'all';
+    store.debtFilter = target.dataset.filter || 'all';
     store.notify();
   }
   else if (action === 'open-add-debt') {
-    openAddDebtModal(btn.dataset.id || null);
+    openAddDebtModal(target.dataset.id || null);
   }
   else if (action === 'open-settle-debt') {
-    openSettleDebtModal(btn.dataset.id);
+    openSettleDebtModal(target.dataset.id);
   }
   else if (action === 'open-debt-history') {
-    openDebtHistoryModal(btn.dataset.id);
+    openDebtHistoryModal(target.dataset.id);
   }
   else if (action === 'export-debt-json') {
     const payload = {
@@ -1591,7 +1591,7 @@ function openAddDebtModal(preselectedPersonId = null) {
   openModal(`
     <div class="modal-header">
       <div class="modal-title">${prePerson ? `Add Record · ${esc(prePerson.name)}` : 'Add Debt Record'}</div>
-      <button type="button" class="icon-btn" id="closeDebtModalBtn">${icon('x', 18)}</button>
+      <button type="button" class="icon-btn" id="closeDebtModalBtn">${icon('close', 16)}</button>
     </div>
     <form id="addDebtForm" class="stack-md" style="padding:16px 20px 20px;">
       <div class="row-sm" style="gap:8px;">
@@ -1703,10 +1703,10 @@ function openSettleDebtModal(personId) {
   openModal(`
     <div class="modal-header">
       <div class="modal-title">Settle · ${esc(person.name)}</div>
-      <button type="button" class="icon-btn" id="closeSettleModalBtn">${icon('x', 18)}</button>
+      <button type="button" class="icon-btn" id="closeSettleModalBtn">${icon('close', 16)}</button>
     </div>
     <form id="settleDebtForm" class="stack-md" style="padding:16px 20px 20px;">
-      <div class="card" style="padding:12px 14px;background:var(--surface-2);">
+      <div class="card" style="padding:12px 14px;background:var(--surface-secondary);">
         <div class="muted text-xs">${stats.net > 0 ? 'They owe you' : 'You owe them'}</div>
         <div style="font-size:20px;font-weight:700;margin-top:2px;">${formatINR(stats.remaining)}</div>
       </div>
@@ -1794,7 +1794,7 @@ function openDebtHistoryModal(personId) {
         <div class="modal-title">${esc(person.name)}</div>
         <div class="muted text-xs">${person.phone ? `${esc(person.phone)} · ` : ''}${sorted.length} entries · ${stats.net === 0 ? 'Settled' : (stats.net > 0 ? `Owes you ${formatINR(stats.remaining)}` : `You owe ${formatINR(stats.remaining)}`)}</div>
       </div>
-      <button type="button" class="icon-btn" id="closeDebtHistBtn">${icon('x', 18)}</button>
+      <button type="button" class="icon-btn" id="closeDebtHistBtn">${icon('close', 16)}</button>
     </div>
     <div class="stack-sm" style="padding:16px 20px 20px;max-height:65vh;overflow:auto;">
       ${sorted.length ? sorted.map((e) => `
@@ -1804,7 +1804,7 @@ function openDebtHistoryModal(personId) {
             <div class="muted text-xs">${formatDateShort(e.dateMillis)}${e.note ? ` · ${esc(e.note)}` : ''}</div>
           </div>
           <div class="row-sm" style="align-items:center;gap:8px;">
-            <strong style="color:${(e.kind === 'GAVE' || e.kind === 'SETTLE_PAID') ? 'var(--green)' : 'var(--red)'};">${formatINR(e.amountPaise)}</strong>
+            <strong style="color:${(e.kind === 'GAVE' || e.kind === 'SETTLE_PAID') ? 'var(--success)' : 'var(--error)'};">${formatINR(e.amountPaise)}</strong>
             <button type="button" class="icon-btn" data-del-debt-entry="${esc(e.id)}" title="Delete entry">${icon('trash', 14)}</button>
           </div>
         </div>
