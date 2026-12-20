@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>LedgeKit Web — Local-First Finance & Drive Vault</title>
+  <meta name="description" content="LedgeKit Web: 100% browser-only, local-first expense tracker synced directly with your private Google Drive appDataFolder. Zero servers, zero data collection." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Desktop Left Navigation Rail -->
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-top">
+        <a href="../index.html" class="brand-lockup" title="LedgeKit Home">
+          <span class="brand-mark" aria-hidden="true">L</span>
+          <div>
+            <div class="brand-name">LedgeKit</div>
+            <div class="brand-sub">Local-first web</div>
+          </div>
+        </a>
+        <button class="icon-btn mobile-only" id="closeDrawerBtn" aria-label="Close menu">✕</button>
+      </div>
+
+      <!-- Drive Vault Status Card -->
+      <button class="vault-status-card" id="sidebarDriveBtn" type="button">
+        <span class="vault-dot" id="sidebarDriveDot"></span>
+        <div class="vault-meta">
+          <div class="vault-title" id="sidebarDriveTitle">Connect Google Drive</div>
+          <div class="vault-sub" id="sidebarDriveSub">Zero-server • appDataFolder</div>
+        </div>
+      </button>
+
+      <nav class="nav-list" id="sidebarNav">
+        <button class="nav-item active" data-route="home">
+          <span class="nav-ic">⌂</span><span>Home</span>
+        </button>
+        <button class="nav-item" data-route="activity">
+          <span class="nav-ic">☰</span><span>Activity</span>
+          <span class="nav-badge" id="navTxCount">0</span>
+        </button>
+        <button class="nav-item" data-route="budgets">
+          <span class="nav-ic">◔</span><span>Budgets & Goals</span>
+        </button>
+        <button class="nav-item" data-route="insights">
+          <span class="nav-ic">▥</span><span>Insights</span>
+        </button>
+        <div class="nav-divider"></div>
+        <button class="nav-item" data-route="ordervault">
+          <span class="nav-ic">◈</span><span>OrderVault</span>
+          <span class="nav-badge" id="navOrderCount">0</span>
+        </button>
+        <button class="nav-item" data-route="recurring">
+          <span class="nav-ic">↻</span><span>Recurring Bills</span>
+        </button>
+        <button class="nav-item" data-route="split">
+          <span class="nav-ic">⫘</span><span>Split Bills</span>
+        </button>
+        <button class="nav-item" data-route="networth">
+          <span class="nav-ic">◫</span><span>Net Worth & Khata</span>
+        </button>
+        <button class="nav-item" data-route="tools">
+          <span class="nav-ic">◎</span><span>Weight & Fuel</span>
+        </button>
+        <button class="nav-item" data-route="sync">
+          <span class="nav-ic">⇅</span><span>Import & Drive Sync</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-primary btn-full" id="sidebarAddTxBtn" type="button">
+          <span>+</span> New transaction
+        </button>
+        <div class="privacy-note">
+          Runs 100% in your browser. Data stays in your Google Drive & device.
+        </div>
+      </div>
+    </aside>
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+    <!-- Main Workspace -->
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-only" id="openDrawerBtn" aria-label="Open menu">☰</button>
+          <div class="topbar-greeting">
+            <div class="topbar-date" id="topbarDate"></div>
+            <h1 class="topbar-title" id="topbarTitle">LedgeKit</h1>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="search-pill" id="openSearchBtn" type="button" title="Search or Ask LedgeKit (/)">
+            <span>⌕</span>
+            <span class="search-pill-text">Ask LedgeKit or search…</span>
+            <kbd>/</kbd>
+          </button>
+          <select id="globalWalletSelect" class="wallet-select" aria-label="Filter by wallet">
+            <option value="all">All Wallets</option>
+          </select>
+          <button class="btn btn-tonal sync-pill" id="topbarSyncBtn" type="button" title="Sync with Google Drive">
+            <span class="sync-dot" id="topbarSyncDot"></span>
+            <span id="topbarSyncLabel">Drive</span>
+          </button>
+          <button class="icon-btn" id="themeToggleBtn" type="button" title="Toggle Light / OLED Dark mode" aria-label="Toggle theme">◐</button>
+        </div>
+      </header>
+
+      <!-- Unsaved / Zero-Server Banner when needed -->
+      <div id="statusBannerHost"></div>
+
+      <!-- Dynamic Route View -->
+      <main class="main-content" id="mainView" tabindex="-1"></main>
+    </div>
+
+    <!-- Mobile Floating Bottom Bar (mirrors LedgeKit Android) -->
+    <nav class="mobile-bottom-bar" id="mobileBottomBar" aria-label="Mobile navigation">
+      <button class="mob-nav-btn active" data-route="home">
+        <span class="mob-ic">⌂</span><span>Home</span>
+      </button>
+      <button class="mob-nav-btn" data-route="activity">
+        <span class="mob-ic">☰</span><span>Activity</span>
+      </button>
+      <button class="mob-fab" id="mobileAddTxBtn" aria-label="Add transaction">+</button>
+      <button class="mob-nav-btn" data-route="budgets">
+        <span class="mob-ic">◔</span><span>Budgets</span>
+      </button>
+      <button class="mob-nav-btn" data-route="insights">
+        <span class="mob-ic">▥</span><span>Insights</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal & Sheet Host -->
+  <div id="modalHost" class="modal-host" aria-hidden="true"></div>
+
+  <!-- Toast Host -->
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

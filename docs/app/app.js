@@ -1,0 +1,982 @@
+import {
+  store,
+  formatINR,
+  formatDateTime,
+  serializeBackupJson
+} from './state.js';
+import {
+  getSavedOAuthClientId,
+  saveOAuthClientId,
+  requestGoogleAccessToken,
+  fetchGoogleUserProfile,
+  downloadDriveBackup,
+  uploadDriveBackup,
+  isPassphraseEncryptedBackup,
+  decryptBackupWithPassphrase,
+  encryptBackupWithPassphrase,
+  triggerFileDownload
+} from './crypto-drive.js';
+import {
+  esc,
+  renderHomeView,
+  renderActivityView,
+  renderBudgetsView,
+  renderInsightsView,
+  renderOrderVaultView,
+  renderRecurringView,
+  renderSplitView,
+  renderNetWorthView,
+  renderToolsView,
+  renderSyncView,
+  getInsightsFilteredTxs
+} from './views.js';
+
+let activeChart = null;
+
+/* ---------------- Toast & Modal Helpers ---------------- */
+
+function showToast(msg) {
+  const host = document.getElementById('toastHost');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  host.appendChild(el);
+  setTimeout(() => el.remove(), 3400);
+}
+
+function openModal(html) {
+  const host = document.getElementById('modalHost');
+  host.innerHTML = `<div class="modal-card">${html}</div>`;
+  host.classList.add('open');
+  host.setAttribute('aria-hidden', 'false');
+}
+
+function closeModal() {
+  const host = document.getElementById('modalHost');
+  host.classList.remove('open');
+  host.setAttribute('aria-hidden', 'true');
+  host.innerHTML = '';
+}
+
+/* ---------------- Google Drive Sync Flow ---------------- */
+
+async function connectAndPullDrive(clientIdInput) {
+  const clientId = (clientIdInput || getSavedOAuthClientId()).trim();
+  if (!clientId) {
+    openDriveModal();
+    return;
+  }
+  saveOAuthClientId(clientId);
+  try {
+    showToast('Opening Google Sign-In…');
+    const token = await requestGoogleAccessToken(clientId);
+    const profile = await fetchGoogleUserProfile(token);
+    store.drive.connected = true;
+    store.drive.accessToken = token;
+    store.drive.email = profile.email;
+    store.drive.name = profile.name;
+    closeModal();
+    showToast(`Signed in as ${profile.email}`);
+    await pullFromDrive();
+  } catch (err) {
+    showToast(err.message || 'Google Drive sign-in failed');
+  }
+}
+
+async function pullFromDrive() {
+  if (!store.drive.accessToken) {
+    openDriveModal();
+    return;
+  }
+  try {
+    showToast('Downloading ledgekit-backup.json from Drive…');
+    const { file, rawText } = await downloadDriveBackup(store.drive.accessToken);
+    if (!file || !rawText) {
+      showToast('No backup found in Drive appDataFolder yet. Push your ledger to create one.');
+      store.notify();
+      return;
+    }
+    if (isPassphraseEncryptedBackup(rawText)) {
+      store.drive.encryptedRemote = true;
+      if (store.drive.passphrase) {
+        try {
+          const plain = await decryptBackupWithPassphrase(rawText, store.drive.passphrase);
+          store.replaceData(JSON.parse(plain), 'drive');
+          showToast(`Synced ${store.data.transactions.length} transactions from encrypted Drive backup`);
+          return;
+        } catch {
+          // Prompt for passphrase
+        }
+      }
+      openPassphraseUnlockModal(rawText, 'drive');
+      return;
+    }
+    store.drive.encryptedRemote = false;
+    store.replaceData(JSON.parse(rawText), 'drive');
+    showToast(`Synced ${store.data.transactions.length} transactions from Google Drive`);
+  } catch (err) {
+    showToast(err.message || 'Drive download failed');
+  }
+}
+
+async function pushToDrive() {
+  if (!store.drive.accessToken) {
+    openDriveModal();
+    return;
+  }
+  try {
+    showToast('Saving ledgekit-backup.json to Drive…');
+    const plainJson = serializeBackupJson(store.data);
+    const payload = store.drive.passphrase
+      ? await encryptBackupWithPassphrase(plainJson, store.drive.passphrase)
+      : plainJson;
+    await uploadDriveBackup(store.drive.accessToken, payload);
+    store.drive.dirty = false;
+    store.drive.lastSyncMillis = Date.now();
+    store.notify();
+    showToast('Saved to your Google Drive appDataFolder');
+  } catch (err) {
+    showToast(err.message || 'Drive upload failed');
+  }
+}
+
+/* ---------------- Modals ---------------- */
+
+function openPassphraseUnlockModal(rawEnvelope, source = 'drive') {
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">Unlock Encrypted Backup</h3>
+      <button class="icon-btn" data-close-modal>✕</button>
+    </div>
+    <p style="font-size:13.5px; color:var(--text-secondary); margin-top:0;">
+      This backup is encrypted with PBKDF2 + AES-256-GCM (<code>ledgekit_passphrase_gcm_v1</code>).
+      Decryption runs 100% locally in your browser.
+    </p>
+    <form id="unlockForm">
+      <div class="field">
+        <label for="passInput">Backup Passphrase</label>
+        <input class="input" id="passInput" type="password" required minlength="6" placeholder="Enter your LedgeKit backup passphrase" autofocus />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn btn-outline" type="button" data-close-modal>Cancel</button>
+        <button class="btn btn-primary" type="submit">Decrypt locally</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('unlockForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pass = document.getElementById('passInput').value;
+    try {
+      const plain = await decryptBackupWithPassphrase(rawEnvelope, pass);
+      store.drive.passphrase = pass;
+      store.replaceData(JSON.parse(plain), source);
+      closeModal();
+      showToast(`Decrypted & loaded ${store.data.transactions.length} transactions`);
+    } catch {
+      showToast('Incorrect passphrase or corrupted backup');
+    }
+  });
+}
+
+function openDriveModal() {
+  const clientId = getSavedOAuthClientId();
+  const d = store.drive;
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">Google Drive Sync</h3>
+      <button class="icon-btn" data-close-modal>✕</button>
+    </div>
+    <p style="font-size:13.5px; color:var(--text-secondary); margin-top:0;">
+      LedgeKit Web has <strong>no backend server</strong>. Your browser talks directly to Google Drive's private
+      <code>appDataFolder</code> to read and update <code>ledgekit-backup.json</code>.
+    </p>
+    ${d.connected ? `
+      <div class="card" style="padding:12px 14px; margin-bottom:14px; background:var(--surface-secondary);">
+        <strong>${esc(d.name)}</strong> (${esc(d.email)})
+        <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">
+          Last sync: ${d.lastSyncMillis ? formatDateTime(d.lastSyncMillis) : 'Never'}
+        </div>
+      </div>
+      <div class="field">
+        <label for="modalPassInput">Optional encryption passphrase (for push/pull)</label>
+        <input class="input" id="modalPassInput" type="password" value="${esc(d.passphrase)}" placeholder="Leave blank for standard Drive JSON" />
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-tonal" id="modalPullBtn">Pull from Drive</button>
+        <button class="btn btn-primary" id="modalPushBtn">Push to Drive</button>
+        <button class="btn btn-outline" id="modalSignOutBtn" style="margin-left:auto;">Disconnect</button>
+      </div>
+    ` : `
+      <form id="driveConnectForm">
+        <div class="field">
+          <label for="modalClientId">Google OAuth Web Client ID</label>
+          <input class="input" id="modalClientId" required value="${esc(clientId)}" placeholder="1234567890-xxxx.apps.googleusercontent.com" />
+          <div style="font-size:11.5px; color:var(--text-tertiary);">
+            Use a Web Client ID from the same Google Cloud project as LedgeKit Android, with Authorized JavaScript Origin
+            <code>${esc(window.location.origin)}</code>.
+          </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-outline" type="button" id="modalLocalImportBtn">Import .json file instead</button>
+          <button class="btn btn-primary" type="submit">Sign in with Google</button>
+        </div>
+      </form>
+    `}
+  `);
+
+  if (d.connected) {
+    document.getElementById('modalPullBtn').onclick = () => {
+      store.drive.passphrase = document.getElementById('modalPassInput').value.trim();
+      closeModal();
+      pullFromDrive();
+    };
+    document.getElementById('modalPushBtn').onclick = () => {
+      store.drive.passphrase = document.getElementById('modalPassInput').value.trim();
+      closeModal();
+      pushToDrive();
+    };
+    document.getElementById('modalSignOutBtn').onclick = () => {
+      store.drive.connected = false;
+      store.drive.accessToken = null;
+      closeModal();
+      store.notify();
+      showToast('Disconnected from Google Drive');
+    };
+  } else {
+    document.getElementById('driveConnectForm').onsubmit = (e) => {
+      e.preventDefault();
+      connectAndPullDrive(document.getElementById('modalClientId').value);
+    };
+    document.getElementById('modalLocalImportBtn').onclick = () => {
+      closeModal();
+      openLocalImportPicker();
+    };
+  }
+}
+
+function openLocalImportPicker() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    if (isPassphraseEncryptedBackup(text)) {
+      openPassphraseUnlockModal(text, 'local');
+      return;
+    }
+    try {
+      const parsed = JSON.parse(text);
+      store.replaceData(parsed, 'local');
+      showToast(`Loaded ${store.data.transactions.length} transactions from ${file.name}`);
+    } catch {
+      showToast('Could not parse JSON backup file');
+    }
+  };
+  input.click();
+}
+
+function openTransactionModal(existingTx = null) {
+  const wallets = store.data.wallets;
+  const cats = store.data.categories;
+  if (!wallets.length) {
+    store.saveWallet({ name: 'Expense Tracker', initialBalancePaise: 0 });
+  }
+  const tx = existingTx || {
+    type: 'EXPENSE',
+    title: '',
+    amountPaise: 0,
+    walletId: store.selectedWalletId !== 'all' ? Number(store.selectedWalletId) : store.data.wallets[0]?.id || 1,
+    toWalletId: store.data.wallets[1]?.id || null,
+    categoryId: cats[0]?.id || 1,
+    dateMillis: Date.now(),
+    note: ''
+  };
+  const isoLocal = new Date(tx.dateMillis - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">${existingTx ? 'Edit Transaction' : 'New Transaction'}</h3>
+      <button class="icon-btn" data-close-modal>✕</button>
+    </div>
+    <form id="txForm">
+      <div class="field">
+        <label>Type</label>
+        <div class="segmented" style="width:100%;">
+          ${['EXPENSE', 'INCOME', 'TRANSFER'].map((tp) => `
+            <button type="button" class="seg-btn ${tx.type === tp ? 'active' : ''}" data-tx-type="${tp}" style="flex:1;">
+              ${tp.charAt(0) + tp.slice(1).toLowerCase()}
+            </button>
+          `).join('')}
+        </div>
+        <input type="hidden" id="txTypeVal" value="${tx.type}" />
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="txAmount">Amount (₹)</label>
+          <input class="input" id="txAmount" type="number" step="0.01" min="0.01" required value="${existingTx ? (tx.amountPaise / 100).toFixed(2) : ''}" placeholder="0.00" autofocus />
+        </div>
+        <div class="field">
+          <label for="txDate">Date & Time</label>
+          <input class="input" id="txDate" type="datetime-local" required value="${isoLocal}" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="txTitle">Title / Merchant</label>
+        <input class="input" id="txTitle" required value="${esc(tx.title)}" placeholder="e.g. Coffee - Karur, Swiggy Dinner" />
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="txWallet">Account</label>
+          <select class="select" id="txWallet">
+            ${store.data.wallets.map((w) => `<option value="${w.id}" ${w.id === tx.walletId ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label for="txCategory">Category</label>
+          <select class="select" id="txCategory">
+            ${store.data.categories.map((c) => `<option value="${c.id}" ${c.id === tx.categoryId ? 'selected' : ''}>${esc(store.getCategoryDisplay(c.id))}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="txNote">Note & #tags</label>
+        <input class="input" id="txNote" value="${esc(tx.note)}" placeholder="e.g. #online_order Ref: 12345678" />
+      </div>
+      <div style="display:flex; justify-content:space-between; gap:8px; margin-top:16px;">
+        ${existingTx ? `<button class="btn btn-danger" type="button" id="delTxBtn">Delete</button>` : '<span></span>'}
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-outline" type="button" data-close-modal>Cancel</button>
+          <button class="btn btn-primary" type="submit">${existingTx ? 'Save changes' : 'Add transaction'}</button>
+        </div>
+      </div>
+    </form>
+  `);
+
+  document.querySelectorAll('[data-tx-type]').forEach((btn) => {
+    btn.onclick = () => {
+      document.getElementById('txTypeVal').value = btn.dataset.txType;
+      document.querySelectorAll('[data-tx-type]').forEach((b) => b.classList.toggle('active', b === btn));
+    };
+  });
+
+  if (existingTx) {
+    document.getElementById('delTxBtn').onclick = () => {
+      store.deleteTransaction(existingTx.id);
+      closeModal();
+      showToast('Transaction deleted');
+    };
+  }
+
+  document.getElementById('txForm').onsubmit = (e) => {
+    e.preventDefault();
+    const amountPaise = Math.round(parseFloat(document.getElementById('txAmount').value) * 100);
+    if (!amountPaise || amountPaise <= 0) return;
+    store.saveTransaction({
+      id: existingTx?.id,
+      type: document.getElementById('txTypeVal').value,
+      amountPaise,
+      title: document.getElementById('txTitle').value.trim(),
+      walletId: Number(document.getElementById('txWallet').value),
+      categoryId: Number(document.getElementById('txCategory').value),
+      dateMillis: new Date(document.getElementById('txDate').value).getTime(),
+      note: document.getElementById('txNote').value.trim(),
+      isPaid: true
+    });
+    closeModal();
+    showToast(existingTx ? 'Transaction updated' : 'Transaction added');
+  };
+}
+
+function openSearchModal() {
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">Ask LedgeKit & Global Search</h3>
+      <button class="icon-btn" data-close-modal>✕</button>
+    </div>
+    <div class="field">
+      <input class="input" id="askInput" placeholder="Try: 'food this month', 'zomato', '#online_order', 'rent'…" autofocus />
+    </div>
+    <div id="askResults" style="display:flex; flex-direction:column; gap:10px;">
+      <p style="font-size:13px; color:var(--text-tertiary);">Runs 100% locally over your loaded transactions.</p>
+    </div>
+  `);
+  const input = document.getElementById('askInput');
+  const resultsEl = document.getElementById('askResults');
+  input.oninput = () => {
+    const res = store.askLedgeKit(input.value);
+    if (!res) {
+      resultsEl.innerHTML = `<p style="font-size:13px; color:var(--text-tertiary);">Type any merchant, category, #tag, or period.</p>`;
+      return;
+    }
+    resultsEl.innerHTML = `
+      <div class="summary-strip">
+        <div><div class="summary-lbl">Matches (${res.scopeLabel})</div><div class="summary-val">${res.count}</div></div>
+        <div><div class="summary-lbl">Spent</div><div class="summary-val" style="color:var(--error)">-${formatINR(res.expensePaise)}</div></div>
+        <div><div class="summary-lbl">Income</div><div class="summary-val" style="color:var(--success)">+${formatINR(res.incomePaise)}</div></div>
+      </div>
+      ${res.matches.map((t) => `
+        <div class="tx-row" data-edit-tx="${t.id}" style="padding:10px 12px;">
+          <div class="tx-body">
+            <div class="tx-title" style="font-size:13.5px;">${esc(t.title)}</div>
+            <div class="tx-meta">${esc(store.getCategoryDisplay(t.categoryId))} • ${formatDateTime(t.dateMillis)}</div>
+          </div>
+          <div class="tx-amount-pill ${t.type === 'INCOME' ? 'inc' : 'exp'}">${t.type === 'INCOME' ? '+' : '-'}${formatINR(t.amountPaise)}</div>
+        </div>
+      `).join('')}
+    `;
+  };
+}
+
+function openReviewMatchModal(impId) {
+  const cand = store.importCandidates.find((c) => c.id === impId);
+  if (!cand || !cand.matchedTx) return;
+  const ex = cand.matchedTx;
+  const diff = cand.amountPaise - ex.amountPaise;
+
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">Review Possible Match</h3>
+      <button class="icon-btn" data-close-modal>✕</button>
+    </div>
+    <div class="card" style="padding:12px 14px; margin-bottom:10px; background:var(--surface-secondary);">
+      <span class="pill pill-primary">Incoming</span>
+      <div style="display:flex; justify-content:space-between; margin-top:6px;">
+        <strong>${esc(cand.title)}</strong>
+        <strong class="num" style="color:var(--error)">-${formatINR(cand.amountPaise)}</strong>
+      </div>
+      <div style="font-size:12px; color:var(--text-secondary);">${formatDateTime(cand.dateMillis)}${cand.referenceId ? ' • Ref: ' + esc(cand.referenceId) : ''}</div>
+    </div>
+    <div class="card" style="padding:12px 14px; margin-bottom:12px; background:var(--surface-warning);">
+      <span class="pill pill-warning">Existing in LedgeKit</span>
+      <div style="display:flex; justify-content:space-between; margin-top:6px;">
+        <strong>${esc(ex.title)}</strong>
+        <strong class="num" style="color:var(--error)">-${formatINR(ex.amountPaise)}</strong>
+      </div>
+      <div style="font-size:12px; color:var(--text-secondary);">${formatDateTime(ex.dateMillis)} • ${esc(store.getCategoryDisplay(ex.categoryId))}</div>
+      ${ex.note ? `<div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">${esc(ex.note)}</div>` : ''}
+    </div>
+    ${diff !== 0 ? `
+      <label style="display:flex; align-items:center; gap:8px; font-size:13px; margin-bottom:14px; cursor:pointer;">
+        <input type="checkbox" id="mergeUpdateAmt" />
+        Update existing amount to ${formatINR(cand.amountPaise)} on merge
+      </label>
+    ` : ''}
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <button class="btn btn-primary btn-full" id="btnMergeMatch">Merge into Existing</button>
+      <div class="grid-2">
+        <button class="btn btn-outline" id="btnAddNewMatch">Add New</button>
+        <button class="btn btn-danger" id="btnIgnoreMatch">Ignore New</button>
+      </div>
+    </div>
+  `);
+
+  document.getElementById('btnMergeMatch').onclick = () => {
+    const updateAmt = document.getElementById('mergeUpdateAmt')?.checked || false;
+    const refPart = cand.referenceId ? `Ref: ${cand.referenceId}` : cand.rawLine.slice(0, 80);
+    const nextNote = ex.note ? `${ex.note} • ${refPart}` : refPart;
+    store.saveTransaction({
+      ...ex,
+      note: nextNote,
+      amountPaise: updateAmt ? cand.amountPaise : ex.amountPaise,
+      sourceOrderId: ex.sourceOrderId || (cand.referenceId ? `stmt:ref:${cand.referenceId}` : null)
+    });
+    store.importCandidates = store.importCandidates.filter((c) => c.id !== impId);
+    closeModal();
+    store.notify();
+    showToast(`Merged into ${ex.title}`);
+  };
+  document.getElementById('btnAddNewMatch').onclick = () => {
+    store.importCandidates = store.importCandidates.map((c) =>
+      c.id === impId ? { ...c, matchStatus: 'NEW', matchedTx: null, matchReason: 'Marked as new', selected: true } : c
+    );
+    closeModal();
+    store.notify();
+    showToast('Marked as new — ready to add');
+  };
+  document.getElementById('btnIgnoreMatch').onclick = () => {
+    store.importCandidates = store.importCandidates.filter((c) => c.id !== impId);
+    closeModal();
+    store.notify();
+    showToast('Ignored incoming transaction');
+  };
+}
+
+function openAccountsModal() {
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">Manage Accounts</h3>
+      <button class="icon-btn" data-close-modal>✕</button>
+    </div>
+    <form id="addWalletForm" style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+      <input class="input" id="newWalletName" style="flex:1; min-width:140px;" required placeholder="Account Name" />
+      <input class="input" id="newWalletOpen" type="number" step="0.01" style="width:120px;" value="0" placeholder="Opening ₹" />
+      <button class="btn btn-primary" type="submit">Add</button>
+    </form>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      ${store.data.wallets.map((w) => `
+        <div class="card" style="padding:12px 14px; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <strong>${esc(w.name)}</strong>
+            <div style="font-size:12.5px; color:var(--text-secondary);">Live balance: <strong class="num">${formatINR(store.getWalletBalancePaise(w.id), w.currencySymbol)}</strong></div>
+          </div>
+          ${store.data.wallets.length > 1 ? `<button class="btn btn-danger btn-sm" data-del-wallet="${w.id}">Delete</button>` : ''}
+        </div>
+      `).join('')}
+    </div>
+  `);
+  document.getElementById('addWalletForm').onsubmit = (e) => {
+    e.preventDefault();
+    store.saveWallet({
+      name: document.getElementById('newWalletName').value.trim(),
+      initialBalancePaise: Math.round(parseFloat(document.getElementById('newWalletOpen').value || 0) * 100)
+    });
+    openAccountsModal();
+    showToast('Account added');
+  };
+  document.querySelectorAll('[data-del-wallet]').forEach((b) => {
+    b.onclick = () => {
+      store.deleteWallet(b.dataset.delWallet);
+      openAccountsModal();
+    };
+  });
+}
+
+function openSimpleFormModal(title, fieldsHtml, onSubmit) {
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">${esc(title)}</h3>
+      <button class="icon-btn" data-close-modal>✕</button>
+    </div>
+    <form id="simpleModalForm">
+      ${fieldsHtml}
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+        <button class="btn btn-outline" type="button" data-close-modal>Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('simpleModalForm').onsubmit = (e) => {
+    e.preventDefault();
+    onSubmit(new FormData(e.target));
+    closeModal();
+  };
+}
+
+/* ---------------- Chart Rendering (Insights Trends) ---------------- */
+
+function mountInsightsChartIfNeeded() {
+  if (activeChart) {
+    activeChart.destroy();
+    activeChart = null;
+  }
+  const canvas = document.getElementById('insightsTrendChart');
+  if (!canvas || !window.Chart) return;
+  const txs = getInsightsFilteredTxs();
+  const buckets = new Map();
+  txs.forEach((t) => {
+    const d = new Date(t.dateMillis);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    if (!buckets.has(key)) buckets.set(key, { exp: 0, inc: 0 });
+    const b = buckets.get(key);
+    if (t.type === 'EXPENSE') b.exp += t.amountPaise / 100;
+    else if (t.type === 'INCOME') b.inc += t.amountPaise / 100;
+  });
+  const keys = [...buckets.keys()].sort().slice(-8);
+  activeChart = new window.Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: keys,
+      datasets: [
+        { label: 'Income (₹)', data: keys.map((k) => buckets.get(k).inc), backgroundColor: '#16A34A', borderRadius: 6 },
+        { label: 'Expense (₹)', data: keys.map((k) => buckets.get(k).exp), backgroundColor: '#2F66E8', borderRadius: 6 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+}
+
+/* ---------------- Main Render Loop ---------------- */
+
+const ROUTE_TITLES = {
+  home: 'Home',
+  activity: 'Activity',
+  budgets: 'Budgets & Goals',
+  insights: 'Insights',
+  ordervault: 'OrderVault',
+  recurring: 'Recurring Bills',
+  split: 'Split Bills',
+  networth: 'Net Worth & Khata',
+  tools: 'Weight & Fuel',
+  sync: 'Import & Drive Sync'
+};
+
+function render() {
+  // Update chrome
+  document.getElementById('topbarDate').textContent = new Date().toLocaleDateString('en-IN', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+  });
+  document.getElementById('topbarTitle').textContent = ROUTE_TITLES[store.route] || 'LedgeKit';
+  document.getElementById('navTxCount').textContent = store.data.transactions.length;
+  document.getElementById('navOrderCount').textContent = store.data.vaultOrders.length;
+
+  // Nav active states
+  document.querySelectorAll('[data-route]').forEach((el) => {
+    el.classList.toggle('active', el.dataset.route === store.route);
+  });
+
+  // Wallet dropdown
+  const wSel = document.getElementById('globalWalletSelect');
+  wSel.innerHTML = `<option value="all">All Wallets</option>` +
+    store.data.wallets.map((w) => `<option value="${w.id}" ${String(store.selectedWalletId) === String(w.id) ? 'selected' : ''}>${esc(w.name)}</option>`).join('');
+
+  // Drive status indicators
+  const d = store.drive;
+  const sDot = document.getElementById('sidebarDriveDot');
+  const tDot = document.getElementById('topbarSyncDot');
+  sDot.className = 'vault-dot ' + (d.connected ? (d.dirty ? 'dirty' : 'connected') : '');
+  tDot.className = 'sync-dot ' + (d.connected ? (d.dirty ? 'dirty' : 'ok') : '');
+  document.getElementById('sidebarDriveTitle').textContent = d.connected ? (d.dirty ? 'Unsaved changes' : 'Drive synced') : 'Connect Google Drive';
+  document.getElementById('sidebarDriveSub').textContent = d.connected ? d.email : 'Zero-server • appDataFolder';
+  document.getElementById('topbarSyncLabel').textContent = d.connected ? (d.dirty ? 'Push' : 'Synced') : 'Drive';
+
+  // Status banner for dirty Drive state
+  const bannerHost = document.getElementById('statusBannerHost');
+  if (d.connected && d.dirty) {
+    bannerHost.innerHTML = `
+      <div class="drive-banner warn">
+        <span style="font-size:13px; font-weight:600;">You have local edits not yet pushed to Google Drive.</span>
+        <button class="btn btn-primary btn-sm" data-action="drive-push">Push to Drive now</button>
+      </div>
+    `;
+  } else {
+    bannerHost.innerHTML = '';
+  }
+
+  // Render active view
+  const main = document.getElementById('mainView');
+  const renderers = {
+    home: renderHomeView,
+    activity: renderActivityView,
+    budgets: renderBudgetsView,
+    insights: renderInsightsView,
+    ordervault: renderOrderVaultView,
+    recurring: renderRecurringView,
+    split: renderSplitView,
+    networth: renderNetWorthView,
+    tools: renderToolsView,
+    sync: renderSyncView
+  };
+  main.innerHTML = (renderers[store.route] || renderHomeView)();
+
+  // Mount chart if on Insights -> Trends
+  if (store.route === 'insights' && store.insightsTab === 'trends') {
+    mountInsightsChartIfNeeded();
+  }
+
+  // Bind dynamic view inputs
+  const actCat = document.getElementById('activityCatFilter');
+  if (actCat) {
+    actCat.onchange = () => {
+      store.activityCategoryId = actCat.value;
+      store.notify();
+    };
+  }
+  const ovSearch = document.getElementById('ovSearchInput');
+  if (ovSearch) {
+    ovSearch.oninput = () => {
+      store.orderVaultSearch = ovSearch.value;
+      store.notify();
+    };
+  }
+}
+
+/* ---------------- Delegated Click & Keyboard Wiring ---------------- */
+
+function closeDrawer() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('drawerBackdrop').classList.remove('open');
+}
+
+document.addEventListener('click', (e) => {
+  const target = e.target.closest('[data-route], [data-goto], [data-action], [data-close-modal], [data-edit-tx], [data-select-wallet], [data-home-cat], [data-home-tag], [data-pick-day], [data-act-period], [data-ins-range], [data-ins-tab], [data-toggle-tree], [data-inspect-cat], [data-ov-platform], [data-del-budget], [data-pay-bill], [data-del-bill], [data-add-split-exp], [data-toggle-imp], [data-review-imp]');
+  if (!target) {
+    if (e.target.id === 'modalHost') closeModal();
+    return;
+  }
+
+  if (target.hasAttribute('data-close-modal')) { closeModal(); return; }
+  if (target.dataset.route) { store.setRoute(target.dataset.route); closeDrawer(); return; }
+  if (target.dataset.goto) { store.setRoute(target.dataset.goto); closeDrawer(); return; }
+  if (target.dataset.selectWallet) { store.selectedWalletId = target.dataset.selectWallet; store.notify(); return; }
+  if (target.dataset.homeCat) { store.homeCategoryId = target.dataset.homeCat; store.notify(); return; }
+  if (target.dataset.homeTag) { store.homeTag = target.dataset.homeTag; store.notify(); return; }
+  if (target.dataset.pickDay) { store.activityPeriod = 'daily'; store.activitySelectedDay = target.dataset.pickDay; store.notify(); return; }
+  if (target.dataset.actPeriod) { store.activityPeriod = target.dataset.actPeriod; store.notify(); return; }
+  if (target.dataset.insRange) { store.insightsRange = target.dataset.insRange; store.notify(); return; }
+  if (target.dataset.insTab) { store.insightsTab = target.dataset.insTab; store.notify(); return; }
+  if (target.dataset.ovPlatform) { store.orderVaultPlatform = target.dataset.ovPlatform; store.notify(); return; }
+
+  if (target.dataset.toggleTree) {
+    const id = Number(target.dataset.toggleTree);
+    if (store.expandedTreeIds.has(id)) store.expandedTreeIds.delete(id);
+    else store.expandedTreeIds.add(id);
+    store.notify();
+    return;
+  }
+  if (target.dataset.inspectCat) {
+    store.activityCategoryId = target.dataset.inspectCat;
+    store.activityPeriod = store.insightsRange === 'this_month' ? 'monthly' : 'all';
+    store.setRoute('activity');
+    return;
+  }
+  if (target.dataset.editTx) {
+    const tx = store.data.transactions.find((t) => t.id === Number(target.dataset.editTx));
+    if (tx) openTransactionModal(tx);
+    return;
+  }
+  if (target.dataset.delBudget) {
+    store.deleteBudget(target.dataset.delBudget);
+    showToast('Budget removed');
+    return;
+  }
+  if (target.dataset.payBill) {
+    const b = store.data.recurringBills.find((x) => String(x.id) === String(target.dataset.payBill));
+    if (b) {
+      store.saveTransaction({
+        type: 'EXPENSE',
+        title: b.name,
+        amountPaise: b.amountPaise,
+        walletId: store.data.wallets[0]?.id || 1,
+        categoryId: b.categoryId || store.data.categories[0]?.id || 1,
+        dateMillis: Date.now(),
+        note: 'Paid recurring bill',
+        isPaid: true
+      });
+      showToast(`Logged payment for ${b.name}`);
+    }
+    return;
+  }
+  if (target.dataset.delBill) {
+    store.deleteRecurringBill(target.dataset.delBill);
+    showToast('Recurring bill deleted');
+    return;
+  }
+  if (target.dataset.addSplitExp) {
+    const g = store.data.splitBills.find((x) => String(x.id) === String(target.dataset.addSplitExp));
+    if (g) {
+      openSimpleFormModal(
+        `Add Expense — ${g.name}`,
+        `<div class="field"><label>Title</label><input class="input" name="title" required placeholder="Dinner, Hotel, Fuel" /></div>
+         <div class="field"><label>Amount (₹)</label><input class="input" name="amount" type="number" step="0.01" required /></div>
+         <div class="field"><label>Paid by</label><select class="select" name="paidBy">${(g.members || []).map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}</select></div>`,
+        (fd) => {
+          store.addSplitExpense(g.id, fd.get('title'), fd.get('paidBy'), Math.round(parseFloat(fd.get('amount')) * 100));
+          showToast('Split expense added');
+        }
+      );
+    }
+    return;
+  }
+  if (target.dataset.toggleImp) {
+    store.importCandidates = store.importCandidates.map((c) =>
+      c.id === target.dataset.toggleImp ? { ...c, selected: !c.selected } : c
+    );
+    store.notify();
+    return;
+  }
+  if (target.dataset.reviewImp) {
+    openReviewMatchModal(target.dataset.reviewImp);
+    return;
+  }
+
+  const action = target.dataset.action;
+  if (!action) return;
+
+  if (action === 'open-drive-modal') openDriveModal();
+  else if (action === 'open-local-import') openLocalImportPicker();
+  else if (action === 'load-demo') { store.loadDemoData(); showToast('Loaded interactive demo ledger'); }
+  else if (action === 'open-month-insights') { store.insightsRange = 'this_month'; store.insightsTab = 'overview'; store.setRoute('insights'); }
+  else if (action === 'activity-show-insights') { store.insightsRange = store.activityPeriod === 'yearly' ? 'this_year' : store.activityPeriod === 'all' ? 'all' : 'this_month'; store.setRoute('insights'); }
+  else if (action === 'tree-expand-all') { store.data.categories.forEach((c) => store.expandedTreeIds.add(c.id)); store.expandedTreeIds.add(0); store.notify(); }
+  else if (action === 'tree-collapse-all') { store.expandedTreeIds.clear(); store.notify(); }
+  else if (action === 'open-accounts-modal') openAccountsModal();
+  else if (action === 'open-categories-modal') {
+    openSimpleFormModal(
+      'Add Category',
+      `<div class="field"><label>Category Name</label><input class="input" name="name" required placeholder="e.g. Coffee, Subscriptions" /></div>
+       <div class="field"><label>Parent Category (optional)</label><select class="select" name="parent"><option value="">Top-level category</option>${store.data.categories.filter((c) => !c.parentCategoryId).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>`,
+      (fd) => {
+        store.saveCategory({ name: fd.get('name').trim(), parentCategoryId: fd.get('parent') ? Number(fd.get('parent')) : null, iconKey: fd.get('name').trim(), isIncome: false });
+        showToast('Category added');
+      }
+    );
+  }
+  else if (action === 'open-budget-modal') {
+    openSimpleFormModal(
+      'New Budget',
+      `<div class="field"><label>Budget Name</label><input class="input" name="name" required placeholder="e.g. Monthly Budget, Food" /></div>
+       <div class="field"><label>Monthly Limit (₹)</label><input class="input" name="limit" type="number" step="1" required placeholder="30000" /></div>
+       <div class="field"><label>Category</label><select class="select" name="cat"><option value="">All Categories</option>${store.data.categories.filter((c) => !c.isIncome).map((c) => `<option value="${c.id}">${esc(store.getCategoryDisplay(c.id))}</option>`).join('')}</select></div>`,
+      (fd) => {
+        store.saveBudget({ name: fd.get('name').trim(), limitAmountPaise: Math.round(parseFloat(fd.get('limit')) * 100), categoryId: fd.get('cat') ? Number(fd.get('cat')) : null, periodDays: 30 });
+        showToast('Budget created');
+      }
+    );
+  }
+  else if (action === 'open-goal-modal') {
+    openSimpleFormModal(
+      'New Savings Goal',
+      `<div class="field"><label>Goal Name</label><input class="input" name="name" required placeholder="e.g. Emergency Fund" /></div>
+       <div class="field"><label>Target Amount (₹)</label><input class="input" name="target" type="number" required /></div>
+       <div class="field"><label>Saved So Far (₹)</label><input class="input" name="saved" type="number" value="0" /></div>`,
+      (fd) => {
+        store.saveGoal({ name: fd.get('name').trim(), targetAmountPaise: Math.round(parseFloat(fd.get('target')) * 100), savedAmountPaise: Math.round(parseFloat(fd.get('saved') || 0) * 100) });
+        showToast('Savings goal created');
+      }
+    );
+  }
+  else if (action === 'open-recurring-modal') {
+    openSimpleFormModal(
+      'New Recurring Bill',
+      `<div class="field"><label>Bill Name</label><input class="input" name="name" required placeholder="e.g. House Rent, Broadband" /></div>
+       <div class="field"><label>Amount (₹)</label><input class="input" name="amount" type="number" step="0.01" required /></div>
+       <div class="field"><label>Repeat Every (Days)</label><input class="input" name="days" type="number" value="30" required /></div>`,
+      (fd) => {
+        store.addRecurringBill({ name: fd.get('name').trim(), amountPaise: Math.round(parseFloat(fd.get('amount')) * 100), cycleDays: Number(fd.get('days') || 30), nextDueMillis: Date.now() + 30 * 86400000 });
+        showToast('Recurring bill added');
+      }
+    );
+  }
+  else if (action === 'open-split-group-modal') {
+    openSimpleFormModal(
+      'New Split Group',
+      `<div class="field"><label>Group Name</label><input class="input" name="name" required placeholder="e.g. Goa Trip" /></div>
+       <div class="field"><label>Members (comma separated)</label><input class="input" name="members" required placeholder="Logesh, Arun, Karthik" /></div>`,
+      (fd) => {
+        const members = fd.get('members').split(',').map((s) => s.trim()).filter(Boolean);
+        store.addSplitGroup(fd.get('name').trim(), members);
+        showToast('Split group created');
+      }
+    );
+  }
+  else if (action === 'open-weight-modal') {
+    openSimpleFormModal(
+      'Log Weight',
+      `<div class="field"><label>Weight (kg)</label><input class="input" name="kg" type="number" step="0.1" required placeholder="72.5" /></div>
+       <div class="field"><label>Note</label><input class="input" name="note" placeholder="Morning fasted" /></div>`,
+      (fd) => {
+        store.addWeightEntry(fd.get('kg'), fd.get('note').trim());
+        showToast('Weight logged');
+      }
+    );
+  }
+  else if (action === 'open-fuel-modal') {
+    openSimpleFormModal(
+      'Log Fuel Fill-up',
+      `<div class="field"><label>Odometer (km)</label><input class="input" name="odo" type="number" required /></div>
+       <div class="field"><label>Fuel (Liters)</label><input class="input" name="liters" type="number" step="0.01" required /></div>
+       <div class="field"><label>Total Cost (₹)</label><input class="input" name="cost" type="number" step="0.01" required /></div>`,
+      (fd) => {
+        store.addFuelLog(fd.get('odo'), fd.get('liters'), Math.round(parseFloat(fd.get('cost')) * 100));
+        showToast('Fuel fill-up logged');
+      }
+    );
+  }
+  else if (action === 'drive-connect') {
+    const val = document.getElementById('oauthClientIdInput')?.value || getSavedOAuthClientId();
+    connectAndPullDrive(val);
+  }
+  else if (action === 'drive-pull') pullFromDrive();
+  else if (action === 'drive-push') pushToDrive();
+  else if (action === 'drive-disconnect') {
+    store.drive.connected = false;
+    store.drive.accessToken = null;
+    store.notify();
+    showToast('Disconnected from Google Drive');
+  }
+  else if (action === 'export-json') {
+    triggerFileDownload(`ledgekit-backup-${new Date().toISOString().slice(0, 10)}.json`, serializeBackupJson(store.data));
+    showToast('Downloaded JSON backup');
+  }
+  else if (action === 'export-csv') {
+    const rows = ['Date,Title,Type,Amount,Category,Wallet,Note'];
+    const wMap = store.getWalletMap();
+    store.data.transactions.forEach((t) => {
+      rows.push([
+        new Date(t.dateMillis).toISOString(),
+        `"${t.title.replace(/"/g, '""')}"`,
+        t.type,
+        (t.amountPaise / 100).toFixed(2),
+        `"${store.getCategoryDisplay(t.categoryId).replace(/"/g, '""')}"`,
+        `"${(wMap.get(t.walletId)?.name || '').replace(/"/g, '""')}"`,
+        `"${(t.note || '').replace(/"/g, '""')}"`
+      ].join(','));
+    });
+    triggerFileDownload(`ledgekit-ledger-${new Date().toISOString().slice(0, 10)}.csv`, rows.join('\n'), 'text/csv');
+    showToast('Exported CSV ledger');
+  }
+  else if (action === 'parse-statement') {
+    const txt = document.getElementById('statementPasteBox')?.value || '';
+    const res = store.parseStatementAndReconcile(txt);
+    showToast(res.length ? `Parsed ${res.length} transaction(s)` : 'No transactions detected — include ₹ amounts');
+  }
+  else if (action === 'commit-statement') {
+    const toAdd = store.importCandidates.filter((c) => c.selected);
+    toAdd.forEach((c) => {
+      store.saveTransaction({
+        type: c.type,
+        title: c.title,
+        amountPaise: c.amountPaise,
+        walletId: c.walletId,
+        categoryId: c.categoryId,
+        dateMillis: c.dateMillis,
+        note: c.referenceId ? `Ref: ${c.referenceId}` : c.rawLine.slice(0, 140),
+        sourceOrderId: c.referenceId ? `stmt:ref:${c.referenceId}` : null,
+        isPaid: true
+      });
+    });
+    store.importCandidates = store.importCandidates.filter((c) => !c.selected);
+    store.notify();
+    showToast(`Added ${toAdd.length} transaction(s)`);
+  }
+});
+
+/* ---------------- Bootstrap ---------------- */
+
+document.documentElement.setAttribute('data-theme', store.getTheme());
+
+document.getElementById('themeToggleBtn').onclick = () => store.toggleTheme();
+document.getElementById('sidebarAddTxBtn').onclick = () => openTransactionModal();
+document.getElementById('mobileAddTxBtn').onclick = () => openTransactionModal();
+document.getElementById('openSearchBtn').onclick = () => openSearchModal();
+document.getElementById('sidebarDriveBtn').onclick = () => openDriveModal();
+document.getElementById('topbarSyncBtn').onclick = () => (store.drive.connected && store.drive.dirty ? pushToDrive() : openDriveModal());
+document.getElementById('globalWalletSelect').onchange = (e) => {
+  store.selectedWalletId = e.target.value;
+  store.notify();
+};
+document.getElementById('openDrawerBtn').onclick = () => {
+  document.getElementById('sidebar').classList.add('open');
+  document.getElementById('drawerBackdrop').classList.add('open');
+};
+document.getElementById('closeDrawerBtn').onclick = closeDrawer;
+document.getElementById('drawerBackdrop').onclick = closeDrawer;
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+    e.preventDefault();
+    openSearchModal();
+  } else if (e.key === 'Escape') {
+    closeModal();
+    closeDrawer();
+  }
+});
+
+store.subscribe(render);
+render();
