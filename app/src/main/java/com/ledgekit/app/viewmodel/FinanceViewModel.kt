@@ -74,18 +74,6 @@ class FinanceViewModel(
             }
             processDueRecurringTransactions()
         }
-        viewModelScope.launch(Dispatchers.IO) {
-            coreFlow.drop(1).collectLatest {
-                delay(1500L)
-                if (!isApplyingRemoteSync) {
-                    val app = getApplication<Application>()
-                    runCatching {
-                        val snap = BackupAndCsvManager.exportFullBackupJson(dao, app, db)
-                        BackupSyncMerger.recordLocalFieldChanges(app, snap)
-                    }
-                }
-            }
-        }
     }
 
     fun refreshRecurringTransactions() {
@@ -171,6 +159,21 @@ class FinanceViewModel(
         dao.observeBudgets(),
         dao.observeGoals()
     ) { w, c, t, b, g -> CoreLedgerSnapshot(w, c, t, b, g) }
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            coreFlow.drop(1).collectLatest {
+                delay(1500L)
+                if (!isApplyingRemoteSync) {
+                    val app = getApplication<Application>()
+                    runCatching {
+                        val snap = BackupAndCsvManager.exportFullBackupJson(dao, app, db)
+                        BackupSyncMerger.recordLocalFieldChanges(app, snap)
+                    }
+                }
+            }
+        }
+    }
 
     private val authFlow = combine(userEmailFlow, userNameFlow, lastSyncFlow, authHydratedFlow) { e, n, s, h ->
         AuthSnapshot(e, n, s, h)

@@ -46,7 +46,7 @@ jobs:
           script: |
             adb logcat -c || true
             mkdir -p screenshots-out
-            bash -c './gradlew :app:connectedDirectDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.ledgekit.app.ui.AppScreenshotsInstrumentedTest --no-daemon; RC=$?; adb pull /sdcard/Android/data/com.ledgekit.app/files/screenshots/. screenshots-out/ || true; adb logcat -d -s AndroidRuntime:E System.err:W LedgeKitScreenshots:I > screenshots-out/logcat.txt || true; ls -lh screenshots-out/; exit $RC'
+            bash -c './gradlew :app:installDirectDebug :app:installDirectDebugAndroidTest --no-daemon && adb shell am instrument -w -r -e class com.ledgekit.app.ui.AppScreenshotsInstrumentedTest com.ledgekit.app.test/androidx.test.runner.AndroidJUnitRunner | tee screenshots-out/instrument.log; RC=${PIPESTATUS[0]}; adb pull /sdcard/Android/data/com.ledgekit.app/files/screenshots/. screenshots-out/ || true; adb logcat -d -s AndroidRuntime:E System.err:W LedgeKitScreenshots:I > screenshots-out/logcat.txt || true; ls -lh screenshots-out/; if grep -q "FAILURES!!!" screenshots-out/instrument.log; then exit 1; fi; exit $RC'
 
       - name: Upload APK screenshots artifact
         if: always()
