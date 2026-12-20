@@ -27,6 +27,10 @@ import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.InsightsEngine
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TxType
@@ -225,6 +229,7 @@ fun AnalyticsScreen(
     }
 
     val cs = LedgeKitDesign.colors
+    val incomeTrackingEnabled by FeatureFlagsStore.incomeTrackingFlow(LocalContext.current).collectAsState()
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -359,7 +364,8 @@ fun AnalyticsScreen(
         when (activeTab) {
             // ================= TAB 0: OVERVIEW =================
             0 -> {
-                // Wallet-Scoped P&L / Cashflow Summary Card
+                // Wallet-Scoped P&L / Cashflow Summary Card (hidden in Pure Expense Mode)
+                if (incomeTrackingEnabled) {
                 item {
                     val pnlIncome = pnlSummary.first
                     val pnlExpense = pnlSummary.second
@@ -442,6 +448,7 @@ fun AnalyticsScreen(
                             }
                         }
                     }
+                }
                 }
 
                 // Spend Composition Hero + Inline Expandable Category Tree
