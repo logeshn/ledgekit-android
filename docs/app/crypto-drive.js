@@ -14,7 +14,7 @@ export const DRIVE_SCOPES = 'email profile https://www.googleapis.com/auth/drive
 
 // Public Web OAuth Client ID from LedgeKit's Google Cloud Project (not a secret).
 // Once set here, users sign in with 1-click Google Account Login without ever seeing a Client ID.
-export const DEFAULT_GOOGLE_WEB_CLIENT_ID = '933073771758-jvovocnvjt9roov0g4b2djgkj02o3ten.apps.googleusercontent.com';
+export const DEFAULT_GOOGLE_WEB_CLIENT_ID = '933073771758-nl8gnvhdd8rrj0fv0evitch1eve4u1i8.apps.googleusercontent.com';
 const LS_CLIENT_ID = 'ledgekit_web_oauth_client_id';
 
 export function getSavedOAuthClientId() {
