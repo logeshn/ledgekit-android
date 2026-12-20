@@ -1855,7 +1855,9 @@ function dmModalSvg(name, size = 18) {
     up: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
     down: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>',
     warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
-    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+    close: '<path d="M18 6L6 18M6 6l12 12"/>',
+    cal: '<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>'
   };
   const sw = name === 'check' ? '2.4' : '2';
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ''}</svg>`;
@@ -1951,92 +1953,230 @@ function openDebtSettingsModal() {
   renderSettings();
 }
 
+function localIsoDate(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function formatDebtDateMeta(isoStr) {
+  const todayIso = localIsoDate(0);
+  const yestIso = localIsoDate(-1);
+  const target = isoStr || todayIso;
+  const dt = new Date(`${target}T12:00:00`);
+  const formatted = Number.isNaN(dt.getTime())
+    ? target
+    : dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  if (target === todayIso) return { mode: 'today', full: `Today · ${formatted}`, short: 'Today' };
+  if (target === yestIso) return { mode: 'yesterday', full: `Yesterday · ${formatted}`, short: 'Yesterday' };
+  return { mode: 'custom', full: formatted, short: formatted };
+}
+
+function wireDebtDateTabs(prefix, onChange) {
+  const input = document.getElementById(`${prefix}DateInput`);
+  const label = document.getElementById(`${prefix}DateLabel`);
+  const tabs = document.querySelectorAll(`[data-${prefix}-date-tab]`);
+  const sync = () => {
+    const meta = formatDebtDateMeta(input.value);
+    if (label) label.textContent = meta.full;
+    tabs.forEach((btn) => {
+      const active = btn.dataset[`${prefix}DateTab`] === meta.mode;
+      btn.classList.toggle('on', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    if (onChange) onChange(meta);
+  };
+  tabs.forEach((btn) => {
+    btn.onclick = () => {
+      const mode = btn.dataset[`${prefix}DateTab`];
+      if (mode === 'today') {
+        input.value = localIsoDate(0);
+        sync();
+      } else if (mode === 'yesterday') {
+        input.value = localIsoDate(-1);
+        sync();
+      } else {
+        if (typeof input.showPicker === 'function') {
+          try { input.showPicker(); } catch { input.focus(); input.click(); }
+        } else {
+          input.style.position = 'static';
+          input.style.opacity = '1';
+          input.style.pointerEvents = 'auto';
+          input.style.height = '44px';
+          input.style.marginTop = '8px';
+          input.focus();
+        }
+      }
+    };
+  });
+  input.onchange = sync;
+  sync();
+}
+
 function openAddDebtModal(preselectedPersonId = null) {
   const existingPeople = store.data.debtManager || [];
   const prePerson = preselectedPersonId ? existingPeople.find((p) => p.id === preselectedPersonId) : null;
   const debtOn = store.isDebtInExpenseTrackerEnabled();
   const wallets = store.data.wallets || [];
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = localIsoDate(0);
   const addNote = debtOn
     ? 'This entry counts toward your monthly balance and Home.'
     : 'Kept separate: this entry will not change your monthly balance or Activity.';
+  const recentPeople = existingPeople.slice(0, 10);
 
   openModal(`
-    <form id="addDebtForm" class="dm-sheet">
-      <div class="dm-handle"></div>
-      <div>
-        <h2 class="dm-sg dm-sheet-title">Add entry</h2>
-        <div class="dm-sheet-sub">${prePerson ? `For ${esc(prePerson.name)}` : 'Add a new lend or borrow record'}</div>
+    <form id="addDebtForm" class="dm-sheet dm-sheet-sticky">
+      <div class="dm-sheet-head">
+        <div class="dm-handle"></div>
+        <div class="dm-sheet-head-row">
+          <div>
+            <h2 class="dm-sg dm-sheet-title" style="font-size:24px;">New record</h2>
+            <div class="dm-sheet-sub">${prePerson ? `For ${esc(prePerson.name)}` : 'Add a lend or borrow record'}</div>
+          </div>
+          <button type="button" class="dm-sheet-close" id="closeDebtModalBtn" aria-label="Close">${dmModalSvg('close', 20)}</button>
+        </div>
       </div>
 
-      <div class="dm-seg2">
-        <button type="button" class="gave on" data-debt-kind="GAVE" aria-pressed="true">${dmModalSvg('ur', 18)}<span>I gave</span></button>
-        <button type="button" class="bor" data-debt-kind="BORROWED" aria-pressed="false">${dmModalSvg('dl', 18)}<span>I borrowed</span></button>
-      </div>
-      <input type="hidden" id="debtKindInput" value="GAVE" />
+      <div class="dm-sheet-body">
+        <div class="dm-seg2">
+          <button type="button" class="gave on" data-debt-kind="GAVE" aria-pressed="true">${dmModalSvg('ur', 18)}<span>I gave</span></button>
+          <button type="button" class="bor" data-debt-kind="BORROWED" aria-pressed="false">${dmModalSvg('dl', 18)}<span>I borrowed</span></button>
+        </div>
+        <input type="hidden" id="debtKindInput" value="GAVE" />
 
-      ${prePerson ? `
-        <input type="hidden" id="debtPersonName" value="${esc(prePerson.name)}" />
-        <input type="hidden" id="debtPersonPhone" value="${esc(prePerson.phone || '')}" />
-      ` : `
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <label class="dm-lab" for="debtAmountInput">Amount</label>
+          <div class="dm-amt-box">
+            <span class="dm-sg dm-amt-prefix">₹</span>
+            <input id="debtAmountInput" type="number" inputmode="decimal" step="0.01" min="0.01" required placeholder="0" class="dm-sg dm-amt-input" style="font-size:32px;" />
+          </div>
+          <div style="display:flex;gap:8px;">
+            ${[100, 500, 1000, 2000].map((v) => `<button type="button" class="dm-fchip" style="flex:1;padding:0 4px;" data-quick-amt="${v}">+${v}</button>`).join('')}
+          </div>
+        </div>
+
+        ${prePerson ? `
+          <input type="hidden" id="debtPersonName" value="${esc(prePerson.name)}" />
+          <input type="hidden" id="debtPersonPhone" value="${esc(prePerson.phone || '')}" />
+        ` : `
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <label class="dm-lab" for="debtPersonName">Person</label>
+            <input type="text" id="debtPersonName" class="dm-field" required placeholder="Enter name" autocomplete="off" />
+            ${recentPeople.length ? `
+              <div class="dm-chips" id="debtRecentPeopleChips">
+                ${recentPeople.map((p) => `<button type="button" class="dm-fchip" style="min-height:38px;padding:0 14px;font-size:13.5px;" data-recent-person="${esc(p.name)}" data-recent-phone="${esc(p.phone || '')}">${esc(p.name)}</button>`).join('')}
+              </div>
+            ` : ''}
+            <button type="button" class="dm-phone-toggle" id="debtPhoneToggleBtn">+ Add phone number</button>
+            <div id="debtPhoneWrap" style="display:none;flex-direction:column;gap:6px;">
+              <label class="dm-lab" for="debtPersonPhone">Phone (optional)</label>
+              <input type="tel" id="debtPersonPhone" class="dm-field" placeholder="+91 98765 43210" />
+            </div>
+          </div>
+        `}
+
+        <div style="display:flex;flex-direction:column;gap:10px;position:relative;">
+          <div class="dm-date-head">
+            <label class="dm-lab" for="debtDateInput">Date</label>
+            <span class="dm-date-val" id="debtDateLabel"></span>
+          </div>
+          <div class="dm-tabs">
+            <button type="button" class="dm-tab on" data-debt-date-tab="today" aria-pressed="true">Today</button>
+            <button type="button" class="dm-tab" data-debt-date-tab="yesterday" aria-pressed="false">Yesterday</button>
+            <button type="button" class="dm-tab" data-debt-date-tab="custom" aria-pressed="false">${dmModalSvg('cal', 15)}<span>Pick date</span></button>
+          </div>
+          <input type="date" id="debtDateInput" class="dm-field" value="${todayIso}" style="position:absolute;opacity:0;pointer-events:none;height:0;width:100%;bottom:0;left:0;" />
+        </div>
+
         <div style="display:flex;flex-direction:column;gap:8px;">
-          <label class="dm-lab" for="debtPersonName">Person</label>
-          <input type="text" id="debtPersonName" class="dm-field" list="debtPeopleList" required placeholder="Type name or pick existing" />
-          <datalist id="debtPeopleList">
-            ${existingPeople.map((p) => `<option value="${esc(p.name)}"></option>`).join('')}
-          </datalist>
+          <label class="dm-lab" for="debtNoteInput">Note or reason</label>
+          <input id="debtNoteInput" class="dm-field" type="text" placeholder="Optional" />
         </div>
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          <label class="dm-lab" for="debtPersonPhone">Phone (optional)</label>
-          <input type="tel" id="debtPersonPhone" class="dm-field" placeholder="+91 98765 43210" />
-        </div>
-      `}
 
-      <div style="display:flex;flex-direction:column;gap:8px;">
-        <label class="dm-lab" for="debtAmountInput">Amount</label>
-        <div class="dm-amt-box">
-          <span class="dm-sg dm-amt-prefix">₹</span>
-          <input id="debtAmountInput" type="number" inputmode="decimal" step="0.01" min="0.01" required placeholder="0" class="dm-sg dm-amt-input" />
-        </div>
-        <div style="display:flex;gap:8px;">
-          ${[100, 500, 1000, 2000].map((v) => `<button type="button" class="dm-fchip" style="flex:1;padding:0 4px;" data-quick-amt="${v}">+${v}</button>`).join('')}
-        </div>
-      </div>
-
-      <div style="display:flex;flex-direction:column;gap:8px;">
-        <label class="dm-lab" for="debtNoteInput">Note or reason</label>
-        <input id="debtNoteInput" class="dm-field" type="text" placeholder="Optional" />
-      </div>
-
-      <div style="display:grid;grid-template-columns:${debtOn && wallets.length ? '1fr 1fr' : '1fr'};gap:10px;">
-        <div style="display:flex;flex-direction:column;gap:6px;">
-          <label class="dm-lab" for="debtDateInput">Date</label>
-          <input type="date" id="debtDateInput" class="dm-field" value="${todayIso}" />
-        </div>
         ${debtOn && wallets.length ? `
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            <label class="dm-lab" for="debtWalletSelect">Wallet</label>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <label class="dm-lab" for="debtWalletSelect">Wallet (Expense tracker on)</label>
             <select id="debtWalletSelect" class="dm-field">
               <option value="">Debt Manager only</option>
               ${wallets.map((w) => `<option value="${w.id}">${esc(w.name)}</option>`).join('')}
             </select>
           </div>
         ` : ''}
+
+        <div class="dm-info-row">
+          <span style="margin-top:1px;flex:none;">${dmModalSvg('info', 18)}</span>
+          <span>${addNote}</span>
+        </div>
       </div>
 
-      <div class="dm-info-row">
-        <span style="margin-top:1px;flex:none;">${dmModalSvg('info', 18)}</span>
-        <span>${addNote}</span>
-      </div>
-
-      <div style="display:flex;gap:12px;">
-        <button type="button" class="dm-btn xl" style="flex:1;" id="cancelDebtModalBtn">Cancel</button>
-        <button type="submit" class="dm-btn pri xl" style="flex:1.5;">Save record</button>
+      <div class="dm-sheet-foot">
+        <div class="dm-summary-line" id="debtSummaryLine"></div>
+        <div style="display:flex;gap:12px;">
+          <button type="button" class="dm-btn xl" style="flex:1;" id="cancelDebtModalBtn">Cancel</button>
+          <button type="submit" class="dm-btn pri xl" style="flex:1.5;" id="saveDebtModalBtn" disabled>Save record</button>
+        </div>
       </div>
     </form>
   `);
 
+  const nameInput = document.getElementById('debtPersonName');
+  const phoneInput = document.getElementById('debtPersonPhone');
+  const amtInput = document.getElementById('debtAmountInput');
+  const kindInput = document.getElementById('debtKindInput');
+  const dateInput = document.getElementById('debtDateInput');
+  const summaryEl = document.getElementById('debtSummaryLine');
+  const saveBtn = document.getElementById('saveDebtModalBtn');
+  const phoneToggleBtn = document.getElementById('debtPhoneToggleBtn');
+  const phoneWrap = document.getElementById('debtPhoneWrap');
+
+  const syncRecentChips = () => {
+    const cur = (nameInput.value || '').trim().toLowerCase();
+    document.querySelectorAll('[data-recent-person]').forEach((chip) => {
+      chip.classList.toggle('on', chip.dataset.recentPerson.trim().toLowerCase() === cur && cur !== '');
+    });
+  };
+
+  const updateSummaryAndState = () => {
+    const who = (nameInput.value || '').trim();
+    const rupees = parseFloat(amtInput.value || '0');
+    const validAmt = Number.isFinite(rupees) && rupees > 0;
+    const amtText = validAmt ? formatINR(Math.round(rupees * 100)) : '₹0';
+    const meta = formatDebtDateMeta(dateInput.value);
+    const kind = kindInput.value;
+    summaryEl.textContent = kind === 'GAVE'
+      ? `You gave ${who || 'someone'} ${amtText} · ${meta.short}`
+      : `You borrowed from ${who || 'someone'} ${amtText} · ${meta.short}`;
+    saveBtn.disabled = !(who.length > 0 && validAmt);
+    syncRecentChips();
+  };
+
+  document.getElementById('closeDebtModalBtn').onclick = closeModal;
   document.getElementById('cancelDebtModalBtn').onclick = closeModal;
+
+  if (phoneToggleBtn && phoneWrap) {
+    phoneToggleBtn.onclick = () => {
+      phoneToggleBtn.style.display = 'none';
+      phoneWrap.style.display = 'flex';
+      phoneInput.focus();
+    };
+  }
+
+  document.querySelectorAll('[data-recent-person]').forEach((chip) => {
+    chip.onclick = () => {
+      nameInput.value = chip.dataset.recentPerson;
+      const pPhone = chip.dataset.recentPhone || '';
+      phoneInput.value = pPhone;
+      if (pPhone && phoneToggleBtn && phoneWrap) {
+        phoneToggleBtn.style.display = 'none';
+        phoneWrap.style.display = 'flex';
+      }
+      updateSummaryAndState();
+    };
+  });
+
   document.querySelectorAll('[data-debt-kind]').forEach((btn) => {
     btn.onclick = () => {
       document.querySelectorAll('[data-debt-kind]').forEach((b) => {
@@ -2045,23 +2185,31 @@ function openAddDebtModal(preselectedPersonId = null) {
       });
       btn.classList.add('on');
       btn.setAttribute('aria-pressed', 'true');
-      document.getElementById('debtKindInput').value = btn.dataset.debtKind;
+      kindInput.value = btn.dataset.debtKind;
+      updateSummaryAndState();
     };
   });
+
   document.querySelectorAll('[data-quick-amt]').forEach((btn) => {
     btn.onclick = () => {
-      const inp = document.getElementById('debtAmountInput');
-      const cur = parseFloat(inp.value || '0') || 0;
-      inp.value = String(cur + Number(btn.dataset.quickAmt));
+      const cur = parseFloat(amtInput.value || '0') || 0;
+      const next = cur + Number(btn.dataset.quickAmt);
+      amtInput.value = Number.isInteger(next) ? String(next) : next.toFixed(2);
+      updateSummaryAndState();
     };
   });
+
+  nameInput.oninput = updateSummaryAndState;
+  amtInput.oninput = updateSummaryAndState;
+  wireDebtDateTabs('debt', updateSummaryAndState);
+
   document.getElementById('addDebtForm').onsubmit = (e) => {
     e.preventDefault();
-    const name = document.getElementById('debtPersonName').value.trim();
-    const phone = document.getElementById('debtPersonPhone').value.trim();
-    const kind = document.getElementById('debtKindInput').value;
-    const rupees = parseFloat(document.getElementById('debtAmountInput').value);
-    const dateVal = document.getElementById('debtDateInput').value;
+    const name = nameInput.value.trim();
+    const phone = phoneInput.value.trim();
+    const kind = kindInput.value;
+    const rupees = parseFloat(amtInput.value);
+    const dateVal = dateInput.value;
     const note = document.getElementById('debtNoteInput').value.trim();
     const walletSel = document.getElementById('debtWalletSelect');
     const walletId = walletSel && walletSel.value ? Number(walletSel.value) : null;
@@ -2094,7 +2242,7 @@ function openSettleDebtModal(personId) {
     return;
   }
   const remRupees = (stats.remaining / 100).toFixed(2).replace(/\.00$/, '');
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = localIsoDate(0);
   const sumCls = stats.net > 0 ? 'pos' : 'neg';
 
   openModal(`
@@ -2126,15 +2274,22 @@ function openSettleDebtModal(personId) {
         <div id="settleRemainingHint" style="font-size:12.5px;color:var(--dm-t2);">Remaining after settlement: ₹0 (Fully settled)</div>
       </div>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div style="display:flex;flex-direction:column;gap:6px;">
+      <div style="display:flex;flex-direction:column;gap:10px;position:relative;">
+        <div class="dm-date-head">
           <label class="dm-lab" for="settleDateInput">Date</label>
-          <input type="date" id="settleDateInput" class="dm-field" value="${todayIso}" />
+          <span class="dm-date-val" id="settleDateLabel"></span>
         </div>
-        <div style="display:flex;flex-direction:column;gap:6px;">
-          <label class="dm-lab" for="settleNoteInput">Note</label>
-          <input type="text" id="settleNoteInput" class="dm-field" placeholder="UPI, Cash…" />
+        <div class="dm-tabs">
+          <button type="button" class="dm-tab on" data-settle-date-tab="today" aria-pressed="true">Today</button>
+          <button type="button" class="dm-tab" data-settle-date-tab="yesterday" aria-pressed="false">Yesterday</button>
+          <button type="button" class="dm-tab" data-settle-date-tab="custom" aria-pressed="false">${dmModalSvg('cal', 15)}<span>Pick date</span></button>
         </div>
+        <input type="date" id="settleDateInput" class="dm-field" value="${todayIso}" style="position:absolute;opacity:0;pointer-events:none;height:0;width:100%;bottom:0;left:0;" />
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <label class="dm-lab" for="settleNoteInput">Note</label>
+        <input type="text" id="settleNoteInput" class="dm-field" placeholder="UPI, Cash…" />
       </div>
 
       <div style="display:flex;gap:12px;">
@@ -2145,6 +2300,7 @@ function openSettleDebtModal(personId) {
   `);
 
   document.getElementById('cancelSettleModalBtn').onclick = closeModal;
+  wireDebtDateTabs('settle');
   const amtInput = document.getElementById('settleAmountInput');
   const hint = document.getElementById('settleRemainingHint');
   const updateHint = () => {

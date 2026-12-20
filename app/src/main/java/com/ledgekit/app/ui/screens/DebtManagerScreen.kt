@@ -492,6 +492,7 @@ fun DebtManagerScreen(
     if (showAddSheet) {
         AddDebtRecordSheet(
             preselectedPerson = addTargetPerson,
+            recentPeople = people,
             includeInExpenseTracker = includeInExpenseTracker,
             wallets = wallets,
             currencySymbol = currencySymbol,
