@@ -887,17 +887,29 @@ internal object OrderVaultJsonParser {
 
     private fun parsePluxeeTransaction(obj: JSONObject): CandidateParseResult {
         val hasTxnId = obj.has("transactionId") || obj.has("txnId") || obj.has("transaction_id") ||
-            obj.has("order_id") || obj.has("dom_order_id")
-        val hasMerchantOrAmt = obj.has("merchantName") || obj.has("merchant") ||
-            obj.has("transactionAmount") || obj.has("amount")
-        if (!hasTxnId || !hasMerchantOrAmt) return CandidateParseResult.NotAnOrder
+            obj.has("referenceId") || obj.has("refId") || obj.has("paymentId") || obj.has("eventId") ||
+            obj.has("id") || obj.has("rrn") || obj.has("order_id") || obj.has("dom_order_id")
+        val hasAmt = obj.has("amount") || obj.has("transactionAmount") || obj.has("txnAmount") ||
+            obj.has("debitAmount") || obj.has("billingAmount") || obj.has("settlementAmount") ||
+            obj.has("amountInPaise")
+        val hasMerchantOrDate = obj.has("merchantName") || obj.has("merchant") || obj.has("merchantDetails") ||
+            obj.has("outletName") || obj.has("title") || obj.has("narration") || obj.has("description") ||
+            obj.has("transactionDate") || obj.has("txnDate") || obj.has("transactionTime") ||
+            obj.has("eventTime") || obj.has("timestamp") || obj.has("createdAt")
+        if (!hasTxnId || !hasAmt || !hasMerchantOrDate) return CandidateParseResult.NotAnOrder
 
         val id = firstNonBlank(
             obj.optString("transactionId"),
             obj.optString("txnId"),
             obj.optString("transaction_id"),
+            obj.optString("referenceId"),
+            obj.optString("refId"),
+            obj.optString("paymentId"),
+            obj.optString("eventId"),
+            obj.optString("rrn"),
             obj.optString("order_id"),
-            obj.optString("dom_order_id")
+            obj.optString("dom_order_id"),
+            obj.optString("id")
         )
         if (id.isBlank()) return CandidateParseResult.NotAnOrder
 
@@ -905,45 +917,70 @@ internal object OrderVaultJsonParser {
         val txnType = firstNonBlank(
             obj.optString("transactionType"),
             obj.optString("txnType"),
+            obj.optString("direction"),
+            obj.optString("entryType"),
             obj.optString("type"),
             obj.optString("debitCredit")
         ).uppercase()
-        if (txnType.contains("CREDIT") || txnType == "CR" || txnType.contains("RELOAD")) {
+        if (txnType.contains("CREDIT") || txnType == "CR" || txnType.contains("RELOAD") || txnType.contains("TOPUP") || txnType.contains("REFUND")) {
             return CandidateParseResult.Rejected(canonicalId)
         }
-        val status = firstNonBlank(obj.optString("status"), obj.optString("txnStatus"), "Delivered")
+        val status = firstNonBlank(obj.optString("status"), obj.optString("txnStatus"), obj.optString("state"), "Delivered")
         if (OrderVaultStatusClassifier.isStatusCancelledOrFailed(status) ||
             status.contains("DECLIN", ignoreCase = true) ||
-            status.contains("REJECT", ignoreCase = true)
+            status.contains("REJECT", ignoreCase = true) ||
+            status.contains("REVERS", ignoreCase = true)
         ) {
             return CandidateParseResult.Rejected(canonicalId)
         }
 
+        val paiseAmt = extractDoubleField(obj, "amountInPaise")
         val amount = firstPositiveDouble(
             extractDoubleField(obj, "amount"),
             extractDoubleField(obj, "transactionAmount"),
             extractDoubleField(obj, "txnAmount"),
-            extractDoubleField(obj, "debitAmount")
+            extractDoubleField(obj, "debitAmount"),
+            extractDoubleField(obj, "billingAmount"),
+            extractDoubleField(obj, "settlementAmount"),
+            if (paiseAmt > 0.0) paiseAmt / 100.0 else -1.0
         )
         if (amount <= 0.0) return CandidateParseResult.NotAnOrder
 
+        val merchantObj = obj.optJSONObject("merchant")
+            ?: obj.optJSONObject("merchantDetails")
+            ?: obj.optJSONObject("payee")
+            ?: obj.optJSONObject("counterparty")
         val merchant = firstNonBlank(
             obj.optString("merchantName"),
-            obj.optString("merchant"),
+            merchantObj?.optString("name").orEmpty(),
+            merchantObj?.optString("merchantName").orEmpty(),
+            merchantObj?.optString("displayName").orEmpty(),
+            merchantObj?.optString("title").orEmpty(),
+            if (obj.opt("merchant") is String) obj.optString("merchant") else "",
             obj.optString("outletName"),
+            obj.optString("title"),
+            obj.optString("narration"),
             obj.optString("description"),
+            obj.optString("remarks"),
             "Pluxee Spend"
         )
         val benefit = firstNonBlank(
             obj.optString("benefitName"),
             obj.optString("walletName"),
             obj.optString("cardType"),
+            obj.optString("purseName"),
             "Meal Card"
         )
         val rawDate = firstNonBlank(
             obj.optString("transactionDate"),
             obj.optString("txnDate"),
+            obj.optString("transactionTime"),
+            obj.optString("eventTime"),
+            obj.optString("timestamp"),
             obj.optString("createdAt"),
+            obj.optString("createdTime"),
+            obj.optString("postingDate"),
+            obj.optString("valueDate"),
             obj.optString("date")
         )
         val parsedTs = parseTimestampDetailed(rawDate)
