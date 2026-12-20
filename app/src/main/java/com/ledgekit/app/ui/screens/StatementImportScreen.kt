@@ -981,7 +981,7 @@ fun StatementImportScreen(
                         loadedLiveIds = loadedLiveIds - current.entry.id
                     }
                     reviewingMatchItem = null
-                    Toast.makeText(context, "Merged into "${matchedTx.title}"", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Merged into ${matchedTx.title}", Toast.LENGTH_SHORT).show()
                 },
                 onAddNew = {
                     items = items.map { row ->

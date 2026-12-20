@@ -52,6 +52,7 @@ import com.ledgekit.app.data.ReviewableStatementItem
 import com.ledgekit.app.data.StatementMatchStatus
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
+import com.ledgekit.app.data.effectiveAmountPaise
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import kotlin.math.abs
 
@@ -95,7 +96,7 @@ internal fun StatementImportMatchReviewSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = cs.surfacePrimary,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = cs.textMuted.copy(alpha = 0.4f)) }
+        dragHandle = { BottomSheetDefaults.DragHandle(color = cs.textTertiary.copy(alpha = 0.4f)) }
     ) {
         Column(
             modifier = Modifier
@@ -192,8 +193,8 @@ internal fun StatementImportMatchReviewSheet(
             if (diffPaise != 0L) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = cs.surfaceElevated,
-                    border = BorderStroke(0.8.dp, cs.borderSubtle),
+                    color = cs.surfaceSecondary,
+                    border = BorderStroke(0.8.dp, cs.borderTertiary),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { useIncomingAmount = !useIncomingAmount }
@@ -289,7 +290,7 @@ private fun MatchComparisonCard(
     val cs = LedgeKitDesign.colors
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = cs.surfaceElevated,
+        color = cs.surfaceSecondary,
         border = BorderStroke(1.dp, badgeTint.copy(alpha = 0.28f)),
         modifier = Modifier.fillMaxWidth()
     ) {
