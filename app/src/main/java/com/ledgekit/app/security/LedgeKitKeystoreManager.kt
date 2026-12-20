@@ -280,9 +280,10 @@ object LedgeKitKeystoreManager {
             put("format", PASSPHRASE_ENVELOPE_FORMAT)
             put("kdf", "PBKDF2WithHmacSHA256")
             put("iterations", PBKDF2_ITERATIONS)
-            put("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
-            put("iv", Base64.encodeToString(iv, Base64.NO_WRAP))
-            put("ciphertext", Base64.encodeToString(ct, Base64.NO_WRAP))
+            val encoder = java.util.Base64.getEncoder()
+            put("salt", encoder.encodeToString(salt))
+            put("iv", encoder.encodeToString(iv))
+            put("ciphertext", encoder.encodeToString(ct))
         }.toString(2)
     }
 
@@ -292,9 +293,10 @@ object LedgeKitKeystoreManager {
             "Not a passphrase-encrypted LedgeKit backup."
         }
         val iterations = obj.optInt("iterations", PBKDF2_ITERATIONS).coerceIn(10_000, 1_000_000)
-        val salt = Base64.decode(obj.getString("salt"), Base64.NO_WRAP)
-        val iv = Base64.decode(obj.getString("iv"), Base64.NO_WRAP)
-        val ct = Base64.decode(obj.getString("ciphertext"), Base64.NO_WRAP)
+        val decoder = java.util.Base64.getDecoder()
+        val salt = decoder.decode(obj.getString("salt"))
+        val iv = decoder.decode(obj.getString("iv"))
+        val ct = decoder.decode(obj.getString("ciphertext"))
         val key = derivePassphraseKey(passphrase, salt, iterations)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))

@@ -327,12 +327,12 @@ internal fun AddTransactionHeroCard(
                         val topSubLabel = when {
                             txType == TxType.TRANSFER -> "Transfer"
                             categorySelected && selCat != null -> selParentName ?: "Category"
-                            else -> "Category"
+                            else -> "Select"
                         }
                         val mainCatLabel = when {
                             txType == TxType.TRANSFER -> "Wallet Transfer"
                             categorySelected && selCat != null -> selCat.name
-                            else -> "Pick category"
+                            else -> "Category"
                         }
                         Text(
                             text = topSubLabel,

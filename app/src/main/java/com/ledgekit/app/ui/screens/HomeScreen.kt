@@ -619,16 +619,18 @@ fun HomeScreen(
                                     verticalArrangement = Arrangement.spacedBy(1.dp)
                                 ) {
                                     Text(
-                                        text = "Daily allowance · $daysRemaining ${if (daysRemaining == 1) "day" else "days"} left",
+                                        text = "$daysRemaining ${if (daysRemaining == 1) "day" else "days"} left",
                                         color = palette.txSecondary,
                                         fontSize = 10.sp,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = if (isOverBudget) {
                                             "Over by ${formatINR(overAmount, state.totalBalanceCurrencySymbol)}"
                                         } else {
-                                            "${formatINR(dailyAllowance, state.totalBalanceCurrencySymbol)}/day safe spend"
+                                            "${formatINR(dailyAllowance, state.totalBalanceCurrencySymbol)}/day safe"
                                         },
                                         color = if (isOverBudget) palette.er else palette.txPrimary,
                                         fontSize = 12.sp,
@@ -647,12 +649,12 @@ fun HomeScreen(
                                 ) {
                                     Box(
                                         contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 12.dp)
+                                        modifier = Modifier.padding(horizontal = 10.dp)
                                     ) {
                                         Text(
                                             text = "Month Insights",
                                             color = Color.White,
-                                            fontSize = 11.5.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }

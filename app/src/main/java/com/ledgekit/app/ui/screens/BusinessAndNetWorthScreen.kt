@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import com.ledgekit.app.ui.components.formatINR
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -67,7 +69,6 @@ import com.ledgekit.app.data.InventoryItem
 import com.ledgekit.app.data.KhataEntry
 import com.ledgekit.app.data.KhataPartyType
 import com.ledgekit.app.data.NetWorthEngine
-import kotlin.math.roundToLong
 import com.ledgekit.app.ui.components.LedgeKitAnimatedAmount
 import androidx.compose.animation.animateContentSize
 import com.ledgekit.app.ui.components.TactileCircularProgressRing
@@ -184,11 +185,12 @@ fun BusinessAndNetWorthScreen(
                             )
                             LedgeKitAnimatedAmount(
                                 amount = netWorth.netWorthPaise / 100.0,
-                                formatter = { AskLedgeKitEngine.formatMoney((it * 100.0).roundToLong(), netWorth.currencySymbol) },
+                                formatter = { formatINR(it, netWorth.currencySymbol) },
                                 style = LedgeKitTextStyles.Heading4,
                                 color = heroInk
                             )
                         }
+                        Spacer(modifier = Modifier.width(12.dp))
                         TactileCircularProgressRing(
                             progress = assetShareRatio,
                             size = 60.dp,
@@ -214,8 +216,8 @@ fun BusinessAndNetWorthScreen(
                                 Text("Total assets", style = LedgeKitTextStyles.Caption4, color = bnCs.textTertiary)
                                 LedgeKitAnimatedAmount(
                                     amount = netWorth.totalAssetsPaise / 100.0,
-                                    formatter = { AskLedgeKitEngine.formatMoney((it * 100.0).roundToLong(), netWorth.currencySymbol) },
-                                    style = LedgeKitTextStyles.Body1,
+                                    formatter = { formatINR(kotlin.math.round(it), netWorth.currencySymbol).removeSuffix(".00") },
+                                    style = LedgeKitTextStyles.Body3,
                                     color = bnCs.textSuccess
                                 )
                             }
@@ -232,8 +234,8 @@ fun BusinessAndNetWorthScreen(
                                 Text("Total liabilities", style = LedgeKitTextStyles.Caption4, color = bnCs.textTertiary)
                                 LedgeKitAnimatedAmount(
                                     amount = netWorth.totalLiabilitiesPaise / 100.0,
-                                    formatter = { AskLedgeKitEngine.formatMoney((it * 100.0).roundToLong(), netWorth.currencySymbol) },
-                                    style = LedgeKitTextStyles.Body1,
+                                    formatter = { formatINR(kotlin.math.round(it), netWorth.currencySymbol).removeSuffix(".00") },
+                                    style = LedgeKitTextStyles.Body3,
                                     color = bnCs.textError
                                 )
                             }

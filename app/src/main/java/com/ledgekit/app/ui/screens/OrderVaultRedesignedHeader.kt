@@ -129,13 +129,13 @@ internal fun OrderVaultTopWorkspaceBar(
                 modifier = Modifier.d3SpringPress(pressedScale = 0.94f) { onOpenVendorLogins() }
             ) {
                 Text(
-                    text = "Logins $loggedInVendorsCount/${VaultPlatform.entries.size}",
+                    text = "$loggedInVendorsCount/${VaultPlatform.entries.size}",
                     color = if (loggedInVendorsCount > 0) successText else cs.textSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                 )
             }
 

@@ -40,7 +40,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -319,17 +319,17 @@ fun DebtManagerScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            FloatingActionButton(
                 onClick = {
                     addTargetPerson = null
                     showAddSheet = true
                 },
-                shape = RoundedCornerShape(28.dp),
-                icon = { Icon(Icons.Default.Add, contentDescription = "Add record") },
-                text = { Text("Add record", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
+                shape = RoundedCornerShape(18.dp),
                 containerColor = palette.btn,
                 contentColor = palette.btnText
-            )
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add record")
+            }
         }
     ) { innerPadding ->
         LazyColumn(
@@ -612,8 +612,8 @@ private fun DebtHeroSummaryCard(
         totals.netPaise < 0L -> palette.err
         else -> palette.ink
     }
-    val oweMeSub = if (totals.oweMeCount == 1) "1 person owes you" else "${totals.oweMeCount} people owe you"
-    val iOweSub = if (totals.iOweCount == 1) "You owe 1 person" else "You owe ${totals.iOweCount} people"
+    val oweMeSub = if (totals.oweMeCount == 1) "1 owes you" else "${totals.oweMeCount} owe you"
+    val iOweSub = "You owe ${totals.iOweCount}"
 
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -824,7 +824,7 @@ private fun DebtPersonCard(
                         text = subtitle,
                         fontSize = 13.sp,
                         color = palette.textSecondary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

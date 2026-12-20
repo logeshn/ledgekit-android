@@ -192,7 +192,7 @@ internal fun OrderVaultGuideOverlay(
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White)
                             ) {
-                                Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -324,7 +324,7 @@ internal fun AnalyzeReadyCoachmark(
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
