@@ -19,6 +19,7 @@ object FeatureFlagsStore {
     private const val KEY_MILEAGE_MODULE = "mileage_module_enabled"
     private const val KEY_WEIGHT_TRACKER = "weight_tracker_enabled"
     private const val KEY_BUDGET_ROLLOVER = "budget_rollover_enabled"
+    private const val KEY_INCOME_TRACKING = "income_tracking_enabled"
 
     fun isOrderVaultWebCaptureEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -72,6 +73,33 @@ object FeatureFlagsStore {
             .edit().putBoolean(KEY_BUDGET_ROLLOVER, enabled).apply()
         budgetRolloverInitialized = true
         _budgetRolloverEnabled.value = enabled
+    }
+
+    private val _incomeTrackingEnabled = MutableStateFlow(true)
+    @Volatile
+    private var incomeTrackingInitialized = false
+
+    fun isIncomeTrackingEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_INCOME_TRACKING, true)
+
+    fun incomeTrackingFlow(context: Context): StateFlow<Boolean> {
+        if (!incomeTrackingInitialized) {
+            synchronized(this) {
+                if (!incomeTrackingInitialized) {
+                    _incomeTrackingEnabled.value = isIncomeTrackingEnabled(context)
+                    incomeTrackingInitialized = true
+                }
+            }
+        }
+        return _incomeTrackingEnabled.asStateFlow()
+    }
+
+    fun setIncomeTrackingEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_INCOME_TRACKING, enabled).apply()
+        incomeTrackingInitialized = true
+        _incomeTrackingEnabled.value = enabled
     }
 
     /**

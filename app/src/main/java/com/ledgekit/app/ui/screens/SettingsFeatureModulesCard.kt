@@ -15,6 +15,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +42,32 @@ internal fun SettingsFeatureModulesCard(
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Feature Modules & Kill Switches", fontWeight = FontWeight.Bold)
+            val incomeTrackingEnabled by FeatureFlagsStore.incomeTrackingFlow(ctx).collectAsState()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Include Income Tracking", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(
+                        "Turn off to run LedgeKit as a 100% pure expense tracker. Existing income records stay safely preserved in backups.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = incomeTrackingEnabled,
+                    onCheckedChange = {
+                        FeatureFlagsStore.setIncomeTrackingEnabled(ctx, it)
+                        Toast.makeText(
+                            ctx,
+                            if (it) "Income tracking enabled" else "Pure Expense Mode enabled",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

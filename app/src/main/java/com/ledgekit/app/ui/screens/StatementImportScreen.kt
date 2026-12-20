@@ -70,6 +70,7 @@ import com.ledgekit.app.data.GmailTransactionReader
 import com.ledgekit.app.data.GmailUnauthorizedException
 import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.Money
+import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.ReviewableStatementItem
 import com.ledgekit.app.data.StatementExtractionResult
 import com.ledgekit.app.data.StatementFileExtractor
@@ -121,7 +122,8 @@ fun StatementImportScreen(
     var warnings by remember { mutableStateOf<List<String>>(emptyList()) }
     var items by remember { mutableStateOf<List<ReviewableStatementItem>>(emptyList()) }
     var activeFilter by remember { mutableStateOf(StatementFilter.ALL) }
-    var ignoreIncome by remember { mutableStateOf(false) }
+    val incomeTrackingEnabled = remember(context) { FeatureFlagsStore.isIncomeTrackingEnabled(context) }
+    var ignoreIncome by remember { mutableStateOf(!incomeTrackingEnabled) }
     var ignoreExpense by remember { mutableStateOf(false) }
     var globalWalletId by remember(defaultWalletId, wallets) {
         mutableStateOf(
@@ -756,7 +758,7 @@ fun StatementImportScreen(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                StatementFilter.entries.forEach { f ->
+                                StatementFilter.entries.filter { incomeTrackingEnabled || it != StatementFilter.INCOME }.forEach { f ->
                                     FilterChip(
                                         selected = activeFilter == f,
                                         onClick = { activeFilter = f },
