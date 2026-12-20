@@ -216,7 +216,7 @@ object GoogleDriveAuthManager {
 
     class DriveRevisionConflictException(message: String) : IllegalStateException(message)
 
-    private suspend fun findBackupFile(accessToken: String): DriveBackupFile? = withContext(Dispatchers.IO) {
+    private suspend fun listBackupFiles(accessToken: String): List<DriveBackupFile> = withContext(Dispatchers.IO) {
         val res = executeWithRetry("Drive list") {
             val queryUrl = URL(
                 "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder" +
@@ -240,16 +240,22 @@ object GoogleDriveAuthManager {
         if (res.code !in 200..299) {
             throw IllegalStateException("Drive list failed (HTTP ${res.code}): ${res.body}")
         }
-        val files = JSONObject(res.body).optJSONArray("files")
-        if (files != null && files.length() > 0) {
-            val f = files.getJSONObject(0)
-            DriveBackupFile(
-                id = f.getString("id"),
-                modifiedTime = f.optString("modifiedTime").takeIf { it.isNotBlank() },
-                headRevisionId = f.optString("headRevisionId").takeIf { it.isNotBlank() }
+        val files = JSONObject(res.body).optJSONArray("files") ?: return@withContext emptyList()
+        val out = mutableListOf<DriveBackupFile>()
+        for (i in 0 until files.length()) {
+            val f = files.getJSONObject(i)
+            out.add(
+                DriveBackupFile(
+                    id = f.getString("id"),
+                    modifiedTime = f.optString("modifiedTime").takeIf { it.isNotBlank() },
+                    headRevisionId = f.optString("headRevisionId").takeIf { it.isNotBlank() }
+                )
             )
-        } else null
+        }
+        out
     }
+
+    private suspend fun findBackupFile(accessToken: String): DriveBackupFile? = listBackupFiles(accessToken).firstOrNull()
 
     private suspend fun findBackupFileId(accessToken: String): String? = findBackupFile(accessToken)?.id
 
@@ -332,6 +338,11 @@ object GoogleDriveAuthManager {
             }
             if (res.code !in 200..299) {
                 throw IllegalStateException("Drive upload failed (HTTP ${res.code}): ${res.body}")
+            }
+            // Verify no simultaneous first upload created a duplicate backup file (NEW-01)
+            val allFiles = listBackupFiles(accessToken)
+            if (allFiles.size > 1) {
+                throw DriveRevisionConflictException("Concurrent first upload detected (${allFiles.size} files)")
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.ledgekit.app.data
 
 import android.content.Context
+import com.ledgekit.app.security.LedgeKitKeystoreManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -50,7 +51,10 @@ object BackupSyncMerger {
     fun loadBaseSnapshot(context: Context): String? {
         return runCatching {
             val file = File(context.filesDir, BASE_SNAPSHOT_FILENAME)
-            if (file.exists()) file.readText(Charsets.UTF_8).takeIf { it.isNotBlank() } else null
+            if (file.exists()) {
+                val raw = file.readText(Charsets.UTF_8).takeIf { it.isNotBlank() } ?: return@runCatching null
+                LedgeKitKeystoreManager.decryptBackupEnvelopeIfEncrypted(raw)
+            } else null
         }.getOrNull()
     }
 
@@ -69,8 +73,9 @@ object BackupSyncMerger {
 
     fun saveBaseSnapshot(context: Context, snapshotJson: String) {
         runCatching {
-            File(context.filesDir, BASE_SNAPSHOT_FILENAME).writeText(snapshotJson, Charsets.UTF_8)
-            File(context.filesDir, OBSERVED_SNAPSHOT_FILENAME).writeText(snapshotJson, Charsets.UTF_8)
+            val encrypted = runCatching { LedgeKitKeystoreManager.encryptBackupEnvelope(snapshotJson) }.getOrDefault(snapshotJson)
+            File(context.filesDir, BASE_SNAPSHOT_FILENAME).writeText(encrypted, Charsets.UTF_8)
+            File(context.filesDir, OBSERVED_SNAPSHOT_FILENAME).writeText(encrypted, Charsets.UTF_8)
             val parsed = JSONObject(snapshotJson)
             val clocks = parsed.optJSONObject("syncFieldClocks")
             if (clocks != null) saveFieldClocks(context, clocks)
@@ -92,13 +97,14 @@ object BackupSyncMerger {
                 base.exists() -> base.readText(Charsets.UTF_8)
                 else -> null
             }
-            raw?.takeIf { it.isNotBlank() }?.let { JSONObject(it) }
+            raw?.takeIf { it.isNotBlank() }?.let { JSONObject(LedgeKitKeystoreManager.decryptBackupEnvelopeIfEncrypted(it)) }
         }.getOrNull()
 
         val updated = computeUpdatedFieldClocks(prevObj, currentObj, loadFieldClocks(context), nowMs)
         saveFieldClocks(context, updated)
         runCatching {
-            File(context.filesDir, OBSERVED_SNAPSHOT_FILENAME).writeText(currentSnapshotJson, Charsets.UTF_8)
+            val enc = runCatching { LedgeKitKeystoreManager.encryptBackupEnvelope(currentSnapshotJson) }.getOrDefault(currentSnapshotJson)
+            File(context.filesDir, OBSERVED_SNAPSHOT_FILENAME).writeText(enc, Charsets.UTF_8)
         }
         return updated
     }
@@ -573,12 +579,44 @@ object BackupSyncMerger {
         allKeys.addAll(rMap.keys)
         allKeys.addAll(lMap.keys)
 
+        // Order-independent pre-pass to pair re-indexed cross-device transactions (AND-11)
+        val localToRemote = hashMapOf<String, String>()
+        val remoteToLocal = hashMapOf<String, String>()
+        for ((lk, lItem) in lMap) {
+            val bItem = bMap[lk]
+            val sameIdRemote = rMap[lk]
+            if (bItem != null || (sameIdRemote != null && sameTxIdentity(sameIdRemote, lItem))) continue
+            val matchEntry = rMap.entries.firstOrNull { (rk, rItem) ->
+                rk != lk && rk !in remoteToLocal && rk !in lMap && sameTxIdentity(rItem, lItem)
+            }
+            if (matchEntry != null) {
+                localToRemote[lk] = matchEntry.key
+                remoteToLocal[matchEntry.key] = lk
+            }
+        }
+
         val mergedList = mutableListOf<JSONObject>()
         for (k in allKeys) {
             val bItem = bMap[k]
             val rItem = rMap[k]
             val lItem = lMap[k]
             val rk = "transactions:$k"
+
+            val pairedLk = remoteToLocal[k]
+            if (pairedLk != null && rItem != null) {
+                val pairedL = lMap[pairedLk]!!
+                val alignedLocal = JSONObject(pairedL.toString()).apply { put("id", rItem.optLong("id")) }
+                mergedList.add(mergeObjectFields(null, rItem, alignedLocal, remoteTs, localTs, preferLocalOnTie, rk, ctx))
+                continue
+            }
+            if (k in localToRemote) {
+                if (rItem != null && bItem == null) {
+                    mergedList.add(JSONObject(rItem.toString()))
+                    copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, rk)
+                }
+                continue
+            }
+
             when {
                 rItem != null && lItem != null -> {
                     if (bItem != null || sameTxIdentity(rItem, lItem)) {
@@ -615,8 +653,16 @@ object BackupSyncMerger {
         preferLocalOnTie: Boolean,
         ctx: ClockContext
     ): JSONArray {
+        val remoteIds = hashSetOf<String>().apply {
+            if (remoteArr != null) for (i in 0 until remoteArr.length()) remoteArr.optJSONObject(i)?.optString("id")?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it) }
+        }
+        val localIds = hashSetOf<String>().apply {
+            if (localArr != null) for (i in 0 until localArr.length()) localArr.optJSONObject(i)?.optString("id")?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it) }
+        }
+        val sharedIds = remoteIds.intersect(localIds)
         val normKey: (JSONObject) -> String = { p ->
-            p.optString("name").trim().lowercase().ifBlank { p.optString("id") }
+            val idVal = p.optString("id").trim()
+            if (idVal in sharedIds) "id:$idVal" else p.optString("name").trim().lowercase().ifBlank { idVal }
         }
         val bMap = indexByKey(baseArr, normKey)
         val rMap = indexByKey(remoteArr, normKey)

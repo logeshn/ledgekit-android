@@ -40,4 +40,21 @@ class DebtManagerStoreTest {
         assertEquals(1, merged.first().entries.size)
         assertEquals("Updated", merged.first().entries.first().note)
     }
+
+    @Test
+    fun computePersonStatsMixedDirectionZeroSettlementsIsZeroPercent() {
+        val person = DebtPerson(
+            id = "p1",
+            name = "Vimal",
+            entries = listOf(
+                DebtEntry(id = "e1", kind = DebtEntryKind.GAVE, amountPaise = 100000L, note = "", dateMillis = 1000L),
+                DebtEntry(id = "e2", kind = DebtEntryKind.BORROWED, amountPaise = 500000L, note = "", dateMillis = 2000L)
+            )
+        )
+        val stats = DebtManagerStore.computePersonStats(person)
+        assertEquals(-400000L, stats.netPaise)
+        assertEquals(400000L, stats.remainingPaise)
+        assertEquals(0L, stats.settledPaise)
+        assertEquals(0, stats.settledPercent)
+    }
 }

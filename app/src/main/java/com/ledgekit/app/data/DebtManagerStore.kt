@@ -211,8 +211,9 @@ object DebtManagerStore {
 
         val net = (totalGave - settledReceived) - (totalBorrowed - settledPaid)
         val remaining = kotlin.math.abs(net)
-        val principal = maxOf(totalGave, totalBorrowed)
-        val settled = (principal - remaining).coerceAtLeast(0L)
+        val netPrincipal = kotlin.math.abs(totalGave - totalBorrowed)
+        val principal = if (netPrincipal > 0L) netPrincipal else maxOf(totalGave, totalBorrowed)
+        val settled = (principal - remaining).coerceIn(0L, principal)
         val pct = if (principal > 0L) {
             ((settled * 100L) / principal).toInt().coerceIn(0, 100)
         } else {

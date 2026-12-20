@@ -205,35 +205,43 @@ fun DebtManagerScreen(
     var settleTargetPerson by remember { mutableStateOf<DebtPerson?>(null) }
     var historyTargetPerson by remember { mutableStateOf<DebtPerson?>(null) }
 
+    val ioScope = rememberCoroutineScope()
+
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            runCatching {
-                val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
-                val isSqlite = bytes.size >= 16 &&
-                    String(bytes.copyOfRange(0, 15), Charsets.US_ASCII) == "SQLite format 3"
-                val (updated, count) = if (isSqlite) {
-                    val tmp = File(ctx.cacheDir, "dm_import_temp.db")
-                    tmp.writeBytes(bytes)
-                    try {
-                        DebtManagerStore.importFromDmV8Sqlite(ctx, tmp, replaceExisting = pendingReplaceImport)
-                    } finally {
-                        tmp.delete()
+            val replaceFlag = pendingReplaceImport
+            ioScope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
+                        val isSqlite = bytes.size >= 16 &&
+                            String(bytes.copyOfRange(0, 15), Charsets.US_ASCII) == "SQLite format 3"
+                        if (isSqlite) {
+                            val tmp = File(ctx.cacheDir, "dm_import_temp.db")
+                            tmp.writeBytes(bytes)
+                            try {
+                                DebtManagerStore.importFromDmV8Sqlite(ctx, tmp, replaceExisting = replaceFlag)
+                            } finally {
+                                tmp.delete()
+                            }
+                        } else {
+                            DebtManagerStore.importJsonString(
+                                ctx,
+                                String(bytes, Charsets.UTF_8),
+                                replaceExisting = replaceFlag
+                            )
+                        }
                     }
-                } else {
-                    DebtManagerStore.importJsonString(
-                        ctx,
-                        String(bytes, Charsets.UTF_8),
-                        replaceExisting = pendingReplaceImport
-                    )
+                }.onSuccess { (updated, count) ->
+                    people = updated
+                    showSettingsSheet = false
+                    val verb = if (replaceFlag) "Replaced with" else "Imported"
+                    Toast.makeText(ctx, "$verb $count debt records", Toast.LENGTH_LONG).show()
+                }.onFailure { err ->
+                    Toast.makeText(ctx, "Import failed: ${err.message}", Toast.LENGTH_LONG).show()
                 }
-                people = updated
-                showSettingsSheet = false
-                val verb = if (pendingReplaceImport) "Replaced with" else "Imported"
-                Toast.makeText(ctx, "$verb $count debt records", Toast.LENGTH_LONG).show()
-            }.onFailure { err ->
-                Toast.makeText(ctx, "Import failed: ${err.message}", Toast.LENGTH_LONG).show()
             }
         }
     }

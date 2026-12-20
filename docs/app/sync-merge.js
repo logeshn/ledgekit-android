@@ -404,7 +404,7 @@ function sameTxIdentity(a, b) {
 }
 
 /**
- * 3-way transaction merge with auto-increment ID collision resolution.
+ * 3-way transaction merge with order-independent two-round ID collision resolution.
  */
 function mergeTransactions(baseList, remoteList, localList, remoteTs, localTs, preferLocalOnTie, ctx) {
   const bMap = new Map((baseList || []).map((t) => [String(t.id), t]));
@@ -418,13 +418,48 @@ function mergeTransactions(baseList, remoteList, localList, remoteTs, localTs, p
   }
 
   const allKeys = new Set([...rMap.keys(), ...lMap.keys()]);
-  const merged = [];
+  const localToRemote = new Map();
+  const remoteToLocal = new Map();
+  for (const [lk, lItem] of lMap.entries()) {
+    const bItem = bMap.get(lk) || null;
+    const sameIdRemote = rMap.get(lk) || null;
+    if (bItem || (sameIdRemote && sameTxIdentity(sameIdRemote, lItem))) continue;
+    for (const [rk, rItem] of rMap.entries()) {
+      if (rk === lk || remoteToLocal.has(rk) || lMap.has(rk)) continue;
+      if (sameTxIdentity(rItem, lItem)) {
+        localToRemote.set(lk, rk);
+        remoteToLocal.set(rk, lk);
+        break;
+      }
+    }
+  }
 
+  const merged = [];
   for (const k of allKeys) {
     const bItem = bMap.get(k) || null;
     const rItem = rMap.get(k) || null;
     const lItem = lMap.get(k) || null;
     const recordKey = `transactions:${k}`;
+
+    if (remoteToLocal.has(k)) {
+      const matchedLk = remoteToLocal.get(k);
+      const matchedL = lMap.get(matchedLk);
+      merged.push(
+        mergeObjectFields(null, rItem, { ...matchedL, id: rItem.id }, remoteTs, localTs, preferLocalOnTie, {
+          ...ctx,
+          recordKey
+        })
+      );
+      continue;
+    }
+
+    if (localToRemote.has(k)) {
+      if (rItem && !bItem) {
+        merged.push({ ...rItem });
+        copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, recordKey);
+      }
+      continue;
+    }
 
     if (rItem && lItem) {
       if (bItem || sameTxIdentity(rItem, lItem)) {
@@ -432,7 +467,6 @@ function mergeTransactions(baseList, remoteList, localList, remoteTs, localTs, p
           mergeObjectFields(bItem, rItem, lItem, remoteTs, localTs, preferLocalOnTie, { ...ctx, recordKey })
         );
       } else {
-        // Two different new transactions created offline with the same auto-increment ID
         merged.push({ ...lItem });
         copySingleSideClock(ctx.localClocks, ctx.mergedClocks, recordKey);
         maxId += 1;

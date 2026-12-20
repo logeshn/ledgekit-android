@@ -245,4 +245,31 @@ class BackupSyncMergerTest {
         assertEquals(1, persons.length())
         assertEquals("Me", persons.getString(0))
     }
+
+    @Test
+    fun twoRoundCrossDeviceTxIdCollisionConvergesWithoutDuplicates() {
+        val base = JSONObject().apply {
+            put("exportedAt", 1000L)
+            put("transactions", JSONArray())
+        }
+        val deviceA = JSONObject().apply {
+            put("exportedAt", 2000L)
+            put("transactions", JSONArray().put(JSONObject().apply {
+                put("id", 50L); put("type", "EXPENSE"); put("title", "Phone Bus"); put("amountPaise", 3000L); put("dateMillis", 2000L)
+            }))
+        }
+        val deviceB = JSONObject().apply {
+            put("exportedAt", 2100L)
+            put("transactions", JSONArray().put(JSONObject().apply {
+                put("id", 50L); put("type", "EXPENSE"); put("title", "Web Tea"); put("amountPaise", 4000L); put("dateMillis", 2100L)
+            }))
+        }
+        // Round 1: Device A pulls/merges Device B (re-indexes Web Tea to 51)
+        val afterRound1 = BackupSyncMerger.mergeBackupObjects(base, deviceB, deviceA, preferLocalOnTie = true)
+        assertEquals(2, afterRound1.getJSONArray("transactions").length())
+
+        // Round 2: Device B pulls afterRound1 against its own base & local (id=50 Web Tea)
+        val afterRound2 = BackupSyncMerger.mergeBackupObjects(base, afterRound1, deviceB, preferLocalOnTie = false)
+        assertEquals(2, afterRound2.getJSONArray("transactions").length())
+    }
 }
