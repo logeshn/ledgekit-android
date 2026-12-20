@@ -1796,3 +1796,49 @@ html, body {
   background: var(--border);
   border-radius: 999px;
 }
+
+/* === QA Round 2 Fixes: WEB-01 (390px Mobile Overflow) & WEB-04 (Sidebar Pinning) === */
+.main-wrap, #mainView, .bento-home, .grid-2, .card-header {
+  min-width: 0;
+  max-width: 100%;
+}
+#mainView {
+  overflow-x: hidden;
+}
+.bento-home > *, .grid-2 > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.tx-row, .tx-body, .tx-title, .tx-meta {
+  min-width: 0;
+}
+.tx-title {
+  overflow-wrap: anywhere;
+}
+.nav-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.vault-status-card {
+  flex-shrink: 0;
+}
+.vault-meta {
+  min-width: 0;
+}
+.vault-title, .vault-sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 768px) {
+  .bento-home, .grid-2 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .topbar, .card-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}

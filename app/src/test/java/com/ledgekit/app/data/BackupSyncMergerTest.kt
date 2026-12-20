@@ -222,4 +222,27 @@ class BackupSyncMergerTest {
         assertEquals(1, merged.getJSONObject("weightTracker").getJSONArray("profiles").length())
         assertEquals(true, merged.optString("checksumSha256").isNotBlank())
     }
+
+    @Test
+    fun respectsWeightTrackerPersonDeletionRelativeToBase() {
+        val base = JSONObject().apply {
+            put("exportedAt", 1000L)
+            put("weightTracker", JSONObject().apply {
+                put("version", 2)
+                put("persons", JSONArray().put("Me").put("Partner"))
+            })
+        }
+        val remote = JSONObject().apply {
+            put("exportedAt", 2000L)
+            put("weightTracker", JSONObject().apply {
+                put("version", 2)
+                put("persons", JSONArray().put("Me")) // Partner deleted on remote
+            })
+        }
+        val local = JSONObject(base.toString()).apply { put("exportedAt", 2100L) }
+        val merged = BackupSyncMerger.mergeBackupObjects(base, remote, local, preferLocalOnTie = true)
+        val persons = merged.getJSONObject("weightTracker").getJSONArray("persons")
+        assertEquals(1, persons.length())
+        assertEquals("Me", persons.getString(0))
+    }
 }

@@ -353,13 +353,18 @@ object DebtManagerStore {
 
     fun importJsonString(context: Context, raw: String, replaceExisting: Boolean = false): Pair<List<DebtPerson>, Int> {
         val trimmed = raw.trim()
-        val arrayStr = if (trimmed.startsWith("{")) {
+        require(trimmed.isNotEmpty()) { "Debt backup JSON is empty." }
+        val parsedArray = if (trimmed.startsWith("{")) {
             val obj = JSONObject(trimmed)
-            (obj.optJSONArray("debtManager") ?: obj.optJSONArray("people") ?: JSONArray()).toString()
+            obj.optJSONArray("debtManager") ?: obj.optJSONArray("people")
+                ?: throw IllegalArgumentException("JSON object does not contain a 'debtManager' or 'people' array.")
         } else {
-            trimmed
+            JSONArray(trimmed) // Validates JSON array syntax strictly (throws JSONException on malformed input)
         }
-        val incoming = parsePeopleJson(arrayStr)
+        val incoming = parsePeopleJson(parsedArray.toString())
+        if (replaceExisting && parsedArray.length() > 0 && incoming.isEmpty()) {
+            throw IllegalArgumentException("No valid debt records found; existing records were not overwritten.")
+        }
         val merged = if (replaceExisting) incoming else mergePeople(loadPeople(context), incoming)
         val entryCount = incoming.sumOf { it.entries.size }
         return savePeople(context, merged) to entryCount
@@ -426,11 +431,11 @@ object DebtManagerStore {
 
                     val pays = paymentsByDebt[duuid].orEmpty()
                     var paidSum = 0L
-                    for ((pAmt, pDate, pDesc) in pays) {
+                    pays.forEachIndexed { payIdx, (pAmt, pDate, pDesc) ->
                         paidSum += pAmt
                         list.add(
                             DebtEntry(
-                                id = UUID.randomUUID().toString(),
+                                id = "dm8_${duuid}_pay_${payIdx}_${pDate}_$pAmt",
                                 kind = if (isGave) DebtEntryKind.SETTLE_RECEIVED else DebtEntryKind.SETTLE_PAID,
                                 amountPaise = pAmt,
                                 note = pDesc.ifBlank { "Settlement" },
@@ -441,7 +446,7 @@ object DebtManagerStore {
                     if (isSettled && paidSum < amtPaise) {
                         list.add(
                             DebtEntry(
-                                id = UUID.randomUUID().toString(),
+                                id = "dm8_${duuid}_close",
                                 kind = if (isGave) DebtEntryKind.SETTLE_RECEIVED else DebtEntryKind.SETTLE_PAID,
                                 amountPaise = amtPaise - paidSum,
                                 note = "Debt closed",
@@ -468,7 +473,7 @@ object DebtManagerStore {
         return savePeople(context, merged) to totalEntries
     }
 
-    private fun mergePeople(existing: List<DebtPerson>, incoming: List<DebtPerson>): List<DebtPerson> {
+    internal fun mergePeople(existing: List<DebtPerson>, incoming: List<DebtPerson>): List<DebtPerson> {
         val byName = linkedMapOf<String, DebtPerson>()
         for (p in existing) byName[p.name.lowercase()] = p
         for (inc in incoming) {

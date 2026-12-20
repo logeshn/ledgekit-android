@@ -25,3 +25,7 @@ LedgeKit ("the App") is a local-first personal and business expense tracker. You
 
 ## 6. Contact
 For privacy questions or data inquiries, open an issue on the [LedgeKit GitHub repository](https://github.com/logeshn/ledgekit-android/issues).
+
+### Contacts Permission (`READ_CONTACTS`)
+- **Purpose**: Optional contact picker when adding a person in Debt Manager (name and phone number auto-fill).
+- **Data Handling**: Accessed strictly on-device only when you explicitly tap "Pick from Contacts". Contact data is never uploaded to any third-party server; selected debt entries are stored locally in encrypted storage and synced only to your private Google Drive `appDataFolder` if you enable Drive backup.

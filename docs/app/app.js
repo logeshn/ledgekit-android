@@ -203,11 +203,9 @@ async function pushToDrive() {
           }
           const remoteObj = JSON.parse(remotePlain);
           const merged = mergeBackupSnapshots(base, remoteObj, localObj, { preferLocalOnTie: true });
-          store.replaceData(merged, 'drive');
-          const nextObj = JSON.parse(serializeBackupJson(store.data));
-          nextObj.syncFieldClocks = merged.syncFieldClocks || {};
-          nextObj.syncDeviceId = merged.syncDeviceId || localObj.syncDeviceId;
-          localObj = nextObj;
+          merged.syncFieldClocks = merged.syncFieldClocks || {};
+          merged.syncDeviceId = merged.syncDeviceId || localObj.syncDeviceId;
+          localObj = merged;
         }
       } catch (pullErr) {
         // Abort push on network/auth/decrypt error rather than overwriting Drive!
@@ -224,6 +222,8 @@ async function pushToDrive() {
           expectedRevisionId,
           expectedModifiedTime
         });
+        // Commit merged state locally ONLY after Drive upload succeeds (NEW-02)
+        store.replaceData(localObj, 'drive');
         saveBaseSnapshot(localObj);
         store.drive.dirty = false;
         store.drive.lastSyncMillis = Date.now();
@@ -1191,6 +1191,7 @@ function mountInsightsChartIfNeeded() {
 
 const ROUTE_TITLES = {
   home: 'Home',
+  debt: 'Debt Manager',
   debts: 'Debt Manager',
   activity: 'Activity',
   budgets: 'Budgets & Goals',

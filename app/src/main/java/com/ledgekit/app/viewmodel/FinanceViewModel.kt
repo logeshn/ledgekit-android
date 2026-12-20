@@ -317,7 +317,13 @@ class FinanceViewModel(
                         BackupAndCsvManager.exportFullBackupJson(dao, app, db)
                     )
                     val baseJson = BackupSyncMerger.loadBaseSnapshot(app)
-                    val hasLocal = dao.getTransactionsOnce().isNotEmpty() || DebtManagerStore.loadPeople(app).isNotEmpty()
+                    val hasLocal = dao.getTransactionsOnce().isNotEmpty() ||
+                        dao.getBudgetsOnce().isNotEmpty() ||
+                        dao.getGoalsOnce().isNotEmpty() ||
+                        dao.getVaultOrdersOnce().isNotEmpty() ||
+                        DebtManagerStore.loadPeople(app).isNotEmpty() ||
+                        RecurringBillsStore.loadBillsSuspend(app).isNotEmpty() ||
+                        SplitBillsStore.loadGroupsSuspend(app).isNotEmpty()
                     val finalJson = if (hasLocal) {
                         BackupSyncMerger.mergeBackupJson(baseJson, remoteJson, localJson, preferLocalOnTie = false)
                     } else {

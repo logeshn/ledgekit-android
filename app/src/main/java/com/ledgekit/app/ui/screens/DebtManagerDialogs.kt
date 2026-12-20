@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -476,7 +477,9 @@ internal fun AddDebtRecordSheet(
                         color = palette.textSecondary
                     )
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         wallets.forEach { w ->
@@ -489,12 +492,11 @@ internal fun AddDebtRecordSheet(
                                     if (picked) palette.accent else palette.borderSubtle
                                 ),
                                 modifier = Modifier
-                                    .weight(1f)
                                     .height(40.dp)
                                     .clip(RoundedCornerShape(20.dp))
                                     .clickable { selectedWalletId = w.id }
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp)) {
                                     Text(
                                         text = w.name,
                                         fontSize = 13.sp,

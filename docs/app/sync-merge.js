@@ -144,9 +144,11 @@ function extractRecordMap(snap) {
 
   if (snap.weightTracker) {
     map.set('weightTracker:meta', {
+      version: snap.weightTracker.version,
       heightCm: snap.weightTracker.heightCm,
       targetKg: snap.weightTracker.targetKg
     });
+    addList('weightTracker.profiles', snap.weightTracker.profiles, (p) => String(p?.name || '').trim().toLowerCase() || String(p?.id || ''));
     addList('weightTracker.entries', snap.weightTracker.entries, weightEntryKey);
   }
   if (snap.mileage) {
@@ -557,7 +559,13 @@ export function mergeBackupSnapshots(baseRaw, remoteRaw, localRaw, { preferLocal
   };
 
   const profileNameKey = (p) => String(p?.name || '').trim().toLowerCase() || String(p?.id || '');
-  const wtPersons = [...new Set([...(remoteRaw.weightTracker?.persons || []), ...(localRaw.weightTracker?.persons || [])].filter(Boolean))];
+  const bPersons = new Set((base?.weightTracker?.persons || []).filter(Boolean));
+  const rPersons = new Set((remoteRaw.weightTracker?.persons || []).filter(Boolean));
+  const lPersons = new Set((localRaw.weightTracker?.persons || []).filter(Boolean));
+  const wtPersons = [...new Set([...rPersons, ...lPersons])].filter((name) => {
+    const inR = rPersons.has(name), inL = lPersons.has(name), inB = bPersons.has(name);
+    return (inR && inL) || (!inB && (inR || inL));
+  });
   const wtProfiles = mergeKeyedList(
     base?.weightTracker?.profiles || [],
     remoteRaw.weightTracker?.profiles || [],
@@ -670,7 +678,7 @@ export function mergeBackupSnapshots(baseRaw, remoteRaw, localRaw, { preferLocal
   return {
     app: 'LedgeKit',
     version: Math.max(Number(remoteRaw.version || 4), Number(localRaw.version || 4)),
-    schemaVersion: Math.max(Number(remoteRaw.schemaVersion || 11), Number(localRaw.schemaVersion || 11)),
+    schemaVersion: Math.max(Number(remoteRaw.schemaVersion || 13), Number(localRaw.schemaVersion || 13)),
     exportedAt: Math.max(remoteTs, localTs, Date.now()),
     syncDeviceId: ctx.localDeviceId,
     syncFieldClocks: ctx.mergedClocks,

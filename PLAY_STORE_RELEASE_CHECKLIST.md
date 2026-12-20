@@ -21,3 +21,5 @@
 3. **Google Drive Backup & Restore:** Sign in with Google → Backup (with optional passphrase) → Restore and verify transaction count matches.
 4. **Biometric Lock & Screen Lock Fallback:** Enable Fingerprint Lock in Settings → background > 45s → reopen, verify `BiometricPrompt.CryptoObject` unlock, and verify **"Use Screen Lock"** opens PIN/pattern/password directly on Android 11+.
 5. **Odometer OCR:** Open Mileage Calculator → Scan Odometer → confirm ML Kit text recognition reads mileage accurately.
+
+- [x] `READ_CONTACTS` disclosure: Documented in `PRIVACY_POLICY.md` (optional Debt Manager contact picker; strictly on-device, never uploaded to third-party servers).

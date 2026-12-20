@@ -438,7 +438,7 @@ export function renderBudgetsView() {
                 <h3 class="card-title">${esc(b.name)}</h3>
                 <div class="card-sub">${b.categoryId ? esc(store.getCategoryDisplay(b.categoryId)) : 'All categories'} • ${b.periodDays}d cycle</div>
               </div>
-              <button class="btn btn-outline btn-sm" data-del-budget="${b.id}">Remove</button>
+              <div style="display:flex; gap:6px;"><button class="btn btn-outline btn-sm" data-edit-budget="${b.id}">Edit</button><button class="btn btn-outline btn-sm" data-del-budget="${b.id}">Remove</button></div>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;">
               <strong style="font-size:20px;" class="num">${formatINR(spent)}</strong>
@@ -467,7 +467,7 @@ export function renderBudgetsView() {
             <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:var(--success)"></div></div>
             <div style="display:flex; gap:8px; margin-top:12px;">
               <button class="btn btn-tonal btn-sm" data-contrib-goal="${g.id}">${icon('plus', 13)} Contribute</button>
-              <button class="btn btn-outline btn-sm" data-del-goal="${g.id}">Remove</button>
+              <button class="btn btn-outline btn-sm" data-edit-goal="${g.id}">Edit</button><button class="btn btn-outline btn-sm" data-del-goal="${g.id}">Remove</button>
             </div>
           </div>
         `;

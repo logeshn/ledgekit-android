@@ -185,10 +185,9 @@ object BackupSyncMerger {
             val remoteJson = remoteDownload?.let {
                 GoogleDriveAuthManager.unwrapDownloadedPayload(context, it.content)
             }
-            val finalJson = if (!remoteJson.isNullOrBlank()) {
-                val merged = mergeBackupJson(baseJson, remoteJson, localJson, preferLocalOnTie = true)
-                BackupAndCsvManager.restoreFullBackupJson(db, dao, merged, context)
-                merged
+            val hasRemote = !remoteJson.isNullOrBlank()
+            val finalJson = if (hasRemote) {
+                mergeBackupJson(baseJson, remoteJson, localJson, preferLocalOnTie = true)
             } else {
                 localJson
             }
@@ -200,6 +199,10 @@ object BackupSyncMerger {
                     expectedRevisionId = remoteDownload?.file?.headRevisionId,
                     expectedModifiedTime = remoteDownload?.file?.modifiedTime
                 )
+                // Only mutate local DB and base snapshot AFTER Drive upload succeeds (NEW-02)
+                if (hasRemote) {
+                    BackupAndCsvManager.restoreFullBackupJson(db, dao, finalJson, context)
+                }
                 saveBaseSnapshot(context, finalJson)
                 val ts = System.currentTimeMillis()
                 GoogleDriveAuthManager.saveLastSyncTime(context, ts)
@@ -345,9 +348,11 @@ object BackupSyncMerger {
 
         snap.optJSONObject("weightTracker")?.let { w ->
             map["weightTracker:meta"] = JSONObject().apply {
+                if (w.has("version")) put("version", w.opt("version"))
                 if (w.has("heightCm")) put("heightCm", w.opt("heightCm"))
                 if (w.has("targetKg")) put("targetKg", w.opt("targetKg"))
             }
+            addArray("weightTracker.profiles", w.optJSONArray("profiles")) { it.optString("name").trim().lowercase().ifBlank { it.optString("id") } }
             addArray("weightTracker.entries", w.optJSONArray("entries"), weightKey)
         }
         snap.optJSONObject("mileage")?.let { m ->
@@ -392,9 +397,20 @@ object BackupSyncMerger {
         meta.put("updatedAt", max(max(rW?.optLong("updatedAt", 0L) ?: 0L, lW?.optLong("updatedAt", 0L) ?: 0L), System.currentTimeMillis()))
         if (!meta.has("heightCm")) meta.put("heightCm", 172.0)
         if (!meta.has("targetKg")) meta.put("targetKg", 70.0)
+        fun toPersonSet(arr: JSONArray?): LinkedHashSet<String> {
+            val set = linkedSetOf<String>()
+            if (arr != null) for (i in 0 until arr.length()) arr.optString(i).trim().takeIf { it.isNotEmpty() }?.let { set.add(it) }
+            return set
+        }
+        val bPersons = toPersonSet(bW?.optJSONArray("persons"))
+        val rPersons = toPersonSet(rW?.optJSONArray("persons"))
+        val lPersons = toPersonSet(lW?.optJSONArray("persons"))
         val personSet = linkedSetOf<String>()
-        listOf(rW?.optJSONArray("persons"), lW?.optJSONArray("persons")).forEach { arr ->
-            if (arr != null) for (i in 0 until arr.length()) arr.optString(i).trim().takeIf { it.isNotEmpty() }?.let { personSet.add(it) }
+        (rPersons + lPersons).forEach { name ->
+            val inR = name in rPersons
+            val inL = name in lPersons
+            val inB = name in bPersons
+            if ((inR && inL) || (!inB && (inR || inL))) personSet.add(name)
         }
         if (personSet.isNotEmpty()) meta.put("persons", JSONArray(personSet.toList()))
         val profileKey: (JSONObject) -> String = { it.optString("name").trim().lowercase().ifBlank { it.optString("id") } }
