@@ -36,11 +36,13 @@ import androidx.compose.material.icons.filled.NorthEast
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SouthWest
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -69,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEntity
+import com.ledgekit.app.data.DebtEntry
 import com.ledgekit.app.data.DebtEntryKind
 import com.ledgekit.app.data.DebtGlobalTotals
 import com.ledgekit.app.data.DebtManagerStore
@@ -82,6 +85,10 @@ import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 internal data class DebtPalette(
     val canvas: Color,
@@ -161,6 +168,15 @@ private enum class DebtFilter(val label: String) {
     SETTLED("Settled")
 }
 
+private enum class DebtViewMode { PEOPLE, TRANSACTIONS }
+
+private enum class DebtTxFilter(val label: String) {
+    ALL("All"),
+    GAVE("I gave"),
+    BORROWED("I borrowed"),
+    SETTLED("Settled")
+}
+
 private val DEBT_AVATAR_COLORS = listOf(
     Color(0xFF2F5FE8),
     Color(0xFF0B6B4C),
@@ -202,6 +218,9 @@ fun DebtManagerScreen(
     var people by remember { mutableStateOf(DebtManagerStore.loadPeople(ctx)) }
     var searchQuery by remember { mutableStateOf("") }
     var activeFilter by remember { mutableStateOf(DebtFilter.ALL) }
+    var viewMode by remember { mutableStateOf(DebtViewMode.PEOPLE) }
+    var txFilter by remember { mutableStateOf(DebtTxFilter.ALL) }
+    var txSortDesc by remember { mutableStateOf(true) }
 
     var showSettingsSheet by remember { mutableStateOf(false) }
     var pendingReplaceImport by remember { mutableStateOf(false) }
@@ -285,6 +304,28 @@ fun DebtManagerScreen(
             .sortedByDescending { (_, stats) -> kotlin.math.abs(stats.netPaise) }
     }
 
+    val totalEntryCount = remember(people) { people.sumOf { it.entries.size } }
+    val flatTransactions = remember(people, searchQuery, txFilter, txSortDesc) {
+        val q = searchQuery.trim().lowercase(Locale.getDefault())
+        val all = people.flatMap { person ->
+            person.entries.map { entry -> person to entry }
+        }.filter { (person, entry) ->
+            val kindOk = when (txFilter) {
+                DebtTxFilter.ALL -> true
+                DebtTxFilter.GAVE -> entry.kind == DebtEntryKind.GAVE
+                DebtTxFilter.BORROWED -> entry.kind == DebtEntryKind.BORROWED
+                DebtTxFilter.SETTLED -> entry.kind == DebtEntryKind.SETTLE_RECEIVED || entry.kind == DebtEntryKind.SETTLE_PAID
+            }
+            val searchOk = q.isEmpty() ||
+                person.name.lowercase(Locale.getDefault()).contains(q) ||
+                person.phone.lowercase(Locale.getDefault()).contains(q) ||
+                entry.note.lowercase(Locale.getDefault()).contains(q)
+            kindOk && searchOk
+        }
+        if (txSortDesc) all.sortedByDescending { (_, entry) -> entry.dateMillis }
+        else all.sortedBy { (_, entry) -> entry.dateMillis }
+    }
+
     Scaffold(
         containerColor = palette.canvas,
         topBar = {
@@ -347,6 +388,273 @@ fun DebtManagerScreen(
                 )
             }
 
+            item(key = "debt_view_switch") {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = palette.segTrack,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(
+                            Triple(DebtViewMode.PEOPLE, "People", people.size),
+                            Triple(DebtViewMode.TRANSACTIONS, "Transactions", totalEntryCount)
+                        ).forEach { (mode, label, count) ->
+                            val selected = viewMode == mode
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) palette.surface else Color.Transparent,
+                                shadowElevation = if (selected) 2.dp else 0.dp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(42.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { viewMode = mode }
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (selected) palette.ink else palette.textSecondary
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (selected) palette.tint else palette.neutral
+                                    ) {
+                                        Text(
+                                            text = count.toString(),
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (selected) palette.accentText else palette.textSecondary,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (viewMode == DebtViewMode.TRANSACTIONS) {
+                item(key = "debt_tx_stats") {
+                    val sumGave = flatTransactions.filter { it.second.kind == DebtEntryKind.GAVE }.sumOf { it.second.amountPaise }
+                    val sumBorrowed = flatTransactions.filter { it.second.kind == DebtEntryKind.BORROWED }.sumOf { it.second.amountPaise }
+                    val sumSettled = flatTransactions.filter {
+                        it.second.kind == DebtEntryKind.SETTLE_RECEIVED || it.second.kind == DebtEntryKind.SETTLE_PAID
+                    }.sumOf { it.second.amountPaise }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            Triple("Gave", formatINR(Money.fromPaise(sumGave), currencySymbol), palette.ok),
+                            Triple("Borrowed", formatINR(Money.fromPaise(sumBorrowed), currencySymbol), palette.err),
+                            Triple("Settled", formatINR(Money.fromPaise(sumSettled), currencySymbol), palette.ink)
+                        ).forEach { (title, amount, color) ->
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = palette.surface,
+                                border = BorderStroke(1.dp, palette.borderSubtle),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = title,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.textSecondary
+                                    )
+                                    Text(
+                                        text = amount,
+                                        fontSize = 15.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = color,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item(key = "debt_tx_search_sort") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Search,
+                                    contentDescription = null,
+                                    tint = palette.muted,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
+                            placeholder = {
+                                Text(
+                                    text = "Search person or note",
+                                    color = palette.muted,
+                                    fontSize = 14.5.sp
+                                )
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = palette.surface,
+                                unfocusedContainerColor = palette.surface,
+                                focusedBorderColor = palette.accent,
+                                unfocusedBorderColor = palette.borderStrong,
+                                focusedTextColor = palette.ink,
+                                unfocusedTextColor = palette.ink
+                            )
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = palette.surface,
+                            border = BorderStroke(1.5.dp, palette.borderSubtle),
+                            modifier = Modifier
+                                .height(54.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { txSortDesc = !txSortDesc }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.SwapVert,
+                                    contentDescription = "Sort order",
+                                    tint = palette.ink,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = if (txSortDesc) "Newest" else "Oldest",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.ink
+                                )
+                            }
+                        }
+                    }
+                }
+
+                item(key = "debt_tx_filters") {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(DebtTxFilter.entries) { filter ->
+                            val selected = txFilter == filter
+                            Surface(
+                                shape = RoundedCornerShape(22.dp),
+                                color = if (selected) palette.tint else palette.surface,
+                                border = BorderStroke(
+                                    1.5.dp,
+                                    if (selected) palette.accent else palette.borderSubtle
+                                ),
+                                modifier = Modifier
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .clickable { txFilter = filter }
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                ) {
+                                    Text(
+                                        text = filter.label,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (selected) palette.accentText else palette.textSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item(key = "debt_tx_meta") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${flatTransactions.size} ${if (flatTransactions.size == 1) "entry" else "entries"} · Flat list",
+                            fontSize = 12.5.sp,
+                            color = palette.textSecondary
+                        )
+                        Text(
+                            text = if (txSortDesc) "Date & time ↓" else "Date & time ↑",
+                            fontSize = 12.5.sp,
+                            color = palette.textSecondary
+                        )
+                    }
+                }
+
+                if (flatTransactions.isEmpty()) {
+                    item(key = "debt_tx_empty") {
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = palette.surface,
+                            border = BorderStroke(1.dp, palette.borderSubtle),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "No matching transactions.",
+                                fontSize = 14.sp,
+                                color = palette.textSecondary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 32.dp)
+                            )
+                        }
+                    }
+                } else {
+                    item(key = "debt_tx_flat_list") {
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = palette.surface,
+                            border = BorderStroke(1.dp, palette.borderSubtle),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                flatTransactions.forEachIndexed { idx, (person, entry) ->
+                                    DebtFlatTransactionRow(
+                                        person = person,
+                                        entry = entry,
+                                        currencySymbol = currencySymbol,
+                                        palette = palette,
+                                        onClick = { historyTargetPerson = person }
+                                    )
+                                    if (idx < flatTransactions.lastIndex) {
+                                        HorizontalDivider(thickness = 1.dp, color = palette.divider)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
             item(key = "debt_search") {
                 OutlinedTextField(
                     value = searchQuery,
@@ -467,6 +775,7 @@ fun DebtManagerScreen(
                         }
                     )
                 }
+            }
             }
         }
     }
@@ -926,6 +1235,147 @@ private fun DebtPersonCard(
                     Text("History", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
+        }
+    }
+}
+
+
+private fun formatFlatTxDateShort(millis: Long): String {
+    val target = Calendar.getInstance().apply { timeInMillis = millis }
+    val today = Calendar.getInstance()
+    val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
+    val sameToday = target.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
+        target.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)
+    val sameYest = target.get(Calendar.YEAR) == yesterday.get(Calendar.YEAR) &&
+        target.get(Calendar.DAY_OF_YEAR) == yesterday.get(Calendar.DAY_OF_YEAR)
+    return when {
+        sameToday -> "Today"
+        sameYest -> "Yesterday"
+        else -> SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(millis))
+    }
+}
+
+@Composable
+private fun DebtFlatTransactionRow(
+    person: DebtPerson,
+    entry: DebtEntry,
+    currencySymbol: String,
+    palette: DebtPalette,
+    onClick: () -> Unit
+) {
+    val isGave = entry.kind == DebtEntryKind.GAVE
+    val isBorrowed = entry.kind == DebtEntryKind.BORROWED
+    val badgeBg = when {
+        isGave -> palette.okSurface
+        isBorrowed -> palette.errSurface
+        else -> palette.tint
+    }
+    val badgeFg = when {
+        isGave -> palette.ok
+        isBorrowed -> palette.err
+        else -> palette.accentText
+    }
+    val icon = when {
+        isGave -> Icons.Default.NorthEast
+        isBorrowed -> Icons.Default.SouthWest
+        else -> Icons.Default.Check
+    }
+    val pillLabel = when {
+        isGave -> "Gave"
+        isBorrowed -> "Borrowed"
+        else -> "Settled"
+    }
+    val amtColor = when {
+        isGave -> palette.ok
+        isBorrowed -> palette.err
+        else -> palette.ink
+    }
+    val sign = when {
+        isGave -> "+"
+        isBorrowed -> "−"
+        else -> ""
+    }
+    val dateShort = formatFlatTxDateShort(entry.dateMillis)
+    val timeText = formatDebtTime12(entry.dateMillis)
+    val subText = if (entry.note.isNotBlank()) "$dateShort · ${entry.note}" else dateShort
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = badgeBg,
+            modifier = Modifier.size(40.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = pillLabel,
+                    tint = badgeFg,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text(
+                    text = person.name,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = badgeBg
+                ) {
+                    Text(
+                        text = pillLabel,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = badgeFg,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+            }
+            Text(
+                text = subText,
+                fontSize = 12.5.sp,
+                color = palette.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = "$sign${formatINR(Money.fromPaise(entry.amountPaise), currencySymbol)}",
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = amtColor,
+                maxLines = 1
+            )
+            Text(
+                text = timeText,
+                fontSize = 11.5.sp,
+                color = palette.muted,
+                maxLines = 1
+            )
         }
     }
 }

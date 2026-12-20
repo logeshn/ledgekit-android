@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -37,7 +38,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NorthEast
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SouthWest
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -53,9 +56,12 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -87,6 +93,8 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal data class PickedContactResult(
     val name: String,
@@ -128,6 +136,36 @@ private fun resolvePickedContact(context: Context, contactUri: Uri): PickedConta
         }
     }
     return PickedContactResult(name = displayName.trim(), phone = phone)
+}
+
+private fun loadDeviceContacts(context: Context): List<PickedContactResult> {
+    val results = LinkedHashMap<String, PickedContactResult>()
+    runCatching {
+        context.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER
+            ),
+            null,
+            null,
+            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
+        )?.use { cursor ->
+            val nameIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+            val numIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+            while (cursor.moveToNext() && results.size < 250) {
+                val n = if (nameIdx >= 0) cursor.getString(nameIdx).orEmpty().trim() else ""
+                val p = if (numIdx >= 0) cursor.getString(numIdx).orEmpty().trim() else ""
+                if (n.isNotBlank()) {
+                    val key = n.lowercase(Locale.getDefault())
+                    if (!results.containsKey(key)) {
+                        results[key] = PickedContactResult(name = n, phone = p)
+                    }
+                }
+            }
+        }
+    }
+    return results.values.toList()
 }
 
 @Composable
@@ -180,6 +218,20 @@ internal fun AddDebtRecordSheet(
     var noteText by remember { mutableStateOf("") }
     var selectedDateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var selectedWalletId by remember { mutableStateOf(wallets.firstOrNull()?.id) }
+    var hasContactsPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CONTACTS) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var deviceContacts by remember { mutableStateOf<List<PickedContactResult>>(emptyList()) }
+    var showContactDropdown by remember { mutableStateOf(false) }
+
+    LaunchedEffect(hasContactsPermission) {
+        if (hasContactsPermission && deviceContacts.isEmpty()) {
+            deviceContacts = withContext(Dispatchers.IO) { loadDeviceContacts(ctx) }
+        }
+    }
 
     val contactPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickContact()
@@ -200,23 +252,37 @@ internal fun AddDebtRecordSheet(
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
+        hasContactsPermission = granted
         if (granted) {
-            contactPickerLauncher.launch(null)
+            showContactDropdown = true
         } else {
             Toast.makeText(ctx, "Contacts permission denied. You can type the name manually.", Toast.LENGTH_SHORT).show()
         }
     }
 
-    fun launchContactPicker() {
-        val granted = ContextCompat.checkSelfPermission(
-            ctx,
-            Manifest.permission.READ_CONTACTS
-        ) == PackageManager.PERMISSION_GRANTED
-        if (granted) {
-            contactPickerLauncher.launch(null)
+    fun toggleContactDropdownOrRequest() {
+        if (hasContactsPermission) {
+            showContactDropdown = !showContactDropdown
         } else {
             permissionLauncher.launch(Manifest.permission.READ_CONTACTS)
         }
+    }
+
+    val dropdownSuggestions = remember(nameText, deviceContacts, recentPeople) {
+        val q = nameText.trim().lowercase(Locale.getDefault())
+        val merged = LinkedHashMap<String, Triple<String, String, Boolean>>()
+        deviceContacts.forEach { c ->
+            merged[c.name.lowercase(Locale.getDefault())] = Triple(c.name, c.phone, true)
+        }
+        recentPeople.forEach { p ->
+            val key = p.name.trim().lowercase(Locale.getDefault())
+            if (!merged.containsKey(key)) {
+                merged[key] = Triple(p.name, p.phone, false)
+            }
+        }
+        merged.values.filter { (n, ph, _) ->
+            q.isEmpty() || n.lowercase(Locale.getDefault()).contains(q) || ph.lowercase(Locale.getDefault()).contains(q)
+        }.take(25)
     }
 
     val parsedAmount = amountText.toDoubleOrNull() ?: 0.0
@@ -230,10 +296,11 @@ internal fun AddDebtRecordSheet(
         "${currencySymbol}0"
     }
     val summaryDate = shortDebtDateLabel(selectedDateMillis)
+    val summaryTime = formatDebtTime12(selectedDateMillis)
     val summaryLine = if (direction == DebtEntryKind.GAVE) {
-        "You gave $summaryWho $summaryAmt · $summaryDate"
+        "You gave $summaryWho $summaryAmt · $summaryDate, $summaryTime"
     } else {
-        "You borrowed from $summaryWho $summaryAmt · $summaryDate"
+        "You borrowed from $summaryWho $summaryAmt · $summaryDate, $summaryTime"
     }
 
     ModalBottomSheet(
@@ -471,16 +538,19 @@ internal fun AddDebtRecordSheet(
                         )
                         OutlinedTextField(
                             value = nameText,
-                            onValueChange = { nameText = it },
+                            onValueChange = {
+                                nameText = it
+                                showContactDropdown = it.isNotBlank() || showContactDropdown
+                            },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
-                            placeholder = { Text("Enter name", color = palette.muted) },
+                            placeholder = { Text("Type name or pick phone contact", color = palette.muted) },
                             trailingIcon = {
-                                IconButton(onClick = { launchContactPicker() }) {
+                                IconButton(onClick = { toggleContactDropdownOrRequest() }) {
                                     Icon(
                                         Icons.Default.Contacts,
-                                        contentDescription = "Pick contact",
+                                        contentDescription = "Phone contacts dropdown",
                                         tint = palette.accent
                                     )
                                 }
@@ -494,6 +564,149 @@ internal fun AddDebtRecordSheet(
                                 unfocusedTextColor = palette.ink
                             )
                         )
+
+                        if (showContactDropdown) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = palette.surface,
+                                border = BorderStroke(1.5.dp, palette.borderStrong),
+                                shadowElevation = 4.dp,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "PHONE CONTACTS & RECENT (${dropdownSuggestions.size})",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = 0.5.sp,
+                                            color = palette.muted
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            if (hasContactsPermission) {
+                                                Text(
+                                                    text = "System picker",
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = palette.accent,
+                                                    modifier = Modifier.clickable {
+                                                        showContactDropdown = false
+                                                        contactPickerLauncher.launch(null)
+                                                    }
+                                                )
+                                            }
+                                            Text(
+                                                text = "Close",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = palette.textSecondary,
+                                                modifier = Modifier.clickable { showContactDropdown = false }
+                                            )
+                                        }
+                                    }
+                                    HorizontalDivider(thickness = 1.dp, color = palette.divider)
+                                    if (!hasContactsPermission) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable {
+                                                    permissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                                                }
+                                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Allow Contacts access to search phone book",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = palette.accent
+                                            )
+                                        }
+                                    }
+                                    if (dropdownSuggestions.isEmpty()) {
+                                        Text(
+                                            text = if (nameText.isBlank()) {
+                                                "No saved contacts yet."
+                                            } else {
+                                                "No match — keep typing to add "${nameText.trim()}""
+                                            },
+                                            fontSize = 12.5.sp,
+                                            color = palette.textSecondary,
+                                            modifier = Modifier.padding(10.dp)
+                                        )
+                                    } else {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(max = 200.dp)
+                                                .verticalScroll(rememberScrollState()),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            dropdownSuggestions.forEach { (cName, cPhone, isPhoneBook) ->
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .clickable {
+                                                            nameText = cName
+                                                            phoneText = cPhone
+                                                            fromContacts = isPhoneBook
+                                                            if (cPhone.isNotBlank()) showPhoneField = true
+                                                            showContactDropdown = false
+                                                        }
+                                                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = cName,
+                                                            fontSize = 14.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = palette.ink,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        if (cPhone.isNotBlank()) {
+                                                            Text(
+                                                                text = cPhone,
+                                                                fontSize = 12.sp,
+                                                                color = palette.textSecondary,
+                                                                maxLines = 1
+                                                            )
+                                                        }
+                                                    }
+                                                    Surface(
+                                                        shape = RoundedCornerShape(999.dp),
+                                                        color = if (isPhoneBook) palette.tint else palette.neutral
+                                                    ) {
+                                                        Text(
+                                                            text = if (isPhoneBook) "Phone" else "Recent",
+                                                            fontSize = 10.5.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = if (isPhoneBook) palette.accentText else palette.textSecondary,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
 
                         if (recentPeople.isNotEmpty()) {
                             Row(
@@ -1029,6 +1242,9 @@ private fun localDateMillisToUtcMidnight(localMillis: Long): Long {
     }.timeInMillis
 }
 
+internal fun formatDebtTime12(millis: Long): String =
+    SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(millis))
+
 private fun shortDebtDateLabel(selectedDateMillis: Long): String {
     val nowMillis = System.currentTimeMillis()
     val yesterdayMillis = Calendar.getInstance().apply {
@@ -1042,6 +1258,26 @@ private fun shortDebtDateLabel(selectedDateMillis: Long): String {
     }
 }
 
+private fun mergeLocalDateWithTime(targetDateMillis: Long, timeSourceMillis: Long): Long {
+    val dateCal = Calendar.getInstance().apply { timeInMillis = targetDateMillis }
+    val timeCal = Calendar.getInstance().apply { timeInMillis = timeSourceMillis }
+    dateCal.set(Calendar.HOUR_OF_DAY, timeCal.get(Calendar.HOUR_OF_DAY))
+    dateCal.set(Calendar.MINUTE, timeCal.get(Calendar.MINUTE))
+    dateCal.set(Calendar.SECOND, 0)
+    dateCal.set(Calendar.MILLISECOND, 0)
+    return dateCal.timeInMillis
+}
+
+private fun applyTimeToDateMillis(baseDateMillis: Long, hour24: Int, minute: Int): Long {
+    return Calendar.getInstance().apply {
+        timeInMillis = baseDateMillis
+        set(Calendar.HOUR_OF_DAY, hour24)
+        set(Calendar.MINUTE, minute)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DebtDatePickerField(
@@ -1049,7 +1285,8 @@ private fun DebtDatePickerField(
     palette: DebtPalette,
     onDateSelected: (Long) -> Unit
 ) {
-    var showPicker by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
     val nowMillis = remember { System.currentTimeMillis() }
     val yesterdayMillis = remember(nowMillis) {
         Calendar.getInstance().apply {
@@ -1063,10 +1300,13 @@ private fun DebtDatePickerField(
     val formattedDate = remember(selectedDateMillis) {
         SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(selectedDateMillis))
     }
+    val formattedTime = remember(selectedDateMillis) {
+        formatDebtTime12(selectedDateMillis)
+    }
     val displayLabel = when {
-        isToday -> "Today · $formattedDate"
-        isYesterday -> "Yesterday · $formattedDate"
-        else -> formattedDate
+        isToday -> "Today · $formattedDate, $formattedTime"
+        isYesterday -> "Yesterday · $formattedDate, $formattedTime"
+        else -> "$formattedDate, $formattedTime"
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1076,7 +1316,7 @@ private fun DebtDatePickerField(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "DATE",
+                text = "DATE & TIME",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.6.sp,
@@ -1084,9 +1324,11 @@ private fun DebtDatePickerField(
             )
             Text(
                 text = displayLabel,
-                fontSize = 13.sp,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = palette.ink
+                color = palette.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         Surface(
@@ -1107,7 +1349,9 @@ private fun DebtDatePickerField(
                         .weight(1f)
                         .height(44.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable { onDateSelected(System.currentTimeMillis()) }
+                        .clickable {
+                            onDateSelected(mergeLocalDateWithTime(System.currentTimeMillis(), selectedDateMillis))
+                        }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
@@ -1126,7 +1370,9 @@ private fun DebtDatePickerField(
                         .weight(1f)
                         .height(44.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable { onDateSelected(yesterdayMillis) }
+                        .clickable {
+                            onDateSelected(mergeLocalDateWithTime(yesterdayMillis, selectedDateMillis))
+                        }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
@@ -1145,7 +1391,7 @@ private fun DebtDatePickerField(
                         .weight(1f)
                         .height(44.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable { showPicker = true }
+                        .clickable { showDatePicker = true }
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1171,33 +1417,177 @@ private fun DebtDatePickerField(
                 }
             }
         }
+
+        // Time Picker Bar
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = palette.surface,
+            border = BorderStroke(1.5.dp, palette.borderSubtle),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { showTimePicker = true }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Schedule,
+                        contentDescription = null,
+                        tint = palette.textSecondary,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Text(
+                        text = "Time",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.textSecondary
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = formattedTime,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.ink
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.tint
+                    ) {
+                        Text(
+                            text = "Change",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.accentText,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 
-    if (showPicker) {
+    if (showDatePicker) {
         val pickerState = rememberDatePickerState(
             initialSelectedDateMillis = localDateMillisToUtcMidnight(selectedDateMillis)
         )
         DatePickerDialog(
-            onDismissRequest = { showPicker = false },
+            onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(
                     onClick = {
                         pickerState.selectedDateMillis?.let { utc ->
-                            onDateSelected(utcDateMillisToLocalNoon(utc))
+                            val pickedLocal = utcDateMillisToLocalNoon(utc)
+                            onDateSelected(mergeLocalDateWithTime(pickedLocal, selectedDateMillis))
                         }
-                        showPicker = false
+                        showDatePicker = false
                     }
                 ) {
                     Text("Set date")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showPicker = false }) {
+                TextButton(onClick = { showDatePicker = false }) {
                     Text("Cancel")
                 }
             }
         ) {
             DatePicker(state = pickerState)
         }
+    }
+
+    if (showTimePicker) {
+        val cal = remember(selectedDateMillis) {
+            Calendar.getInstance().apply { timeInMillis = selectedDateMillis }
+        }
+        val timeState = rememberTimePickerState(
+            initialHour = cal.get(Calendar.HOUR_OF_DAY),
+            initialMinute = cal.get(Calendar.MINUTE),
+            is24Hour = false
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text("Select time", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    TimePicker(state = timeState)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            "Now" to (-1 to -1),
+                            "9:00 AM" to (9 to 0),
+                            "1:30 PM" to (13 to 30),
+                            "7:00 PM" to (19 to 0)
+                        ).forEach { (label, hm) ->
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = palette.tint,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        if (hm.first < 0) {
+                                            val nowCal = Calendar.getInstance()
+                                            onDateSelected(
+                                                applyTimeToDateMillis(
+                                                    selectedDateMillis,
+                                                    nowCal.get(Calendar.HOUR_OF_DAY),
+                                                    nowCal.get(Calendar.MINUTE)
+                                                )
+                                            )
+                                        } else {
+                                            onDateSelected(
+                                                applyTimeToDateMillis(selectedDateMillis, hm.first, hm.second)
+                                            )
+                                        }
+                                        showTimePicker = false
+                                    }
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.accentText,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDateSelected(applyTimeToDateMillis(selectedDateMillis, timeState.hour, timeState.minute))
+                        showTimePicker = false
+                    }
+                ) {
+                    Text("Set time")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }

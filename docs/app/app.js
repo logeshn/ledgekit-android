@@ -1724,6 +1724,18 @@ document.addEventListener('click', (e) => {
     store.debtFilter = target.dataset.filter || 'all';
     store.notify();
   }
+  else if (action === 'set-debt-view') {
+    store.debtViewMode = target.dataset.view || 'people';
+    store.notify();
+  }
+  else if (action === 'set-debt-tx-filter') {
+    store.debtTxFilter = target.dataset.filter || 'all';
+    store.notify();
+  }
+  else if (action === 'toggle-debt-tx-sort') {
+    store.debtTxSortDesc = store.debtTxSortDesc === false;
+    store.notify();
+  }
   else if (action === 'open-add-debt') {
     openAddDebtModal(target.dataset.id || null);
   }
@@ -1857,7 +1869,9 @@ function dmModalSvg(name, size = 18) {
     warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
     close: '<path d="M18 6L6 18M6 6l12 12"/>',
-    cal: '<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>'
+    cal: '<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    contacts: '<rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M8 17c1.2-2 6.8-2 8 0"/>'
   };
   const sw = name === 'check' ? '2.4' : '2';
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ''}</svg>`;
@@ -1962,6 +1976,28 @@ function localIsoDate(offsetDays = 0) {
   return `${y}-${m}-${day}`;
 }
 
+function nowTimeParts() {
+  const now = new Date();
+  const h24 = now.getHours();
+  return {
+    hour12: h24 % 12 === 0 ? 12 : h24 % 12,
+    minute: now.getMinutes(),
+    ampm: h24 >= 12 ? 'PM' : 'AM'
+  };
+}
+
+function formatTimeParts12(tp) {
+  return `${String(tp.hour12).padStart(2, '0')}:${String(tp.minute).padStart(2, '0')} ${tp.ampm}`;
+}
+
+function combineIsoAndTimeToMillis(isoStr, tp) {
+  const base = isoStr || localIsoDate(0);
+  const [y, m, d] = base.split('-').map(Number);
+  let h24 = tp.hour12 % 12;
+  if (tp.ampm === 'PM') h24 += 12;
+  return new Date(y, m - 1, d, h24, tp.minute, 0, 0).getTime();
+}
+
 function formatDebtDateMeta(isoStr) {
   const todayIso = localIsoDate(0);
   const yestIso = localIsoDate(-1);
@@ -1975,20 +2011,83 @@ function formatDebtDateMeta(isoStr) {
   return { mode: 'custom', full: formatted, short: formatted };
 }
 
-function wireDebtDateTabs(prefix, onChange) {
+function buildDateTimeFieldHtml(prefix, todayIso, tp) {
+  return `
+    <div style="display:flex;flex-direction:column;gap:10px;position:relative;">
+      <div class="dm-date-head">
+        <label class="dm-lab" for="${prefix}DateInput">Date &amp; time</label>
+        <span class="dm-date-val" id="${prefix}DateLabel"></span>
+      </div>
+      <div class="dm-tabs">
+        <button type="button" class="dm-tab on" data-${prefix}-date-tab="today" aria-pressed="true">Today</button>
+        <button type="button" class="dm-tab" data-${prefix}-date-tab="yesterday" aria-pressed="false">Yesterday</button>
+        <button type="button" class="dm-tab" data-${prefix}-date-tab="custom" aria-pressed="false">${dmModalSvg('cal', 15)}<span>Pick date</span></button>
+      </div>
+      <input type="date" id="${prefix}DateInput" class="dm-field" value="${todayIso}" style="position:absolute;opacity:0;pointer-events:none;height:0;width:100%;bottom:0;left:0;" />
+      <div class="dm-time-bar" id="${prefix}TimeBar" role="button" tabindex="0">
+        <span class="dm-time-bar-left">${dmModalSvg('clock', 16)}<span>Time</span></span>
+        <span class="dm-time-bar-val"><span id="${prefix}TimeVal">${formatTimeParts12(tp)}</span><span class="dm-time-edit-pill" id="${prefix}TimeEditPill">Change</span></span>
+      </div>
+      <div class="dm-time-drawer" id="${prefix}TimeDrawer">
+        <div class="dm-time-spinners">
+          <div class="dm-spinner-col">
+            <button type="button" class="dm-spin-btn" id="${prefix}HrUp" aria-label="Increase hour">▲</button>
+            <span class="dm-sg dm-spin-val" id="${prefix}HrVal">${String(tp.hour12).padStart(2, '0')}</span>
+            <button type="button" class="dm-spin-btn" id="${prefix}HrDown" aria-label="Decrease hour">▼</button>
+          </div>
+          <span class="dm-sg" style="font-size:22px;font-weight:700;color:var(--dm-t2);">:</span>
+          <div class="dm-spinner-col">
+            <button type="button" class="dm-spin-btn" id="${prefix}MinUp" aria-label="Increase minute">▲</button>
+            <span class="dm-sg dm-spin-val" id="${prefix}MinVal">${String(tp.minute).padStart(2, '0')}</span>
+            <button type="button" class="dm-spin-btn" id="${prefix}MinDown" aria-label="Decrease minute">▼</button>
+          </div>
+          <div class="dm-ampm-col">
+            <button type="button" class="dm-ampm-btn ${tp.ampm === 'AM' ? 'on' : ''}" id="${prefix}AmBtn">AM</button>
+            <button type="button" class="dm-ampm-btn ${tp.ampm === 'PM' ? 'on' : ''}" id="${prefix}PmBtn">PM</button>
+          </div>
+        </div>
+        <div class="dm-chips">
+          <button type="button" class="dm-fchip" style="min-height:34px;padding:0 12px;font-size:12.5px;" data-${prefix}-time-preset="now">Now</button>
+          <button type="button" class="dm-fchip" style="min-height:34px;padding:0 12px;font-size:12.5px;" data-${prefix}-time-preset="09:00">9:00 AM</button>
+          <button type="button" class="dm-fchip" style="min-height:34px;padding:0 12px;font-size:12.5px;" data-${prefix}-time-preset="13:30">1:30 PM</button>
+          <button type="button" class="dm-fchip" style="min-height:34px;padding:0 12px;font-size:12.5px;" data-${prefix}-time-preset="19:00">7:00 PM</button>
+          <button type="button" class="dm-fchip" style="min-height:34px;padding:0 12px;font-size:12.5px;" data-${prefix}-time-preset="22:00">10:00 PM</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function wireDebtDateTime(prefix, tp, onChange) {
   const input = document.getElementById(`${prefix}DateInput`);
   const label = document.getElementById(`${prefix}DateLabel`);
   const tabs = document.querySelectorAll(`[data-${prefix}-date-tab]`);
+  const timeBar = document.getElementById(`${prefix}TimeBar`);
+  const timeDrawer = document.getElementById(`${prefix}TimeDrawer`);
+  const timeVal = document.getElementById(`${prefix}TimeVal`);
+  const timeEditPill = document.getElementById(`${prefix}TimeEditPill`);
+  const hrVal = document.getElementById(`${prefix}HrVal`);
+  const minVal = document.getElementById(`${prefix}MinVal`);
+  const amBtn = document.getElementById(`${prefix}AmBtn`);
+  const pmBtn = document.getElementById(`${prefix}PmBtn`);
+
   const sync = () => {
     const meta = formatDebtDateMeta(input.value);
-    if (label) label.textContent = meta.full;
+    const tStr = formatTimeParts12(tp);
+    if (label) label.textContent = `${meta.full}, ${tStr}`;
+    if (timeVal) timeVal.textContent = tStr;
+    if (hrVal) hrVal.textContent = String(tp.hour12).padStart(2, '0');
+    if (minVal) minVal.textContent = String(tp.minute).padStart(2, '0');
+    if (amBtn) amBtn.classList.toggle('on', tp.ampm === 'AM');
+    if (pmBtn) pmBtn.classList.toggle('on', tp.ampm === 'PM');
     tabs.forEach((btn) => {
       const active = btn.dataset[`${prefix}DateTab`] === meta.mode;
       btn.classList.toggle('on', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
-    if (onChange) onChange(meta);
+    if (onChange) onChange(meta, tStr);
   };
+
   tabs.forEach((btn) => {
     btn.onclick = () => {
       const mode = btn.dataset[`${prefix}DateTab`];
@@ -1998,21 +2097,52 @@ function wireDebtDateTabs(prefix, onChange) {
       } else if (mode === 'yesterday') {
         input.value = localIsoDate(-1);
         sync();
+      } else if (typeof input.showPicker === 'function') {
+        try { input.showPicker(); } catch { input.focus(); input.click(); }
       } else {
-        if (typeof input.showPicker === 'function') {
-          try { input.showPicker(); } catch { input.focus(); input.click(); }
-        } else {
-          input.style.position = 'static';
-          input.style.opacity = '1';
-          input.style.pointerEvents = 'auto';
-          input.style.height = '44px';
-          input.style.marginTop = '8px';
-          input.focus();
-        }
+        input.style.position = 'static';
+        input.style.opacity = '1';
+        input.style.pointerEvents = 'auto';
+        input.style.height = '44px';
+        input.style.marginTop = '8px';
+        input.focus();
       }
     };
   });
   input.onchange = sync;
+
+  const toggleTime = () => {
+    const open = timeDrawer.classList.toggle('open');
+    timeBar.classList.toggle('open', open);
+    if (timeEditPill) timeEditPill.textContent = open ? 'Done' : 'Change';
+  };
+  timeBar.onclick = toggleTime;
+  timeBar.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleTime(); }
+  };
+
+  document.getElementById(`${prefix}HrUp`).onclick = () => { tp.hour12 = tp.hour12 === 12 ? 1 : tp.hour12 + 1; sync(); };
+  document.getElementById(`${prefix}HrDown`).onclick = () => { tp.hour12 = tp.hour12 === 1 ? 12 : tp.hour12 - 1; sync(); };
+  document.getElementById(`${prefix}MinUp`).onclick = () => { tp.minute = (tp.minute + 5) % 60; sync(); };
+  document.getElementById(`${prefix}MinDown`).onclick = () => { tp.minute = (tp.minute + 55) % 60; sync(); };
+  amBtn.onclick = () => { tp.ampm = 'AM'; sync(); };
+  pmBtn.onclick = () => { tp.ampm = 'PM'; sync(); };
+
+  document.querySelectorAll(`[data-${prefix}-time-preset]`).forEach((btn) => {
+    btn.onclick = () => {
+      const val = btn.dataset[`${prefix}TimePreset`];
+      if (val === 'now') {
+        Object.assign(tp, nowTimeParts());
+      } else {
+        const [h24, m] = val.split(':').map(Number);
+        tp.ampm = h24 >= 12 ? 'PM' : 'AM';
+        tp.hour12 = h24 % 12 === 0 ? 12 : h24 % 12;
+        tp.minute = m;
+      }
+      sync();
+    };
+  });
+
   sync();
 }
 
@@ -2022,6 +2152,7 @@ function openAddDebtModal(preselectedPersonId = null) {
   const debtOn = store.isDebtInExpenseTrackerEnabled();
   const wallets = store.data.wallets || [];
   const todayIso = localIsoDate(0);
+  const timeParts = nowTimeParts();
   const addNote = debtOn
     ? 'This entry counts toward your monthly balance and Home.'
     : 'Kept separate: this entry will not change your monthly balance or Activity.';
@@ -2064,7 +2195,19 @@ function openAddDebtModal(preselectedPersonId = null) {
         ` : `
           <div style="display:flex;flex-direction:column;gap:10px;">
             <label class="dm-lab" for="debtPersonName">Person</label>
-            <input type="text" id="debtPersonName" class="dm-field" required placeholder="Enter name" autocomplete="off" />
+            <div class="dm-person-combo" id="debtPersonCombo">
+              <div class="dm-person-input-wrap">
+                <input type="text" id="debtPersonName" class="dm-field" required placeholder="Type name or pick contact" autocomplete="off" />
+                <button type="button" class="dm-contact-pick-btn" id="debtPickContactBtn" aria-label="Show contacts" title="Contacts dropdown / phone picker">${dmModalSvg('contacts', 20)}</button>
+              </div>
+              <div class="dm-contact-dropdown" id="debtContactDropdown" role="listbox" aria-label="Contacts">
+                <div class="dm-contact-dd-head">
+                  <span>Contacts &amp; recent</span>
+                  <span id="debtContactCount">0</span>
+                </div>
+                <div id="debtContactList"></div>
+              </div>
+            </div>
             ${recentPeople.length ? `
               <div class="dm-chips" id="debtRecentPeopleChips">
                 ${recentPeople.map((p) => `<button type="button" class="dm-fchip" style="min-height:38px;padding:0 14px;font-size:13.5px;" data-recent-person="${esc(p.name)}" data-recent-phone="${esc(p.phone || '')}">${esc(p.name)}</button>`).join('')}
@@ -2078,18 +2221,7 @@ function openAddDebtModal(preselectedPersonId = null) {
           </div>
         `}
 
-        <div style="display:flex;flex-direction:column;gap:10px;position:relative;">
-          <div class="dm-date-head">
-            <label class="dm-lab" for="debtDateInput">Date</label>
-            <span class="dm-date-val" id="debtDateLabel"></span>
-          </div>
-          <div class="dm-tabs">
-            <button type="button" class="dm-tab on" data-debt-date-tab="today" aria-pressed="true">Today</button>
-            <button type="button" class="dm-tab" data-debt-date-tab="yesterday" aria-pressed="false">Yesterday</button>
-            <button type="button" class="dm-tab" data-debt-date-tab="custom" aria-pressed="false">${dmModalSvg('cal', 15)}<span>Pick date</span></button>
-          </div>
-          <input type="date" id="debtDateInput" class="dm-field" value="${todayIso}" style="position:absolute;opacity:0;pointer-events:none;height:0;width:100%;bottom:0;left:0;" />
-        </div>
+        ${buildDateTimeFieldHtml('debt', todayIso, timeParts)}
 
         <div style="display:flex;flex-direction:column;gap:8px;">
           <label class="dm-lab" for="debtNoteInput">Note or reason</label>
@@ -2131,6 +2263,11 @@ function openAddDebtModal(preselectedPersonId = null) {
   const saveBtn = document.getElementById('saveDebtModalBtn');
   const phoneToggleBtn = document.getElementById('debtPhoneToggleBtn');
   const phoneWrap = document.getElementById('debtPhoneWrap');
+  const contactCombo = document.getElementById('debtPersonCombo');
+  const contactDropdown = document.getElementById('debtContactDropdown');
+  const contactList = document.getElementById('debtContactList');
+  const contactCount = document.getElementById('debtContactCount');
+  const pickContactBtn = document.getElementById('debtPickContactBtn');
 
   const syncRecentChips = () => {
     const cur = (nameInput.value || '').trim().toLowerCase();
@@ -2145,16 +2282,102 @@ function openAddDebtModal(preselectedPersonId = null) {
     const validAmt = Number.isFinite(rupees) && rupees > 0;
     const amtText = validAmt ? formatINR(Math.round(rupees * 100)) : '₹0';
     const meta = formatDebtDateMeta(dateInput.value);
+    const tStr = formatTimeParts12(timeParts);
     const kind = kindInput.value;
     summaryEl.textContent = kind === 'GAVE'
-      ? `You gave ${who || 'someone'} ${amtText} · ${meta.short}`
-      : `You borrowed from ${who || 'someone'} ${amtText} · ${meta.short}`;
+      ? `You gave ${who || 'someone'} ${amtText} · ${meta.short}, ${tStr}`
+      : `You borrowed from ${who || 'someone'} ${amtText} · ${meta.short}, ${tStr}`;
     saveBtn.disabled = !(who.length > 0 && validAmt);
     syncRecentChips();
   };
 
+  const renderContactDropdown = (query = '') => {
+    if (!contactList || !contactCount) return;
+    const q = query.trim().toLowerCase();
+    const matches = existingPeople.filter((p) =>
+      !q || p.name.toLowerCase().includes(q) || (p.phone && p.phone.toLowerCase().includes(q))
+    );
+    contactCount.textContent = String(matches.length);
+    if (!matches.length) {
+      contactList.innerHTML = `<div style="padding:10px;font-size:12.5px;color:var(--dm-t2);text-align:center;">${q ? `No match — keep typing to add "${esc(query.trim())}"` : 'No saved contacts yet.'}</div>`;
+      return;
+    }
+    contactList.innerHTML = matches.slice(0, 20).map((p) => `
+      <button type="button" class="dm-contact-opt" data-dd-name="${esc(p.name)}" data-dd-phone="${esc(p.phone || '')}">
+        <div style="display:flex;flex-direction:column;gap:1px;min-width:0;">
+          <span class="dm-contact-opt-name">${esc(p.name)}</span>
+          ${p.phone ? `<span class="dm-contact-opt-phone">${esc(p.phone)}</span>` : ''}
+        </div>
+        <span class="dm-contact-src-tag">Saved</span>
+      </button>
+    `).join('');
+    contactList.querySelectorAll('.dm-contact-opt').forEach((btn) => {
+      btn.onclick = () => {
+        nameInput.value = btn.dataset.ddName;
+        phoneInput.value = btn.dataset.ddPhone || '';
+        if (btn.dataset.ddPhone && phoneToggleBtn && phoneWrap) {
+          phoneToggleBtn.style.display = 'none';
+          phoneWrap.style.display = 'flex';
+        }
+        contactDropdown.classList.remove('open');
+        updateSummaryAndState();
+      };
+    });
+  };
+
   document.getElementById('closeDebtModalBtn').onclick = closeModal;
   document.getElementById('cancelDebtModalBtn').onclick = closeModal;
+
+  if (contactDropdown && contactCombo) {
+    nameInput.onfocus = () => {
+      if (existingPeople.length) {
+        renderContactDropdown(nameInput.value);
+        contactDropdown.classList.add('open');
+      }
+    };
+    if (pickContactBtn) {
+      pickContactBtn.onclick = async () => {
+        if ('contacts' in navigator && typeof navigator.contacts?.select === 'function') {
+          try {
+            const picked = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+            if (picked && picked.length) {
+              const cName = (picked[0].name && picked[0].name[0]) || '';
+              const cTel = (picked[0].tel && picked[0].tel[0]) || '';
+              if (cName) nameInput.value = cName;
+              if (cTel) {
+                phoneInput.value = cTel;
+                if (phoneToggleBtn && phoneWrap) {
+                  phoneToggleBtn.style.display = 'none';
+                  phoneWrap.style.display = 'flex';
+                }
+              }
+              contactDropdown.classList.remove('open');
+              updateSummaryAndState();
+              return;
+            }
+          } catch { /* fall back to inline dropdown */ }
+        }
+        const willOpen = !contactDropdown.classList.contains('open');
+        if (willOpen) {
+          renderContactDropdown(nameInput.value);
+          contactDropdown.classList.add('open');
+          nameInput.focus();
+        } else {
+          contactDropdown.classList.remove('open');
+        }
+      };
+    }
+    const closeOutside = (e) => {
+      if (!document.body.contains(contactCombo)) {
+        document.removeEventListener('click', closeOutside);
+        return;
+      }
+      if (!contactCombo.contains(e.target)) {
+        contactDropdown.classList.remove('open');
+      }
+    };
+    document.addEventListener('click', closeOutside);
+  }
 
   if (phoneToggleBtn && phoneWrap) {
     phoneToggleBtn.onclick = () => {
@@ -2173,6 +2396,7 @@ function openAddDebtModal(preselectedPersonId = null) {
         phoneToggleBtn.style.display = 'none';
         phoneWrap.style.display = 'flex';
       }
+      if (contactDropdown) contactDropdown.classList.remove('open');
       updateSummaryAndState();
     };
   });
@@ -2199,9 +2423,15 @@ function openAddDebtModal(preselectedPersonId = null) {
     };
   });
 
-  nameInput.oninput = updateSummaryAndState;
+  nameInput.oninput = () => {
+    if (contactDropdown && existingPeople.length) {
+      renderContactDropdown(nameInput.value);
+      contactDropdown.classList.add('open');
+    }
+    updateSummaryAndState();
+  };
   amtInput.oninput = updateSummaryAndState;
-  wireDebtDateTabs('debt', updateSummaryAndState);
+  wireDebtDateTime('debt', timeParts, updateSummaryAndState);
 
   document.getElementById('addDebtForm').onsubmit = (e) => {
     e.preventDefault();
@@ -2217,7 +2447,7 @@ function openAddDebtModal(preselectedPersonId = null) {
       showToast('Enter a valid name and amount');
       return;
     }
-    const dateMillis = dateVal ? new Date(`${dateVal}T12:00:00`).getTime() : Date.now();
+    const dateMillis = combineIsoAndTimeToMillis(dateVal, timeParts);
     store.addDebtRecord({
       personId: prePerson && prePerson.name.toLowerCase() === name.toLowerCase() ? prePerson.id : null,
       name,
@@ -2243,6 +2473,7 @@ function openSettleDebtModal(personId) {
   }
   const remRupees = (stats.remaining / 100).toFixed(2).replace(/\.00$/, '');
   const todayIso = localIsoDate(0);
+  const timeParts = nowTimeParts();
   const sumCls = stats.net > 0 ? 'pos' : 'neg';
 
   openModal(`
@@ -2274,18 +2505,7 @@ function openSettleDebtModal(personId) {
         <div id="settleRemainingHint" style="font-size:12.5px;color:var(--dm-t2);">Remaining after settlement: ₹0 (Fully settled)</div>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:10px;position:relative;">
-        <div class="dm-date-head">
-          <label class="dm-lab" for="settleDateInput">Date</label>
-          <span class="dm-date-val" id="settleDateLabel"></span>
-        </div>
-        <div class="dm-tabs">
-          <button type="button" class="dm-tab on" data-settle-date-tab="today" aria-pressed="true">Today</button>
-          <button type="button" class="dm-tab" data-settle-date-tab="yesterday" aria-pressed="false">Yesterday</button>
-          <button type="button" class="dm-tab" data-settle-date-tab="custom" aria-pressed="false">${dmModalSvg('cal', 15)}<span>Pick date</span></button>
-        </div>
-        <input type="date" id="settleDateInput" class="dm-field" value="${todayIso}" style="position:absolute;opacity:0;pointer-events:none;height:0;width:100%;bottom:0;left:0;" />
-      </div>
+      ${buildDateTimeFieldHtml('settle', todayIso, timeParts)}
 
       <div style="display:flex;flex-direction:column;gap:6px;">
         <label class="dm-lab" for="settleNoteInput">Note</label>
@@ -2300,7 +2520,7 @@ function openSettleDebtModal(personId) {
   `);
 
   document.getElementById('cancelSettleModalBtn').onclick = closeModal;
-  wireDebtDateTabs('settle');
+  wireDebtDateTime('settle', timeParts);
   const amtInput = document.getElementById('settleAmountInput');
   const hint = document.getElementById('settleRemainingHint');
   const updateHint = () => {
@@ -2330,7 +2550,7 @@ function openSettleDebtModal(personId) {
       showToast('Enter a valid settlement amount');
       return;
     }
-    const dateMillis = dateVal ? new Date(`${dateVal}T12:00:00`).getTime() : Date.now();
+    const dateMillis = combineIsoAndTimeToMillis(dateVal, timeParts);
     store.settleDebtPerson(person.id, Math.round(rupees * 100), note, dateMillis);
     closeModal();
     showToast(`Recorded settlement of ${formatINR(Math.round(rupees * 100))} for ${person.name}`);
