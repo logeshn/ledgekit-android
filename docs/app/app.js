@@ -1,4 +1,4 @@
-import { icon } from './icons.js';
+import { icon, googleDriveLogo, googleGLogo } from './icons.js';
 import {
   extractStatementFile,
   parseStatementText,
@@ -173,7 +173,7 @@ function openPassphraseUnlockModal(rawEnvelope, source = 'drive') {
   openModal(`
     <div class="modal-header">
       <h3 class="modal-title">Unlock Encrypted Backup</h3>
-      <button class="icon-btn" data-close-modal>✕</button>
+      <button class="icon-btn" data-close-modal aria-label="Close">${icon('close', 16)}</button>
     </div>
     <p style="font-size:13.5px; color:var(--text-secondary); margin-top:0;">
       This backup is encrypted with PBKDF2 + AES-256-GCM (<code>ledgekit_passphrase_gcm_v1</code>).
@@ -210,8 +210,13 @@ function openDriveModal() {
   const d = store.drive;
   openModal(`
     <div class="modal-header">
-      <h3 class="modal-title">Google Drive Sync</h3>
-      <button class="icon-btn" data-close-modal>✕</button>
+      <div class="drive-lockup-bar">
+        <img src="./logo.png" alt="LedgeKit" class="drive-lockup-logo" />
+        <span style="color:var(--text-tertiary); font-size:12px;">⇄</span>
+        ${googleDriveLogo(20)}
+        <h3 class="modal-title" style="margin-left:2px;">Google Drive Sync</h3>
+      </div>
+      <button class="icon-btn" data-close-modal aria-label="Close">${icon('close', 16)}</button>
     </div>
     <p style="font-size:13.5px; color:var(--text-secondary); margin-top:0;">
       LedgeKit Web has <strong>no backend server</strong>. Your browser talks directly to Google Drive's private
@@ -237,7 +242,7 @@ function openDriveModal() {
       <form id="driveConnectForm" style="display:flex; flex-direction:column; gap:12px;">
         ${clientId ? `
           <button class="btn btn-primary btn-full" type="submit" style="height:46px;">
-            <span style="background:#fff; color:#181818; width:20px; height:20px; border-radius:999px; display:inline-grid; place-items:center; font-weight:800; font-size:12px;">G</span>
+            <span class="g-btn-ic">${googleGLogo(15)}</span>
             Continue with Google Account
           </button>
         ` : `
@@ -249,7 +254,7 @@ function openDriveModal() {
             <input class="input" id="modalClientId" required value="${esc(clientId)}" placeholder="1234567890-xxxx.apps.googleusercontent.com" />
           </div>
           <button class="btn btn-primary btn-full" type="submit" style="height:44px;">
-            <span style="background:#fff; color:#181818; width:20px; height:20px; border-radius:999px; display:inline-grid; place-items:center; font-weight:800; font-size:12px;">G</span>
+            <span class="g-btn-ic">${googleGLogo(15)}</span>
             Sign in with Google Account
           </button>
         `}
@@ -334,7 +339,7 @@ function openTransactionModal(existingTx = null) {
   openModal(`
     <div class="modal-header">
       <h3 class="modal-title">${existingTx ? 'Edit Transaction' : 'New Transaction'}</h3>
-      <button class="icon-btn" data-close-modal>✕</button>
+      <button class="icon-btn" data-close-modal aria-label="Close">${icon('close', 16)}</button>
     </div>
     <form id="txForm">
       <div class="field">
@@ -429,7 +434,7 @@ function openSearchModal() {
   openModal(`
     <div class="modal-header">
       <h3 class="modal-title">Ask LedgeKit & Global Search</h3>
-      <button class="icon-btn" data-close-modal>✕</button>
+      <button class="icon-btn" data-close-modal aria-label="Close">${icon('close', 16)}</button>
     </div>
     <div class="field">
       <input class="input" id="askInput" placeholder="Try: 'food this month', 'zomato', '#online_order', 'rent'…" autofocus />
@@ -474,7 +479,7 @@ function openReviewMatchModal(impId) {
   openModal(`
     <div class="modal-header">
       <h3 class="modal-title">Review Possible Match</h3>
-      <button class="icon-btn" data-close-modal>✕</button>
+      <button class="icon-btn" data-close-modal aria-label="Close">${icon('close', 16)}</button>
     </div>
     <div class="card" style="padding:12px 14px; margin-bottom:10px; background:var(--surface-secondary);">
       <span class="pill pill-primary">Incoming</span>
@@ -543,7 +548,7 @@ function openAccountsModal() {
   openModal(`
     <div class="modal-header">
       <h3 class="modal-title">Manage Accounts</h3>
-      <button class="icon-btn" data-close-modal>✕</button>
+      <button class="icon-btn" data-close-modal aria-label="Close">${icon('close', 16)}</button>
     </div>
     <form id="addWalletForm" style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
       <input class="input" id="newWalletName" style="flex:1; min-width:140px;" required placeholder="Account Name" />
@@ -583,7 +588,7 @@ function openSimpleFormModal(title, fieldsHtml, onSubmit) {
   openModal(`
     <div class="modal-header">
       <h3 class="modal-title">${esc(title)}</h3>
-      <button class="icon-btn" data-close-modal>✕</button>
+      <button class="icon-btn" data-close-modal aria-label="Close">${icon('close', 16)}</button>
     </div>
     <form id="simpleModalForm">
       ${fieldsHtml}
@@ -651,7 +656,7 @@ function openPdfPasswordModal(file, wrongPassword = false) {
   openModal(`
     <div class="modal-header">
       <div class="modal-title" style="display:flex; align-items:center; gap:8px;">${icon('lock', 18)} Password-Protected PDF</div>
-      <button class="icon-btn" data-close-modal="1">✕</button>
+      <button class="icon-btn" data-close-modal aria-label="Close">${icon('close', 16)}</button>
     </div>
     <p style="font-size:13px; color:var(--text-secondary); margin:0 0 12px;">
       <strong>${esc(file.name)}</strong> is encrypted. Enter its PDF password (decrypted locally in your browser).
@@ -686,7 +691,7 @@ function openEditImportItemModal(candId) {
   openModal(`
     <div class="modal-header">
       <div class="modal-title">Edit Statement Entry</div>
-      <button class="icon-btn" data-close-modal="1">✕</button>
+      <button class="icon-btn" data-close-modal aria-label="Close">${icon('close', 16)}</button>
     </div>
     <form id="editImpForm">
       <div class="field"><label>Title / Merchant</label><input class="input" name="title" required value="${esc(cand.title)}" /></div>
@@ -758,7 +763,7 @@ function openSplitImportItemModal(candId) {
   openModal(`
     <div class="modal-header">
       <div class="modal-title">Split Statement Entry</div>
-      <button class="icon-btn" data-close-modal="1">✕</button>
+      <button class="icon-btn" data-close-modal aria-label="Close">${icon('close', 16)}</button>
     </div>
     <p style="font-size:13px; color:var(--text-secondary); margin:0 0 12px;">
       Splitting <strong>${esc(cand.title)}</strong> (${formatINR(cand.amountPaise)}) into multiple categorized transactions.
@@ -866,7 +871,7 @@ function openBulkTagModal() {
   openModal(`
     <div class="modal-header">
       <div class="modal-title">Tag ${selectedIds.length} Selected Entry(s)</div>
-      <button class="icon-btn" data-close-modal="1">✕</button>
+      <button class="icon-btn" data-close-modal aria-label="Close">${icon('close', 16)}</button>
     </div>
     <form id="bulkTagForm">
       <div class="field">
@@ -1002,21 +1007,46 @@ function mountInsightsChartIfNeeded() {
     else if (t.type === 'INCOME') b.inc += t.amountPaise / 100;
   });
   const keys = [...buckets.keys()].sort().slice(-8);
+  const prettyLabels = keys.map((k) => {
+    const [yr, mo] = k.split('-').map(Number);
+    return new Date(yr, mo - 1, 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+  });
+  const isDark = store.getTheme() === 'dark';
+  const tickColor = isDark ? '#9B9B9B' : '#666666';
+  const gridColor = isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(15, 23, 42, 0.06)';
   activeChart = new window.Chart(canvas, {
     type: 'bar',
     data: {
-      labels: keys,
+      labels: prettyLabels,
       datasets: store.isIncomeTrackingEnabled() ? [
-        { label: 'Income (₹)', data: keys.map((k) => buckets.get(k).inc), backgroundColor: '#16A34A', borderRadius: 6 },
-        { label: 'Expense (₹)', data: keys.map((k) => buckets.get(k).exp), backgroundColor: '#2F66E8', borderRadius: 6 }
+        { label: 'Income (₹)', data: keys.map((k) => Math.round(buckets.get(k).inc)), backgroundColor: isDark ? '#4ADE80' : '#16A34A', borderRadius: 8, maxBarThickness: 44 },
+        { label: 'Expense (₹)', data: keys.map((k) => Math.round(buckets.get(k).exp)), backgroundColor: isDark ? '#4D82F7' : '#2F66E8', borderRadius: 8, maxBarThickness: 44 }
       ] : [
-        { label: 'Expense (₹)', data: keys.map((k) => buckets.get(k).exp), backgroundColor: '#2F66E8', borderRadius: 6 }
+        { label: 'Expense (₹)', data: keys.map((k) => Math.round(buckets.get(k).exp)), backgroundColor: isDark ? '#4D82F7' : '#2F66E8', borderRadius: 8, maxBarThickness: 48 }
       ]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { position: 'bottom' } }
+      plugins: {
+        legend: { position: 'bottom', labels: { color: tickColor, usePointStyle: true, padding: 16 } },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => `${ctx.dataset.label.replace(' (₹)', '')}: ₹${Number(ctx.parsed.y || 0).toLocaleString('en-IN')}`
+          }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: tickColor } },
+        y: {
+          beginAtZero: true,
+          grid: { color: gridColor },
+          ticks: {
+            color: tickColor,
+            callback: (v) => '₹' + Number(v).toLocaleString('en-IN')
+          }
+        }
+      }
     }
   });
 }
@@ -1146,7 +1176,7 @@ function closeDrawer() {
 }
 
 document.addEventListener('click', (e) => {
-  const target = e.target.closest('[data-route], [data-goto], [data-action], [data-close-modal], [data-edit-tx], [data-select-wallet], [data-home-cat], [data-home-tag], [data-pick-day], [data-act-period], [data-ins-range], [data-ins-tab], [data-toggle-tree], [data-inspect-cat], [data-ov-platform], [data-ov-tab], [data-del-budget], [data-pay-bill], [data-del-bill], [data-add-split-exp], [data-toggle-imp], [data-review-imp], [data-split-imp], [data-edit-imp], [data-stmt-wallet], [data-stmt-filter]');
+  const target = e.target.closest('[data-route], [data-goto], [data-action], [data-close-modal], [data-edit-tx], [data-select-wallet], [data-home-cat], [data-home-tag], [data-pick-day], [data-act-period], [data-ins-range], [data-ins-tab], [data-toggle-tree], [data-inspect-cat], [data-ov-platform], [data-ov-tab], [data-del-budget], [data-contrib-goal], [data-del-goal], [data-pay-bill], [data-del-bill], [data-add-split-exp], [data-toggle-imp], [data-review-imp], [data-split-imp], [data-edit-imp], [data-stmt-wallet], [data-stmt-filter]');
   if (!target) {
     if (e.target.id === 'modalHost') closeModal();
     return;
@@ -1186,6 +1216,28 @@ document.addEventListener('click', (e) => {
   if (target.dataset.delBudget) {
     store.deleteBudget(target.dataset.delBudget);
     showToast('Budget removed');
+    return;
+  }
+  if (target.dataset.contribGoal) {
+    const g = store.data.goals.find((x) => x.id === Number(target.dataset.contribGoal));
+    if (g) {
+      openSimpleFormModal(
+        `Contribute to ${g.name}`,
+        `<div class="field"><label>Amount to Add (₹)</label><input class="input" name="amount" type="number" step="1" min="1" required placeholder="1000" autofocus /></div>`,
+        (fd) => {
+          const paise = Math.round(parseFloat(fd.get('amount')) * 100);
+          if (paise > 0) {
+            store.contributeToGoal(g.id, paise);
+            showToast(`Added ${formatINR(paise)} to ${g.name}`);
+          }
+        }
+      );
+    }
+    return;
+  }
+  if (target.dataset.delGoal) {
+    store.deleteGoal(target.dataset.delGoal);
+    showToast('Savings goal removed');
     return;
   }
   if (target.dataset.payBill) {
@@ -1270,7 +1322,7 @@ document.addEventListener('click', (e) => {
 
   if (action === 'open-drive-modal') openDriveModal();
   else if (action === 'open-local-import') openLocalImportPicker();
-  else if (action === 'load-demo') { store.loadDemoData(); showToast('Loaded interactive demo ledger'); }
+  else if (action === 'open-add-tx') openTransactionModal();
   else if (action === 'open-month-insights') { store.insightsRange = 'this_month'; store.insightsTab = 'overview'; store.setRoute('insights'); }
   else if (action === 'activity-show-insights') { store.insightsRange = store.activityPeriod === 'yearly' ? 'this_year' : store.activityPeriod === 'all' ? 'all' : 'this_month'; store.setRoute('insights'); }
   else if (action === 'tree-expand-all') { store.data.categories.forEach((c) => store.expandedTreeIds.add(c.id)); store.expandedTreeIds.add(0); store.notify(); }
@@ -1375,14 +1427,13 @@ document.addEventListener('click', (e) => {
     if (confirm('Clear local cached data from this browser? Your Google Drive backup is NOT affected.')) {
       clearDriveSession();
       clearLastSyncMeta();
-      localStorage.removeItem('ledgekit_web_snapshot_v1');
       store.drive.connected = false;
       store.drive.accessToken = null;
       store.drive.email = '';
       store.drive.name = '';
       store.drive.lastEmail = '';
       store.drive.lastSyncMillis = null;
-      store.loadDemo();
+      store.clearLocalData();
       showToast('Cleared local browser cache');
     }
   }

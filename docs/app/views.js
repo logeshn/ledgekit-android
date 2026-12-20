@@ -7,7 +7,7 @@ import {
   extractTags
 } from './state.js';
 import { getSavedOAuthClientId } from './crypto-drive.js';
-import { icon, categoryBadge, categoryInlineIcon } from './icons.js';
+import { icon, categoryBadge, categoryInlineIcon, googleDriveLogo, googleGLogo, platformLogoBadge } from './icons.js';
 
 export function esc(str) {
   return String(str ?? '')
@@ -89,20 +89,24 @@ export function renderHomeView() {
 
   if (wallets.length === 0 && allTxs.length === 0) {
     return `
-      <div class="card" style="padding:36px 28px; text-align:center;">
-        <div style="width:52px;height:52px;border-radius:16px;background:var(--surface-primary-tint);color:var(--primary);display:inline-grid;place-items:center;margin-bottom:14px;">
-          ${icon('cloud', 26)}
+      <div class="card empty-vault-hero">
+        <div class="empty-vault-lockup">
+          <img src="./logo.png" alt="LedgeKit" class="empty-vault-logo" />
+          <span class="empty-vault-link" aria-hidden="true">${icon('sync', 16)}</span>
+          <span class="empty-vault-drive">${googleDriveLogo(28)}</span>
         </div>
         <h2 style="margin:0 0 8px; font-size:24px; letter-spacing:-0.025em;">Your private LedgeKit vault, right in the browser</h2>
-        <p style="margin:0 auto 22px; max-width:560px; color:var(--text-secondary);">
-          Zero servers and zero client data stored by us. Sign in with your Google Account to load
+        <p style="margin:0 auto 22px; max-width:560px; color:var(--text-secondary); font-size:14px;">
+          Zero servers and zero client data stored by us. Connect your Google Account to sync
           <code>ledgekit-backup.json</code> directly from your private <code>appDataFolder</code>,
-          import a local backup file, or explore with a sample ledger.
+          import a local backup, or start recording transactions immediately.
         </p>
         <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-          <button class="btn btn-primary" data-action="open-drive-modal">${icon('cloud', 16)} Connect Google Drive</button>
+          <button class="btn btn-primary" data-action="open-drive-modal">
+            <span class="g-btn-ic">${googleGLogo(15)}</span> Connect Google Drive
+          </button>
           <button class="btn btn-tonal" data-action="open-local-import">${icon('upload', 16)} Import local .json backup</button>
-          <button class="btn btn-outline" data-action="load-demo">${icon('sparkles', 16)} Try interactive demo</button>
+          <button class="btn btn-outline" data-action="open-add-tx">${icon('plus', 16)} Add first transaction</button>
         </div>
       </div>
     `;
@@ -157,7 +161,7 @@ export function renderHomeView() {
         <span class="wallet-dot" style="background:var(--primary)"></span>
       </div>
       <div class="wallet-balance ${!incOn ? '' : (totalBal < 0 ? 'neg' : 'pos')}">${incOn ? formatINR(totalBal) : formatINR(totalBal)}</div>
-      <div class="wallet-count">${incOn ? store.data.transactions.length + ' entries' : 'Total spent (expense-only)'}</div>
+      <div class="wallet-count">${incOn ? store.data.transactions.length + (store.data.transactions.length === 1 ? ' entry' : ' entries') : 'Total spent (expense-only)'}</div>
     </button>
     ${wallets.map((w) => {
       const bal = incOn ? store.getWalletBalancePaise(w.id) : store.getWalletSpentPaise(w.id);
@@ -169,22 +173,19 @@ export function renderHomeView() {
             <span class="wallet-dot" style="background:var(--border-strong)"></span>
           </div>
           <div class="wallet-balance ${bal < 0 ? 'neg' : 'pos'}">${formatINR(bal, w.currencySymbol)}</div>
-          <div class="wallet-count">${cnt} entries</div>
+          <div class="wallet-count">${cnt} ${cnt === 1 ? 'entry' : 'entries'}</div>
         </button>
       `;
     }).join('')}
   `;
 
   return `
-    <!-- Quick Module Shortcuts with Consistent SVG Icons -->
+    <!-- Quick Utility Actions -->
     <div class="chip-row">
-      <button class="chip" data-goto="networth">${icon('networth', 14)} Net Worth</button>
-      <button class="chip" data-goto="ordervault">${icon('ordervault', 14)} OrderVault (${store.data.vaultOrders.length})</button>
-      <button class="chip" data-goto="recurring">${icon('recurring', 14)} Recurring (${store.data.recurringBills.length})</button>
-      <button class="chip" data-goto="split">${icon('split', 14)} Split Bills</button>
-      <button class="chip" data-goto="tools">${icon('fuel', 14)} Weight &amp; Fuel</button>
       <button class="chip" data-action="open-accounts-modal">${icon('wallet', 14)} Manage Accounts</button>
       <button class="chip" data-action="open-categories-modal">${icon('folder', 14)} Categories</button>
+      <button class="chip" data-goto="sync">${icon('upload', 14)} Import Statement</button>
+      <button class="chip" data-action="open-add-tx">${icon('plus', 14)} New Transaction</button>
     </div>
 
     <!-- Wallet Strip -->
@@ -356,7 +357,7 @@ export function renderActivityView() {
       <div class="card-header">
         <div>
           <h2 class="card-title">${now.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</h2>
-          <div class="card-sub">${filtered.length} matching entries</div>
+          <div class="card-sub">${filtered.length} matching ${filtered.length === 1 ? 'entry' : 'entries'}</div>
         </div>
         <button class="btn btn-tonal btn-sm" data-action="activity-show-insights">${icon('insights', 14)} Show Insights</button>
       </div>
@@ -457,6 +458,10 @@ export function renderBudgetsView() {
               <span style="color:var(--text-secondary);" class="num">Target ${formatINR(g.targetAmountPaise)}</span>
             </div>
             <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:var(--success)"></div></div>
+            <div style="display:flex; gap:8px; margin-top:12px;">
+              <button class="btn btn-tonal btn-sm" data-contrib-goal="${g.id}">${icon('plus', 13)} Contribute</button>
+              <button class="btn btn-outline btn-sm" data-del-goal="${g.id}">Remove</button>
+            </div>
           </div>
         `;
       }).join('')
@@ -639,7 +644,7 @@ export function renderInsightsView() {
             <div class="tx-row" style="cursor:default;">
               <div class="tx-body">
                 <div class="tx-title">${esc(m.name)}</div>
-                <div class="tx-meta">${m.count} transactions • Avg ${formatINR(Math.round(m.total / m.count))}</div>
+                <div class="tx-meta">${m.count} ${m.count === 1 ? 'transaction' : 'transactions'} • Avg ${formatINR(Math.round(m.total / m.count))}</div>
               </div>
               <div class="tx-amount-pill exp">-${formatINR(m.total)}</div>
             </div>
@@ -787,15 +792,18 @@ export function renderOrderVaultView() {
       <div style="display:flex; flex-direction:column; gap:10px;">
         ${filtered.length ? filtered.slice(0, 80).map((o) => `
           <div class="card" style="padding:14px 16px;">
-            <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start;">
-              <div>
-                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                  <span class="pill pill-primary">${esc(o.platform || 'Order')}</span>
-                  <strong>${esc(o.restaurant || 'Merchant')}</strong>
-                  ${o.district ? `<span class="pill pill-neutral">${esc(o.district)}</span>` : ''}
+            <div style="display:flex; justify-content:space-between; gap:12px; align-items:flex-start;">
+              <div style="display:flex; gap:12px; align-items:flex-start; min-width:0;">
+                ${platformLogoBadge(o.platform || 'Order', 38)}
+                <div style="min-width:0;">
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span class="pill pill-primary">${esc(o.platform || 'Order')}</span>
+                    <strong>${esc(o.restaurant || 'Merchant')}</strong>
+                    ${o.district ? `<span class="pill pill-neutral">${esc(o.district)}</span>` : ''}
+                  </div>
+                  <div style="font-size:13px; color:var(--text-secondary); margin-top:6px;">${esc(o.itemsSummary || 'Order details captured via LedgeKit Android')}</div>
+                  <div style="font-size:11.5px; color:var(--text-tertiary); margin-top:4px;">${formatDateTime(o.dateMillis || Date.now())} • ${esc(o.status || 'Delivered')}</div>
                 </div>
-                <div style="font-size:13px; color:var(--text-secondary); margin-top:6px;">${esc(o.itemsSummary || 'Order details captured via LedgeKit Android')}</div>
-                <div style="font-size:11.5px; color:var(--text-tertiary); margin-top:4px;">${formatDateTime(o.dateMillis || Date.now())} • ${esc(o.status || 'Delivered')}</div>
               </div>
               <div class="tx-amount-pill exp">${formatINR(o.amountPaise || 0)}</div>
             </div>
@@ -1062,7 +1070,7 @@ export function renderSyncView() {
     <div class="card">
       <div class="card-header">
         <div>
-          <h2 class="card-title">Google Drive Vault (Zero-Server Sync)</h2>
+          <h2 class="card-title" style="display:flex; align-items:center; gap:8px;">${googleDriveLogo(20)} Google Drive Vault (Zero-Server Sync)</h2>
           <div class="card-sub">Reads &amp; writes <code>ledgekit-backup.json</code> directly from your private Google Drive <code>appDataFolder</code>.</div>
         </div>
         <span class="pill ${d.connected ? 'pill-success' : 'pill-warning'}">${d.connected ? 'Connected' : (d.lastEmail ? 'Cached locally' : 'Not connected')}</span>
@@ -1091,7 +1099,7 @@ export function renderSyncView() {
             </div>
           ` : ''}
           <button class="btn btn-primary" style="align-self:flex-start; padding:11px 20px;" data-action="drive-connect">
-            <span style="background:#fff; color:#181818; width:20px; height:20px; border-radius:999px; display:inline-grid; place-items:center; font-weight:800; font-size:12px;">G</span>
+            <span class="g-btn-ic">${googleGLogo(15)}</span>
             ${d.lastEmail ? 'Reconnect Google Account' : 'Continue with Google Account'}
           </button>
           ${!clientId ? `
@@ -1111,7 +1119,6 @@ export function renderSyncView() {
         <button class="btn btn-outline btn-sm" data-action="open-local-import">${icon('upload', 14)} Import local .json</button>
         <button class="btn btn-outline btn-sm" data-action="export-json">${icon('download', 14)} Download .json</button>
         <button class="btn btn-outline btn-sm" data-action="export-csv">${icon('download', 14)} Export .csv</button>
-        <button class="btn btn-outline btn-sm" data-action="load-demo">${icon('sparkles', 14)} Load demo ledger</button>
         <button class="btn btn-outline btn-sm" style="color:var(--danger);" data-action="clear-local-cache">${icon('trash', 14)} Clear local cache</button>
       </div>
     </div>

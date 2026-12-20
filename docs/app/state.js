@@ -261,6 +261,20 @@ class LedgeKitStore {
     this.notify();
   }
 
+  clearLocalData() {
+    try {
+      localStorage.removeItem(LS_SNAPSHOT_KEY);
+      localStorage.removeItem('ledgekit_web_snapshot_v1');
+    } catch {}
+    this.data = normalizeSnapshot({});
+    this.drive.dataSource = 'empty';
+    this.drive.dirty = false;
+    this.selectedWalletId = 'all';
+    this.homeCategoryId = 'all';
+    this.homeTag = 'all';
+    this.notify();
+  }
+
   replaceData(newRaw, source = 'drive') {
     this.data = normalizeSnapshot(newRaw);
     this.drive.dataSource = source;
@@ -276,6 +290,9 @@ class LedgeKitStore {
   setRoute(route) {
     this.route = route;
     this.notify();
+    const mv = document.getElementById('mainView');
+    if (mv) mv.scrollTop = 0;
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   getTheme() {
@@ -459,6 +476,23 @@ class LedgeKitStore {
       list.push({ ...goal, id: this.getNextId(list), colorHex: 0xFF16A34A });
     }
     this.data.goals = list;
+    this.persistLocal(true);
+  }
+
+  contributeToGoal(id, deltaPaise) {
+    const targetId = Number(id);
+    const add = Number(deltaPaise || 0);
+    if (!add) return;
+    this.data.goals = this.data.goals.map((g) =>
+      g.id === targetId
+        ? { ...g, savedAmountPaise: Math.max(0, Number(g.savedAmountPaise || 0) + add) }
+        : g
+    );
+    this.persistLocal(true);
+  }
+
+  deleteGoal(id) {
+    this.data.goals = this.data.goals.filter((g) => g.id !== Number(id));
     this.persistLocal(true);
   }
 
@@ -680,90 +714,6 @@ class LedgeKitStore {
     };
   }
 
-  /* ---- Demo Ledger Loader ---- */
-
-  loadDemoData() {
-    const now = Date.now();
-    const day = 86400000;
-    const demo = {
-      wallets: [
-        { id: 1, name: 'Expense Tracker', currencySymbol: '₹', initialBalancePaise: 8500000, colorHex: 0xFF2F66E8 },
-        { id: 2, name: 'Kulfi Business', currencySymbol: '₹', initialBalancePaise: 4200000, colorHex: 0xFF16A34A }
-      ],
-      categories: [
-        { id: 1, name: 'Food', parentCategoryId: null, iconKey: 'food', isIncome: false },
-        { id: 2, name: 'Dinner', parentCategoryId: 1, iconKey: 'dinner', isIncome: false },
-        { id: 3, name: 'Snacks', parentCategoryId: 1, iconKey: 'snacks', isIncome: false },
-        { id: 4, name: 'Groceries', parentCategoryId: null, iconKey: 'groceries', isIncome: false },
-        { id: 5, name: 'Transportation', parentCategoryId: null, iconKey: 'transport', isIncome: false },
-        { id: 6, name: 'Train', parentCategoryId: 5, iconKey: 'train', isIncome: false },
-        { id: 7, name: 'Fuel', parentCategoryId: 5, iconKey: 'fuel', isIncome: false },
-        { id: 8, name: 'Rent', parentCategoryId: null, iconKey: 'rent', isIncome: false },
-        { id: 9, name: 'Shopping', parentCategoryId: null, iconKey: 'shopping', isIncome: false },
-        { id: 10, name: 'Salary', parentCategoryId: null, iconKey: 'salary', isIncome: true },
-        { id: 11, name: 'Daily Sales', parentCategoryId: null, iconKey: 'kulfi', isIncome: true }
-      ],
-      transactions: [
-        { id: 1, walletId: 1, categoryId: 2, title: 'Dinner - Karur Online Order', note: '#karur_online_order • Zomato', amountPaise: 27040, type: 'EXPENSE', dateMillis: now - day * 1, isPaid: true },
-        { id: 2, walletId: 1, categoryId: 3, title: 'Butter Bun & Tea', note: 'Ref: 16073799 • Street snacks', amountPaise: 10500, type: 'EXPENSE', dateMillis: now - day * 1 - 14400000, isPaid: true },
-        { id: 3, walletId: 1, categoryId: 3, title: 'Coffee - Karur', note: 'Ref: 16073812', amountPaise: 3500, type: 'EXPENSE', dateMillis: now - day * 2, isPaid: true },
-        { id: 4, walletId: 1, categoryId: 7, title: 'HPCL Petrol Fill-up', note: 'Bike full tank #fuel', amountPaise: 62000, type: 'EXPENSE', dateMillis: now - day * 3, isPaid: true },
-        { id: 5, walletId: 1, categoryId: 4, title: 'Zepto Weekly Groceries', note: '#online_order • Milk, fruits, oats', amountPaise: 84500, type: 'EXPENSE', dateMillis: now - day * 4, isPaid: true },
-        { id: 6, walletId: 1, categoryId: 8, title: 'Karur House Rent', note: 'Monthly rent', amountPaise: 1100000, type: 'EXPENSE', dateMillis: now - day * 10, isPaid: true },
-        { id: 7, walletId: 1, categoryId: 6, title: 'Chennai to Karur - Train', note: 'IRCTC booking', amountPaise: 31100, type: 'EXPENSE', dateMillis: now + day * 12, isPaid: false },
-        { id: 8, walletId: 1, categoryId: 10, title: 'Monthly Salary Credit', note: 'NEFT credit', amountPaise: 9500000, type: 'INCOME', dateMillis: now - day * 14, isPaid: true },
-        { id: 9, walletId: 2, categoryId: 11, title: 'Weekend Kulfi Counter Sales', note: 'Cash + UPI', amountPaise: 1450000, type: 'INCOME', dateMillis: now - day * 2, isPaid: true },
-        { id: 10, walletId: 1, categoryId: 9, title: 'Amazon USB-C Cable & Case', note: '#online_order', amountPaise: 129900, type: 'EXPENSE', dateMillis: now - day * 6, isPaid: true }
-      ],
-      budgets: [
-        { id: 1, name: 'Monthly Budget', limitAmountPaise: 3000000, categoryId: null, walletId: 1, periodDays: 30 },
-        { id: 2, name: 'Food & Snacks', limitAmountPaise: 600000, categoryId: 1, walletId: 1, periodDays: 30 }
-      ],
-      goals: [
-        { id: 1, name: 'Karur Home Construction Fund', targetAmountPaise: 150000000, savedAmountPaise: 42000000 },
-        { id: 2, name: 'Emergency Reserve', targetAmountPaise: 30000000, savedAmountPaise: 18500000 }
-      ],
-      vaultOrders: [
-        { canonicalId: 'zmt_1', platform: 'Zomato', restaurant: 'A2B Veg Restaurant', amountPaise: 27040, dateMillis: now - day * 1, itemsSummary: '2x Ghee Roast, 1x Filter Coffee', status: 'Delivered', district: 'Karur' },
-        { canonicalId: 'zpt_1', platform: 'Zepto', restaurant: 'Zepto Superstore', amountPaise: 84500, dateMillis: now - day * 4, itemsSummary: 'Amul Milk, Rolled Oats, Bananas, Curd', status: 'Delivered', district: 'Chennai' },
-        { canonicalId: 'amz_1', platform: 'Amazon', restaurant: 'Amazon India', amountPaise: 129900, dateMillis: now - day * 6, itemsSummary: 'Anker 60W USB-C Braided Cable', status: 'Delivered', district: 'Karur' },
-        { canonicalId: 'plx_1', platform: 'Pluxee', restaurant: 'Sangeetha Veg', amountPaise: 18500, dateMillis: now - day * 5, itemsSummary: 'Pluxee Meal Card Spend', status: 'Completed', district: 'Chennai' }
-      ],
-      recurringBills: [
-        { id: 'rb1', name: 'Karur House Rent', amountPaise: 1100000, cycleDays: 30, nextDueMillis: now + day * 11, categoryId: 8 },
-        { id: 'rb2', name: 'Jio Fiber Broadband', amountPaise: 82482, cycleDays: 30, nextDueMillis: now + day * 5, categoryId: 9 },
-        { id: 'rb3', name: 'Google One 200GB', amountPaise: 21000, cycleDays: 30, nextDueMillis: now + day * 18, categoryId: 9 }
-      ],
-      splitBills: [
-        {
-          id: 'sp1',
-          name: 'Chennai Weekend Trip',
-          members: ['Logesh', 'Arun', 'Karthik'],
-          expenses: [
-            { id: 'se1', title: 'Highway Fuel', paidBy: 'Logesh', amountPaise: 180000, dateMillis: now - day * 3 },
-            { id: 'se2', title: 'Saravana Bhavan Dinner', paidBy: 'Arun', amountPaise: 105000, dateMillis: now - day * 2 }
-          ]
-        }
-      ],
-      weightTracker: {
-        heightCm: 173,
-        targetKg: 70,
-        entries: [
-          { id: 1, dateMillis: now - day * 1, weightKg: 73.4, note: 'Morning fasted' },
-          { id: 2, dateMillis: now - day * 8, weightKg: 74.1, note: '' },
-          { id: 3, dateMillis: now - day * 15, weightKg: 74.8, note: '' }
-        ]
-      },
-      mileage: {
-        vehicles: [{ name: 'Honda Activa' }],
-        logs: [
-          { id: 1, dateMillis: now - day * 3, odometerKm: 24580, liters: 6.1, costPaise: 62000, vehicleName: 'Honda Activa' },
-          { id: 2, dateMillis: now - day * 18, odometerKm: 24295, liters: 5.9, costPaise: 60100, vehicleName: 'Honda Activa' }
-        ]
-      }
-    };
-    this.replaceData(demo, 'demo');
-  }
 }
 
 export const store = new LedgeKitStore();
