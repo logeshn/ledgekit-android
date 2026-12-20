@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.MonitorWeight
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Savings
@@ -132,6 +133,7 @@ fun SettingsScreen(
     onOpenBills: () -> Unit = {},
     onOpenSplits: () -> Unit = {},
     onOpenWeight: () -> Unit = {},
+    onOpenDebtManager: () -> Unit = {},
     onOpenAskLedgeKit: () -> Unit = {},
     onOpenBusinessHub: () -> Unit = {},
     onOpenStatementImport: () -> Unit = {}
@@ -246,6 +248,17 @@ fun SettingsScreen(
                 subtitle = "Offline natural-language answers on spend, net worth & P&L",
                 searchKeywords = "ai offline natural language query ask",
                 onClick = onOpenAskLedgeKit
+            )
+        )
+        add(
+            MoreListRowItem(
+                id = "debt_manager",
+                icon = Icons.Default.SwapHoriz,
+                accentColor = Color(0xFF15803D),
+                title = "Debt Manager (Lend & Borrow)",
+                subtitle = "Track money given & borrowed, pick Contacts, partial or full settle",
+                searchKeywords = "debt lend borrow loan settle contacts iou",
+                onClick = onOpenDebtManager
             )
         )
         add(

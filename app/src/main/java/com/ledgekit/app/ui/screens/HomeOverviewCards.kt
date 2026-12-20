@@ -103,9 +103,23 @@ internal fun HomeWalletStrip(
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         item(key = "all_wallets_card") {
             val incomeEnabled by FeatureFlagsStore.incomeTrackingFlow(LocalContext.current).collectAsState()
+            val debtInTracker by FeatureFlagsStore.debtInExpenseTrackerFlow(LocalContext.current).collectAsState()
             val allSelected = state.selectedWalletId == null
-            val allDisplayAmt = if (incomeEnabled) state.totalBalance else (LedgerQueries.expensePaise(state.transactions) / 100.0)
-            val allNeg = state.totalBalance < 0.0
+            val allBalWithConfig = if (debtInTracker) {
+                state.totalBalance
+            } else {
+                val balMap = LedgerQueries.walletBalancesPaise(
+                    wallets = state.wallets,
+                    transactions = state.transactions,
+                    includeDebt = false
+                )
+                val primarySym = state.totalBalanceCurrencySymbol
+                state.wallets
+                    .filter { it.currencySymbol.ifBlank { primarySym } == primarySym }
+                    .sumOf { balMap[it.id] ?: it.initialBalancePaise } / 100.0
+            }
+            val allDisplayAmt = if (incomeEnabled) allBalWithConfig else (LedgerQueries.expensePaise(state.transactions) / 100.0)
+            val allNeg = incomeEnabled && allDisplayAmt < 0.0
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = palette.s1,
@@ -165,14 +179,27 @@ internal fun HomeWalletStrip(
         }
         items(state.wallets, key = { it.id }) { w ->
             val isSelected = state.selectedWalletId == w.id
-            val wTxCount = state.transactions.count { it.walletId == w.id || it.toWalletId == w.id }
-            val wHasLoans = state.transactions.any {
+            val incomeEnabled by FeatureFlagsStore.incomeTrackingFlow(LocalContext.current).collectAsState()
+            val debtInTracker by FeatureFlagsStore.debtInExpenseTrackerFlow(LocalContext.current).collectAsState()
+            val wTxCount = state.transactions.count {
+                (it.walletId == w.id || it.toWalletId == w.id) &&
+                    (debtInTracker || (it.type != TxType.LENT && it.type != TxType.BORROWED))
+            }
+            val wHasLoans = debtInTracker && state.transactions.any {
                 it.walletId == w.id &&
                     LedgerQueries.isCounted(it) &&
                     (it.type == TxType.LENT || it.type == TxType.BORROWED)
             }
-            val incomeEnabled by FeatureFlagsStore.incomeTrackingFlow(LocalContext.current).collectAsState()
-            val wBal = if (incomeEnabled) state.walletBalance(w) else (LedgerQueries.expensePaise(state.transactions.filter { it.walletId == w.id }) / 100.0)
+            val wBal = if (incomeEnabled) {
+                val balMap = LedgerQueries.walletBalancesPaise(
+                    wallets = listOf(w),
+                    transactions = state.transactions,
+                    includeDebt = debtInTracker
+                )
+                (balMap[w.id] ?: w.initialBalancePaise) / 100.0
+            } else {
+                LedgerQueries.expensePaise(state.transactions.filter { it.walletId == w.id }) / 100.0
+            }
             val isNeg = incomeEnabled && wBal < 0.0
             Surface(
                 shape = RoundedCornerShape(20.dp),

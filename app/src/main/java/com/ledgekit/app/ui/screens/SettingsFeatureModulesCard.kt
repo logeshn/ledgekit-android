@@ -68,6 +68,32 @@ internal fun SettingsFeatureModulesCard(
                     }
                 )
             }
+            val debtInExpenseTrackerEnabled by FeatureFlagsStore.debtInExpenseTrackerFlow(ctx).collectAsState()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Include Debt in Expense Tracker", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(
+                        "When off, lend & borrow records stay isolated inside Debt Manager and never count toward monthly balance, Home, or Activity.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = debtInExpenseTrackerEnabled,
+                    onCheckedChange = {
+                        FeatureFlagsStore.setDebtInExpenseTrackerEnabled(ctx, it)
+                        Toast.makeText(
+                            ctx,
+                            if (it) "Debt included in Expense Tracker" else "Debt isolated in Debt Manager",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

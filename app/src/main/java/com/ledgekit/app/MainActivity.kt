@@ -622,6 +622,7 @@ class MainActivity : FragmentActivity() {
                                         onOpenBills = { navigateToOverlay(LedgeKitRoute.Bills) },
                                         onOpenSplits = { navigateToOverlay(LedgeKitRoute.Splits) },
                                         onOpenWeight = { navigateToOverlay(LedgeKitRoute.WeightTracker) },
+                                        onOpenDebtManager = { navigateToOverlay(LedgeKitRoute.DebtManager) },
                                         onOpenAskLedgeKit = { showAskLedgeKit = true },
                                         onOpenBusinessHub = { navigateToOverlay(LedgeKitRoute.BusinessHub) },
                                         onOpenMore = { navigateToTab(4) },
@@ -677,6 +678,7 @@ class MainActivity : FragmentActivity() {
                                         onOpenBills = { navigateToOverlay(LedgeKitRoute.Bills) },
                                         onOpenSplits = { navigateToOverlay(LedgeKitRoute.Splits) },
                                         onOpenWeight = { navigateToOverlay(LedgeKitRoute.WeightTracker) },
+                                        onOpenDebtManager = { navigateToOverlay(LedgeKitRoute.DebtManager) },
                                         onOpenAskLedgeKit = { showAskLedgeKit = true },
                                         onOpenBusinessHub = { navigateToOverlay(LedgeKitRoute.BusinessHub) },
                                         onOpenStatementImport = { navigateToOverlay(LedgeKitRoute.StatementImport) },
@@ -882,6 +884,15 @@ class MainActivity : FragmentActivity() {
                                         isDriveConnected = !state.userEmail.isNullOrBlank() && !state.userEmail.equals("offline@local", ignoreCase = true),
                                         onBack = { navController.popBackStack() },
                                         onBackupDriveNow = { requestGoogleAuth(DriveAction.BACKUP) }
+                                    )
+                                }
+                                composable(LedgeKitRoute.DebtManager.route) {
+                                    DebtManagerScreen(
+                                        wallets = state.wallets,
+                                        categories = state.categories,
+                                        currencySymbol = state.totalBalanceCurrencySymbol,
+                                        onBack = { navController.popBackStack() },
+                                        onLogToLedger = { tx -> vm.addTransactions(listOf(tx)) }
                                     )
                                 }
                                 composable(LedgeKitRoute.BusinessHub.route) {

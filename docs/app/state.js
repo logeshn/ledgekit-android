@@ -6,6 +6,7 @@
 const LS_SNAPSHOT_KEY = 'ledgekit_web_local_snapshot_v1';
 const LS_THEME_KEY = 'ledgekit_web_theme';
 const LS_INCOME_ENABLED_KEY = 'ledgekit_income_tracking_enabled';
+const LS_DEBT_IN_TRACKER_KEY = 'ledgekit_debt_in_expense_tracker';
 
 export const CATEGORY_EMOJI = {
   food: '🍽️', dining: '🍽️', dinner: '🍛', lunch: '🍱', breakfast: '🥞',
@@ -144,7 +145,8 @@ export function normalizeSnapshot(raw) {
     recurringBills: Array.isArray(src.recurringBills) ? src.recurringBills : [],
     splitBills: Array.isArray(src.splitBills) ? src.splitBills : [],
     mileage: src.mileage || { vehicles: [], logs: [] },
-    businessKhataInventory: src.businessKhataInventory || { khataEntries: [], inventoryItems: [] }
+    businessKhataInventory: src.businessKhataInventory || { khataEntries: [], inventoryItems: [] },
+    debtManager: Array.isArray(src.debtManager) ? src.debtManager : []
   };
 }
 
@@ -178,7 +180,8 @@ export function serializeBackupJson(data) {
     recurringBills: data.recurringBills,
     splitBills: data.splitBills,
     mileage: data.mileage,
-    businessKhataInventory: data.businessKhataInventory
+    businessKhataInventory: data.businessKhataInventory,
+    debtManager: data.debtManager || []
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -203,6 +206,8 @@ class LedgeKitStore {
     this.orderVaultPlatform = 'all';
     this.orderVaultSearch = '';
     this.orderVaultTab = 'orders'; // orders | insights
+    this.debtFilter = 'all'; // all | owe_me | i_owe | settled
+    this.debtSearch = '';
     this.importCandidates = [];
     this.importMeta = {
       sourceLabel: '',
@@ -325,6 +330,192 @@ class LedgeKitStore {
     this.notify();
   }
 
+  isDebtInExpenseTrackerEnabled() {
+    return localStorage.getItem(LS_DEBT_IN_TRACKER_KEY) === 'true';
+  }
+
+  setDebtInExpenseTrackerEnabled(enabled) {
+    localStorage.setItem(LS_DEBT_IN_TRACKER_KEY, enabled ? 'true' : 'false');
+    this.notify();
+  }
+
+  getDebtPersonStats(person) {
+    let totalGave = 0;
+    let totalBorrowed = 0;
+    let settledReceived = 0;
+    let settledPaid = 0;
+    (person.entries || []).forEach((e) => {
+      const amt = Number(e.amountPaise || 0);
+      if (e.kind === 'GAVE') totalGave += amt;
+      else if (e.kind === 'BORROWED') totalBorrowed += amt;
+      else if (e.kind === 'SETTLE_RECEIVED') settledReceived += amt;
+      else if (e.kind === 'SETTLE_PAID') settledPaid += amt;
+    });
+    const net = (totalGave - settledReceived) - (totalBorrowed - settledPaid);
+    const remaining = Math.abs(net);
+    const principal = Math.max(totalGave, totalBorrowed);
+    const settled = Math.max(0, principal - remaining);
+    const pct = principal > 0 ? Math.min(100, Math.round((settled / principal) * 100)) : 100;
+    return { totalGave, totalBorrowed, settledReceived, settledPaid, net, remaining, principal, settled, pct };
+  }
+
+  getDebtGlobalTotals() {
+    let toReceive = 0;
+    let toPay = 0;
+    let oweMeCount = 0;
+    let iOweCount = 0;
+    let settledCount = 0;
+    (this.data.debtManager || []).forEach((p) => {
+      const s = this.getDebtPersonStats(p);
+      if (s.net > 0) { toReceive += s.net; oweMeCount++; }
+      else if (s.net < 0) { toPay += Math.abs(s.net); iOweCount++; }
+      else settledCount++;
+    });
+    return { toReceive, toPay, net: toReceive - toPay, oweMeCount, iOweCount, settledCount };
+  }
+
+  addDebtRecord({ personId = null, name, phone = '', kind = 'GAVE', amountPaise, note = '', dateMillis = Date.now(), walletId = null }) {
+    const cleanName = String(name || '').trim();
+    const amt = Math.round(Number(amountPaise || 0));
+    if (!cleanName || amt <= 0) return;
+    if (!Array.isArray(this.data.debtManager)) this.data.debtManager = [];
+    const colors = [0xFF2563EB, 0xFF059669, 0xFF7C3AED, 0xFFD97706, 0xFFDB2777, 0xFF0891B2];
+    const entry = {
+      id: `de_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      kind,
+      amountPaise: amt,
+      note: String(note || '').trim(),
+      dateMillis: Number(dateMillis || Date.now()),
+      linkedWalletId: walletId ? Number(walletId) : null
+    };
+    let person = this.data.debtManager.find((p) => (personId && p.id === personId) || p.name.toLowerCase() === cleanName.toLowerCase());
+    if (person) {
+      if (!person.phone && phone) person.phone = String(phone).trim();
+      person.entries = [entry, ...(person.entries || [])];
+    } else {
+      person = {
+        id: `dp_${Date.now()}`,
+        name: cleanName,
+        phone: String(phone || '').trim(),
+        fromContacts: false,
+        colorHex: colors[this.data.debtManager.length % colors.length],
+        entries: [entry]
+      };
+      this.data.debtManager.unshift(person);
+    }
+    if (this.isDebtInExpenseTrackerEnabled() && walletId) {
+      const cat = this.data.categories.find((c) => !c.isIncome) || this.data.categories[0];
+      this.saveTransaction({
+        walletId: Number(walletId),
+        categoryId: cat ? cat.id : 1,
+        title: `${kind === 'GAVE' ? 'Lent to' : 'Borrowed from'} ${person.name}`,
+        note: entry.note || `[Loan: ${person.name}]`,
+        amountPaise: amt,
+        type: kind === 'GAVE' ? 'LENT' : 'BORROWED',
+        dateMillis: entry.dateMillis,
+        isPaid: true
+      });
+      return;
+    }
+    this.persistLocal(true);
+  }
+
+  settleDebtPerson(personId, amountPaise, note = '', dateMillis = Date.now()) {
+    const person = (this.data.debtManager || []).find((p) => p.id === personId);
+    if (!person) return;
+    const stats = this.getDebtPersonStats(person);
+    if (stats.net === 0) return;
+    const amt = Math.min(stats.remaining, Math.round(Number(amountPaise || 0)));
+    if (amt <= 0) return;
+    const kind = stats.net > 0 ? 'SETTLE_RECEIVED' : 'SETTLE_PAID';
+    const defNote = amt >= stats.remaining ? 'Full settlement' : 'Partial settlement';
+    person.entries = [{
+      id: `de_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      kind,
+      amountPaise: amt,
+      note: String(note || '').trim() || defNote,
+      dateMillis: Number(dateMillis || Date.now())
+    }, ...(person.entries || [])];
+    this.persistLocal(true);
+  }
+
+  importDebtPeople(rawPayload, replace = false) {
+    const incoming = Array.isArray(rawPayload)
+      ? rawPayload
+      : (Array.isArray(rawPayload?.debtManager)
+        ? rawPayload.debtManager
+        : (Array.isArray(rawPayload?.people) ? rawPayload.people : []));
+    if (!incoming.length) return { peopleCount: 0, entryCount: 0 };
+    const validKinds = new Set(['GAVE', 'BORROWED', 'SETTLE_RECEIVED', 'SETTLE_PAID']);
+    const colors = [0xFF2563EB, 0xFF059669, 0xFF7C3AED, 0xFFD97706, 0xFFDB2777, 0xFF0891B2];
+    const cleanIncoming = [];
+    let entryCount = 0;
+    incoming.forEach((p, idx) => {
+      const name = String(p?.name || '').trim();
+      if (!name) return;
+      const entries = (Array.isArray(p.entries) ? p.entries : [])
+        .map((e, eIdx) => {
+          const kind = validKinds.has(e?.kind) ? e.kind : 'GAVE';
+          const amountPaise = Math.round(Number(e?.amountPaise || 0));
+          if (amountPaise <= 0) return null;
+          return {
+            id: String(e?.id || `de_imp_${Date.now()}_${idx}_${eIdx}`),
+            kind,
+            amountPaise,
+            note: String(e?.note || '').trim(),
+            dateMillis: Number(e?.dateMillis || Date.now()),
+            linkedWalletId: e?.linkedWalletId ? Number(e.linkedWalletId) : null
+          };
+        })
+        .filter(Boolean);
+      entryCount += entries.length;
+      cleanIncoming.push({
+        id: String(p?.id || `dp_imp_${Date.now()}_${idx}`),
+        name,
+        phone: String(p?.phone || '').trim(),
+        fromContacts: Boolean(p?.fromContacts),
+        colorHex: Number(p?.colorHex || colors[idx % colors.length]),
+        entries
+      });
+    });
+
+    if (replace || !Array.isArray(this.data.debtManager)) {
+      this.data.debtManager = cleanIncoming;
+    } else {
+      const byName = new Map();
+      this.data.debtManager.forEach((p) => byName.set(p.name.toLowerCase(), { ...p, entries: [...(p.entries || [])] }));
+      cleanIncoming.forEach((inc) => {
+        const key = inc.name.toLowerCase();
+        const existing = byName.get(key);
+        if (!existing) {
+          byName.set(key, inc);
+        } else {
+          if (!existing.phone && inc.phone) existing.phone = inc.phone;
+          const seenIds = new Set(existing.entries.map((e) => e.id));
+          inc.entries.forEach((e) => {
+            if (!seenIds.has(e.id)) {
+              existing.entries.push(e);
+              seenIds.add(e.id);
+            }
+          });
+          existing.entries.sort((a, b) => (b.dateMillis || 0) - (a.dateMillis || 0));
+        }
+      });
+      this.data.debtManager = Array.from(byName.values());
+    }
+    this.persistLocal(true);
+    return { peopleCount: cleanIncoming.length, entryCount };
+  }
+
+  deleteDebtEntry(personId, entryId) {
+    const list = this.data.debtManager || [];
+    const idx = list.findIndex((p) => p.id === personId);
+    if (idx < 0) return;
+    list[idx].entries = (list[idx].entries || []).filter((e) => e.id !== entryId);
+    if (list[idx].entries.length === 0) list.splice(idx, 1);
+    this.persistLocal(true);
+  }
+
   getWalletSpentPaise(walletId, includeFuture = false) {
     const now = Date.now();
     return this.data.transactions.reduce((acc, tx) => {
@@ -360,8 +551,11 @@ class LedgeKitStore {
     let bal = w ? w.initialBalancePaise : 0;
     for (const tx of this.data.transactions) {
       if (!includeFuture && tx.dateMillis > now) continue;
+      const debtOn = this.isDebtInExpenseTrackerEnabled();
       if (tx.type === 'INCOME' && tx.walletId === walletId) bal += tx.amountPaise;
       else if (tx.type === 'EXPENSE' && tx.walletId === walletId) bal -= tx.amountPaise;
+      else if (debtOn && tx.type === 'BORROWED' && tx.walletId === walletId) bal += tx.amountPaise;
+      else if (debtOn && tx.type === 'LENT' && tx.walletId === walletId) bal -= tx.amountPaise;
       else if (tx.type === 'TRANSFER') {
         if (tx.walletId === walletId) bal -= tx.amountPaise;
         if (tx.toWalletId === walletId) bal += tx.amountPaise;
@@ -389,9 +583,11 @@ class LedgeKitStore {
 
   getFilteredTransactions(walletId = this.selectedWalletId) {
     const incOn = this.isIncomeTrackingEnabled();
+    const debtOn = this.isDebtInExpenseTrackerEnabled();
     return this.data.transactions
       .filter((t) => {
         if (!incOn && t.type === 'INCOME') return false;
+        if (!debtOn && (t.type === 'LENT' || t.type === 'BORROWED')) return false;
         return walletId === 'all' || t.walletId === Number(walletId) || t.toWalletId === Number(walletId);
       })
       .sort((a, b) => b.dateMillis - a.dateMillis);

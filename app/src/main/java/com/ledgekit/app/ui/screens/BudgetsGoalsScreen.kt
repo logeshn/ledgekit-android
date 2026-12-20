@@ -74,6 +74,7 @@ fun BudgetsGoalsScreen(
     var subLimitBudgetTarget by remember { mutableStateOf<BudgetEntity?>(null) }
     val allSubLimits by remember(ctx) { BudgetEnhancementsStore.subLimitsFlow(ctx) }.collectAsStateWithLifecycle()
     val rolloverEnabled by remember(ctx) { FeatureFlagsStore.budgetRolloverFlow(ctx) }.collectAsStateWithLifecycle()
+    val debtInTrackerEnabled by remember(ctx) { FeatureFlagsStore.debtInExpenseTrackerFlow(ctx) }.collectAsStateWithLifecycle()
     val nowMillis = System.currentTimeMillis()
     val todayKey = DateTimeFormatters.formatIsoDate(nowMillis)
 
@@ -389,12 +390,14 @@ fun BudgetsGoalsScreen(
                 }
             }
         }
-        item(key = "loans_debts_section") {
-            Spacer(Modifier.height(LedgeKitSpacing.S75))
-            LoansDebtsOverviewSection(
-                state = state,
-                onRecordSettlement = onRecordLoanSettlement
-            )
+        if (debtInTrackerEnabled) {
+            item(key = "loans_debts_section") {
+                Spacer(Modifier.height(LedgeKitSpacing.S75))
+                LoansDebtsOverviewSection(
+                    state = state,
+                    onRecordSettlement = onRecordLoanSettlement
+                )
+            }
         }
     }
 

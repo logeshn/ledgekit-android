@@ -363,7 +363,8 @@ object LedgerQueries {
         wallets: List<WalletEntity>,
         transactions: List<TransactionEntity>,
         nowMillis: Long = System.currentTimeMillis(),
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        includeDebt: Boolean = true
     ): Map<Long, Long> {
         val balances = wallets.associate { it.id to it.effectiveInitialBalancePaise }.toMutableMap()
         for (tx in transactions) {
@@ -376,8 +377,8 @@ object LedgerQueries {
                     balances[tx.walletId] = (balances[tx.walletId] ?: 0L) - amt
                     tx.toWalletId?.let { balances[it] = (balances[it] ?: 0L) + amt }
                 }
-                TxType.BORROWED -> balances[tx.walletId] = (balances[tx.walletId] ?: 0L) + amt
-                TxType.LENT -> balances[tx.walletId] = (balances[tx.walletId] ?: 0L) - amt
+                TxType.BORROWED -> if (includeDebt) balances[tx.walletId] = (balances[tx.walletId] ?: 0L) + amt
+                TxType.LENT -> if (includeDebt) balances[tx.walletId] = (balances[tx.walletId] ?: 0L) - amt
             }
         }
         return balances

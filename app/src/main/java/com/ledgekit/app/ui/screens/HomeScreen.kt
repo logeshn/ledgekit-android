@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.MonitorWeight
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -78,6 +79,7 @@ fun HomeScreen(
     onOpenBills: () -> Unit = {},
     onOpenSplits: () -> Unit = {},
     onOpenWeight: () -> Unit = {},
+    onOpenDebtManager: () -> Unit = {},
     onOpenAskLedgeKit: () -> Unit = {},
     onOpenBusinessHub: () -> Unit = {},
     onOpenMore: () -> Unit = {},
@@ -230,10 +232,14 @@ fun HomeScreen(
         TransactionTagEngine.allTags(state.filteredTransactions)
     }
 
-    val filteredList = remember(state.filteredTransactions, state.categories, selectedCategoryFilterId, selectedTagFilter, quickSearch) {
+    val debtInExpenseTrackerEnabled by FeatureFlagsStore.debtInExpenseTrackerFlow(ctx).collectAsState()
+    val filteredList = remember(state.filteredTransactions, state.categories, selectedCategoryFilterId, selectedTagFilter, quickSearch, debtInExpenseTrackerEnabled) {
         val catMap = state.categories.associateBy { it.id }
         val q = quickSearch.trim().lowercase()
         state.filteredTransactions.filter { tx ->
+            if (!debtInExpenseTrackerEnabled && (tx.type == TxType.LENT || tx.type == TxType.BORROWED)) {
+                return@filter false
+            }
             val catMatch = if (selectedCategoryFilterId == null) true else {
                 val c = catMap[tx.categoryId]
                 tx.categoryId == selectedCategoryFilterId || c?.parentCategoryId == selectedCategoryFilterId
@@ -441,6 +447,7 @@ fun HomeScreen(
                         if (showMileagePill) {
                             add(Triple("Mileage", Icons.Default.LocalGasStation, onOpenMileage))
                         }
+                        add(Triple("Debt Manager", Icons.Default.SwapHoriz, onOpenDebtManager))
                         add(Triple("Weight", Icons.Default.MonitorWeight, onOpenWeight))
                         add(Triple("Split", Icons.Default.Groups, onOpenSplits))
                     }
@@ -655,14 +662,16 @@ fun HomeScreen(
                     }
                 }
 
-                HomeLentBorrowedRow(
-                    lentTotal = lentTotal,
-                    lentCount = lentCount,
-                    borrowedTotal = borrowedTotal,
-                    borrowedCount = borrowedCount,
-                    currencySymbol = state.totalBalanceCurrencySymbol,
-                    palette = palette
-                )
+                if (debtInExpenseTrackerEnabled) {
+                    HomeLentBorrowedRow(
+                        lentTotal = lentTotal,
+                        lentCount = lentCount,
+                        borrowedTotal = borrowedTotal,
+                        borrowedCount = borrowedCount,
+                        currencySymbol = state.totalBalanceCurrencySymbol,
+                        palette = palette
+                    )
+                }
 
                 HomeNetTrendCard(
                     state = state,

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import com.ledgekit.app.data.DateTimeFormatters
+import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.LedgerQueries
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -98,13 +100,14 @@ fun CalendarScreen(
     }
     // Scope directly from state.transactions so switching wallets in Activity never double-filters
     // against Home's selectedWalletId or primary-currency subset.
-    val walletScopedTxs = remember(state.transactions, state.wallets, filterWalletId) {
+    val debtInTracker by FeatureFlagsStore.debtInExpenseTrackerFlow(LocalContext.current).collectAsState()
+    val walletScopedTxs = remember(state.transactions, state.wallets, filterWalletId, debtInTracker) {
         LedgerQueries.scopeTransactions(
             transactions = state.transactions,
             wallets = state.wallets,
             selectedWalletId = filterWalletId,
             includeIncomingTransfers = true
-        )
+        ).filter { debtInTracker || (it.type != TxType.LENT && it.type != TxType.BORROWED) }
     }
     var filterCategoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showCategoryFilterDialog by remember { mutableStateOf(false) }

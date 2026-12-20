@@ -10,6 +10,7 @@ import {
 import {
   store,
   formatINR,
+  formatDateShort,
   formatDateTime,
   serializeBackupJson
 } from './state.js';
@@ -42,6 +43,7 @@ import {
   renderSplitView,
   renderNetWorthView,
   renderToolsView,
+  renderDebtView,
   renderSyncView,
   getInsightsFilteredTxs
 } from './views.js';
@@ -1131,6 +1133,7 @@ function render() {
     split: renderSplitView,
     networth: renderNetWorthView,
     tools: renderToolsView,
+    debt: renderDebtView,
     sync: renderSyncView
   };
   main.innerHTML = (renderers[store.route] || renderHomeView)();
@@ -1474,6 +1477,37 @@ document.addEventListener('click', (e) => {
     store.importMeta.ignoreExpense = false;
     store.notify();
   }
+  else if (action === 'toggle-debt-in-tracker') {
+    const next = !store.isDebtInExpenseTrackerEnabled();
+    store.setDebtInExpenseTrackerEnabled(next);
+    showToast(next ? 'Debt Manager now included in Expense Tracker' : 'Debt Manager isolated from Expense Tracker');
+  }
+  else if (action === 'set-debt-filter') {
+    store.debtFilter = btn.dataset.filter || 'all';
+    store.notify();
+  }
+  else if (action === 'open-add-debt') {
+    openAddDebtModal(btn.dataset.id || null);
+  }
+  else if (action === 'open-settle-debt') {
+    openSettleDebtModal(btn.dataset.id);
+  }
+  else if (action === 'open-debt-history') {
+    openDebtHistoryModal(btn.dataset.id);
+  }
+  else if (action === 'export-debt-json') {
+    const payload = {
+      format: 'ledgekit-debt-manager',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      debtManager: store.data.debtManager || []
+    };
+    triggerFileDownload(`ledgekit-debt-manager-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json');
+    showToast('Exported Debt Manager JSON');
+  }
+  else if (action === 'import-debt-json') {
+    triggerImportDebtJson();
+  }
   else if (action === 'toggle-income-tracking') {
     const next = !store.isIncomeTrackingEnabled();
     store.setIncomeTrackingEnabled(next);
@@ -1544,7 +1578,288 @@ document.addEventListener('click', (e) => {
   }
 });
 
+
+/* ---------------- Debt Manager Modals ---------------- */
+
+function openAddDebtModal(preselectedPersonId = null) {
+  const existingPeople = store.data.debtManager || [];
+  const prePerson = preselectedPersonId ? existingPeople.find((p) => p.id === preselectedPersonId) : null;
+  const debtOn = store.isDebtInExpenseTrackerEnabled();
+  const wallets = store.data.wallets || [];
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  openModal(`
+    <div class="modal-header">
+      <div class="modal-title">${prePerson ? `Add Record · ${esc(prePerson.name)}` : 'Add Debt Record'}</div>
+      <button type="button" class="icon-btn" id="closeDebtModalBtn">${icon('x', 18)}</button>
+    </div>
+    <form id="addDebtForm" class="stack-md" style="padding:16px 20px 20px;">
+      <div class="row-sm" style="gap:8px;">
+        <button type="button" class="chip active" data-debt-kind="GAVE" style="flex:1;justify-content:center;">I Gave (To Receive)</button>
+        <button type="button" class="chip" data-debt-kind="BORROWED" style="flex:1;justify-content:center;">I Borrowed (To Pay)</button>
+      </div>
+      <input type="hidden" id="debtKindInput" value="GAVE" />
+      <div>
+        <label class="field-label">Person Name</label>
+        <input type="text" id="debtPersonName" class="input" list="debtPeopleList" required placeholder="Type name or pick existing…" value="${esc(prePerson ? prePerson.name : '')}" />
+        <datalist id="debtPeopleList">
+          ${existingPeople.map((p) => `<option value="${esc(p.name)}"></option>`).join('')}
+        </datalist>
+      </div>
+      <div>
+        <label class="field-label">Phone (optional)</label>
+        <input type="tel" id="debtPersonPhone" class="input" placeholder="+91 98765 43210" value="${esc(prePerson ? prePerson.phone || '' : '')}" />
+      </div>
+      <div class="grid-2" style="gap:10px;">
+        <div>
+          <label class="field-label">Amount (₹)</label>
+          <input type="number" id="debtAmountInput" class="input" step="0.01" min="0.01" required placeholder="0.00" />
+        </div>
+        <div>
+          <label class="field-label">Date</label>
+          <input type="date" id="debtDateInput" class="input" value="${todayIso}" />
+        </div>
+      </div>
+      <div class="row-xs" style="flex-wrap:wrap;gap:6px;">
+        ${[500, 1000, 2000, 5000, 10000].map((v) => `<button type="button" class="chip" data-quick-amt="${v}">+₹${v.toLocaleString('en-IN')}</button>`).join('')}
+      </div>
+      <div>
+        <label class="field-label">Note (optional)</label>
+        <input type="text" id="debtNoteInput" class="input" placeholder="e.g., Dinner split, Urgent help…" />
+      </div>
+      ${debtOn && wallets.length ? `
+        <div>
+          <label class="field-label">Also record in Wallet (Expense Tracker is ON)</label>
+          <select id="debtWalletSelect" class="input">
+            <option value="">Keep in Debt Manager only</option>
+            ${wallets.map((w) => `<option value="${w.id}">${esc(w.name)}</option>`).join('')}
+          </select>
+        </div>
+      ` : ''}
+      <div class="row-sm" style="justify-content:flex-end;margin-top:6px;">
+        <button type="button" class="btn btn-secondary" id="cancelDebtModalBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Record</button>
+      </div>
+    </form>
+  `);
+
+  document.getElementById('closeDebtModalBtn').onclick = closeModal;
+  document.getElementById('cancelDebtModalBtn').onclick = closeModal;
+  document.querySelectorAll('[data-debt-kind]').forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll('[data-debt-kind]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('debtKindInput').value = btn.dataset.debtKind;
+    };
+  });
+  document.querySelectorAll('[data-quick-amt]').forEach((btn) => {
+    btn.onclick = () => {
+      const inp = document.getElementById('debtAmountInput');
+      const cur = parseFloat(inp.value || '0') || 0;
+      inp.value = String(cur + Number(btn.dataset.quickAmt));
+    };
+  });
+  document.getElementById('addDebtForm').onsubmit = (e) => {
+    e.preventDefault();
+    const name = document.getElementById('debtPersonName').value.trim();
+    const phone = document.getElementById('debtPersonPhone').value.trim();
+    const kind = document.getElementById('debtKindInput').value;
+    const rupees = parseFloat(document.getElementById('debtAmountInput').value);
+    const dateVal = document.getElementById('debtDateInput').value;
+    const note = document.getElementById('debtNoteInput').value.trim();
+    const walletSel = document.getElementById('debtWalletSelect');
+    const walletId = walletSel && walletSel.value ? Number(walletSel.value) : null;
+    if (!name || !Number.isFinite(rupees) || rupees <= 0) {
+      showToast('Enter a valid name and amount');
+      return;
+    }
+    const dateMillis = dateVal ? new Date(`${dateVal}T12:00:00`).getTime() : Date.now();
+    store.addDebtRecord({
+      personId: prePerson && prePerson.name.toLowerCase() === name.toLowerCase() ? prePerson.id : null,
+      name,
+      phone,
+      kind,
+      amountPaise: Math.round(rupees * 100),
+      note,
+      dateMillis,
+      walletId
+    });
+    closeModal();
+    showToast(`Saved ${kind === 'GAVE' ? 'I Gave' : 'I Borrowed'} ${formatINR(Math.round(rupees * 100))} for ${name}`);
+  };
+}
+
+function openSettleDebtModal(personId) {
+  const person = (store.data.debtManager || []).find((p) => p.id === personId);
+  if (!person) return;
+  const stats = store.getDebtPersonStats(person);
+  if (stats.remaining <= 0) {
+    showToast(`${person.name} is already settled`);
+    return;
+  }
+  const remRupees = (stats.remaining / 100).toFixed(2).replace(/\.00$/, '');
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  openModal(`
+    <div class="modal-header">
+      <div class="modal-title">Settle · ${esc(person.name)}</div>
+      <button type="button" class="icon-btn" id="closeSettleModalBtn">${icon('x', 18)}</button>
+    </div>
+    <form id="settleDebtForm" class="stack-md" style="padding:16px 20px 20px;">
+      <div class="card" style="padding:12px 14px;background:var(--surface-2);">
+        <div class="muted text-xs">${stats.net > 0 ? 'They owe you' : 'You owe them'}</div>
+        <div style="font-size:20px;font-weight:700;margin-top:2px;">${formatINR(stats.remaining)}</div>
+      </div>
+      <div class="row-xs" style="flex-wrap:wrap;gap:6px;">
+        <button type="button" class="chip active" data-settle-pct="100">Full (100%)</button>
+        <button type="button" class="chip" data-settle-pct="50">50%</button>
+        <button type="button" class="chip" data-settle-pct="25">25%</button>
+        <button type="button" class="chip" data-settle-pct="75">75%</button>
+      </div>
+      <div class="grid-2" style="gap:10px;">
+        <div>
+          <label class="field-label">Settlement Amount (₹)</label>
+          <input type="number" id="settleAmountInput" class="input" step="0.01" min="0.01" max="${(stats.remaining / 100).toFixed(2)}" required value="${remRupees}" />
+        </div>
+        <div>
+          <label class="field-label">Date</label>
+          <input type="date" id="settleDateInput" class="input" value="${todayIso}" />
+        </div>
+      </div>
+      <div id="settleRemainingHint" class="muted text-xs">Remaining after settlement: ₹0</div>
+      <div>
+        <label class="field-label">Note (optional)</label>
+        <input type="text" id="settleNoteInput" class="input" placeholder="e.g., GPay UPI, Cash…" />
+      </div>
+      <div class="row-sm" style="justify-content:flex-end;margin-top:6px;">
+        <button type="button" class="btn btn-secondary" id="cancelSettleModalBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary">Record Settlement</button>
+      </div>
+    </form>
+  `);
+
+  document.getElementById('closeSettleModalBtn').onclick = closeModal;
+  document.getElementById('cancelSettleModalBtn').onclick = closeModal;
+  const amtInput = document.getElementById('settleAmountInput');
+  const hint = document.getElementById('settleRemainingHint');
+  const updateHint = () => {
+    const enteredPaise = Math.round((parseFloat(amtInput.value || '0') || 0) * 100);
+    const left = Math.max(0, stats.remaining - enteredPaise);
+    hint.textContent = left === 0
+      ? 'Remaining after settlement: ₹0 (Fully settled)'
+      : `Remaining after settlement: ${formatINR(left)} (Partial settlement)`;
+  };
+  amtInput.oninput = updateHint;
+  document.querySelectorAll('[data-settle-pct]').forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll('[data-settle-pct]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const pct = Number(btn.dataset.settlePct);
+      const val = ((stats.remaining * pct) / 10000).toFixed(2).replace(/\.00$/, '');
+      amtInput.value = val;
+      updateHint();
+    };
+  });
+  document.getElementById('settleDebtForm').onsubmit = (e) => {
+    e.preventDefault();
+    const rupees = parseFloat(amtInput.value);
+    const dateVal = document.getElementById('settleDateInput').value;
+    const note = document.getElementById('settleNoteInput').value.trim();
+    if (!Number.isFinite(rupees) || rupees <= 0) {
+      showToast('Enter a valid settlement amount');
+      return;
+    }
+    const dateMillis = dateVal ? new Date(`${dateVal}T12:00:00`).getTime() : Date.now();
+    store.settleDebtPerson(person.id, Math.round(rupees * 100), note, dateMillis);
+    closeModal();
+    showToast(`Recorded settlement of ${formatINR(Math.round(rupees * 100))} for ${person.name}`);
+  };
+}
+
+function openDebtHistoryModal(personId) {
+  const person = (store.data.debtManager || []).find((p) => p.id === personId);
+  if (!person) return;
+  const stats = store.getDebtPersonStats(person);
+  const kindLabel = {
+    GAVE: 'I Gave',
+    BORROWED: 'I Borrowed',
+    SETTLE_RECEIVED: 'Received Settlement',
+    SETTLE_PAID: 'Paid Settlement'
+  };
+  const sorted = [...(person.entries || [])].sort((a, b) => (b.dateMillis || 0) - (a.dateMillis || 0));
+
+  openModal(`
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">${esc(person.name)}</div>
+        <div class="muted text-xs">${person.phone ? `${esc(person.phone)} · ` : ''}${sorted.length} entries · ${stats.net === 0 ? 'Settled' : (stats.net > 0 ? `Owes you ${formatINR(stats.remaining)}` : `You owe ${formatINR(stats.remaining)}`)}</div>
+      </div>
+      <button type="button" class="icon-btn" id="closeDebtHistBtn">${icon('x', 18)}</button>
+    </div>
+    <div class="stack-sm" style="padding:16px 20px 20px;max-height:65vh;overflow:auto;">
+      ${sorted.length ? sorted.map((e) => `
+        <div class="card" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <div style="font-weight:600;font-size:13px;">${kindLabel[e.kind] || e.kind}</div>
+            <div class="muted text-xs">${formatDateShort(e.dateMillis)}${e.note ? ` · ${esc(e.note)}` : ''}</div>
+          </div>
+          <div class="row-sm" style="align-items:center;gap:8px;">
+            <strong style="color:${(e.kind === 'GAVE' || e.kind === 'SETTLE_PAID') ? 'var(--green)' : 'var(--red)'};">${formatINR(e.amountPaise)}</strong>
+            <button type="button" class="icon-btn" data-del-debt-entry="${esc(e.id)}" title="Delete entry">${icon('trash', 14)}</button>
+          </div>
+        </div>
+      `).join('') : '<div class="muted text-sm">No entries yet.</div>'}
+    </div>
+  `);
+
+  document.getElementById('closeDebtHistBtn').onclick = closeModal;
+  document.querySelectorAll('[data-del-debt-entry]').forEach((btn) => {
+    btn.onclick = () => {
+      store.deleteDebtEntry(person.id, btn.dataset.delDebtEntry);
+      const stillExists = (store.data.debtManager || []).some((p) => p.id === person.id);
+      if (stillExists) openDebtHistoryModal(person.id);
+      else closeModal();
+      showToast('Deleted debt entry');
+    };
+  });
+}
+
+function triggerImportDebtJson() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const res = store.importDebtPeople(parsed, false);
+      if (!res.peopleCount) {
+        showToast('No debt records found in JSON file');
+        return;
+      }
+      showToast(`Imported ${res.peopleCount} people (${res.entryCount} entries) into Debt Manager`);
+    } catch (err) {
+      showToast(`Import failed: ${err.message || 'Invalid JSON'}`);
+    }
+  };
+  input.click();
+}
+
 /* ---------------- Bootstrap ---------------- */
+document.addEventListener('input', (e) => {
+  if (e.target && e.target.id === 'debtSearchInput') {
+    store.debtSearch = e.target.value;
+    store.notify();
+    const el = document.getElementById('debtSearchInput');
+    if (el) {
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    }
+  }
+});
+
 
 document.documentElement.setAttribute('data-theme', store.getTheme());
 

@@ -193,6 +193,7 @@ object BackupAndCsvManager {
             runCatching {
                 val groups = SplitBillsStore.loadGroupsSuspend(context)
                 root.put("splitBills", JSONArray(SplitBillsStore.serializeGroupsJson(groups)))
+                root.put("debtManager", DebtManagerStore.exportPeopleJsonArray(context))
             }
             runCatching {
                 val mileageJson = MileageStore.exportSnapshotJsonSuspend(context)
@@ -228,7 +229,7 @@ object BackupAndCsvManager {
             digest.update('\n'.code.toByte())
         }
         // Include v11 secondary stores in checksum when present while staying backward-compatible with v4 backups
-        val optionalSecondaryKeys = listOf("recurringBills", "splitBills", "mileage", "businessKhataInventory")
+        val optionalSecondaryKeys = listOf("recurringBills", "splitBills", "mileage", "businessKhataInventory", "debtManager")
         for (k in optionalSecondaryKeys) {
             if (root.has(k)) {
                 val v = root.opt(k)?.toString() ?: ""
@@ -480,6 +481,13 @@ object BackupAndCsvManager {
                         val parsedGroups = SplitBillsStore.parseGroupsJson(sbArr.toString())
                         SplitBillsStore.replaceAllGroupsSuspend(context, parsedGroups)
                     }.onFailure { AppLogger.warn("SplitBills restore failed: ${it.message}", tag = "Restore") }
+                }
+            }
+            if (root.has("debtManager")) {
+                val dmArr = root.optJSONArray("debtManager")
+                if (dmArr != null) {
+                    runCatching { DebtManagerStore.importPeopleJsonArray(context, dmArr) }
+                        .onFailure { AppLogger.warn("DebtManager restore failed: ${it.message}", tag = "Restore") }
                 }
             }
             if (root.has("mileage")) {
