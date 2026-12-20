@@ -4,10 +4,10 @@ import {
   formatDateShort,
   formatDateTime,
   localDayKey,
-  iconForCategory,
   extractTags
 } from './state.js';
 import { getSavedOAuthClientId } from './crypto-drive.js';
+import { icon, categoryBadge, categoryInlineIcon } from './icons.js';
 
 export function esc(str) {
   return String(str ?? '')
@@ -27,13 +27,14 @@ function getMonthRange(offsetMonths = 0) {
 function renderTxRow(tx, walletMap, catMap) {
   const w = walletMap.get(tx.walletId);
   const c = catMap.get(tx.categoryId);
+  const parent = c?.parentCategoryId ? catMap.get(c.parentCategoryId) : null;
   const sym = w?.currencySymbol || '₹';
   const cls = tx.type === 'INCOME' ? 'inc' : tx.type === 'TRANSFER' ? 'trn' : 'exp';
   const prefix = tx.type === 'INCOME' ? '+' : tx.type === 'TRANSFER' ? '⇄ ' : '-';
   const tags = extractTags(tx.note).map((t) => `#${t}`).join(' ');
   return `
     <div class="tx-row" data-edit-tx="${tx.id}">
-      <div class="tx-icon">${iconForCategory(c)}</div>
+      ${categoryBadge(c, parent, 40)}
       <div class="tx-body">
         <div class="tx-title">${esc(tx.title)}</div>
         <div class="tx-meta">${esc(store.getCategoryDisplay(tx.categoryId))} • ${esc(w?.name || 'Account')} • ${esc(formatDateTime(tx.dateMillis))}${tags ? ' • ' + esc(tags) : ''}</div>
@@ -43,11 +44,14 @@ function renderTxRow(tx, walletMap, catMap) {
   `;
 }
 
-function renderGroupedTransactions(txs, walletMap, catMap, limit = 60) {
+function renderGroupedTransactions(txs, walletMap, catMap, limit = 60, groupByDay = true) {
   if (!txs.length) {
     return `<div class="empty-state"><h3>No transactions in this view</h3><p>Add an entry or connect your Google Drive vault to load your ledger.</p></div>`;
   }
   const sliced = txs.slice(0, limit);
+  if (!groupByDay) {
+    return `<div class="day-group">${sliced.map((t) => renderTxRow(t, walletMap, catMap)).join('')}</div>`;
+  }
   const groups = new Map();
   for (const tx of sliced) {
     const key = localDayKey(tx.dateMillis);
@@ -85,17 +89,20 @@ export function renderHomeView() {
 
   if (wallets.length === 0 && allTxs.length === 0) {
     return `
-      <div class="card" style="padding:32px; text-align:center;">
+      <div class="card" style="padding:36px 28px; text-align:center;">
+        <div style="width:52px;height:52px;border-radius:16px;background:var(--surface-primary-tint);color:var(--primary);display:inline-grid;place-items:center;margin-bottom:14px;">
+          ${icon('cloud', 26)}
+        </div>
         <h2 style="margin:0 0 8px; font-size:24px; letter-spacing:-0.025em;">Your private LedgeKit vault, right in the browser</h2>
         <p style="margin:0 auto 22px; max-width:560px; color:var(--text-secondary);">
-          Zero servers and zero client data stored by us. Connect your Google Drive to load
+          Zero servers and zero client data stored by us. Sign in with your Google Account to load
           <code>ledgekit-backup.json</code> directly from your private <code>appDataFolder</code>,
           import a local backup file, or explore with a sample ledger.
         </p>
         <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-          <button class="btn btn-primary" data-action="open-drive-modal">Connect Google Drive</button>
-          <button class="btn btn-tonal" data-action="open-local-import">Import local .json backup</button>
-          <button class="btn btn-outline" data-action="load-demo">Try interactive demo</button>
+          <button class="btn btn-primary" data-action="open-drive-modal">${icon('cloud', 16)} Connect Google Drive</button>
+          <button class="btn btn-tonal" data-action="open-local-import">${icon('upload', 16)} Import local .json backup</button>
+          <button class="btn btn-outline" data-action="load-demo">${icon('sparkles', 16)} Try interactive demo</button>
         </div>
       </div>
     `;
@@ -104,6 +111,7 @@ export function renderHomeView() {
   const totalBal = store.getTotalBalancePaise();
   const { start: monthStart, end: monthEnd } = getMonthRange(0);
   const now = Date.now();
+  const { lent, borrowed } = store.getLentBorrowedTotals();
 
   const monthlyBudget = store.data.budgets.find((b) => b.categoryId == null) || store.data.budgets[0];
   const monthExpenses = allTxs
@@ -119,17 +127,15 @@ export function renderHomeView() {
   const budgetStatusClass = pct >= 100 ? 'pill-error' : pct >= 80 ? 'pill-warning' : 'pill-success';
   const budgetStatusText = pct >= 100 ? 'Over budget' : pct >= 80 ? 'Watch pace' : 'On track';
 
-  // Upcoming future transactions
   const upcoming = allTxs.filter((t) => t.dateMillis > now).sort((a, b) => a.dateMillis - b.dateMillis);
   const recentPool = allTxs.filter((t) => t.dateMillis <= now);
 
-  // Category & Tag quick filters
   const parentCats = store.data.categories.filter((c) => !c.parentCategoryId && !c.isIncome);
   const tagCounts = new Map();
   recentPool.forEach((t) => extractTags(t.note).forEach((tg) => tagCounts.set(tg, (tagCounts.get(tg) || 0) + 1)));
   const topTags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
 
-  const feed = recentPool.filter((t) => {
+  let feed = recentPool.filter((t) => {
     if (store.homeCategoryId !== 'all') {
       const c = catMap.get(t.categoryId);
       const target = Number(store.homeCategoryId);
@@ -138,6 +144,10 @@ export function renderHomeView() {
     if (store.homeTag !== 'all' && !extractTags(t.note).includes(store.homeTag)) return false;
     return true;
   });
+
+  if (store.homeSort === 'oldest') feed = [...feed].sort((a, b) => a.dateMillis - b.dateMillis);
+  else if (store.homeSort === 'high') feed = [...feed].sort((a, b) => b.amountPaise - a.amountPaise);
+  else if (store.homeSort === 'low') feed = [...feed].sort((a, b) => a.amountPaise - b.amountPaise);
 
   const walletCards = `
     <button class="wallet-card ${store.selectedWalletId === 'all' ? 'selected' : ''}" data-select-wallet="all">
@@ -165,55 +175,84 @@ export function renderHomeView() {
   `;
 
   return `
-    <!-- Quick Module Shortcuts -->
+    <!-- Quick Module Shortcuts with Consistent SVG Icons -->
     <div class="chip-row">
-      <button class="chip" data-goto="networth">Net Worth</button>
-      <button class="chip" data-goto="ordervault">OrderVault (${store.data.vaultOrders.length})</button>
-      <button class="chip" data-goto="recurring">Recurring (${store.data.recurringBills.length})</button>
-      <button class="chip" data-goto="split">Split Bills</button>
-      <button class="chip" data-goto="tools">Weight & Fuel</button>
-      <button class="chip" data-action="open-accounts-modal">Manage Accounts</button>
-      <button class="chip" data-action="open-categories-modal">Categories</button>
+      <button class="chip" data-goto="networth">${icon('networth', 14)} Net Worth</button>
+      <button class="chip" data-goto="ordervault">${icon('ordervault', 14)} OrderVault (${store.data.vaultOrders.length})</button>
+      <button class="chip" data-goto="recurring">${icon('recurring', 14)} Recurring (${store.data.recurringBills.length})</button>
+      <button class="chip" data-goto="split">${icon('split', 14)} Split Bills</button>
+      <button class="chip" data-goto="tools">${icon('fuel', 14)} Weight &amp; Fuel</button>
+      <button class="chip" data-action="open-accounts-modal">${icon('wallet', 14)} Manage Accounts</button>
+      <button class="chip" data-action="open-categories-modal">${icon('folder', 14)} Categories</button>
     </div>
 
     <!-- Wallet Strip -->
     <div class="wallet-strip">${walletCards}</div>
 
-    <!-- Monthly Budget Hero Card (click -> Insights This Month) -->
-    <div class="card card-interactive" data-action="open-month-insights">
-      <div class="card-header" style="margin-bottom:8px;">
-        <div>
-          <h2 class="card-title">${esc(monthlyBudget?.name || 'Monthly budget')}</h2>
-          <div class="card-sub">Click card to open this month's Insights</div>
-        </div>
-        <span class="pill ${budgetStatusClass}">${budgetStatusText}</span>
-      </div>
-      <div class="budget-hero">
-        <div>
-          <div class="budget-amount num">${formatINR(monthExpenses)}</div>
-          <div class="budget-meta">of ${formatINR(limitPaise)} • Left ${formatINR(leftPaise)}</div>
-          <div class="budget-segments">
-            ${[0, 1, 2, 3, 4].map((i) => {
-              const segPct = Math.max(0, Math.min(100, (pct - i * 20) * 5));
-              const fillCls = pct >= 100 ? 'over' : pct >= 80 ? 'warn' : '';
-              return `<div class="budget-seg"><div class="budget-seg-fill ${fillCls}" style="width:${segPct}%"></div></div>`;
-            }).join('')}
+    <!-- Desktop 2-Column Bento: Monthly Budget Hero + Lent/Borrowed & Net Balance Sparkline -->
+    <div class="bento-home">
+      <div class="card card-interactive" data-action="open-month-insights">
+        <div class="card-header" style="margin-bottom:8px;">
+          <div>
+            <h2 class="card-title">${esc(monthlyBudget?.name || 'Monthly budget')}</h2>
+            <div class="card-sub">Click to open this month's Insights</div>
           </div>
-          <div class="budget-allowance-bar">
-            <div>
-              <div style="font-size:12px; color:var(--text-tertiary);">Daily allowance • ${daysLeft} days left</div>
-              <div style="font-size:14.5px; font-weight:800;" class="num">${formatINR(dailySafe)}/day safe spend</div>
+          <span class="pill ${budgetStatusClass}">${budgetStatusText}</span>
+        </div>
+        <div class="budget-hero">
+          <div>
+            <div class="budget-amount num">${formatINR(monthExpenses)}</div>
+            <div class="budget-meta">of ${formatINR(limitPaise)} • Left ${formatINR(leftPaise)}</div>
+            <div class="budget-segments">
+              ${[0, 1, 2, 3, 4].map((i) => {
+                const segPct = Math.max(0, Math.min(100, (pct - i * 20) * 5));
+                const fillCls = pct >= 100 ? 'over' : pct >= 80 ? 'warn' : '';
+                return `<div class="budget-seg"><div class="budget-seg-fill ${fillCls}" style="width:${segPct}%"></div></div>`;
+              }).join('')}
             </div>
-            <button class="btn btn-primary btn-sm" data-goto="activity" onclick="event.stopPropagation()">Activity</button>
+            <div class="budget-allowance-bar">
+              <div>
+                <div style="font-size:12px; color:var(--text-tertiary);">Daily allowance • ${daysLeft} days left</div>
+                <div style="font-size:14.5px; font-weight:800;" class="num">${formatINR(dailySafe)}/day safe spend</div>
+              </div>
+              <button class="btn btn-primary btn-sm" data-goto="activity" onclick="event.stopPropagation()">Activity</button>
+            </div>
+          </div>
+          <div class="ring-wrap" aria-label="${pct}% of budget spent">
+            <svg width="78" height="78" viewBox="0 0 72 72">
+              <circle cx="36" cy="36" r="30" fill="none" stroke="var(--surface-subtle)" stroke-width="6"></circle>
+              <circle cx="36" cy="36" r="30" fill="none" stroke="${pct >= 100 ? 'var(--error)' : 'var(--primary)'}" stroke-width="6" stroke-linecap="round"
+                stroke-dasharray="188.5" stroke-dashoffset="${ringOffset}" transform="rotate(-90 36 36)"></circle>
+            </svg>
+            <span class="ring-label">${pct}%</span>
           </div>
         </div>
-        <div class="ring-wrap" aria-label="${pct}% of budget spent">
-          <svg width="78" height="78" viewBox="0 0 72 72">
-            <circle cx="36" cy="36" r="30" fill="none" stroke="var(--surface-subtle)" stroke-width="6"></circle>
-            <circle cx="36" cy="36" r="30" fill="none" stroke="${pct >= 100 ? 'var(--error)' : 'var(--primary)'}" stroke-width="6" stroke-linecap="round"
-              stroke-dasharray="188.5" stroke-dashoffset="${ringOffset}" transform="rotate(-90 36 36)"></circle>
-          </svg>
-          <span class="ring-label">${pct}%</span>
+      </div>
+
+      <div class="bento-right">
+        <div class="lent-grid">
+          <div class="lent-card card-interactive" data-goto="networth">
+            <div class="lent-top">
+              <span>Lent</span>
+              <span class="pill pill-success">To receive</span>
+            </div>
+            <div class="lent-val" style="color:var(--success)">${formatINR(lent)}</div>
+          </div>
+          <div class="lent-card card-interactive" data-goto="networth">
+            <div class="lent-top">
+              <span>Borrowed</span>
+              <span class="pill pill-error">To pay</span>
+            </div>
+            <div class="lent-val" style="color:var(--error)">${formatINR(borrowed)}</div>
+          </div>
+        </div>
+
+        <div class="card card-interactive" style="padding:14px 16px; flex:1;" data-goto="insights">
+          <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px;">
+            <span style="font-size:13.5px; font-weight:700; color:var(--text-secondary);">Net balance</span>
+            <strong class="num" style="font-size:16px;">${formatINR(totalBal)}</strong>
+          </div>
+          <div class="sparkline-box"><canvas id="homeNetSparkline"></canvas></div>
         </div>
       </div>
     </div>
@@ -230,17 +269,25 @@ export function renderHomeView() {
       </div>
     ` : ''}
 
-    <!-- Recent Activity Filters + Feed -->
+    <!-- Recent Activity Filters + Sort + Feed -->
     <div>
-      <div class="card-header" style="margin-bottom:10px;">
+      <div class="card-header" style="margin-bottom:10px; flex-wrap:wrap;">
         <h2 class="card-title" style="font-size:17px;">Recent activity</h2>
-        <button class="btn btn-tonal btn-sm" data-goto="insights">View Insights</button>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <select class="wallet-select" id="homeSortSelect" aria-label="Sort transactions">
+            <option value="newest" ${store.homeSort === 'newest' ? 'selected' : ''}>Date: Newest ↓</option>
+            <option value="oldest" ${store.homeSort === 'oldest' ? 'selected' : ''}>Date: Oldest ↑</option>
+            <option value="high" ${store.homeSort === 'high' ? 'selected' : ''}>Amount: High → Low</option>
+            <option value="low" ${store.homeSort === 'low' ? 'selected' : ''}>Amount: Low → High</option>
+          </select>
+          <button class="btn btn-tonal btn-sm" data-goto="insights">${icon('insights', 14)} Insights</button>
+        </div>
       </div>
       <div class="chip-row" style="margin-bottom:8px;">
         <button class="chip ${store.homeCategoryId === 'all' ? 'primary-active' : ''}" data-home-cat="all">All</button>
         ${parentCats.map((c) => `
           <button class="chip ${String(store.homeCategoryId) === String(c.id) ? 'primary-active' : ''}" data-home-cat="${c.id}">
-            ${iconForCategory(c)} ${esc(c.name)}
+            ${categoryInlineIcon(c, null, 14)} ${esc(c.name)}
           </button>
         `).join('')}
       </div>
@@ -252,7 +299,7 @@ export function renderHomeView() {
           `).join('')}
         </div>
       ` : ''}
-      ${renderGroupedTransactions(feed, walletMap, catMap, 45)}
+      ${renderGroupedTransactions(feed, walletMap, catMap, 45, store.homeSort === 'newest' || store.homeSort === 'oldest')}
     </div>
   `;
 }
@@ -263,7 +310,6 @@ export function renderActivityView() {
   const catMap = store.getCategoryMap();
   const baseTxs = store.getFilteredTransactions();
 
-  // Build 7-day strip ending today
   const today = new Date();
   const weekDays = [];
   const activeDaySet = new Set(baseTxs.map((t) => localDayKey(t.dateMillis)));
@@ -279,11 +325,16 @@ export function renderActivityView() {
   }
 
   const now = new Date();
+  const q = (store.activitySearch || '').trim().toLowerCase();
   const filtered = baseTxs.filter((t) => {
     if (store.activityCategoryId !== 'all') {
       const c = catMap.get(t.categoryId);
       const target = Number(store.activityCategoryId);
       if (t.categoryId !== target && c?.parentCategoryId !== target) return false;
+    }
+    if (q) {
+      const hay = `${t.title} ${t.note} ${store.getCategoryDisplay(t.categoryId)}`.toLowerCase();
+      if (!hay.includes(q)) return false;
     }
     if (store.activityPeriod === 'daily') return localDayKey(t.dateMillis) === store.activitySelectedDay;
     if (store.activityPeriod === 'weekly') return t.dateMillis >= Date.now() - 7 * 86400000;
@@ -306,7 +357,7 @@ export function renderActivityView() {
           <h2 class="card-title">${now.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</h2>
           <div class="card-sub">${filtered.length} matching entries</div>
         </div>
-        <button class="btn btn-tonal btn-sm" data-action="activity-show-insights">Show Insights</button>
+        <button class="btn btn-tonal btn-sm" data-action="activity-show-insights">${icon('insights', 14)} Show Insights</button>
       </div>
       <div class="week-strip">
         ${weekDays.map((d) => `
@@ -327,29 +378,23 @@ export function renderActivityView() {
           </button>
         `).join('')}
       </div>
-      <select class="wallet-select" id="activityCatFilter" aria-label="Filter by category">
-        <option value="all">All Categories</option>
-        ${store.data.categories.map((c) => `
-          <option value="${c.id}" ${String(store.activityCategoryId) === String(c.id) ? 'selected' : ''}>
-            ${esc(store.getCategoryDisplay(c.id))}
-          </option>
-        `).join('')}
-      </select>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; flex:1; justify-content:flex-end;">
+        <input class="input" id="activitySearchInput" style="max-width:220px; padding:7px 11px;" placeholder="Filter title or #tag…" value="${esc(store.activitySearch)}" />
+        <select class="wallet-select" id="activityCatFilter" aria-label="Filter by category">
+          <option value="all">All Categories</option>
+          ${store.data.categories.map((c) => `
+            <option value="${c.id}" ${String(store.activityCategoryId) === String(c.id) ? 'selected' : ''}>
+              ${esc(store.getCategoryDisplay(c.id))}
+            </option>
+          `).join('')}
+        </select>
+      </div>
     </div>
 
     <div class="summary-strip">
-      <div>
-        <div class="summary-lbl">Expenses</div>
-        <div class="summary-val" style="color:var(--error)">-${formatINR(exp)}</div>
-      </div>
-      <div>
-        <div class="summary-lbl">Income</div>
-        <div class="summary-val" style="color:var(--success)">+${formatINR(inc)}</div>
-      </div>
-      <div>
-        <div class="summary-lbl">Net</div>
-        <div class="summary-val">${formatINR(net, '₹', true)}</div>
-      </div>
+      <div><div class="summary-lbl">Expenses</div><div class="summary-val" style="color:var(--error)">-${formatINR(exp)}</div></div>
+      <div><div class="summary-lbl">Income</div><div class="summary-val" style="color:var(--success)">+${formatINR(inc)}</div></div>
+      <div><div class="summary-lbl">Net</div><div class="summary-val">${formatINR(net, '₹', true)}</div></div>
     </div>
 
     ${renderGroupedTransactions(filtered, walletMap, catMap, 120)}
@@ -419,19 +464,19 @@ export function renderBudgetsView() {
   return `
     <div class="card-header">
       <h2 class="card-title" style="font-size:18px;">Monthly Budgets</h2>
-      <button class="btn btn-primary btn-sm" data-action="open-budget-modal">+ Add Budget</button>
+      <button class="btn btn-primary btn-sm" data-action="open-budget-modal">${icon('plus', 14)} Add Budget</button>
     </div>
     <div class="grid-2">${budgetsHtml}</div>
 
     <div class="card-header" style="margin-top:10px;">
       <h2 class="card-title" style="font-size:18px;">Savings Goals</h2>
-      <button class="btn btn-tonal btn-sm" data-action="open-goal-modal">+ Add Goal</button>
+      <button class="btn btn-tonal btn-sm" data-action="open-goal-modal">${icon('plus', 14)} Add Goal</button>
     </div>
     <div class="grid-2">${goalsHtml}</div>
   `;
 }
 
-/* =========================== 4. INSIGHTS VIEW (WITH INLINE CATEGORY TREE) =========================== */
+/* =========================== 4. INSIGHTS VIEW =========================== */
 export function getInsightsFilteredTxs() {
   const base = store.getFilteredTransactions();
   const now = new Date();
@@ -462,7 +507,6 @@ export function renderInsightsView() {
   const totalExp = expenses.reduce((s, t) => s + t.amountPaise, 0);
   const totalInc = income.reduce((s, t) => s + t.amountPaise, 0);
 
-  // Build hierarchical category tree (Parent -> Subcategories)
   const parentMap = new Map();
   for (const tx of expenses) {
     const cat = catMap.get(tx.categoryId);
@@ -471,8 +515,8 @@ export function renderInsightsView() {
     if (!parentMap.has(pId)) {
       parentMap.set(pId, {
         id: pId,
+        cat: parent,
         name: parent?.name || 'Uncategorized',
-        icon: iconForCategory(parent),
         total: 0,
         count: 0,
         children: new Map()
@@ -485,7 +529,7 @@ export function renderInsightsView() {
     const childKey = cat && cat.parentCategoryId ? cat.id : `direct_${pId}`;
     const childName = cat && cat.parentCategoryId ? cat.name : `${pNode.name} (General)`;
     if (!pNode.children.has(childKey)) {
-      pNode.children.set(childKey, { name: childName, icon: iconForCategory(cat), total: 0, count: 0 });
+      pNode.children.set(childKey, { cat, parent, name: childName, total: 0, count: 0 });
     }
     const cNode = pNode.children.get(childKey);
     cNode.total += tx.amountPaise;
@@ -497,7 +541,6 @@ export function renderInsightsView() {
   let bodyHtml = '';
   if (store.insightsTab === 'overview') {
     bodyHtml = `
-      <!-- Spend Composition Hero -->
       <div class="card">
         <div class="card-header">
           <div>
@@ -509,7 +552,7 @@ export function renderInsightsView() {
             <button class="btn btn-outline btn-sm" data-action="tree-collapse-all">Collapse all</button>
           </div>
         </div>
-        <div style="display:flex; height:12px; border-radius:999px; overflow:hidden; background:var(--surface-subtle); margin-bottom:14px;">
+        <div style="display:flex; height:12px; border-radius:999px; overflow:hidden; background:var(--surface-subtle); margin-bottom:16px;">
           ${treeNodes.slice(0, 7).map((n, i) => {
             const w = totalExp > 0 ? (n.total / totalExp) * 100 : 0;
             return `<div style="width:${w.toFixed(2)}%; background:${palette[i % palette.length]}" title="${esc(n.name)}: ${formatINR(n.total)}"></div>`;
@@ -524,7 +567,7 @@ export function renderInsightsView() {
           return `
             <div class="tree-item">
               <div class="tree-parent" data-toggle-tree="${n.id}">
-                <div class="tx-icon">${n.icon}</div>
+                ${categoryBadge(n.cat, null, 38)}
                 <div style="flex:1; min-width:0;">
                   <div style="display:flex; justify-content:space-between; gap:8px;">
                     <strong>${esc(n.name)} <span style="font-size:12px; color:var(--text-tertiary); font-weight:600;">(${n.count})</span></strong>
@@ -532,7 +575,7 @@ export function renderInsightsView() {
                   </div>
                   <div class="tree-bar-track"><div class="tree-bar-fill" style="width:${pct}%; background:${color}"></div></div>
                 </div>
-                <span style="color:var(--text-tertiary); font-size:13px;">${isOpen ? '▾' : '▸'}</span>
+                <span style="color:var(--text-tertiary);">${icon(isOpen ? 'chevronDown' : 'chevronRight', 16)}</span>
               </div>
               ${isOpen ? `
                 <div class="tree-children">
@@ -540,9 +583,12 @@ export function renderInsightsView() {
                     const cPct = n.total > 0 ? Math.round((c.total / n.total) * 100) : 0;
                     return `
                       <div class="tree-child-row">
-                        <div>
-                          <div style="font-size:13.5px; font-weight:700;">${c.icon} ${esc(c.name)}</div>
-                          <div style="font-size:11.5px; color:var(--text-tertiary);">${c.count} tx • ${cPct}% of ${esc(n.name)}</div>
+                        <div style="display:flex; align-items:center; gap:9px;">
+                          ${categoryBadge(c.cat, c.parent, 30)}
+                          <div>
+                            <div style="font-size:13.5px; font-weight:700;">${esc(c.name)}</div>
+                            <div style="font-size:11.5px; color:var(--text-tertiary);">${c.count} tx • ${cPct}% of ${esc(n.name)}</div>
+                          </div>
                         </div>
                         <strong class="num" style="font-size:13.5px;">${formatINR(c.total)}</strong>
                       </div>
@@ -550,7 +596,7 @@ export function renderInsightsView() {
                   }).join('')}
                   <div class="tree-footer">
                     <span>Avg ${formatINR(avg)} / tx</span>
-                    <button class="btn btn-tonal btn-sm" data-inspect-cat="${n.id}">Inspect all ${n.count} tx ›</button>
+                    <button class="btn btn-tonal btn-sm" data-inspect-cat="${n.id}">Inspect all ${n.count} tx ${icon('chevronRight', 13)}</button>
                   </div>
                 </div>
               ` : ''}
@@ -571,8 +617,7 @@ export function renderInsightsView() {
         <div class="chart-box"><canvas id="insightsTrendChart"></canvas></div>
       </div>
     `;
-  } else {
-    // Top Merchants & Items
+  } else if (store.insightsTab === 'items') {
     const merchantMap = new Map();
     for (const tx of expenses) {
       const k = tx.title.trim();
@@ -581,11 +626,11 @@ export function renderInsightsView() {
       cur.count += 1;
       merchantMap.set(k, cur);
     }
-    const topMerchants = [...merchantMap.values()].sort((a, b) => b.total - a.total).slice(0, 20);
+    const topMerchants = [...merchantMap.values()].sort((a, b) => b.total - a.total).slice(0, 25);
     bodyHtml = `
       <div class="card">
         <div class="card-header">
-          <h3 class="card-title">Top merchants & items</h3>
+          <h3 class="card-title">Top merchants &amp; titles</h3>
           <span class="pill pill-neutral">${topMerchants.length} shown</span>
         </div>
         <div style="display:flex; flex-direction:column; gap:8px;">
@@ -598,6 +643,45 @@ export function renderInsightsView() {
               <div class="tx-amount-pill exp">-${formatINR(m.total)}</div>
             </div>
           `).join('') || '<p style="color:var(--text-tertiary)">No items in this range.</p>'}
+        </div>
+      </div>
+    `;
+  } else {
+    // OrderVault Items Tree (parsed from itemsSummary across all OrderVault orders)
+    const orders = store.data.vaultOrders || [];
+    const itemMap = new Map();
+    orders.forEach((o) => {
+      const parts = String(o.itemsSummary || '').split(/[,;•]+/).map((s) => s.replace(/^\d+\s*x\s*/i, '').trim()).filter((s) => s.length >= 2);
+      if (!parts.length) return;
+      const share = Math.round(Number(o.amountPaise || 0) / parts.length);
+      parts.forEach((p) => {
+        const key = p.toLowerCase();
+        const cur = itemMap.get(key) || { name: p, count: 0, total: 0, platforms: new Set() };
+        cur.count += 1;
+        cur.total += share;
+        if (o.platform) cur.platforms.add(o.platform);
+        itemMap.set(key, cur);
+      });
+    });
+    const topItems = [...itemMap.values()].sort((a, b) => b.count - a.count || b.total - a.total).slice(0, 30);
+    bodyHtml = `
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">OrderVault Items Breakdown</h3>
+            <div class="card-sub">Most frequently ordered items across ${orders.length} captured orders</div>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          ${topItems.map((it) => `
+            <div class="tx-row" style="cursor:default;">
+              <div class="tx-body">
+                <div class="tx-title">${esc(it.name)}</div>
+                <div class="tx-meta">Ordered ${it.count}× • ${esc([...it.platforms].join(', '))}</div>
+              </div>
+              <div class="tx-amount-pill exp">~${formatINR(it.total)}</div>
+            </div>
+          `).join('') || '<p style="color:var(--text-tertiary)">No item summaries available yet.</p>'}
         </div>
       </div>
     `;
@@ -617,7 +701,7 @@ export function renderInsightsView() {
         `).join('')}
       </div>
       <div class="segmented">
-        ${[['overview', 'Overview Tree'], ['trends', 'Trends'], ['items', 'Items']].map(([k, lbl]) => `
+        ${[['overview', 'Overview Tree'], ['trends', 'Trends'], ['items', 'Merchants'], ['ov_items', 'Items Tree']].map(([k, lbl]) => `
           <button class="seg-btn ${store.insightsTab === k ? 'active' : ''}" data-ins-tab="${k}">${lbl}</button>
         `).join('')}
       </div>
@@ -646,42 +730,104 @@ export function renderOrderVaultView() {
   const totalPaise = filtered.reduce((s, o) => s + Number(o.amountPaise || 0), 0);
   const avgPaise = filtered.length ? Math.round(totalPaise / filtered.length) : 0;
 
+  let bodyHtml = '';
+  if (store.orderVaultTab === 'insights') {
+    const byPlat = new Map();
+    const byRest = new Map();
+    filtered.forEach((o) => {
+      const p = o.platform || 'Other';
+      const cp = byPlat.get(p) || { name: p, total: 0, count: 0 };
+      cp.total += Number(o.amountPaise || 0);
+      cp.count += 1;
+      byPlat.set(p, cp);
+
+      const r = o.restaurant || 'Merchant';
+      const cr = byRest.get(r) || { name: r, total: 0, count: 0 };
+      cr.total += Number(o.amountPaise || 0);
+      cr.count += 1;
+      byRest.set(r, cr);
+    });
+    const platList = [...byPlat.values()].sort((a, b) => b.total - a.total);
+    const restList = [...byRest.values()].sort((a, b) => b.total - a.total).slice(0, 15);
+    bodyHtml = `
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header"><h3 class="card-title">Spend by Platform</h3></div>
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            ${platList.map((p) => {
+              const pct = totalPaise > 0 ? Math.round((p.total / totalPaise) * 100) : 0;
+              return `
+                <div>
+                  <div style="display:flex; justify-content:space-between; font-size:13.5px; margin-bottom:4px;">
+                    <strong>${esc(p.name)} <span style="color:var(--text-tertiary); font-weight:600;">(${p.count})</span></strong>
+                    <strong class="num">${formatINR(p.total)} (${pct}%)</strong>
+                  </div>
+                  <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3 class="card-title">Top Merchants / Restaurants</h3></div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            ${restList.map((r) => `
+              <div style="display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px solid var(--border); font-size:13.5px;">
+                <span>${esc(r.name)} <span style="color:var(--text-tertiary);">(${r.count})</span></span>
+                <strong class="num">${formatINR(r.total)}</strong>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  } else {
+    bodyHtml = `
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        ${filtered.length ? filtered.slice(0, 80).map((o) => `
+          <div class="card" style="padding:14px 16px;">
+            <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start;">
+              <div>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span class="pill pill-primary">${esc(o.platform || 'Order')}</span>
+                  <strong>${esc(o.restaurant || 'Merchant')}</strong>
+                  ${o.district ? `<span class="pill pill-neutral">${esc(o.district)}</span>` : ''}
+                </div>
+                <div style="font-size:13px; color:var(--text-secondary); margin-top:6px;">${esc(o.itemsSummary || 'Order details captured via LedgeKit Android')}</div>
+                <div style="font-size:11.5px; color:var(--text-tertiary); margin-top:4px;">${formatDateTime(o.dateMillis || Date.now())} • ${esc(o.status || 'Delivered')}</div>
+              </div>
+              <div class="tx-amount-pill exp">${formatINR(o.amountPaise || 0)}</div>
+            </div>
+          </div>
+        `).join('') : `<div class="empty-state"><h3>No OrderVault records</h3><p>Sync from Google Drive after capturing Zomato, Swiggy, Amazon, Zepto, or Pluxee orders on LedgeKit Android.</p></div>`}
+      </div>
+    `;
+  }
+
   return `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+      <div class="segmented">
+        <button class="seg-btn ${store.orderVaultTab === 'orders' ? 'active' : ''}" data-ov-tab="orders">Orders (${filtered.length})</button>
+        <button class="seg-btn ${store.orderVaultTab === 'insights' ? 'active' : ''}" data-ov-tab="insights">Platform Insights</button>
+      </div>
+      <input class="input" id="ovSearchInput" style="max-width:260px; padding:8px 12px;" placeholder="Search items or restaurant…" value="${esc(store.orderVaultSearch)}" />
+    </div>
+
     <div class="summary-strip">
       <div><div class="summary-lbl">Orders</div><div class="summary-val">${filtered.length}</div></div>
       <div><div class="summary-lbl">Total Spend</div><div class="summary-val" style="color:var(--error)">${formatINR(totalPaise)}</div></div>
       <div><div class="summary-lbl">Avg Order</div><div class="summary-val">${formatINR(avgPaise)}</div></div>
     </div>
 
-    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-      <div class="chip-row" style="flex:1;">
-        ${platforms.map((p) => `
-          <button class="chip ${store.orderVaultPlatform === p ? 'active' : ''}" data-ov-platform="${esc(p)}">
-            ${p === 'all' ? 'All Platforms' : esc(p)}
-          </button>
-        `).join('')}
-      </div>
-      <input class="input" id="ovSearchInput" style="max-width:260px;" placeholder="Search items or restaurant…" value="${esc(store.orderVaultSearch)}" />
+    <div class="chip-row">
+      ${platforms.map((p) => `
+        <button class="chip ${store.orderVaultPlatform === p ? 'active' : ''}" data-ov-platform="${esc(p)}">
+          ${p === 'all' ? 'All Platforms' : esc(p)}
+        </button>
+      `).join('')}
     </div>
 
-    <div style="display:flex; flex-direction:column; gap:10px;">
-      ${filtered.length ? filtered.slice(0, 80).map((o) => `
-        <div class="card" style="padding:14px 16px;">
-          <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start;">
-            <div>
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <span class="pill pill-primary">${esc(o.platform || 'Order')}</span>
-                <strong>${esc(o.restaurant || 'Merchant')}</strong>
-                ${o.district ? `<span class="pill pill-neutral">${esc(o.district)}</span>` : ''}
-              </div>
-              <div style="font-size:13px; color:var(--text-secondary); margin-top:6px;">${esc(o.itemsSummary || 'Order details captured via LedgeKit Android')}</div>
-              <div style="font-size:11.5px; color:var(--text-tertiary); margin-top:4px;">${formatDateTime(o.dateMillis || Date.now())} • ${esc(o.status || 'Delivered')}</div>
-            </div>
-            <div class="tx-amount-pill exp">${formatINR(o.amountPaise || 0)}</div>
-          </div>
-        </div>
-      `).join('') : `<div class="empty-state"><h3>No OrderVault records</h3><p>Sync from Google Drive after capturing Zomato, Swiggy, Amazon, Zepto, or Pluxee orders on LedgeKit Android.</p></div>`}
-    </div>
+    ${bodyHtml}
   `;
 }
 
@@ -692,10 +838,10 @@ export function renderRecurringView() {
   return `
     <div class="card-header">
       <div>
-        <h2 class="card-title" style="font-size:18px;">Recurring Bills & Subscriptions</h2>
+        <h2 class="card-title" style="font-size:18px;">Recurring Bills &amp; Subscriptions</h2>
         <div class="card-sub">Estimated monthly commitment: <strong class="num">${formatINR(monthlyTotal)}</strong></div>
       </div>
-      <button class="btn btn-primary btn-sm" data-action="open-recurring-modal">+ Add Bill</button>
+      <button class="btn btn-primary btn-sm" data-action="open-recurring-modal">${icon('plus', 14)} Add Bill</button>
     </div>
     <div class="grid-2">
       ${bills.length ? bills.map((b) => `
@@ -726,7 +872,7 @@ export function renderSplitView() {
         <h2 class="card-title" style="font-size:18px;">Split Bills</h2>
         <div class="card-sub">Track shared trips, outings, and roommate expenses</div>
       </div>
-      <button class="btn btn-primary btn-sm" data-action="open-split-group-modal">+ New Group</button>
+      <button class="btn btn-primary btn-sm" data-action="open-split-group-modal">${icon('plus', 14)} New Group</button>
     </div>
     <div style="display:flex; flex-direction:column; gap:14px;">
       ${groups.length ? groups.map((g) => {
@@ -743,7 +889,7 @@ export function renderSplitView() {
                 <h3 class="card-title">${esc(g.name)}</h3>
                 <div class="card-sub">${members.length} members • Total ${formatINR(total)} (${formatINR(share)}/person)</div>
               </div>
-              <button class="btn btn-tonal btn-sm" data-add-split-exp="${esc(g.id)}">+ Add Expense</button>
+              <button class="btn btn-tonal btn-sm" data-add-split-exp="${esc(g.id)}">${icon('plus', 14)} Add Expense</button>
             </div>
             <div class="chip-row" style="margin-bottom:12px;">
               ${members.map((m) => {
@@ -779,11 +925,11 @@ export function renderNetWorthView() {
       <div class="card-header">
         <div>
           <h2 class="card-title">Combined Net Worth</h2>
-          <div class="card-sub">Live sum across all ${store.data.wallets.length} accounts</div>
+          <div class="card-sub">Live sum across all ${store.data.wallets.length} accounts (excluding future upcoming entries)</div>
         </div>
-        <button class="btn btn-outline btn-sm" data-action="open-accounts-modal">Manage Accounts</button>
+        <button class="btn btn-outline btn-sm" data-action="open-accounts-modal">${icon('wallet', 14)} Manage Accounts</button>
       </div>
-      <div style="font-size:32px; font-weight:800; letter-spacing:-0.03em;" class="num ${totalNet < 0 ? '' : ''}">${formatINR(totalNet)}</div>
+      <div style="font-size:32px; font-weight:800; letter-spacing:-0.03em;" class="num">${formatINR(totalNet)}</div>
       <div class="wallet-strip" style="margin-top:16px;">
         ${store.data.wallets.map((w) => {
           const bal = store.getWalletBalancePaise(w.id);
@@ -845,10 +991,10 @@ export function renderToolsView() {
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Weight & BMI Tracker</h2>
+            <h2 class="card-title">Weight &amp; BMI Tracker</h2>
             <div class="card-sub">Height ${wt.heightCm || 173} cm • Target ${wt.targetKg || 70} kg</div>
           </div>
-          <button class="btn btn-primary btn-sm" data-action="open-weight-modal">+ Log Weight</button>
+          <button class="btn btn-primary btn-sm" data-action="open-weight-modal">${icon('plus', 14)} Log Weight</button>
         </div>
         <div class="summary-strip" style="margin-bottom:14px;">
           <div><div class="summary-lbl">Latest</div><div class="summary-val">${latest ? latest.weightKg + ' kg' : '—'}</div></div>
@@ -868,10 +1014,10 @@ export function renderToolsView() {
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Fuel & Mileage Calculator</h2>
-            <div class="card-sub">Real-world efficiency & running cost</div>
+            <h2 class="card-title">Fuel &amp; Mileage Calculator</h2>
+            <div class="card-sub">Real-world efficiency &amp; running cost</div>
           </div>
-          <button class="btn btn-tonal btn-sm" data-action="open-fuel-modal">+ Log Fill-up</button>
+          <button class="btn btn-tonal btn-sm" data-action="open-fuel-modal">${icon('plus', 14)} Log Fill-up</button>
         </div>
         <div class="summary-strip" style="margin-bottom:14px;">
           <div><div class="summary-lbl">Mileage</div><div class="summary-val">${kmPerL}</div></div>
@@ -899,12 +1045,11 @@ export function renderSyncView() {
   const selectedCount = candidates.filter((c) => c.selected).length;
 
   return `
-    <!-- Google Drive Zero-Server Vault Card -->
     <div class="card">
       <div class="card-header">
         <div>
           <h2 class="card-title">Google Drive Vault (Zero-Server Sync)</h2>
-          <div class="card-sub">Reads & writes <code>ledgekit-backup.json</code> directly from your private Google Drive <code>appDataFolder</code>. No LedgeKit backend exists.</div>
+          <div class="card-sub">Reads &amp; writes <code>ledgekit-backup.json</code> directly from your private Google Drive <code>appDataFolder</code>.</div>
         </div>
         <span class="pill ${d.connected ? 'pill-success' : 'pill-warning'}">${d.connected ? 'Connected' : 'Not connected'}</span>
       </div>
@@ -919,8 +1064,8 @@ export function renderSyncView() {
             </div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn btn-tonal btn-sm" data-action="drive-pull">Pull from Drive</button>
-            <button class="btn btn-primary btn-sm" data-action="drive-push">Push to Drive</button>
+            <button class="btn btn-tonal btn-sm" data-action="drive-pull">${icon('download', 14)} Pull from Drive</button>
+            <button class="btn btn-primary btn-sm" data-action="drive-push">${icon('upload', 14)} Push to Drive</button>
             <button class="btn btn-outline btn-sm" data-action="drive-disconnect">Disconnect</button>
           </div>
         </div>
@@ -931,28 +1076,26 @@ export function renderSyncView() {
             Continue with Google Account
           </button>
           ${!clientId ? `
-            <details style="font-size:12.5px; color:var(--text-secondary); background:var(--surface-secondary); padding:10px 12px; border-radius:12px;">
-              <summary style="cursor:pointer; font-weight:700; color:var(--text);">One-time site owner setup (link Web App to LedgeKit's Google Cloud project)</summary>
-              <p style="margin:8px 0;">Browsers require your project's public Web OAuth Client ID once (with Authorized JavaScript Origin <code>${esc(window.location.origin)}</code>) so Google opens the exact same <code>appDataFolder</code> as LedgeKit Android.</p>
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <input class="input" id="oauthClientIdInput" style="flex:1; min-width:220px;"
-                  placeholder="Paste public Web Client ID (…apps.googleusercontent.com)" value="${esc(clientId)}" />
-                <button class="btn btn-tonal btn-sm" data-action="drive-connect">Save & Sign in</button>
-              </div>
-            </details>
+            <div style="font-size:12.5px; color:var(--text-secondary);">Web OAuth Client ID is not configured.</div>
           ` : ''}
         </div>
       `}
 
+      <div class="grid-4" style="margin-bottom:14px;">
+        <div class="lent-card"><div class="summary-lbl">Transactions</div><div class="lent-val">${store.data.transactions.length}</div></div>
+        <div class="lent-card"><div class="summary-lbl">Wallets</div><div class="lent-val">${store.data.wallets.length}</div></div>
+        <div class="lent-card"><div class="summary-lbl">Categories</div><div class="lent-val">${store.data.categories.length}</div></div>
+        <div class="lent-card"><div class="summary-lbl">OrderVault</div><div class="lent-val">${store.data.vaultOrders.length}</div></div>
+      </div>
+
       <div style="display:flex; gap:10px; flex-wrap:wrap; padding-top:12px; border-top:1px solid var(--border);">
-        <button class="btn btn-outline btn-sm" data-action="open-local-import">Import local .json backup</button>
-        <button class="btn btn-outline btn-sm" data-action="export-json">Download .json backup</button>
-        <button class="btn btn-outline btn-sm" data-action="export-csv">Export .csv ledger</button>
-        <button class="btn btn-outline btn-sm" data-action="load-demo">Load demo ledger</button>
+        <button class="btn btn-outline btn-sm" data-action="open-local-import">${icon('upload', 14)} Import local .json</button>
+        <button class="btn btn-outline btn-sm" data-action="export-json">${icon('download', 14)} Download .json</button>
+        <button class="btn btn-outline btn-sm" data-action="export-csv">${icon('download', 14)} Export .csv</button>
+        <button class="btn btn-outline btn-sm" data-action="load-demo">${icon('sparkles', 14)} Load demo ledger</button>
       </div>
     </div>
 
-    <!-- Statement Paste & Same-Day Exact / ±₹10 Match Review -->
     <div class="card">
       <div class="card-header">
         <div>
@@ -964,7 +1107,7 @@ export function renderSyncView() {
         <textarea class="textarea" id="statementPasteBox" placeholder="Paste UPI SMS, bank statement lines, or CSV rows, e.g.&#10;20 Dec 2026 KONGU ₹35 Ref: 130235786587&#10;20 Dec 2026 Swiggy Dinner ₹275 Ref: 9988776655"></textarea>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn btn-primary btn-sm" data-action="parse-statement">Scan & Reconcile</button>
+        <button class="btn btn-primary btn-sm" data-action="parse-statement">Scan &amp; Reconcile</button>
         ${candidates.length ? `<button class="btn btn-tonal btn-sm" data-action="commit-statement" ${selectedCount === 0 ? 'disabled' : ''}>Add Selected (${selectedCount})</button>` : ''}
       </div>
 

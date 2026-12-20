@@ -782,3 +782,80 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   }
   .toast-host { bottom: 88px; right: 14px; left: 14px; }
 }
+
+/* Consistent SVG Icons & Semantic Category Badges */
+.lk-icon { display: inline-block; vertical-align: middle; flex-shrink: 0; }
+.nav-ic { width: 20px; height: 20px; display: inline-grid; place-items: center; flex-shrink: 0; }
+.btn-ic { display: inline-grid; place-items: center; }
+.privacy-note { display: flex; align-items: flex-start; gap: 6px; }
+.cat-badge {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+[data-theme="dark"] .cat-badge {
+  filter: saturate(0.95) brightness(0.92);
+}
+.cat-inline-ic {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Home Bento Grid: Monthly Budget (left) + Lent/Borrowed & Net Balance Sparkline (right) */
+.bento-home {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+.bento-right {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.lent-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.lent-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lent-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.lent-val {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.sparkline-box {
+  position: relative;
+  height: 112px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+@media (max-width: 960px) {
+  .bento-home { grid-template-columns: 1fr; }
+}

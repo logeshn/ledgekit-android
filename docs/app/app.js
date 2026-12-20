@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import {
   store,
   formatINR,
@@ -32,6 +33,7 @@ import {
 } from './views.js';
 
 let activeChart = null;
+let sparklineChart = null;
 
 /* ---------------- Toast & Modal Helpers ---------------- */
 
@@ -574,6 +576,76 @@ function openSimpleFormModal(title, fieldsHtml, onSubmit) {
 
 /* ---------------- Chart Rendering (Insights Trends) ---------------- */
 
+
+function hydrateStaticIcons() {
+  document.querySelectorAll('[data-icon]').forEach((el) => {
+    const size = Number(el.dataset.iconSize || 18);
+    el.innerHTML = icon(el.dataset.icon, size);
+  });
+  const openBtn = document.getElementById('openDrawerBtn');
+  if (openBtn) openBtn.innerHTML = icon('menu', 18);
+  const closeBtn = document.getElementById('closeDrawerBtn');
+  if (closeBtn) closeBtn.innerHTML = icon('close', 17);
+  const themeBtn = document.getElementById('themeToggleBtn');
+  if (themeBtn) themeBtn.innerHTML = icon(store.getTheme() === 'dark' ? 'sun' : 'moon', 17);
+}
+
+function mountHomeSparklineIfNeeded() {
+  if (sparklineChart) {
+    sparklineChart.destroy();
+    sparklineChart = null;
+  }
+  const canvas = document.getElementById('homeNetSparkline');
+  if (!canvas || !window.Chart) return;
+  const now = Date.now();
+  const txs = store.getFilteredTransactions().filter((t) => t.dateMillis <= now).sort((a, b) => a.dateMillis - b.dateMillis);
+  if (!txs.length) return;
+  let running = store.data.wallets
+    .filter((w) => store.selectedWalletId === 'all' || String(w.id) === String(store.selectedWalletId))
+    .reduce((s, w) => s + w.initialBalancePaise, 0);
+
+  const byMonth = new Map();
+  txs.forEach((t) => {
+    if (t.type === 'INCOME') running += t.amountPaise;
+    else if (t.type === 'EXPENSE') running -= t.amountPaise;
+    const d = new Date(t.dateMillis);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    byMonth.set(key, running / 100);
+  });
+  const labels = [...byMonth.keys()].slice(-12);
+  const values = labels.map((k) => byMonth.get(k));
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 110);
+  grad.addColorStop(0, 'rgba(47, 102, 232, 0.24)');
+  grad.addColorStop(1, 'rgba(47, 102, 232, 0.0)');
+
+  sparklineChart = new window.Chart(canvas, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        borderColor: '#2F66E8',
+        backgroundColor: grad,
+        fill: true,
+        tension: 0.32,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        borderWidth: 2.2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { display: false },
+        y: { display: false }
+      }
+    }
+  });
+}
+
 function mountInsightsChartIfNeeded() {
   if (activeChart) {
     activeChart.destroy();
@@ -629,7 +701,12 @@ function render() {
   document.getElementById('topbarDate').textContent = new Date().toLocaleDateString('en-IN', {
     weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
   });
-  document.getElementById('topbarTitle').textContent = ROUTE_TITLES[store.route] || 'LedgeKit';
+  const hr = new Date().getHours();
+  const greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+  document.getElementById('topbarDate').textContent = `${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} • ${greet}`;
+  document.getElementById('topbarTitle').textContent = store.route === 'home' && store.drive.name ? store.drive.name : (ROUTE_TITLES[store.route] || 'LedgeKit');
+  const themeBtn = document.getElementById('themeToggleBtn');
+  if (themeBtn) themeBtn.innerHTML = icon(store.getTheme() === 'dark' ? 'sun' : 'moon', 17);
   document.getElementById('navTxCount').textContent = store.data.transactions.length;
   document.getElementById('navOrderCount').textContent = store.data.vaultOrders.length;
 
@@ -682,9 +759,18 @@ function render() {
   };
   main.innerHTML = (renderers[store.route] || renderHomeView)();
 
-  // Mount chart if on Insights -> Trends
-  if (store.route === 'insights' && store.insightsTab === 'trends') {
+  if (store.route === 'home') {
+    mountHomeSparklineIfNeeded();
+  } else if (store.route === 'insights' && store.insightsTab === 'trends') {
     mountInsightsChartIfNeeded();
+  }
+  const homeSort = document.getElementById('homeSortSelect');
+  if (homeSort) {
+    homeSort.onchange = () => { store.homeSort = homeSort.value; store.notify(); };
+  }
+  const actSearch = document.getElementById('activitySearchInput');
+  if (actSearch) {
+    actSearch.oninput = () => { store.activitySearch = actSearch.value; store.notify(); };
   }
 
   // Bind dynamic view inputs
@@ -712,7 +798,7 @@ function closeDrawer() {
 }
 
 document.addEventListener('click', (e) => {
-  const target = e.target.closest('[data-route], [data-goto], [data-action], [data-close-modal], [data-edit-tx], [data-select-wallet], [data-home-cat], [data-home-tag], [data-pick-day], [data-act-period], [data-ins-range], [data-ins-tab], [data-toggle-tree], [data-inspect-cat], [data-ov-platform], [data-del-budget], [data-pay-bill], [data-del-bill], [data-add-split-exp], [data-toggle-imp], [data-review-imp]');
+  const target = e.target.closest('[data-route], [data-goto], [data-action], [data-close-modal], [data-edit-tx], [data-select-wallet], [data-home-cat], [data-home-tag], [data-pick-day], [data-act-period], [data-ins-range], [data-ins-tab], [data-toggle-tree], [data-inspect-cat], [data-ov-platform], [data-ov-tab], [data-del-budget], [data-pay-bill], [data-del-bill], [data-add-split-exp], [data-toggle-imp], [data-review-imp]');
   if (!target) {
     if (e.target.id === 'modalHost') closeModal();
     return;
@@ -729,6 +815,7 @@ document.addEventListener('click', (e) => {
   if (target.dataset.insRange) { store.insightsRange = target.dataset.insRange; store.notify(); return; }
   if (target.dataset.insTab) { store.insightsTab = target.dataset.insTab; store.notify(); return; }
   if (target.dataset.ovPlatform) { store.orderVaultPlatform = target.dataset.ovPlatform; store.notify(); return; }
+  if (target.dataset.ovTab) { store.orderVaultTab = target.dataset.ovTab; store.notify(); return; }
 
   if (target.dataset.toggleTree) {
     const id = Number(target.dataset.toggleTree);
@@ -986,5 +1073,6 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+hydrateStaticIcons();
 store.subscribe(render);
 render();

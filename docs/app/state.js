@@ -191,14 +191,17 @@ class LedgeKitStore {
     this.selectedWalletId = 'all';
     this.homeCategoryId = 'all';
     this.homeTag = 'all';
+    this.homeSort = 'newest'; // newest | oldest | high | low
     this.activityPeriod = 'monthly'; // daily | weekly | monthly | yearly | all
     this.activitySelectedDay = localDayKey(Date.now());
     this.activityCategoryId = 'all';
+    this.activitySearch = '';
     this.insightsRange = 'this_month'; // this_month | last_month | 3_months | this_year | all
-    this.insightsTab = 'overview'; // overview | trends | items
+    this.insightsTab = 'overview'; // overview | trends | items | ov_items
     this.expandedTreeIds = new Set();
     this.orderVaultPlatform = 'all';
     this.orderVaultSearch = '';
+    this.orderVaultTab = 'orders'; // orders | insights
     this.importCandidates = [];
 
     // Drive session state (in-memory token only, zero server)
@@ -289,15 +292,17 @@ class LedgeKitStore {
   getCategoryDisplay(catId) {
     const map = this.getCategoryMap();
     const c = map.get(Number(catId));
-    if (!c) return '🏷️ Uncategorized';
+    if (!c) return 'Uncategorized';
     const parent = c.parentCategoryId ? map.get(c.parentCategoryId) : null;
-    return parent ? `${iconForCategory(c)} ${parent.name} › ${c.name}` : `${iconForCategory(c)} ${c.name}`;
+    return parent ? `${parent.name} › ${c.name}` : c.name;
   }
 
-  getWalletBalancePaise(walletId) {
+  getWalletBalancePaise(walletId, includeFuture = false) {
     const w = this.data.wallets.find((x) => x.id === walletId);
+    const now = Date.now();
     let bal = w ? w.initialBalancePaise : 0;
     for (const tx of this.data.transactions) {
+      if (!includeFuture && tx.dateMillis > now) continue;
       if (tx.type === 'INCOME' && tx.walletId === walletId) bal += tx.amountPaise;
       else if (tx.type === 'EXPENSE' && tx.walletId === walletId) bal -= tx.amountPaise;
       else if (tx.type === 'TRANSFER') {
@@ -306,6 +311,19 @@ class LedgeKitStore {
       }
     }
     return bal;
+  }
+
+  getLentBorrowedTotals() {
+    const khata = this.data.businessKhataInventory?.khataEntries || [];
+    let lent = 0;
+    let borrowed = 0;
+    for (const k of khata) {
+      const amt = Number(k.amountPaise || 0);
+      const kind = String(k.type || k.direction || '').toUpperCase();
+      if (kind.includes('LENT') || kind.includes('RECEIVE') || kind.includes('CREDIT')) lent += amt;
+      else if (kind.includes('BORROW') || kind.includes('PAY') || kind.includes('DEBT')) borrowed += amt;
+    }
+    return { lent, borrowed };
   }
 
   getTotalBalancePaise() {
