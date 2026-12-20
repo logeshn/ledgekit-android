@@ -491,13 +491,11 @@ class LedgeKitStore {
           byName.set(key, inc);
         } else {
           if (!existing.phone && inc.phone) existing.phone = inc.phone;
-          const seenIds = new Set(existing.entries.map((e) => e.id));
+          const byId = new Map(existing.entries.map((e) => [e.id, e]));
           inc.entries.forEach((e) => {
-            if (!seenIds.has(e.id)) {
-              existing.entries.push(e);
-              seenIds.add(e.id);
-            }
+            byId.set(e.id, e);
           });
+          existing.entries = Array.from(byId.values());
           existing.entries.sort((a, b) => (b.dateMillis || 0) - (a.dateMillis || 0));
         }
       });
