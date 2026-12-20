@@ -1,3 +1,4 @@
+import { recordLocalFieldChanges } from './sync-merge.js';
 /**
  * LedgeKit Local-First Store, Analytics Engine, Ask LedgeKit Query Engine,
  * and Statement Importer with Same-Day Exact / ±₹10 Match Detection.
@@ -257,7 +258,14 @@ class LedgeKitStore {
   }
 
   persistLocal(markDirty = true) {
-    if (markDirty) this.drive.dirty = true;
+    if (markDirty) {
+      this.drive.dirty = true;
+      try {
+        recordLocalFieldChanges(this.data);
+      } catch {
+        // Non-fatal clock tracking error
+      }
+    }
     try {
       localStorage.setItem(LS_SNAPSHOT_KEY, JSON.stringify(this.data));
     } catch {

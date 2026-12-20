@@ -17,7 +17,8 @@ import {
 import {
   loadBaseSnapshot,
   saveBaseSnapshot,
-  mergeBackupSnapshots
+  mergeBackupSnapshots,
+  attachSyncMetadata
 } from './sync-merge.js';
 import {
   getSavedOAuthClientId,
@@ -115,12 +116,15 @@ function applyRemoteBackupMerged(remoteObj, source = 'drive') {
     (store.data.transactions && store.data.transactions.length > 0) ||
     (store.data.debtManager && store.data.debtManager.length > 0);
   const base = loadBaseSnapshot();
-  const localObj = JSON.parse(serializeBackupJson(store.data));
+  const localObj = attachSyncMetadata(JSON.parse(serializeBackupJson(store.data)));
   const merged = hasLocalData
     ? mergeBackupSnapshots(base, remoteObj, localObj, { preferLocalOnTie: false })
     : remoteObj;
   store.replaceData(merged, source);
-  saveBaseSnapshot(JSON.parse(serializeBackupJson(store.data)));
+  const savedSnap = JSON.parse(serializeBackupJson(store.data));
+  if (merged?.syncFieldClocks) savedSnap.syncFieldClocks = merged.syncFieldClocks;
+  if (merged?.syncDeviceId) savedSnap.syncDeviceId = merged.syncDeviceId;
+  saveBaseSnapshot(savedSnap);
 }
 
 async function pullFromDrive() {
@@ -174,43 +178,65 @@ async function pushToDrive() {
   }
   try {
     showToast('Merging & saving to Google Drive…');
-    let localObj = JSON.parse(serializeBackupJson(store.data));
-    const base = loadBaseSnapshot();
+    const maxAttempts = 3;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      let localObj = attachSyncMetadata(JSON.parse(serializeBackupJson(store.data)));
+      const base = loadBaseSnapshot();
+      let expectedRevisionId = null;
+      let expectedModifiedTime = null;
 
-    // Silently pull latest remote snapshot and field-merge before uploading
-    try {
-      const { file, rawText } = await downloadDriveBackup(store.drive.accessToken);
-      if (file && rawText) {
-        let remotePlain = rawText;
-        if (isPassphraseEncryptedBackup(rawText)) {
-          store.drive.encryptedRemote = true;
-          if (!store.drive.passphrase) {
-            openPassphraseUnlockModal(rawText, 'drive');
-            showToast('Unlock your Drive backup passphrase first to merge safely');
-            return;
+      // Silently pull latest remote snapshot + revision and CRDT-merge before uploading
+      try {
+        const { file, rawText } = await downloadDriveBackup(store.drive.accessToken);
+        if (file && rawText) {
+          expectedRevisionId = file.headRevisionId || null;
+          expectedModifiedTime = file.modifiedTime || null;
+          let remotePlain = rawText;
+          if (isPassphraseEncryptedBackup(rawText)) {
+            store.drive.encryptedRemote = true;
+            if (!store.drive.passphrase) {
+              openPassphraseUnlockModal(rawText, 'drive');
+              showToast('Unlock your Drive backup passphrase first to merge safely');
+              return;
+            }
+            remotePlain = await decryptBackupWithPassphrase(rawText, store.drive.passphrase);
           }
-          remotePlain = await decryptBackupWithPassphrase(rawText, store.drive.passphrase);
+          const remoteObj = JSON.parse(remotePlain);
+          const merged = mergeBackupSnapshots(base, remoteObj, localObj, { preferLocalOnTie: true });
+          store.replaceData(merged, 'drive');
+          const nextObj = JSON.parse(serializeBackupJson(store.data));
+          nextObj.syncFieldClocks = merged.syncFieldClocks || {};
+          nextObj.syncDeviceId = merged.syncDeviceId || localObj.syncDeviceId;
+          localObj = nextObj;
         }
-        const remoteObj = JSON.parse(remotePlain);
-        const merged = mergeBackupSnapshots(base, remoteObj, localObj, { preferLocalOnTie: true });
-        store.replaceData(merged, 'drive');
-        localObj = JSON.parse(serializeBackupJson(store.data));
+      } catch (pullErr) {
+        if (String(pullErr?.message || '').includes('expired')) throw pullErr;
       }
-    } catch (pullErr) {
-      if (String(pullErr?.message || '').includes('expired')) throw pullErr;
-    }
 
-    const plainJson = JSON.stringify(localObj, null, 2);
-    const payload = store.drive.passphrase
-      ? await encryptBackupWithPassphrase(plainJson, store.drive.passphrase)
-      : plainJson;
-    await uploadDriveBackup(store.drive.accessToken, payload);
-    saveBaseSnapshot(localObj);
-    store.drive.dirty = false;
-    store.drive.lastSyncMillis = Date.now();
-    saveLastSyncMeta({ email: store.drive.email, name: store.drive.name, lastSyncMillis: store.drive.lastSyncMillis });
-    store.notify();
-    showToast('Merged & saved to your Google Drive');
+      const plainJson = JSON.stringify(localObj, null, 2);
+      const payload = store.drive.passphrase
+        ? await encryptBackupWithPassphrase(plainJson, store.drive.passphrase)
+        : plainJson;
+
+      try {
+        await uploadDriveBackup(store.drive.accessToken, payload, {
+          expectedRevisionId,
+          expectedModifiedTime
+        });
+        saveBaseSnapshot(localObj);
+        store.drive.dirty = false;
+        store.drive.lastSyncMillis = Date.now();
+        saveLastSyncMeta({ email: store.drive.email, name: store.drive.name, lastSyncMillis: store.drive.lastSyncMillis });
+        store.notify();
+        showToast('Merged & saved to your Google Drive');
+        return;
+      } catch (uploadErr) {
+        if (uploadErr?.code === 'DRIVE_REVISION_CONFLICT' && attempt < maxAttempts - 1) {
+          continue; // Silent optimistic-concurrency retry
+        }
+        throw uploadErr;
+      }
+    }
   } catch (err) {
     showToast(err.message || 'Drive upload failed');
   }

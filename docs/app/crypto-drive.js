@@ -172,7 +172,7 @@ export async function findDriveBackupFile(accessToken) {
   const url =
     `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder` +
     `&q=${encodeURIComponent(`name='${BACKUP_FILENAME}'`)}` +
-    `&orderBy=modifiedTime%20desc&pageSize=10&fields=files(id,name,modifiedTime,size)`;
+    `&orderBy=modifiedTime%20desc&pageSize=10&fields=files(id,name,modifiedTime,headRevisionId,size)`;
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` }
   });
@@ -195,9 +195,16 @@ export async function downloadDriveBackup(accessToken) {
   return { file, rawText };
 }
 
-export async function uploadDriveBackup(accessToken, payloadText) {
+export async function uploadDriveBackup(accessToken, payloadText, { expectedRevisionId = null, expectedModifiedTime = null } = {}) {
   const existing = await findDriveBackupFile(accessToken);
   if (existing && existing.id) {
+    const revMismatch = expectedRevisionId && existing.headRevisionId && existing.headRevisionId !== expectedRevisionId;
+    const modMismatch = !expectedRevisionId && expectedModifiedTime && existing.modifiedTime && existing.modifiedTime !== expectedModifiedTime;
+    if (revMismatch || modMismatch) {
+      const err = new Error('Remote Drive backup changed mid-sync');
+      err.code = 'DRIVE_REVISION_CONFLICT';
+      throw err;
+    }
     const res = await fetch(
       `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(existing.id)}?uploadType=media`,
       {
