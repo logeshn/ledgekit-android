@@ -1051,7 +1051,7 @@ export function renderSyncView() {
           <h2 class="card-title">Google Drive Vault (Zero-Server Sync)</h2>
           <div class="card-sub">Reads &amp; writes <code>ledgekit-backup.json</code> directly from your private Google Drive <code>appDataFolder</code>.</div>
         </div>
-        <span class="pill ${d.connected ? 'pill-success' : 'pill-warning'}">${d.connected ? 'Connected' : 'Not connected'}</span>
+        <span class="pill ${d.connected ? 'pill-success' : 'pill-warning'}">${d.connected ? 'Connected' : (d.lastEmail ? 'Cached locally' : 'Not connected')}</span>
       </div>
 
       ${d.connected ? `
@@ -1071,9 +1071,14 @@ export function renderSyncView() {
         </div>
       ` : `
         <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:14px;">
+          ${d.lastEmail ? `
+            <div style="font-size:12.5px; color:var(--text-secondary);">
+              Showing local browser cache from <strong>${esc(d.lastEmail)}</strong>${d.lastSyncMillis ? ` (last synced ${formatDateTime(d.lastSyncMillis)})` : ''}. Reconnect to pull or push changes.
+            </div>
+          ` : ''}
           <button class="btn btn-primary" style="align-self:flex-start; padding:11px 20px;" data-action="drive-connect">
             <span style="background:#fff; color:#181818; width:20px; height:20px; border-radius:999px; display:inline-grid; place-items:center; font-weight:800; font-size:12px;">G</span>
-            Continue with Google Account
+            ${d.lastEmail ? 'Reconnect Google Account' : 'Continue with Google Account'}
           </button>
           ${!clientId ? `
             <div style="font-size:12.5px; color:var(--text-secondary);">Web OAuth Client ID is not configured.</div>
@@ -1093,6 +1098,7 @@ export function renderSyncView() {
         <button class="btn btn-outline btn-sm" data-action="export-json">${icon('download', 14)} Download .json</button>
         <button class="btn btn-outline btn-sm" data-action="export-csv">${icon('download', 14)} Export .csv</button>
         <button class="btn btn-outline btn-sm" data-action="load-demo">${icon('sparkles', 14)} Load demo ledger</button>
+        <button class="btn btn-outline btn-sm" style="color:var(--danger);" data-action="clear-local-cache">${icon('trash', 14)} Clear local cache</button>
       </div>
     </div>
 

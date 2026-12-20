@@ -15,7 +15,13 @@ import {
   isPassphraseEncryptedBackup,
   decryptBackupWithPassphrase,
   encryptBackupWithPassphrase,
-  triggerFileDownload
+  triggerFileDownload,
+  saveDriveSession,
+  loadDriveSession,
+  clearDriveSession,
+  saveLastSyncMeta,
+  loadLastSyncMeta,
+  clearLastSyncMeta
 } from './crypto-drive.js';
 import {
   esc,
@@ -77,6 +83,9 @@ async function connectAndPullDrive(clientIdInput) {
     store.drive.accessToken = token;
     store.drive.email = profile.email;
     store.drive.name = profile.name;
+    store.drive.lastEmail = profile.email;
+    saveDriveSession({ accessToken: token, email: profile.email, name: profile.name });
+    saveLastSyncMeta({ email: profile.email, name: profile.name, lastSyncMillis: Date.now() });
     closeModal();
     showToast(`Signed in as ${profile.email}`);
     await pullFromDrive();
@@ -115,8 +124,15 @@ async function pullFromDrive() {
     }
     store.drive.encryptedRemote = false;
     store.replaceData(JSON.parse(rawText), 'drive');
+    saveLastSyncMeta({ email: store.drive.email, name: store.drive.name, lastSyncMillis: Date.now() });
     showToast(`Synced ${store.data.transactions.length} transactions from Google Drive`);
   } catch (err) {
+    if (String(err.message || '').includes('expired')) {
+      clearDriveSession();
+      store.drive.connected = false;
+      store.drive.accessToken = null;
+      store.notify();
+    }
     showToast(err.message || 'Drive download failed');
   }
 }
@@ -135,6 +151,7 @@ async function pushToDrive() {
     await uploadDriveBackup(store.drive.accessToken, payload);
     store.drive.dirty = false;
     store.drive.lastSyncMillis = Date.now();
+    saveLastSyncMeta({ email: store.drive.email, name: store.drive.name, lastSyncMillis: store.drive.lastSyncMillis });
     store.notify();
     showToast('Saved to your Google Drive appDataFolder');
   } catch (err) {
@@ -245,6 +262,7 @@ function openDriveModal() {
       pushToDrive();
     };
     document.getElementById('modalSignOutBtn').onclick = () => {
+      clearDriveSession();
       store.drive.connected = false;
       store.drive.accessToken = null;
       closeModal();
@@ -726,9 +744,15 @@ function render() {
   const tDot = document.getElementById('topbarSyncDot');
   sDot.className = 'vault-dot ' + (d.connected ? (d.dirty ? 'dirty' : 'connected') : '');
   tDot.className = 'sync-dot ' + (d.connected ? (d.dirty ? 'dirty' : 'ok') : '');
-  document.getElementById('sidebarDriveTitle').textContent = d.connected ? (d.dirty ? 'Unsaved changes' : 'Drive synced') : 'Connect Google Drive';
-  document.getElementById('sidebarDriveSub').textContent = d.connected ? d.email : 'Zero-server • appDataFolder';
-  document.getElementById('topbarSyncLabel').textContent = d.connected ? (d.dirty ? 'Push' : 'Synced') : 'Drive';
+  document.getElementById('sidebarDriveTitle').textContent = d.connected
+    ? (d.dirty ? 'Unsaved changes' : 'Drive synced')
+    : (d.lastEmail ? 'Cached locally' : 'Connect Google Drive');
+  document.getElementById('sidebarDriveSub').textContent = d.connected
+    ? d.email
+    : (d.lastEmail ? `${d.lastEmail} • Reconnect` : 'Zero-server • appDataFolder');
+  document.getElementById('topbarSyncLabel').textContent = d.connected
+    ? (d.dirty ? 'Push' : 'Synced')
+    : (d.lastEmail ? 'Reconnect' : 'Drive');
 
   // Status banner for dirty Drive state
   const bannerHost = document.getElementById('statusBannerHost');
@@ -990,10 +1014,26 @@ document.addEventListener('click', (e) => {
   else if (action === 'drive-pull') pullFromDrive();
   else if (action === 'drive-push') pushToDrive();
   else if (action === 'drive-disconnect') {
+    clearDriveSession();
     store.drive.connected = false;
     store.drive.accessToken = null;
     store.notify();
     showToast('Disconnected from Google Drive');
+  }
+  else if (action === 'clear-local-cache') {
+    if (confirm('Clear local cached data from this browser? Your Google Drive backup is NOT affected.')) {
+      clearDriveSession();
+      clearLastSyncMeta();
+      localStorage.removeItem('ledgekit_web_snapshot_v1');
+      store.drive.connected = false;
+      store.drive.accessToken = null;
+      store.drive.email = '';
+      store.drive.name = '';
+      store.drive.lastEmail = '';
+      store.drive.lastSyncMillis = null;
+      store.loadDemo();
+      showToast('Cleared local browser cache');
+    }
   }
   else if (action === 'export-json') {
     triggerFileDownload(`ledgekit-backup-${new Date().toISOString().slice(0, 10)}.json`, serializeBackupJson(store.data));
@@ -1072,6 +1112,21 @@ document.addEventListener('keydown', (e) => {
     closeDrawer();
   }
 });
+
+const savedSession = loadDriveSession();
+const lastMeta = loadLastSyncMeta();
+if (lastMeta) {
+  store.drive.lastEmail = lastMeta.email || '';
+  if (lastMeta.name && !store.drive.name) store.drive.name = lastMeta.name;
+  if (lastMeta.lastSyncMillis) store.drive.lastSyncMillis = lastMeta.lastSyncMillis;
+}
+if (savedSession) {
+  store.drive.connected = true;
+  store.drive.accessToken = savedSession.accessToken;
+  store.drive.email = savedSession.email || '';
+  store.drive.name = savedSession.name || '';
+  store.drive.lastEmail = savedSession.email || store.drive.lastEmail || '';
+}
 
 hydrateStaticIcons();
 store.subscribe(render);

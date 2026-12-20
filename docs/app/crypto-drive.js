@@ -255,3 +255,55 @@ export function triggerFileDownload(filename, content, mimeType = 'application/j
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2500);
 }
+
+const SS_DRIVE_SESSION = 'ledgekit_drive_session_v1';
+const LS_LAST_SYNC_META = 'ledgekit_last_sync_meta_v1';
+
+export function saveDriveSession({ accessToken, email, name, expiresInSec = 3300 }) {
+  try {
+    const expiresAt = Date.now() + Math.max(300, Number(expiresInSec || 3300) - 180) * 1000;
+    sessionStorage.setItem(SS_DRIVE_SESSION, JSON.stringify({ accessToken, email, name, expiresAt }));
+  } catch { /* ignore */ }
+}
+
+export function loadDriveSession() {
+  try {
+    const raw = sessionStorage.getItem(SS_DRIVE_SESSION);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.accessToken || !parsed?.expiresAt || Date.now() >= parsed.expiresAt) {
+      sessionStorage.removeItem(SS_DRIVE_SESSION);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearDriveSession() {
+  try { sessionStorage.removeItem(SS_DRIVE_SESSION); } catch { /* ignore */ }
+}
+
+export function saveLastSyncMeta({ email, name, lastSyncMillis }) {
+  try {
+    localStorage.setItem(LS_LAST_SYNC_META, JSON.stringify({
+      email: email || '',
+      name: name || '',
+      lastSyncMillis: lastSyncMillis || Date.now()
+    }));
+  } catch { /* ignore */ }
+}
+
+export function loadLastSyncMeta() {
+  try {
+    const raw = localStorage.getItem(LS_LAST_SYNC_META);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearLastSyncMeta() {
+  try { localStorage.removeItem(LS_LAST_SYNC_META); } catch { /* ignore */ }
+}
