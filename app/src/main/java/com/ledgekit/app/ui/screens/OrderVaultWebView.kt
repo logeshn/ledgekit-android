@@ -226,54 +226,63 @@ internal fun OrderVaultWebView(
                                 }
                             }
                         }
-                        // Zomato: avoid dead /users/orders & /login 404s, leave "Order on app" splash when signed in, and auto-open Sign-In modal when logged out
+                        // Zomato: avoid dead /users/orders 404 & "/" splash page, navigate straight to /users/<slug>/ordering when signed in
                         if (url != null && url.contains("zomato.com", ignoreCase = true)) {
                             val cookies = CookieManager.getInstance().getCookie(url).orEmpty()
                             val isZomatoLoggedIn = cookies.contains("zat=") || cookies.contains("zhli=")
-                            if (url.contains("/users/orders", ignoreCase = true) || url.contains("/login", ignoreCase = true)) {
+                            val path = runCatching { android.net.Uri.parse(url).path.orEmpty() }.getOrDefault("")
+                            val isRootSplash = path.isBlank() || path == "/"
+                            if (url.contains("/users/orders", ignoreCase = true)) {
                                 val lastRedirect = (view?.tag as? Long) ?: 0L
                                 val now = System.currentTimeMillis()
                                 if (now - lastRedirect > 6000L) {
                                     deferredPageLoaded = true
                                     view?.tag = now
-                                    view?.post { view.loadUrl("https://www.zomato.com/") }
+                                    view?.post { view.loadUrl("https://www.zomato.com/restaurants") }
                                 }
                             } else if (isZomatoLoggedIn) {
                                 post { currentStatus("Zomato signed in! Tap 'Fetch Zomato' or 'Fetch All Apps'.") }
-                                val path = runCatching { android.net.Uri.parse(url).path.orEmpty() }.getOrDefault("")
                                 val onOrdersPage = path.contains("/ordering", ignoreCase = true) || path.contains("/users/", ignoreCase = true)
                                 val now = System.currentTimeMillis()
-                                if (!onOrdersPage && now - lastZomatoOrdersNavMs.get() > 12_000L) {
+                                if (!onOrdersPage && (isRootSplash || now - lastZomatoOrdersNavMs.get() > 12_000L)) {
                                     deferredPageLoaded = true
                                     lastZomatoOrdersNavMs.set(now)
                                     scheduleDelayed(view, 700L) { wv ->
                                         wv.evaluateJavascript(
                                             """(function(){ try {
+                                                const toOrdering = (u) => {
+                                                    if (!u) return '';
+                                                    const full = u.startsWith('http') ? u : ('https://www.zomato.com' + (u.startsWith('/') ? u : ('/' + u)));
+                                                    const clean = full.replace(/\/+$/, '');
+                                                    return clean.endsWith('/ordering') ? clean : (clean + '/ordering');
+                                                };
                                                 const st = window.__PRELOADED_STATE__;
-                                                const rawProf = (st && st.pages && st.pages.current && st.pages.current.user && (st.pages.current.user.profileUrl || st.pages.current.user.profile_url))
-                                                    || (st && st.user && (st.user.profileUrl || st.user.profile_url))
-                                                    || '';
-                                                if (rawProf && rawProf.includes('/users/')) {
-                                                    const clean = rawProf.replace(/\/+$/, '');
-                                                    location.href = clean.endsWith('/ordering') ? clean : (clean + '/ordering');
+                                                const stStr = st ? JSON.stringify(st) : '';
+                                                const mSt = stStr.match(/\/users\/[a-zA-Z0-9._-]+/);
+                                                if (mSt && mSt[0] && !mSt[0].endsWith('/orders')) {
+                                                    location.href = toOrdering(mSt[0]);
                                                     return 'REDIRECTING';
                                                 }
                                                 const link = document.querySelector('a[href*="/ordering"], a[href*="/users/"]');
-                                                if (link && link.href) {
-                                                    const clean = link.href.replace(/\/+$/, '');
-                                                    location.href = clean.endsWith('/ordering') ? clean : (clean + '/ordering');
+                                                if (link && link.href && !link.href.endsWith('/users/orders')) {
+                                                    location.href = toOrdering(link.href);
                                                     return 'REDIRECTING';
                                                 }
                                                 fetch('https://www.zomato.com/webroutes/auth/user', { credentials: 'include' })
-                                                    .then(r => r.ok ? r.json() : null)
-                                                    .then(d => {
-                                                        const u = (d && (d.profile_url || d.profileUrl || (d.user && (d.user.profile_url || d.user.profileUrl)))) || '';
-                                                        if (u && u.includes('/users/')) {
-                                                            const clean = u.replace(/\/+$/, '');
-                                                            location.href = clean.endsWith('/ordering') ? clean : (clean + '/ordering');
+                                                    .then(r => r.ok ? r.text() : '')
+                                                    .then(txt => {
+                                                        const m = txt && txt.match(/\/users\/[a-zA-Z0-9._-]+/);
+                                                        if (m && m[0] && !m[0].endsWith('/orders')) {
+                                                            location.href = toOrdering(m[0]);
+                                                        } else if (location.pathname === '/' || location.pathname === '') {
+                                                            location.href = 'https://www.zomato.com/restaurants';
                                                         }
                                                     })
-                                                    .catch(() => {});
+                                                    .catch(() => {
+                                                        if (location.pathname === '/' || location.pathname === '') {
+                                                            location.href = 'https://www.zomato.com/restaurants';
+                                                        }
+                                                    });
                                                 return 'ASYNC_CHECK';
                                             } catch(e) { return 'ERR'; } })();"""
                                         ) { res ->
@@ -289,12 +298,22 @@ internal fun OrderVaultWebView(
                                     }
                                 }
                             } else {
-                                post { currentStatus("Opening Zomato Sign-In…") }
-                                scheduleDelayed(view, 950L) { wv ->
-                                    wv.evaluateJavascript(
-                                        """(function(){ try { const body = (document.body && document.body.innerText || '').toLowerCase(); if (body.includes('this is a 404 page')) { location.href = 'https://www.zomato.com/'; return; } if (document.querySelector('input[type="tel"], input[placeholder*="Phone" i], input[placeholder*="Email" i]')) return; const els = Array.from(document.querySelectorAll('a,button,span,li')); for (const el of els) { const t = (el.innerText || '').trim().toLowerCase(); if (t === 'log in' || t === 'login' || t === 'sign in') { el.click(); break; } } } catch(e) {} })();""",
-                                        null
-                                    )
+                                if (isRootSplash) {
+                                    val lastRedirect = (view?.tag as? Long) ?: 0L
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastRedirect > 6000L) {
+                                        deferredPageLoaded = true
+                                        view?.tag = now
+                                        view?.post { view.loadUrl("https://www.zomato.com/restaurants") }
+                                    }
+                                } else {
+                                    post { currentStatus("Opening Zomato Sign-In…") }
+                                    scheduleDelayed(view, 950L) { wv ->
+                                        wv.evaluateJavascript(
+                                            """(function(){ try { const body = (document.body && document.body.innerText || '').toLowerCase(); if (body.includes('this is a 404 page')) { location.href = 'https://www.zomato.com/restaurants'; return; } if (document.querySelector('input[type="tel"], input[placeholder*="Phone" i], input[placeholder*="Email" i]')) return; const els = Array.from(document.querySelectorAll('a,button,span,li')); for (const el of els) { const t = (el.innerText || '').trim().toLowerCase(); if (t === 'log in' || t === 'login' || t === 'sign in') { el.click(); break; } } } catch(e) {} })();""",
+                                            null
+                                        )
+                                    }
                                 }
                             }
                         }

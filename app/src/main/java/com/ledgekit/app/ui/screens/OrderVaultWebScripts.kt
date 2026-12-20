@@ -68,7 +68,7 @@ internal fun shouldUseDesktopUa(platform: VaultPlatform): Boolean =
 
 internal fun initialVaultUrl(platform: VaultPlatform): String {
     return when (platform) {
-        VaultPlatform.ZOMATO -> "https://www.zomato.com/"
+        VaultPlatform.ZOMATO -> "https://www.zomato.com/restaurants"
         VaultPlatform.SWIGGY -> {
             val cookies = runCatching {
                 CookieManager.getInstance().getCookie("https://www.swiggy.com").orEmpty()
