@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Checklist
@@ -64,7 +65,8 @@ fun CalendarScreen(
     onDeleteTx: (TransactionEntity) -> Unit,
     onRestoreTx: (TransactionEntity) -> Unit = {},
     onBulkDeleteTx: (List<TransactionEntity>) -> Unit = {},
-    onBulkUpdateCategory: (List<TransactionEntity>, Long) -> Unit = { _, _ -> }
+    onBulkUpdateCategory: (List<TransactionEntity>, Long) -> Unit = { _, _ -> },
+    onShowInsights: (InsightRange, Long?) -> Unit = { _, _ -> }
 ) {
     val nowMillis = System.currentTimeMillis()
     val todayKey = DateTimeFormatters.formatIsoDate(nowMillis)
@@ -436,6 +438,41 @@ fun CalendarScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            if (!selectionMode) {
+                                val mappedInsightRange = when (rangeMode) {
+                                    LedgerRangeMode.ALL -> InsightRange.ALL
+                                    LedgerRangeMode.YEARLY -> InsightRange.YEAR_1
+                                    LedgerRangeMode.WEEKLY -> InsightRange.DAYS_7
+                                    LedgerRangeMode.MONTHLY, LedgerRangeMode.DAILY -> InsightRange.THIS_MONTH
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = TactileVelocityTokens.royalBlueCta,
+                                    modifier = Modifier.d3SpringPress(pressedScale = 0.94f) {
+                                        onShowInsights(mappedInsightRange, filterWalletId)
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.BarChart,
+                                            contentDescription = "Show Insights",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = if (isViewingCurrent) "Show Insights" else "Insights",
+                                            color = Color.White,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
                             if (!isViewingCurrent && !selectionMode) {
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
@@ -962,7 +999,8 @@ fun CalendarScreen(
         CalendarCategoryFilterDialog(
             state = state,
             onSelectCategory = { filterCategoryId = it },
-            onDismiss = { showCategoryFilterDialog = false }
+            onDismiss = { showCategoryFilterDialog = false },
+            selectedCategoryId = filterCategoryId
         )
     }
 

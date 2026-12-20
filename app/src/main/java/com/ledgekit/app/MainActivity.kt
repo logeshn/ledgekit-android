@@ -273,6 +273,20 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
+            var pendingInsightsRequest by remember { mutableStateOf<InsightsLaunchRequest?>(null) }
+            fun openInsights(
+                range: InsightRange = InsightRange.THIS_MONTH,
+                walletId: Long? = state.selectedWalletId,
+                openTab: Int = 0
+            ) {
+                pendingInsightsRequest = InsightsLaunchRequest(
+                    range = range,
+                    walletId = walletId,
+                    openTab = openTab
+                )
+                navigateToTab(3)
+            }
+
             fun navigateToOverlay(route: LedgeKitRoute) {
                 navController.navigate(route.route) {
                     launchSingleTop = true
@@ -596,6 +610,13 @@ class MainActivity : FragmentActivity() {
                                             cashewSqlLauncher.launch(arrayOf("*/*"))
                                         },
                                         onViewAllTransactions = { navigateToTab(1) },
+                                        onOpenMonthlyInsights = {
+                                            openInsights(
+                                                range = InsightRange.THIS_MONTH,
+                                                walletId = state.selectedWalletId,
+                                                openTab = 0
+                                            )
+                                        },
                                         onOpenExplore = { navigateToOverlay(LedgeKitRoute.OrderVault) },
                                         onOpenMileage = { navigateToOverlay(LedgeKitRoute.Mileage) },
                                         onOpenBills = { navigateToOverlay(LedgeKitRoute.Bills) },
@@ -621,7 +642,10 @@ class MainActivity : FragmentActivity() {
                                         onDeleteTx = vm::deleteTransaction,
                                         onRestoreTx = vm::restoreTransaction,
                                         onBulkDeleteTx = vm::bulkDeleteTransactions,
-                                        onBulkUpdateCategory = vm::bulkUpdateCategory
+                                        onBulkUpdateCategory = vm::bulkUpdateCategory,
+                                        onShowInsights = { range, walletId ->
+                                            openInsights(range = range, walletId = walletId, openTab = 0)
+                                        }
                                     )
                                 }
                                 composable(LedgeKitRoute.Budgets.route) {
@@ -636,7 +660,12 @@ class MainActivity : FragmentActivity() {
                                     )
                                 }
                                 composable(LedgeKitRoute.Analytics.route) {
-                                    AnalyticsScreen(state = state, loadSqlPeriodTotals = vm::loadSqlPeriodTotals)
+                                    AnalyticsScreen(
+                                        state = state,
+                                        loadSqlPeriodTotals = vm::loadSqlPeriodTotals,
+                                        launchRequest = pendingInsightsRequest,
+                                        onConsumeLaunchRequest = { pendingInsightsRequest = null }
+                                    )
                                 }
                                 composable(LedgeKitRoute.Settings.route) {
                                     SettingsScreen(

@@ -72,6 +72,7 @@ fun HomeScreen(
     onDeleteTx: (TransactionEntity) -> Unit,
     onImportCashewSql: () -> Unit,
     onViewAllTransactions: () -> Unit = {},
+    onOpenMonthlyInsights: () -> Unit = {},
     onOpenExplore: () -> Unit = {},
     onOpenMileage: () -> Unit = {},
     onOpenBills: () -> Unit = {},
@@ -507,7 +508,9 @@ fun HomeScreen(
                     shape = RoundedCornerShape(24.dp),
                     color = palette.s1,
                     border = BorderStroke(1.dp, palette.bd),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .d3SpringPress(pressedScale = 0.985f, onClick = onOpenMonthlyInsights)
                 ) {
                     Column(
                         modifier = Modifier
@@ -633,16 +636,16 @@ fun HomeScreen(
                                     color = palette.ac,
                                     modifier = Modifier
                                         .height(30.dp)
-                                        .d3SpringPress(pressedScale = 0.94f, onClick = onViewAllTransactions)
+                                        .d3SpringPress(pressedScale = 0.94f, onClick = onOpenMonthlyInsights)
                                 ) {
                                     Box(
                                         contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 13.dp)
+                                        modifier = Modifier.padding(horizontal = 12.dp)
                                     ) {
                                         Text(
-                                            text = "Activity",
+                                            text = "Month Insights",
                                             color = Color.White,
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }

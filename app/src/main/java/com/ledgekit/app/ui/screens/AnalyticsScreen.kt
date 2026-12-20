@@ -1,9 +1,6 @@
 package com.ledgekit.app.ui.screens
 
-import com.ledgekit.app.ui.components.CategoryIconBadge
-import com.ledgekit.app.ui.components.TactileAnimatedBreakdownBar
 import com.ledgekit.app.ui.components.TactileCircularProgressRing
-import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -15,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -42,12 +40,16 @@ import kotlin.math.roundToInt
 @Composable
 fun AnalyticsScreen(
     state: FinanceUiState,
-    loadSqlPeriodTotals: (suspend (Long, Long, Long?) -> Pair<Long, Long>)? = null
+    loadSqlPeriodTotals: (suspend (Long, Long, Long?) -> Pair<Long, Long>)? = null,
+    launchRequest: InsightsLaunchRequest? = null,
+    onConsumeLaunchRequest: () -> Unit = {}
 ) {
-    var selectedRange by remember { mutableStateOf(InsightRange.ALL) }
+    var selectedRange by remember { mutableStateOf(launchRequest?.range ?: InsightRange.ALL) }
     var excludeFixed by remember { mutableStateOf(false) }
-    var activeTab by remember { mutableIntStateOf(0) } // 0=Overview, 1=Category Tree, 2=Food & Online, 3=Habits & Sim, 4=Health & Forecast
+    var activeTab by remember { mutableIntStateOf(launchRequest?.openTab ?: 0) } // 0=Overview, 1=Category Tree, 2=Food & Online, 3=Habits & Sim, 4=Health & Forecast
     var expandedTileId by remember { mutableStateOf<String?>(null) }
+    var expandedOverviewCatIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var userTouchedOverviewTree by remember { mutableStateOf(false) }
 
     // What-If Simulator Sliders
     var cutOnlinePct by remember { mutableFloatStateOf(30f) }
@@ -55,7 +57,17 @@ fun AnalyticsScreen(
     var cutShopPct by remember { mutableFloatStateOf(15f) }
 
     // Wallet-Scoped P&L Mode (null = primary-currency wallets, or specific wallet like Kulfi Business / Expense Tracker)
-    var insightsWalletId by remember(state.selectedWalletId) { mutableStateOf(state.selectedWalletId) }
+    var insightsWalletId by remember(state.selectedWalletId) { mutableStateOf(launchRequest?.walletId ?: state.selectedWalletId) }
+
+    LaunchedEffect(launchRequest?.requestId) {
+        val req = launchRequest ?: return@LaunchedEffect
+        selectedRange = req.range
+        insightsWalletId = req.walletId
+        activeTab = req.openTab
+        expandedTileId = null
+        userTouchedOverviewTree = false
+        onConsumeLaunchRequest()
+    }
     val activeCurrencySymbol = remember(insightsWalletId, state.wallets) {
         state.wallets.firstOrNull { it.id == insightsWalletId }?.currencySymbol?.ifBlank { null }
             ?: LedgerQueries.primaryCurrencySymbol(state.wallets)
@@ -199,6 +211,13 @@ fun AnalyticsScreen(
                 subcategories = subNodes
             )
         }.sortedByDescending { it.amount }
+    }
+
+    LaunchedEffect(categoryTree, userTouchedOverviewTree) {
+        if (!userTouchedOverviewTree && categoryTree.isNotEmpty()) {
+            val defaultNode = categoryTree.firstOrNull { it.subcategories.isNotEmpty() } ?: categoryTree.first()
+            expandedOverviewCatIds = setOf(defaultNode.id)
+        }
     }
 
     val activeWalletName = remember(insightsWalletId, state.wallets) {
@@ -425,66 +444,107 @@ fun AnalyticsScreen(
                     }
                 }
 
-                // Staggered Category Breakdown Bars (Vesper-inspired horizontal share bars)
+                // Spend Composition Hero + Inline Expandable Category Tree
                 if (categoryTree.isNotEmpty()) {
-                    item {
-                        val topCats = categoryTree.take(4)
-                        val maxCatAmt = topCats.maxOfOrNull { it.amount }?.coerceAtLeast(1.0) ?: 1.0
-                        val palette = listOf(
-                            Color(0xFF1D63ED),
-                            Color(0xFF10B981),
-                            Color(0xFFF59E0B),
-                            Color(0xFF8B5CF6)
+                    item(key = "overview_spend_composition") {
+                        OverviewSpendCompositionCard(
+                            rangeLabel = selectedRange.label,
+                            totalSpend = intel.totalSpend,
+                            txCount = intel.txCount,
+                            categories = categoryTree,
+                            expandedCategoryIds = expandedOverviewCatIds,
+                            currencySymbol = activeCurrencySymbol,
+                            onToggleCategory = { catId ->
+                                userTouchedOverviewTree = true
+                                expandedOverviewCatIds = if (catId in expandedOverviewCatIds) {
+                                    expandedOverviewCatIds - catId
+                                } else {
+                                    expandedOverviewCatIds + catId
+                                }
+                            }
                         )
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = cs.surfacePrimary,
-                            border = BorderStroke(1.dp, cs.borderPrimary),
-                            modifier = Modifier.fillMaxWidth()
+                    }
+
+                    item(key = "overview_tree_toolbar") {
+                        val openCount = categoryTree.count { it.id in expandedOverviewCatIds }
+                        val allOpen = openCount == categoryTree.size
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                Text(
+                                    text = "Category Tree",
+                                    color = cs.textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = cs.surfacePrimary,
+                                    border = BorderStroke(1.dp, cs.borderPrimary)
                                 ) {
                                     Text(
-                                        text = "Top Categories",
-                                        color = cs.textPrimary,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    TactileFloatingPillBadge(
-                                        text = "${categoryTree.size} active",
-                                        containerColor = TactileVelocityTokens.pastelBlueBg(),
-                                        contentColor = TactileVelocityTokens.pastelBlueText()
-                                    )
-                                }
-                                topCats.forEachIndexed { idx, cat ->
-                                    val pCat = catMap[cat.id.removePrefix("tree_cat_").toLongOrNull()]
-                                    TactileAnimatedBreakdownBar(
-                                        label = cat.name,
-                                        valueText = formatCompactINR(cat.amount, activeCurrencySymbol),
-                                        fraction = (cat.amount / maxCatAmt).toFloat(),
-                                        barColor = palette[idx % palette.size],
-                                        staggerIndex = idx,
-                                        leadingIcon = {
-                                            CategoryIconBadge(
-                                                iconKey = pCat?.iconKey,
-                                                fallbackEmoji = cat.emoji,
-                                                size = 22.dp,
-                                                emojiFontSize = 14.sp,
-                                                categoryName = cat.name,
-                                                isIncome = false
-                                            )
-                                        }
+                                        text = "$openCount of ${categoryTree.size} open",
+                                        color = cs.textTertiary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                     )
                                 }
                             }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = cs.surfacePrimary,
+                                border = BorderStroke(1.dp, cs.borderPrimary),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        userTouchedOverviewTree = true
+                                        expandedOverviewCatIds = if (allOpen) {
+                                            emptySet()
+                                        } else {
+                                            categoryTree.map { it.id }.toSet()
+                                        }
+                                    }
+                            ) {
+                                Text(
+                                    text = if (allOpen) "Collapse all" else "Expand all",
+                                    color = cs.textPrimary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                                )
+                            }
                         }
+                    }
+
+                    itemsIndexed(categoryTree, key = { _, it -> "ov_${it.id}" }) { idx, catNode ->
+                        OverviewExpandableCategoryCard(
+                            node = catNode,
+                            accentColor = OVERVIEW_CATEGORY_PALETTE[idx % OVERVIEW_CATEGORY_PALETTE.size],
+                            isExpanded = catNode.id in expandedOverviewCatIds,
+                            expandedDrillDownId = expandedTileId,
+                            onToggleExpand = {
+                                userTouchedOverviewTree = true
+                                expandedOverviewCatIds = if (catNode.id in expandedOverviewCatIds) {
+                                    expandedOverviewCatIds - catNode.id
+                                } else {
+                                    expandedOverviewCatIds + catNode.id
+                                }
+                            },
+                            onToggleDrillDown = { id ->
+                                expandedTileId = if (expandedTileId == id) null else id
+                            },
+                            state = state,
+                            currencySymbol = activeCurrencySymbol
+                        )
                     }
                 }
 
@@ -662,13 +722,14 @@ fun AnalyticsScreen(
                 if (categoryTree.isEmpty()) {
                     item { EmptyInsightCard() }
                 } else {
-                    items(categoryTree, key = { it.id }) { catNode ->
+                    itemsIndexed(categoryTree, key = { _, it -> it.id }) { idx, catNode ->
                         CategoryTreeSection(
                             node = catNode,
                             expandedTileId = expandedTileId,
                             onToggleTile = { id -> expandedTileId = if (expandedTileId == id) null else id },
                             state = state,
-                            currencySymbol = activeCurrencySymbol
+                            currencySymbol = activeCurrencySymbol,
+                            accentColor = OVERVIEW_CATEGORY_PALETTE[idx % OVERVIEW_CATEGORY_PALETTE.size]
                         )
                     }
                 }

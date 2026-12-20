@@ -224,7 +224,7 @@ internal fun LazyListScope.itemsTreeTab(
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = LedgeKitDesign.colors.surfacePrimary,
-                                border = BorderStroke(if (subOpen) 1.dp else 0.5.dp, if (subOpen) grp.accent else Color(0xFF2B3245)),
+                                border = BorderStroke(if (subOpen) 1.dp else 0.5.dp, if (subOpen) grp.accent else LedgeKitDesign.colors.borderPrimary),
                                 modifier = Modifier.fillMaxWidth().clickable {
                                     onExpandedKeyChange(if (subOpen) null else sub.id)
                                 }
