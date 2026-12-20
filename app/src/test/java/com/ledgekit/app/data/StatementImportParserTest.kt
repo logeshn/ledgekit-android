@@ -406,6 +406,92 @@ class StatementImportParserTest {
     }
 
     @Test
+    fun reconcilerDoesNotFlagNextDayOrDistinctRefPaymentsAsPossibleDuplicate() {
+        val wallets = listOf(WalletEntity(id = 1L, name = "Expense Tracker"))
+        val categories = listOf(CategoryEntity(id = 10L, name = "Snacks", isIncome = false))
+
+        val dec19Morning = StatementImportParser.parseDateTimeMillis("19 Dec, 2026", "10:37 AM", istZone)!!
+        val dec19Evening = StatementImportParser.parseDateTimeMillis("19 Dec, 2026", "06:15 PM", istZone)!!
+        val dec20Afternoon = StatementImportParser.parseDateTimeMillis("20 Dec, 2026", "01:02 PM", istZone)!!
+
+        val existing = listOf(
+            TransactionEntity(
+                id = 200L,
+                walletId = 1L,
+                categoryId = 10L,
+                title = "Coffee - Karur",
+                note = "Ref: 16073799",
+                amount = 35.0,
+                amountPaise = 3_500L,
+                type = TxType.EXPENSE,
+                dateMillis = dec19Morning
+            ),
+            TransactionEntity(
+                id = 201L,
+                walletId = 1L,
+                categoryId = 10L,
+                title = "Manual Tea",
+                note = "",
+                amount = 35.0,
+                amountPaise = 3_500L,
+                type = TxType.EXPENSE,
+                dateMillis = dec19Morning
+            )
+        )
+
+        val candidates = listOf(
+            // Next day (> 26h later) with different ref -> must be NEW, not POSSIBLE_DUPLICATE
+            ParsedStatementEntry(
+                id = "next-day",
+                title = "KONGU",
+                rawDetails = "ICICI Bank Credit Card XX0009",
+                amountPaise = 3_500L,
+                type = TxType.EXPENSE,
+                dateMillis = dec20Afternoon,
+                referenceId = "130235786587",
+                accountHint = "ICICI Bank Credit Card XX0009"
+            ),
+            // Same day, different ref, existing only has ref-bearing tx -> must be NEW
+            ParsedStatementEntry(
+                id = "same-day-distinct-ref",
+                title = "KONGU",
+                rawDetails = "ICICI Bank Credit Card XX0009",
+                amountPaise = 3_500L,
+                type = TxType.EXPENSE,
+                dateMillis = dec19Evening,
+                referenceId = "130235786588",
+                accountHint = "ICICI Bank Credit Card XX0009"
+            )
+        )
+
+        val reviewedWithManual = StatementImportReconciler.reconcile(
+            entries = candidates,
+            existingTransactions = existing,
+            wallets = wallets,
+            categories = categories,
+            defaultWalletId = 1L,
+            zoneId = istZone
+        )
+        // Next day is never flagged even when a manual ₹35 tx existed yesterday
+        assertEquals(StatementMatchStatus.NEW, reviewedWithManual[0].matchStatus)
+        assertTrue(reviewedWithManual[0].isSelected)
+        // Same day with an existing ref-less manual tx IS still flagged as POSSIBLE_DUPLICATE
+        assertEquals(StatementMatchStatus.POSSIBLE_DUPLICATE, reviewedWithManual[1].matchStatus)
+
+        // When only the ref-bearing tx exists on the same day, a distinct ref is NOT a duplicate
+        val reviewedOnlyRefExisting = StatementImportReconciler.reconcile(
+            entries = listOf(candidates[1]),
+            existingTransactions = listOf(existing[0]),
+            wallets = wallets,
+            categories = categories,
+            defaultWalletId = 1L,
+            zoneId = istZone
+        )
+        assertEquals(StatementMatchStatus.NEW, reviewedOnlyRefExisting[0].matchStatus)
+        assertTrue(reviewedOnlyRefExisting[0].isSelected)
+    }
+
+    @Test
     fun extractsUpiIdAndIgnoresEmailAddresses() {
         assertEquals(
             "paytm.xx11lve@pty",

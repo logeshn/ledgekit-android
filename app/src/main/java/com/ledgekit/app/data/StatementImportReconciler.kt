@@ -13,6 +13,7 @@ import kotlin.math.abs
 object StatementImportReconciler {
 
     private val REF_NUMBER_REGEX = Regex("\\b[0-9]{10,20}\\b")
+    private val EXPLICIT_REF_REGEX = Regex("(?i)\\b(?:ref|utr|rrn|txn|txnid|reference)\\s*[:#\\-]?\\s*([a-z0-9]{6,24})\\b")
     private val LAST_FOUR_REGEX = Regex("(?<!\\d)(\\d{4})(?!\\d)")
     private val UPI_ID_REGEX = Regex(
         "(?i)(?<![a-z0-9._-])([a-z0-9][a-z0-9._-]{1,63}@[a-z][a-z0-9]{1,24})(?![a-z0-9.])"
@@ -21,7 +22,7 @@ object StatementImportReconciler {
         "gmail", "yahoo", "outlook", "hotmail", "icloud", "protonmail",
         "live", "msn", "ymail", "rediffmail", "aol", "zoho"
     )
-    private const val FUZZY_DUPLICATE_WINDOW_MS = 36L * 60L * 60L * 1000L
+    private const val FUZZY_DUPLICATE_WINDOW_MS = 2L * 60L * 60L * 1000L
 
     /**
      * Extracts and normalizes (lowercase) the first UPI ID (e.g. `merchant@okaxis`,
@@ -389,11 +390,19 @@ object StatementImportReconciler {
                 !seenBatchSourceIds.add(normSourceId) -> {
                     StatementMatchStatus.DUPLICATE_REFERENCE to "Duplicate entry inside this statement"
                 }
-                hasFuzzyDuplicate(entry, existingByAmount[entry.amountPaise].orEmpty(), zoneId) -> {
-                    StatementMatchStatus.POSSIBLE_DUPLICATE to "Same amount & date already in LedgeKit"
-                }
                 else -> {
-                    StatementMatchStatus.NEW to null
+                    val fuzzyMatch = findFuzzyDuplicate(entry, existingByAmount[entry.amountPaise].orEmpty(), zoneId)
+                    if (fuzzyMatch != null) {
+                        val matchTitle = fuzzyMatch.title.trim().take(36)
+                        val reason = if (matchTitle.isNotEmpty()) {
+                            "Possible match: $matchTitle (same amount & date)"
+                        } else {
+                            "Same amount & date already in LedgeKit"
+                        }
+                        StatementMatchStatus.POSSIBLE_DUPLICATE to reason
+                    } else {
+                        StatementMatchStatus.NEW to null
+                    }
                 }
             }
 
@@ -530,19 +539,53 @@ object StatementImportReconciler {
         return null
     }
 
-    private fun hasFuzzyDuplicate(
+    private fun extractEntryReferences(entry: ParsedStatementEntry): Set<String> = buildSet {
+        entry.referenceId?.trim()?.lowercase(Locale.US)?.replace(Regex("[^a-z0-9]"), "")
+            ?.takeIf { it.length >= 6 && it.any(Char::isDigit) }?.let(::add)
+        entry.secondaryRefId?.trim()?.lowercase(Locale.US)?.replace(Regex("[^a-z0-9]"), "")
+            ?.takeIf { it.length >= 6 && it.any(Char::isDigit) }?.let(::add)
+    }
+
+    private fun extractTransactionReferences(tx: TransactionEntity): Set<String> = buildSet {
+        val srcId = tx.sourceOrderId.orEmpty().trim()
+        if (srcId.startsWith("stmt:ref:", ignoreCase = true)) {
+            srcId.substringAfter("stmt:ref:").lowercase(Locale.US)
+                .replace(Regex("[^a-z0-9]"), "")
+                .takeIf { it.length >= 6 && it.any(Char::isDigit) }?.let(::add)
+        }
+        if (tx.note.isNotBlank()) {
+            EXPLICIT_REF_REGEX.findAll(tx.note).forEach { m ->
+                val ref = m.groupValues[1].lowercase(Locale.US)
+                if (ref.length >= 6 && ref.any(Char::isDigit)) add(ref)
+            }
+            REF_NUMBER_REGEX.findAll(tx.note).forEach { m ->
+                add(m.value.lowercase(Locale.US))
+            }
+        }
+    }
+
+    private fun findFuzzyDuplicate(
         entry: ParsedStatementEntry,
         sameAmountTxs: List<TransactionEntity>,
         zoneId: ZoneId
-    ): Boolean {
-        if (sameAmountTxs.isEmpty()) return false
+    ): TransactionEntity? {
+        if (sameAmountTxs.isEmpty()) return null
         val entryDay = Instant.ofEpochMilli(entry.dateMillis).atZone(zoneId).toLocalDate()
-        return sameAmountTxs.any { tx ->
-            if (tx.type != entry.type) return@any false
+        val entryRefs = extractEntryReferences(entry)
+        return sameAmountTxs.firstOrNull { tx ->
+            if (tx.type != entry.type) return@firstOrNull false
             val txDay = Instant.ofEpochMilli(tx.dateMillis).atZone(zoneId).toLocalDate()
             val sameDay = txDay == entryDay
-            val closeInTime = abs(tx.dateMillis - entry.dateMillis) <= FUZZY_DUPLICATE_WINDOW_MS
-            sameDay || closeInTime
+            val closeAcrossMidnight = abs(tx.dateMillis - entry.dateMillis) <= FUZZY_DUPLICATE_WINDOW_MS
+            if (!sameDay && !closeAcrossMidnight) return@firstOrNull false
+            // If both transactions carry bank/UPI references and none overlap, they are distinct payments.
+            if (entryRefs.isNotEmpty()) {
+                val txRefs = extractTransactionReferences(tx)
+                if (txRefs.isNotEmpty() && entryRefs.none { it in txRefs }) {
+                    return@firstOrNull false
+                }
+            }
+            true
         }
     }
 
