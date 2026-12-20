@@ -463,7 +463,7 @@ fun DebtManagerScreen(
             includeInExpenseTracker = includeInExpenseTracker,
             palette = palette,
             onToggleInclude = { enabled ->
-                FeatureFlagsStore.setDebtInExpenseTracker(ctx, enabled)
+                FeatureFlagsStore.setDebtInExpenseTrackerEnabled(ctx, enabled)
             },
             onExportAll = {
                 exportLauncher.launch("ledgekit-debt-manager.json")
