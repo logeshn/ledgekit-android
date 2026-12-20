@@ -21,7 +21,7 @@ internal const val DESKTOP_CHROME_UA =
 /** Hosts allowed to feed the OrderVault JS bridge. Everything else is dropped. */
 internal val TRUSTED_VAULT_HOSTS = listOf(
     "swiggy.com", "zomato.com", "zeptonow.com", "zepto.com", "zepto.co.in", "blinkit.com",
-    "instamart.in", "instamart.com", "flipkart.com", "amazon.in", "amazon.com", "bigbasket.com", "pluxee.in", "zeta.in", "sodexobrs.com"
+    "instamart.in", "instamart.com", "flipkart.com", "amazon.in", "amazon.com", "bigbasket.com", "zetaapps.in", "pluxee.in", "zeta.in", "sodexobrs.com"
 )
 
 internal fun extractUrlScheme(url: String): String? =
@@ -48,7 +48,7 @@ internal fun platformDomains(platform: VaultPlatform): List<String> = when (plat
     VaultPlatform.AMAZON -> listOf("amazon.in", "amazon.com")
     VaultPlatform.FLIPKART -> listOf("flipkart.com")
     VaultPlatform.BIGBASKET -> listOf("bigbasket.com")
-    VaultPlatform.PLUXEE -> listOf("pluxee.in", "zeta.in", "sodexobrs.com")
+    VaultPlatform.PLUXEE -> listOf("zetaapps.in", "pluxee.in", "zeta.in", "sodexobrs.com")
 }
 
 internal fun isTrustedVaultOrigin(url: String): Boolean {
@@ -727,7 +727,7 @@ internal fun buildFetchAllJs(
           }
         } catch (e) {}
       }
-    } else if (host.includes('pluxee.in') || host.includes('zeta.in') || host.includes('sodexobrs.com')) {
+    } else if (host.includes('zetaapps.in') || host.includes('pluxee.in') || host.includes('zeta.in') || host.includes('sodexobrs.com')) {
       report('Scanning Pluxee transactions...');
       const scrapePluxeeDom = () => {
         const rows = [];

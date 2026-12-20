@@ -77,6 +77,9 @@ object OrderVaultAccountProfileStore {
         for (domain in platformDomains(platform)) {
             origins.add("https://$domain")
             origins.add("https://www.$domain")
+            if (domain == "zetaapps.in") {
+                origins.add("https://web.zetaapps.in")
+            }
         }
         val cleanExtra = extraUrl.trim()
         if (cleanExtra.startsWith("https://", ignoreCase = true)) {

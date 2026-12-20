@@ -56,8 +56,8 @@ enum class VaultPlatform(
     ),
     PLUXEE(
         label = "Pluxee",
-        ordersUrl = "https://www.pluxee.in/login/",
-        loginUrl = "https://www.pluxee.in/login/",
+        ordersUrl = "https://web.zetaapps.in/",
+        loginUrl = "https://web.zetaapps.in/",
         accentHex = 0xFF00C4B4
     )
 }
