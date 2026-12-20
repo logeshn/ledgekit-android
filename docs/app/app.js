@@ -15,6 +15,11 @@ import {
   serializeBackupJson
 } from './state.js';
 import {
+  loadBaseSnapshot,
+  saveBaseSnapshot,
+  mergeBackupSnapshots
+} from './sync-merge.js';
+import {
   getSavedOAuthClientId,
   saveOAuthClientId,
   requestGoogleAccessToken,
@@ -104,13 +109,27 @@ async function connectAndPullDrive(clientIdInput) {
   }
 }
 
+function applyRemoteBackupMerged(remoteObj, source = 'drive') {
+  const hasLocalData =
+    store.drive.dirty ||
+    (store.data.transactions && store.data.transactions.length > 0) ||
+    (store.data.debtManager && store.data.debtManager.length > 0);
+  const base = loadBaseSnapshot();
+  const localObj = JSON.parse(serializeBackupJson(store.data));
+  const merged = hasLocalData
+    ? mergeBackupSnapshots(base, remoteObj, localObj, { preferLocalOnTie: false })
+    : remoteObj;
+  store.replaceData(merged, source);
+  saveBaseSnapshot(JSON.parse(serializeBackupJson(store.data)));
+}
+
 async function pullFromDrive() {
   if (!store.drive.accessToken) {
     openDriveModal();
     return;
   }
   try {
-    showToast('Downloading ledgekit-backup.json from Drive…');
+    showToast('Syncing & merging with Google Drive…');
     const { file, rawText } = await downloadDriveBackup(store.drive.accessToken);
     if (!file || !rawText) {
       showToast('No backup found in Drive appDataFolder yet. Push your ledger to create one.');
@@ -122,8 +141,9 @@ async function pullFromDrive() {
       if (store.drive.passphrase) {
         try {
           const plain = await decryptBackupWithPassphrase(rawText, store.drive.passphrase);
-          store.replaceData(JSON.parse(plain), 'drive');
-          showToast(`Synced ${store.data.transactions.length} transactions from encrypted Drive backup`);
+          applyRemoteBackupMerged(JSON.parse(plain), 'drive');
+          saveLastSyncMeta({ email: store.drive.email, name: store.drive.name, lastSyncMillis: Date.now() });
+          showToast(`Merged & synced ${store.data.transactions.length} transactions from Drive`);
           return;
         } catch {
           // Prompt for passphrase
@@ -133,9 +153,9 @@ async function pullFromDrive() {
       return;
     }
     store.drive.encryptedRemote = false;
-    store.replaceData(JSON.parse(rawText), 'drive');
+    applyRemoteBackupMerged(JSON.parse(rawText), 'drive');
     saveLastSyncMeta({ email: store.drive.email, name: store.drive.name, lastSyncMillis: Date.now() });
-    showToast(`Synced ${store.data.transactions.length} transactions from Google Drive`);
+    showToast(`Merged & synced ${store.data.transactions.length} transactions from Drive`);
   } catch (err) {
     if (String(err.message || '').includes('expired')) {
       clearDriveSession();
@@ -153,17 +173,44 @@ async function pushToDrive() {
     return;
   }
   try {
-    showToast('Saving ledgekit-backup.json to Drive…');
-    const plainJson = serializeBackupJson(store.data);
+    showToast('Merging & saving to Google Drive…');
+    let localObj = JSON.parse(serializeBackupJson(store.data));
+    const base = loadBaseSnapshot();
+
+    // Silently pull latest remote snapshot and field-merge before uploading
+    try {
+      const { file, rawText } = await downloadDriveBackup(store.drive.accessToken);
+      if (file && rawText) {
+        let remotePlain = rawText;
+        if (isPassphraseEncryptedBackup(rawText)) {
+          store.drive.encryptedRemote = true;
+          if (!store.drive.passphrase) {
+            openPassphraseUnlockModal(rawText, 'drive');
+            showToast('Unlock your Drive backup passphrase first to merge safely');
+            return;
+          }
+          remotePlain = await decryptBackupWithPassphrase(rawText, store.drive.passphrase);
+        }
+        const remoteObj = JSON.parse(remotePlain);
+        const merged = mergeBackupSnapshots(base, remoteObj, localObj, { preferLocalOnTie: true });
+        store.replaceData(merged, 'drive');
+        localObj = JSON.parse(serializeBackupJson(store.data));
+      }
+    } catch (pullErr) {
+      if (String(pullErr?.message || '').includes('expired')) throw pullErr;
+    }
+
+    const plainJson = JSON.stringify(localObj, null, 2);
     const payload = store.drive.passphrase
       ? await encryptBackupWithPassphrase(plainJson, store.drive.passphrase)
       : plainJson;
     await uploadDriveBackup(store.drive.accessToken, payload);
+    saveBaseSnapshot(localObj);
     store.drive.dirty = false;
     store.drive.lastSyncMillis = Date.now();
     saveLastSyncMeta({ email: store.drive.email, name: store.drive.name, lastSyncMillis: store.drive.lastSyncMillis });
     store.notify();
-    showToast('Saved to your Google Drive appDataFolder');
+    showToast('Merged & saved to your Google Drive');
   } catch (err) {
     showToast(err.message || 'Drive upload failed');
   }
@@ -198,7 +245,7 @@ function openPassphraseUnlockModal(rawEnvelope, source = 'drive') {
     try {
       const plain = await decryptBackupWithPassphrase(rawEnvelope, pass);
       store.drive.passphrase = pass;
-      store.replaceData(JSON.parse(plain), source);
+      applyRemoteBackupMerged(JSON.parse(plain), source);
       closeModal();
       showToast(`Decrypted & loaded ${store.data.transactions.length} transactions`);
     } catch {

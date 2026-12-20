@@ -270,11 +270,25 @@ class FinanceViewModel(
     fun backupToSignedInDrive(accessToken: String, onDone: (Result<Unit>) -> Unit) = viewModelScope.launch {
         val result = runCatchingNonCancellation {
             val now = withContext(Dispatchers.IO) {
-                val plainJson = BackupAndCsvManager.exportFullBackupJson(dao, getApplication(), db)
-                val payload = GoogleDriveAuthManager.prepareUploadPayload(getApplication(), plainJson)
+                val app = getApplication<Application>()
+                val localJson = BackupAndCsvManager.exportFullBackupJson(dao, app, db)
+                val baseJson = BackupSyncMerger.loadBaseSnapshot(app)
+                val remoteJson = runCatching {
+                    val raw = GoogleDriveAuthManager.downloadBackupFromDrive(accessToken)
+                    GoogleDriveAuthManager.unwrapDownloadedPayload(app, raw)
+                }.getOrNull()
+                val finalJson = if (!remoteJson.isNullOrBlank()) {
+                    val merged = BackupSyncMerger.mergeBackupJson(baseJson, remoteJson, localJson, preferLocalOnTie = true)
+                    BackupAndCsvManager.restoreFullBackupJson(db, dao, merged, app)
+                    merged
+                } else {
+                    localJson
+                }
+                val payload = GoogleDriveAuthManager.prepareUploadPayload(app, finalJson)
                 GoogleDriveAuthManager.uploadBackupToDrive(accessToken, payload)
+                BackupSyncMerger.saveBaseSnapshot(app, finalJson)
                 val ts = System.currentTimeMillis()
-                GoogleDriveAuthManager.saveLastSyncTime(getApplication(), ts)
+                GoogleDriveAuthManager.saveLastSyncTime(app, ts)
                 ts
             }
             lastSyncFlow.value = now
@@ -294,8 +308,18 @@ class FinanceViewModel(
         val result = runCatchingNonCancellation {
             val rawPayload = GoogleDriveAuthManager.downloadBackupFromDrive(accessToken)
             withContext(Dispatchers.IO) {
-                val json = GoogleDriveAuthManager.unwrapDownloadedPayload(getApplication(), rawPayload)
-                val count = BackupAndCsvManager.restoreFullBackupJson(db, dao, json, getApplication())
+                val app = getApplication<Application>()
+                val remoteJson = GoogleDriveAuthManager.unwrapDownloadedPayload(app, rawPayload)
+                val localJson = BackupAndCsvManager.exportFullBackupJson(dao, app, db)
+                val baseJson = BackupSyncMerger.loadBaseSnapshot(app)
+                val hasLocal = dao.getTransactionsOnce().isNotEmpty() || DebtManagerStore.loadPeople(app).isNotEmpty()
+                val finalJson = if (hasLocal) {
+                    BackupSyncMerger.mergeBackupJson(baseJson, remoteJson, localJson, preferLocalOnTie = false)
+                } else {
+                    remoteJson
+                }
+                val count = BackupAndCsvManager.restoreFullBackupJson(db, dao, finalJson, app)
+                BackupSyncMerger.saveBaseSnapshot(app, finalJson)
                 resetOrderVaultPrefsAfterRestore()
                 count
             }

@@ -12,6 +12,7 @@ import com.ledgekit.app.data.AppDatabase
 import com.ledgekit.app.data.ReceiptAttachmentStore
 import com.ledgekit.app.data.AppLogger
 import com.ledgekit.app.data.BackupAndCsvManager
+import com.ledgekit.app.data.BackupSyncMerger
 import com.ledgekit.app.data.CrashReporter
 import kotlinx.coroutines.CancellationException
 import com.ledgekit.app.data.FeatureFlagsStore
@@ -83,9 +84,22 @@ class LedgeKitBackgroundWorker(
                 runCatching {
                     val token = fetchSilentDriveToken(context)
                     if (!token.isNullOrBlank()) {
-                        val plainJson = BackupAndCsvManager.exportFullBackupJson(dao, context, db)
-                        val payload = GoogleDriveAuthManager.prepareUploadPayload(context, plainJson)
+                        val localJson = BackupAndCsvManager.exportFullBackupJson(dao, context, db)
+                        val baseJson = BackupSyncMerger.loadBaseSnapshot(context)
+                        val remoteJson = runCatching {
+                            val raw = GoogleDriveAuthManager.downloadBackupFromDrive(token)
+                            GoogleDriveAuthManager.unwrapDownloadedPayload(context, raw)
+                        }.getOrNull()
+                        val finalJson = if (!remoteJson.isNullOrBlank()) {
+                            val merged = BackupSyncMerger.mergeBackupJson(baseJson, remoteJson, localJson, preferLocalOnTie = true)
+                            BackupAndCsvManager.restoreFullBackupJson(db, dao, merged, context)
+                            merged
+                        } else {
+                            localJson
+                        }
+                        val payload = GoogleDriveAuthManager.prepareUploadPayload(context, finalJson)
                         GoogleDriveAuthManager.uploadBackupToDrive(token, payload)
+                        BackupSyncMerger.saveBaseSnapshot(context, finalJson)
                         GoogleDriveAuthManager.saveLastSyncTime(context, System.currentTimeMillis())
                     }
                 }.onFailure { err ->
