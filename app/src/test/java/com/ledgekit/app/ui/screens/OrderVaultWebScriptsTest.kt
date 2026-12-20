@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.data.VaultPlatform
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,5 +56,32 @@ class OrderVaultWebScriptsTest {
         assertTrue(headers.any { it.startsWith("user_id=; Max-Age=0;") })
         assertTrue(headers.any { it.startsWith("user_id=; Domain=.zomato.com; Max-Age=0;") })
         assertTrue(buildCookieExpirySetHeaders("", "zomato.com").isEmpty())
+    }
+
+    @Test
+    fun extractKnownPlatformOrderIdsHandlesMultiAccountAndStripsPrefix() {
+        val orders = listOf(
+            VaultOrder("SWIGGY_1001", "Swiggy", "A2B", 240.0, 2000L, "Dosa"),
+            VaultOrder("SWIGGY_2002", "Swiggy", "Dominos", 450.0, 3000L, "Pizza"),
+            VaultOrder("ZOMATO_9001", "Zomato", "KFC", 350.0, 4000L, "Chicken")
+        )
+        val swiggyIds = extractKnownPlatformOrderIds(VaultPlatform.SWIGGY, orders)
+        assertTrue("1001" in swiggyIds)
+        assertTrue("2002" in swiggyIds)
+        assertTrue("SWIGGY_1001" in swiggyIds)
+        assertFalse("9001" in swiggyIds)
+    }
+
+    @Test
+    fun buildFetchAllJsEnablesIncrementalModeByDefaultAndDisablesInFullSync() {
+        val known = setOf("1001", "SWIGGY_1001")
+        val incJs = buildFetchAllJs(VaultPlatform.INSTAMART, knownOrderIds = known, fullSync = false)
+        assertTrue(incJs.contains("const incremental = true;"))
+        assertTrue(incJs.contains("count=25"))
+        assertTrue(incJs.contains("checkPageCaughtUp"))
+
+        val fullJs = buildFetchAllJs(VaultPlatform.INSTAMART, knownOrderIds = known, fullSync = true)
+        assertTrue(fullJs.contains("const incremental = false;"))
+        assertTrue(fullJs.contains("count=10000"))
     }
 }

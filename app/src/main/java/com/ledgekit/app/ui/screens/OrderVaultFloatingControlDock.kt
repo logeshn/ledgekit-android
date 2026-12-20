@@ -2,25 +2,28 @@ package com.ledgekit.app.ui.screens
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.D3SpringPreset
@@ -40,24 +44,48 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 @Composable
 internal fun OrderVaultFloatingControlDock(
+    selectedPlatform: VaultPlatform,
+    savedProfileCount: Int,
+    isFetchingAll: Boolean,
+    isFetchingAllApps: Boolean,
+    multiAppCurrentIndex: Int,
+    multiAppTotalCount: Int,
     lastCapturedMsg: String,
     autoSyncEnabled: Boolean,
     desktopMode: Boolean,
+    fullSyncMode: Boolean = false,
+    onStartSingleAppFetch: () -> Unit,
+    onStartAllAppsFetch: () -> Unit,
+    onStopFetching: (String) -> Unit,
+    onToggleFullSyncMode: () -> Unit = {},
     onToggleAutoSync: () -> Unit,
     onGoBack: () -> Unit,
     onGoForward: () -> Unit,
     onReload: () -> Unit,
     onOpenLoginPage: () -> Unit,
-    onSwitchAccount: () -> Unit,
     onToggleDesktopMode: () -> Unit,
     onOpenOrdersPage: () -> Unit
 ) {
     val fetchCs = LedgeKitDesign.colors
+    val primaryBg = if (isFetchingAll) {
+        Color(0xFFDC2626)
+    } else if (fetchCs.isDark) {
+        Color(0xFF7678F8)
+    } else {
+        Color(0xFF5B5CE6)
+    }
+    val fetchLabel = when {
+        isFetchingAll && isFetchingAllApps -> "Stop ($multiAppCurrentIndex/$multiAppTotalCount)"
+        isFetchingAll -> "Stop Fetch"
+        savedProfileCount >= 2 -> "Fetch ${selectedPlatform.label} ($savedProfileCount Accts)"
+        else -> "Fetch ${selectedPlatform.label}"
+    }
+
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
         color = fetchCs.surfacePrimary,
         border = BorderStroke(1.dp, fetchCs.borderPrimary),
-        shadowElevation = 6.dp,
+        shadowElevation = 8.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -67,11 +95,7 @@ internal fun OrderVaultFloatingControlDock(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+            if (lastCapturedMsg.isNotBlank()) {
                 Text(
                     text = lastCapturedMsg,
                     color = fetchCs.textSecondary,
@@ -79,110 +103,210 @@ internal fun OrderVaultFloatingControlDock(
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.width(8.dp))
+            }
+
+            // Primary Fetch Row: Fetch Platform (or Stop) + All Apps
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (autoSyncEnabled) TactileVelocityTokens.pastelGreenBg() else fetchCs.surfaceSecondary,
-                    border = BorderStroke(
-                        1.dp,
-                        if (autoSyncEnabled) Color(0xFF10B981).copy(alpha = 0.5f) else fetchCs.borderPrimary
-                    ),
-                    modifier = Modifier.d3SpringPress(pressedScale = 0.94f) { onToggleAutoSync() }
+                    shape = RoundedCornerShape(13.dp),
+                    color = primaryBg,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(42.dp)
+                        .d3SpringPress(pressedScale = 0.97f) {
+                            if (isFetchingAll) {
+                                onStopFetching("Stopped by user")
+                            } else {
+                                onStartSingleAppFetch()
+                            }
+                        }
                 ) {
-                    Text(
-                        text = if (autoSyncEnabled) "Auto-Sync ON" else "Auto-Sync OFF",
-                        color = if (autoSyncEnabled) TactileVelocityTokens.pastelGreenText() else fetchCs.textSecondary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isFetchingAll) Icons.Default.Stop else Icons.Default.CloudDownload,
+                            contentDescription = fetchLabel,
+                            tint = Color.White,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = fetchLabel,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(13.dp),
+                    color = fetchCs.surfaceSecondary,
+                    border = BorderStroke(1.dp, fetchCs.borderPrimary),
+                    modifier = Modifier
+                        .height(42.dp)
+                        .d3SpringPress(pressedScale = 0.96f) {
+                            if (!isFetchingAll) onStartAllAppsFetch()
+                        }
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 13.dp)
+                    ) {
+                        Text(
+                            text = "All Apps",
+                            color = if (isFetchingAll) fetchCs.textTertiary else fetchCs.textPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
             }
 
+            // Secondary Row: New Only / Full Sync + Auto-Sync + Compact Browser Tools
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Surface(
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (fullSyncMode) TactileVelocityTokens.pastelBlueBg() else fetchCs.surfaceSecondary,
+                        border = BorderStroke(
+                            1.dp,
+                            if (fullSyncMode) TactileVelocityTokens.pastelBlueText().copy(alpha = 0.45f) else fetchCs.borderPrimary
+                        ),
+                        modifier = Modifier.d3SpringPress(pressedScale = 0.94f) { onToggleFullSyncMode() }
+                    ) {
+                        Text(
+                            text = if (fullSyncMode) "Full Sync" else "New Only",
+                            color = if (fullSyncMode) TactileVelocityTokens.pastelBlueText() else fetchCs.textSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                        )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (autoSyncEnabled) TactileVelocityTokens.pastelGreenBg() else fetchCs.surfaceSecondary,
+                        border = BorderStroke(
+                            1.dp,
+                            if (autoSyncEnabled) TactileVelocityTokens.pastelGreenText().copy(alpha = 0.4f) else fetchCs.borderPrimary
+                        ),
+                        modifier = Modifier.d3SpringPress(pressedScale = 0.94f) { onToggleAutoSync() }
+                    ) {
+                        Text(
+                            text = if (autoSyncEnabled) "Auto-Sync On" else "Auto-Sync Off",
+                            color = if (autoSyncEnabled) TactileVelocityTokens.pastelGreenText() else fetchCs.textSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    DockMiniIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = fetchCs.textSecondary,
+                        onClick = onGoBack
+                    )
+                    DockMiniIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Forward",
+                        tint = fetchCs.textSecondary,
+                        onClick = onGoForward
+                    )
+                    DockMiniIconButton(
+                        icon = Icons.AutoMirrored.Filled.Login,
+                        contentDescription = "Login Page",
+                        tint = TactileVelocityTokens.pastelBlueText(),
+                        onClick = onOpenLoginPage
+                    )
+                    DockMiniIconButton(
+                        icon = if (desktopMode) Icons.Default.DesktopWindows else Icons.Default.PhoneAndroid,
+                        contentDescription = "Desktop Mode",
+                        tint = if (desktopMode) TactileVelocityTokens.pastelGreenText() else fetchCs.textSecondary,
+                        onClick = onToggleDesktopMode
+                    )
+                    DockMiniIconButton(
+                        icon = Icons.Default.Refresh,
+                        contentDescription = "Reload",
+                        tint = fetchCs.textSecondary,
+                        onClick = onReload
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(9.dp),
                         color = fetchCs.surfaceSecondary,
-                        modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) { onGoBack() }
+                        border = BorderStroke(1.dp, fetchCs.borderPrimary),
+                        modifier = Modifier
+                            .height(30.dp)
+                            .d3SpringPress(pressedScale = 0.94f) { onOpenOrdersPage() }
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = fetchCs.textPrimary, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = fetchCs.surfaceSecondary,
-                        modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) { onGoForward() }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Forward", tint = fetchCs.textPrimary, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = fetchCs.surfaceSecondary,
-                        modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) { onReload() }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Reload", tint = fetchCs.textPrimary, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = TactileVelocityTokens.pastelBlueBg(),
-                        modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) { onOpenLoginPage() }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.AutoMirrored.Filled.Login, contentDescription = "Login Page", tint = TactileVelocityTokens.pastelBlueText(), modifier = Modifier.size(16.dp))
-                        }
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = fetchCs.surfaceSecondary,
-                        modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) { onSwitchAccount() }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.SwapHoriz, contentDescription = "Switch Account", tint = fetchCs.textPrimary, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = if (desktopMode) TactileVelocityTokens.pastelGreenBg() else fetchCs.surfaceSecondary,
-                        modifier = Modifier.size(34.dp).d3SpringPress(pressedScale = 0.92f) { onToggleDesktopMode() }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (desktopMode) Icons.Default.DesktopWindows else Icons.Default.PhoneAndroid,
-                                contentDescription = "Toggle Desktop Site",
-                                tint = if (desktopMode) TactileVelocityTokens.pastelGreenText() else fetchCs.textSecondary,
-                                modifier = Modifier.size(16.dp)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        ) {
+                            Text(
+                                text = "Orders",
+                                color = fetchCs.textPrimary,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
                             )
                         }
                     }
                 }
-
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = fetchCs.surfaceSecondary,
-                    border = BorderStroke(1.dp, fetchCs.borderPrimary),
-                    modifier = Modifier.d3SpringPress(pressedScale = 0.94f) { onOpenOrdersPage() }
-                ) {
-                    Text(
-                        text = "Orders Page",
-                        color = fetchCs.textPrimary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
-                    )
-                }
             }
+        }
+    }
+}
+
+@Composable
+private fun DockMiniIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    val fetchCs = LedgeKitDesign.colors
+    Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = fetchCs.surfaceSecondary,
+        border = BorderStroke(1.dp, fetchCs.borderPrimary),
+        modifier = Modifier
+            .size(30.dp)
+            .d3SpringPress(pressedScale = 0.92f) { onClick() }
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(15.dp)
+            )
         }
     }
 }

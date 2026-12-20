@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Checklist
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatCompactINR
 import androidx.compose.animation.animateContentSize
 import com.ledgekit.app.ui.components.TactileSegmentedDotRow
@@ -48,6 +51,7 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import com.ledgekit.app.data.DateTimeFormatters
+import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.LedgerQueries
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -64,7 +68,8 @@ fun CalendarScreen(
     onDeleteTx: (TransactionEntity) -> Unit,
     onRestoreTx: (TransactionEntity) -> Unit = {},
     onBulkDeleteTx: (List<TransactionEntity>) -> Unit = {},
-    onBulkUpdateCategory: (List<TransactionEntity>, Long) -> Unit = { _, _ -> }
+    onBulkUpdateCategory: (List<TransactionEntity>, Long) -> Unit = { _, _ -> },
+    onShowInsights: (InsightRange, Long?) -> Unit = { _, _ -> }
 ) {
     val nowMillis = System.currentTimeMillis()
     val todayKey = DateTimeFormatters.formatIsoDate(nowMillis)
@@ -96,13 +101,14 @@ fun CalendarScreen(
     }
     // Scope directly from state.transactions so switching wallets in Activity never double-filters
     // against Home's selectedWalletId or primary-currency subset.
-    val walletScopedTxs = remember(state.transactions, state.wallets, filterWalletId) {
+    val debtInTracker by FeatureFlagsStore.debtInExpenseTrackerFlow(LocalContext.current).collectAsState()
+    val walletScopedTxs = remember(state.transactions, state.wallets, filterWalletId, debtInTracker) {
         LedgerQueries.scopeTransactions(
             transactions = state.transactions,
             wallets = state.wallets,
             selectedWalletId = filterWalletId,
             includeIncomingTransfers = true
-        )
+        ).filter { debtInTracker || (it.type != TxType.LENT && it.type != TxType.BORROWED) }
     }
     var filterCategoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showCategoryFilterDialog by remember { mutableStateOf(false) }
@@ -344,7 +350,7 @@ fun CalendarScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(D3Colors.DarkBgApp)
+            .background(LedgeKitDesign.colors.background)
     ) {
         LazyColumn(
             modifier = Modifier
@@ -436,6 +442,41 @@ fun CalendarScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            if (!selectionMode) {
+                                val mappedInsightRange = when (rangeMode) {
+                                    LedgerRangeMode.ALL -> InsightRange.ALL
+                                    LedgerRangeMode.YEARLY -> InsightRange.YEAR_1
+                                    LedgerRangeMode.WEEKLY -> InsightRange.DAYS_7
+                                    LedgerRangeMode.MONTHLY, LedgerRangeMode.DAILY -> InsightRange.THIS_MONTH
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = TactileVelocityTokens.royalBlueCta,
+                                    modifier = Modifier.d3SpringPress(pressedScale = 0.94f) {
+                                        onShowInsights(mappedInsightRange, filterWalletId)
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.BarChart,
+                                            contentDescription = "Show Insights",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = if (isViewingCurrent) "Show Insights" else "Insights",
+                                            color = Color.White,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
                             if (!isViewingCurrent && !selectionMode) {
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
@@ -680,7 +721,7 @@ fun CalendarScreen(
                             )
                         }
                     }
-                    HorizontalDivider(color = D3Colors.DarkBorderSubtle, thickness = 1.dp)
+                    HorizontalDivider(color = LedgeKitDesign.colors.borderPrimary, thickness = 1.dp)
                 }
             }
 
@@ -704,7 +745,7 @@ fun CalendarScreen(
                             )
                         }
                     }
-                    HorizontalDivider(color = D3Colors.DarkBorderSubtle, thickness = 1.dp)
+                    HorizontalDivider(color = LedgeKitDesign.colors.borderPrimary, thickness = 1.dp)
                 }
             }
 
@@ -727,7 +768,7 @@ fun CalendarScreen(
                             )
                         }
                     }
-                    HorizontalDivider(color = D3Colors.DarkBorderSubtle, thickness = 1.dp)
+                    HorizontalDivider(color = LedgeKitDesign.colors.borderPrimary, thickness = 1.dp)
                 }
             }
 
@@ -747,19 +788,19 @@ fun CalendarScreen(
                         IconButton(onClick = {
                             if (month == 0) { month = 11; year -= 1 } else month -= 1
                             selectedDay = 1
-                        }) { Icon(Icons.Default.ChevronLeft, contentDescription = "Previous", tint = D3Colors.DarkTextSecondary) }
+                        }) { Icon(Icons.Default.ChevronLeft, contentDescription = "Previous", tint = LedgeKitDesign.colors.textSecondary) }
 
                         Text(
                             text = monthTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = D3Colors.DarkTextPrimary
+                            color = LedgeKitDesign.colors.textPrimary
                         )
 
                         IconButton(onClick = {
                             if (month == 11) { month = 0; year += 1 } else month += 1
                             selectedDay = 1
-                        }) { Icon(Icons.Default.ChevronRight, contentDescription = "Next", tint = D3Colors.DarkTextSecondary) }
+                        }) { Icon(Icons.Default.ChevronRight, contentDescription = "Next", tint = LedgeKitDesign.colors.textSecondary) }
                     }
 
                     Row(modifier = Modifier.fillMaxWidth()) {
@@ -792,10 +833,10 @@ fun CalendarScreen(
                                                 .weight(1f)
                                                 .height(46.dp)
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .background(if (isSel) D3Colors.SignalPrimary.copy(alpha = 0.24f) else D3Colors.DarkBgCard)
+                                                .background(if (isSel) D3Colors.SignalPrimary.copy(alpha = 0.24f) else LedgeKitDesign.colors.surfacePrimary)
                                                 .border(
                                                     width = if (isSel) 1.5.dp else 0.5.dp,
-                                                    color = if (isSel) D3Colors.SignalBright else D3Colors.DarkBorderStrong,
+                                                    color = if (isSel) D3Colors.SignalBright else LedgeKitDesign.colors.borderPrimary,
                                                     shape = RoundedCornerShape(10.dp)
                                                 )
                                                 .clickable { selectedDay = dayNum }
@@ -809,7 +850,7 @@ fun CalendarScreen(
                                                 Text(
                                                     "$dayNum",
                                                     fontSize = 11.sp,
-                                                    color = D3Colors.DarkTextPrimary,
+                                                    color = LedgeKitDesign.colors.textPrimary,
                                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                                 )
                                                 if (inc > 0) Text("+${formatCompactINR(inc, activeCurrencySymbol)}", fontSize = 8.sp, color = Color(0xFF10B981), maxLines = 1)
@@ -865,8 +906,8 @@ fun CalendarScreen(
                 displayedTxs.filter { it.id in selectedTxIds }
             }
             Surface(
-                color = D3Colors.DarkBgElevated,
-                border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
+                color = LedgeKitDesign.colors.surfaceSecondary,
+                border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -918,8 +959,8 @@ fun CalendarScreen(
         // Swipe-Delete Undo Bar
         recentlyDeletedTx?.let { deleted ->
             Surface(
-                color = D3Colors.DarkBgElevated,
-                border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
+                color = LedgeKitDesign.colors.surfaceSecondary,
+                border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -934,7 +975,7 @@ fun CalendarScreen(
                         ?.currencySymbol?.ifBlank { null } ?: activeCurrencySymbol
                     Text(
                         text = "Deleted '${deleted.title.ifBlank { "Transaction" }}' (${formatINR(deleted.amount, deletedSymbol)})",
-                        color = D3Colors.DarkTextPrimary,
+                        color = LedgeKitDesign.colors.textPrimary,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -962,7 +1003,8 @@ fun CalendarScreen(
         CalendarCategoryFilterDialog(
             state = state,
             onSelectCategory = { filterCategoryId = it },
-            onDismiss = { showCategoryFilterDialog = false }
+            onDismiss = { showCategoryFilterDialog = false },
+            selectedCategoryId = filterCategoryId
         )
     }
 

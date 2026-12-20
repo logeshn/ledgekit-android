@@ -58,6 +58,9 @@ internal fun OrderVaultSyncControlsDialog(
     onDismiss: () -> Unit
 ) {
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Sync Controls", fontWeight = FontWeight.Bold) },
         text = {
@@ -232,6 +235,9 @@ internal fun OrderVaultConfirmRemoveSyncedDialog(
     onDismiss: () -> Unit
 ) {
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Remove Synced OrderVault Entries?", fontWeight = FontWeight.Bold) },
         text = {
@@ -261,6 +267,9 @@ internal fun OrderVaultConfirmClearVaultDialog(
     onDismiss: () -> Unit
 ) {
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Clear Captured Orders?") },
         text = { Text("This clears all captured orders stored in OrderVault on this device. Already-synced transactions in your ledger will not be affected.") },
@@ -285,6 +294,9 @@ internal fun OrderVaultConfirmRepairSyncedDialog(
     onDismiss: () -> Unit
 ) {
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Repair Synced Orders?") },
         text = {

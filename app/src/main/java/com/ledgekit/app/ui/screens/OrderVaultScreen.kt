@@ -1,7 +1,6 @@
 package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.BuildConfig
-import com.ledgekit.app.ui.theme.D3Colors
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
@@ -14,10 +13,8 @@ import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.LedgeKitDesign
-import com.ledgekit.app.ui.components.D3SpringProgressBar
 import android.content.Context
 import android.widget.Toast
-import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
@@ -33,17 +30,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +52,9 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ledgekit.app.accessibility.SwiggyCaptureController
 import com.ledgekit.app.data.CategoryEntity
+import com.ledgekit.app.data.OrderVaultAccountProfileStore
 import com.ledgekit.app.data.OrderVaultStore
+import com.ledgekit.app.data.VaultAccountProfile
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.data.VaultOrder
@@ -103,6 +98,12 @@ fun OrderVaultScreen(
     var sessionCapturedNew by remember { mutableIntStateOf(0) }
     var isFetchingAll by remember { mutableStateOf(false) }
     var isFetchingAllApps by remember { mutableStateOf(false) }
+    var fullSyncMode by remember { mutableStateOf(false) }
+    var showAccountProfilesSheet by remember { mutableStateOf(false) }
+    var showVendorStatusSheet by remember { mutableStateOf(false) }
+    var pendingAutoSaveLoginPlatform by remember { mutableStateOf<VaultPlatform?>(null) }
+    var vendorStatusRefreshTick by remember { mutableIntStateOf(0) }
+    var savedProfiles by remember(selectedPlatform) { mutableStateOf(OrderVaultAccountProfileStore.getProfiles(context, selectedPlatform)) }
     var multiAppCurrentIndex by remember { mutableIntStateOf(0) }
     var multiAppTotalCount by remember { mutableIntStateOf(VaultPlatform.entries.size) }
     var multiAppJob by remember { mutableStateOf<Job?>(null) }
@@ -267,14 +268,39 @@ fun OrderVaultScreen(
         lastCapturedMsg = "$reason • ${orders.size} total"
     }
 
-    fun startSingleAppFetch() {
+    fun startMultiAccountFetch(platform: VaultPlatform, profiles: List<VaultAccountProfile>) {
+        val wv = webViewRef ?: return
         multiAppJob?.cancel()
-        multiAppJob = null
         isFetchingAllApps = false
         isFetchingAll = true
         sessionCapturedNew = 0
+        multiAppJob = vaultScope.launch {
+            try {
+                runMultiAccountPlatformFetch(
+                    wv = wv, platform = platform, profiles = profiles,
+                    getLatestOrders = { orders }, fullSyncMode = fullSyncMode,
+                    isStillRunning = { isFetchingAll },
+                    pendingPageLoadRef = pendingPageLoadRef, pendingSyncDoneRef = pendingSyncDoneRef,
+                    onStatus = { lastCapturedMsg = it }
+                )
+            } finally {
+                val wasRunning = isFetchingAll
+                isFetchingAll = false
+                if (wasRunning) {
+                    lastCapturedMsg = "Synced ${profiles.size} ${platform.label} accounts (+$sessionCapturedNew new) • ${orders.size} total"
+                    if (subTab == 0 && (orders.isNotEmpty() || sessionCapturedNew > 0)) showFetchDoneAnalyzeHint = true
+                }
+                multiAppJob = null
+            }
+        }
+    }
+
+    fun startSingleAppFetch() {
+        val profiles = OrderVaultAccountProfileStore.getProfiles(context, selectedPlatform)
+        if (profiles.size >= 2 && webViewRef != null) { startMultiAccountFetch(selectedPlatform, profiles); return }
+        multiAppJob?.cancel(); multiAppJob = null; isFetchingAllApps = false; isFetchingAll = true; sessionCapturedNew = 0
         lastCapturedMsg = "Fetching ${selectedPlatform.label}... (Total: ${orders.size})"
-        webViewRef?.evaluateJavascript(buildFetchAllJs(selectedPlatform), null)
+        webViewRef?.evaluateJavascript(buildFetchAllJs(selectedPlatform, extractKnownPlatformOrderIds(selectedPlatform, orders), fullSyncMode), null)
     }
 
     DisposableEffect(Unit) {
@@ -299,42 +325,16 @@ fun OrderVaultScreen(
         multiAppJob = vaultScope.launch {
             var completedNormally = false
             try {
-                for ((idx, platform) in queue.withIndex()) {
-                    if (!isFetchingAllApps) break
-                    multiAppCurrentIndex = idx + 1
-                    val needNavigate = idx > 0 || selectedPlatform != platform
-                    if (needNavigate) {
-                        selectedPlatformName = platform.name
-                        val useDesktop = shouldUseDesktopUa(platform)
-                        desktopMode = useDesktop
-                        val pageDeferred = CompletableDeferred<String>()
-                        pendingPageLoadRef.set(pageDeferred)
-                        lastCapturedMsg = "Opening ${platform.label} (${idx + 1}/${queue.size})..."
-                        wv.evaluateJavascript("window.__ovStop = true;", null)
-                        wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
-                        wv.loadUrl(initialVaultUrl(platform))
-                        withTimeoutOrNull(12_000L) { pageDeferred.await() }
-                        pendingPageLoadRef.set(null)
-                        if (!isFetchingAllApps) break
-                        delay(800L)
-                    } else if (pageProgress < 100) {
-                        val pageDeferred = CompletableDeferred<String>()
-                        pendingPageLoadRef.set(pageDeferred)
-                        lastCapturedMsg = "Waiting for ${platform.label} to finish loading..."
-                        withTimeoutOrNull(6_000L) { pageDeferred.await() }
-                        pendingPageLoadRef.set(null)
-                        if (!isFetchingAllApps) break
-                    }
-                    if (!isFetchingAllApps) break
-                    lastCapturedMsg = "Fetching ${platform.label} (${idx + 1}/${queue.size})..."
-                    val syncDeferred = CompletableDeferred<String>()
-                    pendingSyncDoneRef.set(syncDeferred)
-                    wv.evaluateJavascript(buildFetchAllJs(platform), null)
-                    withTimeoutOrNull(25_000L) { syncDeferred.await() }
-                    pendingSyncDoneRef.set(null)
-                    if (!isFetchingAllApps) break
-                    delay(400L)
-                }
+                runAllAppsVaultFetch(
+                    context = context, wv = wv, queue = queue,
+                    getSelectedPlatform = { selectedPlatform }, getPageProgress = { pageProgress },
+                    getLatestOrders = { orders }, fullSyncMode = fullSyncMode,
+                    isStillRunning = { isFetchingAllApps },
+                    pendingPageLoadRef = pendingPageLoadRef, pendingSyncDoneRef = pendingSyncDoneRef,
+                    onSelectPlatform = { p, useDesk -> selectedPlatformName = p.name; desktopMode = useDesk },
+                    onIndexChanged = { multiAppCurrentIndex = it },
+                    onStatus = { lastCapturedMsg = it }
+                )
                 completedNormally = isFetchingAllApps
             } finally {
                 val wasRunning = isFetchingAllApps
@@ -353,35 +353,10 @@ fun OrderVaultScreen(
         }
     }
 
-    // Helper: per-platform WebView session wipe (cookies, WebStorage, IndexedDB for current platform only)
     fun switchAccountForCurrentPlatform() {
-        multiAppJob?.cancel()
-        multiAppJob = null
-        isFetchingAll = false
-        isFetchingAllApps = false
-        val targetPlatform = selectedPlatform
-        val wv = webViewRef
-        wv?.stopLoading()
-        wv?.evaluateJavascript(
-            "window.__ovStop = true; try { localStorage.clear(); sessionStorage.clear(); if (window.caches) { caches.keys().then(ks => ks.forEach(k => caches.delete(k))); } if (indexedDB && indexedDB.databases) { indexedDB.databases().then(dbs => dbs.forEach(d => d.name && indexedDB.deleteDatabase(d.name))); } } catch(e) {}",
-            null
-        )
-        wv?.clearCache(true)
-        wv?.clearFormData()
-        wv?.clearHistory()
-        wv?.tag = 0L
-
-        clearPlatformWebSession(targetPlatform) {
-            wv?.postDelayed({
-                val useDesktop = shouldUseDesktopUa(targetPlatform)
-                desktopMode = useDesktop
-                wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
-                wv.settings.cacheMode = WebSettings.LOAD_NO_CACHE
-                wv.loadUrl(targetPlatform.loginUrl)
-                wv.postDelayed({ wv.settings.cacheMode = WebSettings.LOAD_DEFAULT }, 3000L)
-            }, 250L)
-        }
-        lastCapturedMsg = "Cleared session for ${targetPlatform.label} only • Sign in to next account (other apps kept)"
+        stopAllFetching("Switching account")
+        performSwitchAccountForPlatform(webViewRef, selectedPlatform) { desktopMode = it }
+        lastCapturedMsg = "Cleared session for ${selectedPlatform.label} only • Sign in to next account"
     }
 
     // Smart Back button: navigate back inside WebView before exiting OrderVault
@@ -396,136 +371,66 @@ fun OrderVaultScreen(
     }
 
     Scaffold(
-        containerColor = D3Colors.DarkBgApp,
+        containerColor = LedgeKitDesign.colors.background,
         topBar = {
-            Column(modifier = Modifier.background(D3Colors.DarkBgWindow)) {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = D3Colors.DarkBgWindow),
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = D3Colors.DarkTextPrimary)
-                        }
-                    },
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "OrderVault",
-                                color = D3Colors.DarkTextPrimary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(99.dp),
-                                color = if (isFetchingAll) Color(0xFF10B981).copy(alpha = 0.25f) else D3Colors.SignalPrimary.copy(alpha = 0.22f)
-                            ) {
-                                Text(
-                                    text = if (sessionCapturedNew > 0 && isFetchingAll) "${orders.size} (+$sessionCapturedNew)" else "${orders.size}",
-                                    color = if (isFetchingAll) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textInfo,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    },
-                    actions = {
-                        IconButton(
-                            onClick = {
-                                if (subTab == 1 && analyzeMode == 0) {
-                                    showOrdersSyncWalkthrough = !showOrdersSyncWalkthrough
-                                } else {
-                                    showVaultGuideOverlay = !showVaultGuideOverlay
-                                }
-                            },
-                            modifier = Modifier.size(30.dp)
-                        ) {
-                            val isGuideActive = if (subTab == 1 && analyzeMode == 0) showOrdersSyncWalkthrough else showVaultGuideOverlay
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = if (subTab == 1 && analyzeMode == 0) "Orders & Sync walkthrough" else "How OrderVault works",
-                                tint = if (isGuideActive) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        val ovCs = LedgeKitDesign.colors
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = ovCs.surfacePrimary,
-                            border = BorderStroke(
-                                width = if (highlightAnalyze) 1.4.dp else 1.dp,
-                                color = if (highlightAnalyze) LedgeKitDesign.colors.textSuccess.copy(alpha = analyzeGlowAlpha) else ovCs.borderPrimary
-                            ),
-                            modifier = Modifier.padding(end = 8.dp)
-                        ) {
-                            Row(modifier = Modifier.padding(3.dp)) {
-                                listOf("Capture" to 0, "Analyze" to 1).forEach { (lbl, idx) ->
-                                    val isSel = subTab == idx
-                                    val isAnalyzeSpotlight = idx == 1 && highlightAnalyze && !isSel
-                                    val activePillBg = if (ovCs.isDark) Color(0xFF1E3A5F) else Color(0xFFDCEBFF)
-                                    val activePillText = if (ovCs.isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
-                                    val tabBg by animateColorAsState(
-                                        targetValue = when {
-                                            isSel -> activePillBg
-                                            isAnalyzeSpotlight -> Color(0xFF10B981).copy(alpha = 0.25f + 0.35f * analyzeGlowAlpha)
-                                            else -> Color.Transparent
-                                        },
-                                        animationSpec = D3Springs.spec(D3SpringPreset.FADE),
-                                        label = "ovSubTabBg_$idx"
-                                    )
-                                    Surface(
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = tabBg,
-                                        border = if (isAnalyzeSpotlight) {
-                                            BorderStroke(1.2.dp, Color(0xFF34D399).copy(alpha = analyzeGlowAlpha))
-                                        } else null,
-                                        modifier = Modifier.d3SpringPress(pressedScale = 0.95f) {
-                                            subTab = idx
-                                            if (idx == 1) {
-                                                showFetchDoneAnalyzeHint = false
-                                                dismissVaultGuide()
-                                            }
-                                        }
-                                    ) {
-                                        Text(
-                                            text = lbl,
-                                            color = when {
-                                                isSel -> activePillText
-                                                isAnalyzeSpotlight -> Color(0xFF10B981)
-                                                else -> ovCs.textSecondary
-                                            },
-                                            fontSize = 11.sp,
-                                            fontWeight = if (isSel || isAnalyzeSpotlight) FontWeight.Bold else FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                )
-                if (subTab == 0 && pageProgress in 1..99) {
-                    D3SpringProgressBar(
-                        progress = pageProgress / 100f,
-                        color = Color(selectedPlatform.accentHex),
-                        trackColor = D3Colors.DarkBgElevated,
-                        height = 3.dp
-                    )
+            val pendingSyncCount = remember(orders, syncedIds, syncStartDateMillis, includeAllOlder, existingTransactions) {
+                orders.count { o ->
+                    !o.status.equals("Cancelled", ignoreCase = true) &&
+                        isOrderMissingFromLedger(o) &&
+                        isOrderInSyncRange(o)
                 }
             }
+            val vendorStatuses = remember(savedProfiles, selectedPlatform, vendorStatusRefreshTick) {
+                OrderVaultAccountProfileStore.getAllVendorSessionStatuses(context)
+            }
+            val totalSavedAccountsCount = vendorStatuses.sumOf { it.savedProfiles.size }
+            val loggedInVendorsCount = vendorStatuses.count { it.isEffectivelyLoggedIn }
+            val isGuideActive = if (subTab == 1 && analyzeMode == 0) showOrdersSyncWalkthrough else showVaultGuideOverlay
+            OrderVaultTopWorkspaceBar(
+                orderCount = orders.size,
+                pendingSyncCount = pendingSyncCount,
+                savedAccountsCount = totalSavedAccountsCount,
+                loggedInVendorsCount = loggedInVendorsCount,
+                subTab = subTab,
+                analyzeMode = analyzeMode,
+                highlightAnalyze = highlightAnalyze,
+                analyzeGlowAlpha = analyzeGlowAlpha,
+                isGuideActive = isGuideActive,
+                pageProgress = pageProgress,
+                selectedPlatform = selectedPlatform,
+                onBack = onBack,
+                onSelectCapture = { subTab = 0 },
+                onSelectOrders = {
+                    subTab = 1
+                    analyzeMode = 0
+                    showFetchDoneAnalyzeHint = false
+                    dismissVaultGuide()
+                },
+                onSelectInsights = {
+                    subTab = 1
+                    analyzeMode = 1
+                    showFetchDoneAnalyzeHint = false
+                    dismissVaultGuide()
+                },
+                onOpenVendorLogins = {
+                    vendorStatusRefreshTick++
+                    showVendorStatusSheet = true
+                },
+                onToggleGuide = {
+                    if (subTab == 1 && analyzeMode == 0) {
+                        showOrdersSyncWalkthrough = !showOrdersSyncWalkthrough
+                    } else {
+                        showVaultGuideOverlay = !showVaultGuideOverlay
+                    }
+                }
+            )
         }
     ) { padding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(D3Colors.DarkBgApp)
+                .background(LedgeKitDesign.colors.background)
         ) {
             // ================= LAYER 1: CAPTURE (WEBVIEW STAYS MOUNTED SO IT NEVER REFRESHES!) =================
             Column(
@@ -639,6 +544,16 @@ fun OrderVaultScreen(
                         }
                     }
                 }
+
+                // Always-visible Active Account Strip (encrypted multi-account profiles)
+                OrderVaultActiveAccountStrip(
+                    platform = selectedPlatform,
+                    profiles = savedProfiles,
+                    onOpenAccounts = {
+                        savedProfiles = OrderVaultAccountProfileStore.getProfiles(context, selectedPlatform)
+                        showAccountProfilesSheet = true
+                    }
+                )
 
                 // Live Capture Telemetry HUD (smooth spring reveal during WebView fetch or Swiggy App capture)
                 AnimatedVisibility(
@@ -792,44 +707,61 @@ fun OrderVaultScreen(
                             lastCapturedMsg = "$status • Total: ${orders.size}"
                         },
                         onSyncFinished = { msg ->
-                            if (isFetchingAllApps) {
+                            if (pendingSyncDoneRef.get() != null) {
                                 pendingSyncDoneRef.getAndSet(null)?.complete(msg)
                             } else {
                                 isFetchingAll = false
                                 lastCapturedMsg = "$msg • ${orders.size} total"
-                                if (subTab == 0 && (orders.isNotEmpty() || sessionCapturedNew > 0)) {
-                                    showFetchDoneAnalyzeHint = true
-                                }
+                                if (subTab == 0 && (orders.isNotEmpty() || sessionCapturedNew > 0)) showFetchDoneAnalyzeHint = true
                             }
                         },
                         onPageLoaded = { loadedUrl ->
-                            if (isFetchingAllApps && isPlatformUrlMatch(selectedPlatform, loadedUrl)) {
+                            if (pendingPageLoadRef.get() != null && isPlatformUrlMatch(selectedPlatform, loadedUrl)) {
                                 pendingPageLoadRef.getAndSet(null)?.complete(loadedUrl)
                             }
-                        }
-                    )
-                    // Floating Fetch Action Pills: Fetch current app OR Fetch All Apps at once
-                    OrderVaultFloatingFetchActions(
-                        selectedPlatform = selectedPlatform,
-                        isFetchingAll = isFetchingAll,
-                        isFetchingAllApps = isFetchingAllApps,
-                        multiAppCurrentIndex = multiAppCurrentIndex,
-                        multiAppTotalCount = multiAppTotalCount,
-                        onStartSingleAppFetch = { startSingleAppFetch() },
-                        onStartAllAppsFetch = { startAllAppsFetch() },
-                        onStopFetching = { reason -> stopAllFetching(reason) },
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 12.dp, bottom = 12.dp)
+                            val targetLoginPlatform = pendingAutoSaveLoginPlatform
+                            val lowerUrl = loadedUrl.lowercase()
+                            val stillOnLoginScreen = lowerUrl.contains("/login") || lowerUrl.contains("/signin") || lowerUrl.contains("/auth/")
+                            if (targetLoginPlatform == selectedPlatform && !stillOnLoginScreen) {
+                                val cookies = OrderVaultAccountProfileStore.captureCurrentSessionCookies(targetLoginPlatform)
+                                if (OrderVaultAccountProfileStore.hasLikelyLoggedInSessionCookie(targetLoginPlatform, cookies)) {
+                                    val existing = OrderVaultAccountProfileStore.getProfiles(context, targetLoginPlatform)
+                                    val label = "${targetLoginPlatform.label} Account ${existing.size + 1}"
+                                    val created = OrderVaultAccountProfileStore.createProfileFromCurrentSession(
+                                        platform = targetLoginPlatform,
+                                        label = label,
+                                        ordersUrl = loadedUrl
+                                    )
+                                    if (created != null) {
+                                        savedProfiles = OrderVaultAccountProfileStore.saveProfile(context, created)
+                                        vendorStatusRefreshTick++
+                                        pendingAutoSaveLoginPlatform = null
+                                        lastCapturedMsg = "Saved ${targetLoginPlatform.label} login cookies ($label)"
+                                    }
+                                }
+                            }
+                        },
+                        isIncrementalFetch = !fullSyncMode
                     )
                     }
                 }
 
                 // Tactile Floating Control Dock (Extracted to OrderVaultFloatingControlDock.kt)
                 OrderVaultFloatingControlDock(
+                    selectedPlatform = selectedPlatform,
+                    savedProfileCount = savedProfiles.size,
+                    isFetchingAll = isFetchingAll,
+                    isFetchingAllApps = isFetchingAllApps,
+                    multiAppCurrentIndex = multiAppCurrentIndex,
+                    multiAppTotalCount = multiAppTotalCount,
                     lastCapturedMsg = lastCapturedMsg,
                     autoSyncEnabled = autoSyncEnabled,
                     desktopMode = desktopMode,
+                    fullSyncMode = fullSyncMode,
+                    onStartSingleAppFetch = { startSingleAppFetch() },
+                    onStartAllAppsFetch = { startAllAppsFetch() },
+                    onStopFetching = { reason -> stopAllFetching(reason) },
+                    onToggleFullSyncMode = { fullSyncMode = !fullSyncMode },
                     onToggleAutoSync = {
                         autoSyncEnabled = !autoSyncEnabled
                         OrderVaultStore.setAutoSyncEnabled(context, autoSyncEnabled)
@@ -846,7 +778,6 @@ fun OrderVaultScreen(
                         }
                         lastCapturedMsg = "Opened ${selectedPlatform.label} sign-in page"
                     },
-                    onSwitchAccount = { switchAccountForCurrentPlatform() },
                     onToggleDesktopMode = {
                         desktopMode = !desktopMode
                         webViewRef?.let { wv ->
@@ -905,7 +836,6 @@ fun OrderVaultScreen(
                     wallets = wallets,
                     expenseCategories = expenseCategories,
                     analyzeMode = analyzeMode,
-                    onAnalyzeModeChange = { analyzeMode = it },
                     syncWalletId = syncWalletId,
                     syncCategoryId = syncCategoryId,
                     smartCategoryEnabled = smartCategoryEnabled,
@@ -986,4 +916,63 @@ fun OrderVaultScreen(
         onDismissSwiggyAppCaptureDialog = { showSwiggyAppCaptureDialog = false },
         vaultScope = vaultScope
     )
+
+    if (showAccountProfilesSheet) {
+        OrderVaultAccountProfilesSheet(
+            context = context,
+            platform = selectedPlatform,
+            profiles = savedProfiles,
+            currentPageUrl = webViewRef?.url.orEmpty(),
+            onProfilesChanged = { savedProfiles = it },
+            onSwitchToProfile = { profile ->
+                OrderVaultAccountProfileStore.applyProfileCookies(selectedPlatform, profile.cookiesByOrigin)
+                webViewRef?.loadUrl(profile.ordersUrl.ifBlank { initialVaultUrl(selectedPlatform) })
+                lastCapturedMsg = "Switched ${selectedPlatform.label} to ${profile.label}"
+            },
+            onFetchAllProfiles = { list -> startMultiAccountFetch(selectedPlatform, list) },
+            onSignOutForNewAccount = { switchAccountForCurrentPlatform() },
+            onDismiss = {
+                showAccountProfilesSheet = false
+                vendorStatusRefreshTick++
+            }
+        )
+    }
+
+    if (showVendorStatusSheet) {
+        val statuses = remember(savedProfiles, selectedPlatform, vendorStatusRefreshTick) {
+            OrderVaultAccountProfileStore.getAllVendorSessionStatuses(context)
+        }
+        OrderVaultVendorStatusSheet(
+            statuses = statuses,
+            onLoginVendor = { platform ->
+                stopAllFetching("Opening ${platform.label} login")
+                subTab = 0
+                selectedPlatformName = platform.name
+                savedProfiles = OrderVaultAccountProfileStore.getProfiles(context, platform)
+                pendingAutoSaveLoginPlatform = platform
+                val useDesktop = shouldUseDesktopUa(platform)
+                desktopMode = useDesktop
+                webViewRef?.let { wv ->
+                    wv.settings.userAgentString = if (useDesktop) DESKTOP_CHROME_UA else MOBILE_CHROME_UA
+                    wv.loadUrl(platform.loginUrl)
+                }
+                lastCapturedMsg = "Sign in to ${platform.label} • Cookies will save automatically"
+            },
+            onAddAnotherLogin = { platform ->
+                stopAllFetching("Adding ${platform.label} account")
+                subTab = 0
+                selectedPlatformName = platform.name
+                savedProfiles = OrderVaultAccountProfileStore.getProfiles(context, platform)
+                pendingAutoSaveLoginPlatform = platform
+                performSwitchAccountForPlatform(webViewRef, platform) { desktopMode = it }
+                lastCapturedMsg = "Sign in to next ${platform.label} account • Cookies will save automatically"
+            },
+            onManageVendor = { platform ->
+                selectedPlatformName = platform.name
+                savedProfiles = OrderVaultAccountProfileStore.getProfiles(context, platform)
+                showAccountProfilesSheet = true
+            },
+            onDismiss = { showVendorStatusSheet = false }
+        )
+    }
 }

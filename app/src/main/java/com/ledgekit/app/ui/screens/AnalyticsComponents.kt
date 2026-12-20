@@ -2,11 +2,6 @@ package com.ledgekit.app.ui.screens
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
-import com.ledgekit.app.ui.theme.D3SpringPreset
-import com.ledgekit.app.ui.theme.D3Springs
-import com.ledgekit.app.ui.theme.D3Colors
-import com.ledgekit.app.ui.theme.LedgeKitDesign
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -38,10 +33,14 @@ import com.ledgekit.app.data.effectiveAmountPaise
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
+import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.D3SpringPreset
+import com.ledgekit.app.ui.theme.D3Springs
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlin.math.roundToInt
 
-internal enum class InsightRange(val label: String, val days: Int?) {
+enum class InsightRange(val label: String, val days: Int?) {
     THIS_MONTH("This Month", null),
     DAYS_7("Last 7 days", 7),
     DAYS_30("Last 30 days", 30),
@@ -74,7 +73,6 @@ internal data class CategoryTreeNode(
     val subcategories: List<SubcategoryTreeNode>
 )
 
-
 @Composable
 internal fun SimSliderRow(label: String, pct: Float, monthlySave: Double, currencySymbol: String = "₹", onChange: (Float) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -90,8 +88,8 @@ internal fun SimSliderRow(label: String, pct: Float, monthlySave: Double, curren
 internal fun MiniStatCard(title: String, value: String, badge: String, badgeColor: Color, modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = D3Colors.DarkBgCard,
-        border = BorderStroke(0.7.dp, D3Colors.DarkBorderStrong),
+        color = LedgeKitDesign.colors.surfacePrimary,
+        border = BorderStroke(0.7.dp, LedgeKitDesign.colors.borderPrimary),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -99,7 +97,7 @@ internal fun MiniStatCard(title: String, value: String, badge: String, badgeColo
                 Text(title, color = LedgeKitDesign.colors.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                 Text(badge, color = badgeColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
-            Text(value, color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -108,14 +106,14 @@ internal fun MiniStatCard(title: String, value: String, badge: String, badgeColo
 internal fun KpiCard(title: String, value: String, sub: String, accent: Color, modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = D3Colors.DarkBgCard,
-        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+        color = LedgeKitDesign.colors.surfacePrimary,
+        border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
             Text(value, color = accent, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, color = LedgeKitDesign.colors.textTertiary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -126,8 +124,11 @@ internal fun CategoryTreeSection(
     expandedTileId: String?,
     onToggleTile: (String) -> Unit,
     state: FinanceUiState,
-    currencySymbol: String = "₹"
+    currencySymbol: String = "₹",
+    accentColor: Color = LedgeKitDesign.colors.actionPrimary
 ) {
+    val cs = LedgeKitDesign.colors
+    val treeLineColor = if (cs.isDark) Color(0xFF3F3F46) else Color(0xFFCBD5E1)
     val isParentExpanded = expandedTileId == node.id
     var ringRevealed by remember(node.id) { mutableStateOf(false) }
     LaunchedEffect(node.id) { ringRevealed = true }
@@ -137,123 +138,224 @@ internal fun CategoryTreeSection(
         label = "catRing_${node.id}"
     )
 
-    Column(
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = cs.surfacePrimary,
+        border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize(D3Springs.spec(D3SpringPreset.SETTLE))
-            .padding(vertical = 4.dp)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .clickable { onToggleTile(node.id) }
-                .padding(vertical = 6.dp, horizontal = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
-            Box(modifier = Modifier.size(54.dp), contentAlignment = Alignment.Center) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokeW = 3.dp.toPx()
-                    val inset = strokeW / 2f
-                    val arcSize = Size(size.width - strokeW, size.height - strokeW)
-                    drawArc(Color(0xFF282E42), -90f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(strokeW))
-                    drawArc(Color(0xFF94A3B8), -90f, 360f * animatedRing, false, Offset(inset, inset), arcSize, style = Stroke(strokeW, cap = StrokeCap.Round))
-                }
-                Surface(shape = CircleShape, color = Color(0xFF282E42), modifier = Modifier.size(44.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        CategoryIconBadge(
-                            iconKey = node.iconKey,
-                            fallbackEmoji = node.emoji,
-                            categoryName = node.name,
-                            size = 34.dp,
-                            emojiFontSize = 21.sp
-                        )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { onToggleTile(node.id) }
+                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(modifier = Modifier.size(50.dp), contentAlignment = Alignment.Center) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokeW = 3.dp.toPx()
+                        val inset = strokeW / 2f
+                        val arcSize = Size(size.width - strokeW, size.height - strokeW)
+                        drawArc(cs.borderPrimary, -90f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(strokeW))
+                        drawArc(accentColor, -90f, 360f * animatedRing, false, Offset(inset, inset), arcSize, style = Stroke(strokeW, cap = StrokeCap.Round))
                     }
-                }
-            }
-
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(node.name, color = D3Colors.DarkTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${node.pctOfOutgoing}% of outgoing", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
-            }
-
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("▾ ${formatINR(node.amount, currencySymbol)}", color = Color(0xFFFF6B6B), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("${node.txCount} transactions", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
-            }
-        }
-
-        if (isParentExpanded) {
-            InlineTxDrillDown("${node.name} Transactions (${node.txs.size})", node.txs, state, currencySymbol) { onToggleTile(node.id) }
-        }
-
-        node.subcategories.forEachIndexed { idx, sub ->
-            val isLast = idx == node.subcategories.lastIndex
-            val isSubExpanded = expandedTileId == sub.id
-
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable { onToggleTile(sub.id) },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Canvas(modifier = Modifier.width(58.dp).fillMaxHeight()) {
-                        val lineX = 27.dp.toPx()
-                        val midY = size.height * 0.42f
-                        val branchColor = Color(0xFF2E3446)
-                        val strokeW = 2.dp.toPx()
-                        drawLine(branchColor, Offset(lineX, 0f), Offset(lineX, if (isLast) midY - 6.dp.toPx() else size.height), strokeW)
-                        val path = Path().apply {
-                            moveTo(lineX, midY - 8.dp.toPx())
-                            quadraticTo(lineX, midY, lineX + 10.dp.toPx(), midY)
-                            lineTo(size.width - 4.dp.toPx(), midY)
-                        }
-                        drawPath(path, branchColor, style = Stroke(strokeW, cap = StrokeCap.Round))
-                    }
-
-                    Row(
-                        modifier = Modifier.weight(1f).padding(vertical = 6.dp, horizontal = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Surface(
+                        shape = CircleShape,
+                        color = cs.surfaceSecondary,
+                        modifier = Modifier.size(40.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFF202536)) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Box(contentAlignment = Alignment.Center) {
+                            CategoryIconBadge(
+                                iconKey = node.iconKey,
+                                fallbackEmoji = node.emoji,
+                                categoryName = node.name,
+                                size = 30.dp,
+                                emojiFontSize = 19.sp
+                            )
+                        }
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = node.name,
+                        color = cs.textPrimary,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${node.pctOfOutgoing}% of outgoing",
+                        color = cs.textSecondary,
+                        fontSize = 12.sp
+                    )
+                }
+
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "▾ ${formatINR(node.amount, currencySymbol)}",
+                        color = cs.textError,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${node.txCount} transactions",
+                        color = cs.textTertiary,
+                        fontSize = 11.5.sp
+                    )
+                }
+            }
+
+            if (isParentExpanded) {
+                InlineTxDrillDown("${node.name} Transactions (${node.txs.size})", node.txs, state, currencySymbol) { onToggleTile(node.id) }
+            }
+
+            if (node.subcategories.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+            }
+
+            node.subcategories.forEachIndexed { idx, sub ->
+                val isLast = idx == node.subcategories.lastIndex
+                val isSubExpanded = expandedTileId == sub.id
+
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Canvas(modifier = Modifier.width(34.dp).fillMaxHeight()) {
+                            val lineX = 15.dp.toPx()
+                            val midY = size.height * 0.5f
+                            val strokeW = 1.8.dp.toPx()
+                            val curveR = 9.dp.toPx()
+                            drawLine(
+                                color = treeLineColor,
+                                start = Offset(lineX, 0f),
+                                end = Offset(lineX, if (isLast) (midY - curveR).coerceAtLeast(0f) else size.height),
+                                strokeWidth = strokeW
+                            )
+                            val path = Path().apply {
+                                moveTo(lineX, (midY - curveR).coerceAtLeast(0f))
+                                quadraticTo(lineX, midY, lineX + curveR, midY)
+                                lineTo(size.width - 2.dp.toPx(), midY)
+                            }
+                            drawPath(path, treeLineColor, style = Stroke(strokeW, cap = StrokeCap.Round))
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = cs.surfaceSecondary,
+                            border = BorderStroke(1.dp, cs.borderPrimary),
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(vertical = 4.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onToggleTile(sub.id) }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = cs.surfacePrimary,
+                                    border = BorderStroke(1.dp, cs.borderPrimary),
+                                    modifier = Modifier.size(30.dp)
                                 ) {
-                                    CategoryIconBadge(
-                                        iconKey = sub.iconKey,
-                                        fallbackEmoji = sub.emoji,
-                                        categoryName = sub.name,
-                                        parentName = node.name,
-                                        size = 18.dp,
-                                        emojiFontSize = 13.sp
+                                    Box(contentAlignment = Alignment.Center) {
+                                        CategoryIconBadge(
+                                            iconKey = sub.iconKey,
+                                            fallbackEmoji = sub.emoji,
+                                            categoryName = sub.name,
+                                            parentName = node.name,
+                                            size = 18.dp,
+                                            emojiFontSize = 13.sp
+                                        )
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = sub.name,
+                                            color = cs.textPrimary,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = cs.surfacePrimary,
+                                            border = BorderStroke(0.8.dp, cs.borderPrimary)
+                                        ) {
+                                            Text(
+                                                text = "${sub.pctOfCategory}%",
+                                                color = cs.textSecondary,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(3.5.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(cs.borderPrimary)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth((sub.pctOfCategory / 100f).coerceIn(0.04f, 1f))
+                                                .fillMaxHeight()
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(accentColor)
+                                        )
+                                    }
+                                }
+                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "▾ ${formatINR(sub.amount, currencySymbol)}",
+                                        color = cs.textError,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = sub.name,
-                                        color = LedgeKitDesign.colors.textPrimary,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = "${sub.txCount} tx ›",
+                                        color = cs.textTertiary,
+                                        fontSize = 11.sp
                                     )
                                 }
                             }
-                            Text("${sub.pctOfCategory}% of category", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("▾ ${formatINR(sub.amount, currencySymbol)}", color = Color(0xFFFF6B6B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text("${sub.txCount} transactions", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
                         }
                     }
-                }
 
-                if (isSubExpanded) {
-                    Box(modifier = Modifier.padding(start = 54.dp, bottom = 6.dp)) {
-                        InlineTxDrillDown("${sub.name} (${sub.txs.size})", sub.txs, state, currencySymbol) { onToggleTile(sub.id) }
+                    if (isSubExpanded) {
+                        Box(modifier = Modifier.padding(start = 34.dp, bottom = 6.dp)) {
+                            InlineTxDrillDown("${sub.name} (${sub.txs.size})", sub.txs, state, currencySymbol) { onToggleTile(sub.id) }
+                        }
                     }
                 }
             }
@@ -269,35 +371,36 @@ internal fun InlineTxDrillDown(
     currencySymbol: String = "₹",
     onHide: () -> Unit
 ) {
+    val cs = LedgeKitDesign.colors
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = D3Colors.DarkBgCard,
-        border = BorderStroke(0.8.dp, Color(0xFF2B3245)),
+        color = cs.surfacePrimary,
+        border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = D3Colors.DarkTextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(title, color = cs.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 TextButton(onClick = onHide, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(24.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Hide", tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Default.Close, contentDescription = "Hide", tint = cs.textSecondary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Hide", fontSize = 11.sp, color = LedgeKitDesign.colors.textSecondary)
+                    Text("Hide", fontSize = 11.sp, color = cs.textSecondary)
                 }
             }
             txs.take(25).forEach { tx ->
                 val catName = state.categoryDisplayName(tx.categoryId)
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(D3Colors.DarkBgElevated).padding(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(cs.surfaceSecondary).padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(tx.title.ifBlank { catName }, color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("$catName • ${formatShortDate(tx.dateMillis)}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (tx.note.isNotBlank()) Text(tx.note, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(tx.title.ifBlank { catName }, color = cs.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("$catName • ${formatShortDate(tx.dateMillis)}", color = cs.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (tx.note.isNotBlank()) Text(tx.note, color = cs.textTertiary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(formatINR(Money.fromPaise(tx.effectiveAmountPaise), currencySymbol), color = if (tx.type == TxType.INCOME) Color(0xFF22C55E) else Color(0xFFFF6B6B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(formatINR(Money.fromPaise(tx.effectiveAmountPaise), currencySymbol), color = if (tx.type == TxType.INCOME) cs.textSuccess else cs.textError, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
             if (txs.size > 25) {
@@ -314,7 +417,7 @@ internal fun SectionLabel(text: String) {
 
 @Composable
 internal fun EmptyInsightCard(msg: String = "No expense data in this range.") {
-    Surface(shape = RoundedCornerShape(16.dp), color = D3Colors.DarkBgCard, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(16.dp), color = LedgeKitDesign.colors.surfacePrimary, border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary), modifier = Modifier.fillMaxWidth()) {
         Text(msg, color = LedgeKitDesign.colors.textSecondary, modifier = Modifier.padding(16.dp))
     }
 }

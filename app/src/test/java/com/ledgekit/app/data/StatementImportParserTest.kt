@@ -406,6 +406,173 @@ class StatementImportParserTest {
     }
 
     @Test
+    fun reconcilerDoesNotFlagNextDayOrDistinctRefPaymentsAsPossibleDuplicate() {
+        val wallets = listOf(WalletEntity(id = 1L, name = "Expense Tracker"))
+        val categories = listOf(CategoryEntity(id = 10L, name = "Snacks", isIncome = false))
+
+        val dec19Morning = StatementImportParser.parseDateTimeMillis("19 Dec, 2026", "10:37 AM", istZone)!!
+        val dec19Evening = StatementImportParser.parseDateTimeMillis("19 Dec, 2026", "06:15 PM", istZone)!!
+        val dec20Afternoon = StatementImportParser.parseDateTimeMillis("20 Dec, 2026", "01:02 PM", istZone)!!
+
+        val existing = listOf(
+            TransactionEntity(
+                id = 200L,
+                walletId = 1L,
+                categoryId = 10L,
+                title = "Coffee - Karur",
+                note = "Ref: 16073799",
+                amount = 35.0,
+                amountPaise = 3_500L,
+                type = TxType.EXPENSE,
+                dateMillis = dec19Morning
+            ),
+            TransactionEntity(
+                id = 201L,
+                walletId = 1L,
+                categoryId = 10L,
+                title = "Manual Tea",
+                note = "",
+                amount = 35.0,
+                amountPaise = 3_500L,
+                type = TxType.EXPENSE,
+                dateMillis = dec19Morning
+            )
+        )
+
+        val candidates = listOf(
+            // Next day (> 26h later) with different ref -> must be NEW, not POSSIBLE_DUPLICATE
+            ParsedStatementEntry(
+                id = "next-day",
+                title = "KONGU",
+                rawDetails = "ICICI Bank Credit Card XX0009",
+                amountPaise = 3_500L,
+                type = TxType.EXPENSE,
+                dateMillis = dec20Afternoon,
+                referenceId = "130235786587",
+                accountHint = "ICICI Bank Credit Card XX0009"
+            ),
+            // Same day, different ref, existing only has ref-bearing tx -> must be NEW
+            ParsedStatementEntry(
+                id = "same-day-distinct-ref",
+                title = "KONGU",
+                rawDetails = "ICICI Bank Credit Card XX0009",
+                amountPaise = 3_500L,
+                type = TxType.EXPENSE,
+                dateMillis = dec19Evening,
+                referenceId = "130235786588",
+                accountHint = "ICICI Bank Credit Card XX0009"
+            )
+        )
+
+        val reviewedWithManual = StatementImportReconciler.reconcile(
+            entries = candidates,
+            existingTransactions = existing,
+            wallets = wallets,
+            categories = categories,
+            defaultWalletId = 1L,
+            zoneId = istZone
+        )
+        // Next day is never flagged even when a manual ₹35 tx existed yesterday
+        assertEquals(StatementMatchStatus.NEW, reviewedWithManual[0].matchStatus)
+        assertTrue(reviewedWithManual[0].isSelected)
+        // Same day with an existing ref-less manual tx IS still flagged as POSSIBLE_DUPLICATE
+        assertEquals(StatementMatchStatus.POSSIBLE_DUPLICATE, reviewedWithManual[1].matchStatus)
+
+        // When only the ref-bearing tx exists on the same day, a distinct ref is NOT a duplicate
+        val reviewedOnlyRefExisting = StatementImportReconciler.reconcile(
+            entries = listOf(candidates[1]),
+            existingTransactions = listOf(existing[0]),
+            wallets = wallets,
+            categories = categories,
+            defaultWalletId = 1L,
+            zoneId = istZone
+        )
+        assertEquals(StatementMatchStatus.NEW, reviewedOnlyRefExisting[0].matchStatus)
+        assertTrue(reviewedOnlyRefExisting[0].isSelected)
+    }
+
+    @Test
+    fun reconcilerMatchesSameDayWithinTenRupeesAndMergesIntoExistingTransaction() {
+        val wallets = listOf(WalletEntity(id = 1L, name = "Expense Tracker"))
+        val categories = listOf(CategoryEntity(id = 10L, name = "Snacks", isIncome = false))
+
+        val dec20Morning = StatementImportParser.parseDateTimeMillis("20 Dec, 2026", "10:00 AM", istZone)!!
+        val dec20Noon = StatementImportParser.parseDateTimeMillis("20 Dec, 2026", "01:02 PM", istZone)!!
+
+        val existing = listOf(
+            TransactionEntity(
+                id = 300L,
+                walletId = 1L,
+                categoryId = 10L,
+                title = "Kongu Tea",
+                note = "Manual entry",
+                amount = 40.0,
+                amountPaise = 4_000L,
+                type = TxType.EXPENSE,
+                dateMillis = dec20Morning
+            )
+        )
+
+        val candidates = listOf(
+            // Same day, ₹35 vs ₹40 (diff = -₹5, within ±₹10) -> POSSIBLE_DUPLICATE with matchedExistingTransaction
+            ParsedStatementEntry(
+                id = "near-minus-5",
+                title = "KONGU",
+                rawDetails = "ICICI Bank Credit Card XX0009",
+                amountPaise = 3_500L,
+                type = TxType.EXPENSE,
+                dateMillis = dec20Noon,
+                referenceId = "130235786587",
+                accountHint = "ICICI Bank Credit Card XX0009"
+            ),
+            // Same day, ₹55 vs ₹40 (diff = +₹15, outside ±₹10) -> NEW
+            ParsedStatementEntry(
+                id = "outside-10",
+                title = "KONGU",
+                rawDetails = "ICICI Bank Credit Card XX0009",
+                amountPaise = 5_500L,
+                type = TxType.EXPENSE,
+                dateMillis = dec20Noon,
+                referenceId = "130235786599",
+                accountHint = "ICICI Bank Credit Card XX0009"
+            )
+        )
+
+        val reviewed = StatementImportReconciler.reconcile(
+            entries = candidates,
+            existingTransactions = existing,
+            wallets = wallets,
+            categories = categories,
+            defaultWalletId = 1L,
+            zoneId = istZone
+        )
+
+        assertEquals(StatementMatchStatus.POSSIBLE_DUPLICATE, reviewed[0].matchStatus)
+        assertEquals(300L, reviewed[0].matchedExistingTransaction?.id)
+        assertTrue(reviewed[0].matchReason.orEmpty().contains("Kongu Tea"))
+
+        assertEquals(StatementMatchStatus.NEW, reviewed[1].matchStatus)
+        assertEquals(null, reviewed[1].matchedExistingTransaction)
+
+        val mergedKeepAmount = StatementImportReconciler.buildMergedTransaction(
+            existing = existing[0],
+            incoming = reviewed[0],
+            useIncomingAmount = false
+        )
+        assertEquals(4_000L, mergedKeepAmount.amountPaise)
+        assertEquals("stmt:ref:130235786587", mergedKeepAmount.sourceOrderId)
+        assertTrue(mergedKeepAmount.note.contains("Manual entry"))
+        assertTrue(mergedKeepAmount.note.contains("130235786587"))
+
+        val mergedUpdateAmount = StatementImportReconciler.buildMergedTransaction(
+            existing = existing[0],
+            incoming = reviewed[0],
+            useIncomingAmount = true
+        )
+        assertEquals(3_500L, mergedUpdateAmount.amountPaise)
+    }
+
+    @Test
     fun extractsUpiIdAndIgnoresEmailAddresses() {
         assertEquals(
             "paytm.xx11lve@pty",
@@ -625,5 +792,68 @@ class StatementImportParserTest {
         val portableTag = CashewSqlImporter.cashewTagToPortableTag("Karur Online Order")
         assertEquals("karur_online_order", portableTag)
         assertEquals("Karur Online Order", CashewSqlExporter.portableTagToDisplayName(portableTag))
+    }
+
+    @Test
+    fun `parses ICICI CC PDF skipping summary headers and cleaning RuPay UPI narrations`() {
+        val sample = """
+            VIEW LAST STATEMENT
+            Card Holder Name Logesh N Card Type primary
+            Previous Balance INR 12146.59 Statement Date 13-12-2026
+            Purchases and Other Charges INR 10566.27 Payment Due Date 30-12-2026
+            Payments and Other Credits INR 12155.59 Total Credit Limit INR 480000
+            Total Amount Due INR 10557.27 Available Credit Limit INR 464631.83
+            Minimum Amount Due INR 530 Total Cash Limit INR 10
+            Cash Advances INR 0 Statement Period 14-11-2026 TO 13-12-2026
+            Transaction Details
+            Transaction Date Details Amount (INR) Reward Points Reference Number
+            12-12-2026 UPI-133827976607-
+            UPIf86ae04bd9ed5b679fb5
+            19a9686fabac_UPI-133827
+            976607-SHRI SEL
+            500 Dr. 0 14745015805
+            10-12-2026 UPI-214842391268-
+            UPI3e139d158df150c4acf3
+            eedcd3b4e075_UPI-214842
+            80 Dr. 1 14736698995
+            391268-KONGU ME
+            15-11-2026 BBPS Payment received 12146.59 Cr.
+            0 14573069300
+        """.trimIndent()
+
+        val result = StatementImportParser.parseStatementText(sample, fileName = "CCLastStatement13-12-2026.pdf")
+        assertEquals(3, result.entries.size)
+        assertEquals("SHRI SEL", result.entries[0].title)
+        assertEquals(50_000L, result.entries[0].amountPaise)
+        assertEquals(TxType.EXPENSE, result.entries[0].type)
+        assertEquals("133827976607", result.entries[0].referenceId)
+
+        assertEquals("KONGU ME", result.entries[1].title)
+        assertEquals(8_000L, result.entries[1].amountPaise)
+
+        assertEquals("BBPS Payment received", result.entries[2].title)
+        assertEquals(1_214_659L, result.entries[2].amountPaise)
+        assertEquals(TxType.INCOME, result.entries[2].type)
+    }
+
+    @Test
+    fun `parses ICICI CC CSV with decimal Dr Cr and skips summary headers`() {
+        val csv = """
+            Previous Balance,INR 12598.04,Statement Date,13-12-2026
+            Total Amount Due,INR 16351.11,Available Credit Limit,INR 463232.59
+            Transaction Date,Details,Amount (INR),Reward Points,Reference Number
+            07-12-2026,PAZHAMUDIR               -KARUR        ,553 Dr.,5,14725567402
+            27-11-2026,Principal Amount Amortization - <5/6>Flipkart Internet Priv,3970.73 Dr.,0,14654417557
+            15-11-2026,BBPS Payment received,12598.04 Cr.,0,14573063302
+        """.trimIndent()
+
+        val result = StatementImportParser.parseStatementText(csv, fileName = "CCStatement_Past13-12-2026.xls")
+        assertEquals(3, result.entries.size)
+        assertEquals("PAZHAMUDIR - KARUR", result.entries[0].title)
+        assertEquals(55_300L, result.entries[0].amountPaise)
+        assertEquals(397_073L, result.entries[1].amountPaise)
+        assertEquals(TxType.EXPENSE, result.entries[1].type)
+        assertEquals(1_259_804L, result.entries[2].amountPaise)
+        assertEquals(TxType.INCOME, result.entries[2].type)
     }
 }

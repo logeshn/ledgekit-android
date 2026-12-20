@@ -72,9 +72,9 @@ internal fun CreateSplitGroupDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = D3Colors.DarkBgCard,
-        titleContentColor = D3Colors.DarkTextPrimary,
-        textContentColor = D3Colors.DarkTextSecondary,
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         title = { Text("Create Split Group", fontWeight = FontWeight.Bold) },
         text = {
             Column(
@@ -104,15 +104,15 @@ internal fun CreateSplitGroupDialog(
                     members.forEach { person ->
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = D3Colors.DarkBgElevated,
-                            border = BorderStroke(1.dp, D3Colors.DarkBorderStrong)
+                            color = LedgeKitDesign.colors.surfaceSecondary,
+                            border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary)
                         ) {
                             Row(
                                 modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text(person, color = D3Colors.DarkTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                Text(person, color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                 if (members.size > 1) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
@@ -204,9 +204,9 @@ internal fun AddPersonToGroupDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = D3Colors.DarkBgCard,
-        titleContentColor = D3Colors.DarkTextPrimary,
-        textContentColor = D3Colors.DarkTextSecondary,
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         title = { Text("Add Person", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -274,9 +274,9 @@ internal fun AddSplitExpenseDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = D3Colors.DarkBgCard,
-        titleContentColor = D3Colors.DarkTextPrimary,
-        textContentColor = D3Colors.DarkTextSecondary,
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         title = { Text("Add Shared Expense", fontWeight = FontWeight.Bold) },
         text = {
             Column(
@@ -304,8 +304,8 @@ internal fun AddSplitExpenseDialog(
                 // Calendar Date Picker row
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = D3Colors.DarkBgElevated,
-                    border = BorderStroke(1.dp, D3Colors.DarkBorderSubtle),
+                    color = LedgeKitDesign.colors.surfaceSecondary,
+                    border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
@@ -343,7 +343,7 @@ internal fun AddSplitExpenseDialog(
                             )
                             Text(
                                 text = DateTimeFormatters.formatDayMonthYear(selectedDateMillis),
-                                color = D3Colors.DarkTextPrimary,
+                                color = LedgeKitDesign.colors.textPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -366,12 +366,12 @@ internal fun AddSplitExpenseDialog(
                         val sel = paidBy == m
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = if (sel) D3Colors.SignalPrimary else D3Colors.DarkBgElevated,
+                            color = if (sel) D3Colors.SignalPrimary else LedgeKitDesign.colors.surfaceSecondary,
                             modifier = Modifier.clickable { paidBy = m }
                         ) {
                             Text(
                                 text = m,
-                                color = if (sel) Color.White else D3Colors.DarkTextSecondary,
+                                color = if (sel) Color.White else LedgeKitDesign.colors.textSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -390,8 +390,8 @@ internal fun AddSplitExpenseDialog(
                         val sel = splitMode == mode
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (sel) Color(0xFF10B981) else D3Colors.DarkBgElevated,
-                            border = BorderStroke(1.dp, if (sel) Color(0xFF34D399) else D3Colors.DarkBorderSubtle),
+                            color = if (sel) Color(0xFF10B981) else LedgeKitDesign.colors.surfaceSecondary,
+                            border = BorderStroke(1.dp, if (sel) Color(0xFF34D399) else LedgeKitDesign.colors.borderPrimary),
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable { splitMode = mode }
@@ -402,7 +402,7 @@ internal fun AddSplitExpenseDialog(
                             ) {
                                 Text(
                                     text = mode.label,
-                                    color = if (sel) Color(0xFF052E16) else D3Colors.DarkTextSecondary,
+                                    color = if (sel) Color(0xFF052E16) else LedgeKitDesign.colors.textSecondary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -441,8 +441,8 @@ internal fun AddSplitExpenseDialog(
                                 val sel = m in selectedMembers
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (sel) Color(0xFF10B981).copy(alpha = 0.14f) else D3Colors.DarkBgElevated,
-                                    border = BorderStroke(1.dp, if (sel) Color(0xFF10B981) else D3Colors.DarkBorderSubtle),
+                                    color = if (sel) Color(0xFF10B981).copy(alpha = 0.14f) else LedgeKitDesign.colors.surfaceSecondary,
+                                    border = BorderStroke(1.dp, if (sel) Color(0xFF10B981) else LedgeKitDesign.colors.borderPrimary),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
@@ -468,7 +468,7 @@ internal fun AddSplitExpenseDialog(
                                                 tint = if (sel) LedgeKitDesign.colors.textSuccess else Color(0xFF64748B),
                                                 modifier = Modifier.size(18.dp)
                                             )
-                                            Text(m, color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                            Text(m, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                         }
                                         val share = if (sel && totalAmount > 0.0 && selectedMembers.isNotEmpty()) {
                                             totalAmount / selectedMembers.size
@@ -513,7 +513,7 @@ internal fun AddSplitExpenseDialog(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(m, color = D3Colors.DarkTextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                    Text(m, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
                                     OutlinedTextField(
                                         value = exactInputs[m] ?: "",
                                         onValueChange = { v ->
@@ -561,7 +561,7 @@ internal fun AddSplitExpenseDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(m, color = D3Colors.DarkTextPrimary, fontSize = 13.sp)
+                                        Text(m, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp)
                                         if (totalAmount > 0.0) {
                                             Text(
                                                 text = "$currencySymbol${String.format(Locale.US, "%.0f", rupeePreview)}",
@@ -689,9 +689,9 @@ internal fun SettleTransferDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = D3Colors.DarkBgCard,
-        titleContentColor = D3Colors.DarkTextPrimary,
-        textContentColor = D3Colors.DarkTextSecondary,
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         title = { Text("Settle $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)}", fontWeight = FontWeight.Bold) },
         text = {
             Column(
@@ -700,7 +700,7 @@ internal fun SettleTransferDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("${transfer.from} pays ${transfer.to} for $groupName.", color = D3Colors.DarkTextSecondary, fontSize = 13.sp)
+                Text("${transfer.from} pays ${transfer.to} for $groupName.", color = LedgeKitDesign.colors.textSecondary, fontSize = 13.sp)
                 if (involvesYou) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -708,7 +708,7 @@ internal fun SettleTransferDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Sync to Main Wallet", color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Sync to Main Wallet", color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 if (transfer.to.equals("You", ignoreCase = true)) "Logs $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)} as Income" else "Logs $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)} as Expense",
                                 color = LedgeKitDesign.colors.textSecondary,
@@ -726,12 +726,12 @@ internal fun SettleTransferDialog(
                                 val sel = chosenWalletId == w.id
                                 Surface(
                                     shape = RoundedCornerShape(99.dp),
-                                    color = if (sel) Color(0xFF10B981) else D3Colors.DarkBgElevated,
+                                    color = if (sel) Color(0xFF10B981) else LedgeKitDesign.colors.surfaceSecondary,
                                     modifier = Modifier.clickable { chosenWalletId = w.id }
                                 ) {
                                     Text(
                                         text = w.name,
-                                        color = if (sel) Color(0xFF052E16) else D3Colors.DarkTextSecondary,
+                                        color = if (sel) Color(0xFF052E16) else LedgeKitDesign.colors.textSecondary,
                                         fontSize = 11.sp,
                                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -772,9 +772,9 @@ internal fun ShareSplitDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = D3Colors.DarkBgCard,
-        titleContentColor = D3Colors.DarkTextPrimary,
-        textContentColor = D3Colors.DarkTextSecondary,
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         title = { Text("Share '${group.name}'", fontWeight = FontWeight.Bold) },
         text = {
             Column(
@@ -878,9 +878,9 @@ internal fun ImportSplitLinkDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = D3Colors.DarkBgCard,
-        titleContentColor = D3Colors.DarkTextPrimary,
-        textContentColor = D3Colors.DarkTextSecondary,
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         title = { Text("Import Split Link", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -4,7 +4,6 @@ import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileSegmentedDotRow
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.LedgeKitDesign
-import com.ledgekit.app.ui.theme.D3Colors
 
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -54,9 +53,9 @@ internal fun SwiggyAppCaptureDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = D3Colors.DarkBgWindow,
-        titleContentColor = D3Colors.DarkTextPrimary,
-        textContentColor = D3Colors.DarkTextSecondary,
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -71,7 +70,7 @@ internal fun SwiggyAppCaptureDialog(
                 Text(
                     text = "Optional alternative to web capture: reads all Swiggy & Instamart orders directly from the native Swiggy app's Past Orders screen.",
                     fontSize = 12.sp,
-                    color = D3Colors.DarkTextSecondary
+                    color = LedgeKitDesign.colors.textSecondary
                 )
 
                 // Tactile Readiness Status Card with 3-step Segmented Dot Row
@@ -122,7 +121,7 @@ internal fun SwiggyAppCaptureDialog(
                 if (isServiceEnabled && !isServiceBound) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = D3Colors.DarkBgApp,
+                        color = LedgeKitDesign.colors.background,
                         border = BorderStroke(0.8.dp, Color(0xFFF59E0B).copy(alpha = 0.6f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -155,15 +154,15 @@ internal fun SwiggyAppCaptureDialog(
                 if (!isServiceEnabled) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = D3Colors.DarkBgApp,
-                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.background,
+                        border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier.padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("One-time setup:", color = D3Colors.DarkTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("One-time setup:", color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "1. Android 13+ (APK install): tap Open App Info → ⋮ (top-right) → Allow restricted settings.",
                                 fontSize = 11.sp,
@@ -200,9 +199,9 @@ internal fun SwiggyAppCaptureDialog(
                 if (showAccessibilityDisclosure) {
                     AlertDialog(
                         onDismissRequest = { showAccessibilityDisclosure = false },
-                        containerColor = D3Colors.DarkBgCard,
-                        titleContentColor = D3Colors.DarkTextPrimary,
-                        textContentColor = D3Colors.DarkTextSecondary,
+                        containerColor = LedgeKitDesign.colors.surfacePrimary,
+                        titleContentColor = LedgeKitDesign.colors.textPrimary,
+                        textContentColor = LedgeKitDesign.colors.textSecondary,
                         title = { Text("Accessibility Service Disclosure", fontWeight = FontWeight.Bold) },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -213,12 +212,12 @@ internal fun SwiggyAppCaptureDialog(
                                 Text(
                                     "• Data read: Only visible Swiggy Past Orders cards (restaurant/store name, order total, date, and item titles) while you are inside the Swiggy app.",
                                     fontSize = 12.sp,
-                                    color = D3Colors.DarkTextSecondary
+                                    color = LedgeKitDesign.colors.textSecondary
                                 )
                                 Text(
                                     "• Purpose: Automatically import your food & grocery order history into your local OrderVault ledger.",
                                     fontSize = 12.sp,
-                                    color = D3Colors.DarkTextSecondary
+                                    color = LedgeKitDesign.colors.textSecondary
                                 )
                                 Text(
                                     "• Privacy & Sharing: All captured data stays 100% on your device (and your own optional Google Drive backup). Nothing is ever sent to third-party servers.",
@@ -252,7 +251,7 @@ internal fun SwiggyAppCaptureDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Auto-scroll & tap 'View More'", color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text("Auto-scroll & tap 'View More'", color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         Text("Turn off to scroll Swiggy manually while LedgeKit captures.", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                     }
                     Switch(
@@ -264,8 +263,8 @@ internal fun SwiggyAppCaptureDialog(
                 // Live status box
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = D3Colors.DarkBgApp,
-                    border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                    color = LedgeKitDesign.colors.background,
+                    border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(

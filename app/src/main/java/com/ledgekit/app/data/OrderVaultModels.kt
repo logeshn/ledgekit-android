@@ -8,8 +8,8 @@ enum class VaultPlatform(
 ) {
     ZOMATO(
         label = "Zomato",
-        ordersUrl = "https://www.zomato.com/",
-        loginUrl = "https://www.zomato.com/",
+        ordersUrl = "https://www.zomato.com/restaurants",
+        loginUrl = "https://www.zomato.com/login",
         accentHex = 0xFFE23744
     ),
     SWIGGY(
@@ -53,6 +53,12 @@ enum class VaultPlatform(
         ordersUrl = "https://www.bigbasket.com/member/order/",
         loginUrl = "https://www.bigbasket.com/auth/login/",
         accentHex = 0xFF84C225
+    ),
+    PLUXEE(
+        label = "Pluxee",
+        ordersUrl = "https://web.zetaapps.in/",
+        loginUrl = "https://web.zetaapps.in/",
+        accentHex = 0xFF00C4B4
     )
 }
 

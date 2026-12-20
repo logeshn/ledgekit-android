@@ -19,6 +19,8 @@ object FeatureFlagsStore {
     private const val KEY_MILEAGE_MODULE = "mileage_module_enabled"
     private const val KEY_WEIGHT_TRACKER = "weight_tracker_enabled"
     private const val KEY_BUDGET_ROLLOVER = "budget_rollover_enabled"
+    private const val KEY_INCOME_TRACKING = "income_tracking_enabled"
+    private const val KEY_DEBT_IN_EXPENSE_TRACKER = "debt_in_expense_tracker_enabled"
 
     fun isOrderVaultWebCaptureEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -74,6 +76,33 @@ object FeatureFlagsStore {
         _budgetRolloverEnabled.value = enabled
     }
 
+    private val _incomeTrackingEnabled = MutableStateFlow(true)
+    @Volatile
+    private var incomeTrackingInitialized = false
+
+    fun isIncomeTrackingEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_INCOME_TRACKING, true)
+
+    fun incomeTrackingFlow(context: Context): StateFlow<Boolean> {
+        if (!incomeTrackingInitialized) {
+            synchronized(this) {
+                if (!incomeTrackingInitialized) {
+                    _incomeTrackingEnabled.value = isIncomeTrackingEnabled(context)
+                    incomeTrackingInitialized = true
+                }
+            }
+        }
+        return _incomeTrackingEnabled.asStateFlow()
+    }
+
+    fun setIncomeTrackingEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_INCOME_TRACKING, enabled).apply()
+        incomeTrackingInitialized = true
+        _incomeTrackingEnabled.value = enabled
+    }
+
     /**
      * Wipes all OrderVault WebView cookies and WebStorage (IndexedDB / localStorage)
      * for clean per-platform session isolation.
@@ -85,5 +114,32 @@ object FeatureFlagsStore {
             cm.flush()
             onDone()
         }
+    }
+
+    private val _debtInExpenseTrackerEnabled = MutableStateFlow(false)
+    @Volatile
+    private var debtInExpenseTrackerInitialized = false
+
+    fun isDebtInExpenseTrackerEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_DEBT_IN_EXPENSE_TRACKER, false)
+
+    fun debtInExpenseTrackerFlow(context: Context): StateFlow<Boolean> {
+        if (!debtInExpenseTrackerInitialized) {
+            synchronized(this) {
+                if (!debtInExpenseTrackerInitialized) {
+                    _debtInExpenseTrackerEnabled.value = isDebtInExpenseTrackerEnabled(context)
+                    debtInExpenseTrackerInitialized = true
+                }
+            }
+        }
+        return _debtInExpenseTrackerEnabled.asStateFlow()
+    }
+
+    fun setDebtInExpenseTrackerEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_DEBT_IN_EXPENSE_TRACKER, enabled).apply()
+        _debtInExpenseTrackerEnabled.value = enabled
+        debtInExpenseTrackerInitialized = true
     }
 }

@@ -2,6 +2,7 @@ package com.ledgekit.app.ui.screens
 
 import android.webkit.CookieManager
 import android.webkit.WebStorage
+import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.data.VaultPlatform
 import java.net.URI
 
@@ -20,7 +21,7 @@ internal const val DESKTOP_CHROME_UA =
 /** Hosts allowed to feed the OrderVault JS bridge. Everything else is dropped. */
 internal val TRUSTED_VAULT_HOSTS = listOf(
     "swiggy.com", "zomato.com", "zeptonow.com", "zepto.com", "zepto.co.in", "blinkit.com",
-    "instamart.in", "instamart.com", "flipkart.com", "amazon.in", "amazon.com", "bigbasket.com"
+    "instamart.in", "instamart.com", "flipkart.com", "amazon.in", "amazon.com", "bigbasket.com", "zetaapps.in", "pluxee.in", "zeta.in", "sodexobrs.com"
 )
 
 internal fun extractUrlScheme(url: String): String? =
@@ -47,6 +48,7 @@ internal fun platformDomains(platform: VaultPlatform): List<String> = when (plat
     VaultPlatform.AMAZON -> listOf("amazon.in", "amazon.com")
     VaultPlatform.FLIPKART -> listOf("flipkart.com")
     VaultPlatform.BIGBASKET -> listOf("bigbasket.com")
+    VaultPlatform.PLUXEE -> listOf("zetaapps.in", "pluxee.in", "zeta.in", "sodexobrs.com")
 }
 
 internal fun isTrustedVaultOrigin(url: String): Boolean {
@@ -66,7 +68,7 @@ internal fun shouldUseDesktopUa(platform: VaultPlatform): Boolean =
 
 internal fun initialVaultUrl(platform: VaultPlatform): String {
     return when (platform) {
-        VaultPlatform.ZOMATO -> "https://www.zomato.com/"
+        VaultPlatform.ZOMATO -> "https://www.zomato.com/restaurants"
         VaultPlatform.SWIGGY -> {
             val cookies = runCatching {
                 CookieManager.getInstance().getCookie("https://www.swiggy.com").orEmpty()
@@ -147,7 +149,7 @@ internal const val INTERCEPTOR_JS = """
 (function() {
   if (window.__orderVaultHooked) return;
   window.__orderVaultHooked = true;
-  const urlRe = /order|history|statement|dapi|mapi|instamart|dash|webroutes|checkout|layout|consumer|account|graphql|bff/i;
+  const urlRe = /order|history|statement|dapi|mapi|instamart|dash|webroutes|checkout|layout|consumer|account|graphql|bff|transaction|txn|passbook|ledger|payment|activity|spend|wallet|card|zeta|pluxee|sodexo|benefit|feed/i;
   const resolveUrl = raw => {
     try { return new URL(raw, location.href).href; } catch (e) { return String(raw || ''); }
   };
@@ -245,9 +247,89 @@ internal const val INTERCEPTOR_JS = """
 })();
 """
 
-internal fun buildFetchAllJs(platform: VaultPlatform): String = """
+internal fun extractKnownPlatformOrderIds(
+    platform: VaultPlatform,
+    orders: List<VaultOrder>,
+    limit: Int = 2500
+): Set<String> {
+    if (orders.isEmpty()) return emptySet()
+    val prefix = "${platform.name}_"
+    val out = LinkedHashSet<String>()
+    orders
+        .asSequence()
+        .filter { o ->
+            o.platform.equals(platform.label, ignoreCase = true) ||
+                o.platform.equals(platform.name, ignoreCase = true) ||
+                o.id.startsWith(prefix, ignoreCase = true)
+        }
+        .sortedByDescending { it.dateMillis }
+        .take(limit)
+        .forEach { o ->
+            val rawId = o.id.trim()
+            if (rawId.isNotEmpty()) {
+                out.add(rawId)
+                if (rawId.startsWith(prefix, ignoreCase = true)) {
+                    val stripped = rawId.substring(prefix.length).trim()
+                    if (stripped.isNotEmpty()) out.add(stripped)
+                }
+                if (platform == VaultPlatform.INSTAMART && rawId.startsWith("SWIGGY_", ignoreCase = true)) {
+                    val stripped = rawId.substring("SWIGGY_".length).trim()
+                    if (stripped.isNotEmpty()) out.add(stripped)
+                }
+            }
+        }
+    return out
+}
+
+private fun encodeJsStringArray(values: Collection<String>): String {
+    if (values.isEmpty()) return "[]"
+    return values.joinToString(prefix = "[", postfix = "]") { v ->
+        val escaped = v
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "")
+            .replace("\r", "")
+        "\"$escaped\""
+    }
+}
+
+internal fun buildFetchAllJs(
+    platform: VaultPlatform,
+    knownOrderIds: Set<String> = emptySet(),
+    fullSync: Boolean = false
+): String {
+    val incremental = !fullSync && knownOrderIds.isNotEmpty()
+    val knownIdsLiteral = if (incremental) encodeJsStringArray(knownOrderIds) else "[]"
+    val instamartFirstCount = if (incremental) 25 else 10000
+    return """
 (async function() {
   window.__ovStop = false;
+  window.__ovCaughtUp = false;
+  const incremental = $incremental;
+  const knownIds = new Set($knownIdsLiteral);
+  const extractObjOrderId = o => {
+    if (!o || typeof o !== 'object') return '';
+    const raw = o.order_id || o.orderId || o.order_job_id || o.job_id || o.dash_order_id ||
+      (o.order_details && (o.order_details.order_id || o.order_details.orderId)) || o.id || '';
+    return String(raw || '').trim();
+  };
+  const isKnownOrderId = rawId => {
+    if (!rawId) return false;
+    const s = String(rawId).trim();
+    return knownIds.has(s) || knownIds.has('${platform.name}_' + s);
+  };
+  const checkPageCaughtUp = ids => {
+    if (!incremental || !ids || !ids.length) return false;
+    let knownHits = 0;
+    for (const id of ids) {
+      if (isKnownOrderId(id)) knownHits++;
+    }
+    if (knownHits >= 2 || (ids.length === 1 && knownHits === 1) || (knownHits > 0 && knownHits === ids.length)) {
+      window.__ovCaughtUp = true;
+      return true;
+    }
+    return false;
+  };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const report = msg => {
     if (window.OrderVaultBridge) window.OrderVaultBridge.onSyncStatus(msg);
@@ -314,6 +396,10 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
       if (orders.some(isInstamartOrderObj)) hasInstamartOrders = true;
       if (markApiSucceeded || hasInstamartOrders) apiSucceeded = true;
       report(label + ': page ' + page + ' (' + totalOrders + ' orders)');
+      if (checkPageCaughtUp(orders.map(extractObjOrderId))) {
+        report(label + ': caught up at page ' + page + ' (' + totalOrders + ' checked)');
+        break;
+      }
 
       let nextCursor = '';
       if (root && (root.next_page_token || root.nextPageToken)) {
@@ -362,7 +448,7 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
         if (Array.isArray(root)) return root;
         return [];
       };
-      const bulkUrl = origin + '/api/instamart/orders?order_type=DASH&count=10000&from_time=' + nowMs;
+      const bulkUrl = origin + '/api/instamart/orders?order_type=DASH&count=$instamartFirstCount&from_time=' + nowMs;
       let gotBulk = false;
       let lastStatus = '';
       try {
@@ -374,9 +460,14 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
           const data = JSON.parse(txt);
           const orders = extractImOrders(data);
           if (orders.length > 0) {
-            gotBulk = true;
             apiSucceeded = true;
-            report('Instamart: captured ' + orders.length + ' orders');
+            const caughtUpBulk = checkPageCaughtUp(orders.map(extractObjOrderId));
+            if (!incremental || caughtUpBulk || orders.length < $instamartFirstCount) {
+              gotBulk = true;
+              report(caughtUpBulk
+                ? ('Instamart: caught up (' + orders.length + ' recent checked)')
+                : ('Instamart: captured ' + orders.length + ' orders'));
+            }
           } else {
             lastStatus = 'HTTP 200 (0 orders, keys: ' + Object.keys((data && data.data) || data || {}).slice(0, 4).join(',') + ')';
           }
@@ -415,6 +506,10 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
           total += orders.length;
           apiSucceeded = true;
           report('Instamart: page ' + page + ' (' + total + ' orders)');
+          if (checkPageCaughtUp(orders.map(extractObjOrderId))) {
+            report('Instamart: caught up at page ' + page + ' (' + total + ' checked)');
+            break;
+          }
           const last = orders[orders.length - 1] || {};
           const rawTs = last.ordered_time_in_seconds || last.order_time || last.created_at || last.placed_at || last.timestamp;
           let nextTime = 0;
@@ -472,8 +567,23 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
         const orderKeys = Object.keys(orderMap);
         if (!orderKeys.length) {
           if (page === 1) {
-            // Try fallback Zomato user orders endpoint
-            const fbUrl = 'https://www.zomato.com/webroutes/getPage?page_url=/users/orders';
+            // Resolve logged-in Zomato /users/<slug>/ordering path dynamically
+            let orderingPath = '/users/orders';
+            try {
+              const pathMatch = (location.pathname || '').match(/^(\/users\/[^\/]+)/i);
+              if (pathMatch && pathMatch[1]) {
+                orderingPath = pathMatch[1] + '/ordering';
+              } else {
+                const userLink = Array.from(document.querySelectorAll('a[href*="/users/"]'))
+                  .map(a => a.getAttribute('href') || '')
+                  .find(h => /\/users\/[a-z0-9_-]+-\d+/i.test(h));
+                if (userLink) {
+                  const lm = userLink.match(/(\/users\/[^\/?#]+)/i);
+                  if (lm && lm[1]) orderingPath = lm[1] + '/ordering';
+                }
+              }
+            } catch (e) {}
+            const fbUrl = 'https://www.zomato.com/webroutes/getPage?page_url=' + encodeURIComponent(orderingPath);
             const fbResp = await fetch(fbUrl, { credentials: 'include', headers });
             if (fbResp.ok) {
               const fbTxt = await fbResp.text();
@@ -485,6 +595,10 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
         apiSucceeded = true;
         totalFound += orderKeys.length;
         report('Zomato: page ' + page + ' (' + totalFound + ' orders found)');
+        if (checkPageCaughtUp(orderKeys)) {
+          report('Zomato: caught up at page ' + page + ' (' + totalFound + ' checked)');
+          break;
+        }
         const sections = data && data.sections && data.sections.SECTION_USER_ORDER_HISTORY;
         const totalPages = sections && sections.totalPages ? Number(sections.totalPages) : 0;
         if (sections && sections.hasMore === false) break;
@@ -523,7 +637,7 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
         };
 
         let lastShowing = getShowingText();
-        for (let p = 2; p <= 80 && !window.__ovStop; p++) {
+        for (let p = 2; p <= 80 && !window.__ovStop && !window.__ovCaughtUp; p++) {
           window.scrollTo(0, document.body.scrollHeight);
           await sleep(300);
           const nextBtn = findNextBtn();
@@ -591,7 +705,7 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
         try {
           let nextUrl = bReq.url;
           const seenBlinkit = new Set();
-          for (let page = 1; page <= 40 && nextUrl && !seenBlinkit.has(nextUrl) && !window.__ovStop; page++) {
+          for (let page = 1; page <= 40 && nextUrl && !seenBlinkit.has(nextUrl) && !window.__ovStop && !window.__ovCaughtUp; page++) {
             seenBlinkit.add(nextUrl);
             const resp = await fetch(nextUrl, {
               method: 'POST',
@@ -613,6 +727,107 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
           }
         } catch (e) {}
       }
+    } else if (host.includes('zetaapps.in') || host.includes('pluxee.in') || host.includes('zeta.in') || host.includes('sodexobrs.com')) {
+      report('Scanning Pluxee transactions...');
+      const curYear = new Date().getFullYear();
+      const dateRe = /(\d{1,2}[-/\s](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*,?(?:[-/\s]\d{2,4})?|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}(?:,?\s+\d{2,4})?|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{4}-\d{2}-\d{2}|\bToday\b|\bYesterday\b)/i;
+      const amtRe = /(?:[-+]\s*)?(?:₹|Rs\.?|INR)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i;
+      const normalizePlxDate = (raw) => {
+        if (!raw) return '';
+        const t = raw.trim();
+        if (/^today$/i.test(t)) return new Date().toISOString().slice(0, 10);
+        if (/^yesterday$/i.test(t)) return new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        if (!/\d{4}/.test(t) && /(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/i.test(t)) {
+          return t + ' ' + curYear;
+        }
+        return t;
+      };
+      const scrapePluxeeDom = () => {
+        const rows = [];
+        const seenIds = new Set();
+        const allNodes = Array.from(document.querySelectorAll('tr, li, article, [role="row"], [role="listitem"], div'));
+        const matched = [];
+        for (const el of allNodes) {
+          if (el.children.length > 14) continue;
+          const txt = (el.innerText || '').replace(/\s+/g, ' ').trim();
+          if (txt.length < 8 || txt.length > 340) continue;
+          const amtM = txt.match(amtRe);
+          if (!amtM) continue;
+          const dateM = txt.match(dateRe);
+          if (!dateM && el.tagName === 'DIV') continue;
+          matched.push({ el, txt, amtM, dateM });
+        }
+        const leafMatches = matched.filter(m => !matched.some(o => o.el !== m.el && m.el.contains(o.el)));
+        for (const { txt, amtM, dateM } of leafMatches) {
+          const hasPlus = /\+\s*(?:₹|Rs\.?|INR)/i.test(txt);
+          const isCredit = hasPlus || (/\b(?:credited|received|reload|top[\s-]?up|refund|cashback|cr)\b/i.test(txt) && !/\b(?:debited|spent|paid|dr)\b/i.test(txt));
+          const isFailed = /\b(?:failed|declined|cancelled|rejected|reversed)\b/i.test(txt);
+          if (isCredit || isFailed) continue;
+          const amtNum = parseFloat(amtM[1].replace(/,/g, ''));
+          if (!amtNum || amtNum <= 0 || amtNum > 500000) continue;
+          const rawDate = dateM ? dateM[1] : '';
+          const normDate = normalizePlxDate(rawDate);
+          const beforeAmt = txt.split(amtRe)[0] || txt;
+          const merchant = beforeAmt
+            .replace(dateRe, '')
+            .replace(/\b\d{1,2}:\d{2}\s*(?:am|pm)?\b/gi, '')
+            .replace(/\b(?:debit|debited|spend|spent|paid\s+to|paid|success|completed|meal\s*card|fuel\s*card|gift\s*card|food\s*wallet|pluxee)\b/gi, '')
+            .replace(/^[\s|•:,-]+|[\s|•:,-]+$/g, '')
+            .replace(/[\s|•:-]{2,}/g, ' ')
+            .trim() || 'Pluxee Spend';
+          const id = 'PLX_DOM_' + (normDate || 'ND').replace(/[^a-z0-9]/gi, '') + '_' + Math.round(amtNum * 100) + '_' + merchant.slice(0, 18).replace(/[^a-z0-9]/gi, '');
+          if (seenIds.has(id)) continue;
+          seenIds.add(id);
+          rows.push({
+            transactionId: id,
+            merchantName: merchant.slice(0, 64),
+            amount: amtNum,
+            transactionType: 'DEBIT',
+            benefitName: /fuel/i.test(txt) ? 'Fuel Card' : (/gift/i.test(txt) ? 'Gift Card' : 'Meal Card'),
+            status: 'SUCCESS',
+            transactionDate: normDate
+          });
+        }
+        return rows;
+      };
+      const scrollContainers = () => {
+        window.scrollTo(0, document.body.scrollHeight);
+        const els = Array.from(document.querySelectorAll('main, section, div, ul'));
+        for (const el of els) {
+          if (el.scrollHeight > el.clientHeight + 40 && el.clientHeight > 180) {
+            const st = window.getComputedStyle(el);
+            if (st.overflowY === 'auto' || st.overflowY === 'scroll') {
+              el.scrollTop = el.scrollHeight;
+            }
+          }
+        }
+      };
+      let totalFound = 0;
+      let idleRounds = 0;
+      for (let i = 0; i < 18 && !window.__ovStop && !window.__ovCaughtUp; i++) {
+        const found = scrapePluxeeDom();
+        if (found.length > 0) {
+          apiSucceeded = true;
+          sendBody(location.href, JSON.stringify({ transactions: found }));
+          if (found.length > totalFound) {
+            totalFound = found.length;
+            idleRounds = 0;
+            report('Pluxee: captured ' + totalFound + ' transactions...');
+          } else {
+            idleRounds++;
+          }
+          if (checkPageCaughtUp(found.map(x => x.transactionId))) {
+            report('Pluxee: caught up with saved transactions');
+            break;
+          }
+        } else {
+          idleRounds++;
+        }
+        scrollContainers();
+        await sleep(900);
+        if (idleRounds >= 3 && i >= 2) break;
+      }
+      report(totalFound > 0 ? ('Pluxee scan complete (' + totalFound + ' found)') : 'Pluxee scan complete');
     }
   } catch (e) {
     report('Switching to auto-scroll...');
@@ -622,7 +837,7 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
     report('Loading older ${platform.label} orders...');
     let idleRounds = 0;
     let lastHeight = 0;
-    for (let step = 1; step <= 80 && !window.__ovStop; step++) {
+    for (let step = 1; step <= 80 && !window.__ovStop && !window.__ovCaughtUp; step++) {
       const btns = Array.from(document.querySelectorAll('button, a, div[role="button"]'));
       let clicked = false;
       for (const b of btns) {
@@ -705,8 +920,12 @@ internal fun buildFetchAllJs(platform: VaultPlatform): String = """
   }
 
   if (window.OrderVaultBridge) {
-    window.OrderVaultBridge.onSyncFinished(window.__ovStop ? 'Stopped' : 'Sync complete');
+    const doneMsg = window.__ovCaughtUp
+      ? 'Caught up (new orders synced)'
+      : (window.__ovStop ? 'Stopped' : 'Sync complete');
+    window.OrderVaultBridge.onSyncFinished(doneMsg);
   }
 })();
 """
+}
 

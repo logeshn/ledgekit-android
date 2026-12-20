@@ -1,9 +1,6 @@
 package com.ledgekit.app.ui.screens
 
-import com.ledgekit.app.ui.components.CategoryIconBadge
-import com.ledgekit.app.ui.components.TactileAnimatedBreakdownBar
 import com.ledgekit.app.ui.components.TactileCircularProgressRing
-import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -15,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,6 +27,10 @@ import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.InsightsEngine
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TxType
@@ -42,12 +44,16 @@ import kotlin.math.roundToInt
 @Composable
 fun AnalyticsScreen(
     state: FinanceUiState,
-    loadSqlPeriodTotals: (suspend (Long, Long, Long?) -> Pair<Long, Long>)? = null
+    loadSqlPeriodTotals: (suspend (Long, Long, Long?) -> Pair<Long, Long>)? = null,
+    launchRequest: InsightsLaunchRequest? = null,
+    onConsumeLaunchRequest: () -> Unit = {}
 ) {
-    var selectedRange by remember { mutableStateOf(InsightRange.ALL) }
+    var selectedRange by remember { mutableStateOf(launchRequest?.range ?: InsightRange.ALL) }
     var excludeFixed by remember { mutableStateOf(false) }
-    var activeTab by remember { mutableIntStateOf(0) } // 0=Overview, 1=Category Tree, 2=Food & Online, 3=Habits & Sim, 4=Health & Forecast
+    var activeTab by remember { mutableIntStateOf(launchRequest?.openTab ?: 0) } // 0=Overview, 1=Category Tree, 2=Food & Online, 3=Habits & Sim, 4=Health & Forecast
     var expandedTileId by remember { mutableStateOf<String?>(null) }
+    var expandedOverviewCatIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var userTouchedOverviewTree by remember { mutableStateOf(false) }
 
     // What-If Simulator Sliders
     var cutOnlinePct by remember { mutableFloatStateOf(30f) }
@@ -55,7 +61,17 @@ fun AnalyticsScreen(
     var cutShopPct by remember { mutableFloatStateOf(15f) }
 
     // Wallet-Scoped P&L Mode (null = primary-currency wallets, or specific wallet like Kulfi Business / Expense Tracker)
-    var insightsWalletId by remember(state.selectedWalletId) { mutableStateOf(state.selectedWalletId) }
+    var insightsWalletId by remember(state.selectedWalletId) { mutableStateOf(launchRequest?.walletId ?: state.selectedWalletId) }
+
+    LaunchedEffect(launchRequest?.requestId) {
+        val req = launchRequest ?: return@LaunchedEffect
+        selectedRange = req.range
+        insightsWalletId = req.walletId
+        activeTab = req.openTab
+        expandedTileId = null
+        userTouchedOverviewTree = false
+        onConsumeLaunchRequest()
+    }
     val activeCurrencySymbol = remember(insightsWalletId, state.wallets) {
         state.wallets.firstOrNull { it.id == insightsWalletId }?.currencySymbol?.ifBlank { null }
             ?: LedgerQueries.primaryCurrencySymbol(state.wallets)
@@ -201,11 +217,19 @@ fun AnalyticsScreen(
         }.sortedByDescending { it.amount }
     }
 
+    LaunchedEffect(categoryTree, userTouchedOverviewTree) {
+        if (!userTouchedOverviewTree && categoryTree.isNotEmpty()) {
+            val defaultNode = categoryTree.firstOrNull { it.subcategories.isNotEmpty() } ?: categoryTree.first()
+            expandedOverviewCatIds = setOf(defaultNode.id)
+        }
+    }
+
     val activeWalletName = remember(insightsWalletId, state.wallets) {
-        state.wallets.firstOrNull { it.id == insightsWalletId }?.name ?: "All Wallets • Intelligence"
+        state.wallets.firstOrNull { it.id == insightsWalletId }?.name ?: "All Wallets"
     }
 
     val cs = LedgeKitDesign.colors
+    val incomeTrackingEnabled by FeatureFlagsStore.incomeTrackingFlow(LocalContext.current).collectAsState()
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -340,7 +364,8 @@ fun AnalyticsScreen(
         when (activeTab) {
             // ================= TAB 0: OVERVIEW =================
             0 -> {
-                // Wallet-Scoped P&L / Cashflow Summary Card
+                // Wallet-Scoped P&L / Cashflow Summary Card (hidden in Pure Expense Mode)
+                if (incomeTrackingEnabled) {
                 item {
                     val pnlIncome = pnlSummary.first
                     val pnlExpense = pnlSummary.second
@@ -399,22 +424,22 @@ fun AnalyticsScreen(
                                     )
                                 }
                             }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(if (isBizWallet) "Revenue" else "Income", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
-                                    Text(formatINR(pnlIncome), color = LedgeKitDesign.colors.textSuccess, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(formatINR(kotlin.math.round(pnlIncome)).removeSuffix(".00"), color = LedgeKitDesign.colors.textSuccess, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(if (isBizWallet) "Costs" else "Expenses", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
-                                    Text(formatINR(pnlExpense), color = LedgeKitDesign.colors.textError, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(formatINR(kotlin.math.round(pnlExpense)).removeSuffix(".00"), color = LedgeKitDesign.colors.textError, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(if (isBizWallet) "Net Profit" else "Net", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                     val prefix = if (pnlNet > 0.0) "+" else if (pnlNet < 0.0) "-" else ""
                                     Text(
-                                        "$prefix${formatINR(abs(pnlNet))}",
+                                        "$prefix${formatINR(kotlin.math.round(abs(pnlNet))).removeSuffix(".00")}",
                                         color = if (pnlNet >= 0.0) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textError,
-                                        fontSize = 15.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -424,67 +449,109 @@ fun AnalyticsScreen(
                         }
                     }
                 }
+                }
 
-                // Staggered Category Breakdown Bars (Vesper-inspired horizontal share bars)
+                // Spend Composition Hero + Inline Expandable Category Tree
                 if (categoryTree.isNotEmpty()) {
-                    item {
-                        val topCats = categoryTree.take(4)
-                        val maxCatAmt = topCats.maxOfOrNull { it.amount }?.coerceAtLeast(1.0) ?: 1.0
-                        val palette = listOf(
-                            Color(0xFF1D63ED),
-                            Color(0xFF10B981),
-                            Color(0xFFF59E0B),
-                            Color(0xFF8B5CF6)
+                    item(key = "overview_spend_composition") {
+                        OverviewSpendCompositionCard(
+                            rangeLabel = selectedRange.label,
+                            totalSpend = intel.totalSpend,
+                            txCount = intel.txCount,
+                            categories = categoryTree,
+                            expandedCategoryIds = expandedOverviewCatIds,
+                            currencySymbol = activeCurrencySymbol,
+                            onToggleCategory = { catId ->
+                                userTouchedOverviewTree = true
+                                expandedOverviewCatIds = if (catId in expandedOverviewCatIds) {
+                                    expandedOverviewCatIds - catId
+                                } else {
+                                    expandedOverviewCatIds + catId
+                                }
+                            }
                         )
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = cs.surfacePrimary,
-                            border = BorderStroke(1.dp, cs.borderPrimary),
-                            modifier = Modifier.fillMaxWidth()
+                    }
+
+                    item(key = "overview_tree_toolbar") {
+                        val openCount = categoryTree.count { it.id in expandedOverviewCatIds }
+                        val allOpen = openCount == categoryTree.size
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                Text(
+                                    text = "Category Tree",
+                                    color = cs.textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = cs.surfacePrimary,
+                                    border = BorderStroke(1.dp, cs.borderPrimary)
                                 ) {
                                     Text(
-                                        text = "Top Categories",
-                                        color = cs.textPrimary,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    TactileFloatingPillBadge(
-                                        text = "${categoryTree.size} active",
-                                        containerColor = TactileVelocityTokens.pastelBlueBg(),
-                                        contentColor = TactileVelocityTokens.pastelBlueText()
-                                    )
-                                }
-                                topCats.forEachIndexed { idx, cat ->
-                                    val pCat = catMap[cat.id.removePrefix("tree_cat_").toLongOrNull()]
-                                    TactileAnimatedBreakdownBar(
-                                        label = cat.name,
-                                        valueText = formatCompactINR(cat.amount, activeCurrencySymbol),
-                                        fraction = (cat.amount / maxCatAmt).toFloat(),
-                                        barColor = palette[idx % palette.size],
-                                        staggerIndex = idx,
-                                        leadingIcon = {
-                                            CategoryIconBadge(
-                                                iconKey = pCat?.iconKey,
-                                                fallbackEmoji = cat.emoji,
-                                                size = 22.dp,
-                                                emojiFontSize = 14.sp,
-                                                categoryName = cat.name,
-                                                isIncome = false
-                                            )
-                                        }
+                                        text = "$openCount of ${categoryTree.size} open",
+                                        color = cs.textTertiary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                     )
                                 }
                             }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = cs.surfacePrimary,
+                                border = BorderStroke(1.dp, cs.borderPrimary),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        userTouchedOverviewTree = true
+                                        expandedOverviewCatIds = if (allOpen) {
+                                            emptySet()
+                                        } else {
+                                            categoryTree.map { it.id }.toSet()
+                                        }
+                                    }
+                            ) {
+                                Text(
+                                    text = if (allOpen) "Collapse all" else "Expand all",
+                                    color = cs.textPrimary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                                )
+                            }
                         }
+                    }
+
+                    itemsIndexed(categoryTree, key = { _, it -> "ov_${it.id}" }) { idx, catNode ->
+                        OverviewExpandableCategoryCard(
+                            node = catNode,
+                            accentColor = OVERVIEW_CATEGORY_PALETTE[idx % OVERVIEW_CATEGORY_PALETTE.size],
+                            isExpanded = catNode.id in expandedOverviewCatIds,
+                            expandedDrillDownId = expandedTileId,
+                            onToggleExpand = {
+                                userTouchedOverviewTree = true
+                                expandedOverviewCatIds = if (catNode.id in expandedOverviewCatIds) {
+                                    expandedOverviewCatIds - catNode.id
+                                } else {
+                                    expandedOverviewCatIds + catNode.id
+                                }
+                            },
+                            onToggleDrillDown = { id ->
+                                expandedTileId = if (expandedTileId == id) null else id
+                            },
+                            state = state,
+                            currencySymbol = activeCurrencySymbol
+                        )
                     }
                 }
 
@@ -556,12 +623,12 @@ fun AnalyticsScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Monthly Spend Trend (Normal vs Online)", color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Monthly Spend Trend (Normal vs Online)", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             val bars = intel.monthlyBars.takeLast(8)
                             val maxVal = bars.maxOfOrNull { it.normal + it.online }?.coerceAtLeast(1.0) ?: 1.0
                             if (bars.isEmpty()) {
@@ -577,7 +644,7 @@ fun AnalyticsScreen(
                                             Text("${formatINR(tot)} (Online ${formatCompactINR(b.online, activeCurrencySymbol)})", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                         }
                                         Row(
-                                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)
+                                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)
                                         ) {
                                             if (normFrac > 0f) Box(Modifier.fillMaxWidth(normFrac).fillMaxHeight().background(Color(0xFF475569)))
                                             if (onFrac > 0f) Box(Modifier.fillMaxWidth(onFrac).fillMaxHeight().background(D3Colors.SignalPrimary))
@@ -593,12 +660,12 @@ fun AnalyticsScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Day of Week Pattern (Mon–Sun)", color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Day of Week Pattern (Mon–Sun)", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             val labels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
                             val maxDow = intel.dowTotals.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
                             Row(
@@ -662,13 +729,14 @@ fun AnalyticsScreen(
                 if (categoryTree.isEmpty()) {
                     item { EmptyInsightCard() }
                 } else {
-                    items(categoryTree, key = { it.id }) { catNode ->
+                    itemsIndexed(categoryTree, key = { _, it -> it.id }) { idx, catNode ->
                         CategoryTreeSection(
                             node = catNode,
                             expandedTileId = expandedTileId,
                             onToggleTile = { id -> expandedTileId = if (expandedTileId == id) null else id },
                             state = state,
-                            currencySymbol = activeCurrencySymbol
+                            currencySymbol = activeCurrencySymbol,
+                            accentColor = OVERVIEW_CATEGORY_PALETTE[idx % OVERVIEW_CATEGORY_PALETTE.size]
                         )
                     }
                 }
@@ -702,14 +770,14 @@ fun AnalyticsScreen(
                         }
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = D3Colors.DarkBgCard,
-                            border = BorderStroke(if (isExp) 1.4.dp else 0.8.dp, if (isExp) D3Colors.SignalPrimary else D3Colors.DarkBorderStrong),
+                            color = LedgeKitDesign.colors.surfacePrimary,
+                            border = BorderStroke(if (isExp) 1.4.dp else 0.8.dp, if (isExp) D3Colors.SignalPrimary else LedgeKitDesign.colors.borderPrimary),
                             modifier = Modifier.fillMaxWidth().clickable { expandedTileId = if (isExp) null else tileKey }
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(r.name, color = D3Colors.DarkTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(r.name, color = LedgeKitDesign.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("${r.platform.ifBlank { "Online" }} • ${r.orders} orders • Avg ${formatINR(r.total / r.orders.coerceAtLeast(1))}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                     }
                                     Text(formatINR(r.total), color = Color(0xFFFF6B6B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -741,19 +809,19 @@ fun AnalyticsScreen(
 
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(1.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
-                                .background(D3Colors.DarkBgCard)
+                                .background(LedgeKitDesign.colors.surfacePrimary)
                                 .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column {
-                                    Text("What-If Savings Simulator", color = D3Colors.DarkTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Text("What-If Savings Simulator", color = LedgeKitDesign.colors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                     Text("Slide to test monthly habit cuts", color = LedgeKitDesign.colors.textInfo, fontSize = 11.sp)
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
@@ -781,21 +849,21 @@ fun AnalyticsScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Spending by Time of Day", color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Spending by Time of Day", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             val slots = listOf("🌅 Morning (5–11)", "☀️ Afternoon (11–16)", "🌆 Evening (16–20)", "🌙 Night (20–05)")
                             val maxTod = slots.indices.maxOfOrNull { intel.todNormal[it] + intel.todOnline[it] }?.coerceAtLeast(1.0) ?: 1.0
                             slots.forEachIndexed { i, lbl ->
                                 val tot = intel.todNormal[i] + intel.todOnline[i]
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(lbl, color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp)
-                                    Text(formatINR(tot), color = D3Colors.DarkTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(formatINR(tot), color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
+                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                                     Box(Modifier.fillMaxWidth((tot / maxTod).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().background(D3Colors.SignalBright))
                                 }
                             }
@@ -806,12 +874,12 @@ fun AnalyticsScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Transaction Size Distribution", color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Transaction Size Distribution", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             val bLabels = listOf("< ${activeCurrencySymbol}50", "${activeCurrencySymbol}50–150", "${activeCurrencySymbol}150–500", "${activeCurrencySymbol}500–2K", "${activeCurrencySymbol}2K+")
                             val maxB = intel.ticketBucketSums.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
                             bLabels.forEachIndexed { i, lbl ->
@@ -819,9 +887,9 @@ fun AnalyticsScreen(
                                 val cnt = intel.ticketBucketCounts.getOrElse(i) { 0 }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("$lbl ($cnt tx)", color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp)
-                                    Text(formatINR(sum), color = D3Colors.DarkTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(formatINR(sum), color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
+                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                                     Box(Modifier.fillMaxWidth((sum / maxB).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().background(Color(0xFF38BDF8)))
                                 }
                             }
@@ -839,14 +907,14 @@ fun AnalyticsScreen(
                     }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(if (isExp) 1.4.dp else 0.7.dp, if (isExp) Color(0xFFF59E0B) else D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(if (isExp) 1.4.dp else 0.7.dp, if (isExp) Color(0xFFF59E0B) else LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth().clickable { expandedTileId = if (isExp) null else tileKey }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(h.title, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(h.title, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text("${h.count}× • Avg ${formatINR(h.total / h.count.coerceAtLeast(1))}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                 }
                                 Text(formatINR(h.total), color = Color(0xFFF59E0B), fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -863,13 +931,13 @@ fun AnalyticsScreen(
                 items(intel.largestExpenses.take(10), key = { "big_${it.tx.id}" }) { e ->
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(0.7.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(0.7.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(e.tx.title.ifBlank { e.parentCategory }, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(e.tx.title.ifBlank { e.parentCategory }, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${e.parentCategory} • ${e.dateKey}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                             }
                             Text(formatINR(Money.fromPaise(e.tx.effectiveAmountPaise)), color = Color(0xFFFF5A5F), fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -897,12 +965,12 @@ fun AnalyticsScreen(
                     val discPct = 100 - essPct
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Spend DNA: Essential vs Discretionary", color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Spend DNA: Essential vs Discretionary", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             Row(modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(99.dp))) {
                                 Box(Modifier.weight(essPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(Color(0xFF10B981)))
                                 Box(Modifier.weight(discPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(D3Colors.SignalPrimary))
@@ -924,13 +992,13 @@ fun AnalyticsScreen(
                         val isUp = m.changePct > 0
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = D3Colors.DarkBgCard,
-                            border = BorderStroke(0.7.dp, D3Colors.DarkBorderStrong),
+                            color = LedgeKitDesign.colors.surfacePrimary,
+                            border = BorderStroke(0.7.dp, LedgeKitDesign.colors.borderPrimary),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(m.category, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(m.category, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text("Prior ${formatINR(m.priorAvg)}/mo → Recent ${formatINR(m.recentAvg)}/mo", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                 }
                                 Surface(

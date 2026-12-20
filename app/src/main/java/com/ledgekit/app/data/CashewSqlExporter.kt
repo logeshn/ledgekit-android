@@ -45,6 +45,7 @@ object CashewSqlExporter {
                         "name" TEXT NOT NULL,
                         "colour" TEXT,
                         "icon_name" TEXT,
+                        "emoji_icon_name" TEXT,
                         "date_created" INTEGER NOT NULL,
                         "date_time_modified" INTEGER,
                         "order" INTEGER NOT NULL DEFAULT 0,
@@ -98,7 +99,14 @@ object CashewSqlExporter {
                         "method_added" INTEGER,
                         "objective_fk" TEXT,
                         "objective_loan_fk" TEXT,
-                        "budget_fks_exclude" TEXT
+                        "budget_fks_exclude" TEXT,
+                        "shared_key" TEXT,
+                        "shared_old_key" TEXT,
+                        "shared_status" INTEGER,
+                        "shared_date_updated" INTEGER,
+                        "shared_reference_budget_pk" TEXT,
+                        "transaction_owner_email" TEXT,
+                        "transaction_original_owner_email" TEXT
                     )
                 """.trimIndent())
 
@@ -122,7 +130,15 @@ object CashewSqlExporter {
                         "date_time_modified" INTEGER,
                         "pinned" INTEGER NOT NULL DEFAULT 0,
                         "order" INTEGER NOT NULL DEFAULT 0,
-                        "wallet_fk" TEXT NOT NULL DEFAULT '0'
+                        "wallet_fk" TEXT NOT NULL DEFAULT '0',
+                        "is_absolute_spending_limit" INTEGER NOT NULL DEFAULT 0,
+                        "budget_transaction_filters" TEXT,
+                        "member_transaction_filters" TEXT,
+                        "shared_key" TEXT,
+                        "shared_owner_member" TEXT,
+                        "shared_members" TEXT,
+                        "shared_all_members_ever" TEXT,
+                        "shared_date_updated" INTEGER
                     )
                 """.trimIndent())
 

@@ -31,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import android.os.SystemClock
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -251,6 +253,12 @@ class MainActivity : FragmentActivity() {
             val navBackStackEntry by navController.currentBackStackEntryAsState()
             val currentRoute = navBackStackEntry?.destination?.route ?: LedgeKitRoute.Home.route
             val currentLedgeKitRoute = LedgeKitRoute.fromRoute(currentRoute)
+            val focusManager = LocalFocusManager.current
+            val keyboardController = LocalSoftwareKeyboardController.current
+            LaunchedEffect(currentRoute) {
+                focusManager.clearFocus(force = true)
+                keyboardController?.hide()
+            }
             val activeTabIndex = currentLedgeKitRoute.tabIndex
             val isTopLevelTab = activeTabIndex != null
 
@@ -263,6 +271,20 @@ class MainActivity : FragmentActivity() {
                         restoreState = true
                     }
                 }
+            }
+
+            var pendingInsightsRequest by remember { mutableStateOf<InsightsLaunchRequest?>(null) }
+            fun openInsights(
+                range: InsightRange = InsightRange.THIS_MONTH,
+                walletId: Long? = state.selectedWalletId,
+                openTab: Int = 0
+            ) {
+                pendingInsightsRequest = InsightsLaunchRequest(
+                    range = range,
+                    walletId = walletId,
+                    openTab = openTab
+                )
+                navigateToTab(3)
             }
 
             fun navigateToOverlay(route: LedgeKitRoute) {
@@ -588,11 +610,19 @@ class MainActivity : FragmentActivity() {
                                             cashewSqlLauncher.launch(arrayOf("*/*"))
                                         },
                                         onViewAllTransactions = { navigateToTab(1) },
+                                        onOpenMonthlyInsights = {
+                                            openInsights(
+                                                range = InsightRange.THIS_MONTH,
+                                                walletId = state.selectedWalletId,
+                                                openTab = 0
+                                            )
+                                        },
                                         onOpenExplore = { navigateToOverlay(LedgeKitRoute.OrderVault) },
                                         onOpenMileage = { navigateToOverlay(LedgeKitRoute.Mileage) },
                                         onOpenBills = { navigateToOverlay(LedgeKitRoute.Bills) },
                                         onOpenSplits = { navigateToOverlay(LedgeKitRoute.Splits) },
                                         onOpenWeight = { navigateToOverlay(LedgeKitRoute.WeightTracker) },
+                                        onOpenDebtManager = { navigateToOverlay(LedgeKitRoute.DebtManager) },
                                         onOpenAskLedgeKit = { showAskLedgeKit = true },
                                         onOpenBusinessHub = { navigateToOverlay(LedgeKitRoute.BusinessHub) },
                                         onOpenMore = { navigateToTab(4) },
@@ -613,7 +643,10 @@ class MainActivity : FragmentActivity() {
                                         onDeleteTx = vm::deleteTransaction,
                                         onRestoreTx = vm::restoreTransaction,
                                         onBulkDeleteTx = vm::bulkDeleteTransactions,
-                                        onBulkUpdateCategory = vm::bulkUpdateCategory
+                                        onBulkUpdateCategory = vm::bulkUpdateCategory,
+                                        onShowInsights = { range, walletId ->
+                                            openInsights(range = range, walletId = walletId, openTab = 0)
+                                        }
                                     )
                                 }
                                 composable(LedgeKitRoute.Budgets.route) {
@@ -628,7 +661,12 @@ class MainActivity : FragmentActivity() {
                                     )
                                 }
                                 composable(LedgeKitRoute.Analytics.route) {
-                                    AnalyticsScreen(state = state, loadSqlPeriodTotals = vm::loadSqlPeriodTotals)
+                                    AnalyticsScreen(
+                                        state = state,
+                                        loadSqlPeriodTotals = vm::loadSqlPeriodTotals,
+                                        launchRequest = pendingInsightsRequest,
+                                        onConsumeLaunchRequest = { pendingInsightsRequest = null }
+                                    )
                                 }
                                 composable(LedgeKitRoute.Settings.route) {
                                     SettingsScreen(
@@ -640,6 +678,7 @@ class MainActivity : FragmentActivity() {
                                         onOpenBills = { navigateToOverlay(LedgeKitRoute.Bills) },
                                         onOpenSplits = { navigateToOverlay(LedgeKitRoute.Splits) },
                                         onOpenWeight = { navigateToOverlay(LedgeKitRoute.WeightTracker) },
+                                        onOpenDebtManager = { navigateToOverlay(LedgeKitRoute.DebtManager) },
                                         onOpenAskLedgeKit = { showAskLedgeKit = true },
                                         onOpenBusinessHub = { navigateToOverlay(LedgeKitRoute.BusinessHub) },
                                         onOpenStatementImport = { navigateToOverlay(LedgeKitRoute.StatementImport) },
@@ -847,6 +886,15 @@ class MainActivity : FragmentActivity() {
                                         onBackupDriveNow = { requestGoogleAuth(DriveAction.BACKUP) }
                                     )
                                 }
+                                composable(LedgeKitRoute.DebtManager.route) {
+                                    DebtManagerScreen(
+                                        wallets = state.wallets,
+                                        categories = state.categories,
+                                        currencySymbol = state.totalBalanceCurrencySymbol,
+                                        onBack = { navController.popBackStack() },
+                                        onLogToLedger = { tx -> vm.addTransactions(listOf(tx)) }
+                                    )
+                                }
                                 composable(LedgeKitRoute.BusinessHub.route) {
                                     BusinessAndNetWorthScreen(
                                         state = state,
@@ -865,6 +913,7 @@ class MainActivity : FragmentActivity() {
                                         onSuppressRelock = { suppressNextRelock = true },
                                         onRelockRestored = { suppressNextRelock = false },
                                         onSaveUpiCategoryRule = vm::saveUpiCategoryRule,
+                                        onUpdateTransaction = vm::updateTransaction,
                                         onImportTransactions = vm::importStatementTransactions
                                     )
                                 }

@@ -663,6 +663,9 @@ fun AddTransactionSheet(
 
             if (showDeleteConfirm && initialTx != null && onDeleteTx != null) {
                 AlertDialog(
+                    containerColor = LedgeKitDesign.colors.surfacePrimary,
+                    titleContentColor = LedgeKitDesign.colors.textPrimary,
+                    textContentColor = LedgeKitDesign.colors.textSecondary,
                     onDismissRequest = { showDeleteConfirm = false },
                     title = { Text("Delete transaction?") },
                     text = {

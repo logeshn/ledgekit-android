@@ -130,7 +130,7 @@ internal fun OrderVaultGuideOverlay(
 
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = D3Colors.DarkBgCard,
+                color = LedgeKitDesign.colors.surfacePrimary,
                 border = BorderStroke(1.3.dp, Color(0xFF34D399)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -145,7 +145,7 @@ internal fun OrderVaultGuideOverlay(
                     ) {
                         Text(
                             text = "How OrderVault Works",
-                            color = D3Colors.DarkTextPrimary,
+                            color = LedgeKitDesign.colors.textPrimary,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -182,9 +182,9 @@ internal fun OrderVaultGuideOverlay(
                         OutlinedButton(
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f),
-                            border = BorderStroke(1.dp, D3Colors.DarkBorderStrong)
+                            border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary)
                         ) {
-                            Text("Got it", color = D3Colors.DarkTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Got it", color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                         if (orderCount > 0) {
                             Button(
@@ -192,7 +192,7 @@ internal fun OrderVaultGuideOverlay(
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White)
                             ) {
-                                Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -220,7 +220,7 @@ private fun VaultGuideStepRow(step: String, title: String, body: String) {
             }
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = D3Colors.DarkTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Text(body, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, lineHeight = 15.sp)
         }
     }
@@ -263,7 +263,7 @@ internal fun AnalyzeReadyCoachmark(
             )
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = D3Colors.DarkBgCard,
+                color = LedgeKitDesign.colors.surfacePrimary,
                 border = BorderStroke(1.3.dp, Color(0xFF34D399)),
                 shadowElevation = 10.dp
             ) {
@@ -304,7 +304,7 @@ internal fun AnalyzeReadyCoachmark(
                     }
                     Text(
                         text = "$orderCount orders are ready. Tap Analyze right above ↑ to explore Yearly Spend, Top Shops, Districts & Dish Tree.",
-                        color = D3Colors.DarkTextPrimary,
+                        color = LedgeKitDesign.colors.textPrimary,
                         fontSize = 12.sp,
                         lineHeight = 16.sp
                     )
@@ -324,7 +324,7 @@ internal fun AnalyzeReadyCoachmark(
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -438,7 +438,7 @@ internal fun OrdersSyncWalkthroughOverlay(
     ) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = D3Colors.DarkBgCard,
+            color = LedgeKitDesign.colors.surfacePrimary,
             border = BorderStroke(1.2.dp, Color(0xFF34D399).copy(alpha = 0.75f)),
             modifier = Modifier
                 .fillMaxWidth()
@@ -458,7 +458,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Orders & Sync Walkthrough",
-                            color = D3Colors.DarkTextPrimary,
+                            color = LedgeKitDesign.colors.textPrimary,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -474,8 +474,8 @@ internal fun OrdersSyncWalkthroughOverlay(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = D3Colors.DarkBgElevated,
-                            border = BorderStroke(0.8.dp, D3Colors.DarkBorderStrong),
+                            color = LedgeKitDesign.colors.surfaceSecondary,
+                            border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                             modifier = Modifier.clickable { showAllMode = !showAllMode }
                         ) {
                             Text(
@@ -513,7 +513,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                         when {
                                             idx == stepIndex -> Color(0xFF34D399)
                                             idx < stepIndex -> Color(0xFF34D399).copy(alpha = 0.45f)
-                                            else -> D3Colors.DarkBorderStrong
+                                            else -> LedgeKitDesign.colors.borderPrimary
                                         }
                                     )
                                     .clickable { stepIndex = idx }
@@ -524,7 +524,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                     // Active Step Card
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = D3Colors.DarkBgElevated,
+                        color = LedgeKitDesign.colors.surfaceSecondary,
                         border = BorderStroke(1.dp, current.accent.copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -551,7 +551,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                     )
                                     Text(
                                         text = current.badgeLabel,
-                                        color = D3Colors.DarkTextPrimary,
+                                        color = LedgeKitDesign.colors.textPrimary,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -560,21 +560,21 @@ internal fun OrdersSyncWalkthroughOverlay(
 
                             Text(
                                 text = current.title,
-                                color = D3Colors.DarkTextPrimary,
+                                color = LedgeKitDesign.colors.textPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text(
                                 text = current.whatItDoes,
-                                color = D3Colors.DarkTextSecondary,
+                                color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 12.5.sp,
                                 lineHeight = 18.sp
                             )
 
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = D3Colors.DarkBgWindow,
-                                border = BorderStroke(0.7.dp, D3Colors.DarkBorderSubtle),
+                                color = LedgeKitDesign.colors.surfacePrimary,
+                                border = BorderStroke(0.7.dp, LedgeKitDesign.colors.borderPrimary),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
@@ -598,11 +598,11 @@ internal fun OrdersSyncWalkthroughOverlay(
                                 if (stepIndex > 0) stepIndex-- else onDismiss()
                             },
                             modifier = Modifier.weight(1f),
-                            border = BorderStroke(1.dp, D3Colors.DarkBorderStrong)
+                            border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary)
                         ) {
                             Text(
                                 text = if (stepIndex > 0) "← Back" else "Skip",
-                                color = D3Colors.DarkTextPrimary,
+                                color = LedgeKitDesign.colors.textPrimary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -633,7 +633,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                         steps.forEachIndexed { idx, step ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = D3Colors.DarkBgElevated,
+                                color = LedgeKitDesign.colors.surfaceSecondary,
                                 border = BorderStroke(0.8.dp, step.accent.copy(alpha = 0.35f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -658,7 +658,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                         )
                                         Text(
                                             text = "${idx + 1}. ${step.badgeLabel}",
-                                            color = D3Colors.DarkTextPrimary,
+                                            color = LedgeKitDesign.colors.textPrimary,
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold
                                         )

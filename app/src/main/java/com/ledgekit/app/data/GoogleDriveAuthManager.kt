@@ -203,13 +203,26 @@ object GoogleDriveAuthManager {
         Pair(email, name)
     }
 
-    private suspend fun findBackupFileId(accessToken: String): String? = withContext(Dispatchers.IO) {
+    data class DriveBackupFile(
+        val id: String,
+        val modifiedTime: String?,
+        val headRevisionId: String?
+    )
+
+    data class DriveBackupDownload(
+        val file: DriveBackupFile,
+        val content: String
+    )
+
+    class DriveRevisionConflictException(message: String) : IllegalStateException(message)
+
+    private suspend fun listBackupFiles(accessToken: String): List<DriveBackupFile> = withContext(Dispatchers.IO) {
         val res = executeWithRetry("Drive list") {
             val queryUrl = URL(
                 "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder" +
                     "&q=name%3D%27$BACKUP_FILENAME%27" +
                     "&orderBy=modifiedTime%20desc&pageSize=100" +
-                    "&fields=files(id,name,modifiedTime)"
+                    "&fields=files(id,name,modifiedTime,headRevisionId)"
             )
             val conn = (queryUrl.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -227,16 +240,45 @@ object GoogleDriveAuthManager {
         if (res.code !in 200..299) {
             throw IllegalStateException("Drive list failed (HTTP ${res.code}): ${res.body}")
         }
-        val files = JSONObject(res.body).optJSONArray("files")
-        if (files != null && files.length() > 0) {
-            files.getJSONObject(0).getString("id")
-        } else null
+        val files = JSONObject(res.body).optJSONArray("files") ?: return@withContext emptyList()
+        val out = mutableListOf<DriveBackupFile>()
+        for (i in 0 until files.length()) {
+            val f = files.getJSONObject(i)
+            out.add(
+                DriveBackupFile(
+                    id = f.getString("id"),
+                    modifiedTime = f.optString("modifiedTime").takeIf { it.isNotBlank() },
+                    headRevisionId = f.optString("headRevisionId").takeIf { it.isNotBlank() }
+                )
+            )
+        }
+        out
     }
 
+    private suspend fun findBackupFile(accessToken: String): DriveBackupFile? = listBackupFiles(accessToken).firstOrNull()
+
+    private suspend fun findBackupFileId(accessToken: String): String? = findBackupFile(accessToken)?.id
+
     // Uploads or updates ledgekit-backup.json strictly inside the signed-in user's Google Drive appDataFolder
-    suspend fun uploadBackupToDrive(accessToken: String, jsonContent: String): Unit = withContext(Dispatchers.IO) {
-        val existingId = findBackupFileId(accessToken)
-        if (existingId != null) {
+    suspend fun uploadBackupToDrive(
+        accessToken: String,
+        jsonContent: String,
+        expectedRevisionId: String? = null,
+        expectedModifiedTime: String? = null
+    ): Unit = withContext(Dispatchers.IO) {
+        val existing = findBackupFile(accessToken)
+        val existingId = existing?.id
+        if (existing != null && existingId != null) {
+            val revMismatch = !expectedRevisionId.isNullOrBlank() &&
+                !existing.headRevisionId.isNullOrBlank() &&
+                existing.headRevisionId != expectedRevisionId
+            val modMismatch = expectedRevisionId.isNullOrBlank() &&
+                !expectedModifiedTime.isNullOrBlank() &&
+                !existing.modifiedTime.isNullOrBlank() &&
+                existing.modifiedTime != expectedModifiedTime
+            if (revMismatch || modMismatch) {
+                throw DriveRevisionConflictException("Remote Drive backup changed mid-sync")
+            }
             val res = executeWithRetry("Drive update") {
                 val patchUrl = URL("https://www.googleapis.com/upload/drive/v3/files/$existingId?uploadType=media")
                 val conn = (patchUrl.openConnection() as HttpURLConnection).apply {
@@ -297,15 +339,19 @@ object GoogleDriveAuthManager {
             if (res.code !in 200..299) {
                 throw IllegalStateException("Drive upload failed (HTTP ${res.code}): ${res.body}")
             }
+            // Verify no simultaneous first upload created a duplicate backup file (NEW-01)
+            val allFiles = listBackupFiles(accessToken)
+            if (allFiles.size > 1) {
+                throw DriveRevisionConflictException("Concurrent first upload detected (${allFiles.size} files)")
+            }
         }
     }
 
-    // Downloads ledgekit-backup.json strictly from the signed-in user's Google Drive appDataFolder
-    suspend fun downloadBackupFromDrive(accessToken: String): String = withContext(Dispatchers.IO) {
-        val fileId = findBackupFileId(accessToken)
-            ?: throw IllegalStateException("No LedgeKit backup found in this Google Drive account yet.")
+    // Downloads ledgekit-backup.json along with its Drive revision metadata (null if not created yet)
+    suspend fun downloadBackupWithMetadata(accessToken: String): DriveBackupDownload? = withContext(Dispatchers.IO) {
+        val file = findBackupFile(accessToken) ?: return@withContext null
         val res = executeWithRetry("Drive download") {
-            val dlUrl = URL("https://www.googleapis.com/drive/v3/files/$fileId?alt=media")
+            val dlUrl = URL("https://www.googleapis.com/drive/v3/files/${file.id}?alt=media")
             val conn = (dlUrl.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 setRequestProperty("Authorization", "Bearer $accessToken")
@@ -322,8 +368,13 @@ object GoogleDriveAuthManager {
         if (res.code !in 200..299) {
             throw IllegalStateException("Drive download failed (HTTP ${res.code}): ${res.body}")
         }
-        res.body
+        DriveBackupDownload(file = file, content = res.body)
     }
+
+    // Downloads ledgekit-backup.json strictly from the signed-in user's Google Drive appDataFolder
+    suspend fun downloadBackupFromDrive(accessToken: String): String =
+        downloadBackupWithMetadata(accessToken)?.content
+            ?: throw IllegalStateException("No LedgeKit backup found in this Google Drive account yet.")
 
     private const val MAX_RESPONSE_BYTES = 20 * 1024 * 1024 // 20 MB cap
 

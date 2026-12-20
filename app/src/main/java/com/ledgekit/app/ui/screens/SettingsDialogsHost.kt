@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import com.ledgekit.app.data.BudgetEntity
 import com.ledgekit.app.data.CategoryEntity
@@ -79,8 +80,10 @@ internal fun SettingsDialogsHost(
     }
 
     if (activeEditSection != EditDataSection.NONE) {
+        val editSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = onDismissActiveEditSection,
+            sheetState = editSheetState,
             shape = RoundedCornerShape(topStart = D3Radii.Sheet, topEnd = D3Radii.Sheet),
             containerColor = MaterialTheme.colorScheme.surface
         ) {

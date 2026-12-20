@@ -69,12 +69,12 @@ internal fun InsightsSearchBar(
         singleLine = true,
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = D3Colors.DarkTextPrimary,
-            unfocusedTextColor = D3Colors.DarkTextPrimary,
-            focusedContainerColor = D3Colors.DarkBgCard,
-            unfocusedContainerColor = D3Colors.DarkBgCard,
+            focusedTextColor = LedgeKitDesign.colors.textPrimary,
+            unfocusedTextColor = LedgeKitDesign.colors.textPrimary,
+            focusedContainerColor = LedgeKitDesign.colors.surfacePrimary,
+            unfocusedContainerColor = LedgeKitDesign.colors.surfacePrimary,
             focusedBorderColor = D3Colors.SignalPrimary,
-            unfocusedBorderColor = D3Colors.DarkBorderStrong,
+            unfocusedBorderColor = LedgeKitDesign.colors.borderPrimary,
             cursorColor = D3Colors.SignalBright
         ),
         modifier = Modifier.fillMaxWidth()
@@ -85,7 +85,7 @@ internal fun InsightsSearchBar(
 internal fun CompactMetricBadge(label: String, accent: Color? = null) {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = accent?.copy(alpha = 0.16f) ?: D3Colors.DarkBgElevated
+        color = accent?.copy(alpha = 0.16f) ?: LedgeKitDesign.colors.surfaceSecondary
     ) {
         Text(
             text = label,
@@ -132,8 +132,8 @@ internal fun YearlyStatsDrillDownCard(
 
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = D3Colors.DarkBgWindow,
-        border = BorderStroke(0.9.dp, D3Colors.DarkBorderStrong),
+        color = LedgeKitDesign.colors.surfacePrimary,
+        border = BorderStroke(0.9.dp, LedgeKitDesign.colors.borderPrimary),
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -180,7 +180,7 @@ internal fun YearlyStatsDrillDownCard(
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(
                                         "${yb.year} • ${yb.count} orders",
-                                        color = if (isSelectedYr) D3Colors.DarkTextPrimary else D3Colors.DarkTextSecondary,
+                                        color = if (isSelectedYr) LedgeKitDesign.colors.textPrimary else LedgeKitDesign.colors.textSecondary,
                                         fontSize = 12.sp,
                                         fontWeight = if (isSelectedYr) FontWeight.Bold else FontWeight.SemiBold
                                     )
@@ -191,7 +191,7 @@ internal fun YearlyStatsDrillDownCard(
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
-                                Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
+                                Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                                     Box(
                                         Modifier
                                             .fillMaxWidth((yb.total / maxYr).toFloat().coerceIn(0.04f, 1f))
@@ -220,12 +220,12 @@ internal fun YearlyStatsDrillDownCard(
                     )
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = D3Colors.DarkBgElevated,
+                        color = LedgeKitDesign.colors.surfaceSecondary,
                         modifier = Modifier.clickable { selectedYear = null }
                     ) {
                         Text(
                             "Show All",
-                            color = D3Colors.DarkTextPrimary,
+                            color = LedgeKitDesign.colors.textPrimary,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -241,7 +241,7 @@ internal fun YearlyStatsDrillDownCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .background(D3Colors.DarkBgCard)
+                        .background(LedgeKitDesign.colors.surfacePrimary)
                         .padding(horizontal = 9.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -249,7 +249,7 @@ internal fun YearlyStatsDrillDownCard(
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             o.restaurant.ifBlank { o.platform },
-                            color = D3Colors.DarkTextPrimary,
+                            color = LedgeKitDesign.colors.textPrimary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
@@ -278,7 +278,7 @@ internal fun YearlyStatsDrillDownCard(
             if (filteredOrders.size > 6) {
                 Surface(
                     shape = RoundedCornerShape(9.dp),
-                    color = D3Colors.DarkBgElevated,
+                    color = LedgeKitDesign.colors.surfaceSecondary,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showAllOrders = !showAllOrders }
@@ -304,10 +304,10 @@ internal fun YearlyStatsDrillDownCard(
 
 @Composable
 internal fun StatMiniPill(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(shape = RoundedCornerShape(8.dp), color = D3Colors.DarkBgCard, modifier = modifier) {
+    Surface(shape = RoundedCornerShape(8.dp), color = LedgeKitDesign.colors.surfacePrimary, modifier = modifier) {
         Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, color = D3Colors.DarkTextSecondary, fontSize = 9.sp)
-            Text(value, color = D3Colors.DarkTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(label, color = LedgeKitDesign.colors.textSecondary, fontSize = 9.sp)
+            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
@@ -317,14 +317,14 @@ internal fun StatMiniPill(label: String, value: String, modifier: Modifier = Mod
 internal fun WrappedStatRow(label: String, value: String, subtitle: String) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = D3Colors.DarkBgElevated,
+        color = LedgeKitDesign.colors.surfaceSecondary,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, color = D3Colors.DarkTextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            Text(value, color = D3Colors.DarkTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotBlank()) {
-                Text(subtitle, color = D3Colors.DarkTextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

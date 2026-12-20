@@ -729,10 +729,10 @@ internal fun CashewPillChip(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = if (selected) D3Colors.SignalPrimary.copy(alpha = 0.20f) else D3Colors.DarkBgElevated,
+        color = if (selected) D3Colors.SignalPrimary.copy(alpha = 0.20f) else LedgeKitDesign.colors.surfaceSecondary,
         border = BorderStroke(
             width = 1.dp,
-            color = if (selected) D3Colors.SignalPrimary else D3Colors.DarkBorderStrong
+            color = if (selected) D3Colors.SignalPrimary else LedgeKitDesign.colors.borderPrimary
         ),
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
@@ -746,7 +746,7 @@ internal fun CashewPillChip(
             leadingContent?.invoke()
             Text(
                 text = label,
-                color = if (selected) D3Colors.DarkTextPrimary else D3Colors.DarkTextSecondary,
+                color = if (selected) LedgeKitDesign.colors.textPrimary else LedgeKitDesign.colors.textSecondary,
                 fontSize = 13.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,

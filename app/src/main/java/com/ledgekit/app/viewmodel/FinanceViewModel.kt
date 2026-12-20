@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import com.ledgekit.app.data.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -54,6 +55,7 @@ class FinanceViewModel(
     private val authHydratedFlow = MutableStateFlow(false)
     private var cachedAccessToken: String? = null
     private val recurringMutex = Mutex()
+    @Volatile private var isApplyingRemoteSync = false
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -157,6 +159,21 @@ class FinanceViewModel(
         dao.observeBudgets(),
         dao.observeGoals()
     ) { w, c, t, b, g -> CoreLedgerSnapshot(w, c, t, b, g) }
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            coreFlow.drop(1).collectLatest {
+                delay(1500L)
+                if (!isApplyingRemoteSync) {
+                    val app = getApplication<Application>()
+                    runCatching {
+                        val snap = BackupAndCsvManager.exportFullBackupJson(dao, app, db)
+                        BackupSyncMerger.recordLocalFieldChanges(app, snap)
+                    }
+                }
+            }
+        }
+    }
 
     private val authFlow = combine(userEmailFlow, userNameFlow, lastSyncFlow, authHydratedFlow) { e, n, s, h ->
         AuthSnapshot(e, n, s, h)
@@ -270,12 +287,12 @@ class FinanceViewModel(
     fun backupToSignedInDrive(accessToken: String, onDone: (Result<Unit>) -> Unit) = viewModelScope.launch {
         val result = runCatchingNonCancellation {
             val now = withContext(Dispatchers.IO) {
-                val plainJson = BackupAndCsvManager.exportFullBackupJson(dao, getApplication(), db)
-                val payload = GoogleDriveAuthManager.prepareUploadPayload(getApplication(), plainJson)
-                GoogleDriveAuthManager.uploadBackupToDrive(accessToken, payload)
-                val ts = System.currentTimeMillis()
-                GoogleDriveAuthManager.saveLastSyncTime(getApplication(), ts)
-                ts
+                isApplyingRemoteSync = true
+                try {
+                    BackupSyncMerger.pushMergedBackupToDrive(getApplication(), db, dao, accessToken)
+                } finally {
+                    isApplyingRemoteSync = false
+                }
             }
             lastSyncFlow.value = now
         }
@@ -294,10 +311,34 @@ class FinanceViewModel(
         val result = runCatchingNonCancellation {
             val rawPayload = GoogleDriveAuthManager.downloadBackupFromDrive(accessToken)
             withContext(Dispatchers.IO) {
-                val json = GoogleDriveAuthManager.unwrapDownloadedPayload(getApplication(), rawPayload)
-                val count = BackupAndCsvManager.restoreFullBackupJson(db, dao, json, getApplication())
-                resetOrderVaultPrefsAfterRestore()
-                count
+                val app = getApplication<Application>()
+                isApplyingRemoteSync = true
+                try {
+                    val remoteJson = GoogleDriveAuthManager.unwrapDownloadedPayload(app, rawPayload)
+                    val localJson = BackupSyncMerger.attachSyncMetadata(
+                        app,
+                        BackupAndCsvManager.exportFullBackupJson(dao, app, db)
+                    )
+                    val baseJson = BackupSyncMerger.loadBaseSnapshot(app)
+                    val hasLocal = dao.getTransactionsOnce().isNotEmpty() ||
+                        dao.getBudgetsOnce().isNotEmpty() ||
+                        dao.getGoalsOnce().isNotEmpty() ||
+                        dao.getVaultOrdersOnce().isNotEmpty() ||
+                        DebtManagerStore.loadPeople(app).isNotEmpty() ||
+                        RecurringBillsStore.loadBillsSuspend(app).isNotEmpty() ||
+                        SplitBillsStore.loadGroupsSuspend(app).isNotEmpty()
+                    val finalJson = if (hasLocal) {
+                        BackupSyncMerger.mergeBackupJson(baseJson, remoteJson, localJson, preferLocalOnTie = false)
+                    } else {
+                        remoteJson
+                    }
+                    val count = BackupAndCsvManager.restoreFullBackupJson(db, dao, finalJson, app)
+                    BackupSyncMerger.saveBaseSnapshot(app, finalJson)
+                    resetOrderVaultPrefsAfterRestore()
+                    count
+                } finally {
+                    isApplyingRemoteSync = false
+                }
             }
         }
         onDone(result)

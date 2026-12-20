@@ -34,6 +34,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TxType
@@ -98,8 +102,24 @@ internal fun HomeWalletStrip(
 ) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         item(key = "all_wallets_card") {
+            val incomeEnabled by FeatureFlagsStore.incomeTrackingFlow(LocalContext.current).collectAsState()
+            val debtInTracker by FeatureFlagsStore.debtInExpenseTrackerFlow(LocalContext.current).collectAsState()
             val allSelected = state.selectedWalletId == null
-            val allNeg = state.totalBalance < 0.0
+            val allBalWithConfig = if (debtInTracker) {
+                state.totalBalance
+            } else {
+                val balMap = LedgerQueries.walletBalancesPaise(
+                    wallets = state.wallets,
+                    transactions = state.transactions,
+                    includeDebt = false
+                )
+                val primarySym = state.totalBalanceCurrencySymbol
+                state.wallets
+                    .filter { it.currencySymbol.ifBlank { primarySym } == primarySym }
+                    .sumOf { balMap[it.id] ?: it.initialBalancePaise } / 100.0
+            }
+            val allDisplayAmt = if (incomeEnabled) allBalWithConfig else (LedgerQueries.expensePaise(state.transactions) / 100.0)
+            val allNeg = incomeEnabled && allDisplayAmt < 0.0
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = palette.s1,
@@ -137,10 +157,10 @@ internal fun HomeWalletStrip(
                         )
                     }
                     LedgeKitAnimatedAmount(
-                        amount = state.totalBalance,
+                        amount = allDisplayAmt,
                         prefix = "",
                         formatter = { formatINR(it, state.totalBalanceCurrencySymbol) },
-                        color = if (allNeg) palette.er else palette.txPrimary,
+                        color = if (incomeEnabled && allNeg) palette.er else palette.txPrimary,
                         style = LedgeKitTextStyles.Body1.copy(
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
@@ -148,7 +168,7 @@ internal fun HomeWalletStrip(
                         )
                     )
                     Text(
-                        text = "${state.transactions.size} entries",
+                        text = if (incomeEnabled) "${state.transactions.size} entries" else "Total spent (expense-only)",
                         color = palette.txSecondary,
                         fontSize = 11.sp,
                         maxLines = 1,
@@ -159,14 +179,28 @@ internal fun HomeWalletStrip(
         }
         items(state.wallets, key = { it.id }) { w ->
             val isSelected = state.selectedWalletId == w.id
-            val wTxCount = state.transactions.count { it.walletId == w.id || it.toWalletId == w.id }
-            val wHasLoans = state.transactions.any {
+            val incomeEnabled by FeatureFlagsStore.incomeTrackingFlow(LocalContext.current).collectAsState()
+            val debtInTracker by FeatureFlagsStore.debtInExpenseTrackerFlow(LocalContext.current).collectAsState()
+            val wTxCount = state.transactions.count {
+                (it.walletId == w.id || it.toWalletId == w.id) &&
+                    (debtInTracker || (it.type != TxType.LENT && it.type != TxType.BORROWED))
+            }
+            val wHasLoans = debtInTracker && state.transactions.any {
                 it.walletId == w.id &&
                     LedgerQueries.isCounted(it) &&
                     (it.type == TxType.LENT || it.type == TxType.BORROWED)
             }
-            val wBal = state.walletBalance(w)
-            val isNeg = wBal < 0.0
+            val wBal = if (incomeEnabled) {
+                val balMap = LedgerQueries.walletBalancesPaise(
+                    wallets = listOf(w),
+                    transactions = state.transactions,
+                    includeDebt = debtInTracker
+                )
+                (balMap[w.id] ?: w.initialBalancePaise) / 100.0
+            } else {
+                LedgerQueries.expensePaise(state.transactions.filter { it.walletId == w.id }) / 100.0
+            }
+            val isNeg = incomeEnabled && wBal < 0.0
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = palette.s1,
@@ -334,7 +368,13 @@ internal fun HomeNetTrendCard(
     palette: HomePalette
 ) {
     val activeWallet = state.wallets.firstOrNull { it.id == state.selectedWalletId }
-    val activeBalanceValue = activeWallet?.let { state.walletBalance(it) } ?: state.totalBalance
+    val incomeEnabled by FeatureFlagsStore.incomeTrackingFlow(LocalContext.current).collectAsState()
+    val activeBalanceValue = if (incomeEnabled) {
+        activeWallet?.let { state.walletBalance(it) } ?: state.totalBalance
+    } else {
+        val scoped = activeWallet?.let { w -> state.transactions.filter { it.walletId == w.id } } ?: state.transactions
+        LedgerQueries.expensePaise(scoped) / 100.0
+    }
     val activeBalanceSym = activeWallet?.currencySymbol?.ifBlank { "₹" } ?: state.totalBalanceCurrencySymbol
     val points = remember(state.filteredTransactions, state.selectedWalletId, endOfTodayMillis) {
         val recent = state.filteredTransactions

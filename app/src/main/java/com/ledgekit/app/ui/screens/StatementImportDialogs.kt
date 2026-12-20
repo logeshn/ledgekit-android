@@ -89,6 +89,9 @@ internal fun PasteStatementTextDialog(
 ) {
     var text by remember { mutableStateOf("") }
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Paste Statement Text", fontWeight = FontWeight.Bold) },
         text = {
@@ -132,6 +135,9 @@ internal fun PdfPasswordPromptDialog(
 ) {
     var password by remember { mutableStateOf("") }
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Password-Protected PDF", fontWeight = FontWeight.Bold) },
         text = {

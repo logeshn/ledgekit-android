@@ -6,7 +6,6 @@ import com.ledgekit.app.R
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import com.ledgekit.app.ui.components.TactileVelocityTokens
-import com.ledgekit.app.ui.theme.D3Colors
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -42,7 +41,7 @@ fun FingerprintLockScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(D3Colors.DarkBgApp)
+            .background(LedgeKitDesign.colors.background)
             .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -126,7 +125,7 @@ fun StartupCrashRecoveryScreen(errorTrace: String) {
     val ctx = LocalContext.current
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = D3Colors.DarkBgApp
+        color = LedgeKitDesign.colors.background
     ) {
         Column(
             modifier = Modifier
@@ -144,7 +143,7 @@ fun StartupCrashRecoveryScreen(errorTrace: String) {
             )
             Text(
                 text = "The database could not initialize safely. Your data was not deleted. Tap Copy Error below and share it so we can fix it immediately.",
-                color = D3Colors.DarkTextSecondary,
+                color = LedgeKitDesign.colors.textSecondary,
                 fontSize = 13.sp
             )
             Button(
@@ -164,7 +163,7 @@ fun StartupCrashRecoveryScreen(errorTrace: String) {
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .background(D3Colors.DarkBgCard, RoundedCornerShape(10.dp))
+                    .background(LedgeKitDesign.colors.surfacePrimary, RoundedCornerShape(10.dp))
                     .padding(10.dp)
                     .verticalScroll(rememberScrollState())
             ) {

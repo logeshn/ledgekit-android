@@ -99,7 +99,7 @@ object BackupAndCsvManager {
         val root = JSONObject()
         root.put("app", "LedgeKit")
         root.put("version", 4)
-        root.put("schemaVersion", 11)
+        root.put("schemaVersion", 13)
         root.put("exportedAt", System.currentTimeMillis())
 
         val wArr = JSONArray()
@@ -195,6 +195,9 @@ object BackupAndCsvManager {
                 root.put("splitBills", JSONArray(SplitBillsStore.serializeGroupsJson(groups)))
             }
             runCatching {
+                root.put("debtManager", DebtManagerStore.exportPeopleJsonArray(context))
+            }
+            runCatching {
                 val mileageJson = MileageStore.exportSnapshotJsonSuspend(context)
                 root.put("mileage", JSONObject(mileageJson))
             }.onFailure { AppLogger.warn("Failed exporting mileage: ${it.message}", tag = "Backup") }
@@ -228,7 +231,7 @@ object BackupAndCsvManager {
             digest.update('\n'.code.toByte())
         }
         // Include v11 secondary stores in checksum when present while staying backward-compatible with v4 backups
-        val optionalSecondaryKeys = listOf("recurringBills", "splitBills", "mileage", "businessKhataInventory")
+        val optionalSecondaryKeys = listOf("recurringBills", "splitBills", "mileage", "businessKhataInventory", "debtManager")
         for (k in optionalSecondaryKeys) {
             if (root.has(k)) {
                 val v = root.opt(k)?.toString() ?: ""
@@ -482,6 +485,13 @@ object BackupAndCsvManager {
                     }.onFailure { AppLogger.warn("SplitBills restore failed: ${it.message}", tag = "Restore") }
                 }
             }
+            if (root.has("debtManager")) {
+                val dmArr = root.optJSONArray("debtManager")
+                if (dmArr != null) {
+                    runCatching { DebtManagerStore.importPeopleJsonArray(context, dmArr) }
+                        .onFailure { AppLogger.warn("DebtManager restore failed: ${it.message}", tag = "Restore") }
+                }
+            }
             if (root.has("mileage")) {
                 val mObj = root.optJSONObject("mileage")
                 if (mObj != null) {
@@ -649,9 +659,8 @@ object BackupAndCsvManager {
                     namedDest ?: wallets.firstOrNull { it.id != rowWalletId }?.id
                 } else null
 
-                val catName = unescapeFormula(cols.getOrNull(catIdx)).substringAfter(">").trim()
-                val matchedCat = categories.firstOrNull { it.name.equals(catName, ignoreCase = true) }?.id
-                    ?: if (type == TxType.INCOME) defaultIncCatId else defaultExpCatId
+                val rawCat = unescapeFormula(cols.getOrNull(catIdx)).trim()
+                val matchedCat = resolveCsvCategoryId(rawCat, categories, if (type == TxType.INCOME) defaultIncCatId else defaultExpCatId)
 
                 val paidVal = if (paidIdx >= 0) {
                     val pStr = cols.getOrNull(paidIdx)?.trim()?.lowercase().orEmpty()
@@ -680,6 +689,45 @@ object BackupAndCsvManager {
             }
         }
         return out
+    }
+
+
+    internal fun resolveCsvCategoryId(
+        rawCat: String,
+        categories: List<CategoryEntity>,
+        fallbackId: Long
+    ): Long {
+        if (rawCat.isBlank()) return fallbackId
+        val byId = categories.associateBy { it.id }
+        val sep = when {
+            rawCat.contains(">") -> ">"
+            rawCat.contains("–") -> "–"
+            else -> null
+        }
+        if (sep != null) {
+            val parentName = rawCat.substringBefore(sep).trim()
+            val childName = rawCat.substringAfter(sep).trim()
+            // 1. Exact scoped parent + child match (prevents "Gifts > Dress" vs "Shopping > Dress" collision)
+            val exactScoped = categories.firstOrNull { cat ->
+                cat.name.equals(childName, ignoreCase = true) &&
+                    cat.parentCategoryId != null &&
+                    byId[cat.parentCategoryId]?.name.equals(parentName, ignoreCase = true)
+            }
+            if (exactScoped != null) return exactScoped.id
+            // 2. Fallback to exact parent category if child doesn't exist yet
+            val parentMatch = categories.firstOrNull {
+                it.parentCategoryId == null && it.name.equals(parentName, ignoreCase = true)
+            }
+            if (parentMatch != null) return parentMatch.id
+            // 3. Fallback to child name only if unambiguous
+            val childMatches = categories.filter { it.name.equals(childName, ignoreCase = true) }
+            if (childMatches.size == 1) return childMatches.first().id
+            return fallbackId
+        }
+        // Unscoped name: prefer top-level category before child category
+        return categories.firstOrNull { it.parentCategoryId == null && it.name.equals(rawCat, ignoreCase = true) }?.id
+            ?: categories.firstOrNull { it.name.equals(rawCat, ignoreCase = true) }?.id
+            ?: fallbackId
     }
 
     fun parseStrictDateOrNull(raw: String?): Long? {

@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.DateTimeFormatters
+import androidx.compose.ui.platform.LocalContext
+import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.formatDateOnly
@@ -153,11 +155,12 @@ internal fun AddTransactionTypeSwitch(
             modifier = Modifier.padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            val tabs = listOf(
-                TxType.EXPENSE to "Expense",
-                TxType.INCOME to "Income",
-                TxType.TRANSFER to "Transfer"
-            )
+            val incomeEnabled = FeatureFlagsStore.isIncomeTrackingEnabled(LocalContext.current)
+            val tabs = buildList {
+                add(TxType.EXPENSE to "Expense")
+                if (incomeEnabled) add(TxType.INCOME to "Income")
+                add(TxType.TRANSFER to "Transfer")
+            }
             tabs.forEach { (typeKey, label) ->
                 val selected = primaryType == typeKey
                 Box(
@@ -324,12 +327,12 @@ internal fun AddTransactionHeroCard(
                         val topSubLabel = when {
                             txType == TxType.TRANSFER -> "Transfer"
                             categorySelected && selCat != null -> selParentName ?: "Category"
-                            else -> "Category"
+                            else -> "Select"
                         }
                         val mainCatLabel = when {
                             txType == TxType.TRANSFER -> "Wallet Transfer"
                             categorySelected && selCat != null -> selCat.name
-                            else -> "Pick category"
+                            else -> "Category"
                         }
                         Text(
                             text = topSubLabel,

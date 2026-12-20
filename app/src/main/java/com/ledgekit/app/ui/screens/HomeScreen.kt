@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.MonitorWeight
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -53,6 +54,8 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlinx.coroutines.flow.Flow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.FeatureFlagsStore
 import java.time.Instant
@@ -70,11 +73,13 @@ fun HomeScreen(
     onDeleteTx: (TransactionEntity) -> Unit,
     onImportCashewSql: () -> Unit,
     onViewAllTransactions: () -> Unit = {},
+    onOpenMonthlyInsights: () -> Unit = {},
     onOpenExplore: () -> Unit = {},
     onOpenMileage: () -> Unit = {},
     onOpenBills: () -> Unit = {},
     onOpenSplits: () -> Unit = {},
     onOpenWeight: () -> Unit = {},
+    onOpenDebtManager: () -> Unit = {},
     onOpenAskLedgeKit: () -> Unit = {},
     onOpenBusinessHub: () -> Unit = {},
     onOpenMore: () -> Unit = {},
@@ -227,10 +232,14 @@ fun HomeScreen(
         TransactionTagEngine.allTags(state.filteredTransactions)
     }
 
-    val filteredList = remember(state.filteredTransactions, state.categories, selectedCategoryFilterId, selectedTagFilter, quickSearch) {
+    val debtInExpenseTrackerEnabled by FeatureFlagsStore.debtInExpenseTrackerFlow(homeContext).collectAsState()
+    val filteredList = remember(state.filteredTransactions, state.categories, selectedCategoryFilterId, selectedTagFilter, quickSearch, debtInExpenseTrackerEnabled) {
         val catMap = state.categories.associateBy { it.id }
         val q = quickSearch.trim().lowercase()
         state.filteredTransactions.filter { tx ->
+            if (!debtInExpenseTrackerEnabled && (tx.type == TxType.LENT || tx.type == TxType.BORROWED)) {
+                return@filter false
+            }
             val catMatch = if (selectedCategoryFilterId == null) true else {
                 val c = catMap[tx.categoryId]
                 tx.categoryId == selectedCategoryFilterId || c?.parentCategoryId == selectedCategoryFilterId
@@ -270,6 +279,14 @@ fun HomeScreen(
     }
 
     val listState = rememberLazyListState()
+    val homeFocusManager = LocalFocusManager.current
+    val homeKeyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) {
+            homeFocusManager.clearFocus(force = true)
+            homeKeyboardController?.hide()
+        }
+    }
     LaunchedEffect(listState) {
         var prevIndex = listState.firstVisibleItemIndex
         var prevOffset = listState.firstVisibleItemScrollOffset
@@ -430,6 +447,7 @@ fun HomeScreen(
                         if (showMileagePill) {
                             add(Triple("Mileage", Icons.Default.LocalGasStation, onOpenMileage))
                         }
+                        add(Triple("Debt Manager", Icons.Default.SwapHoriz, onOpenDebtManager))
                         add(Triple("Weight", Icons.Default.MonitorWeight, onOpenWeight))
                         add(Triple("Split", Icons.Default.Groups, onOpenSplits))
                     }
@@ -497,7 +515,9 @@ fun HomeScreen(
                     shape = RoundedCornerShape(24.dp),
                     color = palette.s1,
                     border = BorderStroke(1.dp, palette.bd),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .d3SpringPress(pressedScale = 0.985f, onClick = onOpenMonthlyInsights)
                 ) {
                     Column(
                         modifier = Modifier
@@ -599,16 +619,18 @@ fun HomeScreen(
                                     verticalArrangement = Arrangement.spacedBy(1.dp)
                                 ) {
                                     Text(
-                                        text = "Daily allowance · $daysRemaining ${if (daysRemaining == 1) "day" else "days"} left",
+                                        text = "$daysRemaining ${if (daysRemaining == 1) "day" else "days"} left",
                                         color = palette.txSecondary,
                                         fontSize = 10.sp,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = if (isOverBudget) {
                                             "Over by ${formatINR(overAmount, state.totalBalanceCurrencySymbol)}"
                                         } else {
-                                            "${formatINR(dailyAllowance, state.totalBalanceCurrencySymbol)}/day safe spend"
+                                            "${formatINR(dailyAllowance, state.totalBalanceCurrencySymbol)}/day safe"
                                         },
                                         color = if (isOverBudget) palette.er else palette.txPrimary,
                                         fontSize = 12.sp,
@@ -623,16 +645,16 @@ fun HomeScreen(
                                     color = palette.ac,
                                     modifier = Modifier
                                         .height(30.dp)
-                                        .d3SpringPress(pressedScale = 0.94f, onClick = onViewAllTransactions)
+                                        .d3SpringPress(pressedScale = 0.94f, onClick = onOpenMonthlyInsights)
                                 ) {
                                     Box(
                                         contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 13.dp)
+                                        modifier = Modifier.padding(horizontal = 10.dp)
                                     ) {
                                         Text(
-                                            text = "Activity",
+                                            text = "Month Insights",
                                             color = Color.White,
-                                            fontSize = 12.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -642,14 +664,16 @@ fun HomeScreen(
                     }
                 }
 
-                HomeLentBorrowedRow(
-                    lentTotal = lentTotal,
-                    lentCount = lentCount,
-                    borrowedTotal = borrowedTotal,
-                    borrowedCount = borrowedCount,
-                    currencySymbol = state.totalBalanceCurrencySymbol,
-                    palette = palette
-                )
+                if (debtInExpenseTrackerEnabled) {
+                    HomeLentBorrowedRow(
+                        lentTotal = lentTotal,
+                        lentCount = lentCount,
+                        borrowedTotal = borrowedTotal,
+                        borrowedCount = borrowedCount,
+                        currencySymbol = state.totalBalanceCurrencySymbol,
+                        palette = palette
+                    )
+                }
 
                 HomeNetTrendCard(
                     state = state,

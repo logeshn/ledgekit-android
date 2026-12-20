@@ -312,6 +312,9 @@ private fun LoanRepaymentDialog(
     var noteText by remember(person.personKey) { mutableStateOf("") }
 
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -486,6 +489,9 @@ internal fun AddBudgetSubLimitDialog(
     var limitText by remember { mutableStateOf("") }
 
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Add Category Sub-Limit", fontWeight = FontWeight.Bold) },
         text = {

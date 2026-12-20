@@ -279,13 +279,13 @@ fun OrderVaultInsightsView(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(D3Colors.DarkBgApp),
+            .background(LedgeKitDesign.colors.background),
         contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (orders.isEmpty()) {
             item {
-                Surface(shape = RoundedCornerShape(16.dp), color = D3Colors.DarkBgCard, modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(16.dp), color = LedgeKitDesign.colors.surfacePrimary, modifier = Modifier.fillMaxWidth()) {
                     Text(
                         "Capture orders first to unlock District, Shop, Item Tree, and Yearly insights.",
                         color = LedgeKitDesign.colors.textSecondary,
@@ -421,19 +421,19 @@ fun OrderVaultInsightsView(
                     }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) D3Colors.SignalPrimary else D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) D3Colors.SignalPrimary else LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth().clickable { expandedKey = if (isExp) null else key }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column {
-                                    Text("${yb.year}", color = D3Colors.DarkTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Text("${yb.year}", color = LedgeKitDesign.colors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                     Text("${yb.count} orders • Avg ${formatINR(yb.avg)}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                 }
                                 Text(formatINR(yb.total), color = Color(0xFFFF6B6B), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                             }
-                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
+                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                                 Box(Modifier.fillMaxWidth((yb.total / maxYr).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(D3Colors.SignalBright))
                             }
                             if (isExp) {
@@ -459,8 +459,8 @@ fun OrderVaultInsightsView(
                     )
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) pAccent else D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) pAccent else LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth().clickable { expandedKey = if (isExp) null else key }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -468,13 +468,13 @@ fun OrderVaultInsightsView(
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Box(Modifier.size(10.dp).clip(CircleShape).background(pAccent))
                                     Column {
-                                        Text(plat, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(plat, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                         Text("${list.size} orders • $pct% share", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                     }
                                 }
-                                Text(formatINR(sum), color = D3Colors.DarkTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text(formatINR(sum), color = LedgeKitDesign.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
-                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
+                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                                 Box(Modifier.fillMaxWidth((sum / grand).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(pAccent))
                             }
                             if (isExp) {
@@ -497,14 +497,14 @@ fun OrderVaultInsightsView(
                     val pct = ((d.total / grand) * 100.0).roundToInt()
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) Color(0xFF10B981) else D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) Color(0xFF10B981) else LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth().clickable { expandedKey = if (isExp) null else key }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("📍 ${d.name}", color = D3Colors.DarkTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text("📍 ${d.name}", color = LedgeKitDesign.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                     Text(
                                         "${d.orders.size} orders ($pct%) • Top: ${d.topShop}",
                                         color = LedgeKitDesign.colors.textSecondary,
@@ -515,7 +515,7 @@ fun OrderVaultInsightsView(
                                 }
                                 Text(formatINR(d.total), color = LedgeKitDesign.colors.textSuccess, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
-                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
+                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                                 Box(Modifier.fillMaxWidth((d.total / grand).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(Color(0xFF10B981)))
                             }
                             if (isExp) {
@@ -562,8 +562,8 @@ fun OrderVaultInsightsView(
                     val avg = s.total / s.orders.size.coerceAtLeast(1)
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = D3Colors.DarkBgCard,
-                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) Color(0xFFF59E0B) else D3Colors.DarkBorderStrong),
+                        color = LedgeKitDesign.colors.surfacePrimary,
+                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) Color(0xFFF59E0B) else LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth().clickable { expandedKey = if (isExp) null else key }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -575,7 +575,7 @@ fun OrderVaultInsightsView(
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (idx < 3 && shopSearchQuery.isBlank()) Color(0xFFF59E0B).copy(alpha = 0.2f) else D3Colors.DarkBgElevated
+                                        color = if (idx < 3 && shopSearchQuery.isBlank()) Color(0xFFF59E0B).copy(alpha = 0.2f) else LedgeKitDesign.colors.surfaceSecondary
                                     ) {
                                         Text(
                                             text = "#${idx + 1}",
@@ -586,7 +586,7 @@ fun OrderVaultInsightsView(
                                         )
                                     }
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(s.name, color = D3Colors.DarkTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(s.name, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
                                             "${s.platforms.joinToString("/")} • ${s.orders.size} orders • Avg ${formatCompactINR(avg)}",
                                             color = LedgeKitDesign.colors.textSecondary,
@@ -599,7 +599,7 @@ fun OrderVaultInsightsView(
                                 Spacer(Modifier.width(8.dp))
                                 Text(formatINR(s.total), color = Color(0xFFFF6B6B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
-                            Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)).background(D3Colors.DarkBorderStrong)) {
+                            Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                                 Box(Modifier.fillMaxWidth((s.total / maxShop).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(Color(0xFFF59E0B)))
                             }
                             if (isExp) {

@@ -11,7 +11,7 @@ import androidx.work.WorkerParameters
 import com.ledgekit.app.data.AppDatabase
 import com.ledgekit.app.data.ReceiptAttachmentStore
 import com.ledgekit.app.data.AppLogger
-import com.ledgekit.app.data.BackupAndCsvManager
+import com.ledgekit.app.data.BackupSyncMerger
 import com.ledgekit.app.data.CrashReporter
 import kotlinx.coroutines.CancellationException
 import com.ledgekit.app.data.FeatureFlagsStore
@@ -83,10 +83,7 @@ class LedgeKitBackgroundWorker(
                 runCatching {
                     val token = fetchSilentDriveToken(context)
                     if (!token.isNullOrBlank()) {
-                        val plainJson = BackupAndCsvManager.exportFullBackupJson(dao, context, db)
-                        val payload = GoogleDriveAuthManager.prepareUploadPayload(context, plainJson)
-                        GoogleDriveAuthManager.uploadBackupToDrive(token, payload)
-                        GoogleDriveAuthManager.saveLastSyncTime(context, System.currentTimeMillis())
+                        BackupSyncMerger.pushMergedBackupToDrive(context, db, dao, token)
                     }
                 }.onFailure { err ->
                     if (err is CancellationException) throw err

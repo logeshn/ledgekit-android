@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -48,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +70,7 @@ import com.ledgekit.app.data.GmailTransactionReader
 import com.ledgekit.app.data.GmailUnauthorizedException
 import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.Money
+import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.ReviewableStatementItem
 import com.ledgekit.app.data.StatementExtractionResult
 import com.ledgekit.app.data.StatementFileExtractor
@@ -105,6 +109,7 @@ fun StatementImportScreen(
     onSuppressRelock: () -> Unit = {},
     onRelockRestored: () -> Unit = {},
     onSaveUpiCategoryRule: (String, Long) -> Unit = { _, _ -> },
+    onUpdateTransaction: (TransactionEntity) -> Unit = {},
     onImportTransactions: (List<TransactionEntity>, (Result<Int>) -> Unit) -> Unit
 ) {
     val context = LocalContext.current
@@ -117,7 +122,8 @@ fun StatementImportScreen(
     var warnings by remember { mutableStateOf<List<String>>(emptyList()) }
     var items by remember { mutableStateOf<List<ReviewableStatementItem>>(emptyList()) }
     var activeFilter by remember { mutableStateOf(StatementFilter.ALL) }
-    var ignoreIncome by remember { mutableStateOf(false) }
+    val incomeTrackingEnabled = remember(context) { FeatureFlagsStore.isIncomeTrackingEnabled(context) }
+    var ignoreIncome by remember { mutableStateOf(!incomeTrackingEnabled) }
     var ignoreExpense by remember { mutableStateOf(false) }
     var globalWalletId by remember(defaultWalletId, wallets) {
         mutableStateOf(
@@ -133,6 +139,7 @@ fun StatementImportScreen(
     var parsingStatusMessage by remember { mutableStateOf("Reading statement on-device…") }
     var editingItem by remember { mutableStateOf<ReviewableStatementItem?>(null) }
     var splittingItem by remember { mutableStateOf<ReviewableStatementItem?>(null) }
+    var reviewingMatchItem by remember { mutableStateOf<ReviewableStatementItem?>(null) }
     var showBulkTagDialog by remember { mutableStateOf(false) }
     var pendingPasswordUri by remember { mutableStateOf<Uri?>(null) }
     var pendingPasswordFileName by remember { mutableStateOf("") }
@@ -398,8 +405,15 @@ fun StatementImportScreen(
     val skippedCount = remember(items) { items.count { it.matchStatus == StatementMatchStatus.SKIPPED_STATUS } }
 
     Scaffold(
+        containerColor = LedgeKitDesign.colors.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = LedgeKitDesign.colors.background,
+                    titleContentColor = LedgeKitDesign.colors.textPrimary,
+                    navigationIconContentColor = LedgeKitDesign.colors.textPrimary,
+                    actionIconContentColor = LedgeKitDesign.colors.textSecondary
+                ),
                 title = {
                     Column {
                         Text(
@@ -426,14 +440,42 @@ fun StatementImportScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showGmailDialog = true }) {
-                        Icon(Icons.Default.Email, contentDescription = "Scan Gmail transactions")
-                    }
-                    IconButton(onClick = { showPasteDialog = true }) {
-                        Icon(Icons.Default.ContentPaste, contentDescription = "Paste statement text")
-                    }
-                    IconButton(onClick = { launchFilePicker() }) {
-                        Icon(Icons.Default.UploadFile, contentDescription = "Choose statement file")
+                    if (items.isEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = LedgeKitDesign.colors.surfacePrimary,
+                            border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
+                            modifier = Modifier.padding(end = 12.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Shield,
+                                    contentDescription = null,
+                                    tint = LedgeKitDesign.colors.textSuccess,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "On-device",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = LedgeKitDesign.colors.textSecondary
+                                )
+                            }
+                        }
+                    } else {
+                        IconButton(onClick = { showGmailDialog = true }) {
+                            Icon(Icons.Default.Email, contentDescription = "Scan Gmail transactions")
+                        }
+                        IconButton(onClick = { showPasteDialog = true }) {
+                            Icon(Icons.Default.ContentPaste, contentDescription = "Paste statement text")
+                        }
+                        IconButton(onClick = { launchFilePicker() }) {
+                            Icon(Icons.Default.UploadFile, contentDescription = "Choose statement file")
+                        }
                     }
                 }
             )
@@ -541,6 +583,11 @@ fun StatementImportScreen(
                 StatementImportEmptyView(
                     modifier = Modifier.fillMaxSize().padding(padding),
                     warnings = warnings,
+                    loadedFileName = loadedFileName,
+                    onDismissWarnings = {
+                        warnings = emptyList()
+                        loadedFileName = null
+                    },
                     onPickFile = { launchFilePicker() },
                     onPasteText = { showPasteDialog = true },
                     onScanGmail = { showGmailDialog = true },
@@ -711,7 +758,7 @@ fun StatementImportScreen(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                StatementFilter.entries.forEach { f ->
+                                StatementFilter.entries.filter { incomeTrackingEnabled || it != StatementFilter.INCOME }.forEach { f ->
                                     FilterChip(
                                         selected = activeFilter == f,
                                         onClick = { activeFilter = f },
@@ -773,7 +820,8 @@ fun StatementImportScreen(
                                 }
                             },
                             onEdit = { editingItem = item },
-                            onSplit = { splittingItem = item }
+                            onSplit = { splittingItem = item },
+                            onReviewMatch = { reviewingMatchItem = item }
                         )
                     }
                 }
@@ -893,6 +941,79 @@ fun StatementImportScreen(
                 Toast.makeText(context, "Tagged ${ids.size} transaction(s)", Toast.LENGTH_SHORT).show()
             }
         )
+    }
+
+    reviewingMatchItem?.let { current ->
+        val matchedTx = current.matchedExistingTransaction
+        if (matchedTx != null) {
+            StatementImportMatchReviewSheet(
+                item = current,
+                existing = matchedTx,
+                incomingWalletName = walletMap[current.selectedWalletId]?.name ?: "Account",
+                existingWalletName = walletMap[matchedTx.walletId]?.name ?: "Account",
+                existingCategoryDisplay = StatementImportReconciler.formatCategoryDisplayName(
+                    matchedTx.categoryId,
+                    categoryMap
+                ),
+                currencySymbol = walletMap[matchedTx.walletId]?.currencySymbol
+                    ?: walletMap[current.selectedWalletId]?.currencySymbol
+                    ?: "₹",
+                onDismiss = { reviewingMatchItem = null },
+                onMerge = { useIncomingAmount ->
+                    val merged = StatementImportReconciler.buildMergedTransaction(
+                        existing = matchedTx,
+                        incoming = current,
+                        useIncomingAmount = useIncomingAmount
+                    )
+                    onUpdateTransaction(merged)
+                    items = items.map { row ->
+                        if (row.entry.id == current.entry.id) {
+                            row.copy(
+                                isSelected = false,
+                                matchStatus = StatementMatchStatus.DUPLICATE_REFERENCE,
+                                matchReason = "Merged into ${matchedTx.title}",
+                                matchedExistingTransaction = merged
+                            )
+                        } else {
+                            row
+                        }
+                    }
+                    if (current.entry.id in loadedLiveIds) {
+                        UpiNotificationCaptureStore.removeByIds(context, setOf(current.entry.id))
+                        loadedLiveIds = loadedLiveIds - current.entry.id
+                    }
+                    reviewingMatchItem = null
+                    Toast.makeText(context, "Merged into ${matchedTx.title}", Toast.LENGTH_SHORT).show()
+                },
+                onAddNew = {
+                    items = items.map { row ->
+                        if (row.entry.id == current.entry.id) {
+                            row.copy(
+                                isSelected = true,
+                                matchStatus = StatementMatchStatus.NEW,
+                                matchReason = "Marked as new",
+                                matchedExistingTransaction = null
+                            )
+                        } else {
+                            row
+                        }
+                    }
+                    reviewingMatchItem = null
+                    Toast.makeText(context, "Marked as new — ready to add", Toast.LENGTH_SHORT).show()
+                },
+                onIgnoreNew = {
+                    items = items.filterNot { it.entry.id == current.entry.id }
+                    if (current.entry.id in loadedLiveIds) {
+                        UpiNotificationCaptureStore.removeByIds(context, setOf(current.entry.id))
+                        loadedLiveIds = loadedLiveIds - current.entry.id
+                    }
+                    reviewingMatchItem = null
+                    Toast.makeText(context, "Ignored incoming transaction", Toast.LENGTH_SHORT).show()
+                }
+            )
+        } else {
+            reviewingMatchItem = null
+        }
     }
 }
 

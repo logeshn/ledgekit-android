@@ -109,6 +109,9 @@ internal fun LogFuelFillDialog(
     val refMileage = summary.averageMileageKmPerL ?: 45.0
 
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Log Fill-Up ($selectedVehicle)", fontWeight = FontWeight.Bold) },
         text = {
@@ -365,6 +368,9 @@ internal fun AddVehicleDialog(
     var tankCapStr by remember { mutableStateOf("12") }
     var reserveCapStr by remember { mutableStateOf("2") }
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Add Vehicle", fontWeight = FontWeight.Bold) },
         text = {
@@ -430,6 +436,9 @@ internal fun EditVehicleDialog(
     var editTank by remember(selectedProfile) { mutableStateOf(String.format(Locale.US, "%.1f", selectedProfile.tankCapacityLiters)) }
     var editReserve by remember(selectedProfile) { mutableStateOf(String.format(Locale.US, "%.1f", selectedProfile.reserveCapacityLiters)) }
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Edit Vehicle & Tank", fontWeight = FontWeight.Bold) },
         text = {
@@ -562,6 +571,9 @@ internal fun OdometerScanSourceDialog(
     onDismiss: () -> Unit
 ) {
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Scan Speedometer", fontWeight = FontWeight.Bold) },
         text = {
@@ -600,6 +612,9 @@ internal fun OdometerScanSourceDialog(
 @Composable
 internal fun OdometerScanningDialog() {
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = {},
         title = { Text("Reading Speedometer...") },
         text = {
@@ -631,6 +646,9 @@ internal fun AdaptMissedFillDialog(
     }
 
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Adapt Missed Fill-Up", fontWeight = FontWeight.Bold) },
         text = {
@@ -715,6 +733,9 @@ internal fun OdometerScanResultDialog(
     val isManuallyEdited = parsedKm != null && parsedKm != resolvedKm
 
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = {
             Column {
@@ -731,7 +752,7 @@ internal fun OdometerScanResultDialog(
                 // Big Detected KM preview card
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = D3Colors.DarkBgElevated,
+                    color = LedgeKitDesign.colors.surfaceSecondary,
                     border = BorderStroke(1.2.dp, Color(0xFF10B981)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -748,7 +769,7 @@ internal fun OdometerScanResultDialog(
                         )
                         Text(
                             text = "${parsedKm ?: resolvedKm} km",
-                            color = D3Colors.DarkTextPrimary,
+                            color = LedgeKitDesign.colors.textPrimary,
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
