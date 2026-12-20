@@ -32,12 +32,15 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NorthEast
 import androidx.compose.material.icons.filled.SouthWest
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,9 +50,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -71,6 +77,11 @@ import com.ledgekit.app.data.DebtPerson
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatINR
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 internal data class PickedContactResult(
     val name: String,
@@ -148,6 +159,7 @@ internal fun AddDebtRecordSheet(
         kind: DebtEntryKind,
         amountPaise: Long,
         note: String,
+        dateMillis: Long,
         walletId: Long?
     ) -> Unit
 ) {
@@ -159,6 +171,7 @@ internal fun AddDebtRecordSheet(
     var fromContacts by remember { mutableStateOf(preselectedPerson?.fromContacts ?: false) }
     var amountText by remember { mutableStateOf("") }
     var noteText by remember { mutableStateOf("") }
+    var selectedDateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var selectedWalletId by remember { mutableStateOf(wallets.firstOrNull()?.id) }
 
     val contactPickerLauncher = rememberLauncherForActivityResult(
@@ -443,6 +456,12 @@ internal fun AddDebtRecordSheet(
                 }
             }
 
+            DebtDatePickerField(
+                selectedDateMillis = selectedDateMillis,
+                palette = palette,
+                onDateSelected = { selectedDateMillis = it }
+            )
+
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "NOTE OR REASON",
@@ -568,6 +587,7 @@ internal fun AddDebtRecordSheet(
                                 direction,
                                 amountPaise,
                                 noteText.trim(),
+                                selectedDateMillis,
                                 if (includeInExpenseTracker) selectedWalletId else null
                             )
                         }
@@ -595,7 +615,7 @@ internal fun DebtSettlementSheet(
     currencySymbol: String,
     palette: DebtPalette,
     onDismiss: () -> Unit,
-    onConfirm: (amountPaise: Long, note: String) -> Unit
+    onConfirm: (amountPaise: Long, note: String, dateMillis: Long) -> Unit
 ) {
     val ctx = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -607,6 +627,7 @@ internal fun DebtSettlementSheet(
     }
     var amountText by remember { mutableStateOf(defaultRupees) }
     var noteText by remember { mutableStateOf("") }
+    var selectedDateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var activePct by remember { mutableStateOf(100) }
     val isOweMe = stats.netPaise > 0L
 
@@ -763,6 +784,12 @@ internal fun DebtSettlementSheet(
                 )
             }
 
+            DebtDatePickerField(
+                selectedDateMillis = selectedDateMillis,
+                palette = palette,
+                onDateSelected = { selectedDateMillis = it }
+            )
+
             OutlinedTextField(
                 value = noteText,
                 onValueChange = { noteText = it },
@@ -801,7 +828,7 @@ internal fun DebtSettlementSheet(
                         if (amtPaise <= 0L) {
                             Toast.makeText(ctx, "Enter a valid settlement amount", Toast.LENGTH_SHORT).show()
                         } else {
-                            onConfirm(amtPaise, noteText.trim())
+                            onConfirm(amtPaise, noteText.trim(), selectedDateMillis)
                         }
                     },
                     modifier = Modifier
@@ -820,3 +847,172 @@ internal fun DebtSettlementSheet(
     }
 }
 
+private fun isSameLocalDay(aMillis: Long, bMillis: Long): Boolean {
+    val ca = Calendar.getInstance().apply { timeInMillis = aMillis }
+    val cb = Calendar.getInstance().apply { timeInMillis = bMillis }
+    return ca.get(Calendar.YEAR) == cb.get(Calendar.YEAR) &&
+        ca.get(Calendar.DAY_OF_YEAR) == cb.get(Calendar.DAY_OF_YEAR)
+}
+
+private fun utcDateMillisToLocalNoon(utcMillis: Long): Long {
+    val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMillis }
+    return Calendar.getInstance().apply {
+        set(Calendar.YEAR, utc.get(Calendar.YEAR))
+        set(Calendar.MONTH, utc.get(Calendar.MONTH))
+        set(Calendar.DAY_OF_MONTH, utc.get(Calendar.DAY_OF_MONTH))
+        set(Calendar.HOUR_OF_DAY, 12)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+}
+
+private fun localDateMillisToUtcMidnight(localMillis: Long): Long {
+    val local = Calendar.getInstance().apply { timeInMillis = localMillis }
+    return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        set(Calendar.YEAR, local.get(Calendar.YEAR))
+        set(Calendar.MONTH, local.get(Calendar.MONTH))
+        set(Calendar.DAY_OF_MONTH, local.get(Calendar.DAY_OF_MONTH))
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DebtDatePickerField(
+    selectedDateMillis: Long,
+    palette: DebtPalette,
+    onDateSelected: (Long) -> Unit
+) {
+    var showPicker by remember { mutableStateOf(false) }
+    val nowMillis = remember { System.currentTimeMillis() }
+    val yesterdayMillis = remember(nowMillis) {
+        Calendar.getInstance().apply {
+            timeInMillis = nowMillis
+            add(Calendar.DAY_OF_YEAR, -1)
+        }.timeInMillis
+    }
+    val isToday = isSameLocalDay(selectedDateMillis, nowMillis)
+    val isYesterday = isSameLocalDay(selectedDateMillis, yesterdayMillis)
+    val formattedDate = remember(selectedDateMillis) {
+        SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(selectedDateMillis))
+    }
+    val displayLabel = when {
+        isToday -> "Today · $formattedDate"
+        isYesterday -> "Yesterday · $formattedDate"
+        else -> formattedDate
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "DATE",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.6.sp,
+            color = palette.textSecondary
+        )
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = palette.surface,
+            border = BorderStroke(1.dp, palette.borderStrong),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { showPicker = true }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CalendarToday,
+                        contentDescription = "Select date",
+                        tint = palette.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = displayLabel,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.ink
+                    )
+                }
+                Text(
+                    text = "Change",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.accent
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                Triple("Today", isToday) { onDateSelected(System.currentTimeMillis()) },
+                Triple("Yesterday", isYesterday) { onDateSelected(yesterdayMillis) },
+                Triple("Pick date", !isToday && !isYesterday) { showPicker = true }
+            ).forEach { (label, active, onClick) ->
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (active) palette.tint else palette.surface,
+                    border = BorderStroke(1.dp, if (active) palette.accent else palette.borderSubtle),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable { onClick() }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = label,
+                            fontSize = 12.5.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (active) palette.accentText else palette.textSecondary,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showPicker) {
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = localDateMillisToUtcMidnight(selectedDateMillis)
+        )
+        DatePickerDialog(
+            onDismissRequest = { showPicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { utc ->
+                            onDateSelected(utcDateMillisToLocalNoon(utc))
+                        }
+                        showPicker = false
+                    }
+                ) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+}

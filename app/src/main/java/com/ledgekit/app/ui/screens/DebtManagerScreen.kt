@@ -500,8 +500,7 @@ fun DebtManagerScreen(
                 showAddSheet = false
                 addTargetPerson = null
             },
-            onSave = { name, phone, fromContacts, kind, amountPaise, note, walletId ->
-                val now = System.currentTimeMillis()
+            onSave = { name, phone, fromContacts, kind, amountPaise, note, dateMillis, walletId ->
                 people = DebtManagerStore.addRecord(
                     context = ctx,
                     personName = name,
@@ -510,7 +509,7 @@ fun DebtManagerScreen(
                     kind = kind,
                     amountPaise = amountPaise,
                     note = note,
-                    dateMillis = now,
+                    dateMillis = dateMillis,
                     linkedWalletId = walletId,
                     existingPersonId = addTargetPerson?.id
                 )
@@ -528,7 +527,7 @@ fun DebtManagerScreen(
                             amount = Money.fromPaise(amountPaise),
                             amountPaise = amountPaise,
                             type = txType,
-                            dateMillis = now,
+                            dateMillis = dateMillis,
                             isPaid = true
                         )
                     )
@@ -550,12 +549,13 @@ fun DebtManagerScreen(
             currencySymbol = currencySymbol,
             palette = palette,
             onDismiss = { settleTargetPerson = null },
-            onConfirm = { amountPaise, note ->
+            onConfirm = { amountPaise, note, dateMillis ->
                 people = DebtManagerStore.recordSettlement(
                     context = ctx,
                     personId = target.id,
                     amountPaise = amountPaise,
-                    note = note
+                    note = note,
+                    dateMillis = dateMillis
                 )
                 settleTargetPerson = null
                 Toast.makeText(
