@@ -409,7 +409,7 @@ object DebtManagerStore {
                     val dateIncurred = c.getString(5)?.toLongOrNull() ?: System.currentTimeMillis()
                     val dateDue = c.getString(6)?.toLongOrNull()
                     val dateClosed = c.getString(7)?.toLongOrNull()
-                    val isGave = c.getString(8)?.trim() == "1"
+                    val isGave = c.getString(8)?.trim() == "0"
                     val isSettled = c.getString(9)?.trim() == "1"
 
                     val list = peopleByName.getOrPut(personName) { mutableListOf() }
