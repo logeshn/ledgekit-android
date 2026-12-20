@@ -139,7 +139,7 @@ object FeatureFlagsStore {
     fun setDebtInExpenseTrackerEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_DEBT_IN_EXPENSE_TRACKER, enabled).apply()
-        debtInExpenseTrackerInitialized = true
         _debtInExpenseTrackerEnabled.value = enabled
+        debtInExpenseTrackerInitialized = true
     }
 }

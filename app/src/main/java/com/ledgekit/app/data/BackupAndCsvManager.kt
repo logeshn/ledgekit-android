@@ -193,6 +193,8 @@ object BackupAndCsvManager {
             runCatching {
                 val groups = SplitBillsStore.loadGroupsSuspend(context)
                 root.put("splitBills", JSONArray(SplitBillsStore.serializeGroupsJson(groups)))
+            }
+            runCatching {
                 root.put("debtManager", DebtManagerStore.exportPeopleJsonArray(context))
             }
             runCatching {

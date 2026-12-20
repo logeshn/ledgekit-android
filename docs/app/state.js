@@ -300,8 +300,11 @@ class LedgeKitStore {
     this.notify();
   }
 
-  setRoute(route) {
+  setRoute(route, syncHash = true) {
     this.route = route;
+    if (syncHash && typeof window !== 'undefined' && window.location.hash !== `#${route}`) {
+      try { window.location.hash = `#${route}`; } catch {}
+    }
     this.notify();
     const mv = document.getElementById('mainView');
     if (mv) mv.scrollTop = 0;
@@ -698,6 +701,15 @@ class LedgeKitStore {
     this.persistLocal(true);
   }
 
+  updateWeightProfile(heightCm, targetKg) {
+    this.data.weightTracker = {
+      ...(this.data.weightTracker || { entries: [] }),
+      heightCm: Number(heightCm),
+      targetKg: Number(targetKg)
+    };
+    this.persistLocal(true);
+  }
+
   addWeightEntry(weightKg, note = '') {
     const entries = [...(this.data.weightTracker?.entries || [])];
     entries.unshift({ id: Date.now(), dateMillis: Date.now(), weightKg: Number(weightKg), note });
@@ -705,9 +717,21 @@ class LedgeKitStore {
     this.persistLocal(true);
   }
 
+  deleteWeightEntry(id) {
+    const entries = (this.data.weightTracker?.entries || []).filter((e) => String(e.id) !== String(id));
+    this.data.weightTracker = { ...(this.data.weightTracker || { heightCm: 172, targetKg: 70 }), entries };
+    this.persistLocal(true);
+  }
+
   addFuelLog(odometerKm, liters, costPaise, vehicleName = 'Primary Vehicle') {
     const logs = [...(this.data.mileage?.logs || [])];
     logs.unshift({ id: Date.now(), dateMillis: Date.now(), odometerKm: Number(odometerKm), liters: Number(liters), costPaise: Number(costPaise), vehicleName });
+    this.data.mileage = { ...(this.data.mileage || { vehicles: [] }), logs };
+    this.persistLocal(true);
+  }
+
+  deleteFuelLog(id) {
+    const logs = (this.data.mileage?.logs || []).filter((l) => String(l.id) !== String(id));
     this.data.mileage = { ...(this.data.mileage || { vehicles: [] }), logs };
     this.persistLocal(true);
   }
@@ -736,11 +760,32 @@ class LedgeKitStore {
       if (String(g.id) !== String(groupId)) return g;
       return {
         ...g,
+        settled: false,
         expenses: [
           { id: String(Date.now()), title, paidBy, amountPaise, dateMillis: Date.now() },
           ...(g.expenses || [])
         ]
       };
+    });
+    this.persistLocal(true);
+  }
+
+  deleteSplitGroup(id) {
+    this.data.splitBills = (this.data.splitBills || []).filter((g) => String(g.id) !== String(id));
+    this.persistLocal(true);
+  }
+
+  settleSplitGroup(id) {
+    this.data.splitBills = (this.data.splitBills || []).map((g) =>
+      String(g.id) === String(id) ? { ...g, settled: !g.settled } : g
+    );
+    this.persistLocal(true);
+  }
+
+  deleteSplitExpense(groupId, expId) {
+    this.data.splitBills = (this.data.splitBills || []).map((g) => {
+      if (String(g.id) !== String(groupId)) return g;
+      return { ...g, expenses: (g.expenses || []).filter((e) => String(e.id) !== String(expId)) };
     });
     this.persistLocal(true);
   }

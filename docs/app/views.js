@@ -120,7 +120,14 @@ export function renderHomeView() {
 
   const monthlyBudget = store.data.budgets.find((b) => b.categoryId == null) || store.data.budgets[0];
   const monthExpenses = allTxs
-    .filter((t) => t.type === 'EXPENSE' && t.dateMillis >= monthStart && t.dateMillis < monthEnd && t.dateMillis <= now)
+    .filter((t) => {
+      if (t.type !== 'EXPENSE' || t.dateMillis < monthStart || t.dateMillis >= monthEnd || t.dateMillis > now) return false;
+      if (monthlyBudget && monthlyBudget.categoryId != null) {
+        const c = catMap.get(t.categoryId);
+        return t.categoryId === monthlyBudget.categoryId || c?.parentCategoryId === monthlyBudget.categoryId;
+      }
+      return true;
+    })
     .reduce((s, t) => s + t.amountPaise, 0);
   const limitPaise = monthlyBudget ? monthlyBudget.limitAmountPaise : 3000000;
   const leftPaise = Math.max(0, limitPaise - monthExpenses);
@@ -394,7 +401,7 @@ export function renderActivityView() {
     </div>
 
     <div class="summary-strip">
-      <div><div class="summary-lbl">Expenses</div><div class="summary-val" style="color:var(--error)">-${formatINR(exp)}</div></div>
+      <div><div class="summary-lbl">Expenses</div><div class="summary-val" style="color:var(--error)">${exp > 0 ? '-' : ''}${formatINR(exp)}</div></div>
       <div><div class="summary-lbl">Income</div><div class="summary-val" style="color:var(--success)">+${formatINR(inc)}</div></div>
       <div><div class="summary-lbl">Net</div><div class="summary-val">${formatINR(net, '₹', true)}</div></div>
     </div>
@@ -714,7 +721,7 @@ export function renderInsightsView() {
     </div>
 
     <div class="summary-strip">
-      <div><div class="summary-lbl">Total Spent</div><div class="summary-val" style="color:var(--error)">-${formatINR(totalExp)}</div></div>
+      <div><div class="summary-lbl">Total Spent</div><div class="summary-val" style="color:var(--error)">${totalExp > 0 ? '-' : ''}${formatINR(totalExp)}</div></div>
       <div><div class="summary-lbl">Total Income</div><div class="summary-val" style="color:var(--success)">+${formatINR(totalInc)}</div></div>
       <div><div class="summary-lbl">Savings</div><div class="summary-val">${formatINR(totalInc - totalExp, '₹', true)}</div></div>
     </div>
@@ -898,7 +905,12 @@ export function renderSplitView() {
                 <h3 class="card-title">${esc(g.name)}</h3>
                 <div class="card-sub">${members.length} members • Total ${formatINR(total)} (${formatINR(share)}/person)</div>
               </div>
-              <button class="btn btn-tonal btn-sm" data-add-split-exp="${esc(g.id)}">${icon('plus', 14)} Add Expense</button>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                ${g.settled ? '<span class="pill pill-success">Settled</span>' : ''}
+                <button class="btn btn-tonal btn-sm" data-add-split-exp="${esc(g.id)}">${icon('plus', 14)} Add Expense</button>
+                <button class="btn btn-outline btn-sm" data-settle-split="${esc(g.id)}">${g.settled ? 'Reopen' : 'Settle'}</button>
+                <button class="icon-btn" data-del-split="${esc(g.id)}" title="Delete group">${icon('trash', 15)}</button>
+              </div>
             </div>
             <div class="chip-row" style="margin-bottom:12px;">
               ${members.map((m) => {
@@ -913,7 +925,10 @@ export function renderSplitView() {
                     <div class="tx-title" style="font-size:13.5px;">${esc(e.title)}</div>
                     <div class="tx-meta">Paid by ${esc(e.paidBy)} • ${formatDateShort(e.dateMillis || Date.now())}</div>
                   </div>
-                  <strong class="num">${formatINR(e.amountPaise)}</strong>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <strong class="num">${formatINR(e.amountPaise)}</strong>
+                    <button class="icon-btn" data-del-split-exp="${esc(g.id)}:${esc(e.id)}" title="Delete expense">${icon('trash', 14)}</button>
+                  </div>
                 </div>
               `).join('') || '<div style="font-size:13px; color:var(--text-tertiary);">No expenses added yet.</div>'}
             </div>
@@ -1003,7 +1018,10 @@ export function renderToolsView() {
             <h2 class="card-title">Weight &amp; BMI Tracker</h2>
             <div class="card-sub">Height ${wt.heightCm || 173} cm • Target ${wt.targetKg || 70} kg</div>
           </div>
-          <button class="btn btn-primary btn-sm" data-action="open-weight-modal">${icon('plus', 14)} Log Weight</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" data-action="open-weight-profile-modal">Edit Target</button>
+            <button class="btn btn-primary btn-sm" data-action="open-weight-modal">${icon('plus', 14)} Log Weight</button>
+          </div>
         </div>
         <div class="summary-strip" style="margin-bottom:14px;">
           <div><div class="summary-lbl">Latest</div><div class="summary-val">${latest ? latest.weightKg + ' kg' : '—'}</div></div>
@@ -1014,7 +1032,10 @@ export function renderToolsView() {
           ${entries.slice(0, 8).map((e) => `
             <div style="display:flex; justify-content:space-between; padding:8px 10px; border-radius:10px; background:var(--surface-secondary);">
               <span>${formatDateShort(e.dateMillis)}${e.note ? ' • ' + esc(e.note) : ''}</span>
-              <strong class="num">${e.weightKg} kg</strong>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <strong class="num">${e.weightKg} kg</strong>
+                <button class="icon-btn" data-del-weight="${esc(e.id)}" title="Delete weight log">${icon('trash', 14)}</button>
+              </div>
             </div>
           `).join('') || '<p style="color:var(--text-tertiary); font-size:13px;">No weight logs yet.</p>'}
         </div>
@@ -1037,7 +1058,10 @@ export function renderToolsView() {
           ${logs.slice(0, 8).map((l) => `
             <div style="display:flex; justify-content:space-between; padding:8px 10px; border-radius:10px; background:var(--surface-secondary);">
               <span>${formatDateShort(l.dateMillis)} • ${l.odometerKm} km (${l.liters} L)</span>
-              <strong class="num">${formatINR(l.costPaise)}</strong>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <strong class="num">${formatINR(l.costPaise)}</strong>
+                <button class="icon-btn" data-del-fuel="${esc(l.id)}" title="Delete fuel log">${icon('trash', 14)}</button>
+              </div>
             </div>
           `).join('') || '<p style="color:var(--text-tertiary); font-size:13px;">No fuel logs yet.</p>'}
         </div>

@@ -555,6 +555,12 @@ function cleanMerchantTitle(raw) {
 
   let s = String(raw || '')
     .replace(/\r?\n/g, ' ')
+    // Strip leading date strings (e.g. "20 Dec 2026")
+    .replace(/^\s*\d{1,2}\s+[A-Za-z]{3,9},?\s+\d{2,4}\s+/, '')
+    // Strip currency/amount tokens (e.g. "₹35", "Rs. 145.50", "INR 500")
+    .replace(/(?:₹|Rs\.?|INR)\s*[\d,]+(?:\.\d{1,2})?/gi, ' ')
+    // Strip reference / UTR / RRN / Txn IDs
+    .replace(/\b(?:Ref|UTR|RRN|Txn(?:\s*ID)?)\s*[:#-]?\s*[A-Za-z0-9]{4,}/gi, ' ')
     // Strip trailing amount + Dr./Cr. + reward points + 10-20 digit ref number
     .replace(/\b\d[\d,]*(?:\.\d{1,2})?\s*(?:Dr|Cr)\.?(?:\s+\d{1,5})?(?:\s+\d{10,20})?\s*$/i, '')
     .replace(/^[xX*]{3,}\d*\s*/, '')

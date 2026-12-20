@@ -1702,3 +1702,97 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   color: var(--dm-t2);
 }
 .dm-info-row.danger { color: var(--dm-er); }
+
+
+/* === QA Fixes: Responsive Overflow, Non-Blocking Toasts, Sidebar & Modal Polish === */
+html, body {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+.app-shell, .main-col, .content-area, .card, .tx-row, .tx-body {
+  min-width: 0;
+}
+.tx-row {
+  max-width: 100%;
+  overflow: hidden;
+}
+.tx-body {
+  flex: 1 1 0;
+  overflow: hidden;
+}
+.tx-title, .tx-meta {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+/* Move toasts to top-center so they never block bottom-right FABs or action buttons */
+.toast-host {
+  top: 16px !important;
+  bottom: auto !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%);
+  pointer-events: none;
+  align-items: center;
+  max-width: min(440px, calc(100vw - 24px));
+}
+.toast-host .toast {
+  pointer-events: auto;
+}
+/* Keep sidebar New transaction CTA pinned above the fold at 712px height */
+.sidebar {
+  height: 100vh;
+  max-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sidebar-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.sidebar-footer {
+  flex-shrink: 0;
+}
+.drive-pill-card, .sidebar .drive-status-card {
+  overflow: hidden;
+}
+.drive-pill-card strong, .drive-pill-card span, .drive-pill-card small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Keep modal header sticky & body scrollable with subtle dark-mode scrollbar */
+.modal-card {
+  display: flex;
+  flex-direction: column;
+  max-height: 88vh;
+  overflow: hidden;
+}
+.modal-card .modal-header {
+  flex-shrink: 0;
+}
+.modal-card > form, .modal-card > .modal-scroll-body {
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.modal-card > form::-webkit-scrollbar,
+.sidebar-nav::-webkit-scrollbar {
+  width: 6px;
+}
+.modal-card > form::-webkit-scrollbar-track,
+.sidebar-nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+.modal-card > form::-webkit-scrollbar-thumb,
+.sidebar-nav::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}

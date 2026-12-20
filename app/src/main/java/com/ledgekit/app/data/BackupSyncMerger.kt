@@ -180,11 +180,10 @@ object BackupSyncMerger {
                 BackupAndCsvManager.exportFullBackupJson(dao, context, db)
             )
             val baseJson = loadBaseSnapshot(context)
-            val remoteDownload = runCatching {
-                GoogleDriveAuthManager.downloadBackupWithMetadata(accessToken)
-            }.getOrNull()
+            // Never swallow network/auth/decrypt errors here — abort push rather than overwriting Drive!
+            val remoteDownload = GoogleDriveAuthManager.downloadBackupWithMetadata(accessToken)
             val remoteJson = remoteDownload?.let {
-                runCatching { GoogleDriveAuthManager.unwrapDownloadedPayload(context, it.content) }.getOrNull()
+                GoogleDriveAuthManager.unwrapDownloadedPayload(context, it.content)
             }
             val finalJson = if (!remoteJson.isNullOrBlank()) {
                 val merged = mergeBackupJson(baseJson, remoteJson, localJson, preferLocalOnTie = true)
@@ -247,7 +246,10 @@ object BackupSyncMerger {
             (it.optString("keyword").ifBlank { it.optString("title").ifBlank { it.optString("id") } }).lowercase()
         }
         val vaultKey: (JSONObject) -> String = {
-            it.optString("orderId").ifBlank { it.optString("id") }
+            it.optString("canonicalId")
+                .ifBlank { it.optString("rawId") }
+                .ifBlank { it.optString("orderId") }
+                .ifBlank { it.optString("id") }
         }
         val weightEntryKey: (JSONObject) -> String = {
             it.optString("id").ifBlank { it.optLong("dateMillis", 0L).toString() }
@@ -260,12 +262,24 @@ object BackupSyncMerger {
             weightEntryKey, remoteTs, localTs, preferLocalOnTie, ctx
         )
 
+        val mileageProfileKey: (JSONObject) -> String = {
+            it.optString("name").trim().lowercase().ifBlank { it.optString("id") }
+        }
+        val mileageEntryKey: (JSONObject) -> String = {
+            it.optString("id").ifBlank { "${it.optLong("dateMillis", 0L)}_${it.optDouble("odometerKm", 0.0)}" }
+        }
         val mergedMileage = JSONObject().apply {
             val bM = base?.optJSONObject("mileage")
             val rM = remote.optJSONObject("mileage")
             val lM = local.optJSONObject("mileage")
-            put("vehicles", mergeKeyedArray(bM?.optJSONArray("vehicles"), rM?.optJSONArray("vehicles"), lM?.optJSONArray("vehicles"), idKey, remoteTs, localTs, preferLocalOnTie, "mileage.vehicles", ctx))
-            put("logs", mergeKeyedArray(bM?.optJSONArray("logs"), rM?.optJSONArray("logs"), lM?.optJSONArray("logs"), idKey, remoteTs, localTs, preferLocalOnTie, "mileage.logs", ctx))
+            put("profiles", mergeKeyedArray(bM?.optJSONArray("profiles"), rM?.optJSONArray("profiles"), lM?.optJSONArray("profiles"), mileageProfileKey, remoteTs, localTs, preferLocalOnTie, "mileage.profiles", ctx))
+            put("entries", mergeKeyedArray(bM?.optJSONArray("entries"), rM?.optJSONArray("entries"), lM?.optJSONArray("entries"), mileageEntryKey, remoteTs, localTs, preferLocalOnTie, "mileage.entries", ctx))
+            if (rM?.has("vehicles") == true || lM?.has("vehicles") == true) {
+                put("vehicles", mergeKeyedArray(bM?.optJSONArray("vehicles"), rM?.optJSONArray("vehicles"), lM?.optJSONArray("vehicles"), idKey, remoteTs, localTs, preferLocalOnTie, "mileage.vehicles", ctx))
+            }
+            if (rM?.has("logs") == true || lM?.has("logs") == true) {
+                put("logs", mergeKeyedArray(bM?.optJSONArray("logs"), rM?.optJSONArray("logs"), lM?.optJSONArray("logs"), idKey, remoteTs, localTs, preferLocalOnTie, "mileage.logs", ctx))
+            }
         }
 
         val mergedKhata = JSONObject().apply {
@@ -296,6 +310,7 @@ object BackupSyncMerger {
             put("businessKhataInventory", mergedKhata)
             put("debtManager", mergeDebtManager(base?.optJSONArray("debtManager"), remote.optJSONArray("debtManager"), local.optJSONArray("debtManager"), remoteTs, localTs, preferLocalOnTie, ctx))
             put("syncFieldClocks", ctx.mergedClocks)
+            put("checksumSha256", BackupAndCsvManager.computeBackupChecksum(this))
         }
     }
 
@@ -313,7 +328,9 @@ object BackupSyncMerger {
         val titleKey: (JSONObject) -> String = {
             (it.optString("keyword").ifBlank { it.optString("title").ifBlank { it.optString("id") } }).lowercase()
         }
-        val vaultKey: (JSONObject) -> String = { it.optString("orderId").ifBlank { it.optString("id") } }
+        val vaultKey: (JSONObject) -> String = {
+            it.optString("canonicalId").ifBlank { it.optString("rawId") }.ifBlank { it.optString("orderId") }.ifBlank { it.optString("id") }
+        }
         val weightKey: (JSONObject) -> String = { it.optString("id").ifBlank { it.optLong("dateMillis", 0L).toString() } }
 
         addArray("wallets", snap.optJSONArray("wallets"), idKey)
@@ -334,6 +351,8 @@ object BackupSyncMerger {
             addArray("weightTracker.entries", w.optJSONArray("entries"), weightKey)
         }
         snap.optJSONObject("mileage")?.let { m ->
+            addArray("mileage.profiles", m.optJSONArray("profiles")) { it.optString("name").trim().lowercase().ifBlank { it.optString("id") } }
+            addArray("mileage.entries", m.optJSONArray("entries")) { it.optString("id").ifBlank { "${it.optLong("dateMillis", 0L)}_${it.optDouble("odometerKm", 0.0)}" } }
             addArray("mileage.vehicles", m.optJSONArray("vehicles"), idKey)
             addArray("mileage.logs", m.optJSONArray("logs"), idKey)
         }
@@ -364,13 +383,26 @@ object BackupSyncMerger {
         ctx: ClockContext
     ): JSONObject {
         val meta = mergeObjectFields(
-            bW?.let { copyOnlyKeys(it, "heightCm", "targetKg") },
-            rW?.let { copyOnlyKeys(it, "heightCm", "targetKg") },
-            lW?.let { copyOnlyKeys(it, "heightCm", "targetKg") },
+            bW?.let { copyOnlyKeys(it, "version", "heightCm", "targetKg") },
+            rW?.let { copyOnlyKeys(it, "version", "heightCm", "targetKg") },
+            lW?.let { copyOnlyKeys(it, "version", "heightCm", "targetKg") },
             remoteTs, localTs, preferLocalOnTie, "weightTracker:meta", ctx
         )
+        if (!meta.has("version")) meta.put("version", 2)
+        meta.put("updatedAt", max(max(rW?.optLong("updatedAt", 0L) ?: 0L, lW?.optLong("updatedAt", 0L) ?: 0L), System.currentTimeMillis()))
         if (!meta.has("heightCm")) meta.put("heightCm", 172.0)
         if (!meta.has("targetKg")) meta.put("targetKg", 70.0)
+        val personSet = linkedSetOf<String>()
+        listOf(rW?.optJSONArray("persons"), lW?.optJSONArray("persons")).forEach { arr ->
+            if (arr != null) for (i in 0 until arr.length()) arr.optString(i).trim().takeIf { it.isNotEmpty() }?.let { personSet.add(it) }
+        }
+        if (personSet.isNotEmpty()) meta.put("persons", JSONArray(personSet.toList()))
+        val profileKey: (JSONObject) -> String = { it.optString("name").trim().lowercase().ifBlank { it.optString("id") } }
+        val mergedProfiles = mergeKeyedArray(
+            bW?.optJSONArray("profiles"), rW?.optJSONArray("profiles"), lW?.optJSONArray("profiles"),
+            profileKey, remoteTs, localTs, preferLocalOnTie, "weightTracker.profiles", ctx
+        )
+        if (mergedProfiles.length() > 0) meta.put("profiles", mergedProfiles)
         meta.put(
             "entries",
             mergeKeyedArray(

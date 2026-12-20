@@ -106,7 +106,7 @@ function titleKey(x) {
 }
 
 function vaultKey(o) {
-  return String(o?.orderId || o?.id || '');
+  return String(o?.canonicalId || o?.rawId || o?.orderId || o?.id || '');
 }
 
 function weightEntryKey(e) {
@@ -556,16 +556,31 @@ export function mergeBackupSnapshots(baseRaw, remoteRaw, localRaw, { preferLocal
     localDeviceId: String(localRaw.syncDeviceId || getOrCreateDeviceId())
   };
 
+  const profileNameKey = (p) => String(p?.name || '').trim().toLowerCase() || String(p?.id || '');
+  const wtPersons = [...new Set([...(remoteRaw.weightTracker?.persons || []), ...(localRaw.weightTracker?.persons || [])].filter(Boolean))];
+  const wtProfiles = mergeKeyedList(
+    base?.weightTracker?.profiles || [],
+    remoteRaw.weightTracker?.profiles || [],
+    localRaw.weightTracker?.profiles || [],
+    profileNameKey,
+    remoteTs,
+    localTs,
+    preferLocalOnTie,
+    'weightTracker.profiles',
+    ctx
+  );
   const mergedWeight = {
     ...(mergeObjectFields(
-      base?.weightTracker ? { heightCm: base.weightTracker.heightCm, targetKg: base.weightTracker.targetKg } : null,
-      remoteRaw.weightTracker ? { heightCm: remoteRaw.weightTracker.heightCm, targetKg: remoteRaw.weightTracker.targetKg } : null,
-      localRaw.weightTracker ? { heightCm: localRaw.weightTracker.heightCm, targetKg: localRaw.weightTracker.targetKg } : null,
+      base?.weightTracker ? { version: base.weightTracker.version, heightCm: base.weightTracker.heightCm, targetKg: base.weightTracker.targetKg } : null,
+      remoteRaw.weightTracker ? { version: remoteRaw.weightTracker.version, heightCm: remoteRaw.weightTracker.heightCm, targetKg: remoteRaw.weightTracker.targetKg } : null,
+      localRaw.weightTracker ? { version: localRaw.weightTracker.version, heightCm: localRaw.weightTracker.heightCm, targetKg: localRaw.weightTracker.targetKg } : null,
       remoteTs,
       localTs,
       preferLocalOnTie,
       { ...ctx, recordKey: 'weightTracker:meta' }
     ) || { heightCm: 172, targetKg: 70 }),
+    ...(wtPersons.length ? { persons: wtPersons } : {}),
+    ...(wtProfiles.length ? { profiles: wtProfiles } : {}),
     entries: mergeKeyedList(
       base?.weightTracker?.entries || [],
       remoteRaw.weightTracker?.entries || [],
@@ -579,7 +594,30 @@ export function mergeBackupSnapshots(baseRaw, remoteRaw, localRaw, { preferLocal
     )
   };
 
+  const mileageEntryKey = (e) => String(e?.id || `${e?.dateMillis || 0}_${e?.odometerKm || 0}`);
   const mergedMileage = {
+    profiles: mergeKeyedList(
+      base?.mileage?.profiles || [],
+      remoteRaw.mileage?.profiles || [],
+      localRaw.mileage?.profiles || [],
+      profileNameKey,
+      remoteTs,
+      localTs,
+      preferLocalOnTie,
+      'mileage.profiles',
+      ctx
+    ),
+    entries: mergeKeyedList(
+      base?.mileage?.entries || [],
+      remoteRaw.mileage?.entries || [],
+      localRaw.mileage?.entries || [],
+      mileageEntryKey,
+      remoteTs,
+      localTs,
+      preferLocalOnTie,
+      'mileage.entries',
+      ctx
+    ),
     vehicles: mergeKeyedList(
       base?.mileage?.vehicles || [],
       remoteRaw.mileage?.vehicles || [],

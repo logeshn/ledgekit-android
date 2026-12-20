@@ -174,4 +174,52 @@ class BackupSyncMergerTest {
         val ids = setOf(txs.getJSONObject(0).getLong("id"), txs.getJSONObject(1).getLong("id"))
         assertEquals(setOf(50L, 51L), ids)
     }
+
+    @Test
+    fun preservesVaultOrdersMileageProfilesAndWeightProfilesAcrossMerge() {
+        val base = JSONObject().apply {
+            put("exportedAt", 1000L)
+            put("vaultOrders", JSONArray().put(JSONObject().apply {
+                put("canonicalId", "swiggy_101")
+                put("rawId", "101")
+                put("restaurant", "Kongu")
+                put("amountPaise", 35000L)
+            }))
+            put("mileage", JSONObject().apply {
+                put("profiles", JSONArray().put(JSONObject().apply {
+                    put("name", "Activa")
+                    put("tankCapacityLiters", 5.3)
+                }))
+                put("entries", JSONArray().put(JSONObject().apply {
+                    put("id", "m1")
+                    put("odometerKm", 12000.0)
+                    put("liters", 4.0)
+                }))
+            })
+            put("weightTracker", JSONObject().apply {
+                put("version", 2)
+                put("persons", JSONArray().put("Me").put("Partner"))
+                put("profiles", JSONArray().put(JSONObject().apply {
+                    put("name", "Me")
+                    put("heightCm", 173.0)
+                }))
+                put("entries", JSONArray().put(JSONObject().apply {
+                    put("id", "w1")
+                    put("weightKg", 72.5)
+                    put("dateMillis", 1000L)
+                }))
+            })
+        }
+        val remote = JSONObject(base.toString()).apply { put("exportedAt", 2000L) }
+        val local = JSONObject(base.toString()).apply { put("exportedAt", 2500L) }
+
+        val merged = BackupSyncMerger.mergeBackupObjects(base, remote, local, preferLocalOnTie = true)
+        assertEquals(1, merged.getJSONArray("vaultOrders").length())
+        assertEquals("swiggy_101", merged.getJSONArray("vaultOrders").getJSONObject(0).getString("canonicalId"))
+        assertEquals(1, merged.getJSONObject("mileage").getJSONArray("profiles").length())
+        assertEquals(1, merged.getJSONObject("mileage").getJSONArray("entries").length())
+        assertEquals(2, merged.getJSONObject("weightTracker").getJSONArray("persons").length())
+        assertEquals(1, merged.getJSONObject("weightTracker").getJSONArray("profiles").length())
+        assertEquals(true, merged.optString("checksumSha256").isNotBlank())
+    }
 }

@@ -210,7 +210,8 @@ async function pushToDrive() {
           localObj = nextObj;
         }
       } catch (pullErr) {
-        if (String(pullErr?.message || '').includes('expired')) throw pullErr;
+        // Abort push on network/auth/decrypt error rather than overwriting Drive!
+        throw pullErr;
       }
 
       const plainJson = JSON.stringify(localObj, null, 2);
@@ -444,14 +445,21 @@ function openTransactionModal(existingTx = null) {
       </div>
       <div class="grid-2">
         <div class="field">
-          <label for="txWallet">Account</label>
+          <label for="txWallet" id="txWalletLabel">${tx.type === 'TRANSFER' ? 'From Account' : 'Account'}</label>
           <select class="select" id="txWallet">
             ${store.data.wallets.map((w) => `<option value="${w.id}" ${w.id === tx.walletId ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}
           </select>
         </div>
-        <div class="field">
+        <div class="field" id="txToWalletField" style="display:${tx.type === 'TRANSFER' ? 'block' : 'none'};">
+          <label for="txToWallet">To Account</label>
+          <select class="select" id="txToWallet">
+            ${store.data.wallets.map((w) => `<option value="${w.id}" ${w.id === tx.toWalletId ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field" id="txCategoryField" style="display:${tx.type === 'TRANSFER' ? 'none' : 'block'};">
           <label for="txCategory">Category</label>
           <select class="select" id="txCategory">
+            <option value="0" ${!tx.categoryId ? 'selected' : ''}>Uncategorized</option>
             ${store.data.categories.map((c) => `<option value="${c.id}" ${c.id === tx.categoryId ? 'selected' : ''}>${esc(store.getCategoryDisplay(c.id))}</option>`).join('')}
           </select>
         </div>
@@ -470,15 +478,27 @@ function openTransactionModal(existingTx = null) {
     </form>
   `);
 
+  const syncTransferFields = (tp) => {
+    const isTransfer = tp === 'TRANSFER';
+    const toField = document.getElementById('txToWalletField');
+    const catField = document.getElementById('txCategoryField');
+    const wLbl = document.getElementById('txWalletLabel');
+    if (toField) toField.style.display = isTransfer ? 'block' : 'none';
+    if (catField) catField.style.display = isTransfer ? 'none' : 'block';
+    if (wLbl) wLbl.textContent = isTransfer ? 'From Account' : 'Account';
+  };
+
   document.querySelectorAll('[data-tx-type]').forEach((btn) => {
     btn.onclick = () => {
       document.getElementById('txTypeVal').value = btn.dataset.txType;
       document.querySelectorAll('[data-tx-type]').forEach((b) => b.classList.toggle('active', b === btn));
+      syncTransferFields(btn.dataset.txType);
     };
   });
 
   if (existingTx) {
     document.getElementById('delTxBtn').onclick = () => {
+      if (!confirm(`Delete "${existingTx.title || 'this transaction'}"?`)) return;
       store.deleteTransaction(existingTx.id);
       closeModal();
       showToast('Transaction deleted');
@@ -487,15 +507,32 @@ function openTransactionModal(existingTx = null) {
 
   document.getElementById('txForm').onsubmit = (e) => {
     e.preventDefault();
+    const type = document.getElementById('txTypeVal').value;
     const amountPaise = Math.round(parseFloat(document.getElementById('txAmount').value) * 100);
-    if (!amountPaise || amountPaise <= 0) return;
+    if (!Number.isFinite(amountPaise) || amountPaise <= 0) {
+      showToast('Enter an amount greater than 0');
+      return;
+    }
+    const walletId = Number(document.getElementById('txWallet').value);
+    const toWalletId = type === 'TRANSFER' ? Number(document.getElementById('txToWallet').value) : null;
+    if (type === 'TRANSFER') {
+      if (store.data.wallets.length < 2) {
+        showToast('Create a second account in Manage Accounts to record transfers');
+        return;
+      }
+      if (!toWalletId || toWalletId === walletId) {
+        showToast('Choose a different destination (To Account)');
+        return;
+      }
+    }
     store.saveTransaction({
       id: existingTx?.id,
-      type: document.getElementById('txTypeVal').value,
+      type,
       amountPaise,
       title: document.getElementById('txTitle').value.trim(),
-      walletId: Number(document.getElementById('txWallet').value),
-      categoryId: Number(document.getElementById('txCategory').value),
+      walletId,
+      toWalletId,
+      categoryId: type === 'TRANSFER' ? 0 : Number(document.getElementById('txCategory').value),
       dateMillis: new Date(document.getElementById('txDate').value).getTime(),
       note: document.getElementById('txNote').value.trim(),
       isPaid: true
@@ -637,7 +674,10 @@ function openAccountsModal() {
             <strong>${esc(w.name)}</strong>
             <div style="font-size:12.5px; color:var(--text-secondary);">Live balance: <strong class="num">${formatINR(store.getWalletBalancePaise(w.id), w.currencySymbol)}</strong></div>
           </div>
-          ${store.data.wallets.length > 1 ? `<button class="btn btn-danger btn-sm" data-del-wallet="${w.id}">Delete</button>` : ''}
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-outline btn-sm" data-edit-wallet="${w.id}">Edit</button>
+            ${store.data.wallets.length > 1 ? `<button class="btn btn-danger btn-sm" data-del-wallet="${w.id}">Delete</button>` : ''}
+          </div>
         </div>
       `).join('')}
     </div>
@@ -651,10 +691,30 @@ function openAccountsModal() {
     openAccountsModal();
     showToast('Account added');
   };
+  document.querySelectorAll('[data-edit-wallet]').forEach((b) => {
+    b.onclick = () => {
+      const w = store.data.wallets.find((x) => String(x.id) === String(b.dataset.editWallet));
+      if (!w) return;
+      openSimpleFormModal(
+        `Edit Account — ${w.name}`,
+        `<div class="field"><label>Account Name</label><input class="input" name="name" required value="${esc(w.name)}" /></div>
+         <div class="field"><label>Opening Balance (₹)</label><input class="input" name="opening" type="number" step="0.01" required value="${((w.initialBalancePaise || 0) / 100).toFixed(2)}" /></div>`,
+        (fd) => {
+          const name = fd.get('name').trim();
+          if (!name) return;
+          store.saveWallet({ id: w.id, name, initialBalancePaise: Math.round(parseFloat(fd.get('opening') || 0) * 100) });
+          openAccountsModal();
+          showToast('Account updated');
+        }
+      );
+    };
+  });
   document.querySelectorAll('[data-del-wallet]').forEach((b) => {
     b.onclick = () => {
+      if (!confirm('Delete this account?')) return;
       store.deleteWallet(b.dataset.delWallet);
       openAccountsModal();
+      showToast('Account deleted');
     };
   });
 }
@@ -1103,6 +1163,7 @@ function mountInsightsChartIfNeeded() {
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      animation: false,
       plugins: {
         legend: { position: 'bottom', labels: { color: tickColor, usePointStyle: true, padding: 16 } },
         tooltip: {
@@ -1130,6 +1191,7 @@ function mountInsightsChartIfNeeded() {
 
 const ROUTE_TITLES = {
   home: 'Home',
+  debts: 'Debt Manager',
   activity: 'Activity',
   budgets: 'Budgets & Goals',
   insights: 'Insights',
@@ -1252,7 +1314,7 @@ function closeDrawer() {
 }
 
 document.addEventListener('click', (e) => {
-  const target = e.target.closest('[data-route], [data-goto], [data-action], [data-close-modal], [data-edit-tx], [data-select-wallet], [data-home-cat], [data-home-tag], [data-pick-day], [data-act-period], [data-ins-range], [data-ins-tab], [data-toggle-tree], [data-inspect-cat], [data-ov-platform], [data-ov-tab], [data-del-budget], [data-contrib-goal], [data-del-goal], [data-pay-bill], [data-del-bill], [data-add-split-exp], [data-toggle-imp], [data-review-imp], [data-split-imp], [data-edit-imp], [data-stmt-wallet], [data-stmt-filter]');
+  const target = e.target.closest('[data-route], [data-goto], [data-action], [data-close-modal], [data-edit-tx], [data-select-wallet], [data-home-cat], [data-home-tag], [data-pick-day], [data-act-period], [data-ins-range], [data-ins-tab], [data-toggle-tree], [data-inspect-cat], [data-ov-platform], [data-ov-tab], [data-edit-budget], [data-del-budget], [data-edit-goal], [data-contrib-goal], [data-del-goal], [data-pay-bill], [data-del-bill], [data-add-split-exp], [data-settle-split], [data-del-split], [data-del-split-exp], [data-del-weight], [data-del-fuel], [data-toggle-imp], [data-review-imp], [data-split-imp], [data-edit-imp], [data-stmt-wallet], [data-stmt-filter]');
   if (!target) {
     if (e.target.id === 'modalHost') closeModal();
     return;
@@ -1311,6 +1373,73 @@ document.addEventListener('click', (e) => {
     }
     return;
   }
+  if (target.dataset.editBudget) {
+    const b = store.data.budgets.find((x) => String(x.id) === String(target.dataset.editBudget));
+    if (b) {
+      openSimpleFormModal(
+        `Edit Budget — ${b.name}`,
+        `<div class="field"><label>Budget Name</label><input class="input" name="name" required value="${esc(b.name)}" /></div>
+         <div class="field"><label>Monthly Limit (₹)</label><input class="input" name="limit" type="number" step="0.01" min="0.01" required value="${((b.limitAmountPaise || 0) / 100).toFixed(2)}" /></div>
+         <div class="field"><label>Category</label><select class="select" name="cat"><option value="">All Categories</option>${store.data.categories.filter((c) => !c.isIncome).map((c) => `<option value="${c.id}" ${c.id === b.categoryId ? 'selected' : ''}>${esc(store.getCategoryDisplay(c.id))}</option>`).join('')}</select></div>`,
+        (fd) => {
+          const limitPaise = Math.round(parseFloat(fd.get('limit')) * 100);
+          if (!Number.isFinite(limitPaise) || limitPaise <= 0) { showToast('Budget limit must be greater than 0'); return; }
+          store.saveBudget({ id: b.id, name: fd.get('name').trim(), limitAmountPaise: limitPaise, categoryId: fd.get('cat') ? Number(fd.get('cat')) : null, periodDays: b.periodDays || 30 });
+          showToast('Budget updated');
+        }
+      );
+    }
+    return;
+  }
+  if (target.dataset.editGoal) {
+    const g = store.data.goals.find((x) => String(x.id) === String(target.dataset.editGoal));
+    if (g) {
+      openSimpleFormModal(
+        `Edit Goal — ${g.name}`,
+        `<div class="field"><label>Goal Name</label><input class="input" name="name" required value="${esc(g.name)}" /></div>
+         <div class="field"><label>Target Amount (₹)</label><input class="input" name="target" type="number" step="0.01" min="0.01" required value="${((g.targetAmountPaise || 0) / 100).toFixed(2)}" /></div>
+         <div class="field"><label>Saved So Far (₹)</label><input class="input" name="saved" type="number" step="0.01" min="0" value="${((g.savedAmountPaise || 0) / 100).toFixed(2)}" /></div>`,
+        (fd) => {
+          const targetPaise = Math.round(parseFloat(fd.get('target')) * 100);
+          const savedPaise = Math.round(parseFloat(fd.get('saved') || 0) * 100);
+          if (!Number.isFinite(targetPaise) || targetPaise <= 0) { showToast('Goal target must be greater than 0'); return; }
+          if (!Number.isFinite(savedPaise) || savedPaise < 0) { showToast('Saved amount cannot be negative'); return; }
+          store.saveGoal({ id: g.id, name: fd.get('name').trim(), targetAmountPaise: targetPaise, savedAmountPaise: savedPaise });
+          showToast('Savings goal updated');
+        }
+      );
+    }
+    return;
+  }
+  if (target.dataset.settleSplit) {
+    store.settleSplitGroup(target.dataset.settleSplit);
+    showToast('Split group status updated');
+    return;
+  }
+  if (target.dataset.delSplit) {
+    if (!confirm('Delete this split group and all its expenses?')) return;
+    store.deleteSplitGroup(target.dataset.delSplit);
+    showToast('Split group deleted');
+    return;
+  }
+  if (target.dataset.delSplitExp) {
+    const [gid, eid] = target.dataset.delSplitExp.split(':');
+    if (gid && eid) {
+      store.deleteSplitExpense(gid, eid);
+      showToast('Split expense removed');
+    }
+    return;
+  }
+  if (target.dataset.delWeight) {
+    store.deleteWeightEntry(target.dataset.delWeight);
+    showToast('Weight log deleted');
+    return;
+  }
+  if (target.dataset.delFuel) {
+    store.deleteFuelLog(target.dataset.delFuel);
+    showToast('Fuel log deleted');
+    return;
+  }
   if (target.dataset.delGoal) {
     store.deleteGoal(target.dataset.delGoal);
     showToast('Savings goal removed');
@@ -1324,7 +1453,7 @@ document.addEventListener('click', (e) => {
         title: b.name,
         amountPaise: b.amountPaise,
         walletId: store.data.wallets[0]?.id || 1,
-        categoryId: b.categoryId || store.data.categories[0]?.id || 1,
+        categoryId: b.categoryId != null ? Number(b.categoryId) : 0,
         dateMillis: Date.now(),
         note: 'Paid recurring bill',
         isPaid: true
@@ -1419,10 +1548,12 @@ document.addEventListener('click', (e) => {
     openSimpleFormModal(
       'New Budget',
       `<div class="field"><label>Budget Name</label><input class="input" name="name" required placeholder="e.g. Monthly Budget, Food" /></div>
-       <div class="field"><label>Monthly Limit (₹)</label><input class="input" name="limit" type="number" step="1" required placeholder="30000" /></div>
+       <div class="field"><label>Monthly Limit (₹)</label><input class="input" name="limit" type="number" step="0.01" min="0.01" required placeholder="30000" /></div>
        <div class="field"><label>Category</label><select class="select" name="cat"><option value="">All Categories</option>${store.data.categories.filter((c) => !c.isIncome).map((c) => `<option value="${c.id}">${esc(store.getCategoryDisplay(c.id))}</option>`).join('')}</select></div>`,
       (fd) => {
-        store.saveBudget({ name: fd.get('name').trim(), limitAmountPaise: Math.round(parseFloat(fd.get('limit')) * 100), categoryId: fd.get('cat') ? Number(fd.get('cat')) : null, periodDays: 30 });
+        const limitPaise = Math.round(parseFloat(fd.get('limit')) * 100);
+        if (!Number.isFinite(limitPaise) || limitPaise <= 0) { showToast('Budget limit must be greater than 0'); return; }
+        store.saveBudget({ name: fd.get('name').trim(), limitAmountPaise: limitPaise, categoryId: fd.get('cat') ? Number(fd.get('cat')) : null, periodDays: 30 });
         showToast('Budget created');
       }
     );
@@ -1431,10 +1562,14 @@ document.addEventListener('click', (e) => {
     openSimpleFormModal(
       'New Savings Goal',
       `<div class="field"><label>Goal Name</label><input class="input" name="name" required placeholder="e.g. Emergency Fund" /></div>
-       <div class="field"><label>Target Amount (₹)</label><input class="input" name="target" type="number" required /></div>
-       <div class="field"><label>Saved So Far (₹)</label><input class="input" name="saved" type="number" value="0" /></div>`,
+       <div class="field"><label>Target Amount (₹)</label><input class="input" name="target" type="number" step="0.01" min="0.01" required /></div>
+       <div class="field"><label>Saved So Far (₹)</label><input class="input" name="saved" type="number" step="0.01" min="0" value="0" /></div>`,
       (fd) => {
-        store.saveGoal({ name: fd.get('name').trim(), targetAmountPaise: Math.round(parseFloat(fd.get('target')) * 100), savedAmountPaise: Math.round(parseFloat(fd.get('saved') || 0) * 100) });
+        const targetPaise = Math.round(parseFloat(fd.get('target')) * 100);
+        const savedPaise = Math.round(parseFloat(fd.get('saved') || 0) * 100);
+        if (!Number.isFinite(targetPaise) || targetPaise <= 0) { showToast('Goal target must be greater than 0'); return; }
+        if (!Number.isFinite(savedPaise) || savedPaise < 0) { showToast('Saved amount cannot be negative'); return; }
+        store.saveGoal({ name: fd.get('name').trim(), targetAmountPaise: targetPaise, savedAmountPaise: savedPaise });
         showToast('Savings goal created');
       }
     );
@@ -1443,10 +1578,15 @@ document.addEventListener('click', (e) => {
     openSimpleFormModal(
       'New Recurring Bill',
       `<div class="field"><label>Bill Name</label><input class="input" name="name" required placeholder="e.g. House Rent, Broadband" /></div>
-       <div class="field"><label>Amount (₹)</label><input class="input" name="amount" type="number" step="0.01" required /></div>
-       <div class="field"><label>Repeat Every (Days)</label><input class="input" name="days" type="number" value="30" required /></div>`,
+       <div class="field"><label>Amount (₹)</label><input class="input" name="amount" type="number" step="0.01" min="0.01" required /></div>
+       <div class="field"><label>Repeat Every (Days)</label><input class="input" name="days" type="number" min="1" step="1" value="30" required /></div>
+       <div class="field"><label>Category</label><select class="select" name="cat"><option value="0">Uncategorized</option>${store.data.categories.filter((c) => !c.isIncome).map((c) => `<option value="${c.id}">${esc(store.getCategoryDisplay(c.id))}</option>`).join('')}</select></div>`,
       (fd) => {
-        store.addRecurringBill({ name: fd.get('name').trim(), amountPaise: Math.round(parseFloat(fd.get('amount')) * 100), cycleDays: Number(fd.get('days') || 30), nextDueMillis: Date.now() + 30 * 86400000 });
+        const amountPaise = Math.round(parseFloat(fd.get('amount')) * 100);
+        const days = parseInt(fd.get('days'), 10);
+        if (!Number.isFinite(amountPaise) || amountPaise <= 0) { showToast('Bill amount must be greater than 0'); return; }
+        if (!Number.isFinite(days) || days < 1) { showToast('Repeat interval must be at least 1 day'); return; }
+        store.addRecurringBill({ name: fd.get('name').trim(), amountPaise, cycleDays: days, categoryId: Number(fd.get('cat') || 0), nextDueMillis: Date.now() + days * 86400000 });
         showToast('Recurring bill added');
       }
     );
@@ -1463,13 +1603,30 @@ document.addEventListener('click', (e) => {
       }
     );
   }
+  else if (action === 'open-weight-profile-modal') {
+    const wt = store.data.weightTracker || { heightCm: 173, targetKg: 70 };
+    openSimpleFormModal(
+      'Edit Height & Target Weight',
+      `<div class="field"><label>Height (cm)</label><input class="input" name="heightCm" type="number" step="0.5" min="50" max="250" required value="${wt.heightCm || 173}" /></div>
+       <div class="field"><label>Target Weight (kg)</label><input class="input" name="targetKg" type="number" step="0.1" min="20" max="300" required value="${wt.targetKg || 70}" /></div>`,
+      (fd) => {
+        const h = parseFloat(fd.get('heightCm'));
+        const t = parseFloat(fd.get('targetKg'));
+        if (!Number.isFinite(h) || h <= 0 || !Number.isFinite(t) || t <= 0) { showToast('Enter valid positive height and target weight'); return; }
+        store.updateWeightProfile(h, t);
+        showToast('Weight target updated');
+      }
+    );
+  }
   else if (action === 'open-weight-modal') {
     openSimpleFormModal(
       'Log Weight',
-      `<div class="field"><label>Weight (kg)</label><input class="input" name="kg" type="number" step="0.1" required placeholder="72.5" /></div>
+      `<div class="field"><label>Weight (kg)</label><input class="input" name="kg" type="number" step="0.1" min="1" max="500" required placeholder="72.5" /></div>
        <div class="field"><label>Note</label><input class="input" name="note" placeholder="Morning fasted" /></div>`,
       (fd) => {
-        store.addWeightEntry(fd.get('kg'), fd.get('note').trim());
+        const kg = parseFloat(fd.get('kg'));
+        if (!Number.isFinite(kg) || kg <= 0) { showToast('Weight must be greater than 0 kg'); return; }
+        store.addWeightEntry(kg, fd.get('note').trim());
         showToast('Weight logged');
       }
     );
@@ -1477,11 +1634,18 @@ document.addEventListener('click', (e) => {
   else if (action === 'open-fuel-modal') {
     openSimpleFormModal(
       'Log Fuel Fill-up',
-      `<div class="field"><label>Odometer (km)</label><input class="input" name="odo" type="number" required /></div>
-       <div class="field"><label>Fuel (Liters)</label><input class="input" name="liters" type="number" step="0.01" required /></div>
-       <div class="field"><label>Total Cost (₹)</label><input class="input" name="cost" type="number" step="0.01" required /></div>`,
+      `<div class="field"><label>Odometer (km)</label><input class="input" name="odo" type="number" min="0" step="0.1" required /></div>
+       <div class="field"><label>Fuel (Liters)</label><input class="input" name="liters" type="number" step="0.01" min="0.01" required /></div>
+       <div class="field"><label>Total Cost (₹)</label><input class="input" name="cost" type="number" step="0.01" min="0.01" required /></div>`,
       (fd) => {
-        store.addFuelLog(fd.get('odo'), fd.get('liters'), Math.round(parseFloat(fd.get('cost')) * 100));
+        const odo = parseFloat(fd.get('odo'));
+        const liters = parseFloat(fd.get('liters'));
+        const costPaise = Math.round(parseFloat(fd.get('cost')) * 100);
+        if (!Number.isFinite(odo) || odo < 0 || !Number.isFinite(liters) || liters <= 0 || !Number.isFinite(costPaise) || costPaise <= 0) {
+          showToast('Enter valid positive fuel values');
+          return;
+        }
+        store.addFuelLog(odo, liters, costPaise);
         showToast('Fuel fill-up logged');
       }
     );
@@ -2188,3 +2352,17 @@ if (savedSession) {
 hydrateStaticIcons();
 store.subscribe(render);
 render();
+
+// URL hash routing so browser Back/Forward navigates inside LedgeKit instead of leaving /app/
+function syncRouteFromHash() {
+  const raw = (window.location.hash || '').replace(/^#\/?/, '').trim();
+  if (raw && Object.prototype.hasOwnProperty.call(ROUTE_TITLES, raw) && store.route !== raw) {
+    store.setRoute(raw, false);
+  }
+}
+window.addEventListener('hashchange', syncRouteFromHash);
+if (window.location.hash) {
+  syncRouteFromHash();
+} else {
+  try { history.replaceState(null, '', `#${store.route || 'home'}`); } catch {}
+}

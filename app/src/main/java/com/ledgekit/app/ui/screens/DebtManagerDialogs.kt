@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import kotlin.math.roundToLong
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -477,7 +479,7 @@ internal fun AddDebtRecordSheet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        wallets.take(3).forEach { w ->
+                        wallets.forEach { w ->
                             val picked = selectedWalletId == w.id
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
@@ -551,7 +553,7 @@ internal fun AddDebtRecordSheet(
                 Button(
                     onClick = {
                         val cleanName = nameText.trim()
-                        val amountPaise = ((amountText.toDoubleOrNull() ?: 0.0) * 100.0).toLong()
+                        val amountPaise = ((amountText.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
                         if (cleanName.isBlank() || amountPaise <= 0L) {
                             Toast.makeText(ctx, "Enter a valid name and amount", Toast.LENGTH_SHORT).show()
                         } else {
@@ -743,7 +745,7 @@ internal fun DebtSettlementSheet(
                         )
                     }
                 }
-                val enteredPaise = ((amountText.toDoubleOrNull() ?: 0.0) * 100.0).toLong()
+                val enteredPaise = ((amountText.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
                 val leftPaise = (stats.remainingPaise - enteredPaise).coerceAtLeast(0L)
                 Text(
                     text = if (leftPaise == 0L) {
@@ -790,7 +792,7 @@ internal fun DebtSettlementSheet(
                 }
                 Button(
                     onClick = {
-                        val amtPaise = ((amountText.toDoubleOrNull() ?: 0.0) * 100.0).toLong()
+                        val amtPaise = ((amountText.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
                         if (amtPaise <= 0L) {
                             Toast.makeText(ctx, "Enter a valid settlement amount", Toast.LENGTH_SHORT).show()
                         } else {

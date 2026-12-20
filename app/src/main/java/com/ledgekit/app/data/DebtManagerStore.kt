@@ -477,11 +477,12 @@ object DebtManagerStore {
             if (cur == null) {
                 byName[key] = inc
             } else {
-                val seenIds = cur.entries.map { it.id }.toSet()
-                val newEntries = inc.entries.filterNot { it.id in seenIds }
+                val entryMap = linkedMapOf<String, DebtEntry>()
+                cur.entries.forEach { entryMap[it.id] = it }
+                inc.entries.forEach { entryMap[it.id] = it }
                 byName[key] = cur.copy(
                     phone = cur.phone.ifBlank { inc.phone },
-                    entries = (newEntries + cur.entries).sortedByDescending { it.dateMillis }
+                    entries = entryMap.values.sortedByDescending { it.dateMillis }
                 )
             }
         }
