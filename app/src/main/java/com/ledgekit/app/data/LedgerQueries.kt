@@ -202,8 +202,10 @@ object LedgerQueries {
         transactions: List<TransactionEntity>,
         range: TimeRange? = null,
         nowMillis: Long = System.currentTimeMillis(),
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        includeIncome: Boolean = true
     ): Long {
+        if (!includeIncome) return 0L
         var total = 0L
         for (tx in transactions) {
             if (tx.type != TxType.INCOME) continue
@@ -280,9 +282,10 @@ object LedgerQueries {
         range: TimeRange? = null,
         nowMillis: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault(),
-        includeDebt: Boolean = false
+        includeDebt: Boolean = false,
+        includeIncome: Boolean = true
     ): Long {
-        val base = incomePaise(transactions, range, nowMillis, zoneId) -
+        val base = incomePaise(transactions, range, nowMillis, zoneId, includeIncome = includeIncome) -
             expensePaise(transactions, range, nowMillis, zoneId)
         return if (includeDebt) base + debtMovementPaise(transactions, range, nowMillis, zoneId) else base
     }
