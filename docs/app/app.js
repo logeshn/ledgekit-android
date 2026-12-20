@@ -207,19 +207,26 @@ function openDriveModal() {
         <button class="btn btn-outline" id="modalSignOutBtn" style="margin-left:auto;">Disconnect</button>
       </div>
     ` : `
-      <form id="driveConnectForm">
-        <div class="field">
-          <label for="modalClientId">Google OAuth Web Client ID</label>
-          <input class="input" id="modalClientId" required value="${esc(clientId)}" placeholder="1234567890-xxxx.apps.googleusercontent.com" />
-          <div style="font-size:11.5px; color:var(--text-tertiary);">
-            Use a Web Client ID from the same Google Cloud project as LedgeKit Android, with Authorized JavaScript Origin
-            <code>${esc(window.location.origin)}</code>.
+      <form id="driveConnectForm" style="display:flex; flex-direction:column; gap:12px;">
+        ${clientId ? `
+          <button class="btn btn-primary btn-full" type="submit" style="height:46px;">
+            <span style="background:#fff; color:#181818; width:20px; height:20px; border-radius:999px; display:inline-grid; place-items:center; font-weight:800; font-size:12px;">G</span>
+            Continue with Google Account
+          </button>
+        ` : `
+          <div style="padding:12px 14px; border-radius:14px; background:var(--surface-warning); color:var(--warning); font-size:12.5px;">
+            <strong>One-time owner setup required:</strong> Embed your LedgeKit Google Cloud Web OAuth Client ID (origin <code>${esc(window.location.origin)}</code>) to enable 1-click Google Account sign-in for everyone.
           </div>
-        </div>
-        <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-outline" type="button" id="modalLocalImportBtn">Import .json file instead</button>
-          <button class="btn btn-primary" type="submit">Sign in with Google</button>
-        </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="modalClientId">Public Web OAuth Client ID (one-time)</label>
+            <input class="input" id="modalClientId" required value="${esc(clientId)}" placeholder="1234567890-xxxx.apps.googleusercontent.com" />
+          </div>
+          <button class="btn btn-primary btn-full" type="submit" style="height:44px;">
+            <span style="background:#fff; color:#181818; width:20px; height:20px; border-radius:999px; display:inline-grid; place-items:center; font-weight:800; font-size:12px;">G</span>
+            Sign in with Google Account
+          </button>
+        `}
+        <button class="btn btn-outline btn-full" type="button" id="modalLocalImportBtn">Import local .json backup instead</button>
       </form>
     `}
   `);
@@ -245,7 +252,8 @@ function openDriveModal() {
   } else {
     document.getElementById('driveConnectForm').onsubmit = (e) => {
       e.preventDefault();
-      connectAndPullDrive(document.getElementById('modalClientId').value);
+      const inputEl = document.getElementById('modalClientId');
+      connectAndPullDrive(inputEl ? inputEl.value : getSavedOAuthClientId());
     };
     document.getElementById('modalLocalImportBtn').onclick = () => {
       closeModal();

@@ -12,6 +12,9 @@ export const PASSPHRASE_ENVELOPE_FORMAT = 'ledgekit_passphrase_gcm_v1';
 export const PBKDF2_ITERATIONS = 210000;
 export const DRIVE_SCOPES = 'email profile https://www.googleapis.com/auth/drive.appdata';
 
+// Public Web OAuth Client ID from LedgeKit's Google Cloud Project (not a secret).
+// Once set here, users sign in with 1-click Google Account Login without ever seeing a Client ID.
+export const DEFAULT_GOOGLE_WEB_CLIENT_ID = '';
 const LS_CLIENT_ID = 'ledgekit_web_oauth_client_id';
 
 export function getSavedOAuthClientId() {
@@ -21,7 +24,7 @@ export function getSavedOAuthClientId() {
     localStorage.setItem(LS_CLIENT_ID, fromUrl);
     return fromUrl;
   }
-  return (localStorage.getItem(LS_CLIENT_ID) || '').trim();
+  return (DEFAULT_GOOGLE_WEB_CLIENT_ID || localStorage.getItem(LS_CLIENT_ID) || '').trim();
 }
 
 export function saveOAuthClientId(clientId) {

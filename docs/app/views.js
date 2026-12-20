@@ -925,17 +925,22 @@ export function renderSyncView() {
           </div>
         </div>
       ` : `
-        <div class="field">
-          <label for="oauthClientIdInput">Google OAuth Web Client ID (same Google Cloud project as LedgeKit Android)</label>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <input class="input" id="oauthClientIdInput" style="flex:1; min-width:240px;"
-              placeholder="1234567890-xxxx.apps.googleusercontent.com" value="${esc(clientId)}" />
-            <button class="btn btn-primary" data-action="drive-connect">Sign in with Google</button>
-          </div>
-          <div style="font-size:12px; color:var(--text-tertiary); margin-top:4px;">
-            In Google Cloud Console → Credentials → Create OAuth Client ID (Web application) → add Authorized JavaScript Origin:
-            <code>${esc(window.location.origin)}</code>. Stored only in your browser's localStorage.
-          </div>
+        <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:14px;">
+          <button class="btn btn-primary" style="align-self:flex-start; padding:11px 20px;" data-action="drive-connect">
+            <span style="background:#fff; color:#181818; width:20px; height:20px; border-radius:999px; display:inline-grid; place-items:center; font-weight:800; font-size:12px;">G</span>
+            Continue with Google Account
+          </button>
+          ${!clientId ? `
+            <details style="font-size:12.5px; color:var(--text-secondary); background:var(--surface-secondary); padding:10px 12px; border-radius:12px;">
+              <summary style="cursor:pointer; font-weight:700; color:var(--text);">One-time site owner setup (link Web App to LedgeKit's Google Cloud project)</summary>
+              <p style="margin:8px 0;">Browsers require your project's public Web OAuth Client ID once (with Authorized JavaScript Origin <code>${esc(window.location.origin)}</code>) so Google opens the exact same <code>appDataFolder</code> as LedgeKit Android.</p>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <input class="input" id="oauthClientIdInput" style="flex:1; min-width:220px;"
+                  placeholder="Paste public Web Client ID (…apps.googleusercontent.com)" value="${esc(clientId)}" />
+                <button class="btn btn-tonal btn-sm" data-action="drive-connect">Save & Sign in</button>
+              </div>
+            </details>
+          ` : ''}
         </div>
       `}
 
