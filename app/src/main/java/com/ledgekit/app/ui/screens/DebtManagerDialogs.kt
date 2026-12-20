@@ -58,7 +58,7 @@ import com.ledgekit.app.data.DebtManagerStore
 import com.ledgekit.app.data.DebtPerson
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.WalletEntity
-import com.ledgekit.app.data.formatINR
+import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 internal data class PickedContactResult(
@@ -558,7 +558,7 @@ internal fun DebtPersonHistoryDialog(
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = cs.surfaceSecondary,
-                            border = BorderStroke(1.dp, cs.borderSubtle),
+                            border = BorderStroke(1.dp, cs.borderSecondary),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(

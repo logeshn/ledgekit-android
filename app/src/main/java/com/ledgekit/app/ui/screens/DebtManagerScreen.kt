@@ -70,7 +70,7 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
-import com.ledgekit.app.data.formatINR
+import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 private enum class DebtFilter(val label: String) {
@@ -175,7 +175,7 @@ fun DebtManagerScreen(
     val borrowedColor = if (cs.isDark) Color(0xFFF87171) else Color(0xFFDC2626)
 
     Scaffold(
-        containerColor = cs.bgPrimary,
+        containerColor = cs.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -210,7 +210,7 @@ fun DebtManagerScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = cs.bgPrimary)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = cs.background)
             )
         },
         floatingActionButton = {
@@ -238,7 +238,7 @@ fun DebtManagerScreen(
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = cs.surfacePrimary,
-                    border = BorderStroke(1.dp, cs.borderSubtle),
+                    border = BorderStroke(1.dp, cs.borderSecondary),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -302,7 +302,7 @@ fun DebtManagerScreen(
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = cs.surfacePrimary,
-                    border = BorderStroke(1.dp, cs.borderSubtle),
+                    border = BorderStroke(1.dp, cs.borderSecondary),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -451,7 +451,7 @@ fun DebtManagerScreen(
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = cs.surfacePrimary,
-                        border = BorderStroke(1.dp, cs.borderSubtle),
+                        border = BorderStroke(1.dp, cs.borderSecondary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -490,7 +490,7 @@ fun DebtManagerScreen(
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = cs.surfacePrimary,
-                        border = BorderStroke(1.dp, cs.borderSubtle),
+                        border = BorderStroke(1.dp, cs.borderSecondary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
