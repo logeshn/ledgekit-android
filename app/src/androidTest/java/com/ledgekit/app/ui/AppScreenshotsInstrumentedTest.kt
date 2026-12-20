@@ -3,12 +3,9 @@ package com.ledgekit.app.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
+import android.view.KeyEvent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -73,150 +70,110 @@ class AppScreenshotsInstrumentedTest {
             mkdirs()
         }
 
-        // Start from a clean, deterministic state with synthetic data.
+        // Seed deterministic 100% synthetic demo data (4 wallets to test Debt Manager chip row too).
         seedSyntheticData(context, darkTheme = true)
 
-        // 1. Capture Sign-In & Onboarding first (with userEmail cleared).
-        context.getSharedPreferences("ledgekit_prefs", Context.MODE_PRIVATE).edit()
-            .remove("user_email")
-            .putBoolean("onboarding_completed", false)
-            .commit()
-
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitForTextOrTimeout("Continue offline on this device", timeoutMs = 20_000)
+        // 1. Onboarding screen (dark)
+        setPrefs(context, darkTheme = true, onboardingCompleted = false)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitForTextOrTimeout("Skip", timeoutMs = 20_000)
             sleepAndIdle(900)
-            takeShot(outDir, "01_signin.png")
+            takeShot(outDir, "01_onboarding_dark.png")
+        }
 
-            // Enter offline local mode -> Onboarding
-            runCatching {
-                composeRule.onNodeWithText("Continue offline on this device").performClick()
-                waitForTextOrTimeout("Skip", timeoutMs = 10_000)
-                sleepAndIdle(900)
-                takeShot(outDir, "02_onboarding.png")
-                composeRule.onNodeWithText("Skip").performClick()
-                sleepAndIdle(1_500)
-            }.onFailure { err ->
-                warnings.add("02_onboarding flow: ${err.message}")
-            }
+        // 2. Main app walkthrough (dark theme, onboarding completed)
+        setPrefs(context, darkTheme = true, onboardingCompleted = true)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitForTextOrTimeout("LedgeKit", timeoutMs = 20_000)
+            sleepAndIdle(1_500)
+            takeShot(outDir, "02_home_dark.png")
 
-            // Ensure Home loaded
-            waitForTextOrTimeout("Home", timeoutMs = 15_000)
-            sleepAndIdle(1_800)
-            takeShot(outDir, "03_home_dark.png")
-
-            // 4. Activity / Calendar tab
-            clickAndCapture(outDir, "04_activity_calendar.png") {
+            // Top-level tabs
+            clickAndCapture(outDir, "03_activity_calendar.png") {
                 composeRule.onNodeWithText("Activity", useUnmergedTree = true).performClick()
             }
-
-            // 5. Budgets & Goals tab
-            clickAndCapture(outDir, "05_budgets_goals.png") {
+            clickAndCapture(outDir, "04_budgets_goals.png") {
                 composeRule.onNodeWithText("Budgets", useUnmergedTree = true).performClick()
             }
-
-            // 6. Analytics / Insights tab
-            clickAndCapture(outDir, "06_analytics_insights.png") {
+            clickAndCapture(outDir, "05_analytics_insights.png") {
                 composeRule.onNodeWithText("Insights", useUnmergedTree = true).performClick()
             }
+            goHomeViaTab()
 
-            // Return to Home to open modals & overlays via real UI buttons
-            runCatching {
-                composeRule.onNodeWithText("Home", useUnmergedTree = true).performClick()
-                sleepAndIdle(1_000)
-            }
-
-            // 7. Add Transaction sheet
-            captureModalFromHome(outDir, "07_add_transaction.png") {
+            // Modals from Home
+            captureModal(outDir, "06_add_transaction.png") {
                 composeRule.onNodeWithContentDescription("Add Transaction").performClick()
             }
-
-            // 8. Ask LedgeKit sheet
-            captureModalFromHome(outDir, "08_ask_ledgekit.png") {
+            captureModal(outDir, "07_ask_ledgekit.png") {
                 composeRule.onNodeWithContentDescription("Ask LedgeKit").performClick()
             }
 
-            // 9. More & Settings
-            clickAndCapture(outDir, "09_settings_more.png") {
+            // More & Settings -> Statement Importer
+            clickAndCapture(outDir, "08_settings_more.png") {
                 composeRule.onNodeWithContentDescription("More & Settings").performClick()
             }
-
-            // 10. Statement Importer (opened from Settings)
-            captureOverlay(outDir, "10_statement_import.png") {
-                composeRule.onNodeWithText("Import Statement", useUnmergedTree = true).performScrollTo().performClick()
+            captureOverlay(outDir, "09_statement_import.png", backCount = 1) {
+                composeRule.onNodeWithText("Import Statement", useUnmergedTree = true).performClick()
             }
 
-            // Return to Home for quick-tool overlays
-            goBackToHome()
+            // Return cleanly to Home tab before tapping Home quick-tool pills
+            returnToHomeTab(instrumentation)
 
-            // 11. Debt Manager
-            captureOverlay(outDir, "11_debt_manager.png") {
-                composeRule.onNodeWithText("Debt Manager", useUnmergedTree = true).performScrollTo().performClick()
+            // Quick-tool overlays from Home
+            captureOverlay(outDir, "10_debt_manager.png", backCount = 1) {
+                clickQuickTool("Debt Manager")
             }
 
-            // 12. Debt Manager -> Add record sheet (exercises 4+ wallet chips visually!)
+            // Debt Manager -> Add Record sheet (visually checks 4+ wallet chip Row!)
             runCatching {
-                composeRule.onNodeWithText("Debt Manager", useUnmergedTree = true).performScrollTo().performClick()
-                sleepAndIdle(1_000)
+                clickQuickTool("Debt Manager")
+                waitForTextOrTimeout("Add record", timeoutMs = 8_000)
+                sleepAndIdle(900)
                 composeRule.onNodeWithText("Add record", useUnmergedTree = true).performClick()
                 sleepAndIdle(1_000)
-                takeShot(outDir, "12_debt_add_sheet.png")
-                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                takeShot(outDir, "11_debt_add_sheet.png")
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
                 sleepAndIdle(600)
-                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-                sleepAndIdle(600)
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                sleepAndIdle(700)
             }.onFailure { err ->
-                warnings.add("12_debt_add_sheet: ${err.message}")
-                goBackToHome()
+                warnings.add("11_debt_add_sheet.png: ${err.message}")
+                Log.w(tag, "Failed 11_debt_add_sheet.png: ${err.message}", err)
+                ensureOnHome(instrumentation)
             }
 
-            // 13. Recurring Bills
-            captureOverlay(outDir, "13_recurring_bills.png") {
-                composeRule.onNodeWithText("Recurring", useUnmergedTree = true).performScrollTo().performClick()
+            captureOverlay(outDir, "12_recurring_bills.png", backCount = 1) {
+                clickQuickTool("Recurring")
             }
-
-            // 14. Split Bills
-            captureOverlay(outDir, "14_split_bills.png") {
-                composeRule.onNodeWithText("Split", useUnmergedTree = true).performScrollTo().performClick()
+            captureOverlay(outDir, "13_split_bills.png", backCount = 1) {
+                clickQuickTool("Split")
             }
-
-            // 15. Mileage Calculator
-            captureOverlay(outDir, "15_mileage.png") {
-                composeRule.onNodeWithText("Mileage", useUnmergedTree = true).performScrollTo().performClick()
+            captureOverlay(outDir, "14_mileage.png", backCount = 1) {
+                clickQuickTool("Mileage")
             }
-
-            // 16. Weight Tracker
-            captureOverlay(outDir, "16_weight_tracker.png") {
-                composeRule.onNodeWithText("Weight", useUnmergedTree = true).performScrollTo().performClick()
+            captureOverlay(outDir, "15_weight_tracker.png", backCount = 1) {
+                clickQuickTool("Weight")
             }
-
-            // 17. Net Worth & Business Hub
-            captureOverlay(outDir, "17_business_net_worth.png") {
-                composeRule.onNodeWithText("Net Worth", useUnmergedTree = true).performScrollTo().performClick()
+            captureOverlay(outDir, "16_business_net_worth.png", backCount = 1) {
+                clickQuickTool("Net Worth")
             }
-
-            // 18. OrderVault
-            captureOverlay(outDir, "18_ordervault.png") {
-                composeRule.onNodeWithText("OrderVault", useUnmergedTree = true).performScrollTo().performClick()
+            captureOverlay(outDir, "17_ordervault.png", backCount = 1) {
+                clickQuickTool("OrderVault")
             }
-
-            scenario.close()
         }
 
-        // 19. Capture Light-Theme Home for visual contrast verification
-        context.getSharedPreferences("ledgekit_prefs", Context.MODE_PRIVATE).edit()
-            .putBoolean("dark_theme", false)
-            .putString("user_email", "offline@local")
-            .putBoolean("onboarding_completed", true)
-            .commit()
+        // 3. Light-theme Home & Debt Manager for contrast/status-bar inspection
+        setPrefs(context, darkTheme = false, onboardingCompleted = true)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitForTextOrTimeout("LedgeKit", timeoutMs = 20_000)
+            sleepAndIdle(1_500)
+            takeShot(outDir, "18_home_light.png")
 
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitForTextOrTimeout("Home", timeoutMs = 15_000)
-            sleepAndIdle(1_800)
-            takeShot(outDir, "19_home_light.png")
-            scenario.close()
+            captureOverlay(outDir, "19_debt_manager_light.png", backCount = 1) {
+                clickQuickTool("Debt Manager")
+            }
         }
 
-        // Write summary manifest alongside PNGs
         val summary = buildString {
             appendLine("Captured screenshots (${captured.size}):")
             captured.forEach { appendLine("  - $it") }
@@ -228,20 +185,25 @@ class AppScreenshotsInstrumentedTest {
         File(outDir, "summary.txt").writeText(summary)
         Log.i(tag, summary)
 
-        assertTrue("Expected at least 10 screenshots, got ${captured.size}: $captured", captured.size >= 10)
+        assertTrue("Expected at least 15 screenshots, got ${captured.size}: $captured", captured.size >= 15)
+    }
+
+    private fun setPrefs(context: Context, darkTheme: Boolean, onboardingCompleted: Boolean) {
+        context.getSharedPreferences("ledgekit_prefs", Context.MODE_PRIVATE).edit()
+            .putBoolean("dark_theme", darkTheme)
+            .putBoolean("biometric_lock_enabled", false)
+            .putBoolean("flag_secure_enabled", false)
+            .putBoolean("onboarding_completed", onboardingCompleted)
+            .putString("user_name", "Demo User")
+            .putString("user_email", "offline@local")
+            .commit()
     }
 
     private fun seedSyntheticData(context: Context, darkTheme: Boolean) {
         val now = System.currentTimeMillis()
         val day = 86_400_000L
 
-        context.getSharedPreferences("ledgekit_prefs", Context.MODE_PRIVATE).edit()
-            .putBoolean("dark_theme", darkTheme)
-            .putBoolean("biometric_lock_enabled", false)
-            .putBoolean("flag_secure_enabled", false)
-            .putString("user_name", "Demo User")
-            .commit()
-
+        setPrefs(context, darkTheme = darkTheme, onboardingCompleted = true)
         FeatureFlagsStore.setMileageModuleEnabled(context, true)
         FeatureFlagsStore.setWeightTrackerEnabled(context, true)
         FeatureFlagsStore.setDebtInExpenseTrackerEnabled(context, true)
@@ -249,8 +211,6 @@ class AppScreenshotsInstrumentedTest {
         runBlocking {
             val db = AppDatabase.getInstance(context)
             val dao = db.dao()
-
-            // Clear any prior rows cleanly if reusing emulator state
             db.clearAllTables()
 
             val wPersonal = dao.insertWallet(
@@ -352,7 +312,6 @@ class AppScreenshotsInstrumentedTest {
             WeightTrackerStore.upsertEntrySuspend(context, WeightEntry(personName = "Demo User", dateMillis = now - 7 * day, weightKg = 73.6))
             WeightTrackerStore.upsertEntrySuspend(context, WeightEntry(personName = "Demo User", dateMillis = now - 1 * day, weightKg = 73.1))
 
-            // Seed Debt Manager (synthetic people)
             DebtManagerStore.savePeople(context, emptyList())
             val p1 = DebtManagerStore.addRecord(
                 context = context,
@@ -379,10 +338,37 @@ class AppScreenshotsInstrumentedTest {
         }
     }
 
+    private fun clickQuickTool(label: String) {
+        composeRule.onNodeWithText(label, useUnmergedTree = true).performScrollTo().performClick()
+    }
+
+    private fun goHomeViaTab() {
+        runCatching {
+            composeRule.onNodeWithText("Home", useUnmergedTree = true).performClick()
+            sleepAndIdle(900)
+        }
+    }
+
+    private fun returnToHomeTab(instrumentation: android.app.Instrumentation) {
+        if (!hasNodeWithText("Home")) {
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            sleepAndIdle(800)
+        }
+        goHomeViaTab()
+    }
+
+    private fun ensureOnHome(instrumentation: android.app.Instrumentation) {
+        repeat(2) {
+            if (hasNodeWithText("LedgeKit") && hasNodeWithText("OrderVault")) return
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            sleepAndIdle(700)
+        }
+    }
+
     private fun clickAndCapture(outDir: File, fileName: String, action: () -> Unit) {
         runCatching {
             action()
-            sleepAndIdle(1_200)
+            sleepAndIdle(1_100)
             takeShot(outDir, fileName)
         }.onFailure { err ->
             warnings.add("$fileName: ${err.message}")
@@ -390,13 +376,13 @@ class AppScreenshotsInstrumentedTest {
         }
     }
 
-    private fun captureModalFromHome(outDir: File, fileName: String, action: () -> Unit) {
+    private fun captureModal(outDir: File, fileName: String, action: () -> Unit) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         runCatching {
             action()
-            sleepAndIdle(1_200)
+            sleepAndIdle(1_100)
             takeShot(outDir, fileName)
-            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             sleepAndIdle(700)
         }.onFailure { err ->
             warnings.add("$fileName: ${err.message}")
@@ -404,28 +390,20 @@ class AppScreenshotsInstrumentedTest {
         }
     }
 
-    private fun captureOverlay(outDir: File, fileName: String, action: () -> Unit) {
+    private fun captureOverlay(outDir: File, fileName: String, backCount: Int, action: () -> Unit) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         runCatching {
             action()
             sleepAndIdle(1_300)
             takeShot(outDir, fileName)
-            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-            sleepAndIdle(700)
+            repeat(backCount) {
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                sleepAndIdle(700)
+            }
         }.onFailure { err ->
             warnings.add("$fileName: ${err.message}")
             Log.w(tag, "Failed $fileName: ${err.message}", err)
-            goBackToHome()
-        }
-    }
-
-    private fun goBackToHome() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        repeat(3) {
-            if (hasNodeWithText("Debt Manager") || hasNodeWithText("OrderVault")) return
-            runCatching { composeRule.onNodeWithText("Home", useUnmergedTree = true).performClick() }
-                .onFailure { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
-            sleepAndIdle(600)
+            ensureOnHome(instrumentation)
         }
     }
 
