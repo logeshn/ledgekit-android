@@ -55,6 +55,6 @@ class DebtManagerStoreTest {
         assertEquals(-400000L, stats.netPaise)
         assertEquals(400000L, stats.remainingPaise)
         assertEquals(0L, stats.settledPaise)
-        assertEquals(0, stats.settledPercent)
+        assertEquals(0, stats.progressPct)
     }
 }
