@@ -1,10 +1,8 @@
 package com.ledgekit.app.ui.screens
 
 import android.annotation.SuppressLint
-import android.app.Dialog
 import android.content.Context
 import android.graphics.Bitmap
-import android.os.Message
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
@@ -71,8 +69,8 @@ internal fun OrderVaultWebView(
                 )
                 cm.setAcceptThirdPartyCookies(this, true)
                 settings.javaScriptEnabled = true
-                settings.javaScriptCanOpenWindowsAutomatically = true
-                settings.setSupportMultipleWindows(true)
+                settings.javaScriptCanOpenWindowsAutomatically = false
+                settings.setSupportMultipleWindows(false)
                 settings.domStorageEnabled = true
                 settings.databaseEnabled = true
                 // Hardened: no geolocation, no file/content access, no mixed content.
@@ -140,83 +138,6 @@ internal fun OrderVaultWebView(
                     ) {
                         // Never auto-grant location to web content.
                         callback?.invoke(origin, false, false)
-                    }
-
-                    override fun onCreateWindow(
-                        view: WebView?,
-                        isDialog: Boolean,
-                        isUserGesture: Boolean,
-                        resultMsg: Message?
-                    ): Boolean {
-                        val parentCtx = view?.context ?: return false
-                        val dialog = Dialog(parentCtx, android.R.style.Theme_DeviceDefault_Light_NoActionBar)
-                        val popupWebView = WebView(parentCtx).apply {
-                            layoutParams = ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
-                            )
-                            val pcm = CookieManager.getInstance()
-                            pcm.setAcceptCookie(true)
-                            pcm.setAcceptThirdPartyCookies(this, true)
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.databaseEnabled = true
-                            settings.setGeolocationEnabled(false)
-                            settings.javaScriptCanOpenWindowsAutomatically = false
-                            settings.setSupportMultipleWindows(false)
-                            settings.allowContentAccess = false
-                            settings.allowFileAccess = false
-                            settings.allowFileAccessFromFileURLs = false
-                            settings.allowUniversalAccessFromFileURLs = false
-                            settings.safeBrowsingEnabled = true
-                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                            settings.useWideViewPort = true
-                            settings.loadWithOverviewMode = true
-                            settings.textZoom = 100
-                            settings.userAgentString = view.settings.userAgentString
-
-                            webChromeClient = object : WebChromeClient() {
-                                override fun onGeolocationPermissionsShowPrompt(
-                                    origin: String?,
-                                    callback: GeolocationPermissions.Callback?
-                                ) {
-                                    callback?.invoke(origin, false, false)
-                                }
-
-                                override fun onCloseWindow(window: WebView?) {
-                                    CookieManager.getInstance().flush()
-                                    if (dialog.isShowing) dialog.dismiss()
-                                }
-                            }
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldOverrideUrlLoading(
-                                    v: WebView?,
-                                    req: WebResourceRequest?
-                                ): Boolean {
-                                    val u = req?.url?.toString() ?: return false
-                                    // HTTPS only; block intent://, tel:, file:, etc.
-                                    if (!u.startsWith("https://")) {
-                                        return true
-                                    }
-                                    return false
-                                }
-
-                                override fun onPageFinished(v: WebView?, url: String?) {
-                                    super.onPageFinished(v, url)
-                                    CookieManager.getInstance().flush()
-                                }
-                            }
-                        }
-                        dialog.setContentView(popupWebView)
-                        dialog.setOnDismissListener {
-                            CookieManager.getInstance().flush()
-                            popupWebView.destroy()
-                        }
-                        dialog.show()
-                        val transport = resultMsg?.obj as? WebView.WebViewTransport
-                        transport?.webView = popupWebView
-                        resultMsg?.sendToTarget()
-                        return true
                     }
                 }
                 webViewClient = object : WebViewClient() {

@@ -55,13 +55,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
@@ -89,10 +83,8 @@ internal fun StatementImportEmptyView(
     onScanGmail: () -> Unit,
     onLoadLiveCaptured: (List<ParsedStatementEntry>, Set<String>) -> Unit
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val primarySoft = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-    val dashColor = primary.copy(alpha = 0.34f)
-    val formats = remember { listOf("PDF", "CSV", "Excel (.xlsx)", "TSV", "HTML") }
+    val cs = LedgeKitDesign.colors
+    val formats = remember { listOf("PDF", "CSV", "XLSX", "TSV", "HTML") }
 
     Column(
         modifier = modifier
@@ -111,135 +103,110 @@ internal fun StatementImportEmptyView(
             )
         }
 
-        // Hero Statement Upload Card
+        // Editorial Statement Upload Card (aligned with LedgeKitDesign tokens)
         Surface(
-            shape = RoundedCornerShape(26.dp),
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier
-                .fillMaxWidth()
-                .drawBehind {
-                    val strokePx = 1.5.dp.toPx()
-                    val radiusPx = 26.dp.toPx()
-                    drawRoundRect(
-                        color = dashColor,
-                        cornerRadius = CornerRadius(radiusPx, radiusPx),
-                        style = Stroke(
-                            width = strokePx,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f)
-                        )
-                    )
-                }
+            shape = RoundedCornerShape(22.dp),
+            color = cs.surfacePrimary,
+            border = BorderStroke(1.dp, cs.borderPrimary),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(primarySoft.copy(alpha = 0.35f), Color.Transparent)
-                        )
-                    )
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = cs.actionPrimary.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, cs.actionPrimary.copy(alpha = 0.24f)),
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.UploadFile,
+                                contentDescription = null,
+                                tint = cs.actionPrimary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Import a statement",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = cs.textPrimary
+                        )
+                        Text(
+                            text = "Bank, card, UPI, or Pluxee exports",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.textSecondary
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Duplicates are flagged automatically, and every entry waits for your review before entering the ledger.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.textSecondary
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    formats.forEach { label ->
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = cs.surfaceSecondary,
+                            border = BorderStroke(1.dp, cs.borderPrimary)
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = cs.textSecondary,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = onPickFile,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = cs.actionPrimary,
+                        contentColor = Color.White
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .height(50.dp)
                 ) {
-                    // Layered Document Emblem
-                    Box(
-                        modifier = Modifier.size(64.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(58.dp)
-                                .rotate(7f)
-                                .background(primarySoft.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = primarySoft,
-                            border = BorderStroke(1.dp, primary.copy(alpha = 0.25f)),
-                            modifier = Modifier.size(56.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.UploadFile,
-                                    contentDescription = null,
-                                    tint = primary,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        text = "Import a bank or UPI statement",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        textAlign = TextAlign.Center
+                    Icon(
+                        Icons.Default.UploadFile,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Duplicates are flagged automatically, and you review every entry before it's added.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(14.dp))
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        formats.forEach { label ->
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(18.dp))
-                    Button(
-                        onClick = onPickFile,
-                        shape = RoundedCornerShape(16.dp),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.UploadFile,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Choose statement file",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = "Works with SBI, HDFC, ICICI, Google Pay, BHIM, PhonePe, Paytm, CRED & Amazon Pay",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
-                        textAlign = TextAlign.Center
+                        text = "Choose statement file",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
                     )
                 }
+
+                Text(
+                    text = "Works with SBI, HDFC, ICICI, Pluxee, Google Pay, PhonePe, Paytm & CRED",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.textTertiary
+                )
             }
         }
 
@@ -251,17 +218,17 @@ internal fun StatementImportEmptyView(
             QuickImportSourceCard(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Default.Email,
-                iconTint = LedgeKitDesign.colors.textInfo,
-                iconBg = LedgeKitDesign.colors.textInfo.copy(alpha = 0.12f),
+                iconTint = cs.textSuccess,
+                iconBg = cs.surfaceSuccessSubtle,
                 title = "Scan Gmail",
-                subtitle = "Bank alerts & order receipts",
+                subtitle = "Bank, Pluxee & order receipts",
                 onClick = onScanGmail
             )
             QuickImportSourceCard(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Default.ContentPaste,
-                iconTint = primary,
-                iconBg = primarySoft,
+                iconTint = cs.actionPrimary,
+                iconBg = cs.actionPrimary.copy(alpha = 0.12f),
                 title = "Paste text",
                 subtitle = "Copied SMS, email or rows",
                 onClick = onPasteText
@@ -303,11 +270,12 @@ private fun QuickImportSourceCard(
     subtitle: String,
     onClick: () -> Unit
 ) {
+    val cs = LedgeKitDesign.colors
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        shape = RoundedCornerShape(20.dp),
+        color = cs.surfacePrimary,
+        border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = modifier
     ) {
         Column(
@@ -668,47 +636,112 @@ internal fun GmailScanDialog(
     onDismiss: () -> Unit,
     onStartScan: (Int) -> Unit
 ) {
+    val cs = LedgeKitDesign.colors
     var selectedDays by remember { mutableIntStateOf(30) }
-    val options = listOf(7 to "Last 7 days", 30 to "Last 30 days", 90 to "Last 90 days")
+    val options = listOf(7 to "7 days", 30 to "30 days", 90 to "90 days")
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Email, contentDescription = null) },
-        title = { Text("Scan Gmail Transactions", fontWeight = FontWeight.Bold) },
+        shape = RoundedCornerShape(24.dp),
+        containerColor = cs.surfacePrimary,
+        titleContentColor = cs.textPrimary,
+        textContentColor = cs.textSecondary,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = cs.surfaceSuccessSubtle,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Email,
+                            contentDescription = null,
+                            tint = cs.textSuccess,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = "Scan Gmail Transactions",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = cs.textPrimary
+                )
+            }
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Reads bank, credit card, UPI, and order receipt emails directly on your device using read-only Gmail access.",
+                    text = "Reads bank, credit card, UPI, Pluxee, and order receipt emails on your device using read-only Gmail access.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = cs.textSecondary
                 )
-                Text(
-                    text = "Nothing is added automatically — you review, split, tag, and approve every entry first.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = cs.surfaceSecondary,
+                    border = BorderStroke(1.dp, cs.borderPrimary),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Nothing is added automatically — you review, split, tag, and approve every entry first.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = cs.textPrimary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     options.forEach { (days, label) ->
-                        FilterChip(
-                            selected = selectedDays == days,
+                        val isSelected = selectedDays == days
+                        Surface(
                             onClick = { selectedDays = days },
-                            label = { Text(label, fontSize = 12.sp) }
-                        )
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) cs.actionPrimary else cs.surfaceSecondary,
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (isSelected) cs.actionPrimary else cs.borderPrimary
+                            ),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) Color.White else cs.textSecondary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
                     }
                 }
             }
         },
         confirmButton = {
-            Button(onClick = { onStartScan(selectedDays) }) {
-                Text("Scan Gmail")
+            Button(
+                onClick = { onStartScan(selectedDays) },
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = cs.actionPrimary,
+                    contentColor = Color.White
+                )
+            ) {
+                Text("Scan Gmail", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text("Cancel", color = cs.textSecondary, fontWeight = FontWeight.SemiBold)
             }
         }
     )

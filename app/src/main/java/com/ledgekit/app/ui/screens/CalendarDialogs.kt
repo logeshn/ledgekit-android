@@ -42,6 +42,9 @@ internal fun CalendarCategoryFilterDialog(
     onDismiss: () -> Unit
 ) {
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Filter by Category") },
         text = {
@@ -80,6 +83,9 @@ internal fun CalendarBulkCategoryDialog(
     onDismiss: () -> Unit
 ) {
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Move $selectedCount Transactions") },
         text = {

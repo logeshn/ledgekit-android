@@ -206,6 +206,9 @@ internal fun SettingsEditNameDialog(
         )
     }
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Your Display Name", fontWeight = FontWeight.Bold) },
         text = {
@@ -238,6 +241,9 @@ internal fun SettingsMergeCategoriesDialog(
     var fromId by remember { mutableStateOf(state.categories.firstOrNull()?.id ?: 0L) }
     var toId by remember { mutableStateOf(state.categories.lastOrNull()?.id ?: 0L) }
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Merge Overlapping Categories") },
         text = {
@@ -276,6 +282,9 @@ internal fun SettingsCurrencyPickerDialog(
     onDismiss: () -> Unit
 ) {
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Display Currency") },
         text = {
@@ -333,6 +342,9 @@ internal fun SettingsFxTableDialog(
         }
     }
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Offline FX Rates (1 Unit → ₹)") },
         text = {
@@ -399,6 +411,9 @@ internal fun SettingsBackupPassphraseDialog(
     var pass2 by remember { mutableStateOf("") }
     var errMsg by remember { mutableStateOf<String?>(null) }
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Drive Backup Passphrase") },
         text = {
@@ -478,6 +493,9 @@ internal fun SettingsConfirmRestoreDialog(
     onDismiss: () -> Unit
 ) {
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(body) },

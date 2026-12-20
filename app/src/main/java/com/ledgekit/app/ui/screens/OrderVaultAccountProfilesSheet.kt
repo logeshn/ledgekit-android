@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.PersonAdd
@@ -33,6 +34,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -68,7 +70,25 @@ internal fun OrderVaultAccountProfilesSheet(
     onSignOutForNewAccount: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var labelInput by remember(platform, profiles.size) {
+    val currentLiveCookies = remember(platform, currentPageUrl, profiles) {
+        OrderVaultAccountProfileStore.captureCurrentSessionCookies(platform, extraUrl = currentPageUrl)
+    }
+    val matchingSavedProfile = remember(profiles, currentLiveCookies) {
+        if (currentLiveCookies.isEmpty()) {
+            null
+        } else {
+            profiles.firstOrNull { saved ->
+                saved.cookiesByOrigin.isNotEmpty() &&
+                    saved.cookiesByOrigin.any { (origin, cookie) ->
+                        currentLiveCookies[origin] == cookie
+                    }
+            }
+        }
+    }
+    var justSavedLabel by remember(platform) { mutableStateOf<String?>(null) }
+    var forceShowSaveForm by remember(platform) { mutableStateOf(false) }
+    val showSaveCard = forceShowSaveForm || (justSavedLabel == null && matchingSavedProfile == null)
+    var labelInput by remember(platform, showSaveCard, profiles.size) {
         mutableStateOf("Account ${profiles.size + 1}")
     }
     val cs = LedgeKitDesign.colors
@@ -97,63 +117,109 @@ internal fun OrderVaultAccountProfilesSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            // Save Current Session Card
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+            // Save Current Session Card (hidden automatically once current session is saved)
+            if (showSaveCard) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = cs.surfacePrimary,
+                    border = BorderStroke(1.dp, cs.borderPrimary),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = "Save current ${platform.label} login",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        OutlinedTextField(
-                            value = labelInput,
-                            onValueChange = { labelInput = it.take(28) },
-                            label = { Text("Account label") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
+                        Text(
+                            text = "Save current ${platform.label} login",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.textPrimary
                         )
-                        FilledTonalButton(
-                            onClick = {
-                                val created = OrderVaultAccountProfileStore.createProfileFromCurrentSession(
-                                    platform = platform,
-                                    label = labelInput
-                                )
-                                if (created == null) {
-                                    Toast.makeText(
-                                        context,
-                                        "No active ${platform.label} login cookies found — sign in first.",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                } else {
-                                    val updated = OrderVaultAccountProfileStore.saveProfile(context, created)
-                                    onProfilesChanged(updated)
-                                    Toast.makeText(
-                                        context,
-                                        "Saved \"${created.label}\" for ${platform.label}",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.height(52.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text("Save", fontWeight = FontWeight.Bold)
+                            OutlinedTextField(
+                                value = labelInput,
+                                onValueChange = { labelInput = it.take(28) },
+                                label = { Text("Account label") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                            FilledTonalButton(
+                                onClick = {
+                                    val created = OrderVaultAccountProfileStore.createProfileFromCurrentSession(
+                                        platform = platform,
+                                        label = labelInput,
+                                        ordersUrl = currentPageUrl
+                                    )
+                                    if (created == null) {
+                                        Toast.makeText(
+                                            context,
+                                            "No active ${platform.label} login cookies found — sign in first.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    } else {
+                                        val updated = OrderVaultAccountProfileStore.saveProfile(context, created)
+                                        onProfilesChanged(updated)
+                                        justSavedLabel = created.label
+                                        forceShowSaveForm = false
+                                        Toast.makeText(
+                                            context,
+                                            "Saved \"${created.label}\" for ${platform.label}",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.height(52.dp)
+                            ) {
+                                Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Save", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            } else {
+                val activeLabel = justSavedLabel ?: matchingSavedProfile?.label ?: "Saved account"
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = cs.surfaceSuccessSubtle,
+                    border = BorderStroke(1.dp, cs.borderSuccess.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = cs.textSuccess,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Current session saved as $activeLabel",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = cs.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        TextButton(onClick = { forceShowSaveForm = true }) {
+                            Text("Save new", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

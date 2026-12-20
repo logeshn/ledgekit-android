@@ -67,15 +67,28 @@ object OrderVaultAccountProfileStore {
         return remaining.filter { it.platformName.equals(platform.name, ignoreCase = true) }
     }
 
-    fun captureCurrentSessionCookies(platform: VaultPlatform): Map<String, String> {
+    fun captureCurrentSessionCookies(
+        platform: VaultPlatform,
+        extraUrl: String = ""
+    ): Map<String, String> {
         val cm = CookieManager.getInstance()
         val captured = LinkedHashMap<String, String>()
+        val origins = LinkedHashSet<String>()
         for (domain in platformDomains(platform)) {
-            for (origin in listOf("https://$domain", "https://www.$domain")) {
-                val cookie = runCatching { cm.getCookie(origin).orEmpty().trim() }.getOrDefault("")
-                if (cookie.isNotEmpty()) {
-                    captured[origin] = cookie
-                }
+            origins.add("https://$domain")
+            origins.add("https://www.$domain")
+        }
+        val cleanExtra = extraUrl.trim()
+        if (cleanExtra.startsWith("https://", ignoreCase = true)) {
+            val host = cleanExtra.removePrefix("https://").substringBefore("/").substringBefore("?").lowercase()
+            if (host.isNotEmpty() && platformDomains(platform).any { host == it || host.endsWith(".$it") }) {
+                origins.add("https://$host")
+            }
+        }
+        for (origin in origins) {
+            val cookie = runCatching { cm.getCookie(origin).orEmpty().trim() }.getOrDefault("")
+            if (cookie.isNotEmpty()) {
+                captured[origin] = cookie
             }
         }
         return captured
@@ -86,11 +99,18 @@ object OrderVaultAccountProfileStore {
         label: String,
         ordersUrl: String = ""
     ): VaultAccountProfile? {
-        val cookies = captureCurrentSessionCookies(platform)
+        val cookies = captureCurrentSessionCookies(platform, extraUrl = ordersUrl)
         if (cookies.isEmpty()) return null
-        val cleanUrl = ordersUrl.trim().takeIf {
+        val trimmedUrl = ordersUrl.trim()
+        val lowerUrl = trimmedUrl.lowercase()
+        val isAuthPage = lowerUrl.contains("/login") || lowerUrl.contains("/signin") || lowerUrl.contains("/auth/")
+        val cleanUrl = trimmedUrl.takeIf {
             it.startsWith("https://", ignoreCase = true) &&
-                (it.contains("/ordering", ignoreCase = true) || it.contains("/orders", ignoreCase = true))
+                (
+                    lowerUrl.contains("/ordering") ||
+                        lowerUrl.contains("/orders") ||
+                        (platform == VaultPlatform.PLUXEE && !isAuthPage)
+                    )
         }.orEmpty()
         return VaultAccountProfile(
             id = UUID.randomUUID().toString(),

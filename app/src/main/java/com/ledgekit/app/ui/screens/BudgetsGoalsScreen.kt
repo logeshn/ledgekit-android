@@ -421,6 +421,9 @@ fun BudgetsGoalsScreen(
         var selectedCategoryId by remember { mutableStateOf<Long?>(null) }
         val expenseCategories = remember(state.categories) { state.categories.filter { !it.isIncome } }
         AlertDialog(
+            containerColor = LedgeKitDesign.colors.surfacePrimary,
+            titleContentColor = LedgeKitDesign.colors.textPrimary,
+            textContentColor = LedgeKitDesign.colors.textSecondary,
             onDismissRequest = { showBudgetDialog = false },
             title = { Text("New Monthly Budget") },
             text = {
@@ -469,6 +472,9 @@ fun BudgetsGoalsScreen(
         var name by remember { mutableStateOf("") }
         var target by remember { mutableStateOf("") }
         AlertDialog(
+            containerColor = LedgeKitDesign.colors.surfacePrimary,
+            titleContentColor = LedgeKitDesign.colors.textPrimary,
+            textContentColor = LedgeKitDesign.colors.textSecondary,
             onDismissRequest = { showGoalDialog = false },
             title = { Text("New Savings Goal") },
             text = {

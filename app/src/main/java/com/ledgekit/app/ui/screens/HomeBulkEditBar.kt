@@ -247,6 +247,9 @@ internal fun HomeBulkEditBar(
 
     if (showBudgetDialog) {
         AlertDialog(
+            containerColor = LedgeKitDesign.colors.surfacePrimary,
+            titleContentColor = LedgeKitDesign.colors.textPrimary,
+            textContentColor = LedgeKitDesign.colors.textSecondary,
             onDismissRequest = { showBudgetDialog = false },
             title = { Text("Budget Inclusion (${selectedIds.size})") },
             text = { Text("Exclude or include these ${selectedIds.size} transactions in monthly budget calculations using #nobudget.") },
@@ -343,6 +346,9 @@ private fun BulkCategoryPickerDialog(
     }
 
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Change Category ($count)") },
         text = {
@@ -412,6 +418,9 @@ private fun BulkTagDialog(
 ) {
     var tagInput by remember { mutableStateOf("") }
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Bulk Tag ($count)") },
         text = {
@@ -466,6 +475,9 @@ private fun BulkWalletDialog(
     onPick: (Long) -> Unit
 ) {
     AlertDialog(
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        titleContentColor = LedgeKitDesign.colors.textPrimary,
+        textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
         title = { Text("Move $count to Wallet") },
         text = {

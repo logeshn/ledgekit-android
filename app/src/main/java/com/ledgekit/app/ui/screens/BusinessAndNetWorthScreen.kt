@@ -547,6 +547,9 @@ fun BusinessAndNetWorthScreen(
         var amountStr by remember { mutableStateOf("") }
         var partyType by remember { mutableStateOf(KhataPartyType.CUSTOMER) }
         AlertDialog(
+            containerColor = LedgeKitDesign.colors.surfacePrimary,
+            titleContentColor = LedgeKitDesign.colors.textPrimary,
+            textContentColor = LedgeKitDesign.colors.textSecondary,
             onDismissRequest = { showAddKhataDialog = false },
             title = { Text("Add Khata Entry") },
             text = {
@@ -598,6 +601,9 @@ fun BusinessAndNetWorthScreen(
         var qtyStr by remember { mutableStateOf("10") }
         var costStr by remember { mutableStateOf("") }
         AlertDialog(
+            containerColor = LedgeKitDesign.colors.surfacePrimary,
+            titleContentColor = LedgeKitDesign.colors.textPrimary,
+            textContentColor = LedgeKitDesign.colors.textSecondary,
             onDismissRequest = { showAddInventoryDialog = false },
             title = { Text("Add Stock Item") },
             text = {

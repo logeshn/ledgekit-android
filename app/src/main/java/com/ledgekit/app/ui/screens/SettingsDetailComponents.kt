@@ -129,7 +129,34 @@ internal fun EditDataDetailContent(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("Manage ${section.label}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        val cs = LedgeKitDesign.colors
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Manage ${section.label}",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = cs.textPrimary
+            )
+            if (section == EditDataSection.ACCOUNTS) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = cs.surfaceSecondary,
+                    border = BorderStroke(1.dp, cs.borderPrimary)
+                ) {
+                    Text(
+                        text = "${state.wallets.size} active",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cs.textSecondary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
 
         val displaySym = state.totalBalanceCurrencySymbol.ifBlank { "₹" }
         val walletCurrencyById = remember(state.wallets) {
@@ -139,47 +166,182 @@ internal fun EditDataDetailContent(
             EditDataSection.ACCOUNTS -> {
                 var newName by remember { mutableStateOf("") }
                 var newBal by remember { mutableStateOf("0") }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text("Account Name") }, singleLine = true, modifier = Modifier.weight(1.4f))
-                    OutlinedTextField(value = newBal, onValueChange = { newBal = it }, label = { Text("Opening $displaySym") }, singleLine = true, modifier = Modifier.weight(0.85f))
-                    Button(onClick = {
-                        if (newName.isNotBlank()) {
-                            val parsedBal = newBal.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
-                            onAddWallet(newName.trim(), parsedBal, 0xFF6366F1L)
-                            newName = ""; newBal = "0"
+                var editingWalletId by remember { mutableStateOf<Long?>(null) }
+
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = cs.surfaceSecondary,
+                    border = BorderStroke(1.dp, cs.borderPrimary),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Add account",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.textPrimary
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = newName,
+                                onValueChange = { newName = it },
+                                label = { Text("Account name") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1.35f)
+                            )
+                            OutlinedTextField(
+                                value = newBal,
+                                onValueChange = { newBal = it },
+                                label = { Text("Opening $displaySym") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(0.9f)
+                            )
                         }
-                    }) { Text("Add") }
+                        Button(
+                            onClick = {
+                                if (newName.isNotBlank()) {
+                                    val parsedBal = newBal.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
+                                    onAddWallet(newName.trim(), parsedBal, 0xFF2F66E8L)
+                                    newName = ""
+                                    newBal = "0"
+                                }
+                            },
+                            enabled = newName.isNotBlank(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = cs.actionPrimary,
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier.fillMaxWidth().height(44.dp)
+                        ) {
+                            Text("Add account", fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
-                val cs = LedgeKitDesign.colors
-                LazyColumn(modifier = Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     items(state.wallets, key = { "w_${it.id}" }) { w ->
                         var editName by remember(w.id, w.name) { mutableStateOf(w.name) }
+                        val isEditing = editingWalletId == w.id
                         val wSym = walletCurrencyById[w.id] ?: displaySym
                         val wBal = state.walletBalance(w)
+                        val accentColor = Color(w.colorHex)
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(18.dp),
                             color = cs.surfacePrimary,
-                            border = BorderStroke(1.dp, cs.borderPrimary),
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (isEditing) cs.actionPrimary else cs.borderPrimary
+                            ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "Live balance",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = cs.textSecondary
-                                    )
-                                    Text(
-                                        text = formatINR(wBal, wSym),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        color = if (wBal >= 0.0) cs.textPrimary else cs.textError
-                                    )
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = accentColor.copy(alpha = 0.14f),
+                                            modifier = Modifier.size(38.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.AccountBalanceWallet,
+                                                    contentDescription = null,
+                                                    tint = accentColor,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                text = w.name,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = cs.textPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "Live balance: ${formatINR(wBal, wSym)}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (wBal >= 0.0) cs.textSecondary else cs.textError
+                                            )
+                                        }
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(onClick = {
+                                            editingWalletId = if (isEditing) null else w.id
+                                        }) {
+                                            Icon(
+                                                imageVector = Icons.Default.Edit,
+                                                contentDescription = "Rename ${w.name}",
+                                                tint = if (isEditing) cs.actionPrimary else cs.iconSecondary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        IconButton(onClick = { onDeleteWallet(w.id) }) {
+                                            Icon(
+                                                imageVector = Icons.Default.DeleteOutline,
+                                                contentDescription = "Delete ${w.name}",
+                                                tint = cs.textError,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
                                 }
-                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedTextField(value = editName, onValueChange = { editName = it }, singleLine = true, modifier = Modifier.weight(1f))
-                                    TextButton(onClick = { if (editName.isNotBlank()) onUpdateWallet(w.copy(name = editName.trim())) }) { Text("Save") }
-                                    IconButton(onClick = { onDeleteWallet(w.id) }) { Icon(Icons.Default.DeleteOutline, contentDescription = "Delete") }
+                                if (isEditing) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        OutlinedTextField(
+                                            value = editName,
+                                            onValueChange = { editName = it },
+                                            label = { Text("Account name") },
+                                            singleLine = true,
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Button(
+                                            onClick = {
+                                                if (editName.isNotBlank()) {
+                                                    onUpdateWallet(w.copy(name = editName.trim()))
+                                                    editingWalletId = null
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = cs.actionPrimary,
+                                                contentColor = Color.White
+                                            )
+                                        ) {
+                                            Text("Save", fontWeight = FontWeight.Bold)
+                                        }
+                                    }
                                 }
                             }
                         }

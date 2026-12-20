@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -399,8 +401,15 @@ fun StatementImportScreen(
     val skippedCount = remember(items) { items.count { it.matchStatus == StatementMatchStatus.SKIPPED_STATUS } }
 
     Scaffold(
+        containerColor = LedgeKitDesign.colors.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = LedgeKitDesign.colors.background,
+                    titleContentColor = LedgeKitDesign.colors.textPrimary,
+                    navigationIconContentColor = LedgeKitDesign.colors.textPrimary,
+                    actionIconContentColor = LedgeKitDesign.colors.textSecondary
+                ),
                 title = {
                     Column {
                         Text(
@@ -430,7 +439,8 @@ fun StatementImportScreen(
                     if (items.isEmpty()) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                            color = LedgeKitDesign.colors.surfacePrimary,
+                            border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                             modifier = Modifier.padding(end = 12.dp)
                         ) {
                             Row(
@@ -441,14 +451,14 @@ fun StatementImportScreen(
                                 Icon(
                                     imageVector = Icons.Default.Shield,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = LedgeKitDesign.colors.textSuccess,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
                                     text = "On-device",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = LedgeKitDesign.colors.textSecondary
                                 )
                             }
                         }
