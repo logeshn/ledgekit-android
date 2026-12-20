@@ -180,12 +180,14 @@ object StatementImportParser {
         val bankEntries = BankAccountStatementParser.parse(cleaned, sourceLabel, zoneId)
         if (bankEntries.isNotEmpty()) return StatementParseResult(sourceLabel, bankEntries)
 
-        // Strategy 2: Single-line tabular PDF/text rows (BHIM PDF, Bank PDFs)
+        // Strategy 2 & 3: Compare single-line tabular rows vs multi-line blocks (mixed PDFs like ICICI CC
+        // have mostly multi-line wrapped rows plus 1-2 single-line rows like BBPS Payment received).
         val tabularEntries = parseTabularTextRows(cleaned, sourceLabel, zoneId)
-        if (tabularEntries.isNotEmpty()) return StatementParseResult(sourceLabel, tabularEntries)
-
-        // Strategy 3: Multi-line payment app blocks (Google Pay PDF, PhonePe PDF, Paytm PDF)
         val blockEntries = parseMultiLineBlocks(cleaned, sourceLabel, zoneId)
+        if (blockEntries.isNotEmpty() && blockEntries.size > tabularEntries.size) {
+            return StatementParseResult(sourceLabel, blockEntries)
+        }
+        if (tabularEntries.isNotEmpty()) return StatementParseResult(sourceLabel, tabularEntries)
         if (blockEntries.isNotEmpty()) return StatementParseResult(sourceLabel, blockEntries)
 
         // Strategy 4: Universal heuristic fallback for arbitrary text/SMS/email dumps
@@ -237,7 +239,11 @@ object StatementImportParser {
         for (i in 0 until scanLimit) {
             val lineText = lines[i]
             if (SUMMARY_META_REGEX.containsMatchIn(lineText) &&
-                !lineText.contains("transaction date", ignoreCase = true)
+                !lineText.contains("transaction date", ignoreCase = true) &&
+                !lineText.contains("narration", ignoreCase = true) &&
+                !lineText.contains("description", ignoreCase = true) &&
+                !lineText.contains("withdrawal", ignoreCase = true) &&
+                !lineText.contains("details", ignoreCase = true)
             ) {
                 continue
             }
@@ -402,8 +408,9 @@ object StatementImportParser {
         val amountPaise = parseAmountPaise(rawAmtStr) ?: return null
         if (amountPaise <= 0L) return null
 
+        val inlineDrCr = TRAILING_DR_CR_AMOUNT_REGEX.find(rawAmtStr)?.groupValues?.getOrNull(2).orEmpty()
         val type = classifyDirection(
-            typeHint = rawType,
+            typeHint = rawType.ifBlank { inlineDrCr },
             details = rawDetails,
             signedNegative = signedNegative
         )
