@@ -55,6 +55,26 @@ object StatementImportParser {
         """\b(DEBIT|CREDIT|DR|CR)\s*(?:₹|Rs\.?|INR|\$|€|£)?\s*([\d,]+(?:\.\d{1,2})?)""",
         RegexOption.IGNORE_CASE
     )
+    private val TRAILING_DR_CR_AMOUNT_REGEX = Regex(
+        """\b([\d,]+(?:\.\d{1,2})?)\s+(Dr|Cr|DEBIT|CREDIT)\.?(?:\s|$)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val SUMMARY_META_REGEX = Regex(
+        """\b(previous\s+balance|total\s+amount\s+due|minimum\s+amount\s+due|purchases\s+and\s+other\s+charges|payments\s+and\s+other\s+credits|total\s+credit\s+limit|available\s+credit\s+limit|total\s+cash\s+limit|cash\s+advances|statement\s+date|payment\s+due\s+date|statement\s+period|opening\s+balance|closing\s+balance|brought\s+forward|carried\s+forward|card\s+holder\s+name|credit\s+limit|available\s+limit)\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val ICICI_UPI_STANDARD_REGEX = Regex(
+        """UPI-(\d{10,16})-[A-Za-z0-9X_\s-]+?_UPI-\s*([\d\s]{8,20})-([^0-9\n][^|\n]*?)(?:\s+\d[\d,]*(?:\.\d{1,2})?\s+(?:Dr|Cr)\.?|\s+\d{10,16}\b|$)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val ICICI_UPI_SIMPLE_REGEX = Regex(
+        """_UPI-\s*([\d\s]{8,20})-([A-Za-z][A-Za-z0-9\s&'.]{1,40})""",
+        RegexOption.IGNORE_CASE
+    )
+    private val ICICI_UPI_PAGEBREAK_TAIL_REGEX = Regex(
+        """(?:Dr|Cr)\.?\s+\d{1,5}\s+\d{9,16}\s+(\d{3,10})-([A-Za-z][A-Za-z0-9\s&'.]{1,40})$""",
+        RegexOption.IGNORE_CASE
+    )
     private val UTR_REGEX = Regex(
         """(?:UTR\s*No\.?|UPI\s*Ref(?:erence)?\s*(?:No\.?|ID)?|UPI\s*Transaction\s*ID|Ref(?:erence)?\s*(?:No\.?|ID))\s*[:#-]?\s*([A-Za-z0-9]{8,30})""",
         RegexOption.IGNORE_CASE
@@ -215,7 +235,13 @@ object StatementImportParser {
         var colMap: ColumnMap? = null
         val scanLimit = minOf(lines.size, 30)
         for (i in 0 until scanLimit) {
-            val cols = splitDelimitedLine(lines[i], delimiter)
+            val lineText = lines[i]
+            if (SUMMARY_META_REGEX.containsMatchIn(lineText) &&
+                !lineText.contains("transaction date", ignoreCase = true)
+            ) {
+                continue
+            }
+            val cols = splitDelimitedLine(lineText, delimiter)
             if (cols.size >= 3) {
                 val detected = mapHeaderColumns(cols)
                 if (detected != null) {
@@ -542,8 +568,12 @@ object StatementImportParser {
         sourceLabel: String,
         zoneId: ZoneId
     ): List<ParsedStatementEntry> {
-        val lines = text.lines()
-            .map { it.trim() }
+        val rawLines = text.lines().map { it.trim() }
+        val tableHeaderIdx = rawLines.take(40).indexOfFirst { l ->
+            Regex("""^(?:transaction\s+date|txn\s+date|date)\b.*\b(?:details|narration|description|particulars)\b.*\b(?:amount|debit|withdrawal)""", RegexOption.IGNORE_CASE).containsMatchIn(l)
+        }
+        val bodyLines = if (tableHeaderIdx >= 0) rawLines.drop(tableHeaderIdx + 1) else rawLines
+        val lines = bodyLines
             .filter { it.isNotEmpty() && !isBoilerplateLine(it) }
 
         val blockStartIndices = mutableListOf<Int>()
@@ -605,26 +635,36 @@ object StatementImportParser {
 
         val dateMillis = parseDateTimeMillis(dateStr, timeStr, zoneId) ?: return null
         val blockJoined = detailLines.joinToString("\n")
+        val blockSingleLine = detailLines.joinToString(" ").replace(Regex("\\s+"), " ").trim()
+        if (SUMMARY_META_REGEX.containsMatchIn(blockSingleLine)) return null
 
-        // Extract primary amount (prefer DEBIT/CREDIT paired amount on PhonePe, else first currency amount not on "Paid by" breakdown line)
+        // Extract primary amount (prefer DEBIT/CREDIT paired amount on PhonePe, trailing "500 Dr./Cr.", else first currency amount)
         val amountPaise = extractPrimaryBlockAmount(detailLines) ?: return null
         if (amountPaise <= 0L) return null
 
-        // Extract references (prefer UTR / UPI Transaction ID over app-internal Transaction ID)
+        // Extract ICICI RuPay UPI CC merchant + 12-digit RRN if present
+        val iciciUpi = extractIciciUpiNarration(blockSingleLine)
+
+        // Extract references (prefer ICICI UPI RRN / UTR / UPI Transaction ID over app-internal Transaction ID)
         val normalizedBlock = normalizeCollapsedKeywords(blockJoined)
-        val utr = UTR_REGEX.find(normalizedBlock)?.groupValues?.getOrNull(1)
+        val utr = iciciUpi?.second ?: UTR_REGEX.find(normalizedBlock)?.groupValues?.getOrNull(1)
         val txnId = TXN_ID_REGEX.find(normalizedBlock)?.groupValues?.getOrNull(1)
+            ?: Regex("""\b(\d{10,16})\b""").findAll(blockSingleLine).map { it.groupValues[1] }.lastOrNull { it != utr }
         val primaryRef = utr ?: txnId
         val secondaryRef = if (utr != null && txnId != null && txnId != utr) txnId else null
 
         // Extract account hint (Paid by / Credited to / Paid to <Bank>)
         val accountHint = extractBlockAccountHint(detailLines)
 
-        // Extract primary title line (skip Transaction ID / UTR / Paid by / Credited to / standalone amount lines)
-        val rawTitleLine = extractBlockTitleLine(detailLines)
+        // Extract primary title line (prefer ICICI UPI merchant, else skip Transaction ID / UTR / Paid by / standalone amount lines)
+        val trailingDrCrMatch = TRAILING_DR_CR_AMOUNT_REGEX.find(blockSingleLine)
+        val rawTitleLine = iciciUpi?.first
+            ?: trailingDrCrMatch?.let { blockSingleLine.substring(0, it.range.first).trim().takeIf { s -> s.isNotEmpty() } }
+            ?: extractBlockTitleLine(detailLines)
         val spacedTitleLine = normalizeCollapsedKeywords(rawTitleLine)
 
-        val typeHint = DEBIT_CREDIT_AMOUNT_REGEX.find(blockJoined)?.groupValues?.getOrNull(1).orEmpty()
+        val typeHint = DEBIT_CREDIT_AMOUNT_REGEX.find(blockJoined)?.groupValues?.getOrNull(1)
+            ?: trailingDrCrMatch?.groupValues?.getOrNull(2).orEmpty()
         val type = classifyDirection(typeHint, spacedTitleLine, signedNegative = false)
         val title = cleanCounterpartyTitle(spacedTitleLine).ifBlank { "Payment" }
         val status = extractStatusWord(blockJoined) ?: "SUCCESS"
@@ -653,6 +693,13 @@ object StatementImportParser {
             val m = DEBIT_CREDIT_AMOUNT_REGEX.find(line)
             if (m != null) {
                 parseAmountPaise(m.groupValues[2])?.takeIf { it > 0L }?.let { return it }
+            }
+        }
+        // 1b. ICICI/Bank CC-style trailing "500 Dr." or "12146.59 Cr."
+        for (line in detailLines) {
+            val m = TRAILING_DR_CR_AMOUNT_REGEX.find(line)
+            if (m != null) {
+                parseAmountPaise(m.groupValues[1])?.takeIf { it > 0L }?.let { return it }
             }
         }
         // 2. Standalone currency line (GPay-style "₹5,014")
@@ -836,8 +883,10 @@ object StatementImportParser {
     internal fun parseAmountPaise(raw: String?): Long? {
         if (raw.isNullOrBlank()) return null
         val cleaned = raw.trim()
+            .replace(Regex("""\b(?:Dr|Cr|DEBIT|CREDIT)\.?""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""[₹$€£,\s()]"""), "")
             .replace(Regex("""^(?:Rs\.?|INR|\+|-)""", RegexOption.IGNORE_CASE), "")
+            .trimEnd('.')
             .trim()
         if (cleaned.isEmpty()) return null
         val value = cleaned.toDoubleOrNull() ?: return null
@@ -850,10 +899,11 @@ object StatementImportParser {
         val dt = details.trim().lowercase(Locale.US)
 
         if (isSelfTransfer(dt) || th.contains("transfer")) return TxType.TRANSFER
-        if (th == "cr" || th.contains("credit") || th.contains("income") || th.contains("received") || th.contains("deposit")) {
+        val thClean = th.trimEnd('.')
+        if (thClean == "cr" || thClean.endsWith(" cr") || thClean.contains("credit") || thClean.contains("income") || thClean.contains("received") || thClean.contains("deposit")) {
             return TxType.INCOME
         }
-        if (th == "dr" || th.contains("debit") || th.contains("expense") || th.contains("paid") || th.contains("withdrawal")) {
+        if (thClean == "dr" || thClean.endsWith(" dr") || thClean.contains("debit") || thClean.contains("expense") || thClean.contains("paid") || thClean.contains("withdrawal")) {
             return TxType.EXPENSE
         }
         if (signedNegative) return TxType.EXPENSE
@@ -876,10 +926,44 @@ object StatementImportParser {
         return m?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }
     }
 
+    internal fun extractIciciUpiNarration(raw: String): Pair<String, String>? {
+        val joined = raw.replace(Regex("[\r\n]+"), " ").replace(Regex("\\s+"), " ").trim()
+        ICICI_UPI_STANDARD_REGEX.find(joined)?.let { m ->
+            val rrn = m.groupValues[1].trim()
+            val merchant = m.groupValues[3]
+                .replace(Regex("""\b\d[\d,]*(?:\.\d{1,2})?\s*(?:Dr|Cr)\.?\b.*$""", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("""\s+\d{1,4}\s+\d{10,16}\b.*$"""), "")
+                .replace(Regex("\\s+"), " ")
+                .trim()
+            if (merchant.length >= 2) return merchant to rrn
+        }
+        Regex("""UPI-(\d{10,16})-""", RegexOption.IGNORE_CASE).find(joined)?.let { head ->
+            val rrn = head.groupValues[1]
+            ICICI_UPI_PAGEBREAK_TAIL_REGEX.find(joined)?.let { tail ->
+                if (rrn.endsWith(tail.groupValues[1])) {
+                    return tail.groupValues[2].trim() to rrn
+                }
+            }
+        }
+        ICICI_UPI_SIMPLE_REGEX.find(joined)?.let { m ->
+            val rrn = m.groupValues[1].replace(Regex("\\s+"), "")
+            val merchant = m.groupValues[2]
+                .replace(Regex("""\b\d[\d,]*(?:\.\d{1,2})?\s*(?:Dr|Cr)\.?\b.*$""", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("\\s+"), " ")
+                .trim()
+            if (merchant.length >= 2) return merchant to rrn
+        }
+        return null
+    }
+
     internal fun cleanCounterpartyTitle(raw: String): String {
+        extractIciciUpiNarration(raw)?.first?.let { return it.take(80) }
         val stripped = raw
+            .replace(Regex("[\r\n]+"), " ")
+            .replace(Regex("""\b\d[\d,]*(?:\.\d{1,2})?\s*(?:Dr|Cr)\.?(?:\s+\d{1,5})?(?:\s+\d{10,20})?\s*$""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""^(?:Paid\s+to|Payment\s+to|Received\s+from|Money\s+sent\s+to|Transfer\s+to)\s+""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""^(?:UPI/|IMPS/|NEFT/|RTGS/)""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s+-\s*([A-Za-z]+)"""), " - $1")
             .replace(Regex("\\s+"), " ")
             .trim()
         return stripped.take(80)
@@ -907,8 +991,11 @@ object StatementImportParser {
     }
 
     private fun isBoilerplateLine(line: String): Boolean {
+        if (SUMMARY_META_REGEX.containsMatchIn(line)) return true
         val low = line.lowercase(Locale.US)
         return low.startsWith("note:") ||
+            low == "view last statement" ||
+            low == "transaction details" ||
             low.startsWith("disclaimer") ||
             low.startsWith("this is a system generated") ||
             low.startsWith("this is an automatically generated") ||

@@ -127,21 +127,21 @@ export async function extractStatementFile(file, password = null) {
 /* ---------------- Source & Entity Helpers ---------------- */
 
 export function detectSourceLabel(text, fileName = '') {
-  const sample = `${fileName || ''}\n${(text || '').slice(0, 2500)}`.toLowerCase();
-  if (sample.includes('google pay') || sample.includes('googlepay') || sample.includes('gpay')) return 'Google Pay';
-  if (sample.includes('phonepe')) return 'PhonePe';
-  if (sample.includes('npci bhim') || sample.includes('bhim')) return 'BHIM UPI';
-  if (sample.includes('paytm')) return 'Paytm';
-  if (sample.includes('pluxee') || sample.includes('sodexo')) return 'Pluxee';
-  if (sample.includes('amazon pay')) return 'Amazon Pay';
-  if (sample.includes('cred')) return 'CRED';
-  if (sample.includes('hdfc')) return 'HDFC Bank';
-  if (sample.includes('icici')) return 'ICICI Bank';
-  if (sample.includes('state bank') || sample.includes('sbi')) return 'SBI';
-  if (sample.includes('axis bank') || sample.includes('axis')) return 'Axis Bank';
-  if (sample.includes('kotak')) return 'Kotak Mahindra';
-  if (sample.includes('idfc')) return 'IDFC FIRST';
-  if (sample.includes('federal bank')) return 'Federal Bank';
+  const headerSample = `${fileName || ''}\n${(text || '').slice(0, 900)}`.toLowerCase();
+  if (headerSample.includes('icici') || /cclaststatement|ccstatement/i.test(fileName || '')) return 'ICICI Bank Credit Card';
+  if (headerSample.includes('hdfc')) return 'HDFC Bank';
+  if (headerSample.includes('state bank') || /\bsbi\b/.test(headerSample)) return 'SBI';
+  if (headerSample.includes('axis bank') || /\baxis\b/.test(headerSample)) return 'Axis Bank';
+  if (headerSample.includes('kotak')) return 'Kotak Mahindra';
+  if (headerSample.includes('idfc')) return 'IDFC FIRST';
+  if (headerSample.includes('federal bank')) return 'Federal Bank';
+  if (headerSample.includes('google pay') || headerSample.includes('googlepay') || headerSample.includes('gpay')) return 'Google Pay';
+  if (headerSample.includes('phonepe')) return 'PhonePe';
+  if (headerSample.includes('npci bhim') || /\bbhim\b/.test(headerSample)) return 'BHIM UPI';
+  if (headerSample.includes('paytm')) return 'Paytm';
+  if (headerSample.includes('pluxee') || headerSample.includes('sodexo')) return 'Pluxee';
+  if (headerSample.includes('amazon pay') && !headerSample.includes('wallet load')) return 'Amazon Pay';
+  if (/\bcred\b/.test(headerSample) && !headerSample.includes('credit')) return 'CRED';
   if (fileName && /\.(csv|tsv|xlsx|xls)$/i.test(fileName)) return fileName;
   return fileName || 'Bank / UPI Statement';
 }
@@ -227,7 +227,11 @@ function parseFlexibleDate(str, timeStr = '') {
 
 function parseAmountToPaise(raw) {
   if (raw === null || raw === undefined) return 0;
-  const cleaned = String(raw).replace(/[₹,\s]|Rs\.?|INR/gi, '').replace(/[^\d.-]/g, '');
+  const cleaned = String(raw)
+    .replace(/\b(?:Dr|Cr|DEBIT|CREDIT)\.?/gi, '')
+    .replace(/[₹,\s]|Rs\.?|INR/gi, '')
+    .replace(/[^\d.-]/g, '')
+    .replace(/\.+$/, '');
   if (!cleaned || cleaned === '-' || cleaned === '.') return 0;
   const num = Number(cleaned);
   if (!isFinite(num)) return 0;
@@ -279,13 +283,15 @@ function tryParseDelimitedTable(text) {
   // Find header row
   let headerIdx = -1;
   let cols = {};
-  for (let i = 0; i < Math.min(rows.length, 25); i++) {
+  for (let i = 0; i < Math.min(rows.length, 30); i++) {
+    const rowJoined = rows[i].join(' ');
+    if (isSummaryOrMetaLine(rowJoined) && !/transaction\s+date/i.test(rowJoined)) continue;
     const lower = rows[i].map((c) => c.toLowerCase());
-    const dateCol = lower.findIndex((c) => /\b(date|txn date|value date|transaction date)\b/.test(c));
+    const dateCol = lower.findIndex((c) => /^\s*(date|txn date|value date|transaction date)\s*$/.test(c) || /\b(txn date|value date|transaction date)\b/.test(c));
     const descCol = lower.findIndex((c) => /(narration|description|particulars|merchant|title|remark|details|payee)/.test(c));
     const debitCol = lower.findIndex((c) => /(debit|withdrawal|dr\b|paid|outflow)/.test(c) && !/credit/.test(c));
     const creditCol = lower.findIndex((c) => /(credit|deposit|cr\b|received|inflow)/.test(c) && !/debit/.test(c));
-    const amtCol = lower.findIndex((c) => /(amount|amt|value|inr)/.test(c));
+    const amtCol = lower.findIndex((c) => /(amount|amt)/.test(c) && !/due|minimum|total/i.test(c));
     const typeCol = lower.findIndex((c) => /\b(type|dr\/cr|cr\/dr|polarity|direction)\b/.test(c));
     const refCol = lower.findIndex((c) => /(ref|utr|chq|cheque|rrn|txn id|transaction id)/.test(c));
     if (dateCol >= 0 && (debitCol >= 0 || creditCol >= 0 || amtCol >= 0)) {
@@ -316,7 +322,7 @@ function tryParseDelimitedTable(text) {
       const rawAmt = r[cols.amtCol] || '';
       amountPaise = parseAmountToPaise(rawAmt);
       const tHint = (cols.typeCol >= 0 ? r[cols.typeCol] : '') + ' ' + rawAmt;
-      if (/\b(cr|credit|received|income|deposit)\b/i.test(tHint) || /^\s*\+/.test(rawAmt)) {
+      if (/\b(cr\.?|credit|received|income|deposit)\b/i.test(tHint) || /^\s*\+/.test(rawAmt)) {
         type = 'INCOME';
       } else {
         type = 'EXPENSE';
@@ -325,8 +331,10 @@ function tryParseDelimitedTable(text) {
     if (amountPaise <= 0) continue;
 
     const rawDesc = (cols.descCol >= 0 ? r[cols.descCol] : r.filter((_, idx) => idx !== cols.dateCol).join(' ')) || 'Statement entry';
+    if (isSummaryOrMetaLine(rawDesc)) continue;
+    const iciciInfo = extractIciciUpiNarration(rawDesc);
     const refRaw = cols.refCol >= 0 ? r[cols.refCol] : '';
-    const ref = (refRaw && refRaw.length >= 6) ? refRaw : extractReferenceId(rawDesc);
+    const ref = iciciInfo?.rrn || ((refRaw && refRaw.length >= 6) ? refRaw : extractReferenceId(rawDesc));
     const upiId = extractUpiId(rawDesc, refRaw);
 
     out.push({
@@ -345,7 +353,8 @@ function tryParseDelimitedTable(text) {
 /* ---------------- Stage 2: Multi-Line Payment App Block Parser (GPay / PhonePe / Paytm) ---------------- */
 
 function tryParseMultiLineBlocks(text) {
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const body = stripBeforeTransactionTable(text);
+  const lines = body.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const blockStartRe = /^((?:\d{1,2}\s*[A-Za-z]{3,9},?\s*\d{4})|(?:[A-Za-z]{3,9}\s+\d{1,2},?\s*\d{4})|(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4})|(?:\d{4}-\d{2}-\d{2}))(?:\s+(.*))?$/;
   const blocks = [];
   let current = null;
@@ -367,10 +376,14 @@ function tryParseMultiLineBlocks(text) {
   const out = [];
   for (const b of blocks) {
     const joined = b.lines.join(' ');
+    if (isSummaryOrMetaLine(joined)) continue;
     if (/\b(failed|declined|pending)\b/i.test(joined) && !/\b(success|completed|paid)\b/i.test(joined)) continue;
 
-    const amtMatch = joined.match(/(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d{1,2})?)/i) ||
-                     joined.match(/\b(?:DEBIT|CREDIT|DR|CR)\s*(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+    const trailingDrCr = joined.match(/\b([\d,]+(?:\.\d{1,2})?)\s+(Dr|Cr|DEBIT|CREDIT)\.?(?:\s|$)/i);
+    const amtMatch =
+      trailingDrCr ||
+      joined.match(/(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d{1,2})?)/i) ||
+      joined.match(/\b(?:DEBIT|CREDIT|DR|CR)\s*(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/i);
     if (!amtMatch) continue;
     const amountPaise = parseAmountToPaise(amtMatch[1]);
     if (amountPaise <= 0) continue;
@@ -379,28 +392,39 @@ function tryParseMultiLineBlocks(text) {
     const dateMillis = parseFlexibleDate(b.dateStr, timeMatch ? timeMatch[1] : '');
     if (!dateMillis) continue;
 
-    const isIncome = /\b(received from|credited|refund|cashback|credit\b|\bcr\b)/i.test(joined) &&
-                     !/\b(paid to|debited|sent to|debit\b|\bdr\b)/i.test(joined);
+    let isIncome = false;
+    if (trailingDrCr) {
+      isIncome = /^cr/i.test(trailingDrCr[2]);
+    } else {
+      isIncome = /\b(received from|credited|refund|cashback|credit\b|\bcr\.?\b)/i.test(joined) &&
+                 !/\b(paid to|debited|sent to|debit\b|\bdr\.?\b)/i.test(joined);
+    }
     const type = isIncome ? 'INCOME' : 'EXPENSE';
 
-    // Extract title after "Paid to" / "Received from" / "Sent to"
+    const iciciInfo = extractIciciUpiNarration(joined);
     let title = '';
-    const payeeM = joined.match(/(?:Paid to|Received from|Sent to|Transfer to|Payment to)\s+(.+?)(?:\s+(?:UPI|UTR|Transaction|Txn|Ref|DEBIT|CREDIT|₹|Rs\.?|INR|\d{10})|$)/i);
-    if (payeeM) title = payeeM[1];
-    else {
-      title = b.lines.find((l) =>
-        !/^\d{1,2}:\d{2}/.test(l) &&
-        !/^(UPI|UTR|Transaction|Txn|Ref|Paid by|Credited to)/i.test(l) &&
-        !/^(?:₹|Rs\.?|INR)\s*[\d,]+/.test(l)
-      ) || joined;
+    if (iciciInfo?.merchant) {
+      title = iciciInfo.merchant;
+    } else {
+      const payeeM = joined.match(/(?:Paid to|Received from|Sent to|Transfer to|Payment to)\s+(.+?)(?:\s+(?:UPI|UTR|Transaction|Txn|Ref|DEBIT|CREDIT|₹|Rs\.?|INR|\d{10})|$)/i);
+      if (payeeM) title = payeeM[1];
+      else {
+        const beforeAmt = trailingDrCr ? joined.slice(0, trailingDrCr.index).trim() : '';
+        title = beforeAmt || b.lines.find((l) =>
+          !/^\d{1,2}:\d{2}/.test(l) &&
+          !/^(UPI|UTR|Transaction|Txn|Ref|Paid by|Credited to)/i.test(l) &&
+          !/^(?:₹|Rs\.?|INR)\s*[\d,]+/.test(l)
+        ) || joined;
+      }
     }
 
+    const refId = iciciInfo?.rrn || extractReferenceId(joined);
     out.push({
       title: cleanMerchantTitle(title),
       amountPaise,
       type,
       dateMillis,
-      referenceId: extractReferenceId(joined),
+      referenceId: refId,
       upiId: extractUpiId(joined),
       rawLine: `${b.dateStr} ${joined}`.slice(0, 260)
     });
@@ -416,8 +440,7 @@ function parseLineFallback(text) {
   const todayMs = Date.now();
 
   for (const line of lines) {
-    if (line.length < 4) continue;
-    if (/^(date|sr\.?\s*no|opening balance|closing balance|statement period|page\s+\d)/i.test(line)) continue;
+    if (line.length < 4 || isSummaryOrMetaLine(line)) continue;
 
     // Extract amount
     let amtMatch =
@@ -466,10 +489,79 @@ function parseLineFallback(text) {
   return out;
 }
 
+
+const SUMMARY_META_RE = /\b(previous\s+balance|total\s+amount\s+due|minimum\s+amount\s+due|purchases\s+and\s+other\s+charges|payments\s+and\s+other\s+credits|total\s+credit\s+limit|available\s+credit\s+limit|total\s+cash\s+limit|cash\s+advances|statement\s+date|payment\s+due\s+date|statement\s+period|opening\s+balance|closing\s+balance|brought\s+forward|carried\s+forward|card\s+holder\s+name|credit\s+limit|available\s+limit|total\s+due|min\.?\s+due)\b/i;
+
+function isSummaryOrMetaLine(text) {
+  if (!text) return true;
+  const t = String(text).trim();
+  if (t.length < 3) return true;
+  if (SUMMARY_META_RE.test(t)) return true;
+  if (/^(?:view\s+last\s+statement|transaction\s+details|transaction\s+date\b|date\s+details\s+amount|sr\.?\s*no\b|page\s+\d+(?:\s+of\s+\d+)?$)/i.test(t)) return true;
+  return false;
+}
+
+function stripBeforeTransactionTable(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  for (let i = 0; i < Math.min(lines.length, 40); i++) {
+    const l = lines[i].trim();
+    if (/^(?:transaction\s+date|txn\s+date|date)\b.*\b(?:details|narration|description|particulars)\b.*\b(?:amount|debit|withdrawal)/i.test(l)) {
+      return lines.slice(i + 1).join('\n');
+    }
+  }
+  return text;
+}
+
+function extractIciciUpiNarration(raw) {
+  const joined = String(raw || '').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
+  // 1. Standard ICICI RuPay UPI CC format (including wrapped digits inside _UPI-<digits>-<merchant>)
+  const m = joined.match(/UPI-(\d{10,16})-[A-Za-z0-9X_\s-]+?_UPI-\s*([\d\s]{8,20})-([^0-9\n][^|\n]*?)(?:\s+\d[\d,]*(?:\.\d{1,2})?\s+(?:Dr|Cr)\.?|\s+\d{10,16}\b|$)/i);
+  if (m) {
+    const rrn = m[1].trim();
+    const merchant = m[3]
+      .replace(/\b\d[\d,]*(?:\.\d{1,2})?\s*(?:Dr|Cr)\.?\b.*$/i, '')
+      .replace(/\s+\d{1,4}\s+\d{10,16}\b.*$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (merchant.length >= 2) {
+      return { merchant, rrn };
+    }
+  }
+  // 2. Page-break split ICICI UPI format: "UPI-214842391268-..._UPI-214842 80 Dr. 1 14736698995 391268-KONGU ME"
+  const rrnHead = joined.match(/UPI-(\d{10,16})-/i);
+  if (rrnHead) {
+    const rrn = rrnHead[1];
+    const tailM = joined.match(/(?:Dr|Cr)\.?\s+\d{1,5}\s+\d{9,16}\s+(\d{3,10})-([A-Za-z][A-Za-z0-9\s&'.]{1,40})$/i);
+    if (tailM && rrn.endsWith(tailM[1])) {
+      return { merchant: tailM[2].trim(), rrn };
+    }
+  }
+  // Simpler fallback: _UPI-<digits with optional spaces>-<merchant>
+  const m2 = joined.match(/_UPI-\s*([\d\s]{8,20})-([A-Za-z][A-Za-z0-9\s&'.]{1,40})/i);
+  if (m2) {
+    const rrn = m2[1].replace(/\s+/g, '');
+    const merchant = m2[2]
+      .replace(/\b\d[\d,]*(?:\.\d{1,2})?\s*(?:Dr|Cr)\.?\b.*$/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (merchant.length >= 2) return { merchant, rrn };
+  }
+  return null;
+}
+
 function cleanMerchantTitle(raw) {
+  const icici = extractIciciUpiNarration(raw);
+  if (icici?.merchant) return icici.merchant.slice(0, 64);
+
   let s = String(raw || '')
+    .replace(/\r?\n/g, ' ')
+    // Strip trailing amount + Dr./Cr. + reward points + 10-20 digit ref number
+    .replace(/\b\d[\d,]*(?:\.\d{1,2})?\s*(?:Dr|Cr)\.?(?:\s+\d{1,5})?(?:\s+\d{10,20})?\s*$/i, '')
     .replace(/^[xX*]{3,}\d*\s*/, '')
     .replace(/\b(?:UPI|IMPS|NEFT|RTGS|POS|ECOM|ATM)[/\-\s]+/gi, '')
+    // Normalize padded city suffixes like "PAZHAMUDIR               -KARUR"
+    .replace(/\s+-\s*([A-Za-z]+)/g, ' - $1')
+    .replace(/^[-–—.\s]+/, '')
     .replace(/[^\w\s&'.@/-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
