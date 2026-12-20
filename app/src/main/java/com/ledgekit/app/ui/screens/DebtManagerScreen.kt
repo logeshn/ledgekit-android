@@ -663,6 +663,7 @@ fun DebtManagerScreen(
                             categoryId = defaultCatId,
                             title = "$titlePrefix $name",
                             note = note.ifBlank { "[Loan: $name]" },
+                            amount = Money.fromPaise(amountPaise),
                             amountPaise = amountPaise,
                             type = txType,
                             dateMillis = now,

@@ -232,7 +232,7 @@ fun HomeScreen(
         TransactionTagEngine.allTags(state.filteredTransactions)
     }
 
-    val debtInExpenseTrackerEnabled by FeatureFlagsStore.debtInExpenseTrackerFlow(ctx).collectAsState()
+    val debtInExpenseTrackerEnabled by FeatureFlagsStore.debtInExpenseTrackerFlow(homeContext).collectAsState()
     val filteredList = remember(state.filteredTransactions, state.categories, selectedCategoryFilterId, selectedTagFilter, quickSearch, debtInExpenseTrackerEnabled) {
         val catMap = state.categories.associateBy { it.id }
         val q = quickSearch.trim().lowercase()

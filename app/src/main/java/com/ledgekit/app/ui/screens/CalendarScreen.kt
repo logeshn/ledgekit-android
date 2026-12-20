@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.formatCompactINR
 import androidx.compose.animation.animateContentSize
 import com.ledgekit.app.ui.components.TactileSegmentedDotRow
