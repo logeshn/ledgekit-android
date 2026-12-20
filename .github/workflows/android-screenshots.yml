@@ -45,17 +45,8 @@ jobs:
           disable-animations: true
           script: |
             adb logcat -c || true
-            set +e
-            ./gradlew :app:connectedDirectDebugAndroidTest \
-              -Pandroid.testInstrumentationRunnerArguments.class=com.ledgekit.app.ui.AppScreenshotsInstrumentedTest \
-              --no-daemon
-            TEST_RC=$?
-            set -e
             mkdir -p screenshots-out
-            adb pull /sdcard/Android/data/com.ledgekit.app/files/screenshots/. screenshots-out/ || true
-            adb logcat -d -s AndroidRuntime:E System.err:W LedgeKitScreenshots:I > screenshots-out/logcat.txt || true
-            ls -lh screenshots-out/
-            exit $TEST_RC
+            bash -c './gradlew :app:connectedDirectDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.ledgekit.app.ui.AppScreenshotsInstrumentedTest --no-daemon; RC=$?; adb pull /sdcard/Android/data/com.ledgekit.app/files/screenshots/. screenshots-out/ || true; adb logcat -d -s AndroidRuntime:E System.err:W LedgeKitScreenshots:I > screenshots-out/logcat.txt || true; ls -lh screenshots-out/; exit $RC'
 
       - name: Upload APK screenshots artifact
         if: always()
