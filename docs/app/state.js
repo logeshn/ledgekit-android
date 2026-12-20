@@ -203,6 +203,15 @@ class LedgeKitStore {
     this.orderVaultSearch = '';
     this.orderVaultTab = 'orders'; // orders | insights
     this.importCandidates = [];
+    this.importMeta = {
+      sourceLabel: '',
+      fileName: '',
+      filter: 'ALL', // ALL | NEW | EXPENSE | INCOME | DUPLICATES
+      ignoreIncome: false,
+      ignoreExpense: false,
+      showPasteBox: false,
+      pendingFile: null
+    };
 
     // Drive session state (in-memory token only, zero server)
     this.drive = {
@@ -558,6 +567,29 @@ class LedgeKitStore {
     this.importCandidates = parsed;
     this.notify();
     return parsed;
+  }
+
+  guessCategoryId(title, type = 'EXPENSE') {
+    const isIncome = type === 'INCOME';
+    const cats = (this.data.categories || []).filter((c) => Boolean(c.isIncome) === isIncome);
+    if (!cats.length) return this.data.categories[0]?.id ?? 1;
+    const t = String(title || '').toLowerCase();
+    const rules = [
+      [/swiggy|zomato|dinner|lunch|breakfast|biryani|dosa|food|restaurant|hotel|bakery|tea|coffee|cafe|juice|snack|pizza|burger/, /dinner|food|snack|coffee|juice|street|dining|restaurant/],
+      [/irctc|train|railway|metro|uber|ola|rapido|auto|bus|flight|petrol|fuel|diesel|hpcl|iocl|bpcl|fastag/, /train|fuel|transport|travel|petrol|bike|cab/],
+      [/amazon|flipkart|myntra|ajio|meesho|nykaa|dmart|mart|supermarket|grocery|blinkit|zepto|instamart|bigbasket|jiomart/, /grocer|shop|market|order/],
+      [/rent|house|electricity|eb|tneb|water|gas|jio|airtel|vi |broadband|wifi|recharge|bill/, /rent|house|bill|utilit|recharge/],
+      [/pharmacy|medical|hospital|doctor|clinic|apollo|medplus|1mg|lab/, /health|medical|pharmacy/],
+      [/movie|bookmyshow|pvr|inox|netflix|spotify|youtube|prime|hotstar/, /movie|entertain|subscrip/],
+      [/salary|stipend|dividend|interest|refund|cashback/, /salary|income|refund|other/]
+    ];
+    for (const [kwRe, catRe] of rules) {
+      if (kwRe.test(t)) {
+        const hit = cats.find((c) => catRe.test((c.name || '').toLowerCase()));
+        if (hit) return hit.id;
+      }
+    }
+    return cats[0].id;
   }
 
   /* ---- Ask LedgeKit Local Natural-Language Query Engine ---- */

@@ -1,5 +1,13 @@
 import { icon } from './icons.js';
 import {
+  extractStatementFile,
+  parseStatementText,
+  reconcileStatementEntries,
+  applyCategoryEdit,
+  splitStatementItem,
+  applyTagsToItems
+} from './statement-importer.js';
+import {
   store,
   formatINR,
   formatDateTime,
@@ -608,6 +616,318 @@ function hydrateStaticIcons() {
   if (themeBtn) themeBtn.innerHTML = icon(store.getTheme() === 'dark' ? 'sun' : 'moon', 17);
 }
 
+
+/* ---------------- Statement Importer (Android Parity) ---------------- */
+
+async function handleStatementFile(file, password = null) {
+  if (!file) return;
+  try {
+    showToast(`Reading ${file.name} locally…`);
+    const res = await extractStatementFile(file, password);
+    if (res.status === 'password_required') {
+      openPdfPasswordModal(file, res.wrongPassword);
+      return;
+    }
+    const { sourceLabel, entries } = parseStatementText(res.text || '', res.fileName || file.name);
+    if (!entries.length) {
+      showToast('No transactions detected in this file. Try Paste Text or another export format.');
+      return;
+    }
+    store.importMeta.sourceLabel = sourceLabel;
+    store.importMeta.fileName = res.fileName || file.name;
+    store.importMeta.filter = 'ALL';
+    store.importMeta.ignoreIncome = false;
+    store.importMeta.ignoreExpense = false;
+    store.importMeta.showPasteBox = false;
+    store.importCandidates = reconcileStatementEntries(entries, store);
+    store.notify();
+    showToast(`Found ${entries.length} transaction(s) from ${sourceLabel}`);
+  } catch (err) {
+    showToast(err?.message || 'Could not parse statement file');
+  }
+}
+
+function openPdfPasswordModal(file, wrongPassword = false) {
+  openModal(`
+    <div class="modal-header">
+      <div class="modal-title" style="display:flex; align-items:center; gap:8px;">${icon('lock', 18)} Password-Protected PDF</div>
+      <button class="icon-btn" data-close-modal="1">✕</button>
+    </div>
+    <p style="font-size:13px; color:var(--text-secondary); margin:0 0 12px;">
+      <strong>${esc(file.name)}</strong> is encrypted. Enter its PDF password (decrypted locally in your browser).
+    </p>
+    ${wrongPassword ? `<div class="pill pill-danger" style="margin-bottom:10px;">Incorrect password — please try again</div>` : ''}
+    <form id="pdfPassForm">
+      <div class="field">
+        <label>PDF Password</label>
+        <input class="input" type="password" id="pdfPassInput" required autofocus placeholder="e.g. first 4 letters of name + DDMM" />
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="1">Cancel</button>
+        <button type="submit" class="btn btn-primary">Unlock &amp; Scan</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('pdfPassForm').onsubmit = (e) => {
+    e.preventDefault();
+    const pass = document.getElementById('pdfPassInput').value;
+    closeModal();
+    handleStatementFile(file, pass);
+  };
+}
+
+function openEditImportItemModal(candId) {
+  const cand = store.importCandidates.find((c) => c.id === candId);
+  if (!cand) return;
+  const d = new Date(cand.dateMillis);
+  const localIso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const cats = store.data.categories;
+
+  openModal(`
+    <div class="modal-header">
+      <div class="modal-title">Edit Statement Entry</div>
+      <button class="icon-btn" data-close-modal="1">✕</button>
+    </div>
+    <form id="editImpForm">
+      <div class="field"><label>Title / Merchant</label><input class="input" name="title" required value="${esc(cand.title)}" /></div>
+      <div class="field-row">
+        <div class="field"><label>Type</label>
+          <select class="select" name="type">
+            <option value="EXPENSE" ${cand.type === 'EXPENSE' ? 'selected' : ''}>Expense</option>
+            <option value="INCOME" ${cand.type === 'INCOME' ? 'selected' : ''}>Income</option>
+          </select>
+        </div>
+        <div class="field"><label>Amount (₹)</label><input class="input" name="amount" type="number" step="0.01" required value="${(cand.amountPaise / 100).toFixed(2)}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Wallet</label>
+          <select class="select" name="walletId">
+            ${store.data.wallets.map((w) => `<option value="${w.id}" ${Number(w.id) === Number(cand.walletId) ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field"><label>Category</label>
+          <select class="select" name="categoryId">
+            ${cats.map((c) => `<option value="${c.id}" ${Number(c.id) === Number(cand.categoryId) ? 'selected' : ''}>${esc(store.getCategoryDisplay(c.id))}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>Date &amp; Time</label><input class="input" name="date" type="datetime-local" value="${localIso}" /></div>
+      <div class="field"><label>Note / #Tags</label><input class="input" name="note" value="${esc(cand.note || '')}" placeholder="Add #tags or reference note" /></div>
+      ${cand.upiId ? `
+        <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--text-secondary); margin:6px 0 12px; cursor:pointer;">
+          <input type="checkbox" name="applyUpi" checked />
+          Apply this category to other rows with UPI ID <strong>${esc(cand.upiId)}</strong>
+        </label>
+      ` : ''}
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="1">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('editImpForm').onsubmit = (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const updated = {
+      ...cand,
+      title: String(fd.get('title') || '').trim() || cand.title,
+      type: String(fd.get('type') || 'EXPENSE'),
+      amountPaise: Math.round(Math.abs(parseFloat(fd.get('amount') || '0')) * 100),
+      walletId: Number(fd.get('walletId')),
+      categoryId: Number(fd.get('categoryId')),
+      dateMillis: fd.get('date') ? new Date(String(fd.get('date'))).getTime() : cand.dateMillis,
+      note: String(fd.get('note') || '').trim()
+    };
+    const applyUpi = Boolean(fd.get('applyUpi'));
+    const { items, peerCount } = applyCategoryEdit(store.importCandidates, updated, applyUpi);
+    store.importCandidates = items;
+    closeModal();
+    store.notify();
+    showToast(peerCount > 0 ? `Updated entry + ${peerCount} matching UPI row(s)` : 'Entry updated');
+  };
+}
+
+function openSplitImportItemModal(candId) {
+  const cand = store.importCandidates.find((c) => c.id === candId);
+  if (!cand) return;
+  const totalRs = (cand.amountPaise / 100).toFixed(2);
+  const half1 = (Math.floor(cand.amountPaise / 2) / 100).toFixed(2);
+  const half2 = ((cand.amountPaise - Math.floor(cand.amountPaise / 2)) / 100).toFixed(2);
+  const catOpts = store.data.categories.map((c) => `<option value="${c.id}">${esc(store.getCategoryDisplay(c.id))}</option>`).join('');
+
+  openModal(`
+    <div class="modal-header">
+      <div class="modal-title">Split Statement Entry</div>
+      <button class="icon-btn" data-close-modal="1">✕</button>
+    </div>
+    <p style="font-size:13px; color:var(--text-secondary); margin:0 0 12px;">
+      Splitting <strong>${esc(cand.title)}</strong> (${formatINR(cand.amountPaise)}) into multiple categorized transactions.
+    </p>
+    <form id="splitImpForm">
+      <div id="splitLegsHost" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="stmt-compare-box split-leg">
+          <div class="field-row">
+            <div class="field"><label>Part 1 Title</label><input class="input leg-title" value="${esc(cand.title)} (1)" required /></div>
+            <div class="field"><label>Amount (₹)</label><input class="input leg-amt" type="number" step="0.01" value="${half1}" required /></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Category</label><select class="select leg-cat">${catOpts}</select></div>
+            <div class="field"><label>Tags (optional)</label><input class="input leg-tags" placeholder="#tag1 #tag2" /></div>
+          </div>
+        </div>
+        <div class="stmt-compare-box split-leg">
+          <div class="field-row">
+            <div class="field"><label>Part 2 Title</label><input class="input leg-title" value="${esc(cand.title)} (2)" required /></div>
+            <div class="field"><label>Amount (₹)</label><input class="input leg-amt" type="number" step="0.01" value="${half2}" required /></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Category</label><select class="select leg-cat">${catOpts}</select></div>
+            <div class="field"><label>Tags (optional)</label><input class="input leg-tags" placeholder="#tag1 #tag2" /></div>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+        <button type="button" class="btn btn-outline btn-sm" id="addSplitLegBtn">+ Add Part</button>
+        <div id="splitRemLbl" style="font-size:12.5px; font-weight:700; color:var(--success);">Matched ₹${totalRs}</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="1">Cancel</button>
+        <button type="submit" class="btn btn-primary">Apply Split</button>
+      </div>
+    </form>
+  `);
+
+  const host = document.getElementById('splitLegsHost');
+  host.querySelectorAll('.leg-cat').forEach((sel) => { sel.value = String(cand.categoryId); });
+
+  const updateRem = () => {
+    const sumPaise = Array.from(host.querySelectorAll('.leg-amt')).reduce((s, el) => s + Math.round((parseFloat(el.value) || 0) * 100), 0);
+    const diff = cand.amountPaise - sumPaise;
+    const lbl = document.getElementById('splitRemLbl');
+    lbl.textContent = diff === 0 ? `Matched ₹${totalRs}` : `Remaining: ${diff > 0 ? '' : '-'}${formatINR(Math.abs(diff))}`;
+    lbl.style.color = diff === 0 ? 'var(--success)' : 'var(--warning)';
+  };
+  host.addEventListener('input', updateRem);
+  document.getElementById('addSplitLegBtn').onclick = () => {
+    const idx = host.querySelectorAll('.split-leg').length + 1;
+    const div = document.createElement('div');
+    div.className = 'stmt-compare-box split-leg';
+    div.innerHTML = `
+      <div class="field-row">
+        <div class="field"><label>Part ${idx} Title</label><input class="input leg-title" value="${esc(cand.title)} (${idx})" required /></div>
+        <div class="field"><label>Amount (₹)</label><input class="input leg-amt" type="number" step="0.01" value="0.00" required /></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Category</label><select class="select leg-cat">${catOpts}</select></div>
+        <div class="field"><label>Tags (optional)</label><input class="input leg-tags" placeholder="#tag1 #tag2" /></div>
+      </div>
+    `;
+    div.querySelector('.leg-cat').value = String(cand.categoryId);
+    host.appendChild(div);
+    updateRem();
+  };
+
+  document.getElementById('splitImpForm').onsubmit = (e) => {
+    e.preventDefault();
+    const parts = Array.from(host.querySelectorAll('.split-leg')).map((el) => ({
+      title: el.querySelector('.leg-title').value.trim(),
+      amountPaise: Math.round((parseFloat(el.querySelector('.leg-amt').value) || 0) * 100),
+      categoryId: Number(el.querySelector('.leg-cat').value),
+      tags: el.querySelector('.leg-tags').value.split(/[\s,]+/).filter(Boolean)
+    })).filter((p) => p.amountPaise > 0);
+    if (parts.length < 2) {
+      showToast('Enter at least 2 parts with amounts > 0');
+      return;
+    }
+    store.importCandidates = splitStatementItem(store.importCandidates, cand.id, parts);
+    closeModal();
+    store.notify();
+    showToast(`Split into ${parts.length} transactions`);
+  };
+}
+
+function openBulkTagModal() {
+  const meta = store.importMeta;
+  const selectedIds = store.importCandidates
+    .filter((c) => c.selected && !(meta.ignoreIncome && c.type === 'INCOME') && !(meta.ignoreExpense && c.type === 'EXPENSE'))
+    .map((c) => c.id);
+  if (!selectedIds.length) { showToast('Select at least one row to tag'); return; }
+
+  const tagCounts = new Map();
+  (store.data.transactions || []).forEach((t) => {
+    const matches = String(t.note || '').match(/#([a-zA-Z0-9_]+)/g) || [];
+    matches.forEach((m) => {
+      const k = m.slice(1).toLowerCase();
+      tagCounts.set(k, (tagCounts.get(k) || 0) + 1);
+    });
+  });
+  const existingTags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 18);
+
+  openModal(`
+    <div class="modal-header">
+      <div class="modal-title">Tag ${selectedIds.length} Selected Entry(s)</div>
+      <button class="icon-btn" data-close-modal="1">✕</button>
+    </div>
+    <form id="bulkTagForm">
+      <div class="field">
+        <label>Tags (space or comma separated)</label>
+        <input class="input" id="bulkTagInput" placeholder="#online_order #work #karur" required />
+      </div>
+      ${existingTags.length ? `
+        <div style="margin-bottom:12px;">
+          <div style="font-size:12px; color:var(--text-secondary); margin-bottom:6px;">Tap existing tags to add:</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${existingTags.map(([t]) => `<button type="button" class="stmt-toggle-chip" data-pick-tag="${esc(t)}">#${esc(t)}</button>`).join('')}
+          </div>
+        </div>
+      ` : ''}
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="1">Cancel</button>
+        <button type="submit" class="btn btn-primary">Apply Tags</button>
+      </div>
+    </form>
+  `);
+  const inp = document.getElementById('bulkTagInput');
+  document.getElementById('modalHost').querySelectorAll('[data-pick-tag]').forEach((btn) => {
+    btn.onclick = () => {
+      const t = '#' + btn.dataset.pickTag;
+      if (!inp.value.includes(t)) inp.value = (inp.value + ' ' + t).trim();
+    };
+  });
+  document.getElementById('bulkTagForm').onsubmit = (e) => {
+    e.preventDefault();
+    const tags = inp.value.split(/[\s,]+/).filter(Boolean);
+    store.importCandidates = applyTagsToItems(store.importCandidates, selectedIds, tags);
+    closeModal();
+    store.notify();
+    showToast(`Tagged ${selectedIds.length} transaction(s)`);
+  };
+}
+
+function bindStatementUploadControls() {
+  const fileInput = document.getElementById('statementFileInput');
+  if (fileInput && !fileInput.dataset.bound) {
+    fileInput.dataset.bound = '1';
+    fileInput.onchange = (e) => {
+      const f = e.target.files?.[0];
+      if (f) handleStatementFile(f);
+      fileInput.value = '';
+    };
+  }
+  const dz = document.getElementById('statementDropZone');
+  if (dz && !dz.dataset.bound) {
+    dz.dataset.bound = '1';
+    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+    dz.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dz.classList.remove('dragover');
+      const f = e.dataTransfer?.files?.[0];
+      if (f) handleStatementFile(f);
+    });
+  }
+}
+
 function mountHomeSparklineIfNeeded() {
   if (sparklineChart) {
     sparklineChart.destroy();
@@ -787,6 +1107,8 @@ function render() {
     mountHomeSparklineIfNeeded();
   } else if (store.route === 'insights' && store.insightsTab === 'trends') {
     mountInsightsChartIfNeeded();
+  } else if (store.route === 'sync') {
+    bindStatementUploadControls();
   }
   const homeSort = document.getElementById('homeSortSelect');
   if (homeSort) {
@@ -822,7 +1144,7 @@ function closeDrawer() {
 }
 
 document.addEventListener('click', (e) => {
-  const target = e.target.closest('[data-route], [data-goto], [data-action], [data-close-modal], [data-edit-tx], [data-select-wallet], [data-home-cat], [data-home-tag], [data-pick-day], [data-act-period], [data-ins-range], [data-ins-tab], [data-toggle-tree], [data-inspect-cat], [data-ov-platform], [data-ov-tab], [data-del-budget], [data-pay-bill], [data-del-bill], [data-add-split-exp], [data-toggle-imp], [data-review-imp]');
+  const target = e.target.closest('[data-route], [data-goto], [data-action], [data-close-modal], [data-edit-tx], [data-select-wallet], [data-home-cat], [data-home-tag], [data-pick-day], [data-act-period], [data-ins-range], [data-ins-tab], [data-toggle-tree], [data-inspect-cat], [data-ov-platform], [data-ov-tab], [data-del-budget], [data-pay-bill], [data-del-bill], [data-add-split-exp], [data-toggle-imp], [data-review-imp], [data-split-imp], [data-edit-imp], [data-stmt-wallet], [data-stmt-filter]');
   if (!target) {
     if (e.target.id === 'modalHost') closeModal();
     return;
@@ -911,6 +1233,33 @@ document.addEventListener('click', (e) => {
   }
   if (target.dataset.reviewImp) {
     openReviewMatchModal(target.dataset.reviewImp);
+    return;
+  }
+  if (target.dataset.splitImp) {
+    openSplitImportItemModal(target.dataset.splitImp);
+    return;
+  }
+  if (target.dataset.editImp) {
+    openEditImportItemModal(target.dataset.editImp);
+    return;
+  }
+  if (target.dataset.stmtWallet) {
+    const wid = Number(target.dataset.stmtWallet);
+    const meta = store.importMeta;
+    let count = 0;
+    store.importCandidates = store.importCandidates.map((c) => {
+      const visibleSelected = c.selected && !(meta.ignoreIncome && c.type === 'INCOME') && !(meta.ignoreExpense && c.type === 'EXPENSE');
+      if (!visibleSelected) return c;
+      count++;
+      return { ...c, walletId: wid };
+    });
+    store.notify();
+    if (count > 0) showToast(`Applied wallet to ${count} selected row(s)`);
+    return;
+  }
+  if (target.dataset.stmtFilter) {
+    store.importMeta.filter = target.dataset.stmtFilter;
+    store.notify();
     return;
   }
 
@@ -1056,13 +1405,67 @@ document.addEventListener('click', (e) => {
     triggerFileDownload(`ledgekit-ledger-${new Date().toISOString().slice(0, 10)}.csv`, rows.join('\n'), 'text/csv');
     showToast('Exported CSV ledger');
   }
+  else if (action === 'stmt-pick-file') {
+    document.getElementById('statementFileInput')?.click();
+  }
+  else if (action === 'stmt-toggle-paste') {
+    store.importMeta.showPasteBox = !store.importMeta.showPasteBox;
+    store.notify();
+  }
+  else if (action === 'stmt-clear-all') {
+    store.importCandidates = [];
+    store.importMeta.sourceLabel = '';
+    store.importMeta.fileName = '';
+    store.importMeta.filter = 'ALL';
+    store.importMeta.ignoreIncome = false;
+    store.importMeta.ignoreExpense = false;
+    store.notify();
+  }
+  else if (action === 'stmt-toggle-ignore-income') {
+    store.importMeta.ignoreIncome = !store.importMeta.ignoreIncome;
+    store.notify();
+  }
+  else if (action === 'stmt-toggle-ignore-expense') {
+    store.importMeta.ignoreExpense = !store.importMeta.ignoreExpense;
+    store.notify();
+  }
+  else if (action === 'stmt-select-new') {
+    const meta = store.importMeta;
+    store.importCandidates = store.importCandidates.map((c) => {
+      if (meta.ignoreIncome && c.type === 'INCOME') return c;
+      if (meta.ignoreExpense && c.type === 'EXPENSE') return c;
+      return c.matchStatus === 'NEW' ? { ...c, selected: true } : c;
+    });
+    store.notify();
+  }
+  else if (action === 'stmt-clear-selection') {
+    store.importCandidates = store.importCandidates.map((c) => ({ ...c, selected: false }));
+    store.notify();
+  }
+  else if (action === 'stmt-bulk-tag') {
+    openBulkTagModal();
+  }
   else if (action === 'parse-statement') {
     const txt = document.getElementById('statementPasteBox')?.value || '';
-    const res = store.parseStatementAndReconcile(txt);
-    showToast(res.length ? `Parsed ${res.length} transaction(s)` : 'No transactions detected — include ₹ amounts');
+    const { sourceLabel, entries } = parseStatementText(txt, 'Pasted Statement');
+    if (!entries.length) {
+      showToast('No transactions detected — include ₹ amounts');
+      return;
+    }
+    store.importMeta.sourceLabel = sourceLabel;
+    store.importMeta.filter = 'ALL';
+    store.importMeta.ignoreIncome = false;
+    store.importMeta.ignoreExpense = false;
+    store.importMeta.showPasteBox = false;
+    store.importCandidates = reconcileStatementEntries(entries, store);
+    store.notify();
+    showToast(`Parsed ${entries.length} transaction(s) from ${sourceLabel}`);
   }
   else if (action === 'commit-statement') {
-    const toAdd = store.importCandidates.filter((c) => c.selected);
+    const meta = store.importMeta;
+    const toAdd = store.importCandidates.filter((c) =>
+      c.selected && !(meta.ignoreIncome && c.type === 'INCOME') && !(meta.ignoreExpense && c.type === 'EXPENSE')
+    );
     toAdd.forEach((c) => {
       store.saveTransaction({
         type: c.type,
@@ -1071,14 +1474,15 @@ document.addEventListener('click', (e) => {
         walletId: c.walletId,
         categoryId: c.categoryId,
         dateMillis: c.dateMillis,
-        note: c.referenceId ? `Ref: ${c.referenceId}` : c.rawLine.slice(0, 140),
+        note: c.note || (c.referenceId ? `Ref: ${c.referenceId}` : c.rawLine.slice(0, 140)),
         sourceOrderId: c.referenceId ? `stmt:ref:${c.referenceId}` : null,
         isPaid: true
       });
     });
-    store.importCandidates = store.importCandidates.filter((c) => !c.selected);
+    const addedIds = new Set(toAdd.map((c) => c.id));
+    store.importCandidates = store.importCandidates.filter((c) => !addedIds.has(c.id));
     store.notify();
-    showToast(`Added ${toAdd.length} transaction(s)`);
+    showToast(`Added ${toAdd.length} transaction(s) to your ledger`);
   }
 });
 

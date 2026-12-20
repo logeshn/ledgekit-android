@@ -1105,33 +1105,166 @@ export function renderSyncView() {
     <div class="card">
       <div class="card-header">
         <div>
-          <h2 class="card-title">Import Bank / UPI Statement Text</h2>
-          <div class="card-sub">Matches strictly on same day (exact amount or within ±₹10) with Review → Merge / Add New / Ignore New.</div>
+          <h2 class="card-title">Import Statements</h2>
+          <div class="card-sub">Upload PDF (including password-protected), Excel (.xlsx), CSV, HTML, or paste UPI/bank text — 100% parsed locally in your browser.</div>
         </div>
-      </div>
-      <div class="field">
-        <textarea class="textarea" id="statementPasteBox" placeholder="Paste UPI SMS, bank statement lines, or CSV rows, e.g.&#10;20 Dec 2026 KONGU ₹35 Ref: 130235786587&#10;20 Dec 2026 Swiggy Dinner ₹275 Ref: 9988776655"></textarea>
-      </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn btn-primary btn-sm" data-action="parse-statement">Scan &amp; Reconcile</button>
-        ${candidates.length ? `<button class="btn btn-tonal btn-sm" data-action="commit-statement" ${selectedCount === 0 ? 'disabled' : ''}>Add Selected (${selectedCount})</button>` : ''}
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button class="stmt-icon-btn" type="button" title="Paste statement or UPI SMS" data-action="stmt-toggle-paste">${icon('clipboard', 16)}</button>
+          <button class="stmt-icon-btn" type="button" title="Upload PDF / CSV / Excel statement" data-action="stmt-pick-file">${icon('upload', 16)}</button>
+          <input type="file" id="statementFileInput" accept=".pdf,.csv,.tsv,.xlsx,.xls,.txt,.html,.htm" style="display:none;" />
+        </div>
       </div>
 
-      ${candidates.length ? `
-        <div style="display:flex; flex-direction:column; gap:8px; margin-top:14px;">
-          ${candidates.map((c) => `
-            <div class="tx-row" style="cursor:default;">
-              <input type="checkbox" ${c.selected ? 'checked' : ''} data-toggle-imp="${c.id}" style="width:18px; height:18px;" />
-              <div class="tx-body">
-                <div class="tx-title">${esc(c.title)}</div>
-                <div class="tx-meta">${formatDateTime(c.dateMillis)}${c.referenceId ? ' • Ref: ' + esc(c.referenceId) : ''}${c.matchReason ? ' • ' + esc(c.matchReason) : ''}</div>
-              </div>
-              ${c.matchedTx ? `<button class="btn btn-sm" style="background:var(--surface-warning); color:var(--warning); border-color:rgba(180,83,9,0.35);" data-review-imp="${c.id}">Review</button>` : `<span class="pill pill-success">Ready</span>`}
-              <div class="tx-amount-pill ${c.type === 'INCOME' ? 'inc' : 'exp'}">${c.type === 'INCOME' ? '+' : '-'}${formatINR(c.amountPaise)}</div>
-            </div>
-          `).join('')}
+      ${!candidates.length ? `
+        <div class="stmt-dropzone" id="statementDropZone" data-action="stmt-pick-file">
+          <div class="stmt-drop-ic">${icon('file', 22)}</div>
+          <div style="font-size:14.5px; font-weight:700; color:var(--text-primary);">Drop a bank, credit card, or UPI statement here</div>
+          <div style="font-size:12.5px; color:var(--text-secondary); margin:4px 0 14px;">Supports Google Pay, PhonePe, Paytm, BHIM, HDFC, ICICI, SBI, Axis, Kotak, Pluxee, CRED (PDF, XLSX, CSV, TXT, HTML)</div>
+          <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+            <span class="btn btn-primary btn-sm">${icon('upload', 14)} Choose Statement File</span>
+            <button class="btn btn-outline btn-sm" type="button" data-action="stmt-toggle-paste">${icon('clipboard', 14)} Paste Text / UPI SMS</button>
+          </div>
         </div>
       ` : ''}
+
+      ${(store.importMeta.showPasteBox || !candidates.length) && store.importMeta.showPasteBox ? `
+        <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+          <div class="field">
+            <textarea class="textarea" id="statementPasteBox" placeholder="Paste UPI SMS, bank statement lines, or CSV rows, e.g.&#10;20 Dec 2026 KONGU ₹35 Ref: 130235786587&#10;20 Dec 2026 Swiggy Dinner ₹275 Ref: 9988776655"></textarea>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" type="button" data-action="parse-statement">${icon('sparkles', 14)} Scan &amp; Reconcile</button>
+            <button class="btn btn-outline btn-sm" type="button" data-action="stmt-toggle-paste">Hide Paste Box</button>
+          </div>
+        </div>
+      ` : ''}
+
+      ${(() => {
+        if (!candidates.length) return '';
+        const meta = store.importMeta;
+        const wMap = store.getWalletMap();
+        const newCount = candidates.filter((c) => c.matchStatus === 'NEW').length;
+        const existingCount = candidates.filter((c) => c.matchStatus === 'POSSIBLE_DUPLICATE' || c.matchStatus === 'NEAR_MATCH' || c.matchStatus === 'DUPLICATE_REFERENCE').length;
+        const incomeCount = candidates.filter((c) => c.type === 'INCOME').length;
+        const expenseCount = candidates.filter((c) => c.type === 'EXPENSE').length;
+
+        const visible = candidates.filter((c) => {
+          if (meta.ignoreIncome && c.type === 'INCOME') return false;
+          if (meta.ignoreExpense && c.type === 'EXPENSE') return false;
+          if (meta.filter === 'NEW') return c.matchStatus === 'NEW';
+          if (meta.filter === 'EXPENSE') return c.type === 'EXPENSE';
+          if (meta.filter === 'INCOME') return c.type === 'INCOME';
+          if (meta.filter === 'DUPLICATES') return c.matchStatus === 'POSSIBLE_DUPLICATE' || c.matchStatus === 'NEAR_MATCH' || c.matchStatus === 'DUPLICATE_REFERENCE';
+          return true;
+        });
+
+        const visibleNewCount = visible.filter((c) => c.matchStatus === 'NEW').length;
+        const selectedItems = candidates.filter((c) => c.selected && !(meta.ignoreIncome && c.type === 'INCOME') && !(meta.ignoreExpense && c.type === 'EXPENSE'));
+        const selectedTotalPaise = selectedItems.reduce((s, c) => s + (c.type === 'INCOME' ? c.amountPaise : -c.amountPaise), 0);
+
+        const statusBadge = (c) => {
+          if (c.matchStatus === 'NEW') return '<span class="pill pill-success">Ready</span>';
+          if (c.matchStatus === 'MERGED') return '<span class="pill pill-success">Merged</span>';
+          if (c.matchStatus === 'IGNORED') return '<span class="pill">Ignored</span>';
+          if (c.matchStatus === 'DUPLICATE_REFERENCE') return '<span class="pill pill-warning">Duplicate Ref</span>';
+          if (c.matchStatus === 'NEAR_MATCH') return '<span class="pill pill-warning">±₹10 match</span>';
+          return '<span class="pill pill-warning">Possible duplicate</span>';
+        };
+
+        return `
+          <div class="stmt-summary-banner">
+            <div class="stmt-summary-top">
+              <div class="stmt-summary-title">${esc(meta.sourceLabel || 'Statement')} • ${candidates.length} found</div>
+              <div style="display:flex; gap:10px; align-items:center;">
+                <button class="btn btn-outline btn-sm" type="button" data-action="stmt-pick-file">Change File</button>
+                <button class="btn btn-outline btn-sm" type="button" data-action="stmt-clear-all">Reset</button>
+              </div>
+            </div>
+            <div class="stmt-pills-row">
+              <span class="pill pill-success">${newCount} New</span>
+              <span class="pill pill-warning">${existingCount} Existing</span>
+            </div>
+          </div>
+
+          <div class="stmt-section-lbl">Apply account to all selected (or click edit on any row)</div>
+          <div class="stmt-controls-row">
+            ${store.data.wallets.map((w) => {
+              const allOnThis = selectedItems.length > 0 && selectedItems.every((c) => Number(c.walletId) === Number(w.id));
+              return `<button type="button" class="stmt-toggle-chip ${allOnThis ? 'active' : ''}" data-stmt-wallet="${w.id}">${esc(w.name)}</button>`;
+            }).join('')}
+          </div>
+
+          <div class="stmt-controls-row">
+            <button type="button" class="stmt-toggle-chip ${meta.ignoreIncome ? 'ignore-active' : ''}" data-action="stmt-toggle-ignore-income">Ignore Income (${incomeCount})</button>
+            <button type="button" class="stmt-toggle-chip ${meta.ignoreExpense ? 'ignore-active' : ''}" data-action="stmt-toggle-ignore-expense">Ignore Expense (${expenseCount})</button>
+          </div>
+
+          <div class="stmt-controls-row">
+            ${[
+              ['ALL', `All (${candidates.length})`],
+              ['NEW', `Ready to Add (${newCount})`],
+              ['EXPENSE', `Expenses (${expenseCount})`],
+              ['INCOME', `Income (${incomeCount})`],
+              ['DUPLICATES', `Review / Dupes (${existingCount})`]
+            ].map(([k, lbl]) => `
+              <button type="button" class="stmt-toggle-chip ${meta.filter === k ? 'active' : ''}" data-stmt-filter="${k}">${lbl}</button>
+            `).join('')}
+          </div>
+
+          <div class="stmt-controls-row" style="padding-bottom:6px;">
+            <button type="button" class="btn btn-tonal btn-sm" data-action="stmt-select-new">Select New (${visibleNewCount})</button>
+            <button type="button" class="btn btn-outline btn-sm" data-action="stmt-bulk-tag" ${selectedItems.length === 0 ? 'disabled' : ''}>${icon('tag', 13)} Tag (${selectedItems.length})</button>
+            <button type="button" class="btn btn-outline btn-sm" data-action="stmt-clear-selection">Clear</button>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            ${visible.length ? visible.map((c) => {
+              const wName = wMap.get(Number(c.walletId))?.name || 'Wallet';
+              const catName = store.getCategoryDisplay(c.categoryId);
+              const isMatched = Boolean(c.matchedTx) && (c.matchStatus === 'POSSIBLE_DUPLICATE' || c.matchStatus === 'NEAR_MATCH' || c.matchStatus === 'DUPLICATE_REFERENCE');
+              return `
+                <div class="stmt-row-card ${c.selected ? 'selected' : ''} ${c.matchStatus === 'IGNORED' ? 'ignored' : ''}">
+                  <div class="stmt-row-top">
+                    <input type="checkbox" ${c.selected ? 'checked' : ''} data-toggle-imp="${c.id}" style="width:18px; height:18px; margin-top:3px; accent-color:var(--accent); cursor:pointer;" />
+                    <div class="stmt-row-main">
+                      <div class="stmt-row-title">${esc(c.title)}</div>
+                      <div class="stmt-row-date">${formatDateTime(c.dateMillis)}</div>
+                    </div>
+                    <div class="stmt-row-amt">
+                      <div class="stmt-row-amt-val ${c.type === 'INCOME' ? 'inc' : 'exp'}">${c.type === 'INCOME' ? '+' : '-'}${formatINR(c.amountPaise)}</div>
+                      <div class="stmt-row-amt-sub">${c.type === 'INCOME' ? 'Income' : 'Expense'}</div>
+                    </div>
+                  </div>
+                  <div class="stmt-row-mid">
+                    <div class="stmt-row-cat">${esc(wName)} • ${esc(catName)}</div>
+                    <div class="stmt-row-actions">
+                      ${statusBadge(c)}
+                      ${isMatched ? `<button type="button" class="btn btn-sm" style="background:var(--surface-warning); color:var(--warning); border-color:rgba(180,83,9,0.35);" data-review-imp="${c.id}">Review</button>` : ''}
+                      <button type="button" class="stmt-icon-btn" title="Split into multiple categories" data-split-imp="${c.id}">${icon('split', 14)}</button>
+                      <button type="button" class="stmt-icon-btn" title="Edit transaction" data-edit-imp="${c.id}">${icon('edit', 14)}</button>
+                    </div>
+                  </div>
+                  ${(c.note || c.matchReason) ? `
+                    <div class="stmt-row-meta">${esc([c.note, c.matchReason].filter(Boolean).join(' • '))}</div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('') : `
+              <div class="empty-state" style="padding:24px;">No statement rows match the current filter.</div>
+            `}
+          </div>
+
+          <div class="stmt-sticky-bar">
+            <div>
+              <div style="font-size:14px; font-weight:800; color:var(--text-primary);">${selectedItems.length} selected</div>
+              <div style="font-size:12px; color:var(--text-secondary);">Net Total: ${selectedTotalPaise >= 0 ? '' : '-'}${formatINR(Math.abs(selectedTotalPaise))}</div>
+            </div>
+            <button type="button" class="btn btn-primary" data-action="commit-statement" ${selectedItems.length === 0 ? 'disabled' : ''}>
+              ${icon('check', 16)} Add (${selectedItems.length})
+            </button>
+          </div>
+        `;
+      })()}
     </div>
   `;
 }
