@@ -495,13 +495,23 @@ internal fun StatementCandidateRow(
         label = "rowBorder"
     )
 
+    val isReviewOrDup = item.matchStatus == StatementMatchStatus.POSSIBLE_DUPLICATE ||
+        item.matchStatus == StatementMatchStatus.DUPLICATE_REFERENCE
+    val canReviewMatch = isReviewOrDup && item.matchedExistingTransaction != null
+
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = cardContainer),
         border = BorderStroke(width = if (item.isSelected) 1.2.dp else 0.7.dp, color = cardBorder),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onToggleSelect(!item.isSelected) }
+            .clickable {
+                when {
+                    canReviewMatch -> onReviewMatch()
+                    isReviewOrDup && !item.isSelected -> onEdit()
+                    else -> onToggleSelect(!item.isSelected)
+                }
+            }
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
@@ -576,22 +586,21 @@ internal fun StatementCandidateRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val canReviewMatch = item.matchedExistingTransaction != null &&
-                        (item.matchStatus == StatementMatchStatus.POSSIBLE_DUPLICATE ||
-                            item.matchStatus == StatementMatchStatus.DUPLICATE_REFERENCE)
-                    if (canReviewMatch) {
+                    if (isReviewOrDup) {
                         Surface(
-                            onClick = onReviewMatch,
+                            onClick = if (canReviewMatch) onReviewMatch else onEdit,
                             shape = RoundedCornerShape(8.dp),
                             color = statusColor.copy(alpha = 0.16f),
                             border = BorderStroke(0.9.dp, statusColor.copy(alpha = 0.55f))
                         ) {
                             Text(
-                                text = "Review",
-                                fontSize = 11.sp,
+                                text = if (canReviewMatch) "Review" else item.matchStatus.label,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = statusColor,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
                     } else {
@@ -604,7 +613,9 @@ internal fun StatementCandidateRow(
                                 text = item.matchStatus.label,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = statusColor
+                                color = statusColor,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
