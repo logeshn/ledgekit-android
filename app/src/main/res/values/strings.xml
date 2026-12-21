@@ -4,6 +4,9 @@
     <string name="swiggy_accessibility_description">Optional helper that reads your past Swiggy and Swiggy Instamart order cards only while you actively start a capture session in OrderVault. All order data stays 100% on-device.</string>
     <string name="widget_quick_add_label">LedgeKit Quick Add</string>
     <string name="widget_quick_add_description">1-tap Home Screen widget to log an expense, scan speedometer, or check recurring bills and splits.</string>
+    <string name="widget_autofetch_inbox_label">LedgeKit Auto-Fetch Inbox</string>
+    <string name="widget_autofetch_inbox_description">Live queue of pending UPI, Gmail, and Swiggy alerts with 1-tap Add, Floating Edit, Dismiss, and Add All without opening the app.</string>
+
 
     <!-- Primary Navigation -->
     <string name="nav_home">Home</string>

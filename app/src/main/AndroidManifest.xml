@@ -48,6 +48,33 @@
                 android:resource="@xml/ledgekit_widget_info" />
         </receiver>
 
+        <activity
+            android:name=".widget.AutoFetchQuickEditActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:theme="@style/Theme.LedgeKit.WidgetDialog"
+            android:windowSoftInputMode="adjustResize" />
+
+        <receiver
+            android:name=".widget.AutoFetchInboxWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_autofetch_inbox_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/autofetch_inbox_widget_info" />
+        </receiver>
+
+        <service
+            android:name=".widget.AutoFetchInboxWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

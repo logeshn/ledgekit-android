@@ -4,7 +4,10 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg_card"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:paddingStart="13dp"
+    android:paddingEnd="13dp"
+    android:paddingTop="11dp"
+    android:paddingBottom="11dp">
 
     <LinearLayout
         android:id="@+id/widget_header_row"
@@ -13,20 +16,27 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
+        <ImageView
+            android:layout_width="7dp"
+            android:layout_height="7dp"
+            android:contentDescription="@null"
+            android:src="@drawable/widget_dot_blue" />
+
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:text="LedgeKit"
-            android:textColor="#FFFFFF"
-            android:textSize="14sp"
+            android:textColor="#D4D4D8"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Today: "
-            android:textColor="#94A3B8"
+            android:text="Today "
+            android:textColor="#8E8E93"
             android:textSize="11sp" />
 
         <TextView
@@ -34,15 +44,15 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="₹0"
-            android:textColor="#34D399"
+            android:textColor="#FFFFFF"
             android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="  •  Mo: "
-            android:textColor="#94A3B8"
+            android:text="  ·  Mo "
+            android:textColor="#8E8E93"
             android:textSize="11sp" />
 
         <TextView
@@ -50,7 +60,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="₹0"
-            android:textColor="#A5B4FC"
+            android:textColor="#6B9BFF"
             android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -58,57 +68,61 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="9dp"
         android:orientation="horizontal">
 
         <TextView
             android:id="@+id/widget_add_expense_btn"
             android:layout_width="0dp"
-            android:layout_height="38dp"
-            android:layout_weight="1.2"
+            android:layout_height="36dp"
+            android:layout_weight="1.35"
             android:background="@drawable/widget_btn_primary"
             android:gravity="center"
+            android:maxLines="1"
             android:text="+ Expense"
             android:textColor="#FFFFFF"
-            android:textSize="12sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_scan_odo_btn"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="36dp"
             android:layout_marginStart="6dp"
-            android:layout_weight="1.2"
-            android:background="@drawable/widget_btn_emerald"
+            android:layout_weight="1.05"
+            android:background="@drawable/widget_btn_surface"
             android:gravity="center"
+            android:maxLines="1"
             android:text="Scan Odo"
-            android:textColor="#052E16"
-            android:textSize="12sp"
+            android:textColor="#F4F4F5"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_bills_btn"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="36dp"
             android:layout_marginStart="6dp"
-            android:layout_weight="1"
+            android:layout_weight="0.95"
             android:background="@drawable/widget_btn_surface"
             android:gravity="center"
+            android:maxLines="1"
             android:text="Bills"
-            android:textColor="#E2E8F0"
+            android:textColor="#F4F4F5"
             android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_splits_btn"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="36dp"
             android:layout_marginStart="6dp"
-            android:layout_weight="1"
+            android:layout_weight="0.95"
             android:background="@drawable/widget_btn_surface"
             android:gravity="center"
+            android:maxLines="1"
             android:text="Splits"
-            android:textColor="#E2E8F0"
+            android:textColor="#F4F4F5"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>

@@ -353,6 +353,9 @@ object UpiNotificationCaptureStore {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_QUEUE, serializeQueue(list)).apply()
         queueState.value = list
+        runCatching {
+            com.ledgekit.app.widget.AutoFetchInboxWidgetProvider.refreshAll(context.applicationContext)
+        }
     }
 
     internal fun serializeQueue(list: List<PendingCapturedNotification>): String {
