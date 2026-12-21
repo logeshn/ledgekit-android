@@ -370,6 +370,7 @@ object StatementImportReconciler {
             Instant.ofEpochMilli(it.dateMillis).atZone(zoneId).toLocalDate()
         }
         val seenBatchSourceIds = HashSet<String>()
+        val seenBatchAmountDayType = HashSet<String>()
 
         return entries.map { entry ->
             val sourceOrderId = buildSourceOrderId(entry, zoneId)
@@ -414,6 +415,12 @@ object StatementImportReconciler {
                             else -> "Same day (-${Money.format(Money.fromPaise(abs(diffPaise)), "₹")})$titleSuffix"
                         }
                         Triple(StatementMatchStatus.POSSIBLE_DUPLICATE, reason, fuzzyMatch)
+                    } else if (!seenBatchAmountDayType.add(buildBatchFuzzyKey(entry, zoneId))) {
+                        Triple(
+                            StatementMatchStatus.POSSIBLE_DUPLICATE,
+                            "Duplicate amount & date in this batch",
+                            null
+                        )
                     } else {
                         Triple(StatementMatchStatus.NEW, null, null)
                     }
@@ -569,6 +576,7 @@ object StatementImportReconciler {
             listOf("idfc"),
             listOf("yes bank"),
             listOf("paytm"),
+            listOf("pluxee", "sodexo", "meal card"),
             listOf("gift card", "wallet")
         )
         for (group in bankAliases) {
@@ -613,6 +621,11 @@ object StatementImportReconciler {
      * whose amount is either exact or within ±₹10 ([NEAR_AMOUNT_TOLERANCE_PAISE]).
      * Never matches across different days or when both sides carry distinct bank/UPI refs.
      */
+    private fun buildBatchFuzzyKey(entry: ParsedStatementEntry, zoneId: ZoneId): String {
+        val day = Instant.ofEpochMilli(entry.dateMillis).atZone(zoneId).toLocalDate()
+        return "${entry.amountPaise}|${entry.type}|$day"
+    }
+
     private fun findSameDayMatch(
         entry: ParsedStatementEntry,
         sameDayTxs: List<TransactionEntity>

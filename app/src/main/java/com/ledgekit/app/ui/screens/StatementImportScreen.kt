@@ -1,6 +1,7 @@
 package com.ledgekit.app.ui.screens
 
 import android.app.Activity
+import android.Manifest
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Shield
@@ -72,6 +74,8 @@ import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.ReviewableStatementItem
+import com.ledgekit.app.data.SmsInboxExtractor
+import com.ledgekit.app.data.SmsTimeRange
 import com.ledgekit.app.data.StatementExtractionResult
 import com.ledgekit.app.data.StatementFileExtractor
 import com.ledgekit.app.data.StatementImportParser
@@ -145,6 +149,9 @@ fun StatementImportScreen(
     var pendingPasswordFileName by remember { mutableStateOf("") }
     var pendingWrongPassword by remember { mutableStateOf(false) }
     var loadedLiveIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var isSmsMode by remember { mutableStateOf(false) }
+    var selectedSmsRange by remember { mutableStateOf(SmsTimeRange.THREE_MONTHS) }
+    var selectedSourceApp by remember { mutableStateOf<String?>(null) }
 
     val walletMap = remember(wallets) { wallets.associateBy { it.id } }
     val categoryMap = remember(categories) { categories.associateBy { it.id } }
@@ -173,10 +180,48 @@ fun StatementImportScreen(
                     add("Scanned PDF detected — text was extracted via on-device OCR. Please review amounts & dates.")
                 }
             }
+            isSmsMode = false
+            selectedSourceApp = null
             items = reconciled
             activeFilter = StatementFilter.ALL
             ignoreIncome = false
             ignoreExpense = false
+            isParsing = false
+        }
+    }
+
+    fun scanSmsInbox(range: SmsTimeRange) {
+        scope.launch {
+            isParsing = true
+            parsingStatusMessage = "Scanning ${range.displayLabel.lowercase()} SMS on-device…"
+            val (scanRes, reconciled) = withContext(Dispatchers.IO) {
+                val scan = SmsInboxExtractor.readSmsEntries(context, range)
+                val reviewItems = StatementImportReconciler.reconcile(
+                    entries = scan.entries,
+                    existingTransactions = existingTransactions,
+                    wallets = wallets,
+                    categories = categories,
+                    associatedTitles = associatedTitles,
+                    defaultWalletId = globalWalletId
+                )
+                scan to reviewItems
+            }
+            isSmsMode = true
+            selectedSmsRange = range
+            selectedSourceApp = null
+            loadedLiveIds = emptySet()
+            sourceLabel = "SMS Inbox (${range.displayLabel})"
+            loadedFileName = "${scanRes.totalMessagesScanned} SMS scanned • ${scanRes.entries.size} alerts"
+            warnings = if (scanRes.entries.isEmpty()) {
+                listOf("No bank, card, Pluxee, or UPI transaction SMS found in ${range.displayLabel.lowercase()}. Try a wider range.")
+            } else {
+                emptyList()
+            }
+            items = reconciled
+            activeFilter = StatementFilter.ALL
+            ignoreIncome = false
+            ignoreExpense = false
+            parsingStatusMessage = "Reading statement on-device…"
             isParsing = false
         }
     }
@@ -198,6 +243,8 @@ fun StatementImportScreen(
             loadedFileName = "${entries.size} captured notification(s)"
             warnings = emptyList()
             items = reconciled
+            isSmsMode = false
+            selectedSourceApp = null
             loadedLiveIds = ids
             activeFilter = StatementFilter.ALL
             ignoreIncome = false
@@ -353,6 +400,31 @@ fun StatementImportScreen(
             }
     }
 
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        onRelockRestored()
+        if (granted) {
+            scanSmsInbox(selectedSmsRange)
+        } else {
+            Toast.makeText(
+                context,
+                "SMS permission denied. You can still paste SMS text or import a statement file.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    fun requestSmsScan(range: SmsTimeRange = selectedSmsRange) {
+        selectedSmsRange = range
+        if (SmsInboxExtractor.hasReadSmsPermission(context)) {
+            scanSmsInbox(range)
+        } else {
+            onSuppressRelock()
+            smsPermissionLauncher.launch(Manifest.permission.READ_SMS)
+        }
+    }
+
     fun launchFilePicker() {
         onSuppressRelock()
         filePickerLauncher.launch(
@@ -367,11 +439,30 @@ fun StatementImportScreen(
         )
     }
 
-    val filteredItems = remember(items, activeFilter, ignoreIncome, ignoreExpense) {
-        items.filter { item ->
+    val rangeFilteredItems = remember(items, selectedSmsRange, isSmsMode) {
+        val cutoff = if (!isSmsMode) selectedSmsRange.cutoffMillis() else null
+        if (cutoff == null) items else items.filter { it.entry.dateMillis >= cutoff }
+    }
+
+    val sourceAppCounts = remember(rangeFilteredItems) {
+        rangeFilteredItems
+            .groupingBy { SmsInboxExtractor.normalizeFilterChipApp(it.entry) }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.value }
+            .map { it.key to it.value }
+    }
+
+    val filteredItems = remember(rangeFilteredItems, activeFilter, ignoreIncome, ignoreExpense, selectedSourceApp) {
+        rangeFilteredItems.filter { item ->
             val excludedByIgnore = (ignoreIncome && item.selectedType == TxType.INCOME) ||
                 (ignoreExpense && item.selectedType == TxType.EXPENSE)
             if (excludedByIgnore) return@filter false
+            if (selectedSourceApp != null &&
+                SmsInboxExtractor.normalizeFilterChipApp(item.entry) != selectedSourceApp
+            ) {
+                return@filter false
+            }
             when (activeFilter) {
                 StatementFilter.ALL -> true
                 StatementFilter.NEW -> item.matchStatus == StatementMatchStatus.NEW
@@ -467,6 +558,9 @@ fun StatementImportScreen(
                             }
                         }
                     } else {
+                        IconButton(onClick = { requestSmsScan(selectedSmsRange) }) {
+                            Icon(Icons.Default.Sms, contentDescription = "Scan SMS inbox")
+                        }
                         IconButton(onClick = { showGmailDialog = true }) {
                             Icon(Icons.Default.Email, contentDescription = "Scan Gmail transactions")
                         }
@@ -588,6 +682,9 @@ fun StatementImportScreen(
                         warnings = emptyList()
                         loadedFileName = null
                     },
+                    selectedSmsRange = selectedSmsRange,
+                    onSelectSmsRange = { selectedSmsRange = it },
+                    onScanSms = { requestSmsScan(selectedSmsRange) },
                     onPickFile = { launchFilePicker() },
                     onPasteText = { showPasteDialog = true },
                     onScanGmail = { showGmailDialog = true },
@@ -642,6 +739,36 @@ fun StatementImportScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+
+                    item {
+                        DuplicateNoticeBanner(
+                            duplicateCount = dupCount,
+                            onReviewDuplicates = { activeFilter = StatementFilter.DUPLICATES },
+                            onSkipDuplicates = {
+                                items = items.map {
+                                    val isDup = it.matchStatus == StatementMatchStatus.DUPLICATE_REFERENCE ||
+                                        it.matchStatus == StatementMatchStatus.POSSIBLE_DUPLICATE
+                                    if (isDup) it.copy(isSelected = false) else it
+                                }
+                            }
+                        )
+                    }
+
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SmsTimeRangeFilterRow(
+                                selectedRange = selectedSmsRange,
+                                isSmsMode = isSmsMode,
+                                onSelectRange = { selectedSmsRange = it },
+                                onRescanRange = { requestSmsScan(it) }
+                            )
+                            SourceAppFilterRow(
+                                appCounts = sourceAppCounts,
+                                selectedApp = selectedSourceApp,
+                                onSelectApp = { selectedSourceApp = it }
+                            )
                         }
                     }
 
@@ -762,7 +889,14 @@ fun StatementImportScreen(
                                     FilterChip(
                                         selected = activeFilter == f,
                                         onClick = { activeFilter = f },
-                                        label = { Text(f.label, fontSize = 12.sp) }
+                                        label = {
+                                            val text = if (f == StatementFilter.DUPLICATES && dupCount > 0) {
+                                                "${f.label} ($dupCount)"
+                                            } else {
+                                                f.label
+                                            }
+                                            Text(text, fontSize = 12.sp)
+                                        }
                                     )
                                 }
                             }
@@ -805,6 +939,19 @@ fun StatementImportScreen(
                     }
 
                     // Reviewable Transaction Rows
+                    if (filteredItems.isEmpty()) {
+                        item {
+                            FilteredEmptyCard(
+                                onResetFilters = {
+                                    activeFilter = StatementFilter.ALL
+                                    selectedSourceApp = null
+                                    ignoreIncome = false
+                                    ignoreExpense = false
+                                    if (!isSmsMode) selectedSmsRange = SmsTimeRange.ALL_TIME
+                                }
+                            )
+                        }
+                    }
                     items(filteredItems, key = { it.entry.id }) { item ->
                         StatementCandidateRow(
                             item = item,

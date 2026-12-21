@@ -64,6 +64,7 @@ import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.ParsedStatementEntry
 import com.ledgekit.app.data.ReviewableStatementItem
+import com.ledgekit.app.data.SmsTimeRange
 import com.ledgekit.app.data.StatementMatchStatus
 import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
@@ -76,6 +77,9 @@ internal fun StatementImportEmptyView(
     warnings: List<String>,
     loadedFileName: String? = null,
     onDismissWarnings: () -> Unit = {},
+    selectedSmsRange: SmsTimeRange,
+    onSelectSmsRange: (SmsTimeRange) -> Unit,
+    onScanSms: () -> Unit,
     onPickFile: () -> Unit,
     onPasteText: () -> Unit,
     onScanGmail: () -> Unit,
@@ -232,6 +236,13 @@ internal fun StatementImportEmptyView(
                 onClick = onPasteText
             )
         }
+
+        // Historical SMS Inbox Scanner
+        SmsInboxScannerCard(
+            selectedRange = selectedSmsRange,
+            onSelectRange = onSelectSmsRange,
+            onScanSms = onScanSms
+        )
 
         // Live UPI & Bank Capture Strip
         UpiNotificationCaptureBanner(onLoadPendingEntries = onLoadLiveCaptured)
