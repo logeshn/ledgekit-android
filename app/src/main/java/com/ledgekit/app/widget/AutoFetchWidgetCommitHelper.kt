@@ -228,7 +228,7 @@ object AutoFetchWidgetCommitHelper {
 
         val dueBillsCount = runCatching {
             val secDao = AppDatabase.getInstance(context).secondaryDao()
-            secDao.getRecurringBills().count { !it.isPaused && it.nextDueMillis <= endOfDay }
+            secDao.getRecurringBills().count { it.isActive && it.nextDueMillis <= endOfDay }
         }.getOrDefault(0)
 
         LedgeKitWidgetProvider.updateSnapshotPaiseAndRefresh(
