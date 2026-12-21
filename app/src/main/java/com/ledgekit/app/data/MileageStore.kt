@@ -34,7 +34,8 @@ data class FuelFillEntry(
     val tripName: String = "",
     val missedPreviousFill: Boolean = false,
     val estimatedMissedLiters: Double = 0.0,
-    val estimatedMissedSpend: Double = 0.0
+    val estimatedMissedSpend: Double = 0.0,
+    val city: String = ""
 )
 
 data class FuelEntryMetrics(
@@ -88,6 +89,8 @@ object MileageStore {
     private const val KEY_VEHICLE_PROFILES = "fuel_vehicle_profiles_v2"
     private const val KEY_LAST_PRICE = "last_fuel_price_v1"
     private const val KEY_ROOM_MIGRATED = "room_migrated_v11"
+    private const val KEY_ENTRY_CITIES = "fuel_entry_cities_v1"
+    private const val KEY_LEDGER_LINKS = "fuel_ledger_links_v1"
 
     private val migrationMutex = Mutex()
     @Volatile
@@ -108,6 +111,80 @@ object MileageStore {
         if (price > 0.0) {
             prefs(context).edit().putFloat(KEY_LAST_PRICE, price.toFloat()).apply()
         }
+    }
+
+    private fun loadCityMap(context: Context): MutableMap<String, String> {
+        val raw = prefs(context).getString(KEY_ENTRY_CITIES, null) ?: return mutableMapOf()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val map = mutableMapOf<String, String>()
+            val it = obj.keys()
+            while (it.hasNext()) {
+                val k = it.next()
+                val v = obj.optString(k, "").trim()
+                if (v.isNotBlank()) map[k] = v
+            }
+            map
+        }.getOrDefault(mutableMapOf())
+    }
+
+    private fun saveCityMap(context: Context, map: Map<String, String>) {
+        val obj = JSONObject()
+        map.forEach { (k, v) -> if (v.isNotBlank()) obj.put(k, v.trim()) }
+        prefs(context).edit().putString(KEY_ENTRY_CITIES, obj.toString()).apply()
+    }
+
+    private fun saveEntryCity(context: Context, entryId: String, city: String) {
+        val map = loadCityMap(context)
+        val clean = city.trim()
+        if (clean.isNotBlank()) map[entryId] = clean else map.remove(entryId)
+        saveCityMap(context, map)
+    }
+
+    private fun removeEntryCity(context: Context, entryId: String) {
+        val map = loadCityMap(context)
+        if (map.remove(entryId) != null) saveCityMap(context, map)
+    }
+
+    private fun loadLedgerLinkMap(context: Context): MutableMap<String, Long> {
+        val raw = prefs(context).getString(KEY_LEDGER_LINKS, null) ?: return mutableMapOf()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val map = mutableMapOf<String, Long>()
+            val it = obj.keys()
+            while (it.hasNext()) {
+                val k = it.next()
+                val v = obj.optLong(k, 0L)
+                if (v > 0L) map[k] = v
+            }
+            map
+        }.getOrDefault(mutableMapOf())
+    }
+
+    private fun saveLedgerLinkMap(context: Context, map: Map<String, Long>) {
+        val obj = JSONObject()
+        map.forEach { (k, v) -> if (v > 0L) obj.put(k, v) }
+        prefs(context).edit().putString(KEY_LEDGER_LINKS, obj.toString()).apply()
+    }
+
+    private fun saveLedgerLink(context: Context, entryId: String, txId: Long) {
+        if (txId <= 0L) return
+        val map = loadLedgerLinkMap(context)
+        map[entryId] = txId
+        saveLedgerLinkMap(context, map)
+    }
+
+    private fun getLedgerLink(context: Context, entryId: String): Long? =
+        loadLedgerLinkMap(context)[entryId]
+
+    private fun removeLedgerLink(context: Context, entryId: String) {
+        val map = loadLedgerLinkMap(context)
+        if (map.remove(entryId) != null) saveLedgerLinkMap(context, map)
+    }
+
+    private fun List<FuelFillEntryEntity>.toHydratedDomain(context: Context): List<FuelFillEntry> {
+        val cityMap = loadCityMap(context)
+        return map { e -> e.toDomain().copy(city = cityMap[e.id].orEmpty()) }
     }
 
     private fun VehicleProfile.toEntity(): VehicleProfileEntity = VehicleProfileEntity(
@@ -353,7 +430,7 @@ object MileageStore {
                 }
             }
             val profiles = dao.getVehicleProfiles().map { it.toDomain() }
-            val entries = dao.getFuelFillEntries().map { it.toDomain() }
+            val entries = dao.getFuelFillEntries().toHydratedDomain(appCtx)
             profiles to entries
         }
     }
@@ -377,16 +454,25 @@ object MileageStore {
         val appCtx = context.applicationContext
         ensureMigratedToRoomSuspend(appCtx)
         return withContext(Dispatchers.IO) {
-            AppDatabase.getInstance(appCtx).secondaryDao().getFuelFillEntries().map { it.toDomain() }
+            AppDatabase.getInstance(appCtx).secondaryDao().getFuelFillEntries().toHydratedDomain(appCtx)
         }
     }
 
-    suspend fun addEntrySuspend(context: Context, entry: FuelFillEntry): List<FuelFillEntry> {
+    suspend fun addEntrySuspend(context: Context, entry: FuelFillEntry): List<FuelFillEntry> =
+        addEntryWithLedgerSyncSuspend(context, entry, null)
+
+    suspend fun addEntryWithLedgerSyncSuspend(
+        context: Context,
+        entry: FuelFillEntry,
+        ledgerTx: TransactionEntity?
+    ): List<FuelFillEntry> {
         val appCtx = context.applicationContext
         ensureMigratedToRoomSuspend(appCtx)
         return withContext(Dispatchers.IO) {
             val db = AppDatabase.getInstance(appCtx)
             val dao = db.secondaryDao()
+            val appDao = db.dao()
+            var insertedTxId = 0L
             db.withTransaction {
                 val cleanName = entry.vehicleName.trim().ifBlank { "My Bike" }
                 val existingProfile = dao.getVehicleProfiles().firstOrNull { it.name.equals(cleanName, ignoreCase = true) }
@@ -401,18 +487,32 @@ object MileageStore {
                     )
                 }
                 dao.upsertFuelFillEntry(entry.copy(vehicleName = canonicalName).toEntity())
+                if (ledgerTx != null && Money.isValidAmount(ledgerTx.amount)) {
+                    insertedTxId = appDao.insertTransaction(LedgerInvariants.syncTransactionFromMajor(ledgerTx))
+                }
             }
+            saveEntryCity(appCtx, entry.id, entry.city)
+            if (insertedTxId > 0L) saveLedgerLink(appCtx, entry.id, insertedTxId)
             if (entry.pricePerLiter > 0.0) setLastFuelPrice(appCtx, entry.pricePerLiter)
-            dao.getFuelFillEntries().map { it.toDomain() }
+            dao.getFuelFillEntries().toHydratedDomain(appCtx)
         }
     }
 
-    suspend fun updateEntrySuspend(context: Context, updatedEntry: FuelFillEntry): List<FuelFillEntry> {
+    suspend fun updateEntrySuspend(context: Context, updatedEntry: FuelFillEntry): List<FuelFillEntry> =
+        updateEntryWithLedgerSyncSuspend(context, updatedEntry, null)
+
+    suspend fun updateEntryWithLedgerSyncSuspend(
+        context: Context,
+        updatedEntry: FuelFillEntry,
+        updatedLedgerTx: TransactionEntity?
+    ): List<FuelFillEntry> {
         val appCtx = context.applicationContext
         ensureMigratedToRoomSuspend(appCtx)
         return withContext(Dispatchers.IO) {
             val db = AppDatabase.getInstance(appCtx)
             val dao = db.secondaryDao()
+            val appDao = db.dao()
+            var resolvedTxId = getLedgerLink(appCtx, updatedEntry.id)
             db.withTransaction {
                 val cleanName = updatedEntry.vehicleName.trim().ifBlank { "My Bike" }
                 val existingProfile = dao.getVehicleProfiles().firstOrNull { it.name.equals(cleanName, ignoreCase = true) }
@@ -427,8 +527,32 @@ object MileageStore {
                     )
                 }
                 dao.upsertFuelFillEntry(updatedEntry.copy(vehicleName = canonicalName).toEntity())
+                if (updatedLedgerTx != null && Money.isValidAmount(updatedLedgerTx.amount)) {
+                    val existingTx = resolvedTxId?.let { appDao.getTransactionByIdOnce(it) }
+                        ?: appDao.getTransactionsOnce().firstOrNull { tx ->
+                            tx.dateMillis == updatedEntry.dateMillis &&
+                                tx.title.startsWith("Petrol", ignoreCase = true)
+                        }
+                    if (existingTx != null) {
+                        resolvedTxId = existingTx.id
+                        appDao.updateTransaction(
+                            LedgerInvariants.syncTransactionFromMajor(
+                                existingTx.copy(
+                                    title = updatedLedgerTx.title,
+                                    note = updatedLedgerTx.note,
+                                    amount = updatedLedgerTx.amount,
+                                    categoryId = updatedLedgerTx.categoryId,
+                                    dateMillis = updatedLedgerTx.dateMillis
+                                )
+                            )
+                        )
+                    }
+                }
             }
-            dao.getFuelFillEntries().map { it.toDomain() }
+            saveEntryCity(appCtx, updatedEntry.id, updatedEntry.city)
+            if (resolvedTxId != null && resolvedTxId!! > 0L) saveLedgerLink(appCtx, updatedEntry.id, resolvedTxId!!)
+            if (updatedEntry.pricePerLiter > 0.0) setLastFuelPrice(appCtx, updatedEntry.pricePerLiter)
+            dao.getFuelFillEntries().toHydratedDomain(appCtx)
         }
     }
 
@@ -436,9 +560,29 @@ object MileageStore {
         val appCtx = context.applicationContext
         ensureMigratedToRoomSuspend(appCtx)
         return withContext(Dispatchers.IO) {
-            val dao = AppDatabase.getInstance(appCtx).secondaryDao()
-            dao.deleteFuelFillEntryById(id)
-            dao.getFuelFillEntries().map { it.toDomain() }
+            val db = AppDatabase.getInstance(appCtx)
+            val dao = db.secondaryDao()
+            val appDao = db.dao()
+            val linkedTxId = getLedgerLink(appCtx, id)
+            db.withTransaction {
+                val target = dao.getFuelFillEntries().firstOrNull { it.id == id }
+                dao.deleteFuelFillEntryById(id)
+                if (linkedTxId != null && linkedTxId > 0L) {
+                    appDao.deleteTransactionsByIds(listOf(linkedTxId))
+                } else if (target != null) {
+                    val matchedTx = appDao.getTransactionsOnce().firstOrNull { tx ->
+                        tx.dateMillis == target.dateMillis &&
+                            kotlin.math.abs(tx.amount - target.amountPaid) < 0.01 &&
+                            tx.title.startsWith("Petrol", ignoreCase = true)
+                    }
+                    if (matchedTx != null) {
+                        appDao.deleteTransactionsByIds(listOf(matchedTx.id))
+                    }
+                }
+            }
+            removeEntryCity(appCtx, id)
+            removeLedgerLink(appCtx, id)
+            dao.getFuelFillEntries().toHydratedDomain(appCtx)
         }
     }
 
@@ -475,6 +619,7 @@ object MileageStore {
                     put("missedPreviousFill", e.missedPreviousFill)
                     put("estimatedMissedLiters", e.estimatedMissedLiters)
                     put("estimatedMissedSpend", e.estimatedMissedSpend)
+                    put("city", e.city)
                 }
             )
         }
@@ -528,7 +673,8 @@ object MileageStore {
                     tripName = o.optString("tripName", ""),
                     missedPreviousFill = o.optBoolean("missedPreviousFill", false),
                     estimatedMissedLiters = o.optDouble("estimatedMissedLiters", 0.0),
-                    estimatedMissedSpend = o.optDouble("estimatedMissedSpend", 0.0)
+                    estimatedMissedSpend = o.optDouble("estimatedMissedSpend", 0.0),
+                    city = o.optString("city", "")
                 )
             )
         }
@@ -544,6 +690,8 @@ object MileageStore {
                     dao.upsertFuelFillEntries(entries.map { it.toEntity() })
                 }
             }
+            val cityMap = entries.mapNotNull { e -> e.city.trim().takeIf { it.isNotBlank() }?.let { e.id to it } }.toMap()
+            saveCityMap(appCtx, cityMap)
         }
     }
 

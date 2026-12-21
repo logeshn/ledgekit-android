@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.FuelEntryMetrics
 import com.ledgekit.app.data.FuelFillEntry
 import com.ledgekit.app.data.MileageStore
@@ -153,6 +154,34 @@ private fun formatCleanNumber(v: Double): String {
     }
 }
 
+private fun resolveFuelCategoryId(
+    categories: List<CategoryEntity>,
+    city: String,
+    fallbackId: Long
+): Long {
+    val expenseCats = categories.filter { !it.isIncome }
+    if (city.isNotBlank()) {
+        val exact = expenseCats.firstOrNull { it.name.equals("Petrol - $city", ignoreCase = true) }
+        if (exact != null) return exact.id
+        val cityFuel = expenseCats.firstOrNull {
+            it.name.contains(city, ignoreCase = true) && (
+                it.name.contains("petrol", ignoreCase = true) ||
+                    it.name.contains("fuel", ignoreCase = true) ||
+                    it.name.contains("diesel", ignoreCase = true)
+                )
+        }
+        if (cityFuel != null) return cityFuel.id
+    }
+    return expenseCats.firstOrNull { it.name.contains("petrol", ignoreCase = true) }?.id
+        ?: expenseCats.firstOrNull {
+            it.name.contains("fuel", ignoreCase = true) || it.name.contains("diesel", ignoreCase = true)
+        }?.id
+        ?: expenseCats.firstOrNull {
+            it.name.contains("vehicle", ignoreCase = true) || it.name.contains("transport", ignoreCase = true)
+        }?.id
+        ?: fallbackId
+}
+
 @Composable
 internal fun LogFuelFillDialog(
     context: Context,
@@ -163,6 +192,7 @@ internal fun LogFuelFillDialog(
     logFillOdoInput: String,
     onLogFillOdoChange: (String) -> Unit,
     activeCurrencySymbol: String,
+    categories: List<CategoryEntity>,
     activeWalletId: Long,
     defaultFuelCategoryId: Long,
     editingEntry: FuelFillEntry? = null,
@@ -198,7 +228,23 @@ internal fun LogFuelFillDialog(
     var tripStr by remember(editingEntry?.id) {
         mutableStateOf(editingEntry?.tripName ?: selectedTripFilter.orEmpty())
     }
+    var cityStr by remember(editingEntry?.id) { mutableStateOf(editingEntry?.city.orEmpty()) }
     var noteStr by remember(editingEntry?.id) { mutableStateOf(editingEntry?.note.orEmpty()) }
+    val citySuggestions = remember(categories, summary.entriesWithMetrics) {
+        val fromLogs = summary.entriesWithMetrics.mapNotNull { it.entry.city.trim().takeIf { c -> c.isNotBlank() } }
+        val fromCats = categories
+            .filter { !it.isIncome }
+            .mapNotNull { cat ->
+                val name = cat.name.trim()
+                val idx = name.indexOf("-")
+                if (idx > 0 && (name.substring(0, idx).contains("petrol", ignoreCase = true) ||
+                        name.substring(0, idx).contains("fuel", ignoreCase = true))
+                ) {
+                    name.substring(idx + 1).trim().takeIf { it.isNotBlank() }
+                } else null
+            }
+        (fromLogs + fromCats).distinctBy { it.lowercase(Locale.US) }.take(6)
+    }
     var isReserveFill by remember(editingEntry?.id) { mutableStateOf(editingEntry?.isReserve ?: true) }
     var fullTank by remember(editingEntry?.id) { mutableStateOf(editingEntry?.isFullTank ?: false) }
     var missedPrevFill by remember(editingEntry?.id) { mutableStateOf(editingEntry?.missedPreviousFill ?: false) }
@@ -431,6 +477,59 @@ internal fun LogFuelFillDialog(
                         )
                     }
 
+                    // City field
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "City",
+                            color = pal.t2,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        OutlinedTextField(
+                            value = cityStr,
+                            onValueChange = { cityStr = it },
+                            placeholder = {
+                                Text(
+                                    text = "e.g. Karur, Chennai",
+                                    color = pal.t3,
+                                    fontSize = 16.sp
+                                )
+                            },
+                            textStyle = TextStyle(
+                                color = pal.t1,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = pal.s1,
+                                unfocusedContainerColor = pal.s1,
+                                focusedBorderColor = pal.blue,
+                                unfocusedBorderColor = pal.bd,
+                                focusedTextColor = pal.t1,
+                                unfocusedTextColor = pal.t1,
+                                cursorColor = pal.blue
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp)
+                        )
+                        if (citySuggestions.isNotEmpty()) {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(citySuggestions) { sug ->
+                                    FilterChip(
+                                        selected = cityStr.trim().equals(sug, ignoreCase = true),
+                                        onClick = {
+                                            cityStr = if (cityStr.trim().equals(sug, ignoreCase = true)) "" else sug
+                                        },
+                                        label = { Text(sug, fontSize = 11.sp) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     // Reserve Fill Toggle Card
                     Surface(
                         shape = RoundedCornerShape(14.dp),
@@ -648,6 +747,7 @@ internal fun LogFuelFillDialog(
                             val entryTime = editingEntry?.dateMillis ?: System.currentTimeMillis()
                             val missedSpendVal = if (missedPrevFill) (missedAmtStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0).coerceAtLeast(0.0) else 0.0
                             val missedLitersVal = if (missedSpendVal > 0.0 && priceVal > 0.0) missedSpendVal / priceVal else 0.0
+                            val cleanCity = cityStr.trim()
                             val entry = if (editingEntry != null) {
                                 editingEntry.copy(
                                     vehicleName = selectedVehicle,
@@ -661,7 +761,8 @@ internal fun LogFuelFillDialog(
                                     tripName = tripStr.trim(),
                                     missedPreviousFill = missedPrevFill,
                                     estimatedMissedLiters = missedLitersVal,
-                                    estimatedMissedSpend = missedSpendVal
+                                    estimatedMissedSpend = missedSpendVal,
+                                    city = cleanCity
                                 )
                             } else {
                                 FuelFillEntry(
@@ -677,17 +778,21 @@ internal fun LogFuelFillDialog(
                                     tripName = tripStr.trim(),
                                     missedPreviousFill = missedPrevFill,
                                     estimatedMissedLiters = missedLitersVal,
-                                    estimatedMissedSpend = missedSpendVal
+                                    estimatedMissedSpend = missedSpendVal,
+                                    city = cleanCity
                                 )
                             }
-                            val ledgerTx = if (!isEditing && alsoAddToLedger) {
+                            val resolvedCatId = resolveFuelCategoryId(categories, cleanCity, defaultFuelCategoryId)
+                            val ledgerTitle = if (cleanCity.isNotBlank()) "Petrol - $cleanCity" else "Petrol - $selectedVehicle"
+                            val ledgerTx = if (isEditing || alsoAddToLedger) {
                                 val odoPrefix = if (odo > 0.0) String.format(Locale.US, "Odo: %.0f km • ", odo) else ""
                                 TransactionEntity(
                                     walletId = activeWalletId,
-                                    categoryId = defaultFuelCategoryId,
-                                    title = "Petrol - $selectedVehicle",
+                                    categoryId = resolvedCatId,
+                                    title = ledgerTitle,
                                     note = odoPrefix + String.format(Locale.US, "%.2f L @ %s%.2f/L", litersVal, activeCurrencySymbol, priceVal) +
                                         (if (isReserveFill) " • Reserve" else "") +
+                                        (if (cleanCity.isNotBlank()) " • $selectedVehicle" else "") +
                                         if (noteStr.isNotBlank()) " • ${noteStr.trim()}" else "",
                                     amount = amtVal,
                                     type = TxType.EXPENSE,

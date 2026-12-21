@@ -67,7 +67,7 @@ fun MileageCalculatorScreen(
     defaultWalletId: Long?,
     autoOpenOdometerScanner: Boolean = false,
     onBack: () -> Unit,
-    onLogFuelExpenseToLedger: (TransactionEntity) -> Unit
+    @Suppress("UNUSED_PARAMETER") onLogFuelExpenseToLedger: (TransactionEntity) -> Unit
 ) {
     BackHandler { onBack() }
 
@@ -915,6 +915,9 @@ fun MileageCalculatorScreen(
                                         Text(
                                             text = buildString {
                                                 append(formatShortFuelDate(e.dateMillis))
+                                                if (e.city.isNotBlank()) {
+                                                    append(" · ${e.city}")
+                                                }
                                                 if (m.distanceSincePrevKm != null && m.distanceSincePrevKm > 0.0) {
                                                     append(" · Ran +${formatKm(m.distanceSincePrevKm)} km")
                                                 }
@@ -1003,7 +1006,7 @@ fun MileageCalculatorScreen(
                                                 )
                                             }
                                             IconButton(
-                                                onClick = { scope.launch { entries = MileageStore.deleteEntrySuspend(context, e.id) } },
+                                                onClick = { scope.launch { entries = MileageStore.deleteEntrySuspend(context, e.id); Toast.makeText(context, "Fill-up removed", Toast.LENGTH_SHORT).show() } },
                                                 modifier = Modifier.size(28.dp)
                                             ) {
                                                 Icon(
@@ -1033,6 +1036,7 @@ fun MileageCalculatorScreen(
         vehicleProfiles = vehicleProfiles,
         summary = summary,
         selectedTripFilter = selectedTripFilter,
+        categories = categories,
         currencySymbol = currencySymbol,
         activeWalletId = activeWalletId,
         defaultFuelCategoryId = defaultFuelCategoryId,
@@ -1041,7 +1045,6 @@ fun MileageCalculatorScreen(
         logFillOdoInput = logFillOdoInput,
         onLogFillOdoChange = { logFillOdoInput = it },
         onRequestLogFillScan = { requestSpeedometerScan(OdoScanTarget.LOG_FILL_ODO) },
-        onLogFuelExpenseToLedger = onLogFuelExpenseToLedger,
         onEntriesUpdated = { entries = it },
         onProfilesUpdated = { vehicleProfiles = it },
         onSelectedVehicleChange = { selectedVehicle = it },

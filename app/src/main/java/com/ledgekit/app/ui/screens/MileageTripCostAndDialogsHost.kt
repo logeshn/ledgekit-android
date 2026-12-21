@@ -30,12 +30,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.FuelFillEntry
 import com.ledgekit.app.data.FuelEntryMetrics
 import com.ledgekit.app.data.MileageStore
 import com.ledgekit.app.data.VehicleMileageSummary
 import com.ledgekit.app.data.OdometerScanResult
-import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.VehicleProfile
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.formatINR
@@ -465,6 +465,7 @@ internal fun MileageCalculatorDialogsHost(
     vehicleProfiles: List<VehicleProfile>,
     summary: VehicleMileageSummary,
     selectedTripFilter: String?,
+    categories: List<CategoryEntity>,
     currencySymbol: String,
     activeWalletId: Long,
     defaultFuelCategoryId: Long,
@@ -473,7 +474,6 @@ internal fun MileageCalculatorDialogsHost(
     logFillOdoInput: String,
     onLogFillOdoChange: (String) -> Unit,
     onRequestLogFillScan: () -> Unit,
-    onLogFuelExpenseToLedger: (TransactionEntity) -> Unit,
     onEntriesUpdated: (List<FuelFillEntry>) -> Unit,
     onProfilesUpdated: (List<VehicleProfile>) -> Unit,
     onSelectedVehicleChange: (String) -> Unit,
@@ -507,6 +507,7 @@ internal fun MileageCalculatorDialogsHost(
             logFillOdoInput = logFillOdoInput,
             onLogFillOdoChange = onLogFillOdoChange,
             activeCurrencySymbol = currencySymbol,
+            categories = categories,
             activeWalletId = activeWalletId,
             defaultFuelCategoryId = defaultFuelCategoryId,
             editingEntry = editingEntry,
@@ -515,15 +516,12 @@ internal fun MileageCalculatorDialogsHost(
                 val wasEditing = editingEntry != null
                 scope.launch {
                     val updated = if (wasEditing) {
-                        MileageStore.updateEntrySuspend(context, entry)
+                        MileageStore.updateEntryWithLedgerSyncSuspend(context, entry, ledgerTx)
                     } else {
-                        MileageStore.addEntrySuspend(context, entry)
+                        MileageStore.addEntryWithLedgerSyncSuspend(context, entry, ledgerTx)
                     }
                     onEntriesUpdated(updated)
                     onProfilesUpdated(MileageStore.loadVehicleProfilesSuspend(context))
-                }
-                if (ledgerTx != null) {
-                    onLogFuelExpenseToLedger(ledgerTx)
                 }
                 onLogFillOdoChange("")
                 onDismissLogFillDialog()
