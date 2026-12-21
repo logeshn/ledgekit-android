@@ -99,7 +99,7 @@ class SmsInboxExtractorTest {
         assertEquals(2, reconciled.size)
         assertEquals(StatementMatchStatus.NEW, reconciled[0].matchStatus)
         assertTrue(reconciled[0].isSelected)
-        assertEquals(StatementMatchStatus.POSSIBLE_DUPLICATE, reconciled[1].matchStatus)
+        assertEquals(StatementMatchStatus.DUPLICATE_REFERENCE, reconciled[1].matchStatus)
         assertTrue(!reconciled[1].isSelected)
     }
 }
