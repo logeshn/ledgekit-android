@@ -46,7 +46,9 @@ data class FuelEntryMetrics(
     val isAdaptedWithMissedEstimate: Boolean = false,
     val autoDetectedMissedLiters: Double? = null,
     val rawUnadjustedMileage: Double? = null,
-    val calculationMethod: String = ""
+    val calculationMethod: String = "",
+    val cycleDistanceKm: Double? = null,
+    val cycleLiters: Double? = null
 )
 
 data class TripMileageSummary(
@@ -71,7 +73,12 @@ data class VehicleMileageSummary(
     val avgCostPerKm: Double?,
     val entriesWithMetrics: List<FuelEntryMetrics>,
     val trips: List<TripMileageSummary> = emptyList(),
-    val missedGapCount: Int = 0
+    val missedGapCount: Int = 0,
+    val openReserveSpend: Double = 0.0,
+    val openReserveLiters: Double = 0.0,
+    val openReserveStartOdo: Double? = null,
+    val openReserveFillCount: Int = 0,
+    val hasOpenReserveCycle: Boolean = false
 )
 
 object MileageStore {
@@ -540,10 +547,13 @@ object MileageStore {
         }
     }
 
-        fun computeVehicleSummary(vehicleName: String, allEntries: List<FuelFillEntry>): VehicleMileageSummary {
-        val sortedAsc = allEntries
-            .filter { it.vehicleName.equals(vehicleName, ignoreCase = true) }
-            .sortedWith(compareBy<FuelFillEntry> { it.odometerKm }.thenBy { it.dateMillis })
+    fun computeVehicleSummary(vehicleName: String, allEntries: List<FuelFillEntry>): VehicleMileageSummary {
+        val vehicleEntries = allEntries.filter { it.vehicleName.equals(vehicleName, ignoreCase = true) }
+        val sortedAsc = if (vehicleEntries.any { it.odometerKm <= 0.0 }) {
+            vehicleEntries.sortedBy { it.dateMillis }
+        } else {
+            vehicleEntries.sortedWith(compareBy<FuelFillEntry> { it.odometerKm }.thenBy { it.dateMillis })
+        }
 
         if (sortedAsc.isEmpty()) {
             return VehicleMileageSummary(
@@ -563,16 +573,18 @@ object MileageStore {
         }
 
         val metricsList = mutableListOf<FuelEntryMetrics>()
+        var lastValidOdo: Double? = null
         var lastFullOdo: Double? = null
         var accumulatedLitersSinceFull = 0.0
         var accumulatedSpendSinceFull = 0.0
 
         // Reserve-to-Reserve tracking window:
-        // When you hit Reserve at Odo1 and put ₹500 (L1 liters), you burn L1 (+ any partial top-ups)
+        // When you hit Reserve at Odo1 and put fuel (L1 liters), you burn L1 (+ any partial top-ups)
         // until the NEXT time you hit Reserve at Odo2! So mileage at Odo2 = (Odo2 - Odo1) / (L1 + partials).
         var lastReserveOdo: Double? = null
         var litersSinceLastReserve = 0.0
         var spendSinceLastReserve = 0.0
+        var fillsInOpenReserveCycle = 0
 
         var normalDistSum = 0.0
         var normalLitersSum = 0.0
@@ -582,9 +594,9 @@ object MileageStore {
 
         for (idx in sortedAsc.indices) {
             val cur = sortedAsc[idx]
-            val prev = if (idx > 0) sortedAsc[idx - 1] else null
-            val rawDist = if (prev != null && cur.odometerKm > prev.odometerKm) {
-                cur.odometerKm - prev.odometerKm
+            val hasOdo = cur.odometerKm > 0.0
+            val rawDist = if (hasOdo && lastValidOdo != null && cur.odometerKm > lastValidOdo) {
+                cur.odometerKm - lastValidOdo
             } else {
                 null
             }
@@ -618,12 +630,13 @@ object MileageStore {
                         normalSpendSum += adaptedSpend
                         normalSegmentsCount++
                     }
-                    if (cur.isReserve) {
+                    if (cur.isReserve && hasOdo) {
                         lastReserveOdo = cur.odometerKm
                         litersSinceLastReserve = cur.liters
                         spendSinceLastReserve = cur.amountPaid
+                        fillsInOpenReserveCycle = 1
                     }
-                    if (cur.isFullTank) {
+                    if (cur.isFullTank && hasOdo) {
                         lastFullOdo = cur.odometerKm
                         accumulatedLitersSinceFull = 0.0
                         accumulatedSpendSinceFull = 0.0
@@ -640,17 +653,20 @@ object MileageStore {
                             isMissedFillGap = false,
                             isAdaptedWithMissedEstimate = true,
                             rawUnadjustedMileage = if (cur.liters > 0.0) rawDist / cur.liters else null,
-                            calculationMethod = if (cur.isReserve) "Reserve Adapted" else "Adapted"
+                            calculationMethod = if (cur.isReserve) "Reserve Adapted" else "Adapted",
+                            cycleDistanceKm = adaptedDist,
+                            cycleLiters = adaptedLiters
                         )
                     )
                 } else {
                     missedGapCount++
-                    lastFullOdo = if (cur.isFullTank) cur.odometerKm else null
+                    lastFullOdo = if (cur.isFullTank && hasOdo) cur.odometerKm else null
                     accumulatedLitersSinceFull = 0.0
                     accumulatedSpendSinceFull = 0.0
-                    lastReserveOdo = if (cur.isReserve) cur.odometerKm else null
-                    litersSinceLastReserve = if (cur.isReserve) cur.liters else 0.0
-                    spendSinceLastReserve = if (cur.isReserve) cur.amountPaid else 0.0
+                    lastReserveOdo = if (cur.isReserve && hasOdo) cur.odometerKm else null
+                    litersSinceLastReserve = if (cur.isReserve && hasOdo) cur.liters else 0.0
+                    spendSinceLastReserve = if (cur.isReserve && hasOdo) cur.amountPaid else 0.0
+                    fillsInOpenReserveCycle = if (cur.isReserve && hasOdo) 1 else 0
                     metricsList.add(
                         FuelEntryMetrics(
                             entry = cur,
@@ -663,6 +679,7 @@ object MileageStore {
                         )
                     )
                 }
+                if (hasOdo) lastValidOdo = cur.odometerKm
                 continue
             }
 
@@ -670,54 +687,86 @@ object MileageStore {
             var segDist: Double? = rawDist
             var segLiters = cur.liters
             var segSpend = cur.amountPaid
+            var cycleDist: Double? = null
+            var cycleLiters: Double? = null
             var methodLabel = "Top-Up"
 
             if (cur.isReserve) {
-                if (lastReserveOdo != null && cur.odometerKm > lastReserveOdo && litersSinceLastReserve > 0.0) {
-                    segDist = cur.odometerKm - lastReserveOdo
-                    segLiters = litersSinceLastReserve
-                    segSpend = spendSinceLastReserve
-                    methodLabel = "Reserve-to-Reserve"
+                if (hasOdo) {
+                    if (lastReserveOdo != null && cur.odometerKm > lastReserveOdo && litersSinceLastReserve > 0.0) {
+                        segDist = cur.odometerKm - lastReserveOdo
+                        segLiters = litersSinceLastReserve
+                        segSpend = spendSinceLastReserve
+                        cycleDist = segDist
+                        cycleLiters = segLiters
+                        methodLabel = "Reserve-to-Reserve"
+                    } else {
+                        // First reserve fill establishes the starting odometer & fuel poured
+                        segDist = null
+                        segLiters = 0.0
+                        segSpend = 0.0
+                        methodLabel = "Reserve Start"
+                    }
+                    lastReserveOdo = cur.odometerKm
+                    litersSinceLastReserve = cur.liters
+                    spendSinceLastReserve = cur.amountPaid
+                    fillsInOpenReserveCycle = 1
+
+                    if (cur.isFullTank) {
+                        lastFullOdo = cur.odometerKm
+                        accumulatedLitersSinceFull = 0.0
+                        accumulatedSpendSinceFull = 0.0
+                    }
                 } else {
-                    // First reserve fill establishes the starting odometer & fuel poured
+                    // Reserve fill logged without odometer: pool into active reserve cycle without resetting start odo
                     segDist = null
                     segLiters = 0.0
                     segSpend = 0.0
-                    methodLabel = "Reserve Start"
-                }
-                lastReserveOdo = cur.odometerKm
-                litersSinceLastReserve = cur.liters
-                spendSinceLastReserve = cur.amountPaid
-
-                if (cur.isFullTank) {
-                    lastFullOdo = cur.odometerKm
-                    accumulatedLitersSinceFull = 0.0
-                    accumulatedSpendSinceFull = 0.0
+                    if (lastReserveOdo != null) {
+                        litersSinceLastReserve += cur.liters
+                        spendSinceLastReserve += cur.amountPaid
+                        fillsInOpenReserveCycle++
+                        methodLabel = "Pooled (Reserve)"
+                    } else {
+                        methodLabel = "Reserve"
+                    }
                 }
             } else if (cur.isFullTank) {
-                if (lastFullOdo != null && cur.odometerKm > lastFullOdo) {
+                if (hasOdo && lastFullOdo != null && cur.odometerKm > lastFullOdo) {
                     segDist = cur.odometerKm - lastFullOdo
                     segLiters = accumulatedLitersSinceFull + cur.liters
                     segSpend = accumulatedSpendSinceFull + cur.amountPaid
+                    cycleDist = segDist
+                    cycleLiters = segLiters
                     methodLabel = "Full-to-Full"
                 } else {
                     methodLabel = "Full Tank"
                 }
-                lastFullOdo = cur.odometerKm
+                if (hasOdo) {
+                    lastFullOdo = cur.odometerKm
+                }
                 accumulatedLitersSinceFull = 0.0
                 accumulatedSpendSinceFull = 0.0
                 if (lastReserveOdo != null) {
                     litersSinceLastReserve += cur.liters
                     spendSinceLastReserve += cur.amountPaid
+                    fillsInOpenReserveCycle++
                 }
             } else {
                 accumulatedLitersSinceFull += cur.liters
                 accumulatedSpendSinceFull += cur.amountPaid
                 if (lastReserveOdo != null) {
+                    // Pure Reserve-to-Reserve pooling: accumulate fuel & spend until the next Reserve fill
                     litersSinceLastReserve += cur.liters
                     spendSinceLastReserve += cur.amountPaid
+                    fillsInOpenReserveCycle++
+                    segDist = null
+                    segLiters = 0.0
+                    segSpend = 0.0
+                    methodLabel = "Pooled (Reserve)"
+                } else {
+                    methodLabel = "Partial Top-Up"
                 }
-                methodLabel = "Partial Top-Up"
             }
 
             val rawSegMileage = if (segDist != null && segDist > 0.0 && segLiters > 0.0) segDist / segLiters else null
@@ -746,7 +795,9 @@ object MileageStore {
                         isMissedFillGap = true,
                         autoDetectedMissedLiters = estMissed,
                         rawUnadjustedMileage = rawSegMileage,
-                        calculationMethod = methodLabel
+                        calculationMethod = methodLabel,
+                        cycleDistanceKm = cycleDist,
+                        cycleLiters = cycleLiters
                     )
                 )
             } else {
@@ -762,16 +813,20 @@ object MileageStore {
                         distanceSincePrevKm = rawDist,
                         mileageKmPerL = rawSegMileage,
                         costPerKm = rawCostPerKm,
-                        calculationMethod = methodLabel
+                        calculationMethod = methodLabel,
+                        cycleDistanceKm = cycleDist,
+                        cycleLiters = cycleLiters
                     )
                 )
             }
+            if (hasOdo) lastValidOdo = cur.odometerKm
         }
 
         val totalSpend = sortedAsc.sumOf { it.amountPaid + it.estimatedMissedSpend }
         val totalLiters = sortedAsc.sumOf { it.liters + it.estimatedMissedLiters }
-        val totalDist = if (sortedAsc.size >= 2) {
-            (sortedAsc.last().odometerKm - sortedAsc.first().odometerKm).coerceAtLeast(0.0)
+        val positiveOdos = sortedAsc.mapNotNull { it.odometerKm.takeIf { o -> o > 0.0 } }
+        val totalDist = if (positiveOdos.size >= 2) {
+            (positiveOdos.last() - positiveOdos.first()).coerceAtLeast(0.0)
         } else {
             0.0
         }
@@ -809,6 +864,7 @@ object MileageStore {
             }
             .sortedByDescending { it.fillCount }
 
+        val hasOpenCycle = lastReserveOdo != null && litersSinceLastReserve > 0.0
         return VehicleMileageSummary(
             vehicleName = vehicleName,
             fillCount = sortedAsc.size,
@@ -821,7 +877,12 @@ object MileageStore {
             avgCostPerKm = avgCostKm,
             entriesWithMetrics = metricsList.reversed(),
             trips = tripSummaries,
-            missedGapCount = missedGapCount
+            missedGapCount = missedGapCount,
+            openReserveSpend = if (hasOpenCycle) spendSinceLastReserve else 0.0,
+            openReserveLiters = if (hasOpenCycle) litersSinceLastReserve else 0.0,
+            openReserveStartOdo = if (hasOpenCycle) lastReserveOdo else null,
+            openReserveFillCount = if (hasOpenCycle) fillsInOpenReserveCycle else 0,
+            hasOpenReserveCycle = hasOpenCycle
         )
     }
 }

@@ -1,18 +1,15 @@
 package com.ledgekit.app.ui.screens
 
-import com.ledgekit.app.ui.components.TactileVelocityTokens
-import com.ledgekit.app.ui.theme.LedgeKitDesign
-
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Edit
@@ -31,23 +27,26 @@ import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Route
-import androidx.compose.material3.*
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,18 +61,20 @@ import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.FuelEntryMetrics
 import com.ledgekit.app.data.FuelFillEntry
 import com.ledgekit.app.data.MileageStore
-import com.ledgekit.app.data.VehicleMileageSummary
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.OdometerCandidate
 import com.ledgekit.app.data.OdometerScanResult
 import com.ledgekit.app.data.SpeedometerMode
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
+import com.ledgekit.app.data.VehicleMileageSummary
 import com.ledgekit.app.data.VehicleProfile
 import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
+import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.WalkthroughStep
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.util.Locale
 
 @Composable
@@ -92,9 +93,15 @@ internal fun LogFuelFillDialog(
     onSaveEntry: (FuelFillEntry, TransactionEntity?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val lastOdo = summary.entriesWithMetrics.firstOrNull()?.entry?.odometerKm
+    val cs = LedgeKitDesign.colors
+    val lastOdo = summary.entriesWithMetrics.firstOrNull { it.entry.odometerKm > 0.0 }?.entry?.odometerKm
     var amtStr by remember { mutableStateOf("") }
     var priceStr by remember { mutableStateOf(String.format(Locale.US, "%.2f", MileageStore.getLastFuelPrice(context))) }
+    var litersStr by remember { mutableStateOf("") }
+    // Tracks the order of user-edited fuel fields ("amount", "price", "liters") so the 3rd auto-computes.
+    var editedOrder by remember { mutableStateOf(listOf("price")) }
+    var autoField by remember { mutableStateOf<String?>(null) }
+
     var tripStr by remember { mutableStateOf(selectedTripFilter.orEmpty()) }
     var noteStr by remember { mutableStateOf("") }
     var isReserveFill by remember { mutableStateOf(true) }
@@ -102,260 +109,478 @@ internal fun LogFuelFillDialog(
     var missedPrevFill by remember { mutableStateOf(false) }
     var missedAmtStr by remember { mutableStateOf("") }
     var alsoAddToLedger by remember { mutableStateOf(true) }
+    var showMoreOptions by remember { mutableStateOf(false) }
+
+    fun sanitizeDecimal(raw: String): String {
+        var dotSeen = false
+        return buildString {
+            for (ch in raw) {
+                if (ch.isDigit()) append(ch)
+                else if (ch == '.' && !dotSeen) {
+                    dotSeen = true
+                    append(ch)
+                }
+            }
+        }
+    }
+
+    fun recomputeThird(
+        editedKey: String,
+        nextAmt: String,
+        nextPrice: String,
+        nextLiters: String
+    ) {
+        val nextVal = when (editedKey) {
+            "amount" -> nextAmt
+            "price" -> nextPrice
+            else -> nextLiters
+        }
+        val baseOrder = editedOrder.filterNot { it == editedKey }
+        val updatedOrder = if (nextVal.isNotBlank()) (baseOrder + editedKey).takeLast(2) else baseOrder
+        editedOrder = updatedOrder
+
+        var a = nextAmt
+        var p = nextPrice
+        var l = nextLiters
+
+        if (updatedOrder.size < 2) {
+            if (autoField == "amount" && editedKey != "amount") a = ""
+            if (autoField == "price" && editedKey != "price") p = ""
+            if (autoField == "liters" && editedKey != "liters") l = ""
+            autoField = null
+            amtStr = a
+            priceStr = p
+            litersStr = l
+            return
+        }
+
+        val target = listOf("amount", "price", "liters").first { it !in updatedOrder }
+        val aVal = a.toDoubleOrNull() ?: 0.0
+        val pVal = p.toDoubleOrNull() ?: 0.0
+        val lVal = l.toDoubleOrNull() ?: 0.0
+
+        when (target) {
+            "liters" -> {
+                if (aVal > 0.0 && pVal > 0.0) {
+                    l = String.format(Locale.US, "%.2f", aVal / pVal)
+                    autoField = "liters"
+                } else {
+                    l = ""
+                    autoField = null
+                }
+            }
+            "amount" -> {
+                if (pVal > 0.0 && lVal > 0.0) {
+                    val computedAmt = pVal * lVal
+                    a = if (kotlin.math.abs(computedAmt - kotlin.math.round(computedAmt)) < 0.005) {
+                        String.format(Locale.US, "%.0f", computedAmt)
+                    } else {
+                        String.format(Locale.US, "%.2f", computedAmt)
+                    }
+                    autoField = "amount"
+                } else {
+                    a = ""
+                    autoField = null
+                }
+            }
+            "price" -> {
+                if (aVal > 0.0 && lVal > 0.0) {
+                    p = String.format(Locale.US, "%.2f", aVal / lVal)
+                    autoField = "price"
+                } else {
+                    p = ""
+                    autoField = null
+                }
+            }
+        }
+        amtStr = a
+        priceStr = p
+        litersStr = l
+    }
 
     val amtVal = amtStr.toDoubleOrNull() ?: 0.0
     val priceVal = priceStr.toDoubleOrNull() ?: 0.0
-    val autoLiters = if (amtVal > 0.0 && priceVal > 0.0) amtVal / priceVal else 0.0
-    val refMileage = summary.averageMileageKmPerL ?: 45.0
+    val litersVal = litersStr.toDoubleOrNull() ?: 0.0
+    val isCar = selectedVehicle.contains("car", ignoreCase = true)
 
     AlertDialog(
-        containerColor = LedgeKitDesign.colors.surfacePrimary,
-        titleContentColor = LedgeKitDesign.colors.textPrimary,
-        textContentColor = LedgeKitDesign.colors.textSecondary,
+        containerColor = cs.surfacePrimary,
+        titleContentColor = cs.textPrimary,
+        textContentColor = cs.textSecondary,
+        shape = RoundedCornerShape(24.dp),
         onDismissRequest = onDismiss,
-        title = { Text("Log Fill-Up ($selectedVehicle)", fontWeight = FontWeight.Bold) },
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Log Fill-Up",
+                    color = cs.textPrimary,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Enter any two of amount, price and liters. The third fills in automatically.",
+                    color = cs.textSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+            }
+        },
         text = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (lastOdo != null) {
+                FuelAutoField(
+                    label = "Filled amount ($activeCurrencySymbol)",
+                    value = amtStr,
+                    onValueChange = { raw ->
+                        val clean = sanitizeDecimal(raw)
+                        recomputeThird("amount", clean, priceStr, litersStr)
+                    },
+                    isAuto = autoField == "amount",
+                    placeholder = "200"
+                )
+                FuelAutoField(
+                    label = "Price / L ($activeCurrencySymbol)",
+                    value = priceStr,
+                    onValueChange = { raw ->
+                        val clean = sanitizeDecimal(raw)
+                        recomputeThird("price", amtStr, clean, litersStr)
+                    },
+                    isAuto = autoField == "price",
+                    placeholder = "102.50"
+                )
+                FuelAutoField(
+                    label = "Liters",
+                    value = litersStr,
+                    onValueChange = { raw ->
+                        val clean = sanitizeDecimal(raw)
+                        recomputeThird("liters", amtStr, priceStr, clean)
+                    },
+                    isAuto = autoField == "liters",
+                    placeholder = "1.95"
+                )
+
+                // Odometer field — never labeled optional; still allows blank on save while calculating kms whenever provided
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = String.format(Locale.US, "Previous odometer: %.0f km", lastOdo),
-                        fontSize = 11.sp,
-                        color = LedgeKitDesign.colors.textSecondary
-                    )
-                }
-                FilledTonalButton(
-                    onClick = onRequestSpeedometerScan,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = LedgeKitDesign.colors.textSuccess, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Scan Speedometer Photo", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-                OutlinedTextField(
-                    value = logFillOdoInput,
-                    onValueChange = onLogFillOdoChange,
-                    label = { Text("Current Odometer (km)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = amtStr,
-                        onValueChange = { amtStr = it },
-                        label = { Text("Amount ($activeCurrencySymbol)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
+                        text = "Odometer (km)",
+                        color = cs.textSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                     OutlinedTextField(
-                        value = priceStr,
-                        onValueChange = { priceStr = it },
-                        label = { Text("Price/L ($activeCurrencySymbol)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // Reserve Checkbox (Best for regular two-wheeler tracking!)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        isReserveFill = !isReserveFill
-                        if (isReserveFill) fullTank = false
-                    }
-                ) {
-                    Checkbox(
-                        checked = isReserveFill,
-                        onCheckedChange = {
-                            isReserveFill = it
-                            if (it) fullTank = false
-                        }
-                    )
-                    Column {
-                        Text("Vehicle hit Reserve? (Reserve-to-Reserve)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            String.format(Locale.US, "Tank %.1f L • Reserve %.1f L • Usable %.1f L", selectedProfile.tankCapacityLiters, selectedProfile.reserveCapacityLiters, selectedProfile.usableCapacityLiters),
-                            fontSize = 10.sp,
-                            color = LedgeKitDesign.colors.textSecondary
-                        )
-                    }
-                }
-
-                if (isReserveFill && priceVal > 0.0 && selectedProfile.usableCapacityLiters > 0.0) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AssistChip(
-                            onClick = {
-                                val fullAmt = selectedProfile.usableCapacityLiters * priceVal
-                                amtStr = String.format(Locale.US, "%.0f", fullAmt)
-                                fullTank = true
-                            },
-                            label = {
-                                Text(
-                                    String.format(Locale.US, "Fill to Full (%.1f L)", selectedProfile.usableCapacityLiters),
-                                    fontSize = 11.sp
-                                )
-                            }
-                        )
-                        AssistChip(
-                            onClick = { amtStr = "500" },
-                            label = { Text("${activeCurrencySymbol}500", fontSize = 11.sp) }
-                        )
-                        AssistChip(
-                            onClick = { amtStr = "300" },
-                            label = { Text("${activeCurrencySymbol}300", fontSize = 11.sp) }
-                        )
-                    }
-                }
-
-                if (autoLiters > 0.0) {
-                    val tankAfterL = if (isReserveFill) {
-                        (selectedProfile.reserveCapacityLiters + autoLiters).coerceAtMost(selectedProfile.tankCapacityLiters)
-                    } else {
-                        autoLiters.coerceAtMost(selectedProfile.tankCapacityLiters)
-                    }
-                    val fillPct = ((tankAfterL / selectedProfile.tankCapacityLiters.coerceAtLeast(1.0)) * 100.0).toInt().coerceIn(0, 100)
-                    val estRangeToReserve = autoLiters * refMileage
-                    val estReserveBackup = selectedProfile.reserveCapacityLiters * refMileage
-
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF10B981).copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.45f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        value = logFillOdoInput,
+                        onValueChange = { onLogFillOdoChange(sanitizeDecimal(it)) },
+                        placeholder = {
                             Text(
-                                text = String.format(Locale.US, "Added: %.2f L  •  Tank now ~%.2f / %.1f L (%d%%)", autoLiters, tankAfterL, selectedProfile.tankCapacityLiters, fillPct),
-                                color = LedgeKitDesign.colors.textSuccess,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                                text = if (lastOdo != null && lastOdo > 0.0) {
+                                    String.format(Locale.US, "Last: %,.0f km", lastOdo)
+                                } else {
+                                    "e.g. 12500"
+                                },
+                                color = cs.textTertiary,
+                                fontSize = 15.sp
                             )
-                            if (isReserveFill) {
-                                Text(
-                                    text = String.format(Locale.US, "Est. ~%.0f km until next reserve (+%.0f km reserve backup)", estRangeToReserve, estReserveBackup),
-                                    color = Color(0xFFA7F3D0),
-                                    fontSize = 10.sp
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = onRequestSpeedometerScan) {
+                                Icon(
+                                    imageVector = Icons.Default.PhotoCamera,
+                                    contentDescription = "Scan Speedometer Photo",
+                                    tint = TactileVelocityTokens.royalBlueCta,
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = tripStr,
-                    onValueChange = { tripStr = it },
-                    label = { Text("Trip Name (optional, e.g. Chennai Trip)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                val tripSuggestions = (listOf("Daily Commute") + summary.trips.map { it.tripName }).distinct().take(4)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(tripSuggestions) { sug ->
-                        FilterChip(
-                            selected = tripStr.equals(sug, ignoreCase = true),
-                            onClick = { tripStr = if (tripStr.equals(sug, ignoreCase = true)) "" else sug },
-                            label = { Text(sug, fontSize = 10.sp) }
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = noteStr,
-                    onValueChange = { noteStr = it },
-                    label = { Text("Station / Note (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().clickable { missedPrevFill = !missedPrevFill }
-                ) {
-                    Checkbox(checked = missedPrevFill, onCheckedChange = { missedPrevFill = it })
-                    Text("Missed logging a previous fill-up?", fontSize = 12.sp)
-                }
-                if (missedPrevFill) {
-                    OutlinedTextField(
-                        value = missedAmtStr,
-                        onValueChange = { missedAmtStr = it },
-                        label = { Text("Approx. missed fuel $activeCurrencySymbol (leave blank to reset)") },
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = cs.surfaceSecondary,
+                            unfocusedContainerColor = cs.surfaceSecondary,
+                            focusedBorderColor = TactileVelocityTokens.royalBlueCta,
+                            unfocusedBorderColor = cs.borderPrimary,
+                            focusedTextColor = cs.textPrimary,
+                            unfocusedTextColor = cs.textPrimary,
+                            cursorColor = TactileVelocityTokens.royalBlueCta
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().clickable { fullTank = !fullTank }
+
+                // Reserve Fill Toggle Row
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = cs.surfaceSecondary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            isReserveFill = !isReserveFill
+                            if (isReserveFill) fullTank = false
+                        }
                 ) {
-                    Checkbox(checked = fullTank, onCheckedChange = { fullTank = it })
-                    Text("Full tank (auto-cutoff tank-to-tank mileage)", fontSize = 12.sp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isCar) "Reserve fill (car was on reserve)" else "Reserve fill (bike was on reserve)",
+                            color = cs.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Checkbox(
+                            checked = isReserveFill,
+                            onCheckedChange = {
+                                isReserveFill = it
+                                if (it) fullTank = false
+                            },
+                            colors = CheckboxDefaults.colors(checkedColor = TactileVelocityTokens.royalBlueCta)
+                        )
+                    }
                 }
+
+                // More options toggle (Trip, Note, Missed Fill, Full Tank, Ledger Sync)
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().clickable { alsoAddToLedger = !alsoAddToLedger }
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showMoreOptions = !showMoreOptions }
+                        .padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Checkbox(checked = alsoAddToLedger, onCheckedChange = { alsoAddToLedger = it })
-                    Text("Also log as Petrol expense in Ledger", fontSize = 12.sp)
+                    Text(
+                        text = if (showMoreOptions) "Hide extra options" else "More options (trip, note, ledger)",
+                        color = TactileVelocityTokens.royalBlueCta,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (alsoAddToLedger) "Ledger: On" else "Ledger: Off",
+                        color = cs.textTertiary,
+                        fontSize = 11.sp
+                    )
+                }
+
+                if (showMoreOptions) {
+                    Text(
+                        text = String.format(
+                            Locale.US,
+                            "Tank %.1f L · Reserve %.1f L · Usable %.1f L",
+                            selectedProfile.tankCapacityLiters,
+                            selectedProfile.reserveCapacityLiters,
+                            selectedProfile.usableCapacityLiters
+                        ),
+                        color = cs.textTertiary,
+                        fontSize = 11.sp
+                    )
+                    OutlinedTextField(
+                        value = tripStr,
+                        onValueChange = { tripStr = it },
+                        label = { Text("Trip Name (e.g. Chennai Trip)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    val tripSuggestions = (listOf("Daily Commute") + summary.trips.map { it.tripName }).distinct().take(4)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(tripSuggestions) { sug ->
+                            FilterChip(
+                                selected = tripStr.equals(sug, ignoreCase = true),
+                                onClick = { tripStr = if (tripStr.equals(sug, ignoreCase = true)) "" else sug },
+                                label = { Text(sug, fontSize = 10.sp) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = noteStr,
+                        onValueChange = { noteStr = it },
+                        label = { Text("Station / Note") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clickable { missedPrevFill = !missedPrevFill }
+                    ) {
+                        Checkbox(checked = missedPrevFill, onCheckedChange = { missedPrevFill = it })
+                        Text("Missed logging a previous fill-up?", fontSize = 12.sp, color = cs.textPrimary)
+                    }
+                    if (missedPrevFill) {
+                        OutlinedTextField(
+                            value = missedAmtStr,
+                            onValueChange = { missedAmtStr = sanitizeDecimal(it) },
+                            label = { Text("Approx. missed fuel $activeCurrencySymbol (blank to reset)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            fullTank = !fullTank
+                            if (fullTank) isReserveFill = false
+                        }
+                    ) {
+                        Checkbox(
+                            checked = fullTank,
+                            onCheckedChange = {
+                                fullTank = it
+                                if (it) isReserveFill = false
+                            }
+                        )
+                        Text("Full tank (tank-to-tank)", fontSize = 12.sp, color = cs.textPrimary)
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clickable { alsoAddToLedger = !alsoAddToLedger }
+                    ) {
+                        Checkbox(checked = alsoAddToLedger, onCheckedChange = { alsoAddToLedger = it })
+                        Text("Also log as Petrol expense in Ledger", fontSize = 12.sp, color = cs.textPrimary)
+                    }
                 }
             }
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    val odo = logFillOdoInput.toDoubleOrNull() ?: 0.0
-                    if (!odo.isFinite() || odo <= 0.0 || !Money.isValidAmount(amtVal) || !priceVal.isFinite() || priceVal <= 0.0) {
-                        Toast.makeText(context, "Enter valid odometer, amount & fuel price", Toast.LENGTH_SHORT).show()
-                        return@Button
-                    }
-                    val now = System.currentTimeMillis()
-                    val missedSpendVal = if (missedPrevFill) (missedAmtStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0).coerceAtLeast(0.0) else 0.0
-                    val missedLitersVal = if (missedSpendVal > 0.0 && priceVal > 0.0) missedSpendVal / priceVal else 0.0
-                    val entry = FuelFillEntry(
-                        vehicleName = selectedVehicle,
-                        dateMillis = now,
-                        odometerKm = odo,
-                        liters = autoLiters,
-                        amountPaid = amtVal,
-                        pricePerLiter = priceVal,
-                        isFullTank = fullTank,
-                        isReserve = isReserveFill,
-                        note = noteStr.trim(),
-                        tripName = tripStr.trim(),
-                        missedPreviousFill = missedPrevFill,
-                        estimatedMissedLiters = missedLitersVal,
-                        estimatedMissedSpend = missedSpendVal
-                    )
-                    val ledgerTx = if (alsoAddToLedger) {
-                        TransactionEntity(
-                            walletId = activeWalletId,
-                            categoryId = defaultFuelCategoryId,
-                            title = "Petrol - $selectedVehicle",
-                            note = String.format(Locale.US, "Odo: %.0f km • %.2f L @ %s%.2f/L", odo, autoLiters, activeCurrencySymbol, priceVal) +
-                                (if (isReserveFill) " • Reserve" else "") +
-                                if (noteStr.isNotBlank()) " • ${noteStr.trim()}" else "",
-                            amount = amtVal,
-                            type = TxType.EXPENSE,
-                            dateMillis = now,
-                            isPaid = true
-                        )
-                    } else null
-                    onSaveEntry(entry, ledgerTx)
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Save")
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(26.dp),
+                    border = BorderStroke(1.dp, cs.borderPrimary),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text("Cancel", color = cs.textPrimary, fontWeight = FontWeight.SemiBold)
+                }
+                Button(
+                    onClick = {
+                        val odo = logFillOdoInput.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+                        if (!Money.isValidAmount(amtVal) || !priceVal.isFinite() || priceVal <= 0.0 || !litersVal.isFinite() || litersVal <= 0.0) {
+                            Toast.makeText(context, "Enter any two valid values among amount, price & liters", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        val now = System.currentTimeMillis()
+                        val missedSpendVal = if (missedPrevFill) (missedAmtStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0).coerceAtLeast(0.0) else 0.0
+                        val missedLitersVal = if (missedSpendVal > 0.0 && priceVal > 0.0) missedSpendVal / priceVal else 0.0
+                        val entry = FuelFillEntry(
+                            vehicleName = selectedVehicle,
+                            dateMillis = now,
+                            odometerKm = odo,
+                            liters = litersVal,
+                            amountPaid = amtVal,
+                            pricePerLiter = priceVal,
+                            isFullTank = fullTank,
+                            isReserve = isReserveFill,
+                            note = noteStr.trim(),
+                            tripName = tripStr.trim(),
+                            missedPreviousFill = missedPrevFill,
+                            estimatedMissedLiters = missedLitersVal,
+                            estimatedMissedSpend = missedSpendVal
+                        )
+                        val ledgerTx = if (alsoAddToLedger) {
+                            val odoPrefix = if (odo > 0.0) String.format(Locale.US, "Odo: %.0f km • ", odo) else ""
+                            TransactionEntity(
+                                walletId = activeWalletId,
+                                categoryId = defaultFuelCategoryId,
+                                title = "Petrol - $selectedVehicle",
+                                note = odoPrefix + String.format(Locale.US, "%.2f L @ %s%.2f/L", litersVal, activeCurrencySymbol, priceVal) +
+                                    (if (isReserveFill) " • Reserve" else "") +
+                                    if (noteStr.isNotBlank()) " • ${noteStr.trim()}" else "",
+                                amount = amtVal,
+                                type = TxType.EXPENSE,
+                                dateMillis = now,
+                                isPaid = true
+                            )
+                        } else null
+                        onSaveEntry(entry, ledgerTx)
+                    },
+                    shape = RoundedCornerShape(26.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = TactileVelocityTokens.royalBlueCta,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text("Save", fontWeight = FontWeight.Bold)
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+@Composable
+private fun FuelAutoField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    isAuto: Boolean,
+    placeholder: String
+) {
+    val cs = LedgeKitDesign.colors
+    val pastelBg = TactileVelocityTokens.pastelBlueBg()
+    val pastelText = TactileVelocityTokens.pastelBlueText()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                color = cs.textSecondary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (isAuto) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = pastelBg
+                ) {
+                    Text(
+                        text = "Auto",
+                        color = pastelText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            placeholder = { Text(placeholder, color = cs.textTertiary, fontSize = 16.sp) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = if (isAuto) pastelBg else cs.surfaceSecondary,
+                unfocusedContainerColor = if (isAuto) pastelBg else cs.surfaceSecondary,
+                focusedBorderColor = if (isAuto) pastelText else TactileVelocityTokens.royalBlueCta,
+                unfocusedBorderColor = if (isAuto) pastelText.copy(alpha = 0.65f) else cs.borderPrimary,
+                focusedTextColor = if (isAuto) pastelText else cs.textPrimary,
+                unfocusedTextColor = if (isAuto) pastelText else cs.textPrimary,
+                cursorColor = TactileVelocityTokens.royalBlueCta
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }
 
 @Composable

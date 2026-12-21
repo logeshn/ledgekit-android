@@ -60,7 +60,7 @@ private enum class OdoScanTarget {
     LOG_FILL_ODO
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun MileageCalculatorScreen(
     wallets: List<WalletEntity>,
@@ -155,10 +155,11 @@ fun MileageCalculatorScreen(
 
     fun runOdoScan(uri: Uri) {
         isScanningOdo = true
+        val latestPositiveOdo = summary.entriesWithMetrics.firstOrNull { it.entry.odometerKm > 0.0 }?.entry?.odometerKm
         val prevHint = when (scanTarget) {
-            OdoScanTarget.END_ODO -> startOdoInput.toDoubleOrNull() ?: summary.entriesWithMetrics.firstOrNull()?.entry?.odometerKm
-            OdoScanTarget.LOG_FILL_ODO -> summary.entriesWithMetrics.firstOrNull()?.entry?.odometerKm
-            else -> summary.entriesWithMetrics.firstOrNull()?.entry?.odometerKm
+            OdoScanTarget.END_ODO -> startOdoInput.toDoubleOrNull() ?: latestPositiveOdo
+            OdoScanTarget.LOG_FILL_ODO -> latestPositiveOdo
+            else -> latestPositiveOdo
         }
         OdometerScanner.scanImageUri(context, uri, prevHint) { res ->
             isScanningOdo = false
@@ -533,25 +534,92 @@ fun MileageCalculatorScreen(
                     // 2x2 KPI Summary Grid
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                MileageKpiCard(
-                                    label = "Common avg",
-                                    value = summary.averageMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "—",
-                                    sub = if (summary.missedGapCount > 0) {
-                                        "${summary.missedGapCount} missed gap(s) adapted"
-                                    } else {
-                                        summary.bestMileageKmPerL?.let { String.format(Locale.US, "Best %.1f km/L", it) } ?: "Log 2+ fill-ups"
-                                    },
-                                    accent = TactileVelocityTokens.royalBlueCta,
-                                    isHero = true,
-                                    modifier = Modifier.weight(1f)
-                                )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = cs.surfacePrimary,
+                                    border = BorderStroke(1.dp, TactileVelocityTokens.royalBlueCta),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = "Common avg",
+                                            color = cs.textSecondary,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = summary.averageMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "—",
+                                            color = TactileVelocityTokens.royalBlueCta,
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = if (summary.missedGapCount > 0) {
+                                                "${summary.missedGapCount} missed gap(s) adapted"
+                                            } else {
+                                                summary.bestMileageKmPerL?.let { String.format(Locale.US, "Best %.1f km/L", it) } ?: "Log 2+ reserve fills"
+                                            },
+                                            color = cs.textTertiary,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (summary.hasOpenReserveCycle) {
+                                            HorizontalDivider(
+                                                color = cs.borderPrimary,
+                                                modifier = Modifier.padding(top = 8.dp, bottom = 6.dp)
+                                            )
+                                            Text(
+                                                text = "OPEN RESERVE CYCLE",
+                                                color = cs.textSecondary,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = 0.4.sp
+                                            )
+                                            Text(
+                                                text = "${formatINR(summary.openReserveSpend, currencySymbol)} · ${String.format(Locale.US, "%.2f L", summary.openReserveLiters)}",
+                                                color = cs.textPrimary,
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = summary.openReserveStartOdo?.let { "pooled since ${formatKm(it)} km" }
+                                                    ?: "pooled in current cycle",
+                                                color = cs.textTertiary,
+                                                fontSize = 11.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
                                 MileageKpiCard(
                                     label = "Latest fill",
                                     value = summary.latestMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "—",
-                                    sub = if (summary.totalDistanceKm > 0.0) String.format(Locale.US, "%.0f km tracked", summary.totalDistanceKm) else "${summary.fillCount} fills",
+                                    sub = if (summary.totalDistanceKm > 0.0) {
+                                        "${formatKm(summary.totalDistanceKm)} km tracked"
+                                    } else {
+                                        "${summary.fillCount} fills"
+                                    },
                                     accent = cs.textPrimary,
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
                                 )
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -664,7 +732,7 @@ fun MileageCalculatorScreen(
                                         fontSize = 15.sp
                                     )
                                     Text(
-                                        text = "Tap '+ Log Fill-Up' below whenever you refuel. Log at least 2 odometer readings to track tank-to-tank mileage & cost/km automatically.",
+                                        text = "Tap '+ Log Fill-Up' below whenever you refuel. Mark Reserve fills when your vehicle hits reserve—partial fills in between pool automatically into the cycle.",
                                         color = cs.textSecondary,
                                         fontSize = 12.sp,
                                         lineHeight = 18.sp
@@ -675,6 +743,8 @@ fun MileageCalculatorScreen(
                     } else {
                         items(displayedMetrics, key = { it.entry.id }) { m ->
                             val e = m.entry
+                            val amberText = if (cs.isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
+                            val amberBg = if (cs.isDark) Color(0xFFFBBF24).copy(alpha = 0.16f) else Color(0xFFF59E0B).copy(alpha = 0.16f)
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
                                 color = cs.surfacePrimary,
@@ -701,13 +771,13 @@ fun MileageCalculatorScreen(
                                         }
                                     }
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Text(
-                                                text = String.format(Locale.US, "%.0f km", e.odometerKm),
-                                                color = cs.textPrimary,
+                                                text = if (e.odometerKm > 0.0) "${formatKm(e.odometerKm)} km" else "Odo skipped",
+                                                color = if (e.odometerKm > 0.0) cs.textPrimary else cs.textSecondary,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -723,6 +793,64 @@ fun MileageCalculatorScreen(
                                                         fontWeight = FontWeight.Bold,
                                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                                     )
+                                                }
+                                            }
+                                            when {
+                                                m.calculationMethod == "Pooled (Reserve)" -> {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(999.dp),
+                                                        color = amberBg
+                                                    ) {
+                                                        Text(
+                                                            text = "Pooled (Reserve)",
+                                                            color = amberText,
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                }
+                                                e.isReserve -> {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(999.dp),
+                                                        color = cs.textSuccess.copy(alpha = 0.14f)
+                                                    ) {
+                                                        Text(
+                                                            text = m.calculationMethod.ifBlank { "Reserve" },
+                                                            color = cs.textSuccess,
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                }
+                                                e.isFullTank -> {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(999.dp),
+                                                        color = cs.textSuccess.copy(alpha = 0.14f)
+                                                    ) {
+                                                        Text(
+                                                            text = m.calculationMethod.ifBlank { "Full Tank" },
+                                                            color = cs.textSuccess,
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                }
+                                                else -> {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(999.dp),
+                                                        color = amberBg
+                                                    ) {
+                                                        Text(
+                                                            text = "Partial",
+                                                            color = amberText,
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
                                             if (e.tripName.isNotBlank()) {
@@ -754,28 +882,15 @@ fun MileageCalculatorScreen(
                                                     )
                                                 }
                                             }
-                                            if (e.isReserve) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(999.dp),
-                                                    color = cs.textSuccess.copy(alpha = 0.14f)
-                                                ) {
-                                                    Text(
-                                                        text = if (m.calculationMethod.isNotBlank()) m.calculationMethod else "Reserve",
-                                                        color = cs.textSuccess,
-                                                        fontSize = 10.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                    )
-                                                }
-                                            } else if (!e.isFullTank) {
-                                                Text("Partial", color = Color(0xFFF59E0B), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                                            }
                                         }
                                         Text(
                                             text = buildString {
                                                 append(formatDateWithYear(e.dateMillis))
-                                                if (m.distanceSincePrevKm != null) {
-                                                    append(String.format(Locale.US, " · +%.0f km", m.distanceSincePrevKm))
+                                                if (m.distanceSincePrevKm != null && m.distanceSincePrevKm > 0.0) {
+                                                    append(" · Ran +${formatKm(m.distanceSincePrevKm)} km")
+                                                }
+                                                if (m.cycleDistanceKm != null && m.cycleDistanceKm > 0.0 && m.calculationMethod == "Reserve-to-Reserve") {
+                                                    append(" · Cycle ${formatKm(m.cycleDistanceKm)} km")
                                                 }
                                                 if (m.costPerKm != null) {
                                                     append(String.format(Locale.US, " · %s%.2f/km", currencySymbol, m.costPerKm))
@@ -784,6 +899,20 @@ fun MileageCalculatorScreen(
                                             color = cs.textSecondary,
                                             fontSize = 11.sp
                                         )
+                                        if (m.mileageKmPerL != null && m.cycleDistanceKm != null && m.cycleLiters != null && m.cycleLiters > 0.0) {
+                                            Text(
+                                                text = String.format(
+                                                    Locale.US,
+                                                    "%s km ÷ %.2f L = %.1f km/L",
+                                                    formatKm(m.cycleDistanceKm),
+                                                    m.cycleLiters,
+                                                    m.mileageKmPerL
+                                                ),
+                                                color = cs.textPrimary,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
                                         Text(
                                             text = String.format(Locale.US, "%.2f L @ %s%.2f/L", e.liters, currencySymbol, e.pricePerLiter) +
                                                 (if (e.estimatedMissedLiters > 0.0) String.format(Locale.US, " (+%.1f L missed)", e.estimatedMissedLiters) else "") +
@@ -902,3 +1031,5 @@ fun MileageCalculatorScreen(
         onDismissAdaptingMetric = { adaptingMetric = null }
     )
 }
+
+private fun formatKm(km: Double): String = String.format(Locale.US, "%,.0f", km)
