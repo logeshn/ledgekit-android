@@ -469,6 +469,7 @@ internal fun MileageCalculatorDialogsHost(
     activeWalletId: Long,
     defaultFuelCategoryId: Long,
     showLogFillDialog: Boolean,
+    editingEntry: FuelFillEntry?,
     logFillOdoInput: String,
     onLogFillOdoChange: (String) -> Unit,
     onRequestLogFillScan: () -> Unit,
@@ -508,10 +509,17 @@ internal fun MileageCalculatorDialogsHost(
             activeCurrencySymbol = currencySymbol,
             activeWalletId = activeWalletId,
             defaultFuelCategoryId = defaultFuelCategoryId,
+            editingEntry = editingEntry,
             onRequestSpeedometerScan = onRequestLogFillScan,
             onSaveEntry = { entry, ledgerTx ->
+                val wasEditing = editingEntry != null
                 scope.launch {
-                    onEntriesUpdated(MileageStore.addEntrySuspend(context, entry))
+                    val updated = if (wasEditing) {
+                        MileageStore.updateEntrySuspend(context, entry)
+                    } else {
+                        MileageStore.addEntrySuspend(context, entry)
+                    }
+                    onEntriesUpdated(updated)
                     onProfilesUpdated(MileageStore.loadVehicleProfilesSuspend(context))
                 }
                 if (ledgerTx != null) {
@@ -519,7 +527,11 @@ internal fun MileageCalculatorDialogsHost(
                 }
                 onLogFillOdoChange("")
                 onDismissLogFillDialog()
-                Toast.makeText(context, "Fuel fill-up saved!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    if (wasEditing) "Fuel fill-up updated!" else "Fuel fill-up saved!",
+                    Toast.LENGTH_SHORT
+                ).show()
             },
             onDismiss = onDismissLogFillDialog
         )
