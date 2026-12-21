@@ -68,6 +68,7 @@ fun RecurringBillsScreen(
     var filterMode by remember { mutableIntStateOf(0) } // 0=All, 1=Due Soon, 2=Auto-Log, 3=Paused
     var showEditDialog by remember { mutableStateOf(false) }
     var editingBill by remember { mutableStateOf<RecurringBill?>(null) }
+    var showEmiCalculator by remember { mutableStateOf(false) }
 
     val monthlyTotal = remember(bills) { RecurringBillsStore.monthlyEquivalentTotal(bills) }
     val dueSoonCount = remember(bills) {
@@ -104,6 +105,23 @@ fun RecurringBillsScreen(
     }
     val resolvedWalletId = defaultWalletId ?: wallets.firstOrNull()?.id ?: 1L
 
+    if (showEmiCalculator) {
+        EmiCalculatorScreen(
+            defaultWalletId = resolvedWalletId,
+            defaultCategoryId = defaultExpenseCatId,
+            currencySymbol = defaultCurrencySymbol,
+            onBack = { showEmiCalculator = false },
+            onAddRecurringBill = { bill ->
+                scope.launch {
+                    bills = RecurringBillsStore.upsertBillSuspend(context, bill)
+                }
+                showEmiCalculator = false
+                Toast.makeText(context, "Added ${bill.name}", Toast.LENGTH_SHORT).show()
+            }
+        )
+        return
+    }
+
     val cs = LedgeKitDesign.colors
     Scaffold(
         containerColor = cs.background,
@@ -134,6 +152,33 @@ fun RecurringBillsScreen(
                     }
                 },
                 actions = {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = D3Colors.SignalPrimary.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, D3Colors.SignalPrimary.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .padding(end = 4.dp)
+                            .clickable { showEmiCalculator = true }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Calculate,
+                                contentDescription = "EMI Calculator",
+                                tint = D3Colors.SignalBright,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "EMI Calc",
+                                color = D3Colors.SignalBright,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                     IconButton(onClick = { showGuide = true }) {
                         Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = "Guide", tint = D3Colors.SignalBright)
                     }
@@ -231,6 +276,62 @@ fun RecurringBillsScreen(
                             }
                             TactileChunkedSquareMeter(fillFraction = autoRatio)
                         }
+                    }
+                }
+            }
+
+            // EMI Calculator Quick-Launch Banner
+            item {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = cs.surfacePrimary,
+                    border = BorderStroke(1.dp, cs.borderPrimary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showEmiCalculator = true }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = D3Colors.SignalPrimary.copy(alpha = 0.14f),
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Calculate,
+                                    contentDescription = null,
+                                    tint = D3Colors.SignalBright,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "EMI Calculator",
+                                color = cs.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Standard, App Charge & No-Cost breakdown",
+                                color = cs.textSecondary,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = "Open EMI Calculator",
+                            tint = cs.textSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
             }
