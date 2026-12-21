@@ -725,7 +725,13 @@ internal object OrderVaultJsonParser {
                         "dd/MM/yyyy HH:mm:ss",
                         "dd/MM/yyyy HH:mm",
                         "dd-MM-yyyy HH:mm:ss",
-                        "dd-MM-yyyy HH:mm"
+                        "dd-MM-yyyy HH:mm",
+                        "MMM dd, yyyy, hh:mm a",
+                        "MMM d, yyyy, h:mm a",
+                        "MMM dd, yyyy hh:mm a",
+                        "MMM d, yyyy h:mm a",
+                        "MMM dd yyyy hh:mm a",
+                        "MMM d yyyy h:mm a"
                     )
                     val zone = ZoneId.systemDefault()
                     for (pattern in timedPatterns) {
@@ -750,6 +756,7 @@ internal object OrderVaultJsonParser {
                     val dateOnlyPatterns = listOf(
                         "yyyy-MM-dd", "dd MMM ''yy", "d MMM ''yy", "dd MMM yyyy", "d MMM yyyy",
                         "MMMM dd, yyyy", "MMMM d, yyyy", "MMM dd, yyyy", "MMM d, yyyy",
+                        "MMM dd yyyy", "MMM d yyyy",
                         "dd/MM/yyyy", "dd-MM-yyyy"
                     )
                     for (pattern in dateOnlyPatterns) {
@@ -886,17 +893,24 @@ internal object OrderVaultJsonParser {
     }
 
     private fun parsePluxeeTransaction(obj: JSONObject): CandidateParseResult {
-        val hasTxnId = obj.has("transactionId") || obj.has("txnId") || obj.has("transaction_id") ||
+        // Reject card/wallet/balance summary payloads (e.g. Meal Card balance ₹11,394.29)
+        val hasExplicitTxnId = obj.has("transactionId") || obj.has("txnId") || obj.has("transaction_id") ||
             obj.has("referenceId") || obj.has("refId") || obj.has("paymentId") || obj.has("eventId") ||
-            obj.has("id") || obj.has("rrn") || obj.has("order_id") || obj.has("dom_order_id")
+            obj.has("rrn")
+        val looksLikeBalanceCard = obj.has("availableBalance") || obj.has("currentBalance") ||
+            obj.has("cardBalance") || obj.has("maskedCardNumber") || obj.has("cardNumber") ||
+            obj.has("expiryDate") || obj.has("cardStatus") || obj.has("purseBalance")
+        if (looksLikeBalanceCard && !hasExplicitTxnId) return CandidateParseResult.NotAnOrder
+
+        val hasTxnId = hasExplicitTxnId || obj.has("id") || obj.has("order_id") || obj.has("dom_order_id")
         val hasAmt = obj.has("amount") || obj.has("transactionAmount") || obj.has("txnAmount") ||
             obj.has("debitAmount") || obj.has("billingAmount") || obj.has("settlementAmount") ||
             obj.has("amountInPaise")
-        val hasMerchantOrDate = obj.has("merchantName") || obj.has("merchant") || obj.has("merchantDetails") ||
-            obj.has("outletName") || obj.has("title") || obj.has("narration") || obj.has("description") ||
-            obj.has("transactionDate") || obj.has("txnDate") || obj.has("transactionTime") ||
-            obj.has("eventTime") || obj.has("timestamp") || obj.has("createdAt")
-        if (!hasTxnId || !hasAmt || !hasMerchantOrDate) return CandidateParseResult.NotAnOrder
+        val hasDateField = obj.has("transactionDate") || obj.has("txnDate") || obj.has("transactionTime") ||
+            obj.has("txnDateTime") || obj.has("transactionDateTime") || obj.has("eventTime") ||
+            obj.has("timestamp") || obj.has("createdAt") || obj.has("createdDate") ||
+            obj.has("createdTime") || obj.has("postingDate") || obj.has("valueDate") || obj.has("date")
+        if (!hasTxnId || !hasAmt || !hasDateField) return CandidateParseResult.NotAnOrder
 
         val id = firstNonBlank(
             obj.optString("transactionId"),
@@ -971,31 +985,35 @@ internal object OrderVaultJsonParser {
             obj.optString("purseName"),
             "Meal Card"
         )
+        if (id.startsWith("PLX_DOM_ND_")) return CandidateParseResult.NotAnOrder
         val rawDate = firstNonBlank(
             obj.optString("transactionDate"),
             obj.optString("txnDate"),
             obj.optString("transactionTime"),
+            obj.optString("txnDateTime"),
+            obj.optString("transactionDateTime"),
             obj.optString("eventTime"),
             obj.optString("timestamp"),
             obj.optString("createdAt"),
+            obj.optString("createdDate"),
             obj.optString("createdTime"),
             obj.optString("postingDate"),
             obj.optString("valueDate"),
             obj.optString("date")
         )
         val parsedTs = parseTimestampDetailed(rawDate)
-        val hasValidDate = parsedTs != null && parsedTs.millis > 0L
+        if (parsedTs == null || parsedTs.millis <= 0L) return CandidateParseResult.NotAnOrder
         return CandidateParseResult.Accepted(
             VaultOrder(
                 id = canonicalId,
                 platform = VaultPlatform.PLUXEE.label,
                 restaurant = merchant,
                 amount = amount,
-                dateMillis = parsedTs?.millis ?: System.currentTimeMillis(),
+                dateMillis = parsedTs.millis,
                 itemsSummary = "Pluxee $benefit",
                 status = "Delivered",
-                hasValidDate = hasValidDate,
-                hasTimeComponent = rawDate.contains(":")
+                hasValidDate = true,
+                hasTimeComponent = parsedTs.hasTimeComponent || rawDate.contains(":")
             )
         )
     }

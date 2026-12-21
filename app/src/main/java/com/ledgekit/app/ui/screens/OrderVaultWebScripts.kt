@@ -728,76 +728,152 @@ internal fun buildFetchAllJs(
         } catch (e) {}
       }
     } else if (host.includes('zetaapps.in') || host.includes('pluxee.in') || host.includes('zeta.in') || host.includes('sodexobrs.com')) {
-      report('Scanning Pluxee transactions...');
+      report('Scanning Pluxee Passbook...');
       const curYear = new Date().getFullYear();
-      const dateRe = /(\d{1,2}[-/\s](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*,?(?:[-/\s]\d{2,4})?|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}(?:,?\s+\d{2,4})?|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{4}-\d{2}-\d{2}|\bToday\b|\bYesterday\b)/i;
-      const amtRe = /(?:[-+]\s*)?(?:₹|Rs\.?|INR)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i;
-      const normalizePlxDate = (raw) => {
-        if (!raw) return '';
-        const t = raw.trim();
-        if (/^today$/i.test(t)) return new Date().toISOString().slice(0, 10);
-        if (/^yesterday$/i.test(t)) return new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-        if (!/\d{4}/.test(t) && /(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/i.test(t)) {
-          return t + ' ' + curYear;
-        }
-        return t;
+      const monthHeaderRe = /\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})\b/i;
+      const dateRe = /\b(\d{1,2}[-/\s](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*,?(?:[-/\s]20\d{2})?|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}(?:,?\s+20\d{2})?|\d{1,2}[-/]\d{1,2}[-/]20\d{2}|\d{4}-\d{2}-\d{2}|Today|Yesterday)\b/i;
+      const timeRe = /\b(\d{1,2}:\d{2}\s*(?:am|pm)?)\b/i;
+      const amtRe = /(?:[-−–+]\s*)?(?:₹|Rs\.?|INR)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i;
+
+      const collectDocs = () => {
+        const docs = [document];
+        try {
+          for (const fr of Array.from(document.querySelectorAll('iframe'))) {
+            try {
+              if (fr.contentDocument && fr.contentDocument.body) docs.push(fr.contentDocument);
+            } catch (e) {}
+          }
+        } catch (e) {}
+        return docs;
       };
+
+      const queryAllDeep = (root, selector) => {
+        const out = [];
+        const walk = (node) => {
+          if (!node || !node.querySelectorAll) return;
+          for (const el of Array.from(node.querySelectorAll(selector))) out.push(el);
+          for (const el of Array.from(node.querySelectorAll('*'))) {
+            if (el.shadowRoot) walk(el.shadowRoot);
+          }
+        };
+        walk(root);
+        return out;
+      };
+
+      const isPassbookOpen = () => {
+        for (const d of collectDocs()) {
+          const bodyTxt = (d.body && d.body.innerText) || '';
+          if (/\bPassbook\b/i.test(bodyTxt) || (/\bSpends\b/i.test(bodyTxt) && /\bReceived\b/i.test(bodyTxt))) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      if (!isPassbookOpen()) {
+        for (const d of collectDocs()) {
+          const btns = queryAllDeep(d, 'button, a, [role="button"], div');
+          const txnBtn = btns.find(b => {
+            const t = (b.innerText || '').replace(/\s+/g, ' ').trim();
+            return /^Transactions$/i.test(t) && b.children.length <= 4;
+          });
+          if (txnBtn) {
+            report('Opening Pluxee Passbook...');
+            try { txnBtn.click(); } catch (e) {}
+            await sleep(1800);
+            break;
+          }
+        }
+      }
+
+      const normalizePlxDate = (rawDate, rawTime, sectionYear) => {
+        if (!rawDate) return '';
+        let t = rawDate.trim().replace(/,\s*$/, '');
+        if (/^today$/i.test(t)) {
+          t = new Date().toISOString().slice(0, 10);
+        } else if (/^yesterday$/i.test(t)) {
+          t = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        } else if (!/\b20\d{2}\b/.test(t) && /(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/i.test(t)) {
+          t = t + ', ' + (sectionYear || curYear);
+        }
+        return rawTime ? (t + ' ' + rawTime.trim()) : t;
+      };
+
       const scrapePluxeeDom = () => {
         const rows = [];
         const seenIds = new Set();
-        const allNodes = Array.from(document.querySelectorAll('tr, li, article, [role="row"], [role="listitem"], div'));
-        const matched = [];
-        for (const el of allNodes) {
-          if (el.children.length > 14) continue;
-          const txt = (el.innerText || '').replace(/\s+/g, ' ').trim();
-          if (txt.length < 8 || txt.length > 340) continue;
-          const amtM = txt.match(amtRe);
-          if (!amtM) continue;
-          const dateM = txt.match(dateRe);
-          if (!dateM && el.tagName === 'DIV') continue;
-          matched.push({ el, txt, amtM, dateM });
-        }
-        const leafMatches = matched.filter(m => !matched.some(o => o.el !== m.el && m.el.contains(o.el)));
-        for (const { txt, amtM, dateM } of leafMatches) {
-          const hasPlus = /\+\s*(?:₹|Rs\.?|INR)/i.test(txt);
-          const isCredit = hasPlus || (/\b(?:credited|received|reload|top[\s-]?up|refund|cashback|cr)\b/i.test(txt) && !/\b(?:debited|spent|paid|dr)\b/i.test(txt));
-          const isFailed = /\b(?:failed|declined|cancelled|rejected|reversed)\b/i.test(txt);
-          if (isCredit || isFailed) continue;
-          const amtNum = parseFloat(amtM[1].replace(/,/g, ''));
-          if (!amtNum || amtNum <= 0 || amtNum > 500000) continue;
-          const rawDate = dateM ? dateM[1] : '';
-          const normDate = normalizePlxDate(rawDate);
-          const beforeAmt = txt.split(amtRe)[0] || txt;
-          const merchant = beforeAmt
-            .replace(dateRe, '')
-            .replace(/\b\d{1,2}:\d{2}\s*(?:am|pm)?\b/gi, '')
-            .replace(/\b(?:debit|debited|spend|spent|paid\s+to|paid|success|completed|meal\s*card|fuel\s*card|gift\s*card|food\s*wallet|pluxee)\b/gi, '')
-            .replace(/^[\s|•:,-]+|[\s|•:,-]+$/g, '')
-            .replace(/[\s|•:-]{2,}/g, ' ')
-            .trim() || 'Pluxee Spend';
-          const id = 'PLX_DOM_' + (normDate || 'ND').replace(/[^a-z0-9]/gi, '') + '_' + Math.round(amtNum * 100) + '_' + merchant.slice(0, 18).replace(/[^a-z0-9]/gi, '');
-          if (seenIds.has(id)) continue;
-          seenIds.add(id);
-          rows.push({
-            transactionId: id,
-            merchantName: merchant.slice(0, 64),
-            amount: amtNum,
-            transactionType: 'DEBIT',
-            benefitName: /fuel/i.test(txt) ? 'Fuel Card' : (/gift/i.test(txt) ? 'Gift Card' : 'Meal Card'),
-            status: 'SUCCESS',
-            transactionDate: normDate
-          });
+        for (const d of collectDocs()) {
+          const allNodes = queryAllDeep(d, 'tr, li, article, [role="row"], [role="listitem"], div, section, h1, h2, h3, h4, p');
+          let activeYear = curYear;
+          const matched = [];
+          for (const el of allNodes) {
+            if (el.children.length > 14) continue;
+            const txt = (el.innerText || '').replace(/\s+/g, ' ').trim();
+            if (txt.length < 6 || txt.length > 340) continue;
+            if (txt.length < 32 && monthHeaderRe.test(txt) && !amtRe.test(txt)) {
+              const mh = txt.match(monthHeaderRe);
+              if (mh) activeYear = parseInt(mh[2], 10) || curYear;
+              continue;
+            }
+            const amtM = txt.match(amtRe);
+            if (!amtM) continue;
+            const txtNoAmt = txt.replace(amtRe, ' ');
+            const dateM = txtNoAmt.match(dateRe);
+            // Always require a transaction date so Meal Card balance widgets are never scraped
+            if (!dateM) continue;
+            matched.push({ el, txt, amtM, dateM, year: activeYear });
+          }
+          const leafMatches = matched.filter(m => !matched.some(o => o.el !== m.el && m.el.contains(o.el)));
+          for (const { txt, amtM, dateM, year } of leafMatches) {
+            if (/\b(?:available\s+balance|card\s+details|total\s+balance)\b/i.test(txt)) continue;
+            const hasPlus = /\+\s*(?:₹|Rs\.?|INR)/i.test(txt);
+            const isCredit = hasPlus || (/\b(?:credited|received|reload|top[\s-]?up|refund|cashback|cr)\b/i.test(txt) && !/\b(?:debited|spent|paid|dr)\b/i.test(txt) && !/[-−–]\s*(?:₹|Rs\.?|INR)/i.test(txt));
+            const isFailed = /\b(?:failed|declined|cancelled|rejected|reversed)\b/i.test(txt);
+            if (isCredit || isFailed) continue;
+            const amtNum = parseFloat(amtM[1].replace(/,/g, ''));
+            if (!amtNum || amtNum <= 0 || amtNum > 500000) continue;
+            const rawDate = dateM[1];
+            const timeM = txt.match(timeRe);
+            const normDate = normalizePlxDate(rawDate, timeM ? timeM[1] : '', year);
+            if (!normDate) continue;
+            const beforeAmt = (txt.split(amtRe)[0] || txt)
+              .replace(/[-−–+]\s*$/, '');
+            const merchant = beforeAmt
+              .replace(dateRe, '')
+              .replace(timeRe, '')
+              .replace(/\b(?:report\s+fraud|debit|debited|spend|spent|paid\s+to|paid|success|completed|meal\s*card|fuel\s*card|gift\s*card|food\s*wallet|pluxee)\b/gi, '')
+              .replace(/^[\s|•:,–−-]+|[\s|•:,–−-]+$/g, '')
+              .replace(/[\s|•:-]{2,}/g, ' ')
+              .trim() || 'Pluxee Spend';
+            const id = 'PLX_DOM_' + normDate.replace(/[^a-z0-9]/gi, '') + '_' + Math.round(amtNum * 100) + '_' + merchant.slice(0, 18).replace(/[^a-z0-9]/gi, '');
+            if (seenIds.has(id)) continue;
+            seenIds.add(id);
+            rows.push({
+              transactionId: id,
+              merchantName: merchant.slice(0, 64),
+              amount: amtNum,
+              transactionType: 'DEBIT',
+              benefitName: /fuel/i.test(txt) ? 'Fuel Card' : (/gift/i.test(txt) ? 'Gift Card' : 'Meal Card'),
+              status: 'SUCCESS',
+              transactionDate: normDate
+            });
+          }
         }
         return rows;
       };
       const scrollContainers = () => {
-        window.scrollTo(0, document.body.scrollHeight);
-        const els = Array.from(document.querySelectorAll('main, section, div, ul'));
-        for (const el of els) {
-          if (el.scrollHeight > el.clientHeight + 40 && el.clientHeight > 180) {
-            const st = window.getComputedStyle(el);
-            if (st.overflowY === 'auto' || st.overflowY === 'scroll') {
-              el.scrollTop = el.scrollHeight;
+        for (const d of collectDocs()) {
+          try {
+            const win = d.defaultView;
+            if (win) win.scrollTo(0, d.body ? d.body.scrollHeight : 0);
+          } catch (e) {}
+          const els = queryAllDeep(d, 'main, section, div, ul');
+          for (const el of els) {
+            if (el.scrollHeight > el.clientHeight + 40 && el.clientHeight > 160) {
+              const st = (d.defaultView || window).getComputedStyle(el);
+              if (st.overflowY === 'auto' || st.overflowY === 'scroll') {
+                el.scrollTop = el.scrollHeight;
+              }
             }
           }
         }
@@ -827,7 +903,7 @@ internal fun buildFetchAllJs(
         await sleep(900);
         if (idleRounds >= 3 && i >= 2) break;
       }
-      report(totalFound > 0 ? ('Pluxee scan complete (' + totalFound + ' found)') : 'Pluxee scan complete');
+      report(totalFound > 0 ? ('Pluxee scan complete (' + totalFound + ' found)') : 'Pluxee: open Passbook / Transactions and tap Fetch Pluxee');
     }
   } catch (e) {
     report('Switching to auto-scroll...');
