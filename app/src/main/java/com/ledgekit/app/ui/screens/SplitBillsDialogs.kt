@@ -17,7 +17,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,7 +32,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -48,16 +54,45 @@ import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.abs
 
+private data class SplitGroupPreset(
+    val icon: String,
+    val label: String,
+    val placeholder: String
+)
+
+private val SPLIT_GROUP_PRESETS = listOf(
+    SplitGroupPreset("🧳", "Trip", "e.g., Ooty Trip"),
+    SplitGroupPreset("🍛", "Food", "e.g., Friday Dinner"),
+    SplitGroupPreset("🏠", "Home", "e.g., Flat Expenses"),
+    SplitGroupPreset("💼", "Office", "e.g., Team Lunch"),
+    SplitGroupPreset("🎉", "Event", "e.g., Birthday Plan")
+)
+
+private val UPI_HANDLE_SUGGESTIONS = listOf("@okicici", "@okaxis", "@oksbi", "@ybl")
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CreateSplitGroupDialog(
     onDismiss: () -> Unit,
     onCreate: (SplitGroup) -> Unit
 ) {
     val context = LocalContext.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var selectedPreset by remember { mutableStateOf(SPLIT_GROUP_PRESETS.first()) }
     var name by remember { mutableStateOf("") }
     var members by remember { mutableStateOf(listOf("You")) }
     var newPersonName by remember { mutableStateOf("") }
     var upiId by remember { mutableStateOf("") }
+
+    val primary = MaterialTheme.colorScheme.primary
+    val avatarColors = remember {
+        listOf(
+            Color(0xFF10B981),
+            Color(0xFFF59E0B),
+            Color(0xFF0EA5E9),
+            Color(0xFFEC4899)
+        )
+    }
 
     fun addPersonNow() {
         val clean = newPersonName.trim()
@@ -70,50 +105,241 @@ internal fun CreateSplitGroupDialog(
         newPersonName = ""
     }
 
-    AlertDialog(
+    fun appendUpiHandle(handle: String) {
+        val raw = upiId.trim()
+        upiId = when {
+            raw.isEmpty() -> "name$handle"
+            raw.contains("@") -> raw.substringBefore("@") + handle
+            else -> raw + handle
+        }
+    }
+
+    val pendingPerson = newPersonName.trim()
+    val effectiveMemberCount = if (pendingPerson.isNotBlank() &&
+        members.none { it.equals(pendingPerson, ignoreCase = true) }
+    ) {
+        members.size + 1
+    } else {
+        members.size
+    }
+    val canCreate = name.isNotBlank() && effectiveMemberCount >= 2
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = LedgeKitDesign.colors.surfacePrimary,
-        titleContentColor = LedgeKitDesign.colors.textPrimary,
-        textContentColor = LedgeKitDesign.colors.textSecondary,
-        title = { Text("Create Split Group", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
+        contentColor = LedgeKitDesign.colors.textPrimary,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(top = 10.dp, bottom = 6.dp)
+                    .width(38.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(LedgeKitDesign.colors.borderPrimary)
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Group / Trip Name (e.g., Ooty Trip)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(primary.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(selectedPreset.icon, fontSize = 21.sp)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Create Split Group",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = LedgeKitDesign.colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Track shared expenses & settle via UPI",
+                        fontSize = 12.sp,
+                        color = LedgeKitDesign.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(LedgeKitDesign.colors.surfaceSecondary)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = LedgeKitDesign.colors.textSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
 
-                Text("People in Group (${members.size})", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-
-                // Added people chips with remove button
+            // Preset Type Pills
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Type",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = LedgeKitDesign.colors.textSecondary
+                    )
+                    Text(
+                        text = "Optional preset",
+                        fontSize = 11.sp,
+                        color = LedgeKitDesign.colors.textSecondary.copy(alpha = 0.75f)
+                    )
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SPLIT_GROUP_PRESETS.forEach { preset ->
+                        val active = selectedPreset == preset
+                        Surface(
+                            onClick = { selectedPreset = preset },
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (active) primary.copy(alpha = 0.14f) else LedgeKitDesign.colors.surfaceSecondary,
+                            border = BorderStroke(
+                                1.dp,
+                                if (active) primary else LedgeKitDesign.colors.borderPrimary
+                            )
+                        ) {
+                            Text(
+                                text = "${preset.icon} ${preset.label}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (active) primary else LedgeKitDesign.colors.textPrimary,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Group Name
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Group Name",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = LedgeKitDesign.colors.textSecondary
+                )
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    placeholder = { Text(selectedPreset.placeholder) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    trailingIcon = {
+                        if (name.isNotEmpty()) {
+                            IconButton(onClick = { name = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear name", modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            // People in Group
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    members.forEach { person ->
+                    Text(
+                        text = "People in Group (${members.size})",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = LedgeKitDesign.colors.textSecondary
+                    )
+                    Text(
+                        text = "Add at least 1 other person",
+                        fontSize = 11.sp,
+                        color = LedgeKitDesign.colors.textSecondary.copy(alpha = 0.75f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    members.forEachIndexed { idx, person ->
+                        val isSelf = idx == 0 && person.equals("You", ignoreCase = true)
+                        val avColor = if (isSelf) primary else avatarColors[idx % avatarColors.size]
                         Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = LedgeKitDesign.colors.surfaceSecondary,
-                            border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary)
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (isSelf) primary.copy(alpha = 0.12f) else LedgeKitDesign.colors.surfaceSecondary,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelf) primary.copy(alpha = 0.35f) else LedgeKitDesign.colors.borderPrimary
+                            )
                         ) {
                             Row(
-                                modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                                modifier = Modifier.padding(start = 5.dp, end = if (members.size > 1 && !isSelf) 6.dp else 10.dp, top = 4.dp, bottom = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(person, color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                if (members.size > 1) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(avColor),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = person.trim().firstOrNull()?.uppercase() ?: "?",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
+                                Text(
+                                    text = person,
+                                    color = if (isSelf) primary else LedgeKitDesign.colors.textPrimary,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                if (members.size > 1 && !isSelf) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "Remove $person",
@@ -128,7 +354,6 @@ internal fun CreateSplitGroupDialog(
                     }
                 }
 
-                // Add Person input + button (no comma-separated typing needed)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -137,60 +362,140 @@ internal fun CreateSplitGroupDialog(
                     OutlinedTextField(
                         value = newPersonName,
                         onValueChange = { newPersonName = it },
-                        label = { Text("Person name") },
-                        placeholder = { Text("e.g., Dhileep") },
+                        placeholder = { Text("Add person name") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { addPersonNow() }),
                         modifier = Modifier.weight(1f)
                     )
-                    Button(
+                    FilledTonalButton(
                         onClick = { addPersonNow() },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = D3Colors.SignalPrimary)
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = primary.copy(alpha = 0.14f),
+                            contentColor = primary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp)
                     ) {
                         Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Add", fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(5.dp))
+                        Text("Add", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 }
+            }
 
+            // Your UPI ID (Optional)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Your UPI ID",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = LedgeKitDesign.colors.textSecondary
+                    )
+                    Text(
+                        text = "Optional",
+                        fontSize = 11.sp,
+                        color = LedgeKitDesign.colors.textSecondary.copy(alpha = 0.75f)
+                    )
+                }
                 OutlinedTextField(
                     value = upiId,
                     onValueChange = { upiId = it },
-                    label = { Text("Your UPI ID (optional, for pay button)") },
-                    placeholder = { Text("name@upi") },
+                    placeholder = { Text("name@okicici") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val finalMembers = if (newPersonName.trim().isNotBlank() && members.none { it.equals(newPersonName.trim(), ignoreCase = true) }) {
-                        members + newPersonName.trim()
-                    } else {
-                        members
+                Text(
+                    text = "Adds a one-tap Pay button when friends settle up with you.",
+                    fontSize = 11.5.sp,
+                    color = LedgeKitDesign.colors.textSecondary.copy(alpha = 0.8f)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    UPI_HANDLE_SUGGESTIONS.forEach { handle ->
+                        Surface(
+                            onClick = { appendUpiHandle(handle) },
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color.Transparent,
+                            border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary)
+                        ) {
+                            Text(
+                                text = handle,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = LedgeKitDesign.colors.textSecondary,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
                     }
-                    if (name.isBlank() || finalMembers.size < 2) {
-                        Toast.makeText(context, "Enter a group name and add at least 2 people", Toast.LENGTH_SHORT).show()
-                        return@Button
-                    }
-                    onCreate(
-                        SplitGroup(
-                            name = name.trim(),
-                            members = finalMembers,
-                            upiId = upiId.trim()
-                        )
-                    )
                 }
-            ) {
-                Text("Create")
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+
+            // Footer Actions
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text("Cancel", fontWeight = FontWeight.Bold, color = LedgeKitDesign.colors.textSecondary)
+                }
+                Button(
+                    onClick = {
+                        val finalMembers = if (pendingPerson.isNotBlank() &&
+                            members.none { it.equals(pendingPerson, ignoreCase = true) }
+                        ) {
+                            members + pendingPerson
+                        } else {
+                            members
+                        }
+                        if (name.isBlank() || finalMembers.size < 2) {
+                            Toast.makeText(context, "Enter a group name and add at least 2 people", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        onCreate(
+                            SplitGroup(
+                                name = name.trim(),
+                                members = finalMembers,
+                                upiId = upiId.trim()
+                            )
+                        )
+                    },
+                    enabled = canCreate,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1.7f)
+                        .height(48.dp)
+                ) {
+                    val label = if (canCreate) {
+                        "Create · $effectiveMemberCount people"
+                    } else {
+                        "Create Group"
+                    }
+                    Text(label, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                }
+            }
         }
-    )
+    }
 }
 
 @Composable
