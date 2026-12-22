@@ -511,8 +511,9 @@
 
   try {
     const params = new URLSearchParams(location.search);
+    const DEFAULT_LIVE_API = 'https://split.ledgekit.workers.dev';
     const liveId = (params.get('id') || '').trim();
-    const liveApi = (params.get('api') || '').trim();
+    const liveApi = (params.get('api') || DEFAULT_LIVE_API).trim();
     const rawHash = (location.hash || '').replace(/^#/, '').trim();
 
     if (liveId && liveApi && rawHash.startsWith('k=')) {

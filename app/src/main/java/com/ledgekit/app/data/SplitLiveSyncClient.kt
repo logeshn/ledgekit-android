@@ -32,6 +32,7 @@ data class SplitLiveLinkRecord(
  * - Stores per-group credentials in its own SharedPreferences file (zero Room migration required).
  */
 object SplitLiveSyncClient {
+    const val DEFAULT_WORKER_BASE_URL = "https://split.ledgekit.workers.dev"
     private const val PREFS_NAME = "ledgekit_split_live_sync_v1"
     private const val KEY_WORKER_URL = "worker_base_url"
     private const val KEY_RECORDS_JSON = "live_link_records_v1"
@@ -46,7 +47,7 @@ object SplitLiveSyncClient {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun getWorkerBaseUrl(context: Context): String =
-        prefs(context).getString(KEY_WORKER_URL, "")?.trim().orEmpty()
+        prefs(context).getString(KEY_WORKER_URL, null)?.trim()?.ifBlank { null } ?: DEFAULT_WORKER_BASE_URL
 
     fun setWorkerBaseUrl(context: Context, url: String) {
         prefs(context).edit().putString(KEY_WORKER_URL, url.trim().trimEnd('/')).apply()
@@ -107,6 +108,9 @@ object SplitLiveSyncClient {
     ): String {
         val cleanViewer = viewerBaseUrl.trim().ifBlank { SplitBillsStore.DEFAULT_VIEWER_BASE_URL }
         val cleanWorker = workerBaseUrl.trim().trimEnd('/')
+        if (cleanWorker.isBlank() || cleanWorker.equals(DEFAULT_WORKER_BASE_URL, ignoreCase = true)) {
+            return "$cleanViewer?id=$liveId#k=$aesKeyB64Url"
+        }
         val encodedApi = URLEncoder.encode(cleanWorker, "UTF-8")
         return "$cleanViewer?id=$liveId&api=$encodedApi#k=$aesKeyB64Url"
     }

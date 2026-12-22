@@ -32,4 +32,18 @@ class SplitLiveSyncClientTest {
         assertTrue(url.startsWith("https://logeshn.github.io/ledgekit-android/split.html?id=AbCdEf123456&api="))
         assertTrue(url.endsWith("#k=SecretKey123"))
     }
+
+    @Test
+    fun buildLiveShareUrlOmitsApiParamForDefaultWorker() {
+        val url = SplitLiveSyncClient.buildLiveShareUrl(
+            viewerBaseUrl = "https://logeshn.github.io/ledgekit-android/split.html",
+            liveId = "AbCdEf123456",
+            workerBaseUrl = SplitLiveSyncClient.DEFAULT_WORKER_BASE_URL,
+            aesKeyB64Url = "SecretKey123"
+        )
+        assertEquals(
+            "https://logeshn.github.io/ledgekit-android/split.html?id=AbCdEf123456#k=SecretKey123",
+            url
+        )
+    }
 }
