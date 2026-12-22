@@ -73,9 +73,9 @@ fun EmiCalculatorScreen(
     val p = rememberRecurringBillsPalette()
 
     var mode by remember { mutableStateOf(initialMode) }
-    var amountText by remember { mutableStateOf(if (initialMode == EmiMode.NO_COST) "52600" else "60000") }
+    var amountText by remember { mutableStateOf("") }
     var billName by remember { mutableStateOf("") }
-    var rateText by remember { mutableStateOf(if (initialMode == EmiMode.NO_COST) "" else "16") }
+    var rateText by remember { mutableStateOf("") }
     var tenureMonths by remember { mutableIntStateOf(6) }
     var includeFeeAndGst by remember { mutableStateOf(initialMode != EmiMode.STANDARD) }
     var processingFeeText by remember { mutableStateOf("") }
