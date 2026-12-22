@@ -1,53 +1,131 @@
 package com.ledgekit.app.ui.screens
 
-import androidx.compose.ui.res.stringResource
-import com.ledgekit.app.R
-
-import com.ledgekit.app.ui.theme.D3Colors
-
-import kotlinx.coroutines.launch
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.outlined.Percent
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ledgekit.app.data.BillCycle
+import com.ledgekit.app.data.BillTag
 import com.ledgekit.app.data.CategoryEntity
+import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.RecurringBill
 import com.ledgekit.app.data.RecurringBillsStore
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.WalletEntity
-import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
-import com.ledgekit.app.ui.components.TactileChunkedSquareMeter
-import com.ledgekit.app.ui.components.TactileSegmentedDotRow
-import com.ledgekit.app.ui.components.TactileFloatingPillBadge
-import com.ledgekit.app.ui.components.TactileVelocityTokens
-import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.WalkthroughPrefs
-import com.ledgekit.app.ui.components.WalkthroughStep
-import com.ledgekit.app.data.DateTimeFormatters
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+private data class GuideStepSpec(
+    val badge: String,
+    val title: String,
+    val whatItDoes: String,
+    val howToUse: String
+)
+
+private val RECURRING_GUIDE_STEPS = listOf(
+    GuideStepSpec(
+        badge = "Overview",
+        title = "Monthly Fixed & Due KPIs",
+        whatItDoes = "Converts weekly, monthly, quarterly, and yearly bills into one clear Monthly Fixed Cost figure, while counting how many bills are due soon.",
+        howToUse = "Check the top 3 cards anytime to see your fixed monthly commitment and active Auto-Log bills."
+    ),
+    GuideStepSpec(
+        badge = "Filter",
+        title = "Filter Pills (All / Due Soon / Auto-Log / Paused)",
+        whatItDoes = "Quickly narrows your list to bills needing attention right now.",
+        howToUse = "Tap Due Soon to focus on upcoming or overdue bills, or Paused to review inactive subscriptions."
+    ),
+    GuideStepSpec(
+        badge = "Create",
+        title = "+ Add Bill & Presets",
+        whatItDoes = "Lets you add EMIs, rent, broadband, OTT, electricity, or insurance with custom due dates and billing cycles.",
+        howToUse = "Tap + Add Bill, pick a quick tag chip, enter amount, cycle, wallet, and Next Due Date."
+    ),
+    GuideStepSpec(
+        badge = "Alerts",
+        title = "Due Alert Lead Time",
+        whatItDoes = "Sends you an Android notification before a bill is due so you can keep balance ready.",
+        howToUse = "Inside Add/Edit Bill, pick 0 (Same day), 1d, 2d, 3d, or 5d before the due date."
+    ),
+    GuideStepSpec(
+        badge = "Automation",
+        title = "Auto-Log on Due Date",
+        whatItDoes = "Automatically creates an expense entry in your chosen LedgeKit wallet when the due date arrives and advances the bill to the next cycle.",
+        howToUse = "Toggle Auto-Log on Due Date ON for fixed auto-debit bills like EMIs or OTT plans."
+    ),
+    GuideStepSpec(
+        badge = "1-Tap Action",
+        title = "Mark Paid & Log",
+        whatItDoes = "For manual bills, logs the expense directly to your wallet and moves the due date forward by one billing cycle in a single tap.",
+        howToUse = "Tap the Mark Paid & Log button on any bill card right after paying it."
+    )
+)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RecurringBillsScreen(
     wallets: List<WalletEntity>,
@@ -56,33 +134,28 @@ fun RecurringBillsScreen(
     onBack: () -> Unit,
     onLogBillToLedger: (TransactionEntity) -> Unit
 ) {
-    BackHandler { onBack() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val p = rememberRecurringBillsPalette()
+
     var bills by remember { mutableStateOf<List<RecurringBill>>(emptyList()) }
     var showGuide by remember { mutableStateOf(false) }
+    var showEmiCalculator by remember { mutableStateOf(false) }
+    var filterMode by remember { mutableIntStateOf(0) } // 0=All, 1=Due Soon, 2=Auto-Log, 3=Paused
+    var showEditDialog by remember { mutableStateOf(false) }
+    var editingBill by remember { mutableStateOf<RecurringBill?>(null) }
+    var inlineToast by remember { mutableStateOf("") }
+
     LaunchedEffect(Unit) {
         showGuide = !WalkthroughPrefs.hasSeenSuspend(context, "recurring_bills")
         bills = RecurringBillsStore.loadBillsSuspend(context)
     }
-    var filterMode by remember { mutableIntStateOf(0) } // 0=All, 1=Due Soon, 2=Auto-Log, 3=Paused
-    var showEditDialog by remember { mutableStateOf(false) }
-    var editingBill by remember { mutableStateOf<RecurringBill?>(null) }
-    var showEmiCalculator by remember { mutableStateOf(false) }
 
-    val monthlyTotal = remember(bills) { RecurringBillsStore.monthlyEquivalentTotal(bills) }
-    val dueSoonCount = remember(bills) {
-        bills.count { it.isActive && RecurringBillsStore.daysUntilDue(it) <= it.remindDaysBefore }
-    }
-    val autoLogCount = remember(bills) { bills.count { it.isActive && it.autoLogToLedger } }
-
-    val filteredBills = remember(bills, filterMode) {
-        when (filterMode) {
-            1 -> bills.filter { it.isActive && RecurringBillsStore.daysUntilDue(it) <= it.remindDaysBefore }
-            2 -> bills.filter { it.isActive && it.autoLogToLedger }
-            3 -> bills.filter { !it.isActive }
-            else -> bills
-        }.sortedWith(compareBy<RecurringBill> { !it.isActive }.thenBy { it.nextDueMillis })
+    LaunchedEffect(inlineToast) {
+        if (inlineToast.isNotBlank()) {
+            delay(3000L)
+            inlineToast = ""
+        }
     }
 
     val defaultCurrencySymbol = remember(wallets, defaultWalletId) {
@@ -92,7 +165,6 @@ fun RecurringBillsScreen(
     val walletSymbolMap = remember(wallets, defaultCurrencySymbol) {
         wallets.associate { it.id to (it.currencySymbol.ifBlank { null } ?: defaultCurrencySymbol) }
     }
-
     val defaultExpenseCatId = remember(categories) {
         categories.firstOrNull {
             !it.isIncome && (
@@ -107,303 +179,377 @@ fun RecurringBillsScreen(
 
     if (showEmiCalculator) {
         EmiCalculatorScreen(
-            defaultWalletId = resolvedWalletId,
-            defaultCategoryId = defaultExpenseCatId,
             currencySymbol = defaultCurrencySymbol,
             onBack = { showEmiCalculator = false },
-            onAddRecurringBill = { bill ->
+            onAddToBills = { name, monthlyAmount, note ->
+                val newBill = RecurringBill(
+                    name = name,
+                    amount = monthlyAmount,
+                    cycle = BillCycle.MONTHLY,
+                    tag = BillTag.EMI,
+                    nextDueMillis = System.currentTimeMillis(),
+                    remindDaysBefore = 2,
+                    autoLogToLedger = false,
+                    walletId = resolvedWalletId,
+                    categoryId = defaultExpenseCatId,
+                    note = note,
+                    isActive = true
+                )
                 scope.launch {
-                    bills = RecurringBillsStore.upsertBillSuspend(context, bill)
+                    bills = RecurringBillsStore.upsertBillSuspend(context, newBill)
                 }
-                showEmiCalculator = false
-                Toast.makeText(context, "Added ${bill.name}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Added $name to Recurring Bills", Toast.LENGTH_SHORT).show()
             }
         )
         return
     }
 
-    val cs = LedgeKitDesign.colors
-    Scaffold(
-        containerColor = cs.background,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.EventRepeat,
-                            contentDescription = null,
-                            tint = D3Colors.SignalBright,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.screen_recurring_bills),
-                            color = LedgeKitDesign.colors.textPrimary,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = LedgeKitDesign.colors.textPrimary)
-                    }
-                },
-                actions = {
+    BackHandler { onBack() }
+
+    val monthlyTotal = remember(bills) { RecurringBillsStore.monthlyEquivalentTotal(bills) }
+    val activeBills = remember(bills) { bills.filter { it.isActive } }
+    val activeCount = activeBills.size
+    val dueSoonCount = remember(bills) {
+        bills.count { it.isActive && RecurringBillsStore.daysUntilDue(it) <= it.remindDaysBefore }
+    }
+    val autoLogCount = remember(activeBills) { activeBills.count { it.autoLogToLedger } }
+    val pausedCount = remember(bills, activeCount) { bills.size - activeCount }
+    val coverageFraction = remember(autoLogCount, activeCount) {
+        if (activeCount > 0) (autoLogCount.toFloat() / activeCount.toFloat()).coerceIn(0f, 1f) else 0f
+    }
+
+    val filteredBills = remember(bills, filterMode) {
+        when (filterMode) {
+            1 -> bills.filter { it.isActive && RecurringBillsStore.daysUntilDue(it) <= it.remindDaysBefore }
+            2 -> bills.filter { it.isActive && it.autoLogToLedger }
+            3 -> bills.filter { !it.isActive }
+            else -> bills
+        }.sortedWith(compareBy<RecurringBill> { !it.isActive }.thenBy { it.nextDueMillis })
+    }
+
+    fun groupLabelOf(bill: RecurringBill): String = when {
+        !bill.isActive -> "PAUSED"
+        RecurringBillsStore.daysUntilDue(bill) <= bill.remindDaysBefore -> "NEEDS ATTENTION"
+        else -> "UPCOMING"
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(p.bgPage)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Top Header Row
+            item(key = "header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = D3Colors.SignalPrimary.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, D3Colors.SignalPrimary.copy(alpha = 0.35f)),
+                        shape = CircleShape,
+                        color = p.bgCard,
                         modifier = Modifier
-                            .padding(end = 4.dp)
+                            .size(44.dp)
+                            .clickable { onBack() }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = p.inkPrimary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Recurring Bills",
+                        color = p.inkPrimary,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.2).sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = p.royalBlueTint,
+                        modifier = Modifier
+                            .height(44.dp)
                             .clickable { showEmiCalculator = true }
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Box(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Calculate,
-                                contentDescription = "EMI Calculator",
-                                tint = D3Colors.SignalBright,
-                                modifier = Modifier.size(15.dp)
-                            )
                             Text(
                                 text = "EMI Calc",
-                                color = D3Colors.SignalBright,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                                color = p.royalBlueDark,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
-                    IconButton(onClick = { showGuide = true }) {
-                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = "Guide", tint = D3Colors.SignalBright)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = LedgeKitDesign.colors.surfacePrimary)
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = {
-                    editingBill = null
-                    showEditDialog = true
-                },
-                containerColor = D3Colors.SignalPrimary,
-                contentColor = Color.White
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text("Add Bill", fontWeight = FontWeight.Bold)
-            }
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .imePadding()
-                .background(cs.background),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Lime-Green Tactile Bills Hero Card + 14-block Auto-Log Coverage Meter
-            item {
-                val activeCount = bills.count { it.isActive }.coerceAtLeast(1)
-                val autoRatio = (autoLogCount.toFloat() / activeCount.toFloat()).coerceIn(0f, 1f)
-                val limeInk = TactileVelocityTokens.limeHeroInk()
-                val limeSub = TactileVelocityTokens.limeHeroSubInk()
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.dp, TactileVelocityTokens.limeHeroBorder()),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
+                    Surface(
+                        shape = CircleShape,
+                        color = p.bgCard,
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .background(TactileVelocityTokens.limeHeroBrush())
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                            .size(44.dp)
+                            .clickable { showGuide = true }
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text("MONTHLY FIXED", color = limeSub, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text(
-                                    text = "$defaultCurrencySymbol${String.format(Locale.US, "%.0f", monthlyTotal)}",
-                                    color = limeInk,
-                                    fontSize = 28.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                TactileFloatingPillBadge(
-                                    text = "$dueSoonCount due soon",
-                                    containerColor = if (dueSoonCount > 0) TactileVelocityTokens.pastelAmberBg() else TactileVelocityTokens.royalFrostedPillBg(),
-                                    contentColor = if (dueSoonCount > 0) TactileVelocityTokens.pastelAmberText() else limeInk
-                                )
-                                TactileFloatingPillBadge(
-                                    text = "$autoLogCount auto",
-                                    containerColor = TactileVelocityTokens.limeActiveDayBg(),
-                                    contentColor = TactileVelocityTokens.limeActiveDayText()
-                                )
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text("Auto-Log", color = limeSub, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                TactileSegmentedDotRow(
-                                    filledCount = autoLogCount,
-                                    totalCount = activeCount,
-                                    filledColor = TactileVelocityTokens.limeMeterFilled(),
-                                    emptyBorderColor = limeSub.copy(alpha = 0.45f),
-                                    dotSize = 8.dp
-                                )
-                            }
-                            TactileChunkedSquareMeter(fillFraction = autoRatio)
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "?",
+                                color = p.royalBlueDark,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
             }
 
-            // EMI Calculator Quick-Launch Banner
-            item {
+            // Blue Hero Card
+            item(key = "hero") {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = cs.surfacePrimary,
-                    border = BorderStroke(1.dp, cs.borderPrimary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showEmiCalculator = true }
+                    shape = RoundedCornerShape(24.dp),
+                    color = p.royalBlue,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = D3Colors.SignalPrimary.copy(alpha = 0.14f),
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Calculate,
-                                    contentDescription = null,
-                                    tint = D3Colors.SignalBright,
-                                    modifier = Modifier.size(20.dp)
+                        Text(
+                            text = "MONTHLY FIXED",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.4.sp
+                        )
+                        Text(
+                            text = "$defaultCurrencySymbol${String.format(Locale.US, "%.0f", monthlyTotal)}",
+                            color = Color.White,
+                            fontSize = 44.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-1).sp,
+                            style = TextStyle(fontFeatureSettings = "tnum")
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                shape = RoundedCornerShape(17.dp),
+                                color = if (dueSoonCount > 0) p.warnBg else p.pillBg
+                            ) {
+                                Text(
+                                    text = "$dueSoonCount due soon",
+                                    color = if (dueSoonCount > 0) p.warnFg else p.inkMuted,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(17.dp),
+                                color = Color.White
+                            ) {
+                                Text(
+                                    text = "$autoLogCount auto",
+                                    color = Color(0xFF2A3FB8),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
                         }
-                        Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Auto-Log",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(p.heroTrack)
+                            ) {
+                                if (coverageFraction > 0f) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(coverageFraction)
+                                            .fillMaxHeight()
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(Color.White)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "$autoLogCount of $activeCount",
+                                color = Color.White,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            // EMI Calculator Entry Card
+            item(key = "emi_banner") {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = p.bgCard,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 2.dp,
+                            shape = RoundedCornerShape(24.dp),
+                            ambientColor = p.inkPrimary.copy(alpha = 0.08f),
+                            spotColor = p.inkPrimary.copy(alpha = 0.08f)
+                        )
+                        .clickable { showEmiCalculator = true }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(p.royalBlueTint),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Percent,
+                                contentDescription = null,
+                                tint = p.royalBlueDark,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
                             Text(
                                 text = "EMI Calculator",
-                                color = cs.textPrimary,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
+                                color = p.inkPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "Standard, App Charge & No-Cost breakdown",
-                                color = cs.textSecondary,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = p.inkMuted,
+                                fontSize = 12.sp
                             )
                         }
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
-                            contentDescription = "Open EMI Calculator",
-                            tint = cs.textSecondary,
+                            contentDescription = null,
+                            tint = p.inkSubtle,
                             modifier = Modifier.size(20.dp)
                         )
                     }
                 }
             }
 
-            // Dark-Ink Segmented Filter Pills
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Wrapping Filter Pills
+            item(key = "filters") {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(
                         "All (${bills.size})" to 0,
                         "Due Soon ($dueSoonCount)" to 1,
                         "Auto-Log ($autoLogCount)" to 2,
-                        "Paused (${bills.count { !it.isActive }})" to 3
+                        "Paused ($pausedCount)" to 3
                     ).forEach { (label, idx) ->
                         val selected = filterMode == idx
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (selected) TactileVelocityTokens.royalBlueCta else cs.surfacePrimary,
-                            border = BorderStroke(1.dp, if (selected) TactileVelocityTokens.royalBlueCta else cs.borderPrimary),
-                            modifier = Modifier.clickable { filterMode = idx }
+                        Box(
+                            modifier = Modifier
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(if (selected) p.selectedDarkPillBg else p.trackBg)
+                                .clickable { filterMode = idx }
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = label,
-                                color = if (selected) Color.White else cs.textSecondary,
-                                fontSize = 12.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                                color = if (selected) p.selectedDarkPillFg else p.inkMuted,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
                 }
             }
 
+            // Empty State or Grouped Bill Cards
             if (filteredBills.isEmpty()) {
-                item {
+                item(key = "empty") {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = LedgeKitDesign.colors.surfacePrimary,
-                        border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
+                        shape = RoundedCornerShape(24.dp),
+                        color = p.bgCard,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(24.dp),
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.EventRepeat,
-                                contentDescription = null,
-                                tint = D3Colors.SignalPrimary,
-                                modifier = Modifier.size(36.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(p.royalBlueTint),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Repeat,
+                                    contentDescription = null,
+                                    tint = p.royalBlueDark,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                             Text(
                                 text = if (bills.isEmpty()) "No recurring bills yet" else "No bills match this filter",
-                                color = LedgeKitDesign.colors.textPrimary,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
+                                color = p.inkPrimary,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
                             )
                             Text(
                                 text = "Add EMIs, rent, broadband, mobile recharge, or OTT subscriptions with due alerts and optional auto-logging.",
-                                color = LedgeKitDesign.colors.textSecondary,
-                                fontSize = 13.sp
+                                color = p.inkMuted,
+                                fontSize = 13.sp,
+                                lineHeight = 19.sp,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
                 }
             } else {
-                items(filteredBills, key = { it.id }) { bill ->
+                itemsIndexed(filteredBills, key = { _, b -> b.id }) { index, bill ->
+                    val currentGroup = groupLabelOf(bill)
+                    val showSectionHeader = index == 0 || groupLabelOf(filteredBills[index - 1]) != currentGroup
+
                     val days = RecurringBillsStore.daysUntilDue(bill)
                     val dueBadgeText = when {
                         !bill.isActive -> "Paused"
@@ -412,157 +558,242 @@ fun RecurringBillsScreen(
                         days == 1 -> "Due Tomorrow"
                         else -> "In ${days}d"
                     }
-                    val dueBadgeColor = when {
-                        !bill.isActive -> Color(0xFF64748B)
-                        days < 0 -> Color(0xFFFB7185)
-                        days <= bill.remindDaysBefore -> Color(0xFFFBBF24)
-                        else -> Color(0xFF34D399)
+                    val (badgeBg, badgeFg) = when {
+                        !bill.isActive -> p.pillBg to p.inkMuted
+                        days < 0 -> p.dangerBg to p.dangerFg
+                        days <= bill.remindDaysBefore -> p.warnBg to p.warnFg
+                        else -> p.okBg to p.okFg
                     }
+                    val cardBorderColor = if (bill.isActive && days <= 0) p.dangerBorder else p.bgCard
                     val walletName = wallets.firstOrNull { it.id == bill.walletId }?.name ?: "Wallet"
+                    val billSym = walletSymbolMap[bill.walletId] ?: defaultCurrencySymbol
 
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = cs.surfacePrimary,
-                        border = BorderStroke(
-                            1.dp,
-                            if (bill.isActive && days <= 0) Color(0xFFFB7185).copy(alpha = 0.55f) else cs.borderPrimary
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                editingBill = bill
-                                showEditDialog = true
-                            }
-                    ) {
-                        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                            Box(
-                                modifier = Modifier
-                                    .width(3.5.dp)
-                                    .fillMaxHeight()
-                                    .background(dueBadgeColor)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (showSectionHeader) {
+                            Text(
+                                text = currentGroup,
+                                color = p.inkMuted,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.4.sp,
+                                modifier = Modifier.padding(start = 4.dp, top = 4.dp)
                             )
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = p.bgCard,
+                            border = BorderStroke(1.5.dp, cardBorderColor),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .shadow(
+                                    elevation = 2.dp,
+                                    shape = RoundedCornerShape(24.dp),
+                                    ambientColor = p.inkPrimary.copy(alpha = 0.08f),
+                                    spotColor = p.inkPrimary.copy(alpha = 0.08f)
+                                )
+                        ) {
                             Column(
-                                modifier = Modifier.weight(1f).padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                                // Main clickable info row -> opens Edit Recurring Bill
                                 Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            editingBill = bill
+                                            showEditDialog = true
+                                        },
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.weight(1f)
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Text(bill.tag.emoji, fontSize = 22.sp)
-                                    Column(modifier = Modifier.weight(1f)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(p.royalBlueTint),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = billTagVectorIcon(bill.tag),
+                                            contentDescription = bill.tag.label,
+                                            tint = p.royalBlueDark,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
                                         Text(
                                             text = bill.name,
-                                            color = if (bill.isActive) LedgeKitDesign.colors.textPrimary else LedgeKitDesign.colors.textSecondary,
+                                            color = p.inkPrimary,
                                             fontSize = 15.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = "${bill.cycle.label} • Due ${DateTimeFormatters.formatDayMonthYear(bill.nextDueMillis)} • $walletName",
-                                            color = LedgeKitDesign.colors.textSecondary,
-                                            fontSize = 11.sp,
-                                            maxLines = 1,
+                                            color = p.inkMuted,
+                                            fontSize = 12.sp,
+                                            lineHeight = 17.sp,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                }
-                                val billSym = walletSymbolMap[bill.walletId] ?: defaultCurrencySymbol
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(
-                                        text = "$billSym${String.format(Locale.US, "%.0f", bill.amount)}",
-                                        color = LedgeKitDesign.colors.textPrimary,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = dueBadgeColor.copy(alpha = 0.16f)
+
+                                    Column(
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
-                                            text = dueBadgeText,
-                                            color = dueBadgeColor,
-                                            fontSize = 10.sp,
+                                            text = "$billSym${String.format(Locale.US, "%.0f", bill.amount)}",
+                                            color = p.dangerFg,
+                                            fontSize = 17.sp,
                                             fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            style = TextStyle(fontFeatureSettings = "tnum")
                                         )
-                                    }
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    if (bill.autoLogToLedger) {
                                         Surface(
-                                            shape = RoundedCornerShape(99.dp),
-                                            color = Color(0xFF10B981).copy(alpha = 0.15f)
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = badgeBg
                                         ) {
                                             Text(
-                                                text = "⚡ Auto-Log",
-                                                color = LedgeKitDesign.colors.textSuccess,
-                                                fontSize = 11.sp,
+                                                text = dueBadgeText,
+                                                color = badgeFg,
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                             )
                                         }
                                     }
+                                }
+
+                                // Action & Tag Pills Row
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (bill.autoLogToLedger) {
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = p.okBg
+                                        ) {
+                                            Text(
+                                                text = "Auto-Log",
+                                                color = p.okFg,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                            )
+                                        }
+                                    }
                                     Surface(
-                                        shape = RoundedCornerShape(99.dp),
-                                        color = LedgeKitDesign.colors.surfaceSecondary
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = p.pillBg
                                     ) {
                                         Text(
                                             text = "Alert ${bill.remindDaysBefore}d before",
-                                            color = LedgeKitDesign.colors.textSecondary,
-                                            fontSize = 11.sp,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            color = p.inkMuted,
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                         )
                                     }
-                                }
 
-                                if (bill.isActive) {
-                                    Button(
-                                        onClick = {
-                                            val (updatedBill, tx) = RecurringBillsStore.markBillPaid(bill)
-                                            scope.launch {
-                                                bills = RecurringBillsStore.upsertBillSuspend(context, updatedBill)
-                                            }
-                                            onLogBillToLedger(tx)
-                                            val paidSym = walletSymbolMap[bill.walletId] ?: defaultCurrencySymbol
-                                            Toast.makeText(
-                                                context,
-                                                "Logged $paidSym${String.format(Locale.US, "%.0f", bill.amount)} & moved next due to ${DateTimeFormatters.formatDayMonthYear(updatedBill.nextDueMillis)}",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.height(32.dp)
-                                    ) {
-                                        Text(
-                                            text = "Mark Paid & Log",
-                                            color = Color(0xFF052E16),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
+                                    Spacer(Modifier.weight(1f))
+
+                                    if (bill.isActive) {
+                                        Box(
+                                            modifier = Modifier
+                                                .height(44.dp)
+                                                .clip(RoundedCornerShape(22.dp))
+                                                .background(p.pillBg)
+                                                .clickable {
+                                                    val (updatedBill, tx) = RecurringBillsStore.markBillPaid(bill)
+                                                    scope.launch {
+                                                        bills = RecurringBillsStore.upsertBillSuspend(context, updatedBill)
+                                                    }
+                                                    onLogBillToLedger(tx)
+                                                    val msg = "Logged $billSym${String.format(Locale.US, "%.0f", bill.amount)} & moved next due to ${DateTimeFormatters.formatDayMonthYear(updatedBill.nextDueMillis)}"
+                                                    inlineToast = msg
+                                                }
+                                                .padding(horizontal = 14.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "Mark Paid & Log",
+                                                color = p.royalBlueDark,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
                                     }
                                 }
-                            }
                             }
                         }
                     }
                 }
+            }
+        }
+
+        // Prototype Inline Dark Toast Banner
+        AnimatedVisibility(
+            visible = inlineToast.isNotBlank(),
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = 16.dp, end = 16.dp, bottom = 88.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = p.toastBg,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = inlineToast,
+                    color = p.toastFg,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                )
+            }
+        }
+
+        // Prototype Floating Pill FAB ("+ Add Bill")
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = p.royalBlue,
+            shadowElevation = 4.dp,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = 20.dp)
+                .height(56.dp)
+                .clickable {
+                    editingBill = null
+                    showEditDialog = true
+                }
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = "Add Bill",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }
@@ -583,7 +814,7 @@ fun RecurringBillsScreen(
                 }
                 showEditDialog = false
                 editingBill = null
-                Toast.makeText(context, "Saved ${bill.name}", Toast.LENGTH_SHORT).show()
+                inlineToast = "Saved ${bill.name}"
             },
             onDelete = { id ->
                 scope.launch {
@@ -591,64 +822,13 @@ fun RecurringBillsScreen(
                 }
                 showEditDialog = false
                 editingBill = null
-                Toast.makeText(context, "Deleted bill", Toast.LENGTH_SHORT).show()
+                inlineToast = "Deleted bill"
             }
         )
     }
+
     if (showGuide) {
-        FeatureWalkthroughDialog(
-            screenTitle = "Recurring Bills",
-            screenPurpose = "Tracks all your fixed monthly/yearly bills (EMIs, rent, broadband, mobile recharge, OTT) in one place so you never miss a due date and always know your fixed monthly burn.",
-            steps = listOf(
-                WalkthroughStep(
-                    title = "Monthly Fixed & Due KPIs",
-                    badge = "Overview",
-                    whyItExists = "Converts weekly, monthly, quarterly, and yearly bills into one clear Monthly Fixed Cost figure, while counting how many bills are due soon.",
-                    howToUse = "Check the top 3 cards anytime to see your fixed monthly commitment and active Auto-Log bills.",
-                    icon = Icons.Default.Analytics,
-                    accent = D3Colors.SignalBright
-                ),
-                WalkthroughStep(
-                    title = "Filter Pills (All / Due Soon / Auto-Log / Paused)",
-                    badge = "Filter",
-                    whyItExists = "Quickly narrows your list to bills needing attention right now.",
-                    howToUse = "Tap 'Due Soon' to focus on upcoming or overdue bills, or 'Paused' to review inactive subscriptions.",
-                    icon = Icons.Default.FilterList,
-                    accent = Color(0xFFFBBF24)
-                ),
-                WalkthroughStep(
-                    title = "+ Add Bill & Presets",
-                    badge = "Create",
-                    whyItExists = "Lets you add EMIs, rent, broadband, OTT, electricity, or insurance with custom due dates and billing cycles.",
-                    howToUse = "Tap '+ Add Bill', pick a quick tag chip, enter amount, cycle, wallet, and Next Due Date.",
-                    icon = Icons.Default.Add,
-                    accent = D3Colors.SignalPrimary
-                ),
-                WalkthroughStep(
-                    title = "Due Alert Lead Time",
-                    badge = "Alerts",
-                    whyItExists = "Sends you an Android notification before a bill is due so you can keep balance ready.",
-                    howToUse = "Inside Add/Edit Bill, pick 0 (Same day), 1d, 2d, 3d, or 5d before the due date.",
-                    icon = Icons.Default.NotificationsActive,
-                    accent = Color(0xFFF59E0B)
-                ),
-                WalkthroughStep(
-                    title = "Auto-Log on Due Date",
-                    badge = "Automation",
-                    whyItExists = "Automatically creates an expense entry in your chosen LedgeKit wallet when the due date arrives and advances the bill to the next cycle.",
-                    howToUse = "Toggle 'Auto-Log on Due Date' ON for fixed auto-debit bills like EMIs or OTT plans.",
-                    icon = Icons.Default.Bolt,
-                    accent = Color(0xFF34D399)
-                ),
-                WalkthroughStep(
-                    title = "Mark Paid & Log",
-                    badge = "1-Tap Action",
-                    whyItExists = "For manual bills, logs the expense directly to your wallet and moves the due date forward by one billing cycle in a single tap.",
-                    howToUse = "Tap the green 'Mark Paid & Log' button on any bill card right after paying it.",
-                    icon = Icons.Default.CheckCircle,
-                    accent = Color(0xFF10B981)
-                )
-            ),
+        RecurringBillsGuideSheet(
             onDismiss = {
                 scope.launch { WalkthroughPrefs.markSeenSuspend(context, "recurring_bills") }
                 showGuide = false
@@ -657,23 +837,242 @@ fun RecurringBillsScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BillKpiCard(
-    label: String,
-    value: String,
-    accent: Color,
-    modifier: Modifier = Modifier
+private fun RecurringBillsGuideSheet(
+    onDismiss: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = LedgeKitDesign.colors.surfacePrimary,
-        border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
-        modifier = modifier
+    val p = rememberRecurringBillsPalette()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var stepIndex by remember { mutableIntStateOf(0) }
+    var viewAll by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        containerColor = p.bgPage,
+        dragHandle = null
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(label, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
-            Spacer(Modifier.height(4.dp))
-            Text(value, color = accent, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Guide Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Recurring Bills Guide",
+                        color = p.inkPrimary,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Swipe cards or tap Next to explore",
+                        color = p.inkMuted,
+                        fontSize = 12.sp
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = p.pillBg,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clickable { onDismiss() }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close Guide",
+                            tint = p.inkMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+
+            // Why This Screen Exists Callout
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = p.royalBlueTint,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "WHY THIS SCREEN EXISTS",
+                        color = p.royalBlueDark,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Tracks all your fixed monthly/yearly bills (EMIs, rent, broadband, mobile recharge, OTT) in one place so you never miss a due date and always know your fixed monthly burn.",
+                        color = p.inkPrimary,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp
+                    )
+                }
+            }
+
+            // 2-Column Segmented Tabs
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = p.guideTrackBg,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("Step-by-Step Tour" to false, "View All (${RECURRING_GUIDE_STEPS.size})" to true).forEach { (label, allMode) ->
+                        val selected = viewAll == allMode
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (selected) p.bgCard else Color.Transparent,
+                            shadowElevation = if (selected) 2.dp else 0.dp,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .clickable { viewAll = allMode }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = label,
+                                    color = if (selected) p.royalBlueDark else p.inkMuted,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Step Card(s)
+            val displayedSteps = if (viewAll) {
+                RECURRING_GUIDE_STEPS.mapIndexed { idx, step -> idx to step }
+            } else {
+                listOf(stepIndex to RECURRING_GUIDE_STEPS[stepIndex])
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                displayedSteps.forEach { (idx, step) ->
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = p.bgCard,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "STEP ${idx + 1} OF ${RECURRING_GUIDE_STEPS.size} • ${step.badge.uppercase(Locale.US)}",
+                                color = p.royalBlueDark,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = step.title,
+                                color = p.inkPrimary,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "What it does",
+                                color = p.inkMuted,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = step.whatItDoes,
+                                color = p.inkPrimary,
+                                fontSize = 13.sp,
+                                lineHeight = 19.sp
+                            )
+                            Text(
+                                text = "How to use it",
+                                color = p.inkMuted,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = step.howToUse,
+                                color = p.inkPrimary,
+                                fontSize = 13.sp,
+                                lineHeight = 19.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Footer controls for Step-by-Step Tour
+            if (!viewAll) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(28.dp),
+                        color = p.pillBg,
+                        modifier = Modifier
+                            .height(56.dp)
+                            .clickable { stepIndex = (stepIndex - 1).coerceAtLeast(0) }
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 22.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Previous",
+                                color = p.inkMuted,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    Button(
+                        onClick = {
+                            if (stepIndex < RECURRING_GUIDE_STEPS.lastIndex) {
+                                stepIndex += 1
+                            } else {
+                                onDismiss()
+                            }
+                        },
+                        shape = RoundedCornerShape(28.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = p.royalBlue,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp)
+                    ) {
+                        Text(
+                            text = if (stepIndex < RECURRING_GUIDE_STEPS.lastIndex) "Next →" else "Got It!",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
         }
     }
 }

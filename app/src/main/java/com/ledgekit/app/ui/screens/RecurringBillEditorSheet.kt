@@ -1,41 +1,40 @@
 package com.ledgekit.app.ui.screens
 
 import android.app.DatePickerDialog
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -48,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -55,6 +55,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.BillCycle
@@ -63,28 +64,14 @@ import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.RecurringBill
 import com.ledgekit.app.data.WalletEntity
-import com.ledgekit.app.ui.components.CategoryIconBadge
-import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.formatINR
-import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.roundToLong
 
-private fun billTagIconKey(tag: BillTag): String = when (tag) {
-    BillTag.EMI -> "pack:emi_calendar"
-    BillTag.RENT -> "pack:rent"
-    BillTag.BROADBAND -> "pack:wifi_router"
-    BillTag.OTT -> "pack:ott_streaming"
-    BillTag.MOBILE -> "pack:mobile_recharge"
-    BillTag.ELECTRICITY -> "pack:electricity"
-    BillTag.INSURANCE -> "pack:insurance"
-    BillTag.OTHER -> "pack:bills"
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun AddOrEditBillSheet(
     initialBill: RecurringBill?,
@@ -96,8 +83,9 @@ internal fun AddOrEditBillSheet(
     onDelete: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val cs = LedgeKitDesign.colors
+    val p = rememberRecurringBillsPalette()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isEdit = initialBill != null
 
     var name by remember { mutableStateOf(initialBill?.name ?: "") }
     var amountText by remember {
@@ -113,6 +101,7 @@ internal fun AddOrEditBillSheet(
     var isActive by remember { mutableStateOf(initialBill?.isActive ?: true) }
     var walletId by remember { mutableLongStateOf(initialBill?.walletId ?: defaultWalletId) }
     var note by remember { mutableStateOf(initialBill?.note ?: "") }
+    var errorMessage by remember { mutableStateOf("") }
 
     val dialogSym = wallets.firstOrNull { it.id == walletId }?.currencySymbol?.ifBlank { null } ?: "₹"
     val parsedAmount = amountText.toDoubleOrNull() ?: 0.0
@@ -130,15 +119,15 @@ internal fun AddOrEditBillSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = cs.background,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        containerColor = p.bgPage,
         dragHandle = {
             Box(
                 modifier = Modifier
                     .padding(top = 10.dp, bottom = 4.dp)
                     .size(width = 38.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(cs.borderPrimary)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(p.dragHandle)
             )
         }
     ) {
@@ -151,27 +140,30 @@ internal fun AddOrEditBillSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (initialBill == null) "Add Recurring Bill" else "Edit Recurring Bill",
-                    color = cs.textPrimary,
+                    text = if (isEdit) "Edit Recurring Bill" else "Add Recurring Bill",
+                    color = p.inkPrimary,
                     fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp
                 )
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = cs.surfaceSecondary,
-                    modifier = Modifier.size(36.dp)
+                    shape = CircleShape,
+                    color = p.pillBg,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clickable { onDismiss() }
                 ) {
-                    IconButton(onClick = onDismiss) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Close",
-                            tint = cs.textSecondary,
-                            modifier = Modifier.size(18.dp)
+                            tint = p.inkMuted,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -182,133 +174,150 @@ internal fun AddOrEditBillSheet(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Card 1: Hero 3D Icon + Amount + Preset Pills + Bill Name
+                // Card 1: Tag Icon + Amount + Monthly Pill + Wrapping Tag Chips + Bill Name
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = cs.surfacePrimary,
-                    border = BorderStroke(1.dp, cs.borderPrimary),
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(24.dp),
+                    color = p.bgCard,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 2.dp,
+                            shape = RoundedCornerShape(24.dp),
+                            ambientColor = p.inkPrimary.copy(alpha = 0.08f),
+                            spotColor = p.inkPrimary.copy(alpha = 0.08f)
+                        )
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(p.royalBlueTint),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(54.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(cs.surfaceSecondary),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CategoryIconBadge(
-                                    iconKey = billTagIconKey(tag),
-                                    fallbackEmoji = tag.emoji,
-                                    size = 42.dp,
-                                    emojiFontSize = 24.sp,
-                                    categoryName = tag.label
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    text = dialogSym,
-                                    color = cs.textSecondary,
-                                    fontSize = 26.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                            Icon(
+                                imageVector = billTagVectorIcon(tag),
+                                contentDescription = tag.label,
+                                tint = p.royalBlueDark,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+
+                        // Large Amount Input
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = dialogSym,
+                                color = p.inkSubtle,
+                                fontSize = 36.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 BasicTextField(
                                     value = amountText,
-                                    onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                    onValueChange = {
+                                        amountText = it.filter { ch -> ch.isDigit() || ch == '.' }
+                                        errorMessage = ""
+                                    },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    cursorBrush = SolidColor(TactileVelocityTokens.royalBlueCta),
+                                    cursorBrush = SolidColor(p.royalBlue),
                                     textStyle = TextStyle(
-                                        color = cs.textPrimary,
-                                        fontSize = 36.sp,
+                                        color = p.inkPrimary,
+                                        fontSize = 52.sp,
                                         fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-1.5).sp,
                                         textAlign = TextAlign.Center,
                                         fontFeatureSettings = "tnum"
                                     ),
-                                    modifier = Modifier.widthIn(min = 96.dp, max = 210.dp),
+                                    modifier = Modifier.widthIn(min = 120.dp, max = 200.dp),
                                     decorationBox = { inner ->
                                         Box(contentAlignment = Alignment.Center) {
                                             if (amountText.isEmpty()) {
                                                 Text(
                                                     text = "0",
-                                                    color = cs.borderPrimary,
-                                                    fontSize = 36.sp,
-                                                    fontWeight = FontWeight.Bold
+                                                    color = p.inkSubtle,
+                                                    fontSize = 52.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    letterSpacing = (-1.5).sp
                                                 )
                                             }
                                             inner()
                                         }
                                     }
                                 )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = TactileVelocityTokens.pastelBlueBg()
-                            ) {
-                                Text(
-                                    text = monthlyEqLabel,
-                                    color = TactileVelocityTokens.pastelBlueText(),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .width(200.dp)
+                                        .height(1.5.dp)
+                                        .background(p.borderInput)
                                 )
                             }
                         }
 
-                        // 3D Icon Preset Pills
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        // Monthly Equivalent Pill
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = p.royalBlueTint
+                        ) {
+                            Text(
+                                text = monthlyEqLabel,
+                                color = p.royalBlueDark,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+
+                        // Wrapping Tag Chips
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             BillTag.entries.forEach { t ->
-                                val sel = tag == t
+                                val selected = tag == t
                                 Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = if (sel) TactileVelocityTokens.royalBlueCta else cs.surfaceSecondary,
-                                    modifier = Modifier.clickable {
-                                        val wasPresetName = name.isBlank() || BillTag.entries.any { it.label == name }
-                                        tag = t
-                                        if (wasPresetName) name = t.label
-                                    }
+                                    shape = RoundedCornerShape(22.dp),
+                                    color = if (selected) p.royalBlueTint else p.pillBg,
+                                    border = BorderStroke(
+                                        1.5.dp,
+                                        if (selected) p.royalBlue else p.pillBg
+                                    ),
+                                    modifier = Modifier
+                                        .height(44.dp)
+                                        .clickable {
+                                            val wasPresetName = name.isBlank() || BillTag.entries.any { it.label == name }
+                                            tag = t
+                                            if (wasPresetName) name = t.label
+                                            errorMessage = ""
+                                        }
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+                                        modifier = Modifier.padding(start = 10.dp, end = 14.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(26.dp)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(if (sel) Color.White.copy(alpha = 0.92f) else cs.surfacePrimary),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            CategoryIconBadge(
-                                                iconKey = billTagIconKey(t),
-                                                fallbackEmoji = t.emoji,
-                                                size = 20.dp,
-                                                emojiFontSize = 13.sp,
-                                                categoryName = t.label
-                                            )
-                                        }
+                                        Icon(
+                                            imageVector = billTagVectorIcon(t),
+                                            contentDescription = null,
+                                            tint = if (selected) p.royalBlueDark else p.inkPrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                         Text(
                                             text = t.label,
-                                            color = if (sel) Color.White else cs.textPrimary,
-                                            fontSize = 12.sp,
+                                            color = if (selected) p.royalBlueDark else p.inkPrimary,
+                                            fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -316,81 +325,78 @@ internal fun AddOrEditBillSheet(
                             }
                         }
 
-                        OutlinedTextField(
+                        // Bill Name Field
+                        PrototypeOutlinedInput(
                             value = name,
-                            onValueChange = { name = it },
-                            placeholder = { Text("Bill name (e.g., Home Rent, Netflix)", color = cs.textTertiary, fontSize = 14.sp) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = cs.surfacePrimary,
-                                unfocusedContainerColor = cs.surfaceSecondary,
-                                focusedBorderColor = TactileVelocityTokens.royalBlueCta,
-                                unfocusedBorderColor = Color.Transparent,
-                                cursorColor = TactileVelocityTokens.royalBlueCta
-                            ),
-                            modifier = Modifier.fillMaxWidth()
+                            onValueChange = {
+                                name = it
+                                errorMessage = ""
+                            },
+                            placeholder = "Bill name (e.g., Home Rent, Netflix)",
+                            palette = p
                         )
                     }
                 }
 
-                // Card 2: Schedule (4-way Segmented Billing Cycle + Next Due Date)
+                // Card 2: Billing Cycle + Next Due Date
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = cs.surfacePrimary,
-                    border = BorderStroke(1.dp, cs.borderPrimary),
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(24.dp),
+                    color = p.bgCard,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 2.dp,
+                            shape = RoundedCornerShape(24.dp),
+                            ambientColor = p.inkPrimary.copy(alpha = 0.08f),
+                            spotColor = p.inkPrimary.copy(alpha = 0.08f)
+                        )
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Billing cycle",
-                            color = cs.textSecondary,
+                            text = "BILLING CYCLE",
+                            color = p.inkMuted,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.4.sp
                         )
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = cs.surfaceSecondary,
-                            modifier = Modifier.fillMaxWidth()
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                BillCycle.entries.forEach { c ->
-                                    val sel = cycle == c
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (sel) cs.surfacePrimary else Color.Transparent,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clickable { cycle = c }
-                                    ) {
-                                        Box(
-                                            modifier = Modifier.padding(vertical = 8.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = c.label,
-                                                color = if (sel) TactileVelocityTokens.pastelBlueText() else cs.textSecondary,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
+                            BillCycle.entries.forEach { c ->
+                                val selected = cycle == c
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp)
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(if (selected) p.royalBlue else p.pillBg)
+                                        .clickable { cycle = c },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = c.label,
+                                        color = if (selected) Color.White else p.inkPrimary,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = cs.surfaceSecondary,
+                            shape = RoundedCornerShape(18.dp),
+                            color = p.bgCard,
+                            border = BorderStroke(1.5.dp, p.borderInput),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .height(56.dp)
                                 .clickable {
                                     val zone = ZoneId.systemDefault()
                                     val current = Instant.ofEpochMilli(nextDueMillis).atZone(zone).toLocalDate()
@@ -410,163 +416,179 @@ internal fun AddOrEditBillSheet(
                                 }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 14.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.CalendarMonth,
-                                        contentDescription = null,
-                                        tint = cs.textSecondary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text("Next due date", color = cs.textSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                }
+                                Text(
+                                    text = "Next due date",
+                                    color = p.inkMuted,
+                                    fontSize = 14.sp
+                                )
                                 Text(
                                     text = DateTimeFormatters.formatDayMonthYear(nextDueMillis),
-                                    color = cs.textPrimary,
+                                    color = p.inkPrimary,
                                     fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
                     }
                 }
 
-                // Card 3: Wallet + Stacked 5-Column Lead Time + Auto-Log & Active Switches
+                // Card 3: Pay From Wallet + Due Alert Lead Time + Switches
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = cs.surfacePrimary,
-                    border = BorderStroke(1.dp, cs.borderPrimary),
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(24.dp),
+                    color = p.bgCard,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 2.dp,
+                            shape = RoundedCornerShape(24.dp),
+                            ambientColor = p.inkPrimary.copy(alpha = 0.08f),
+                            spotColor = p.inkPrimary.copy(alpha = 0.08f)
+                        )
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         if (wallets.isNotEmpty()) {
                             Text(
-                                text = "Pay from wallet",
-                                color = cs.textSecondary,
+                                text = "PAY FROM WALLET",
+                                color = p.inkMuted,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.4.sp
                             )
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 wallets.forEach { w ->
-                                    val sel = walletId == w.id
+                                    val selected = walletId == w.id
                                     Surface(
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = if (sel) TactileVelocityTokens.pastelBlueBg() else cs.surfaceSecondary,
-                                        modifier = Modifier.clickable { walletId = w.id }
+                                        shape = RoundedCornerShape(22.dp),
+                                        color = if (selected) p.royalBlueTint else p.pillBg,
+                                        border = BorderStroke(
+                                            1.5.dp,
+                                            if (selected) p.royalBlue else p.pillBg
+                                        ),
+                                        modifier = Modifier
+                                            .height(44.dp)
+                                            .clickable { walletId = w.id }
                                     ) {
-                                        Text(
-                                            text = w.name,
-                                            color = if (sel) TactileVelocityTokens.pastelBlueText() else cs.textSecondary,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                                        )
+                                        Box(
+                                            modifier = Modifier.padding(horizontal = 16.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = w.name,
+                                                color = if (selected) p.royalBlueDark else p.inkPrimary,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
 
                         Text(
-                            text = "Due alert lead time",
-                            color = cs.textSecondary,
+                            text = "DUE ALERT LEAD TIME",
+                            color = p.inkMuted,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.4.sp
                         )
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             listOf(0, 1, 2, 3, 5).forEach { d ->
-                                val sel = remindDays == d
-                                Surface(
-                                    shape = RoundedCornerShape(11.dp),
-                                    color = if (sel) TactileVelocityTokens.royalBlueCta else cs.surfaceSecondary,
+                                val selected = remindDays == d
+                                Box(
                                     modifier = Modifier
-                                        .weight(if (d == 0) 1.45f else 1f)
-                                        .clickable { remindDays = d }
+                                        .weight(if (d == 0) 1.6f else 1f)
+                                        .height(44.dp)
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(if (selected) p.royalBlue else p.pillBg)
+                                        .clickable { remindDays = d },
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Box(
-                                        modifier = Modifier.padding(vertical = 9.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = if (d == 0) "Same day" else "${d}d",
-                                            color = if (sel) Color.White else cs.textSecondary,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1
-                                        )
-                                    }
+                                    Text(
+                                        text = if (d == 0) "Same day" else "${d}d",
+                                        color = if (selected) Color.White else p.inkPrimary,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
                                 }
                             }
                         }
 
+                        HorizontalDivider(thickness = 1.dp, color = p.divider)
+
+                        // Auto-log switch
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(
                                     text = "Auto-log on due date",
-                                    color = cs.textPrimary,
-                                    fontSize = 13.sp,
+                                    color = p.inkPrimary,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     text = "Automatically adds expense to ledger when due",
-                                    color = cs.textSecondary,
-                                    fontSize = 11.sp
+                                    color = p.inkMuted,
+                                    fontSize = 12.sp
                                 )
                             }
-                            Switch(
+                            PrototypePillSwitch(
                                 checked = autoLog,
                                 onCheckedChange = { autoLog = it },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = TactileVelocityTokens.royalBlueCta
-                                )
+                                palette = p
                             )
                         }
 
-                        if (initialBill != null) {
+                        // Bill active switch (edit mode only)
+                        if (isEdit) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
                                     Text(
                                         text = "Bill active",
-                                        color = cs.textPrimary,
-                                        fontSize = 13.sp,
+                                        color = p.inkPrimary,
+                                        fontSize = 15.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         text = "Pause reminders without deleting this bill",
-                                        color = cs.textSecondary,
-                                        fontSize = 11.sp
+                                        color = p.inkMuted,
+                                        fontSize = 12.sp
                                     )
                                 }
-                                Switch(
+                                PrototypePillSwitch(
                                     checked = isActive,
                                     onCheckedChange = { isActive = it },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Color.White,
-                                        checkedTrackColor = TactileVelocityTokens.royalBlueCta
-                                    )
+                                    palette = p
                                 )
                             }
                         }
@@ -575,89 +597,88 @@ internal fun AddOrEditBillSheet(
 
                 // Card 4: Note (optional)
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = cs.surfacePrimary,
-                    border = BorderStroke(1.dp, cs.borderPrimary),
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(24.dp),
+                    color = p.bgCard,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 2.dp,
+                            shape = RoundedCornerShape(24.dp),
+                            ambientColor = p.inkPrimary.copy(alpha = 0.08f),
+                            spotColor = p.inkPrimary.copy(alpha = 0.08f)
+                        )
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Note (optional)",
-                            color = cs.textSecondary,
+                            text = "NOTE (OPTIONAL)",
+                            color = p.inkMuted,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.4.sp
                         )
-                        OutlinedTextField(
+                        PrototypeOutlinedInput(
                             value = note,
                             onValueChange = { note = it },
-                            placeholder = { Text("Consumer ID, UPI autopay note…", color = cs.textTertiary, fontSize = 14.sp) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = cs.surfacePrimary,
-                                unfocusedContainerColor = cs.surfaceSecondary,
-                                focusedBorderColor = TactileVelocityTokens.royalBlueCta,
-                                unfocusedBorderColor = Color.Transparent,
-                                cursorColor = TactileVelocityTokens.royalBlueCta
-                            ),
-                            modifier = Modifier.fillMaxWidth()
+                            placeholder = "Consumer ID, UPI autopay note…",
+                            palette = p
                         )
                     }
                 }
             }
 
+            // Inline validation error banner
+            if (errorMessage.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = p.toastBg,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = errorMessage,
+                        color = p.toastFg,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                    )
+                }
+            }
+
             // Sticky Footer CTA Bar
-            HorizontalDivider(color = cs.borderPrimary)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(cs.surfacePrimary)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .background(p.bgPage)
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (initialBill != null) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = cs.textError.copy(alpha = 0.12f),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .clickable { onDelete(initialBill.id) }
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Delete",
-                                color = cs.textError,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = if (isEdit) p.dangerBg else p.pillBg,
+                    modifier = Modifier
+                        .height(56.dp)
+                        .clickable {
+                            if (initialBill != null) {
+                                onDelete(initialBill.id)
+                            } else {
+                                onDismiss()
+                            }
                         }
-                    }
-                } else {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = cs.surfaceSecondary,
-                        modifier = Modifier
-                            .height(48.dp)
-                            .clickable { onDismiss() }
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 22.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 18.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Cancel",
-                                color = cs.textSecondary,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+                        Text(
+                            text = if (isEdit) "Delete" else "Cancel",
+                            color = if (isEdit) p.dangerFg else p.inkMuted,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
 
@@ -665,7 +686,7 @@ internal fun AddOrEditBillSheet(
                     onClick = {
                         val amt = amountText.toDoubleOrNull() ?: 0.0
                         if (name.isBlank() || !Money.isValidAmount(amt)) {
-                            Toast.makeText(context, "Enter a bill name and valid amount", Toast.LENGTH_SHORT).show()
+                            errorMessage = "Enter a bill name and valid amount"
                             return@Button
                         }
                         onSave(
@@ -688,22 +709,77 @@ internal fun AddOrEditBillSheet(
                             )
                         )
                     },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(28.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = TactileVelocityTokens.royalBlueCta,
+                        containerColor = p.royalBlue,
                         contentColor = Color.White
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .height(56.dp)
                 ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (initialBill == null) "Save Bill" else "Update Bill",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
+                        text = if (isEdit) "Update Bill" else "Save Bill",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PrototypeOutlinedInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    palette: RecurringBillsPalette
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = palette.bgCard,
+        border = BorderStroke(1.5.dp, palette.borderInput),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                cursorBrush = SolidColor(palette.royalBlue),
+                textStyle = TextStyle(
+                    color = palette.inkPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Normal
+                ),
+                modifier = Modifier.fillMaxWidth(),
+                decorationBox = { inner ->
+                    if (value.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            color = palette.inkSubtle,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    inner()
+                }
+            )
         }
     }
 }

@@ -5,596 +5,418 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.Percent
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ledgekit.app.data.BillCycle
-import com.ledgekit.app.data.BillTag
-import com.ledgekit.app.data.Money
-import com.ledgekit.app.data.RecurringBill
-import com.ledgekit.app.ui.theme.D3Colors
-import com.ledgekit.app.ui.theme.LedgeKitDesign
-import java.math.BigDecimal
-import java.math.RoundingMode
-import java.time.LocalDate
-import java.time.ZoneId
+import com.ledgekit.app.data.EmiCalculationResult
+import com.ledgekit.app.data.EmiCalculatorEngine
+import com.ledgekit.app.data.EmiMode
 import java.util.Locale
-import kotlin.math.pow
 
-enum class EmiCalcMode(val label: String, val amountLabel: String, val hint: String) {
-    STANDARD(
-        label = "Standard",
-        amountLabel = "Loan Amount",
-        hint = "Reducing-balance loan or credit card EMI schedule."
-    ),
-    APP_CHARGE(
-        label = "App Charge",
-        amountLabel = "App / Card Charge",
-        hint = "Enter the exact discounted card charge to see total cost at tenure end."
-    ),
-    NO_COST(
-        label = "No-Cost",
-        amountLabel = "Sticker / Product Price",
-        hint = "Solves the implied upfront merchant discount and reveals GST & fee extras."
-    )
-}
-
-data class EmiInstallmentRow(
-    val month: Int,
-    val principalPaise: Long,
-    val interestPaise: Long,
-    val gstOnInterestPaise: Long,
-    val emiPaise: Long,
-    val feeWithGstPaise: Long,
-    val totalPaise: Long,
-    val closingBalancePaise: Long
-)
-
-data class EmiCalculationResult(
-    val mode: EmiCalcMode,
-    val enteredAmountPaise: Long,
-    val principalPaise: Long,
-    val impliedDiscountPaise: Long,
-    val emiPaise: Long,
-    val totalInterestPaise: Long,
-    val totalGstOnInterestPaise: Long,
-    val processingFeePaise: Long,
-    val gstOnFeePaise: Long,
-    val grandTotalPaise: Long,
-    val extraOverEnteredPaise: Long,
-    val month1TotalPaise: Long,
-    val rows: List<EmiInstallmentRow>
-)
-
-private fun roundPaise(value: Double): Long {
-    if (!value.isFinite()) return 0L
-    return BigDecimal.valueOf(value)
-        .setScale(2, RoundingMode.HALF_UP)
-        .movePointRight(2)
-        .longValueExact()
-}
-
-private fun roundPaisePercent(basePaise: Long, percent: Double): Long {
-    if (basePaise == 0L || !percent.isFinite() || percent == 0.0) return 0L
-    return BigDecimal.valueOf(basePaise)
-        .multiply(BigDecimal.valueOf(percent))
-        .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP)
-        .longValueExact()
-}
-
-fun calculateEmiSchedule(
-    mode: EmiCalcMode,
-    enteredAmountRupees: Double,
-    annualRatePercent: Double,
-    tenureMonths: Int,
-    includeFeesAndGst: Boolean,
-    processingFeeRupees: Double,
-    gstRatePercent: Double
-): EmiCalculationResult? {
-    if (!enteredAmountRupees.isFinite() || enteredAmountRupees <= 0.0 || tenureMonths <= 0) {
-        return null
-    }
-    val safeAnnualRate = if (annualRatePercent.isFinite() && annualRatePercent >= 0.0) annualRatePercent else 0.0
-    val safeFee = if (includeFeesAndGst && processingFeeRupees.isFinite() && processingFeeRupees > 0.0) processingFeeRupees else 0.0
-    val safeGst = if (includeFeesAndGst && gstRatePercent.isFinite() && gstRatePercent >= 0.0) gstRatePercent else 0.0
-
-    val enteredPaise = roundPaise(enteredAmountRupees)
-    val monthlyRate = safeAnnualRate / 12.0 / 100.0
-    val emiFactor = if (monthlyRate == 0.0) {
-        1.0 / tenureMonths.toDouble()
-    } else {
-        val compound = (1.0 + monthlyRate).pow(tenureMonths.toDouble())
-        (monthlyRate * compound) / (compound - 1.0)
-    }
-
-    val principalPaise = when (mode) {
-        EmiCalcMode.NO_COST -> {
-            if (monthlyRate == 0.0) enteredPaise
-            else roundPaise(enteredAmountRupees / (tenureMonths.toDouble() * emiFactor))
-        }
-        EmiCalcMode.STANDARD, EmiCalcMode.APP_CHARGE -> enteredPaise
-    }
-    val impliedDiscountPaise = (enteredPaise - principalPaise).coerceAtLeast(0L)
-
-    val emiPaise = if (monthlyRate == 0.0) {
-        BigDecimal.valueOf(principalPaise)
-            .divide(BigDecimal.valueOf(tenureMonths.toLong()), 0, RoundingMode.HALF_UP)
-            .longValueExact()
-    } else {
-        roundPaise(Money.fromPaise(principalPaise) * emiFactor)
-    }
-
-    val feePaise = roundPaise(safeFee)
-    val gstOnFeePaise = roundPaisePercent(feePaise, safeGst)
-    val feeWithGstPaise = feePaise + gstOnFeePaise
-
-    var remainingPaise = principalPaise
-    var totalInterestPaise = 0L
-    var totalGstOnInterestPaise = 0L
-    val rows = ArrayList<EmiInstallmentRow>(tenureMonths)
-
-    for (month in 1..tenureMonths) {
-        val isLastMonth = month == tenureMonths
-        val monthPrincipalPaise: Long
-        val monthInterestPaise: Long
-        val monthEmiPaise: Long
-
-        if (monthlyRate == 0.0) {
-            monthPrincipalPaise = if (isLastMonth) remainingPaise else emiPaise.coerceAtMost(remainingPaise)
-            monthInterestPaise = 0L
-            monthEmiPaise = monthPrincipalPaise
-        } else if (isLastMonth) {
-            monthPrincipalPaise = remainingPaise
-            monthInterestPaise = (emiPaise - monthPrincipalPaise).coerceAtLeast(0L)
-            monthEmiPaise = monthPrincipalPaise + monthInterestPaise
-        } else {
-            monthInterestPaise = BigDecimal.valueOf(remainingPaise)
-                .multiply(BigDecimal.valueOf(monthlyRate))
-                .setScale(0, RoundingMode.HALF_UP)
-                .longValueExact()
-            monthPrincipalPaise = (emiPaise - monthInterestPaise).coerceAtMost(remainingPaise)
-            monthEmiPaise = monthPrincipalPaise + monthInterestPaise
-        }
-
-        remainingPaise = (remainingPaise - monthPrincipalPaise).coerceAtLeast(0L)
-        val monthGstPaise = if (includeFeesAndGst) roundPaisePercent(monthInterestPaise, safeGst) else 0L
-        val monthFeeTotalPaise = if (month == 1) feeWithGstPaise else 0L
-        val monthTotalPaise = monthEmiPaise + monthGstPaise + monthFeeTotalPaise
-
-        totalInterestPaise += monthInterestPaise
-        totalGstOnInterestPaise += monthGstPaise
-
-        rows.add(
-            EmiInstallmentRow(
-                month = month,
-                principalPaise = monthPrincipalPaise,
-                interestPaise = monthInterestPaise,
-                gstOnInterestPaise = monthGstPaise,
-                emiPaise = monthEmiPaise,
-                feeWithGstPaise = monthFeeTotalPaise,
-                totalPaise = monthTotalPaise,
-                closingBalancePaise = remainingPaise
-            )
-        )
-    }
-
-    val grandTotalPaise = principalPaise + totalInterestPaise + totalGstOnInterestPaise + feeWithGstPaise
-    val extraOverEnteredPaise = grandTotalPaise - enteredPaise
-    val month1TotalPaise = rows.firstOrNull()?.totalPaise ?: emiPaise
-
-    return EmiCalculationResult(
-        mode = mode,
-        enteredAmountPaise = enteredPaise,
-        principalPaise = principalPaise,
-        impliedDiscountPaise = impliedDiscountPaise,
-        emiPaise = emiPaise,
-        totalInterestPaise = totalInterestPaise,
-        totalGstOnInterestPaise = totalGstOnInterestPaise,
-        processingFeePaise = feePaise,
-        gstOnFeePaise = gstOnFeePaise,
-        grandTotalPaise = grandTotalPaise,
-        extraOverEnteredPaise = extraOverEnteredPaise,
-        month1TotalPaise = month1TotalPaise,
-        rows = rows
-    )
-}
-
-private fun formatPaise(currencySymbol: String, paise: Long): String {
-    val value = Money.fromPaise(paise)
-    return "$currencySymbol${String.format(Locale.US, "%,.2f", value)}"
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EmiCalculatorScreen(
-    defaultWalletId: Long,
-    defaultCategoryId: Long,
     currencySymbol: String = "₹",
+    initialMode: EmiMode = EmiMode.STANDARD,
     onBack: () -> Unit,
-    onAddRecurringBill: (RecurringBill) -> Unit
+    onAddToBills: (billName: String, monthlyAmount: Double, note: String) -> Unit
 ) {
     BackHandler { onBack() }
-    val cs = LedgeKitDesign.colors
+    val p = rememberRecurringBillsPalette()
 
-    var mode by remember { mutableStateOf(EmiCalcMode.STANDARD) }
+    var mode by remember { mutableStateOf(initialMode) }
+    var amountText by remember { mutableStateOf(if (initialMode == EmiMode.NO_COST) "52600" else "60000") }
     var billName by remember { mutableStateOf("") }
-    var amountInput by remember { mutableStateOf("") }
-    var annualRateInput by remember { mutableStateOf("") }
+    var rateText by remember { mutableStateOf(if (initialMode == EmiMode.NO_COST) "" else "16") }
     var tenureMonths by remember { mutableIntStateOf(6) }
-    var includeFeesAndGst by remember { mutableStateOf(false) }
-    var processingFeeInput by remember { mutableStateOf("") }
-    var gstRateInput by remember { mutableStateOf("18") }
+    var includeFeeAndGst by remember { mutableStateOf(initialMode != EmiMode.STANDARD) }
+    var processingFeeText by remember { mutableStateOf("") }
+    var gstText by remember { mutableStateOf("18") }
+    var addedToBills by remember { mutableStateOf(false) }
 
-    val parsedAmount = amountInput.replace(",", "").trim().toDoubleOrNull() ?: 0.0
-    val parsedRate = annualRateInput.trim().toDoubleOrNull() ?: 0.0
-    val parsedFee = processingFeeInput.replace(",", "").trim().toDoubleOrNull() ?: 0.0
-    val parsedGst = gstRateInput.trim().toDoubleOrNull() ?: 0.0
+    val parsedAmount = amountText.replace(",", "").toDoubleOrNull() ?: 0.0
+    val parsedRate = rateText.replace(",", "").toDoubleOrNull() ?: 0.0
+    val parsedFee = processingFeeText.replace(",", "").toDoubleOrNull() ?: 0.0
+    val parsedGst = gstText.replace(",", "").toDoubleOrNull() ?: 0.0
 
-    val result = remember(mode, parsedAmount, parsedRate, tenureMonths, includeFeesAndGst, parsedFee, parsedGst) {
-        calculateEmiSchedule(
+    val result = remember(mode, parsedAmount, parsedRate, tenureMonths, includeFeeAndGst, parsedFee, parsedGst) {
+        EmiCalculatorEngine.calculate(
             mode = mode,
-            enteredAmountRupees = parsedAmount,
+            amount = parsedAmount,
             annualRatePercent = parsedRate,
             tenureMonths = tenureMonths,
-            includeFeesAndGst = includeFeesAndGst,
-            processingFeeRupees = parsedFee,
-            gstRatePercent = parsedGst
+            includeFeeAndGst = includeFeeAndGst,
+            processingFee = parsedFee,
+            gstPercent = parsedGst
         )
     }
 
-    val tenureOptions = remember { listOf(3, 6, 9, 12, 18, 24, 36) }
-
-    Scaffold(
-        containerColor = cs.background,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Calculate,
-                            contentDescription = null,
-                            tint = D3Colors.SignalBright,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Column {
-                            Text(
-                                text = "EMI Calculator",
-                                color = cs.textPrimary,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                text = "Standard • App Charge • No-Cost",
-                                color = cs.textSecondary,
-                                fontSize = 11.sp
-                            )
-                        }
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(p.bgPage)
+            .statusBarsPadding()
+            .imePadding()
+    ) {
+        // Scrollable body
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = p.bgCard,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clickable { onBack() }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = cs.textPrimary
+                            tint = p.inkPrimary,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = cs.surfacePrimary)
-            )
-        },
-        bottomBar = {
-            if (result != null) {
-                Surface(
-                    color = cs.surfacePrimary,
-                    shadowElevation = 8.dp,
-                    border = BorderStroke(1.dp, cs.borderPrimary)
+                }
+                Text(
+                    text = "EMI Calculator",
+                    color = p.inkPrimary,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp
+                )
+            }
+
+            // 3-Way Mode Segmented Control
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = p.trackBg,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                    EmiMode.entries.forEach { m ->
+                        val selected = mode == m
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) p.selectedDarkPillBg else Color.Transparent)
+                                .clickable {
+                                    mode = m
+                                    includeFeeAndGst = m != EmiMode.STANDARD
+                                    addedToBills = false
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
-                                text = "Month 1 bill",
-                                color = cs.textSecondary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = formatPaise(currencySymbol, result.month1TotalPaise),
-                                color = cs.textPrimary,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                text = m.label,
+                                color = if (selected) p.selectedDarkPillFg else p.inkMuted,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Button(
-                            onClick = {
-                                val resolvedName = billName.trim().ifBlank {
-                                    when (mode) {
-                                        EmiCalcMode.STANDARD -> "EMI ($tenureMonths mo)"
-                                        EmiCalcMode.APP_CHARGE -> "Card EMI ($tenureMonths mo)"
-                                        EmiCalcMode.NO_COST -> "No-Cost EMI ($tenureMonths mo)"
-                                    }
-                                }
-                                val nextDueMillis = LocalDate.now()
-                                    .plusMonths(1)
-                                    .atStartOfDay(ZoneId.systemDefault())
-                                    .toInstant()
-                                    .toEpochMilli()
-                                val noteSummary = buildString {
-                                    append("${mode.label} • $tenureMonths months")
-                                    if (parsedRate > 0.0) {
-                                        append(" • ${String.format(Locale.US, "%.2f", parsedRate)}% p.a.")
-                                    }
-                                    append(" • Total ${formatPaise(currencySymbol, result.grandTotalPaise)}")
-                                }
-                                onAddRecurringBill(
-                                    RecurringBill(
-                                        name = resolvedName,
-                                        amount = Money.fromPaise(result.month1TotalPaise),
-                                        cycle = BillCycle.MONTHLY,
-                                        tag = BillTag.EMI,
-                                        nextDueMillis = nextDueMillis,
-                                        remindDaysBefore = 3,
-                                        autoLogToLedger = false,
-                                        walletId = defaultWalletId,
-                                        categoryId = defaultCategoryId,
-                                        note = noteSummary,
-                                        isActive = true
-                                    )
-                                )
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = D3Colors.SignalPrimary,
-                                contentColor = Color.White
-                            ),
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Add to Bills", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .imePadding()
-                .background(cs.background),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // 3-mode Segmented Selector
-            item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = cs.surfacePrimary,
-                    border = BorderStroke(1.dp, cs.borderPrimary),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        EmiCalcMode.entries.forEach { option ->
-                            val selected = mode == option
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (selected) D3Colors.SignalPrimary else Color.Transparent,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable {
-                                        mode = option
-                                        includeFeesAndGst = option != EmiCalcMode.STANDARD
-                                    }
-                            ) {
-                                Text(
-                                    text = option.label,
-                                    color = if (selected) Color.White else cs.textSecondary,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(vertical = 9.dp, horizontal = 6.dp)
-                                )
-                            }
-                        }
                     }
                 }
             }
 
-            // Inputs Card
-            item {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = cs.surfacePrimary,
-                    border = BorderStroke(1.dp, cs.borderPrimary),
-                    modifier = Modifier.fillMaxWidth()
+            // Main Input Card
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = p.bgCard,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(
+                        elevation = 2.dp,
+                        shape = RoundedCornerShape(24.dp),
+                        ambientColor = p.inkPrimary.copy(alpha = 0.08f),
+                        spotColor = p.inkPrimary.copy(alpha = 0.08f)
+                    )
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Text(
+                        text = "${mode.amountLabel.uppercase(Locale.US)} ($currencySymbol)",
+                        color = p.inkMuted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.4.sp
+                    )
+
+                    // Big underlined amount field
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            text = mode.hint,
-                            color = cs.textSecondary,
-                            fontSize = 12.sp
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = currencySymbol,
+                                color = p.inkSubtle,
+                                fontSize = 36.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            BasicTextField(
+                                value = amountText,
+                                onValueChange = {
+                                    amountText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }
+                                    addedToBills = false
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                cursorBrush = SolidColor(p.royalBlue),
+                                textStyle = TextStyle(
+                                    color = p.inkPrimary,
+                                    fontSize = 48.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-1.5).sp,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                modifier = Modifier
+                                    .widthIn(min = 120.dp, max = 240.dp)
+                                    .padding(vertical = 4.dp),
+                                decorationBox = { inner ->
+                                    Box(contentAlignment = Alignment.CenterStart) {
+                                        if (amountText.isEmpty()) {
+                                            Text(
+                                                text = "0",
+                                                color = p.inkSubtle,
+                                                fontSize = 48.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = (-1.5).sp
+                                            )
+                                        }
+                                        inner()
+                                    }
+                                }
+                            )
+                        }
+                        HorizontalDivider(thickness = 1.5.dp, color = p.borderInput)
+                    }
 
-                        OutlinedTextField(
-                            value = billName,
-                            onValueChange = { billName = it },
-                            label = { Text("Bill Name (optional)") },
-                            placeholder = { Text("e.g., Laptop EMI") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        )
+                    Text(
+                        text = mode.hint,
+                        color = p.inkMuted,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
 
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = p.divider,
+                        modifier = Modifier.padding(vertical = 6.dp)
+                    )
+
+                    // Form fields section
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        // Bill Name + Rate % P.A.
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            OutlinedTextField(
-                                value = amountInput,
-                                onValueChange = { value ->
-                                    if (value.all { it.isDigit() || it == '.' || it == ',' }) {
-                                        amountInput = value
-                                    }
+                            EmiLabeledInput(
+                                label = "BILL NAME (OPTIONAL)",
+                                value = billName,
+                                onValueChange = {
+                                    billName = it
+                                    addedToBills = false
                                 },
-                                label = { Text("${mode.amountLabel} ($currencySymbol)") },
-                                placeholder = { Text("0") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                modifier = Modifier.weight(1.3f),
-                                shape = RoundedCornerShape(12.dp)
+                                placeholder = "e.g., Laptop EMI",
+                                keyboardType = KeyboardType.Text,
+                                palette = p,
+                                modifier = Modifier.weight(1.7f)
                             )
-                            OutlinedTextField(
-                                value = annualRateInput,
-                                onValueChange = { value ->
-                                    if (value.all { it.isDigit() || it == '.' }) {
-                                        annualRateInput = value
-                                    }
+                            EmiLabeledInput(
+                                label = "RATE % P.A.",
+                                value = rateText,
+                                onValueChange = {
+                                    rateText = it.filter { ch -> ch.isDigit() || ch == '.' }
+                                    addedToBills = false
                                 },
-                                label = { Text("Rate % p.a.") },
-                                placeholder = { Text("0.00") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp)
+                                placeholder = "0.00",
+                                keyboardType = KeyboardType.Decimal,
+                                palette = p,
+                                modifier = Modifier.weight(1f)
                             )
                         }
 
-                        // Tenure Pills
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // Tenure (Months)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "Tenure (months)",
-                                color = cs.textSecondary,
+                                text = "TENURE (MONTHS)",
+                                color = p.inkMuted,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.4.sp
                             )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                tenureOptions.forEach { months ->
-                                    val selected = tenureMonths == months
-                                    Surface(
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = if (selected) D3Colors.SignalPrimary else cs.background,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (selected) D3Colors.SignalPrimary else cs.borderPrimary
-                                        ),
-                                        modifier = Modifier.clickable { tenureMonths = months }
+                                EmiCalculatorEngine.PRESET_TENURES.forEach { m ->
+                                    val selected = tenureMonths == m
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(CircleShape)
+                                            .background(if (selected) p.royalBlue else p.pillBg)
+                                            .clickable {
+                                                tenureMonths = m
+                                                addedToBills = false
+                                            },
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = "${months}m",
-                                            color = if (selected) Color.White else cs.textPrimary,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                                            text = "${m}m",
+                                            color = if (selected) Color.White else p.inkPrimary,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                 }
                             }
                         }
 
-                        // Optional Processing Fee & GST Switch
+                        HorizontalDivider(thickness = 1.dp, color = p.divider)
+
+                        // Processing Fee & GST toggle
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(
                                     text = "Include Processing Fee & GST",
-                                    color = cs.textPrimary,
-                                    fontSize = 13.sp,
+                                    color = p.inkPrimary,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     text = "Applies GST on monthly interest and fee in Month 1",
-                                    color = cs.textSecondary,
-                                    fontSize = 11.sp
+                                    color = p.inkMuted,
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp
                                 )
                             }
-                            Switch(
-                                checked = includeFeesAndGst,
-                                onCheckedChange = { includeFeesAndGst = it }
+                            PrototypePillSwitch(
+                                checked = includeFeeAndGst,
+                                onCheckedChange = {
+                                    includeFeeAndGst = it
+                                    addedToBills = false
+                                },
+                                palette = p
                             )
                         }
 
-                        if (includeFeesAndGst) {
+                        if (includeFeeAndGst) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                OutlinedTextField(
-                                    value = processingFeeInput,
-                                    onValueChange = { value ->
-                                        if (value.all { it.isDigit() || it == '.' || it == ',' }) {
-                                            processingFeeInput = value
-                                        }
+                                EmiLabeledInput(
+                                    label = "PROCESSING FEE ($currencySymbol)",
+                                    value = processingFeeText,
+                                    onValueChange = {
+                                        processingFeeText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }
+                                        addedToBills = false
                                     },
-                                    label = { Text("Processing Fee ($currencySymbol)") },
-                                    placeholder = { Text("0") },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    modifier = Modifier.weight(1.3f),
-                                    shape = RoundedCornerShape(12.dp)
+                                    placeholder = "0",
+                                    keyboardType = KeyboardType.Decimal,
+                                    palette = p,
+                                    modifier = Modifier.weight(1.7f)
                                 )
-                                OutlinedTextField(
-                                    value = gstRateInput,
-                                    onValueChange = { value ->
-                                        if (value.all { it.isDigit() || it == '.' }) {
-                                            gstRateInput = value
-                                        }
+                                EmiLabeledInput(
+                                    label = "GST %",
+                                    value = gstText,
+                                    onValueChange = {
+                                        gstText = it.filter { ch -> ch.isDigit() || ch == '.' }
+                                        addedToBills = false
                                     },
-                                    label = { Text("GST %") },
-                                    placeholder = { Text("18") },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp)
+                                    placeholder = "18",
+                                    keyboardType = KeyboardType.Decimal,
+                                    palette = p,
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
                         }
@@ -602,199 +424,118 @@ fun EmiCalculatorScreen(
                 }
             }
 
+            // Results or Ready Card
             if (result == null) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = cs.surfacePrimary,
-                        border = BorderStroke(1.dp, cs.borderPrimary),
-                        modifier = Modifier.fillMaxWidth()
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = p.bgCard,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Percent,
-                                contentDescription = null,
-                                tint = D3Colors.SignalBright,
-                                modifier = Modifier.size(32.dp)
-                            )
-                            Text(
-                                text = "Ready to calculate",
-                                color = cs.textPrimary,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Enter an amount and bank interest rate above to see the full monthly statement schedule.",
-                                color = cs.textSecondary,
-                                fontSize = 12.sp,
-                                textAlign = TextAlign.Center
-                            )
-                        }
+                        Text(
+                            text = "Ready to calculate",
+                            color = p.inkPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Enter an amount and bank interest rate above to see the full monthly statement schedule.",
+                            color = p.inkMuted,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             } else {
-                // Summary Breakdown Card
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = cs.surfacePrimary,
-                        border = BorderStroke(1.dp, cs.borderPrimary),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = when (result.mode) {
-                                            EmiCalcMode.STANDARD -> "MONTHLY EMI (P + I)"
-                                            EmiCalcMode.APP_CHARGE -> "APP / CARD CHARGE"
-                                            EmiCalcMode.NO_COST -> "STICKER PRICE"
-                                        },
-                                        color = cs.textSecondary,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = formatPaise(
-                                            currencySymbol,
-                                            if (result.mode == EmiCalcMode.STANDARD) result.emiPaise else result.enteredAmountPaise
-                                        ),
-                                        color = cs.textPrimary,
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(
-                                        text = "TOTAL AT TENURE END",
-                                        color = cs.textSecondary,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = formatPaise(currencySymbol, result.grandTotalPaise),
-                                        color = D3Colors.SignalBright,
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                            }
+                EmiHeroResultCard(
+                    result = result,
+                    mode = mode,
+                    currencySymbol = currencySymbol,
+                    palette = p
+                )
+                EmiBreakdownCard(
+                    result = result,
+                    includeFeeAndGst = includeFeeAndGst,
+                    currencySymbol = currencySymbol,
+                    palette = p
+                )
+                EmiMonthlyScheduleCard(
+                    result = result,
+                    currencySymbol = currencySymbol,
+                    palette = p
+                )
+            }
+        }
 
-                            if (result.extraOverEnteredPaise > 0L) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = D3Colors.SignalPrimary.copy(alpha = 0.12f),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = if (result.mode == EmiCalcMode.NO_COST) {
-                                                "Hidden extra (GST + Fee)"
-                                            } else {
-                                                "Extra over ${if (result.mode == EmiCalcMode.APP_CHARGE) "app price" else "principal"}"
-                                            },
-                                            color = cs.textPrimary,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            text = "+${formatPaise(currencySymbol, result.extraOverEnteredPaise)}",
-                                            color = D3Colors.SignalBright,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
+        // Sticky Bottom Bar
+        if (result != null) {
+            Surface(
+                color = p.bgPage,
+                shadowElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Month 1 bill",
+                            color = p.inkMuted,
+                            fontSize = 12.sp
+                        )
+                        Text(
+                            text = EmiCalculatorEngine.formatMoneyPaise(result.month1TotalPaise, currencySymbol),
+                            color = p.inkPrimary,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            style = TextStyle(fontFeatureSettings = "tnum")
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            if (!addedToBills) {
+                                val resolvedName = billName.trim().ifBlank {
+                                    when (mode) {
+                                        EmiMode.STANDARD -> "EMI (${tenureMonths}m)"
+                                        EmiMode.APP_CHARGE -> "App EMI (${tenureMonths}m)"
+                                        EmiMode.NO_COST -> "No-Cost EMI (${tenureMonths}m)"
                                     }
                                 }
-                            }
-
-                            HorizontalDivider(color = cs.borderPrimary)
-
-                            SummaryMetricRow("Principal billed", formatPaise(currencySymbol, result.principalPaise))
-                            if (result.mode == EmiCalcMode.NO_COST && result.impliedDiscountPaise > 0L) {
-                                SummaryMetricRow(
-                                    "Implied upfront discount",
-                                    "-${formatPaise(currencySymbol, result.impliedDiscountPaise)}"
-                                )
-                            }
-                            SummaryMetricRow("Monthly EMI (P + I)", formatPaise(currencySymbol, result.emiPaise))
-                            SummaryMetricRow("Total interest", formatPaise(currencySymbol, result.totalInterestPaise))
-                            if (includeFeesAndGst) {
-                                SummaryMetricRow(
-                                    "GST on interest",
-                                    formatPaise(currencySymbol, result.totalGstOnInterestPaise)
-                                )
-                                SummaryMetricRow(
-                                    "Processing fee",
-                                    formatPaise(currencySymbol, result.processingFeePaise)
-                                )
-                                SummaryMetricRow(
-                                    "GST on processing fee",
-                                    formatPaise(currencySymbol, result.gstOnFeePaise)
-                                )
-                            }
-                            HorizontalDivider(color = cs.borderPrimary)
-                            SummaryMetricRow(
-                                label = "Grand total",
-                                value = formatPaise(currencySymbol, result.grandTotalPaise),
-                                emphasize = true
-                            )
-                        }
-                    }
-                }
-
-                // Monthly Statement Schedule Table
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = cs.surfacePrimary,
-                        border = BorderStroke(1.dp, cs.borderPrimary),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Text(
-                                text = "Monthly Statement Schedule",
-                                color = cs.textPrimary,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Rounded to the nearest paisa; final month adjusts closing balance to zero.",
-                                color = cs.textSecondary,
-                                fontSize = 11.sp
-                            )
-                            Spacer(Modifier.height(10.dp))
-
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                            ) {
-                                ScheduleHeaderRow()
-                                HorizontalDivider(color = cs.borderPrimary)
-                                result.rows.forEach { row ->
-                                    ScheduleDataRow(currencySymbol = currencySymbol, row = row)
-                                    HorizontalDivider(color = cs.borderPrimary.copy(alpha = 0.5f))
+                                val monthlyRupees = result.emiPaise / 100.0
+                                val summaryNote = buildString {
+                                    append("${mode.label} • ${tenureMonths}m")
+                                    if (parsedRate > 0.0) {
+                                        append(" @ ${String.format(Locale.US, "%.2f", parsedRate)}%")
+                                    }
+                                    append(" • Total ${EmiCalculatorEngine.formatMoneyPaise(result.grandTotalPaise, currencySymbol)}")
                                 }
-                                ScheduleTotalRow(currencySymbol = currencySymbol, result = result)
+                                onAddToBills(resolvedName, monthlyRupees, summaryNote)
+                                addedToBills = true
                             }
-                        }
+                        },
+                        shape = RoundedCornerShape(28.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (addedToBills) p.okFg else p.royalBlue,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.height(56.dp)
+                    ) {
+                        Text(
+                            text = if (addedToBills) "Added" else "+ Add to Bills",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
                     }
                 }
             }
@@ -803,111 +544,506 @@ fun EmiCalculatorScreen(
 }
 
 @Composable
-private fun SummaryMetricRow(
+private fun EmiLabeledInput(
     label: String,
     value: String,
-    emphasize: Boolean = false
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    keyboardType: KeyboardType,
+    palette: RecurringBillsPalette,
+    modifier: Modifier = Modifier
 ) {
-    val cs = LedgeKitDesign.colors
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
             text = label,
-            color = if (emphasize) cs.textPrimary else cs.textSecondary,
-            fontSize = if (emphasize) 13.sp else 12.sp,
-            fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Normal
+            color = palette.inkMuted,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = palette.bgCard,
+            border = BorderStroke(1.5.dp, palette.borderInput),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                    cursorBrush = SolidColor(palette.royalBlue),
+                    textStyle = TextStyle(
+                        color = palette.inkPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Normal
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    decorationBox = { inner ->
+                        if (value.isEmpty()) {
+                            Text(
+                                text = placeholder,
+                                color = palette.inkSubtle,
+                                fontSize = 15.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        inner()
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmiHeroResultCard(
+    result: EmiCalculationResult,
+    mode: EmiMode,
+    currencySymbol: String,
+    palette: RecurringBillsPalette
+) {
+    val headLabel = when (mode) {
+        EmiMode.STANDARD -> "MONTHLY EMI (P + I)"
+        EmiMode.APP_CHARGE -> "APP / CARD CHARGE"
+        EmiMode.NO_COST -> "STICKER PRICE"
+    }
+    val headPaise = if (mode == EmiMode.STANDARD) result.emiPaise else result.enteredPaise
+    val grand = result.grandTotalPaise.coerceAtLeast(1L)
+    val principalFrac = (result.principalPaise.toFloat() / grand.toFloat()).coerceIn(0f, 1f)
+    val interestFrac = (result.totalInterestPaise.toFloat() / grand.toFloat()).coerceIn(0f, 1f)
+    val feesFrac = (result.totalFeeAndGstPaise.toFloat() / grand.toFloat()).coerceIn(0f, 1f)
+
+    val pPct = String.format(Locale.US, "%.1f%%", principalFrac * 100f)
+    val iPct = String.format(Locale.US, "%.1f%%", interestFrac * 100f)
+    val fPct = String.format(Locale.US, "%.1f%%", feesFrac * 100f)
+    val splitLabel = "Principal $pPct · Interest $iPct · Fee & GST $fPct"
+
+    val extraLabel = when (mode) {
+        EmiMode.NO_COST -> "Hidden extra (GST + Fee)"
+        EmiMode.STANDARD -> "Extra over principal"
+        EmiMode.APP_CHARGE -> "Extra over app price"
+    }
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = palette.royalBlue,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column {
+                Text(
+                    text = headLabel,
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.4.sp
+                )
+                Text(
+                    text = EmiCalculatorEngine.formatMoneyPaise(headPaise, currencySymbol),
+                    color = Color.White,
+                    fontSize = 38.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-1).sp,
+                    style = TextStyle(fontFeatureSettings = "tnum")
+                )
+            }
+
+            // 3-Segment Horizontal Split Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(5.dp)),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (principalFrac > 0.001f) {
+                    Box(
+                        modifier = Modifier
+                            .weight(principalFrac)
+                            .fillMaxHeight()
+                            .background(Color.White)
+                    )
+                }
+                if (interestFrac > 0.001f) {
+                    Box(
+                        modifier = Modifier
+                            .weight(interestFrac)
+                            .fillMaxHeight()
+                            .background(palette.barInterest)
+                    )
+                }
+                if (feesFrac > 0.001f) {
+                    Box(
+                        modifier = Modifier
+                            .weight(feesFrac)
+                            .fillMaxHeight()
+                            .background(Color(0xFF11142B))
+                    )
+                }
+            }
+
+            Text(
+                text = splitLabel,
+                color = Color.White,
+                fontSize = 12.sp
+            )
+
+            HorizontalDivider(thickness = 1.dp, color = palette.heroTrack)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "TOTAL AT TENURE END",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = EmiCalculatorEngine.formatMoneyPaise(result.grandTotalPaise, currencySymbol),
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    style = TextStyle(fontFeatureSettings = "tnum")
+                )
+            }
+
+            if (result.extraOverEnteredPaise > 0L) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = extraLabel,
+                            color = Color(0xFF2A3FB8),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "+${EmiCalculatorEngine.formatMoneyPaise(result.extraOverEnteredPaise, currencySymbol)}",
+                            color = Color(0xFF2A3FB8),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            style = TextStyle(fontFeatureSettings = "tnum")
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmiBreakdownCard(
+    result: EmiCalculationResult,
+    includeFeeAndGst: Boolean,
+    currencySymbol: String,
+    palette: RecurringBillsPalette
+) {
+    val rows = remember(result, includeFeeAndGst, currencySymbol) {
+        buildList {
+            add("Principal billed" to EmiCalculatorEngine.formatMoneyPaise(result.principalPaise, currencySymbol))
+            if (result.impliedUpfrontDiscountPaise > 0L) {
+                add(
+                    "Implied upfront discount" to
+                        "-${EmiCalculatorEngine.formatMoneyPaise(result.impliedUpfrontDiscountPaise, currencySymbol)}"
+                )
+            }
+            add("Monthly EMI (P + I)" to EmiCalculatorEngine.formatMoneyPaise(result.emiPaise, currencySymbol))
+            add("Total interest" to EmiCalculatorEngine.formatMoneyPaise(result.totalInterestPaise, currencySymbol))
+            if (includeFeeAndGst) {
+                add("GST on interest" to EmiCalculatorEngine.formatMoneyPaise(result.totalGstOnInterestPaise, currencySymbol))
+                add("Processing fee" to EmiCalculatorEngine.formatMoneyPaise(result.feePaise, currencySymbol))
+                add("GST on processing fee" to EmiCalculatorEngine.formatMoneyPaise(result.gstOnFeePaise, currencySymbol))
+            }
+        }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = palette.bgCard,
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 2.dp,
+                shape = RoundedCornerShape(24.dp),
+                ambientColor = palette.inkPrimary.copy(alpha = 0.08f),
+                spotColor = palette.inkPrimary.copy(alpha = 0.08f)
+            )
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "Breakdown",
+                color = palette.inkPrimary,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            rows.forEach { (label, value) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = label,
+                        color = palette.inkMuted,
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = value,
+                        color = palette.inkPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        style = TextStyle(fontFeatureSettings = "tnum")
+                    )
+                }
+            }
+
+            HorizontalDivider(thickness = 1.dp, color = palette.divider)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Grand total",
+                    color = palette.inkPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = EmiCalculatorEngine.formatMoneyPaise(result.grandTotalPaise, currencySymbol),
+                    color = palette.royalBlueDark,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    style = TextStyle(fontFeatureSettings = "tnum")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmiMonthlyScheduleCard(
+    result: EmiCalculationResult,
+    currencySymbol: String,
+    palette: RecurringBillsPalette
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = palette.bgCard,
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 2.dp,
+                shape = RoundedCornerShape(24.dp),
+                ambientColor = palette.inkPrimary.copy(alpha = 0.08f),
+                spotColor = palette.inkPrimary.copy(alpha = 0.08f)
+            )
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp)
+        ) {
+            Text(
+                text = "Monthly Statement Schedule",
+                color = palette.inkPrimary,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Rounded to the nearest paisa; final month adjusts closing balance to zero.",
+                color = palette.inkMuted,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+            )
+            Text(
+                text = "Amounts in $currencySymbol",
+                color = palette.inkMuted,
+                fontSize = 11.sp,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(Modifier.height(4.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+            ) {
+                // Header Row
+                ScheduleTableRow(
+                    mo = "Mo",
+                    interest = "Interest",
+                    gst = "GST",
+                    emi = "EMI Amt",
+                    fee = "Fee+GST",
+                    total = "Total",
+                    bg = Color.Transparent,
+                    moColor = palette.inkMuted,
+                    interestColor = palette.inkMuted,
+                    gstColor = palette.inkMuted,
+                    emiColor = palette.inkMuted,
+                    feeColor = palette.inkMuted,
+                    totalColor = palette.inkPrimary,
+                    isHeaderOrSum = true
+                )
+
+                // Month Rows
+                result.rows.forEach { row ->
+                    HorizontalDivider(thickness = 1.dp, color = palette.divider)
+                    ScheduleTableRow(
+                        mo = "M${row.month}",
+                        interest = EmiCalculatorEngine.formatCellPaise(row.interestPaise),
+                        gst = EmiCalculatorEngine.formatCellPaise(row.gstPaise),
+                        emi = EmiCalculatorEngine.formatCellPaise(row.emiPaise),
+                        fee = if (row.feePlusGstPaise > 0L) EmiCalculatorEngine.formatCellPaise(row.feePlusGstPaise) else "—",
+                        total = EmiCalculatorEngine.formatCellPaise(row.totalPaise),
+                        bg = Color.Transparent,
+                        moColor = palette.inkMuted,
+                        interestColor = palette.inkPrimary,
+                        gstColor = palette.inkMuted,
+                        emiColor = palette.inkPrimary,
+                        feeColor = palette.inkMuted,
+                        totalColor = palette.inkPrimary,
+                        isHeaderOrSum = false
+                    )
+                }
+
+                // Sum Row
+                HorizontalDivider(thickness = 1.dp, color = palette.divider)
+                ScheduleTableRow(
+                    mo = "Sum",
+                    interest = EmiCalculatorEngine.formatCellPaise(result.totalInterestPaise),
+                    gst = EmiCalculatorEngine.formatCellPaise(result.totalGstOnInterestPaise),
+                    emi = EmiCalculatorEngine.formatCellPaise(result.totalEmiSumPaise),
+                    fee = EmiCalculatorEngine.formatCellPaise(result.feePaise + result.gstOnFeePaise),
+                    total = EmiCalculatorEngine.formatCellPaise(result.grandTotalPaise),
+                    bg = palette.pillBg,
+                    moColor = palette.inkPrimary,
+                    interestColor = palette.inkPrimary,
+                    gstColor = palette.inkPrimary,
+                    emiColor = palette.inkPrimary,
+                    feeColor = palette.inkPrimary,
+                    totalColor = palette.royalBlueDark,
+                    isHeaderOrSum = true
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScheduleTableRow(
+    mo: String,
+    interest: String,
+    gst: String,
+    emi: String,
+    fee: String,
+    total: String,
+    bg: Color,
+    moColor: Color,
+    interestColor: Color,
+    gstColor: Color,
+    emiColor: Color,
+    feeColor: Color,
+    totalColor: Color,
+    isHeaderOrSum: Boolean
+) {
+    val weight = if (isHeaderOrSum) FontWeight.Bold else FontWeight.Normal
+    val totalWeight = FontWeight.Bold
+    val cellStyle = TextStyle(fontSize = 11.sp, fontFeatureSettings = "tnum")
+
+    Row(
+        modifier = Modifier
+            .background(bg)
+            .padding(vertical = if (isHeaderOrSum) 8.dp else 10.dp, horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = mo,
+            color = moColor,
+            fontWeight = weight,
+            style = cellStyle,
+            modifier = Modifier.width(30.dp),
+            maxLines = 1
         )
         Text(
-            text = value,
-            color = if (emphasize) D3Colors.SignalBright else cs.textPrimary,
-            fontSize = if (emphasize) 14.sp else 12.sp,
-            fontWeight = if (emphasize) FontWeight.ExtraBold else FontWeight.SemiBold
+            text = interest,
+            color = interestColor,
+            fontWeight = weight,
+            style = cellStyle,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(62.dp),
+            maxLines = 1
+        )
+        Text(
+            text = gst,
+            color = gstColor,
+            fontWeight = weight,
+            style = cellStyle,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(50.dp),
+            maxLines = 1
+        )
+        Text(
+            text = emi,
+            color = emiColor,
+            fontWeight = weight,
+            style = cellStyle,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(68.dp),
+            maxLines = 1
+        )
+        Text(
+            text = fee,
+            color = feeColor,
+            fontWeight = weight,
+            style = cellStyle,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(56.dp),
+            maxLines = 1
+        )
+        Text(
+            text = total,
+            color = totalColor,
+            fontWeight = totalWeight,
+            style = cellStyle,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(72.dp),
+            maxLines = 1
         )
     }
-}
-
-@Composable
-private fun ScheduleHeaderRow() {
-    val cs = LedgeKitDesign.colors
-    Row(
-        modifier = Modifier.padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        TableCell("Mo", 38.dp, cs.textSecondary, TextAlign.Start, true)
-        TableCell("Interest", 82.dp, cs.textSecondary, TextAlign.End, true)
-        TableCell("GST", 72.dp, cs.textSecondary, TextAlign.End, true)
-        TableCell("EMI Amt", 86.dp, cs.textSecondary, TextAlign.End, true)
-        TableCell("Fee+GST", 78.dp, cs.textSecondary, TextAlign.End, true)
-        TableCell("Total", 88.dp, cs.textPrimary, TextAlign.End, true)
-    }
-}
-
-@Composable
-private fun ScheduleDataRow(
-    currencySymbol: String,
-    row: EmiInstallmentRow
-) {
-    val cs = LedgeKitDesign.colors
-    Row(
-        modifier = Modifier.padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        TableCell("M${row.month}", 38.dp, cs.textSecondary, TextAlign.Start, false)
-        TableCell(formatPaise(currencySymbol, row.interestPaise), 82.dp, cs.textPrimary, TextAlign.End, false)
-        TableCell(formatPaise(currencySymbol, row.gstOnInterestPaise), 72.dp, cs.textSecondary, TextAlign.End, false)
-        TableCell(formatPaise(currencySymbol, row.emiPaise), 86.dp, cs.textPrimary, TextAlign.End, false)
-        TableCell(
-            if (row.feeWithGstPaise > 0L) formatPaise(currencySymbol, row.feeWithGstPaise) else "—",
-            78.dp,
-            cs.textSecondary,
-            TextAlign.End,
-            false
-        )
-        TableCell(formatPaise(currencySymbol, row.totalPaise), 88.dp, cs.textPrimary, TextAlign.End, true)
-    }
-}
-
-@Composable
-private fun ScheduleTotalRow(
-    currencySymbol: String,
-    result: EmiCalculationResult
-) {
-    val cs = LedgeKitDesign.colors
-    val totalEmiPaise = result.rows.sumOf { it.emiPaise }
-    val totalFeeWithGstPaise = result.processingFeePaise + result.gstOnFeePaise
-    Row(
-        modifier = Modifier.padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        TableCell("Sum", 38.dp, cs.textPrimary, TextAlign.Start, true)
-        TableCell(formatPaise(currencySymbol, result.totalInterestPaise), 82.dp, cs.textPrimary, TextAlign.End, true)
-        TableCell(formatPaise(currencySymbol, result.totalGstOnInterestPaise), 72.dp, cs.textPrimary, TextAlign.End, true)
-        TableCell(formatPaise(currencySymbol, totalEmiPaise), 86.dp, cs.textPrimary, TextAlign.End, true)
-        TableCell(formatPaise(currencySymbol, totalFeeWithGstPaise), 78.dp, cs.textPrimary, TextAlign.End, true)
-        TableCell(formatPaise(currencySymbol, result.grandTotalPaise), 88.dp, D3Colors.SignalBright, TextAlign.End, true)
-    }
-}
-
-@Composable
-private fun TableCell(
-    text: String,
-    width: androidx.compose.ui.unit.Dp,
-    color: Color,
-    align: TextAlign,
-    bold: Boolean
-) {
-    Text(
-        text = text,
-        color = color,
-        fontSize = 11.sp,
-        fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
-        textAlign = align,
-        maxLines = 1,
-        modifier = Modifier
-            .width(width)
-            .padding(horizontal = 4.dp)
-    )
 }
