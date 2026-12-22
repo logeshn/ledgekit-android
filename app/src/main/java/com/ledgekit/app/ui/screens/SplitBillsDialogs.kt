@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.ledgekit.app.data.SplitBillsStore
+import com.ledgekit.app.data.SplitLiveSyncClient
 import com.ledgekit.app.data.SplitExpenseItem
 import com.ledgekit.app.data.SplitGroup
 import com.ledgekit.app.data.SuggestedTransfer
@@ -1068,11 +1069,17 @@ internal fun ShareSplitDialog(
     val context = LocalContext.current
     val shareScope = rememberCoroutineScope()
     var viewerBaseUrl by remember { mutableStateOf(SplitBillsStore.getViewerBaseUrl(context)) }
-    val webShareUrl = remember(group, viewerBaseUrl) {
+    var workerBaseUrl by remember { mutableStateOf(SplitLiveSyncClient.getWorkerBaseUrl(context)) }
+    var liveShareUrl by remember(group.id, viewerBaseUrl) {
+        mutableStateOf(SplitLiveSyncClient.getLiveShareUrl(context, group.id, viewerBaseUrl))
+    }
+    var isPublishingLive by remember { mutableStateOf(false) }
+    val snapshotShareUrl = remember(group, viewerBaseUrl) {
         SplitBillsStore.buildWebShareUrl(group, viewerBaseUrl)
     }
-    val whatsAppText = remember(group, webShareUrl) {
-        SplitBillsStore.buildWhatsAppShareText(group, webShareUrl, currencySymbol)
+    val activeShareUrl = liveShareUrl ?: snapshotShareUrl
+    val whatsAppText = remember(group, activeShareUrl) {
+        SplitBillsStore.buildWhatsAppShareText(group, activeShareUrl, currencySymbol)
     }
 
     AlertDialog(
@@ -1089,10 +1096,69 @@ internal fun ShareSplitDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Friends can view this split privately in any browser (zero server — all data is compressed inside the link) or open the offline HTML summary card.",
+                    text = if (liveShareUrl != null) {
+                        "Live Auto-Sync is active for this split. Any edits you make in LedgeKit automatically update the same encrypted link."
+                    } else {
+                        "Paste your Cloudflare Worker URL once for auto-updating encrypted links, or share an offline zero-server snapshot link."
+                    },
                     color = LedgeKitDesign.colors.textSecondary,
                     fontSize = 12.sp
                 )
+
+                OutlinedTextField(
+                    value = workerBaseUrl,
+                    onValueChange = {
+                        workerBaseUrl = it
+                        SplitLiveSyncClient.setWorkerBaseUrl(context, it)
+                    },
+                    label = { Text("Live Sync Worker URL (Cloudflare)") },
+                    placeholder = { Text("https://ledgekit-split-live.xxx.workers.dev") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Button(
+                    onClick = {
+                        if (isPublishingLive) return@Button
+                        if (!workerBaseUrl.trim().startsWith("https://", ignoreCase = true)) {
+                            Toast.makeText(context, "Enter your https:// Cloudflare Worker URL first", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        isPublishingLive = true
+                        shareScope.launch {
+                            val res = SplitLiveSyncClient.publishOrUpdateLiveLinkSuspend(
+                                context = context,
+                                group = group,
+                                viewerBaseUrl = viewerBaseUrl,
+                                workerBaseUrlInput = workerBaseUrl
+                            )
+                            isPublishingLive = false
+                            res.onSuccess { url ->
+                                liveShareUrl = url
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("LedgeKit Live Split Link", url))
+                                Toast.makeText(context, "Live link synced & copied!", Toast.LENGTH_SHORT).show()
+                            }.onFailure { err ->
+                                Toast.makeText(context, err.message ?: "Live sync failed", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    enabled = !isPublishingLive,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3F5BF0))
+                ) {
+                    Icon(Icons.Default.CloudDone, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = when {
+                            isPublishingLive -> "Syncing Live Link..."
+                            liveShareUrl != null -> "Sync & Copy Live Link"
+                            else -> "Enable & Copy Live Auto-Update Link"
+                        },
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
 
                 OutlinedTextField(
                     value = viewerBaseUrl,
@@ -1119,20 +1185,24 @@ internal fun ShareSplitDialog(
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null, tint = Color(0xFF052E16), modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Share WhatsApp Summary + Link", color = Color(0xFF052E16), fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        text = if (liveShareUrl != null) "Share WhatsApp Summary + Live Link" else "Share WhatsApp Summary + Link",
+                        color = Color(0xFF052E16),
+                        fontWeight = FontWeight.ExtraBold
+                    )
                 }
 
                 OutlinedButton(
                     onClick = {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("LedgeKit Split Link", webShareUrl))
-                        Toast.makeText(context, "Shareable link copied!", Toast.LENGTH_SHORT).show()
+                        cm.setPrimaryClip(ClipData.newPlainText("LedgeKit Split Link", snapshotShareUrl))
+                        Toast.makeText(context, "Offline snapshot link copied!", Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Copy Web Link Only")
+                    Text("Copy Offline Snapshot Link")
                 }
 
                 OutlinedButton(

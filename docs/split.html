@@ -2,54 +2,204 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none';" />
-<title>LedgeKit Split Bill Viewer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none';" />
+<title>LedgeKit — Split Bill Viewer</title>
 <style>
-  :root { color-scheme: dark; }
-  body { margin: 0; padding: 18px; background: #0B0D12; color: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-  .wrap { max-width: 560px; margin: 0 auto; }
-  .card { background: #151922; border: 1px solid #262D40; border-radius: 16px; padding: 16px; margin-bottom: 14px; }
-  h1 { font-size: 22px; margin: 0 0 6px 0; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.7px; color: #818CF8; margin: 0 0 10px 0; }
-  .meta { color: #94A3B8; font-size: 13px; }
-  .total { font-size: 30px; font-weight: 800; color: #34D399; margin-top: 8px; }
-  .row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #1E2433; gap: 12px; }
-  .row:last-child { border-bottom: none; }
-  .title { font-weight: 600; font-size: 14px; }
-  .sub { color: #94A3B8; font-size: 12px; margin-top: 2px; }
-  .amt { font-weight: 700; white-space: nowrap; }
-  .pos { color: #34D399; font-weight: 700; }
-  .neg { color: #FB7185; font-weight: 700; }
-  .zero { color: #94A3B8; }
-  .btn { display: inline-block; padding: 6px 12px; border-radius: 99px; background: #10B981; color: #052E16; font-size: 12px; font-weight: 700; text-decoration: none; margin-left: 8px; }
-  .btn-app { display: block; text-align: center; padding: 12px 16px; border-radius: 12px; background: #6366F1; color: #FFFFFF; font-weight: 700; text-decoration: none; margin-top: 10px; }
-  .err { color: #FB7185; padding: 12px 0; }
-  .footer { text-align: center; color: #64748B; font-size: 12px; margin-top: 16px; }
+  :root {
+    --bg: #F5F6FB;
+    --card: #FFFFFF;
+    --soft: #EEF0FA;
+    --border: #E3E6F2;
+    --divider: #ECEEF6;
+    --ink: #11142B;
+    --muted: #5B6075;
+    --subtle: #787E96;
+    --blue: #3F5BF0;
+    --blue-dark: #263BB2;
+    --blue-tint: #E4E9FF;
+    --ok: #17795A;
+    --ok-bg: #E1F2EC;
+    --bad: #C23636;
+    --bad-bg: #FBE5E5;
+    --shadow: 0 10px 28px -14px rgba(17, 20, 43, 0.14);
+    --hero-shadow: 0 18px 36px -14px rgba(42, 63, 184, 0.48);
+  }
+  [data-theme="dark"] {
+    --bg: #0D1017;
+    --card: #161B26;
+    --soft: #1F2636;
+    --border: #283146;
+    --divider: #222A3C;
+    --ink: #F1F5F9;
+    --muted: #9AA5BD;
+    --subtle: #7A86A1;
+    --blue: #5672FF;
+    --blue-dark: #2C43C4;
+    --blue-tint: rgba(86, 114, 255, 0.18);
+    --ok: #34D399;
+    --ok-bg: rgba(16, 185, 129, 0.16);
+    --bad: #FB7185;
+    --bad-bg: rgba(244, 63, 94, 0.16);
+    --shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.45);
+    --hero-shadow: 0 18px 36px -14px rgba(38, 59, 178, 0.52);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    padding: 16px 14px 36px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px; gap: 8px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; letter-spacing: -0.02em; }
+  .brand-mark {
+    width: 28px; height: 28px; border-radius: 9px;
+    background: linear-gradient(135deg, #4B68F5, #263BB2); color: #fff;
+    display: grid; place-items: center; font-size: 14px; font-weight: 800;
+    box-shadow: 0 6px 14px -6px rgba(63, 91, 240, 0.65);
+  }
+  .topbar-right { display: flex; align-items: center; gap: 6px; }
+  .pill-tag { font-size: 10.5px; font-weight: 700; padding: 5px 10px; border-radius: 999px; background: var(--soft); color: var(--muted); white-space: nowrap; }
+  .pill-tag.live { background: var(--ok-bg); color: var(--ok); }
+  .icon-btn {
+    border: 1px solid var(--border); background: var(--card); color: var(--ink);
+    height: 34px; min-width: 34px; padding: 0 9px; border-radius: 12px; cursor: pointer;
+    font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .hero {
+    position: relative; overflow: hidden; border-radius: 26px; padding: 20px; color: #FFFFFF;
+    background: linear-gradient(135deg, #4B68F5 0%, #3A54E5 52%, #2438AE 100%);
+    box-shadow: var(--hero-shadow); display: flex; flex-direction: column; gap: 14px;
+  }
+  .hero::before {
+    content: ""; position: absolute; top: -48px; right: -36px; width: 150px; height: 150px;
+    border-radius: 50%; background: rgba(255, 255, 255, 0.14); filter: blur(18px); pointer-events: none;
+  }
+  .hero-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; position: relative; }
+  .hero-title { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+  .hero-sub { font-size: 12px; color: rgba(255, 255, 255, 0.8); margin-top: 3px; }
+  .status-pill {
+    font-size: 10.5px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.22); white-space: nowrap;
+  }
+  .hero-total-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); }
+  .hero-total { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; margin-top: 2px; }
+  .hero-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; position: relative; }
+  .hero-stat { background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 14px; padding: 9px 10px; }
+  .hero-stat-lbl { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255, 255, 255, 0.7); }
+  .hero-stat-val { font-size: 14px; font-weight: 800; margin-top: 2px; }
+  .upi-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 14px; padding: 8px 10px 8px 12px; font-size: 12px;
+  }
+  .upi-id { font-weight: 600; color: rgba(255, 255, 255, 0.94); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn-copy-upi {
+    border: none; border-radius: 10px; background: rgba(255, 255, 255, 0.22); color: #fff;
+    font-size: 11px; font-weight: 700; padding: 6px 10px; cursor: pointer; white-space: nowrap;
+  }
+  .btn-app {
+    display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none;
+    background: #FFFFFF; color: #2438AE; font-weight: 800; font-size: 13.5px;
+    padding: 13px 16px; border-radius: 16px; box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.35);
+  }
+  .filter-row { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: none; }
+  .filter-row::-webkit-scrollbar { display: none; }
+  .chip {
+    border: 1px solid var(--border); background: var(--card); color: var(--muted);
+    padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  .chip.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 22px; padding: 16px; box-shadow: var(--shadow); }
+  .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .sec-title { margin: 0; font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .sec-count { font-size: 11px; font-weight: 700; color: var(--subtle); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--divider); }
+  .row:last-child { border-bottom: none; padding-bottom: 2px; }
+  .row:first-of-type { padding-top: 2px; }
+  .left { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 12px; background: var(--blue-tint); color: var(--blue);
+    display: grid; place-items: center; font-weight: 800; font-size: 13px; flex-shrink: 0;
+  }
+  .avatar.ok { background: var(--ok-bg); color: var(--ok); }
+  .avatar.bad { background: var(--bad-bg); color: var(--bad); }
+  .name-block { min-width: 0; }
+  .title { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .amt { font-weight: 800; font-size: 14.5px; white-space: nowrap; }
+  .badge-pos { color: var(--ok); background: var(--ok-bg); padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 800; }
+  .badge-neg { color: var(--bad); background: var(--bad-bg); padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 800; }
+  .badge-zero { color: var(--muted); background: var(--soft); padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .btn-upi {
+    text-decoration: none; background: var(--ok); color: #FFFFFF; font-size: 11.5px;
+    font-weight: 800; padding: 7px 12px; border-radius: 999px; white-space: nowrap;
+  }
+  .settled-banner { display: flex; align-items: center; gap: 10px; background: var(--ok-bg); color: var(--ok); border-radius: 14px; padding: 12px 14px; font-size: 13px; font-weight: 700; }
+  .info-note { background: var(--soft); border: 1px solid var(--border); border-radius: 16px; padding: 11px 13px; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+  .info-note strong { color: var(--ink); }
+  .footer { text-align: center; font-size: 11.5px; color: var(--subtle); padding-top: 4px; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(16px);
+    background: #11142B; color: #fff; padding: 9px 16px; border-radius: 999px;
+    font-size: 12px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease; z-index: 40;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 </style>
 </head>
 <body>
 <div class="wrap" id="app">
-  <div class="card"><h1>Loading Split Summary...</h1></div>
+  <div class="card"><div class="title">Loading Split Summary...</div></div>
 </div>
+<div class="toast" id="toast"></div>
+
 <script>
-(async function() {
+(async function () {
   const MAX_HASH_LEN = 32768;
   const MAX_DECOMPRESSED_BYTES = 262144;
   const UPI_REGEX = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
+  const ID_REGEX = /^[A-Za-z0-9_-]{8,64}$/;
   const app = document.getElementById('app');
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const rawHash = (location.hash || '').replace(/^#/, '').trim();
-  if (!rawHash) {
-    app.innerHTML = '<div class="card"><h1>LedgeKit Split Viewer</h1><p class="meta">Open a shared LedgeKit Split Bill link to view expenses and settlements here. All data stays privately inside the link — nothing is stored on any server.</p></div>';
-    return;
+  const toastEl = document.getElementById('toast');
+
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtINR = n => '₹' + Math.round(Number(n || 0)).toLocaleString('en-IN');
+  const initials = name => {
+    const parts = String(name || '?').trim().split(/\s+/);
+    return (parts[0]?.[0] || '?').toUpperCase() + (parts[1]?.[0] || '').toUpperCase();
+  };
+
+  function b64UrlToBytes(str) {
+    const b64 = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
+    return Uint8Array.from(atob(b64), c => c.charCodeAt(0));
   }
-  try {
-    if (rawHash.length > MAX_HASH_LEN) {
-      throw new Error('Split link payload exceeds maximum allowed size.');
-    }
-    const b64 = rawHash.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((rawHash.length + 3) % 4);
-    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+
+  function bytesToB64Url(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  let currentTheme = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  let activeMemberFilter = 'ALL';
+  let state = { group: null, rawSnapshotHash: '', isLive: false, updatedAt: null, liveParams: null };
+
+  async function gunzipToString(bytes) {
     const ds = new DecompressionStream('gzip');
     const reader = new Blob([bytes]).stream().pipeThrough(ds).getReader();
     const chunks = [];
@@ -58,20 +208,61 @@
       const { value, done } = await reader.read();
       if (done) break;
       totalBytes += value.byteLength;
-      if (totalBytes > MAX_DECOMPRESSED_BYTES) {
-        throw new Error('Decompressed split payload exceeds safety limit.');
-      }
+      if (totalBytes > MAX_DECOMPRESSED_BYTES) throw new Error('Decompressed split payload exceeds safety limit.');
       chunks.push(value);
     }
     const merged = new Uint8Array(totalBytes);
     let offset = 0;
     for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
-    const text = new TextDecoder('utf-8').decode(merged);
-    const g = JSON.parse(text);
-    if (!g || typeof g !== 'object') {
-      throw new Error('Invalid split payload format.');
-    }
+    return new TextDecoder('utf-8').decode(merged);
+  }
 
+  async function gzipStringToB64Url(str) {
+    const cs = new CompressionStream('gzip');
+    const reader = new Blob([new TextEncoder().encode(str)]).stream().pipeThrough(cs).getReader();
+    const chunks = [];
+    let total = 0;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      chunks.push(value);
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
+    return bytesToB64Url(merged);
+  }
+
+  async function fetchLiveGroup(splitId, apiOrigin, keyB64Url) {
+    const cleanApi = apiOrigin.replace(/\/+$/, '');
+    if (!/^https:\/\//i.test(cleanApi)) throw new Error('Live API URL must use HTTPS.');
+    if (!ID_REGEX.test(splitId)) throw new Error('Invalid live split ID.');
+
+    const resp = await fetch(`${cleanApi}/v1/splits/${encodeURIComponent(splitId)}`, { cache: 'no-store' });
+    if (!resp.ok) {
+      throw new Error(resp.status === 404 ? 'This live split link has expired or does not exist.' : `Could not fetch live split (HTTP ${resp.status}).`);
+    }
+    const body = await resp.json();
+    if (!body || typeof body.payload !== 'string') throw new Error('Malformed live split payload.');
+
+    const keyBytes = b64UrlToBytes(keyB64Url);
+    const cryptoKey = await crypto.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, ['decrypt']);
+    const rawBlob = b64UrlToBytes(body.payload);
+    if (rawBlob.length <= 12) throw new Error('Encrypted payload is too short.');
+    const iv = rawBlob.slice(0, 12);
+    const cipher = rawBlob.slice(12);
+    const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, cryptoKey, cipher);
+    const plainText = new TextDecoder('utf-8').decode(plainBuf);
+    const g = JSON.parse(plainText);
+    if (!g || typeof g !== 'object') throw new Error('Invalid split JSON.');
+
+    let importHash = '';
+    try { importHash = await gzipStringToB64Url(plainText); } catch (_) { importHash = ''; }
+    return { group: g, updatedAt: body.updatedAt || null, importHash };
+  }
+
+  function computeSplit(g) {
     const validUpi = (typeof g.upiId === 'string' && UPI_REGEX.test(g.upiId.trim())) ? g.upiId.trim() : '';
     const members = Array.isArray(g.members) && g.members.length ? g.members.slice(0, 100) : ['You'];
     const expenses = Array.isArray(g.expenses) ? g.expenses.slice(0, 500) : [];
@@ -114,55 +305,245 @@
       if (to) net[to] = (net[to] || 0) - amt;
     }
 
-    const debtors = Object.entries(net).filter(([,v]) => v < -0.5).map(([k,v]) => [k, -v]).sort((a,b) => b[1]-a[1]);
-    const creditors = Object.entries(net).filter(([,v]) => v > 0.5).map(([k,v]) => [k, v]).sort((a,b) => b[1]-a[1]);
+    const debtors = Object.entries(net).filter(([, v]) => v < -0.5).map(([k, v]) => [k, -v]).sort((a, b) => b[1] - a[1]);
+    const creditors = Object.entries(net).filter(([, v]) => v > 0.5).map(([k, v]) => [k, v]).sort((a, b) => b[1] - a[1]);
     const transfers = [];
     let di = 0, ci = 0;
     while (di < debtors.length && ci < creditors.length) {
       const pay = Math.min(debtors[di][1], creditors[ci][1]);
       if (pay >= 0.5) transfers.push({ from: debtors[di][0], to: creditors[ci][0], amount: pay });
-      debtors[di][1] -= pay; creditors[ci][1] -= pay;
+      debtors[di][1] -= pay;
+      creditors[ci][1] -= pay;
       if (debtors[di][1] < 0.5) di++;
       if (creditors[ci][1] < 0.5) ci++;
     }
+    return { validUpi, cleanMembers, expenses, paid, net, total, transfers };
+  }
 
-    const transfersHtml = transfers.length === 0
-      ? '<div class="pos">✅ All settled! Everyone is square.</div>'
-      : transfers.map(t => {
-          const upiBtn = validUpi
-            ? `<a class="btn" href="upi://pay?pa=${encodeURIComponent(validUpi)}&pn=${encodeURIComponent(g.name || 'Split')}&am=${t.amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(g.name || 'Split')}">Pay via UPI</a>`
+  function render() {
+    document.documentElement.setAttribute('data-theme', currentTheme);
+    const group = state.group;
+    const data = computeSplit(group);
+    const perPerson = data.cleanMembers.length ? data.total / data.cleanMembers.length : 0;
+    const filteredTransfers = activeMemberFilter === 'ALL'
+      ? data.transfers
+      : data.transfers.filter(t => t.from === activeMemberFilter || t.to === activeMemberFilter);
+    const filteredExpenses = activeMemberFilter === 'ALL'
+      ? data.expenses
+      : data.expenses.filter(e => String(e.paidBy || '').trim() === activeMemberFilter);
+
+    const updatedLabel = state.updatedAt
+      ? 'Updated ' + new Date(state.updatedAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+      : '';
+
+    const transfersHtml = filteredTransfers.length === 0
+      ? `<div class="settled-banner">✓ ${data.transfers.length === 0 ? 'All settled! Everyone is square.' : 'No pending transfers for ' + esc(activeMemberFilter) + '.'}</div>`
+      : filteredTransfers.map(t => {
+          const upiBtn = data.validUpi
+            ? `<a class="btn-upi" href="upi://pay?pa=${encodeURIComponent(data.validUpi)}&pn=${encodeURIComponent(group.name || 'Split')}&am=${t.amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(group.name || 'Split')}">Pay UPI</a>`
             : '';
-          return `<div class="row"><div><strong>${esc(t.from)}</strong> → <strong>${esc(t.to)}</strong></div><div class="amt">₹${Math.round(t.amount)}${upiBtn}</div></div>`;
+          return `
+            <div class="row">
+              <div class="left">
+                <div class="avatar bad">${esc(initials(t.from))}</div>
+                <div class="name-block">
+                  <div class="title">${esc(t.from)} → ${esc(t.to)}</div>
+                  <div class="sub">Pending settlement</div>
+                </div>
+              </div>
+              <div class="right">
+                <span class="amt tnum">${fmtINR(t.amount)}</span>
+                ${upiBtn}
+              </div>
+            </div>`;
         }).join('');
 
-    const balancesHtml = Object.keys(net).map(m => {
-      const v = net[m] || 0;
-      const cls = v > 0.5 ? 'pos' : (v < -0.5 ? 'neg' : 'zero');
-      const sign = v > 0.5 ? '+' : '';
-      return `<div class="row"><span>${esc(m)} <span class="meta">(paid ₹${Math.round(paid[m] || 0)})</span></span><span class="${cls}">${sign}₹${Math.round(v)}</span></div>`;
+    const balancesHtml = Object.keys(data.net).map(m => {
+      const v = data.net[m] || 0;
+      const badgeCls = v > 0.5 ? 'badge-pos' : (v < -0.5 ? 'badge-neg' : 'badge-zero');
+      const avCls = v > 0.5 ? 'ok' : (v < -0.5 ? 'bad' : '');
+      const label = v > 0.5 ? '+' + fmtINR(v) : (v < -0.5 ? '-' + fmtINR(Math.abs(v)) : 'Settled');
+      return `
+        <div class="row">
+          <div class="left">
+            <div class="avatar ${avCls}">${esc(initials(m))}</div>
+            <div class="name-block">
+              <div class="title">${esc(m)}</div>
+              <div class="sub tnum">Paid ${fmtINR(data.paid[m] || 0)}</div>
+            </div>
+          </div>
+          <div class="right"><span class="${badgeCls} tnum">${label}</span></div>
+        </div>`;
     }).join('');
 
-    const expensesHtml = expenses.length === 0
-      ? '<div class="meta">No expenses yet.</div>'
-      : expenses.map(e => {
-          const d = e.dateMillis ? new Date(e.dateMillis).toLocaleDateString('en-IN', { day:'2-digit', month:'short' }) : '';
-          return `<div class="row"><div><div class="title">${esc(e.title)}</div><div class="sub">Paid by ${esc(e.paidBy)}${d ? ' • ' + esc(d) : ''}</div></div><div class="amt">₹${Math.round(Number(e.amount || 0))}</div></div>`;
+    const expensesHtml = filteredExpenses.length === 0
+      ? `<div class="sub" style="padding:8px 0;">No expenses yet.</div>`
+      : filteredExpenses.map(e => {
+          const d = e.dateMillis ? new Date(e.dateMillis).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '';
+          return `
+            <div class="row">
+              <div class="left">
+                <div class="avatar">${esc(initials(e.title || 'E'))}</div>
+                <div class="name-block">
+                  <div class="title">${esc(e.title || 'Expense')}</div>
+                  <div class="sub">Paid by ${esc(e.paidBy || 'Member')}${d ? ' · ' + esc(d) : ''}</div>
+                </div>
+              </div>
+              <div class="right"><span class="amt tnum">${fmtINR(e.amount)}</span></div>
+            </div>`;
         }).join('');
 
     app.innerHTML = `
-      <div class="card">
-        <h1>🧾 ${esc(g.name || 'Split Bill')}</h1>
-        <div class="meta">${members.length} members • ${expenses.length} expenses${validUpi ? ' • UPI: ' + esc(validUpi) : ''}</div>
-        <div class="total">₹${Math.round(total)}</div>
-        <a class="btn-app" href="ledgekit://split?d=${encodeURIComponent(rawHash)}">Open / Import in LedgeKit App</a>
+      <div class="topbar">
+        <div class="brand">
+          <span class="brand-mark">L</span>
+          <span>LedgeKit Split</span>
+        </div>
+        <div class="topbar-right">
+          <span class="pill-tag ${state.isLive ? 'live' : ''}">${state.isLive ? '● Live Sync' : 'Private Snapshot'}</span>
+          ${state.isLive ? '<button type="button" class="icon-btn" id="btn-refresh" title="Refresh latest">↻</button>' : ''}
+          <button type="button" class="icon-btn" id="btn-theme" title="Toggle theme">${currentTheme === 'light' ? '🌙' : '☀️'}</button>
+        </div>
       </div>
-      <div class="card"><h2>Who Owes Whom</h2>${transfersHtml}</div>
-      <div class="card"><h2>Member Balances</h2>${balancesHtml}</div>
-      <div class="card"><h2>Expenses</h2>${expensesHtml}</div>
-      <div class="footer">Shared via LedgeKit • Zero-Server Private Link</div>
+
+      <section class="hero">
+        <div class="hero-head">
+          <div>
+            <h1 class="hero-title">${esc(group.name || 'Split Bill')}</h1>
+            <div class="hero-sub">${data.cleanMembers.length} members · ${data.expenses.length} expense${data.expenses.length === 1 ? '' : 's'}${updatedLabel ? ' · ' + esc(updatedLabel) : ''}</div>
+          </div>
+          <span class="status-pill">${data.transfers.length === 0 ? 'All Settled' : data.transfers.length + ' Pending'}</span>
+        </div>
+
+        <div>
+          <div class="hero-total-label">Total Group Spend</div>
+          <div class="hero-total tnum">${fmtINR(data.total)}</div>
+        </div>
+
+        <div class="hero-grid">
+          <div class="hero-stat"><div class="hero-stat-lbl">Per Person</div><div class="hero-stat-val tnum">${fmtINR(perPerson)}</div></div>
+          <div class="hero-stat"><div class="hero-stat-lbl">Members</div><div class="hero-stat-val tnum">${data.cleanMembers.length}</div></div>
+          <div class="hero-stat"><div class="hero-stat-lbl">Expenses</div><div class="hero-stat-val tnum">${data.expenses.length}</div></div>
+        </div>
+
+        ${data.validUpi ? `
+          <div class="upi-bar">
+            <span class="upi-id">UPI: ${esc(data.validUpi)}</span>
+            <button type="button" class="btn-copy-upi" id="btn-copy-upi">Copy UPI</button>
+          </div>
+        ` : ''}
+
+        ${state.rawSnapshotHash ? `
+          <a class="btn-app" href="ledgekit://split?d=${encodeURIComponent(state.rawSnapshotHash)}">Open / Import in LedgeKit App</a>
+        ` : ''}
+      </section>
+
+      <div class="filter-row">
+        <button type="button" class="chip ${activeMemberFilter === 'ALL' ? 'active' : ''}" data-filter="ALL">All Members</button>
+        ${data.cleanMembers.map(m => `<button type="button" class="chip ${activeMemberFilter === m ? 'active' : ''}" data-filter="${esc(m)}">${esc(m)}</button>`).join('')}
+      </div>
+
+      <section class="card">
+        <div class="sec-head"><h2 class="sec-title">Who Owes Whom</h2><span class="sec-count">${filteredTransfers.length} transfer${filteredTransfers.length === 1 ? '' : 's'}</span></div>
+        ${transfersHtml}
+      </section>
+
+      <section class="card">
+        <div class="sec-head"><h2 class="sec-title">Member Balances</h2><span class="sec-count">Net position</span></div>
+        ${balancesHtml}
+      </section>
+
+      <section class="card">
+        <div class="sec-head"><h2 class="sec-title">Expenses</h2><span class="sec-count">${filteredExpenses.length} item${filteredExpenses.length === 1 ? '' : 's'}</span></div>
+        ${expensesHtml}
+      </section>
+
+      <div class="info-note">
+        ${state.isLive
+          ? '<strong>End-to-End Encrypted Live Link:</strong> Updates automatically whenever expenses change in LedgeKit. Your decryption key stays inside this link and is never sent to any server.'
+          : '<strong>Zero-Server Private Snapshot:</strong> All trip details stay privately inside this link. For auto-updating links, enable Live Sync in LedgeKit Split Share.'}
+      </div>
+
+      <div class="footer">Shared via LedgeKit · ${state.isLive ? 'E2E Encrypted Live Link' : 'Zero-Server Private Link'}</div>
     `;
+
+    document.getElementById('btn-theme').onclick = () => {
+      currentTheme = currentTheme === 'light' ? 'dark' : 'light';
+      render();
+    };
+
+    const refreshBtn = document.getElementById('btn-refresh');
+    if (refreshBtn && state.liveParams) {
+      refreshBtn.onclick = async () => {
+        try {
+          showToast('Refreshing...');
+          const fresh = await fetchLiveGroup(state.liveParams.id, state.liveParams.api, state.liveParams.key);
+          state.group = fresh.group;
+          state.updatedAt = fresh.updatedAt;
+          state.rawSnapshotHash = fresh.importHash;
+          render();
+          showToast('Up to date');
+        } catch (e) {
+          showToast(e.message || 'Refresh failed');
+        }
+      };
+    }
+
+    const copyBtn = document.getElementById('btn-copy-upi');
+    if (copyBtn) {
+      copyBtn.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(data.validUpi);
+          showToast('UPI ID copied');
+        } catch (_) {
+          showToast(data.validUpi);
+        }
+      };
+    }
+
+    document.querySelectorAll('[data-filter]').forEach(btn => {
+      btn.onclick = () => {
+        activeMemberFilter = btn.getAttribute('data-filter') || 'ALL';
+        render();
+      };
+    });
+  }
+
+  try {
+    const params = new URLSearchParams(location.search);
+    const liveId = (params.get('id') || '').trim();
+    const liveApi = (params.get('api') || '').trim();
+    const rawHash = (location.hash || '').replace(/^#/, '').trim();
+
+    if (liveId && liveApi && rawHash.startsWith('k=')) {
+      const keyB64Url = rawHash.slice(2).split('&')[0].trim();
+      const loaded = await fetchLiveGroup(liveId, liveApi, keyB64Url);
+      state = {
+        group: loaded.group,
+        rawSnapshotHash: loaded.importHash,
+        isLive: true,
+        updatedAt: loaded.updatedAt,
+        liveParams: { id: liveId, api: liveApi, key: keyB64Url }
+      };
+      render();
+      return;
+    }
+
+    if (!rawHash) {
+      document.documentElement.setAttribute('data-theme', currentTheme);
+      app.innerHTML = `<div class="card"><h1 style="margin:0 0 6px;font-size:20px;">LedgeKit Split Viewer</h1><p class="sub" style="font-size:13px;line-height:1.5;">Open a shared LedgeKit Split Bill link to view expenses and settlements here. Supports both Live Encrypted links and Zero-Server Private Snapshot links.</p></div>`;
+      return;
+    }
+
+    if (rawHash.length > MAX_HASH_LEN) throw new Error('Split link payload exceeds maximum allowed size.');
+    const text = await gunzipToString(b64UrlToBytes(rawHash));
+    const g = JSON.parse(text);
+    if (!g || typeof g !== 'object') throw new Error('Invalid split payload format.');
+    state = { group: g, rawSnapshotHash: rawHash, isLive: false, updatedAt: null, liveParams: null };
+    render();
   } catch (err) {
-    app.innerHTML = `<div class="card"><h1>Could not read split link</h1><p class="err">${esc(err.message)}</p></div>`;
+    document.documentElement.setAttribute('data-theme', currentTheme);
+    app.innerHTML = `<div class="card"><h2 class="sec-title">Could not read split link</h2><p style="color:var(--bad);font-size:13px;margin:8px 0 0;">${esc(err.message)}</p></div>`;
   }
 })();
 </script>

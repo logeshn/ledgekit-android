@@ -251,6 +251,7 @@ object SplitBillsStore {
         return withContext(Dispatchers.IO) {
             val db = AppDatabase.getInstance(appCtx)
             upsertGroupInTx(db, group)
+            SplitLiveSyncClient.syncGroupIfLiveEnabled(appCtx, group)
             readAllGroupsFromRoom(db.secondaryDao())
         }
     }
@@ -589,7 +590,7 @@ h2{font-size:14px;text-transform:uppercase;letter-spacing:.6px;color:#818CF8;mar
         }.getOrDefault(emptyList())
     }
 
-    private fun groupToJson(g: SplitGroup): JSONObject {
+    internal fun groupToJson(g: SplitGroup): JSONObject {
         return JSONObject().apply {
             put("id", g.id)
             put("name", g.name)
