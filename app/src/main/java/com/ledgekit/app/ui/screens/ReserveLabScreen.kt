@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
@@ -548,6 +549,7 @@ internal fun ReserveLabTabContent(
     autoSyncFuelLog: Boolean = true,
     existingFuelEntryIds: Set<String> = emptySet(),
     onDeleteEvent: (eventId: String) -> Unit,
+    onEditCard: (reserveEvent: ReserveLabEvent?, fillEvent: ReserveLabEvent?) -> Unit = { _, _ -> },
     onCopyFillToFuelLog: (ReserveLabEvent) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1075,6 +1077,7 @@ internal fun ReserveLabTabContent(
                                 currencySymbol = currencySymbol,
                                 formattedDate = dateFmt.format(Date(resEvent.timestampMs)),
                                 isSynced = fillEvent.copiedToFuelLogId != null && fillEvent.copiedToFuelLogId in existingFuelEntryIds,
+                                onEdit = { onEditCard(resEvent, fillEvent) },
                                 onDeleteBoth = {
                                     onDeleteEvent(fillEvent.id)
                                     onDeleteEvent(resEvent.id)
@@ -1098,6 +1101,13 @@ internal fun ReserveLabTabContent(
                                 },
                                 isCopiedToFuelLog = single.copiedToFuelLogId != null && single.copiedToFuelLogId in existingFuelEntryIds,
                                 onCopyToFuelLog = { onCopyFillToFuelLog(single) },
+                                onEdit = {
+                                    if (single.type == ReserveLabEventType.RESERVE_HIT) {
+                                        onEditCard(single, null)
+                                    } else {
+                                        onEditCard(null, single)
+                                    }
+                                },
                                 onDelete = { onDeleteEvent(single.id) }
                             )
                         }
@@ -1325,6 +1335,7 @@ private fun ReserveLabEventCard(
     isCopiedToFuelLog: Boolean,
     onToggleExclude: () -> Unit,
     onCopyToFuelLog: () -> Unit,
+    onEdit: () -> Unit = {},
     onDelete: () -> Unit
 ) {
     val isReserve = event.type == ReserveLabEventType.RESERVE_HIT
@@ -1533,16 +1544,23 @@ private fun ReserveLabEventCard(
                     Spacer(Modifier.width(1.dp))
                 }
 
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Delete event",
-                        tint = LabBadRed,
-                        modifier = Modifier.size(17.dp)
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Edit event",
+                            tint = pal.t2,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = "Delete event",
+                            tint = LabBadRed,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
                 }
             }
         }
@@ -1633,6 +1651,7 @@ private fun PairedReserveLabCard(
     currencySymbol: String,
     formattedDate: String,
     isSynced: Boolean,
+    onEdit: () -> Unit = {},
     onDeleteBoth: () -> Unit,
     onCopyToFuelLog: () -> Unit,
     isExcluded: Boolean
@@ -1663,16 +1682,32 @@ private fun PairedReserveLabCard(
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium
                 )
-                IconButton(
-                    onClick = onDeleteBoth,
-                    modifier = Modifier.size(28.dp)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Delete paired event",
-                        tint = LabBadRed.copy(alpha = 0.8f),
-                        modifier = Modifier.size(18.dp)
-                    )
+                    IconButton(
+                        onClick = onEdit,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Edit paired event",
+                            tint = pal.t2,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onDeleteBoth,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = "Delete paired event",
+                            tint = LabBadRed.copy(alpha = 0.8f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
@@ -1864,30 +1899,60 @@ internal fun AddReserveLabEventDialog(
     lastKnownOdo: Double?,
     currencySymbol: String,
     initialAutoSyncFuelLog: Boolean,
+    initialReserveEvent: ReserveLabEvent? = null,
+    initialFillEvent: ReserveLabEvent? = null,
     onDismiss: () -> Unit,
     onSave: (List<ReserveLabEvent>, Boolean) -> Unit
 ) {
-    var mode by remember { mutableStateOf(LabLogMode.BOTH) }
-    var odoInput by remember { mutableStateOf("") }
-    var fillOdoInput by remember { mutableStateOf("") }
-    var showDiffBunkOdo by remember { mutableStateOf(false) }
-    var amountInput by remember { mutableStateOf("") }
-    var priceInput by remember {
-        mutableStateOf(if (defaultPricePerLiter > 0.0) String.format(Locale.US, "%.2f", defaultPricePerLiter) else "108.03")
+    val isEditing = initialReserveEvent != null || initialFillEvent != null
+    val baseEvent = initialReserveEvent ?: initialFillEvent
+    val initialMode = when {
+        initialReserveEvent != null && initialFillEvent != null -> LabLogMode.BOTH
+        initialReserveEvent != null -> LabLogMode.RESERVE
+        initialFillEvent != null -> LabLogMode.FILL
+        else -> LabLogMode.BOTH
     }
-    var litersInput by remember { mutableStateOf("") }
-    var cityInput by remember { mutableStateOf("") }
-    var noteInput by remember { mutableStateOf("") }
+    fun fmtOdoInit(v: Double?): String = if (v == null || v <= 0.0) "" else {
+        if (v % 1.0 == 0.0) String.format(Locale.US, "%.0f", v) else String.format(Locale.US, "%.1f", v)
+    }
+
+    var mode by remember { mutableStateOf(initialMode) }
+    var odoInput by remember { mutableStateOf(fmtOdoInit(baseEvent?.odometerKm)) }
+    var fillOdoInput by remember { mutableStateOf(fmtOdoInit(initialFillEvent?.odometerKm ?: baseEvent?.odometerKm)) }
+    var showDiffBunkOdo by remember {
+        mutableStateOf(
+            initialReserveEvent != null &&
+                initialFillEvent != null &&
+                initialReserveEvent.odometerKm != initialFillEvent.odometerKm
+        )
+    }
+    var amountInput by remember {
+        mutableStateOf(initialFillEvent?.amountInr?.takeIf { it > 0.0 }?.let { String.format(Locale.US, "%.0f", it) } ?: "")
+    }
+    var priceInput by remember {
+        val initPrice = initialFillEvent?.pricePerLiter?.takeIf { it > 0.0 } ?: defaultPricePerLiter
+        mutableStateOf(if (initPrice > 0.0) String.format(Locale.US, "%.2f", initPrice) else "108.03")
+    }
+    var litersInput by remember {
+        mutableStateOf(initialFillEvent?.liters?.takeIf { it > 0.0 }?.let { String.format(Locale.US, "%.2f", it) } ?: "")
+    }
+    var cityInput by remember { mutableStateOf(initialFillEvent?.city?.ifBlank { initialReserveEvent?.city } ?: initialReserveEvent?.city.orEmpty()) }
+    var noteInput by remember { mutableStateOf(initialFillEvent?.note?.ifBlank { initialReserveEvent?.note } ?: initialReserveEvent?.note.orEmpty()) }
     var tagsExpanded by remember { mutableStateOf(false) }
 
-    var syncToFuelLog by remember { mutableStateOf(initialAutoSyncFuelLog) }
-    var loadTag by remember { mutableStateOf(LapLoadTag.SINGLE) }
-    var terrainTag by remember { mutableStateOf(LapTerrainTag.FLAT) }
-    var routeTag by remember { mutableStateOf(LapRouteTag.CITY) }
-    var triggerTag by remember { mutableStateOf(ReserveTriggerTag.NORMAL) }
+    var syncToFuelLog by remember { mutableStateOf(if (isEditing) false else initialAutoSyncFuelLog) }
+    var loadTag by remember { mutableStateOf(baseEvent?.loadTag ?: LapLoadTag.SINGLE) }
+    var terrainTag by remember { mutableStateOf(baseEvent?.terrainTag ?: LapTerrainTag.FLAT) }
+    var routeTag by remember { mutableStateOf(baseEvent?.routeTag ?: LapRouteTag.CITY) }
+    var triggerTag by remember { mutableStateOf(baseEvent?.triggerTag ?: ReserveTriggerTag.NORMAL) }
 
     // Custom LedgeKit Date & Time Picker state
-    val initCal = remember { Calendar.getInstance() }
+    val initCal = remember {
+        Calendar.getInstance().apply {
+            val ts = baseEvent?.timestampMs
+            if (ts != null && ts > 0L) timeInMillis = ts
+        }
+    }
     var selYear by remember { mutableIntStateOf(initCal.get(Calendar.YEAR)) }
     var selMonth by remember { mutableIntStateOf(initCal.get(Calendar.MONTH)) }
     var selDay by remember { mutableIntStateOf(initCal.get(Calendar.DAY_OF_MONTH)) }
@@ -1949,7 +2014,7 @@ internal fun AddReserveLabEventDialog(
                 // Header
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Log fuel event",
+                        text = if (isEditing) "Edit fuel event" else "Log fuel event",
                         color = pal.t1,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold
@@ -2311,6 +2376,7 @@ internal fun AddReserveLabEventDialog(
                             if (includeReserve) {
                                 eventsToSave.add(
                                     ReserveLabEvent(
+                                        id = initialReserveEvent?.id ?: java.util.UUID.randomUUID().toString(),
                                         vehicleName = vehicleName,
                                         type = ReserveLabEventType.RESERVE_HIT,
                                         odometerKm = odoVal,
@@ -2327,6 +2393,7 @@ internal fun AddReserveLabEventDialog(
                             if (includeFill && fillOdoVal != null) {
                                 eventsToSave.add(
                                     ReserveLabEvent(
+                                        id = initialFillEvent?.id ?: java.util.UUID.randomUUID().toString(),
                                         vehicleName = vehicleName,
                                         type = ReserveLabEventType.FILL_UP,
                                         odometerKm = fillOdoVal,
@@ -2339,7 +2406,8 @@ internal fun AddReserveLabEventDialog(
                                         loadTag = loadTag,
                                         terrainTag = terrainTag,
                                         routeTag = routeTag,
-                                        triggerTag = triggerTag
+                                        triggerTag = triggerTag,
+                                        copiedToFuelLogId = initialFillEvent?.copiedToFuelLogId
                                     )
                                 )
                             }
@@ -2351,10 +2419,14 @@ internal fun AddReserveLabEventDialog(
                         modifier = Modifier.weight(1.25f).height(44.dp)
                     ) {
                         Text(
-                            text = when (mode) {
-                                LabLogMode.BOTH -> "Save both"
-                                LabLogMode.RESERVE -> "Save reserve"
-                                LabLogMode.FILL -> "Save fill-up"
+                            text = if (isEditing) {
+                                if (mode == LabLogMode.BOTH) "Update both" else "Update"
+                            } else {
+                                when (mode) {
+                                    LabLogMode.BOTH -> "Save both"
+                                    LabLogMode.RESERVE -> "Save reserve"
+                                    LabLogMode.FILL -> "Save fill-up"
+                                }
                             },
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold

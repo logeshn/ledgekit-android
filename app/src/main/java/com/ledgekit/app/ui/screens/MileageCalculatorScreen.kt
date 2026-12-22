@@ -101,6 +101,7 @@ fun MileageCalculatorScreen(
     var labLiveOdoInput by rememberSaveable { mutableStateOf("") }
     var labAutoSyncFuelLog by remember { mutableStateOf(true) }
     var showAddLabEventDialog by remember { mutableStateOf(false) }
+    var editingLabPair by remember { mutableStateOf<Pair<ReserveLabEvent?, ReserveLabEvent?>?>(null) }
     LaunchedEffect(Unit) {
         showGuide = !WalkthroughPrefs.hasSeenSuspend(context, "mileage_calculator")
         val loadedProfiles = MileageStore.loadVehicleProfilesSuspend(context)
@@ -1104,6 +1105,9 @@ fun MileageCalculatorScreen(
                         labEvents = ReserveLabStore.deleteEvent(context, eventId)
                         Toast.makeText(context, "Reserve Lab event deleted", Toast.LENGTH_SHORT).show()
                     },
+                    onEditCard = { resEv, fillEv ->
+                        editingLabPair = resEv to fillEv
+                    },
                     onCopyFillToFuelLog = { fillEvent ->
                         scope.launch {
                             val newEntry = ReserveLabStore.toFuelFillEntry(fillEvent, labEvents)
@@ -1203,6 +1207,30 @@ fun MileageCalculatorScreen(
         adaptingMetric = adaptingMetric,
         onDismissAdaptingMetric = { adaptingMetric = null }
     )
+
+    val activeEditPair = editingLabPair
+    if (activeEditPair != null) {
+        val lastLabOdo = labEvents
+            .filter { it.vehicleName.equals(selectedVehicle, ignoreCase = true) }
+            .maxOfOrNull { it.odometerKm }
+        AddReserveLabEventDialog(
+            pal = pal,
+            vehicleName = selectedVehicle,
+            defaultPricePerLiter = MileageStore.getLastFuelPrice(context),
+            lastKnownOdo = lastLabOdo,
+            currencySymbol = currencySymbol,
+            initialAutoSyncFuelLog = false,
+            initialReserveEvent = activeEditPair.first,
+            initialFillEvent = activeEditPair.second,
+            onDismiss = { editingLabPair = null },
+            onSave = { updatedEvents, _ ->
+                val removeIds = setOfNotNull(activeEditPair.first?.id, activeEditPair.second?.id)
+                labEvents = ReserveLabStore.replaceEvents(context, removeIds, updatedEvents)
+                editingLabPair = null
+                Toast.makeText(context, "Updated Reserve Lab event", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
 
     if (showAddLabEventDialog) {
         val lastLabOdo = labEvents

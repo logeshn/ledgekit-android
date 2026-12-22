@@ -207,6 +207,16 @@ object ReserveLabStore {
         return next
     }
 
+    fun replaceEvents(
+        context: Context,
+        removeIds: Set<String>,
+        additions: List<ReserveLabEvent>
+    ): List<ReserveLabEvent> {
+        val next = loadEvents(context).filterNot { it.id in removeIds } + additions
+        saveEvents(context, next)
+        return next
+    }
+
     fun toggleLapExcluded(context: Context, endEventId: String, currentlyExcluded: Boolean): List<ReserveLabEvent> {
         val next = loadEvents(context).map { e ->
             if (e.id == endEventId) e.copy(excludedOverride = !currentlyExcluded) else e
