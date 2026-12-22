@@ -1485,6 +1485,8 @@ private fun TagPill(label: String, bg: Color, fg: Color) {
     }
 }
 
+private enum class LabLogMode { RESERVE, FILL, BOTH }
+
 @Composable
 internal fun AddReserveLabEventDialog(
     pal: MileagePalette,
@@ -1494,10 +1496,12 @@ internal fun AddReserveLabEventDialog(
     currencySymbol: String,
     initialAutoSyncFuelLog: Boolean,
     onDismiss: () -> Unit,
-    onSave: (ReserveLabEvent, Boolean) -> Unit
+    onSave: (List<ReserveLabEvent>, Boolean) -> Unit
 ) {
-    var eventType by remember { mutableStateOf(ReserveLabEventType.RESERVE_HIT) }
+    var mode by remember { mutableStateOf(LabLogMode.RESERVE) }
     var odoInput by remember { mutableStateOf("") }
+    var fillOdoInput by remember { mutableStateOf("") }
+    var fillOdoManuallyEdited by remember { mutableStateOf(false) }
     var amountInput by remember { mutableStateOf("") }
     var priceInput by remember {
         mutableStateOf(if (defaultPricePerLiter > 0.0) String.format(Locale.US, "%.2f", defaultPricePerLiter) else "108.03")
@@ -1511,6 +1515,9 @@ internal fun AddReserveLabEventDialog(
     var terrainTag by remember { mutableStateOf(LapTerrainTag.FLAT) }
     var routeTag by remember { mutableStateOf(LapRouteTag.CITY) }
     var triggerTag by remember { mutableStateOf(ReserveTriggerTag.NORMAL) }
+
+    val includeReserve = mode == LabLogMode.RESERVE || mode == LabLogMode.BOTH
+    val includeFill = mode == LabLogMode.FILL || mode == LabLogMode.BOTH
 
     fun recalcFromAmountAndPrice(amtStr: String, priceStr: String) {
         val a = amtStr.toDoubleOrNull()
@@ -1552,17 +1559,23 @@ internal fun AddReserveLabEventDialog(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = if (eventType == ReserveLabEventType.FILL_UP && syncToFuelLog) {
-                        val previewTitle = if (cityInput.isNotBlank()) "Petrol - ${cityInput.trim()}" else "Petrol - $vehicleName"
-                        "Saves to Reserve Lab, Fuel Log & Ledger ($previewTitle)."
-                    } else {
-                        "Log for $vehicleName. Reserve Hits anchor the next Fill-Up."
+                    text = when {
+                        mode == LabLogMode.BOTH && syncToFuelLog -> {
+                            val previewTitle = if (cityInput.isNotBlank()) "Petrol - ${cityInput.trim()}" else "Petrol - $vehicleName"
+                            "Logs Reserve Hit + Fill-Up together & syncs $previewTitle."
+                        }
+                        mode == LabLogMode.BOTH -> "Logs Reserve Hit + Fill-Up together in one step."
+                        includeFill && syncToFuelLog -> {
+                            val previewTitle = if (cityInput.isNotBlank()) "Petrol - ${cityInput.trim()}" else "Petrol - $vehicleName"
+                            "Saves to Reserve Lab, Fuel Log & Ledger ($previewTitle)."
+                        }
+                        else -> "Log for $vehicleName. Reserve Hits anchor the next Fill-Up."
                     },
                     color = pal.t2,
                     fontSize = 12.sp
                 )
 
-                // Type Toggle
+                // 3-Way Mode Toggle: Reserve | Fill-Up | Both
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1572,17 +1585,23 @@ internal fun AddReserveLabEventDialog(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     listOf(
-                        ReserveLabEventType.RESERVE_HIT to "Reserve Hit",
-                        ReserveLabEventType.FILL_UP to "Fill-Up"
-                    ).forEach { (type, lbl) ->
-                        val active = eventType == type
+                        LabLogMode.RESERVE to "Reserve",
+                        LabLogMode.FILL to "Fill-Up",
+                        LabLogMode.BOTH to "Both"
+                    ).forEach { (m, lbl) ->
+                        val active = mode == m
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = if (active) pal.s1 else Color.Transparent,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(38.dp)
-                                .clickable { eventType = type }
+                                .clickable {
+                                    mode = m
+                                    if (m == LabLogMode.BOTH && !fillOdoManuallyEdited) {
+                                        fillOdoInput = odoInput
+                                    }
+                                }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
@@ -1596,18 +1615,38 @@ internal fun AddReserveLabEventDialog(
                     }
                 }
 
-                // Odometer
+                // Primary Odometer (Reserve odo when Reserve or Both, Fill odo when Fill-Up)
                 OutlinedTextField(
                     value = odoInput,
-                    onValueChange = { odoInput = it },
-                    label = { Text("Odometer (km)") },
+                    onValueChange = {
+                        odoInput = it
+                        if (mode == LabLogMode.BOTH && !fillOdoManuallyEdited) {
+                            fillOdoInput = it
+                        }
+                    },
+                    label = { Text(if (mode == LabLogMode.BOTH) "Reserve Hit Odo (km)" else "Odometer (km)") },
                     placeholder = { Text(lastKnownOdo?.let { "Last: ${fmtInt(it)} km" } ?: "e.g. 74470") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                if (eventType == ReserveLabEventType.FILL_UP) {
+                if (mode == LabLogMode.BOTH) {
+                    OutlinedTextField(
+                        value = fillOdoInput,
+                        onValueChange = {
+                            fillOdoManuallyEdited = true
+                            fillOdoInput = it
+                        },
+                        label = { Text("Fill-Up Odo (km)") },
+                        placeholder = { Text("Same as reserve or bunk reading") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                if (includeFill) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1646,7 +1685,9 @@ internal fun AddReserveLabEventDialog(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                } else {
+                }
+
+                if (includeReserve) {
                     // Lap Context Tags for Reserve Hit
                     TagSelectorRow("Load", LapLoadTag.entries.map { it to it.label }, loadTag) { loadTag = it }
                     TagSelectorRow("Terrain", LapTerrainTag.entries.map { it to it.label }, terrainTag) { terrainTag = it }
@@ -1672,7 +1713,7 @@ internal fun AddReserveLabEventDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                if (eventType == ReserveLabEventType.FILL_UP) {
+                if (includeFill) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = pal.s2,
@@ -1707,10 +1748,15 @@ internal fun AddReserveLabEventDialog(
                 }
 
                 val odoVal = odoInput.toDoubleOrNull()
-                val fillValid = if (eventType == ReserveLabEventType.FILL_UP) {
+                val fillOdoVal = if (mode == LabLogMode.BOTH) {
+                    fillOdoInput.toDoubleOrNull()?.takeIf { it > 0.0 } ?: odoVal
+                } else {
+                    odoVal
+                }
+                val fillValid = if (includeFill) {
                     (amountInput.toDoubleOrNull() ?: 0.0) > 0.0 && (litersInput.toDoubleOrNull() ?: 0.0) > 0.0
                 } else true
-                val canSave = odoVal != null && odoVal > 0.0 && fillValid
+                val canSave = odoVal != null && odoVal > 0.0 && fillValid && (!includeFill || (fillOdoVal != null && fillOdoVal > 0.0))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1726,31 +1772,51 @@ internal fun AddReserveLabEventDialog(
                     Button(
                         onClick = {
                             if (!canSave || odoVal == null) return@Button
-                            onSave(
-                                ReserveLabEvent(
-                                    vehicleName = vehicleName,
-                                    type = eventType,
-                                    odometerKm = odoVal,
-                                    timestampMs = System.currentTimeMillis(),
-                                    amountInr = amountInput.toDoubleOrNull() ?: 0.0,
-                                    pricePerLiter = priceInput.toDoubleOrNull() ?: 0.0,
-                                    liters = litersInput.toDoubleOrNull() ?: 0.0,
-                                    city = cityInput.trim(),
-                                    note = noteInput.trim(),
-                                    loadTag = loadTag,
-                                    terrainTag = terrainTag,
-                                    routeTag = routeTag,
-                                    triggerTag = triggerTag
-                                ),
-                                syncToFuelLog
-                            )
+                            val now = System.currentTimeMillis()
+                            val eventsToSave = mutableListOf<ReserveLabEvent>()
+                            if (includeReserve) {
+                                eventsToSave.add(
+                                    ReserveLabEvent(
+                                        vehicleName = vehicleName,
+                                        type = ReserveLabEventType.RESERVE_HIT,
+                                        odometerKm = odoVal,
+                                        timestampMs = now,
+                                        city = cityInput.trim(),
+                                        note = noteInput.trim(),
+                                        loadTag = loadTag,
+                                        terrainTag = terrainTag,
+                                        routeTag = routeTag,
+                                        triggerTag = triggerTag
+                                    )
+                                )
+                            }
+                            if (includeFill && fillOdoVal != null) {
+                                eventsToSave.add(
+                                    ReserveLabEvent(
+                                        vehicleName = vehicleName,
+                                        type = ReserveLabEventType.FILL_UP,
+                                        odometerKm = fillOdoVal,
+                                        timestampMs = if (includeReserve) now + 1_000L else now,
+                                        amountInr = amountInput.toDoubleOrNull() ?: 0.0,
+                                        pricePerLiter = priceInput.toDoubleOrNull() ?: 0.0,
+                                        liters = litersInput.toDoubleOrNull() ?: 0.0,
+                                        city = cityInput.trim(),
+                                        note = noteInput.trim(),
+                                        loadTag = loadTag,
+                                        terrainTag = terrainTag,
+                                        routeTag = routeTag,
+                                        triggerTag = triggerTag
+                                    )
+                                )
+                            }
+                            onSave(eventsToSave, syncToFuelLog)
                         },
                         enabled = canSave,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = pal.blue),
                         modifier = Modifier.weight(1f).height(46.dp)
                     ) {
-                        Text("Save", fontWeight = FontWeight.SemiBold)
+                        Text(if (mode == LabLogMode.BOTH) "Save Both" else "Save", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

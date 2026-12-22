@@ -1216,11 +1216,15 @@ fun MileageCalculatorScreen(
             currencySymbol = currencySymbol,
             initialAutoSyncFuelLog = labAutoSyncFuelLog,
             onDismiss = { showAddLabEventDialog = false },
-            onSave = { newEvent, shouldSync ->
-                val updatedLab = ReserveLabStore.addEvent(context, newEvent)
+            onSave = { newEvents, shouldSync ->
+                var updatedLab = labEvents
+                newEvents.forEach { ev ->
+                    updatedLab = ReserveLabStore.addEvent(context, ev)
+                }
                 labEvents = updatedLab
                 showAddLabEventDialog = false
-                if (newEvent.type == ReserveLabEventType.FILL_UP) {
+                val newEvent = newEvents.firstOrNull { it.type == ReserveLabEventType.FILL_UP }
+                if (newEvent != null) {
                     labAutoSyncFuelLog = shouldSync
                     ReserveLabStore.saveAutoSyncFuelLog(context, shouldSync)
                     if (shouldSync) {
