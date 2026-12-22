@@ -38,6 +38,9 @@ import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.FuelEntryMetrics
 import com.ledgekit.app.data.FuelFillEntry
 import com.ledgekit.app.data.MileageStore
+import com.ledgekit.app.data.ReserveBaselineMode
+import com.ledgekit.app.data.ReserveLabEvent
+import com.ledgekit.app.data.ReserveLabStore
 import com.ledgekit.app.data.OdometerScanResult
 import com.ledgekit.app.data.OdometerScanner
 import com.ledgekit.app.data.TransactionEntity
@@ -90,12 +93,23 @@ fun MileageCalculatorScreen(
     var showEditVehicleDialog by remember { mutableStateOf(false) }
     var showGuide by remember { mutableStateOf(false) }
     var entries by remember { mutableStateOf<List<FuelFillEntry>>(emptyList()) }
+    var labEvents by remember { mutableStateOf<List<ReserveLabEvent>>(emptyList()) }
+    var labBaselineMode by remember { mutableStateOf(ReserveBaselineMode.ROLLING_3) }
+    var labCustomRateInput by rememberSaveable { mutableStateOf("") }
+    var labLiveOdoInput by rememberSaveable { mutableStateOf("") }
+    var showAddLabEventDialog by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         showGuide = !WalkthroughPrefs.hasSeenSuspend(context, "mileage_calculator")
         val loadedProfiles = MileageStore.loadVehicleProfilesSuspend(context)
         val loadedEntries = MileageStore.loadEntriesSuspend(context)
         vehicleProfiles = loadedProfiles
         entries = loadedEntries
+        labEvents = ReserveLabStore.loadEvents(context)
+        labBaselineMode = ReserveLabStore.loadBaselineMode(context)
+        val savedCustom = ReserveLabStore.loadCustomMileage(context)
+        if (savedCustom != null) {
+            labCustomRateInput = String.format(Locale.US, "%.1f", savedCustom)
+        }
         if (loadedProfiles.none { it.name.equals(selectedVehicle, ignoreCase = true) }) {
             selectedVehicle = loadedProfiles.firstOrNull()?.name ?: "My Bike"
         }
@@ -252,6 +266,17 @@ fun MileageCalculatorScreen(
                     Spacer(Modifier.width(6.dp))
                     Text("Log Fill-Up", fontWeight = FontWeight.SemiBold)
                 }
+            } else if (activeTab == 2) {
+                ExtendedFloatingActionButton(
+                    onClick = { showAddLabEventDialog = true },
+                    shape = RoundedCornerShape(24.dp),
+                    containerColor = pal.blue,
+                    contentColor = Color.White
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Add Event", fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     ) { innerPadding ->
@@ -277,8 +302,9 @@ fun MileageCalculatorScreen(
                     val activePillBg = pal.s1
                     val activePillText = pal.ptx
                     listOf(
-                        Triple("Quick Calculator", Icons.Default.Calculate, 0),
-                        Triple("Fuel Log (${entries.size})", Icons.Default.LocalGasStation, 1)
+                        Triple("Calc", Icons.Default.Calculate, 0),
+                        Triple("Fuel Log (${entries.size})", Icons.Default.LocalGasStation, 1),
+                        Triple("Lab (${labEvents.size})", Icons.Default.Science, 2)
                     ).forEach { (label, icon, idx) ->
                         val isSel = activeTab == idx
                         val pillBg by animateColorAsState(
@@ -308,8 +334,10 @@ fun MileageCalculatorScreen(
                                 Text(
                                     text = label,
                                     color = if (isSel) activePillText else pal.t2,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -419,7 +447,7 @@ fun MileageCalculatorScreen(
                     }
                     item { Spacer(Modifier.height(28.dp)) }
                 }
-            } else {
+            } else if (activeTab == 1) {
                 // ==================== TAB 1: VEHICLE FUEL LOG & HISTORY ====================
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -533,6 +561,15 @@ fun MileageCalculatorScreen(
                                 }
                             }
                         }
+                    }
+
+                    // Expected Reserve Hero Banner (uses existing open reserve cycle & last/avg mileage)
+                    item {
+                        FuelLogReserveHeroBanner(
+                            summary = summary,
+                            profile = selectedProfile,
+                            fallbackRateKmPerL = if (selectedVehicle.contains("car", ignoreCase = true)) 15.5 else 42.0
+                        )
                     }
 
                     // 2x2 KPI Summary Grid
@@ -1023,6 +1060,65 @@ fun MileageCalculatorScreen(
                         }
                     }
                 }
+            } else {
+                // ==================== TAB 2: ISOLATED RESERVE LAB ====================
+                val labFallback = if (selectedVehicle.contains("car", ignoreCase = true)) 15.5 else 42.0
+                val customRateParsed = labCustomRateInput.toDoubleOrNull()?.takeIf { it > 0.0 }
+                val labSummary = remember(selectedVehicle, labEvents, labBaselineMode, customRateParsed, labFallback) {
+                    ReserveLabStore.computeSummary(
+                        vehicleName = selectedVehicle,
+                        allEvents = labEvents,
+                        baselineMode = labBaselineMode,
+                        customMileageKmPerL = customRateParsed,
+                        fallbackMileageKmPerL = labFallback
+                    )
+                }
+                ReserveLabTabContent(
+                    pal = pal,
+                    vehicles = vehicles,
+                    selectedVehicle = selectedVehicle,
+                    onSelectVehicle = { selectedVehicle = it },
+                    summary = labSummary,
+                    currencySymbol = currencySymbol,
+                    customRateInput = labCustomRateInput,
+                    onCustomRateChange = { next ->
+                        labCustomRateInput = next
+                        ReserveLabStore.saveCustomMileage(context, next.toDoubleOrNull())
+                    },
+                    onSelectBaseline = { mode ->
+                        labBaselineMode = mode
+                        ReserveLabStore.saveBaselineMode(context, mode)
+                    },
+                    liveOdoInput = labLiveOdoInput,
+                    onLiveOdoChange = { labLiveOdoInput = it },
+                    onToggleLapExcluded = { endEventId, currentlyExcluded ->
+                        labEvents = ReserveLabStore.toggleLapExcluded(context, endEventId, currentlyExcluded)
+                    },
+                    onDeleteEvent = { eventId ->
+                        labEvents = ReserveLabStore.deleteEvent(context, eventId)
+                        Toast.makeText(context, "Reserve Lab event deleted", Toast.LENGTH_SHORT).show()
+                    },
+                    onCopyFillToFuelLog = { fillEvent ->
+                        scope.launch {
+                            val newEntry = FuelFillEntry(
+                                vehicleName = fillEvent.vehicleName,
+                                dateMillis = fillEvent.timestampMs,
+                                odometerKm = fillEvent.odometerKm,
+                                liters = fillEvent.liters,
+                                amountPaid = fillEvent.amountInr,
+                                pricePerLiter = fillEvent.pricePerLiter,
+                                isFullTank = false,
+                                isReserve = false,
+                                note = fillEvent.note.ifBlank { "Copied from Reserve Lab" },
+                                city = fillEvent.city
+                            )
+                            val updatedEntries = MileageStore.addEntrySuspend(context, newEntry)
+                            entries = updatedEntries
+                            labEvents = ReserveLabStore.markFillCopiedToFuelLog(context, fillEvent.id, newEntry.id)
+                            Toast.makeText(context, "Copied fill to Fuel Log", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                )
             }
         }
     }
@@ -1082,6 +1178,25 @@ fun MileageCalculatorScreen(
         adaptingMetric = adaptingMetric,
         onDismissAdaptingMetric = { adaptingMetric = null }
     )
+
+    if (showAddLabEventDialog) {
+        val lastLabOdo = labEvents
+            .filter { it.vehicleName.equals(selectedVehicle, ignoreCase = true) }
+            .maxOfOrNull { it.odometerKm }
+        AddReserveLabEventDialog(
+            pal = pal,
+            vehicleName = selectedVehicle,
+            defaultPricePerLiter = MileageStore.getLastFuelPrice(context),
+            lastKnownOdo = lastLabOdo,
+            currencySymbol = currencySymbol,
+            onDismiss = { showAddLabEventDialog = false },
+            onSave = { newEvent ->
+                labEvents = ReserveLabStore.addEvent(context, newEvent)
+                showAddLabEventDialog = false
+                Toast.makeText(context, "Saved to Reserve Lab (isolated)", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
 }
 
 private fun formatKm(km: Double): String = String.format(Locale.US, "%,.0f", km)

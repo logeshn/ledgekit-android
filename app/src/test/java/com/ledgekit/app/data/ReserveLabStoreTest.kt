@@ -1,0 +1,137 @@
+package com.ledgekit.app.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ReserveLabStoreTest {
+
+    @Test
+    fun sameOdometerSortPlacesReserveHitBeforeFillUp() {
+        val fill = ReserveLabEvent(
+            id = "f1",
+            vehicleName = "My Bike",
+            type = ReserveLabEventType.FILL_UP,
+            odometerKm = 73700.0,
+            timestampMs = 1000L,
+            amountInr = 200.0,
+            pricePerLiter = 100.0,
+            liters = 2.0
+        )
+        val hit = ReserveLabEvent(
+            id = "r1",
+            vehicleName = "My Bike",
+            type = ReserveLabEventType.RESERVE_HIT,
+            odometerKm = 73700.0,
+            timestampMs = 2000L
+        )
+        val sorted = ReserveLabStore.sortChronological(listOf(fill, hit))
+        assertEquals(ReserveLabEventType.RESERVE_HIT, sorted[0].type)
+        assertEquals(ReserveLabEventType.FILL_UP, sorted[1].type)
+    }
+
+    @Test
+    fun computesExactLapsLowSampleAndConfidenceBand() {
+        val events = listOf(
+            ReserveLabEvent(
+                id = "r0", vehicleName = "My Bike", type = ReserveLabEventType.RESERVE_HIT,
+                odometerKm = 1000.0, timestampMs = 1L
+            ),
+            ReserveLabEvent(
+                id = "f1", vehicleName = "My Bike", type = ReserveLabEventType.FILL_UP,
+                odometerKm = 1000.0, timestampMs = 2L, amountInr = 200.0, pricePerLiter = 100.0, liters = 2.0
+            ),
+            ReserveLabEvent(
+                id = "r1", vehicleName = "My Bike", type = ReserveLabEventType.RESERVE_HIT,
+                odometerKm = 1084.0, timestampMs = 3L,
+                loadTag = LapLoadTag.SINGLE, terrainTag = LapTerrainTag.FLAT, routeTag = LapRouteTag.CITY
+            ),
+            ReserveLabEvent(
+                id = "f2", vehicleName = "My Bike", type = ReserveLabEventType.FILL_UP,
+                odometerKm = 1085.0, timestampMs = 4L, amountInr = 400.0, pricePerLiter = 100.0, liters = 4.0
+            ),
+            ReserveLabEvent(
+                id = "r2", vehicleName = "My Bike", type = ReserveLabEventType.RESERVE_HIT,
+                odometerKm = 1236.0, timestampMs = 5L,
+                loadTag = LapLoadTag.DOUBLES, terrainTag = LapTerrainTag.HILL, routeTag = LapRouteTag.CITY
+            ),
+            ReserveLabEvent(
+                id = "f3", vehicleName = "My Bike", type = ReserveLabEventType.FILL_UP,
+                odometerKm = 1236.0, timestampMs = 6L, amountInr = 200.0, pricePerLiter = 100.0, liters = 2.0
+            )
+        )
+
+        val summary = ReserveLabStore.computeSummary(
+            vehicleName = "My Bike",
+            allEvents = events,
+            baselineMode = ReserveBaselineMode.ROLLING_3
+        )
+
+        assertEquals(2, summary.lapsChrono.size)
+        assertTrue(summary.lapsChrono[0].isLowSample)
+        assertFalse(summary.lapsChrono[1].isLowSample)
+        assertEquals(42.0, summary.lapsChrono[0].mileageKmPerL, 0.01)
+        assertEquals(38.0, summary.lapsChrono[1].mileageKmPerL, 0.01)
+        assertNotNull(summary.expectedLowOdo)
+        assertNotNull(summary.expectedReserveOdo)
+        assertNotNull(summary.expectedHighOdo)
+        assertTrue(summary.expectedLowOdo!! < summary.expectedReserveOdo!!)
+        assertTrue(summary.expectedReserveOdo!! < summary.expectedHighOdo!!)
+        assertEquals(2, summary.loadBreakdown.size)
+        assertEquals(2, summary.terrainBreakdown.size)
+    }
+
+    @Test
+    fun anomalyGuardAutoExcludesSuspiciousMissedFillLap() {
+        val events = listOf(
+            ReserveLabEvent(id = "r0", vehicleName = "My Bike", type = ReserveLabEventType.RESERVE_HIT, odometerKm = 0.0, timestampMs = 1L),
+            ReserveLabEvent(id = "f1", vehicleName = "My Bike", type = ReserveLabEventType.FILL_UP, odometerKm = 0.0, timestampMs = 2L, amountInr = 200.0, pricePerLiter = 100.0, liters = 2.0),
+            ReserveLabEvent(id = "r1", vehicleName = "My Bike", type = ReserveLabEventType.RESERVE_HIT, odometerKm = 80.0, timestampMs = 3L),
+            ReserveLabEvent(id = "f2", vehicleName = "My Bike", type = ReserveLabEventType.FILL_UP, odometerKm = 80.0, timestampMs = 4L, amountInr = 200.0, pricePerLiter = 100.0, liters = 2.0),
+            ReserveLabEvent(id = "r2", vehicleName = "My Bike", type = ReserveLabEventType.RESERVE_HIT, odometerKm = 162.0, timestampMs = 5L),
+            ReserveLabEvent(id = "f3", vehicleName = "My Bike", type = ReserveLabEventType.FILL_UP, odometerKm = 162.0, timestampMs = 6L, amountInr = 200.0, pricePerLiter = 100.0, liters = 2.0),
+            // Suspicious 75 km/L lap (> 1.35x median ~41)
+            ReserveLabEvent(id = "r3", vehicleName = "My Bike", type = ReserveLabEventType.RESERVE_HIT, odometerKm = 312.0, timestampMs = 7L)
+        )
+
+        val summary = ReserveLabStore.computeSummary("My Bike", events)
+        assertEquals(1, summary.anomalyCount)
+        assertTrue(summary.lapsChrono[2].isAnomaly)
+        assertTrue(summary.lapsChrono[2].isExcluded)
+        assertEquals(2, summary.validLapCount)
+        assertEquals(40.5, summary.weightedAvgMileage!!, 0.01)
+    }
+
+    @Test
+    fun customBaselineOverridesActiveMileage() {
+        val events = listOf(
+            ReserveLabEvent(id = "r0", vehicleName = "My Bike", type = ReserveLabEventType.RESERVE_HIT, odometerKm = 1000.0, timestampMs = 1L),
+            ReserveLabEvent(id = "f1", vehicleName = "My Bike", type = ReserveLabEventType.FILL_UP, odometerKm = 1000.0, timestampMs = 2L, amountInr = 200.0, pricePerLiter = 100.0, liters = 2.0)
+        )
+        val summary = ReserveLabStore.computeSummary(
+            vehicleName = "My Bike",
+            allEvents = events,
+            baselineMode = ReserveBaselineMode.CUSTOM,
+            customMileageKmPerL = 35.0
+        )
+        assertEquals(35.0, summary.activeMileageKmPerL, 0.001)
+        assertEquals(70.0, summary.expectedRangeKm, 0.001)
+        assertEquals(1070.0, summary.expectedReserveOdo!!, 0.001)
+    }
+
+    @Test
+    fun fuelLogBandHelperComputesLowMidHigh() {
+        val band = ReserveLabStore.computeExpectedReserveBand(
+            openLiters = 2.0,
+            anchorOdo = 74000.0,
+            rateKmPerL = 40.0,
+            spreadRatio = 0.10
+        )
+        assertNotNull(band)
+        assertEquals(74072.0, band!!.first, 0.01)
+        assertEquals(74080.0, band.second, 0.01)
+        assertEquals(74088.0, band.third, 0.01)
+    }
+}
