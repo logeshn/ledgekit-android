@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.SplitBillsStore
 import com.ledgekit.app.data.SplitGroup
+import com.ledgekit.app.data.SplitLiveSyncClient
+import com.ledgekit.app.data.SplitPendingClaim
 import com.ledgekit.app.data.SplitSettlementRecord
 import com.ledgekit.app.data.SuggestedTransfer
 import com.ledgekit.app.data.TransactionEntity
@@ -83,6 +85,8 @@ fun SplitBillsScreen(
     var showAddPersonDialog by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
     var settlingTransfer by remember { mutableStateOf<SuggestedTransfer?>(null) }
+    var resolvingClaimId by remember { mutableStateOf<String?>(null) }
+    var pendingClaims by remember { mutableStateOf<List<SplitPendingClaim>>(emptyList()) }
     var showImportLinkDialog by remember { mutableStateOf(false) }
 
     val selectedGroup = remember(groups, selectedGroupId) {
@@ -90,6 +94,14 @@ fun SplitBillsScreen(
     }
     val summary = remember(selectedGroup) {
         selectedGroup?.let { SplitBillsStore.computeSummary(it) }
+    }
+    LaunchedEffect(selectedGroup?.id) {
+        val gId = selectedGroup?.id
+        pendingClaims = if (gId != null) {
+            SplitLiveSyncClient.fetchPendingClaimsSuspend(context, gId)
+        } else {
+            emptyList()
+        }
     }
 
     val defaultExpenseCatId = remember(categories) {
@@ -400,6 +412,107 @@ fun SplitBillsScreen(
                     }
                 }
 
+                // Pending Web Settlement Claims (Option 1: Friend marks paid -> You confirm)
+                if (pendingClaims.isNotEmpty()) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFFFFFBEB),
+                            border = BorderStroke(1.dp, Color(0xFFF59E0B)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    "PENDING WEB CONFIRMATIONS (${pendingClaims.size})",
+                                    color = Color(0xFFB45309),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                pendingClaims.forEach { claim ->
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    "${claim.fromMember} marked paid to ${claim.toMember}",
+                                                    color = Color(0xFF78350F),
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                if (claim.note.isNotBlank()) {
+                                                    Text(
+                                                        claim.note,
+                                                        color = Color(0xFF92400E),
+                                                        fontSize = 11.sp
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                "$activeCurrencySymbol${String.format(Locale.US, "%.0f", claim.amount)}",
+                                                color = Color(0xFFB45309),
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.ExtraBold
+                                            )
+                                        }
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Button(
+                                                onClick = {
+                                                    resolvingClaimId = claim.id
+                                                    settlingTransfer = SuggestedTransfer(
+                                                        from = claim.fromMember,
+                                                        to = claim.toMember,
+                                                        amount = claim.amount
+                                                    )
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = Color(0xFF15803D)
+                                                ),
+                                                contentPadding = PaddingValues(vertical = 6.dp)
+                                            ) {
+                                                Text("Confirm", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    scope.launch {
+                                                        val ok = SplitLiveSyncClient.deleteClaimSuspend(
+                                                            context,
+                                                            selectedGroup.id,
+                                                            claim.id
+                                                        )
+                                                        if (ok) {
+                                                            pendingClaims = pendingClaims.filterNot { it.id == claim.id }
+                                                            Toast.makeText(context, "Dismissed claim", Toast.LENGTH_SHORT).show()
+                                                        } else {
+                                                            Toast.makeText(context, "Could not dismiss claim", Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    }
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                                contentPadding = PaddingValues(vertical = 6.dp)
+                                            ) {
+                                                Text("Dismiss", color = Color(0xFF92400E), fontSize = 12.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Suggested Minimal Settlements ("Who Owes Whom")
                 item {
                     Surface(
@@ -564,7 +677,7 @@ fun SplitBillsScreen(
             currencySymbol = activeCurrencySymbol,
             wallets = wallets,
             defaultWalletId = resolvedWalletId,
-            onDismiss = { settlingTransfer = null },
+            onDismiss = { settlingTransfer = null; resolvingClaimId = null },
             onConfirm = { syncToWallet, chosenWalletId ->
                 val record = SplitSettlementRecord(
                     fromMember = transfer.from,
@@ -587,6 +700,15 @@ fun SplitBillsScreen(
                         isPaid = true
                     )
                     onLogSettlementToLedger(tx)
+                }
+                val claimIdToClear = resolvingClaimId
+                if (claimIdToClear != null) {
+                    val gId = selectedGroup.id
+                    scope.launch {
+                        SplitLiveSyncClient.deleteClaimSuspend(context, gId, claimIdToClear)
+                        pendingClaims = pendingClaims.filterNot { it.id == claimIdToClear }
+                    }
+                    resolvingClaimId = null
                 }
                 settlingTransfer = null
                 Toast.makeText(

@@ -152,6 +152,52 @@
     font-size: 12px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease; z-index: 40;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .transfer-actions { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .btn-mark-paid {
+    border: 1px solid var(--blue); background: var(--blue-tint); color: var(--blue);
+    font-size: 11.5px; font-weight: 800; padding: 6px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  }
+  .pending-card {
+    background: #FFFBEB; border: 1px solid #F59E0B; border-radius: 20px; padding: 14px 16px;
+  }
+  [data-theme="dark"] .pending-card {
+    background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.5);
+  }
+  .pending-title { margin: 0 0 8px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #B45309; }
+  [data-theme="dark"] .pending-title { color: #FBBF24; }
+  .pending-pill {
+    display: inline-block; margin-top: 4px; font-size: 10.5px; font-weight: 700;
+    color: #B45309; background: rgba(245, 158, 11, 0.16); padding: 2px 8px; border-radius: 999px;
+  }
+  [data-theme="dark"] .pending-pill { color: #FCD34D; }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(17, 20, 43, 0.52); display: flex;
+    align-items: flex-end; justify-content: center; z-index: 60; padding: 14px;
+  }
+  .modal-sheet {
+    width: 100%; max-width: 460px; background: var(--card); color: var(--ink);
+    border: 1px solid var(--border); border-radius: 22px; padding: 18px;
+    box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.35); display: flex; flex-direction: column; gap: 12px;
+  }
+  .modal-sheet h3 { margin: 0; font-size: 16px; font-weight: 800; }
+  .field-label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 5px; }
+  .field-input {
+    width: 100%; border: 1px solid var(--border); background: var(--bg); color: var(--ink);
+    border-radius: 12px; padding: 11px 12px; font-size: 15px; font-weight: 700; font-family: inherit;
+  }
+  .modal-btns { display: flex; gap: 8px; margin-top: 2px; }
+  .btn-primary {
+    flex: 1; border: none; border-radius: 14px; background: var(--blue); color: #fff;
+    padding: 12px; font-size: 13.5px; font-weight: 800; cursor: pointer;
+  }
+  .btn-secondary {
+    border: 1px solid var(--border); border-radius: 14px; background: var(--soft); color: var(--ink);
+    padding: 12px 16px; font-size: 13.5px; font-weight: 700; cursor: pointer;
+  }
+  .row-stack { padding: 11px 0; border-bottom: 1px solid var(--divider); }
+  .row-stack:last-child { border-bottom: none; padding-bottom: 2px; }
+  .row-stack:first-of-type { padding-top: 2px; }
+  .row-stack .row { padding: 0; border-bottom: none; }
 </style>
 </head>
 <body>
@@ -197,7 +243,7 @@
 
   let currentTheme = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
   let activeMemberFilter = 'ALL';
-  let state = { group: null, rawSnapshotHash: '', isLive: false, updatedAt: null, liveParams: null };
+  let state = { group: null, rawSnapshotHash: '', isLive: false, updatedAt: null, liveParams: null, claims: [] };
 
   async function gunzipToString(bytes) {
     const ds = new DecompressionStream('gzip');
@@ -246,20 +292,130 @@
     const body = await resp.json();
     if (!body || typeof body.payload !== 'string') throw new Error('Malformed live split payload.');
 
+    const plainText = await decryptAesGcm(body.payload, keyB64Url);
+    const g = JSON.parse(plainText);
+    if (!g || typeof g !== 'object') throw new Error('Invalid split JSON.');
+
+    const claims = [];
+    if (Array.isArray(body.claims)) {
+      for (const c of body.claims) {
+        if (!c || typeof c.payload !== 'string') continue;
+        try {
+          const dec = JSON.parse(await decryptAesGcm(c.payload, keyB64Url));
+          if (dec && dec.fromMember && dec.toMember && Number(dec.amount) > 0) {
+            claims.push({
+              id: c.id || '',
+              fromMember: String(dec.fromMember),
+              toMember: String(dec.toMember),
+              amount: Number(dec.amount),
+              note: String(dec.note || ''),
+              createdAt: Number(dec.createdAt || c.createdAt || Date.now())
+            });
+          }
+        } catch (_) {}
+      }
+    }
+
+    let importHash = '';
+    try { importHash = await gzipStringToB64Url(plainText); } catch (_) { importHash = ''; }
+    return { group: g, updatedAt: body.updatedAt || null, importHash, claims };
+  }
+
+  async function decryptAesGcm(payloadB64Url, keyB64Url) {
     const keyBytes = b64UrlToBytes(keyB64Url);
     const cryptoKey = await crypto.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, ['decrypt']);
-    const rawBlob = b64UrlToBytes(body.payload);
+    const rawBlob = b64UrlToBytes(payloadB64Url);
     if (rawBlob.length <= 12) throw new Error('Encrypted payload is too short.');
     const iv = rawBlob.slice(0, 12);
     const cipher = rawBlob.slice(12);
     const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, cryptoKey, cipher);
-    const plainText = new TextDecoder('utf-8').decode(plainBuf);
-    const g = JSON.parse(plainText);
-    if (!g || typeof g !== 'object') throw new Error('Invalid split JSON.');
+    return new TextDecoder('utf-8').decode(plainBuf);
+  }
 
-    let importHash = '';
-    try { importHash = await gzipStringToB64Url(plainText); } catch (_) { importHash = ''; }
-    return { group: g, updatedAt: body.updatedAt || null, importHash };
+  async function encryptAesGcm(plainText, keyB64Url) {
+    const keyBytes = b64UrlToBytes(keyB64Url);
+    const cryptoKey = await crypto.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, ['encrypt']);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const plainBytes = new TextEncoder().encode(plainText);
+    const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, plainBytes);
+    const cipherBytes = new Uint8Array(cipherBuf);
+    const combined = new Uint8Array(iv.length + cipherBytes.length);
+    combined.set(iv, 0);
+    combined.set(cipherBytes, iv.length);
+    return bytesToB64Url(combined);
+  }
+
+  async function submitPaymentClaim(fromMember, toMember, amount, note) {
+    if (!state.liveParams) throw new Error('Only live links support marking payments.');
+    const cleanApi = state.liveParams.api.replace(/\/+$/, '');
+    const claimObj = {
+      fromMember,
+      toMember,
+      amount: Number(amount),
+      note: String(note || '').trim(),
+      createdAt: Date.now()
+    };
+    const enc = await encryptAesGcm(JSON.stringify(claimObj), state.liveParams.key);
+    const resp = await fetch(`${cleanApi}/v1/splits/${encodeURIComponent(state.liveParams.id)}/claims`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ payload: enc })
+    });
+    if (!resp.ok) {
+      throw new Error(`Could not submit claim (HTTP ${resp.status}).`);
+    }
+    const res = await resp.json();
+    state.claims = [...(state.claims || []), { id: res.claim?.id || '', ...claimObj }];
+  }
+
+  function openMarkPaidModal(fromMember, toMember, suggestedAmount) {
+    const existing = document.getElementById('claim-modal');
+    if (existing) existing.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'claim-modal';
+    wrap.className = 'modal-backdrop';
+    wrap.innerHTML = `
+      <div class="modal-sheet">
+        <h3>Mark Paid: ${esc(fromMember)} → ${esc(toMember)}</h3>
+        <div class="sub" style="margin-top:-6px;">Enter the full amount or a partial payment. The group owner will confirm it in LedgeKit.</div>
+        <div>
+          <label class="field-label" for="claim-amt">Amount Paid (₹)</label>
+          <input id="claim-amt" class="field-input tnum" type="number" step="0.01" min="1" value="${Number(suggestedAmount).toFixed(0)}" />
+        </div>
+        <div>
+          <label class="field-label" for="claim-note">Note / UTR (Optional)</label>
+          <input id="claim-note" class="field-input" type="text" maxlength="120" placeholder="e.g., GPay UTR 1234" />
+        </div>
+        <div class="modal-btns">
+          <button type="button" class="btn-secondary" id="claim-cancel">Cancel</button>
+          <button type="button" class="btn-primary" id="claim-submit">Submit for Confirmation</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+    wrap.onclick = e => { if (e.target === wrap) wrap.remove(); };
+    document.getElementById('claim-cancel').onclick = () => wrap.remove();
+    document.getElementById('claim-submit').onclick = async () => {
+      const btn = document.getElementById('claim-submit');
+      const amt = Number(document.getElementById('claim-amt').value || 0);
+      const note = document.getElementById('claim-note').value || '';
+      if (!Number.isFinite(amt) || amt <= 0) {
+        showToast('Enter a valid amount');
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Submitting...';
+      try {
+        await submitPaymentClaim(fromMember, toMember, amt, note);
+        wrap.remove();
+        render();
+        showToast('Sent for confirmation in LedgeKit');
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = 'Submit for Confirmation';
+        showToast(err.message || 'Failed to submit');
+      }
+    };
   }
 
   function computeSplit(g) {
@@ -336,27 +492,57 @@
       ? 'Updated ' + new Date(state.updatedAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
       : '';
 
+    const claimsList = Array.isArray(state.claims) ? state.claims : [];
     const transfersHtml = filteredTransfers.length === 0
       ? `<div class="settled-banner">✓ ${data.transfers.length === 0 ? 'All settled! Everyone is square.' : 'No pending transfers for ' + esc(activeMemberFilter) + '.'}</div>`
-      : filteredTransfers.map(t => {
+      : filteredTransfers.map((t, idx) => {
+          const pendingSum = claimsList
+            .filter(c => c.fromMember.toLowerCase() === t.from.toLowerCase() && c.toMember.toLowerCase() === t.to.toLowerCase())
+            .reduce((a, c) => a + Number(c.amount || 0), 0);
           const upiBtn = data.validUpi
             ? `<a class="btn-upi" href="upi://pay?pa=${encodeURIComponent(data.validUpi)}&pn=${encodeURIComponent(group.name || 'Split')}&am=${t.amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(group.name || 'Split')}">Pay UPI</a>`
             : '';
+          const markBtn = state.isLive
+            ? `<button type="button" class="btn-mark-paid" data-claim-from="${esc(t.from)}" data-claim-to="${esc(t.to)}" data-claim-amt="${t.amount.toFixed(2)}">Mark Paid / Partial</button>`
+            : '';
+          const pendingPill = pendingSum > 0
+            ? `<div class="pending-pill">⏳ ${fmtINR(pendingSum)} awaiting confirmation</div>`
+            : '';
           return `
-            <div class="row">
-              <div class="left">
-                <div class="avatar bad">${esc(initials(t.from))}</div>
-                <div class="name-block">
-                  <div class="title">${esc(t.from)} → ${esc(t.to)}</div>
-                  <div class="sub">Pending settlement</div>
+            <div class="row-stack">
+              <div class="row">
+                <div class="left">
+                  <div class="avatar bad">${esc(initials(t.from))}</div>
+                  <div class="name-block">
+                    <div class="title">${esc(t.from)} → ${esc(t.to)}</div>
+                    <div class="sub">Pending settlement</div>
+                    ${pendingPill}
+                  </div>
+                </div>
+                <div class="right">
+                  <span class="amt tnum">${fmtINR(t.amount)}</span>
                 </div>
               </div>
-              <div class="right">
-                <span class="amt tnum">${fmtINR(t.amount)}</span>
-                ${upiBtn}
-              </div>
+              ${(upiBtn || markBtn) ? `<div class="transfer-actions">${upiBtn}${markBtn}</div>` : ''}
             </div>`;
         }).join('');
+
+    const pendingCardHtml = (state.isLive && claimsList.length > 0) ? `
+      <section class="pending-card">
+        <h2 class="pending-title">Awaiting Owner Confirmation (${claimsList.length})</h2>
+        ${claimsList.map(c => `
+          <div class="row" style="padding:7px 0;border-bottom:1px solid rgba(245,158,11,0.2);">
+            <div class="left">
+              <div class="name-block">
+                <div class="title" style="font-size:13px;">${esc(c.fromMember)} marked paid to ${esc(c.toMember)}</div>
+                <div class="sub">${c.note ? esc(c.note) : 'Pending approval in LedgeKit'}</div>
+              </div>
+            </div>
+            <div class="right"><span class="amt tnum" style="font-size:13.5px;">${fmtINR(c.amount)}</span></div>
+          </div>
+        `).join('')}
+      </section>
+    ` : '';
 
     const balancesHtml = Object.keys(data.net).map(m => {
       const v = data.net[m] || 0;
@@ -443,6 +629,8 @@
         ${data.cleanMembers.map(m => `<button type="button" class="chip ${activeMemberFilter === m ? 'active' : ''}" data-filter="${esc(m)}">${esc(m)}</button>`).join('')}
       </div>
 
+      ${pendingCardHtml}
+
       <section class="card">
         <div class="sec-head"><h2 class="sec-title">Who Owes Whom</h2><span class="sec-count">${filteredTransfers.length} transfer${filteredTransfers.length === 1 ? '' : 's'}</span></div>
         ${transfersHtml}
@@ -460,7 +648,7 @@
 
       <div class="info-note">
         ${state.isLive
-          ? '<strong>End-to-End Encrypted Live Link:</strong> Updates automatically whenever expenses change in LedgeKit. Your decryption key stays inside this link and is never sent to any server.'
+          ? '<strong>End-to-End Encrypted Live Link:</strong> Updates automatically whenever expenses change in LedgeKit. Anyone with this link can mark full or partial payments for owner confirmation. Your decryption key stays inside this link and is never sent to any server.'
           : '<strong>Zero-Server Private Snapshot:</strong> All trip details stay privately inside this link. For auto-updating links, enable Live Sync in LedgeKit Split Share.'}
       </div>
 
@@ -481,6 +669,7 @@
           state.group = fresh.group;
           state.updatedAt = fresh.updatedAt;
           state.rawSnapshotHash = fresh.importHash;
+          state.claims = fresh.claims || [];
           render();
           showToast('Up to date');
         } catch (e) {
@@ -507,6 +696,16 @@
         render();
       };
     });
+
+    document.querySelectorAll('[data-claim-from]').forEach(btn => {
+      btn.onclick = () => {
+        openMarkPaidModal(
+          btn.getAttribute('data-claim-from') || '',
+          btn.getAttribute('data-claim-to') || '',
+          Number(btn.getAttribute('data-claim-amt') || 0)
+        );
+      };
+    });
   }
 
   try {
@@ -524,7 +723,8 @@
         rawSnapshotHash: loaded.importHash,
         isLive: true,
         updatedAt: loaded.updatedAt,
-        liveParams: { id: liveId, api: liveApi, key: keyB64Url }
+        liveParams: { id: liveId, api: liveApi, key: keyB64Url },
+        claims: loaded.claims || []
       };
       render();
       return;
@@ -540,7 +740,7 @@
     const text = await gunzipToString(b64UrlToBytes(rawHash));
     const g = JSON.parse(text);
     if (!g || typeof g !== 'object') throw new Error('Invalid split payload format.');
-    state = { group: g, rawSnapshotHash: rawHash, isLive: false, updatedAt: null, liveParams: null };
+    state = { group: g, rawSnapshotHash: rawHash, isLive: false, updatedAt: null, liveParams: null, claims: [] };
     render();
   } catch (err) {
     document.documentElement.setAttribute('data-theme', currentTheme);

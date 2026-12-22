@@ -25,6 +25,15 @@ data class SplitLiveLinkRecord(
     val workerBaseUrl: String
 )
 
+data class SplitPendingClaim(
+    val id: String,
+    val fromMember: String,
+    val toMember: String,
+    val amount: Double,
+    val note: String,
+    val createdAt: Long
+)
+
 /**
  * End-to-end encrypted Cloudflare Worker + KV sync client for auto-updating Split Bill web links.
  * - Uses standard AES-256-GCM (12-byte random IV prepended to ciphertext).
@@ -229,5 +238,96 @@ object SplitLiveSyncClient {
         } finally {
             conn.disconnect()
         }
+    }
+
+    fun parseClaimJson(claimId: String, plainJson: String, fallbackCreatedAt: Long): SplitPendingClaim? {
+        return runCatching {
+            val o = JSONObject(plainJson)
+            val from = o.optString("fromMember").trim()
+            val to = o.optString("toMember").trim()
+            val amount = o.optDouble("amount", 0.0)
+            val note = o.optString("note").trim()
+            val createdAt = o.optLong("createdAt", fallbackCreatedAt)
+            if (claimId.isBlank() || from.isBlank() || to.isBlank() || !amount.isFinite() || amount <= 0.0) {
+                null
+            } else {
+                SplitPendingClaim(
+                    id = claimId,
+                    fromMember = from,
+                    toMember = to,
+                    amount = amount,
+                    note = note,
+                    createdAt = createdAt
+                )
+            }
+        }.getOrNull()
+    }
+
+    suspend fun fetchPendingClaimsSuspend(
+        context: Context,
+        groupId: String
+    ): List<SplitPendingClaim> = withContext(Dispatchers.IO) {
+        val appCtx = context.applicationContext
+        val record = getLiveRecord(appCtx, groupId) ?: return@withContext emptyList()
+        val worker = record.workerBaseUrl.ifBlank { getWorkerBaseUrl(appCtx) }
+        if (!worker.startsWith("https://", ignoreCase = true)) return@withContext emptyList()
+
+        runCatching {
+            val endpoint = "$worker/v1/splits/${record.liveId}"
+            val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8_000
+                readTimeout = 8_000
+                useCaches = false
+            }
+            try {
+                if (conn.responseCode !in 200..299) return@runCatching emptyList()
+                val text = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val root = JSONObject(text)
+                val claimsArr = root.optJSONArray("claims") ?: return@runCatching emptyList()
+                val out = mutableListOf<SplitPendingClaim>()
+                for (i in 0 until claimsArr.length()) {
+                    val item = claimsArr.optJSONObject(i) ?: continue
+                    val id = item.optString("id")
+                    val encPayload = item.optString("payload")
+                    val createdAt = item.optLong("createdAt", System.currentTimeMillis())
+                    if (id.isBlank() || encPayload.isBlank()) continue
+                    val plainJson = runCatching {
+                        decryptJsonPayload(encPayload, record.aesKeyB64Url)
+                    }.getOrNull() ?: continue
+                    val claim = parseClaimJson(id, plainJson, createdAt)
+                    if (claim != null) out.add(claim)
+                }
+                out
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun deleteClaimSuspend(
+        context: Context,
+        groupId: String,
+        claimId: String
+    ): Boolean = withContext(Dispatchers.IO) {
+        val appCtx = context.applicationContext
+        val record = getLiveRecord(appCtx, groupId) ?: return@withContext false
+        val worker = record.workerBaseUrl.ifBlank { getWorkerBaseUrl(appCtx) }
+        if (!worker.startsWith("https://", ignoreCase = true)) return@withContext false
+
+        runCatching {
+            val endpoint = "$worker/v1/splits/${record.liveId}/claims/$claimId"
+            val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                requestMethod = "DELETE"
+                connectTimeout = 8_000
+                readTimeout = 8_000
+                setRequestProperty("X-Edit-Token", record.editToken)
+            }
+            try {
+                conn.responseCode in 200..299
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrDefault(false)
     }
 }

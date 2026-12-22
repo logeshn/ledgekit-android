@@ -46,4 +46,17 @@ class SplitLiveSyncClientTest {
             url
         )
     }
+
+    @Test
+    fun parseClaimJsonRoundTripsEncryptedSettlementClaim() {
+        val key = SplitLiveSyncClient.generateRandomBase64Url(32)
+        val raw = """{"fromMember":"Loki","toMember":"You","amount":12500.5,"note":"GPay UTR 8899","createdAt":1700000000000}"""
+        val encrypted = SplitLiveSyncClient.encryptJsonPayload(raw, key)
+        val decrypted = SplitLiveSyncClient.decryptJsonPayload(encrypted, key)
+        val claim = SplitLiveSyncClient.parseClaimJson("claim_123456", decrypted, 0L)
+        assertEquals("Loki", claim?.fromMember)
+        assertEquals("You", claim?.toMember)
+        assertEquals(12500.5, claim?.amount ?: 0.0, 0.001)
+        assertEquals("GPay UTR 8899", claim?.note)
+    }
 }
