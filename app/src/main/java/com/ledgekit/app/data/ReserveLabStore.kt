@@ -84,7 +84,8 @@ data class ReserveLabLap(
     val isAnomaly: Boolean,
     val isExcluded: Boolean,
     val expectedReserveOdo: Double? = null,
-    val deltaKm: Double? = null
+    val deltaKm: Double? = null,
+    val fillLitersBreakdown: List<Double> = emptyList()
 )
 
 data class ReserveLabBreakdownItem(
@@ -303,6 +304,7 @@ object ReserveLabStore {
         var openLiters = 0.0
         var openCost = 0.0
         var openFills = 0
+        val openFillLiters = mutableListOf<Double>()
         var anchorOdo: Double? = null
 
         data class RawLap(
@@ -312,7 +314,8 @@ object ReserveLabStore {
             val endOdo: Double,
             val distanceKm: Double,
             val liters: Double,
-            val costInr: Double
+            val costInr: Double,
+            val fillLitersBreakdown: List<Double>
         )
 
         val rawLaps = mutableListOf<RawLap>()
@@ -325,6 +328,7 @@ object ReserveLabStore {
                     openLiters += e.liters
                     openCost += e.amountInr
                     openFills += 1
+                    openFillLiters += e.liters
                 }
             } else {
                 // RESERVE_HIT
@@ -338,13 +342,15 @@ object ReserveLabStore {
                         endOdo = e.odometerKm,
                         distanceKm = dist,
                         liters = openLiters,
-                        costInr = openCost
+                        costInr = openCost,
+                        fillLitersBreakdown = openFillLiters.toList()
                     )
                 }
                 anchorOdo = e.odometerKm
                 openLiters = 0.0
                 openCost = 0.0
                 openFills = 0
+                openFillLiters.clear()
             }
         }
 
@@ -392,7 +398,8 @@ object ReserveLabStore {
                 isAnomaly = isAnomaly,
                 isExcluded = isExcluded,
                 expectedReserveOdo = expectedOdo,
-                deltaKm = deltaKm
+                deltaKm = deltaKm,
+                fillLitersBreakdown = rl.fillLitersBreakdown
             )
 
             if (!isExcluded) {

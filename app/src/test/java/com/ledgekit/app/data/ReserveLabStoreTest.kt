@@ -167,4 +167,33 @@ class ReserveLabStoreTest {
         assertEquals("Chennai", secondEntry.city)
         assertEquals("", secondEntry.note)
     }
+
+    @Test
+    fun lapTracksIndividualFillLitersBreakdownAcrossAddonFills() {
+        val events = listOf(
+            ReserveLabEvent(
+                id = "r0", vehicleName = "My Bike", type = ReserveLabEventType.RESERVE_HIT,
+                odometerKm = 74410.0, timestampMs = 1L
+            ),
+            ReserveLabEvent(
+                id = "f1", vehicleName = "My Bike", type = ReserveLabEventType.FILL_UP,
+                odometerKm = 74410.0, timestampMs = 2L, amountInr = 200.0, pricePerLiter = 108.03, liters = 1.85
+            ),
+            ReserveLabEvent(
+                id = "f2", vehicleName = "My Bike", type = ReserveLabEventType.FILL_UP,
+                odometerKm = 74450.0, timestampMs = 3L, amountInr = 100.0, pricePerLiter = 108.03, liters = 0.93
+            ),
+            ReserveLabEvent(
+                id = "r1", vehicleName = "My Bike", type = ReserveLabEventType.RESERVE_HIT,
+                odometerKm = 74540.0, timestampMs = 4L
+            )
+        )
+        val summary = ReserveLabStore.computeSummary("My Bike", events)
+        assertEquals(1, summary.lapsChrono.size)
+        val lap = summary.lapsChrono[0]
+        assertEquals(130.0, lap.distanceKm, 0.01)
+        assertEquals(2.78, lap.liters, 0.01)
+        assertEquals(listOf(1.85, 0.93), lap.fillLitersBreakdown)
+        assertEquals(46.76, lap.mileageKmPerL, 0.05)
+    }
 }
