@@ -308,7 +308,7 @@ fun MileageCalculatorScreen(
                     listOf(
                         Triple("Calc", Icons.Default.Calculate, 0),
                         Triple("Fuel Log (${entries.size})", Icons.Default.LocalGasStation, 1),
-                        Triple("Lab (${labEvents.size})", Icons.Default.Science, 2)
+                        Triple("Lab (${countPairedLabEntries(labEvents)})", Icons.Default.Science, 2)
                     ).forEach { (label, icon, idx) ->
                         val isSel = activeTab == idx
                         val pillBg by animateColorAsState(

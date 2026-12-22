@@ -631,7 +631,7 @@ internal fun ReserveLabTabContent(
                     listOf(
                         0 to "Overview",
                         1 to "Analytics",
-                        2 to "Log (${summary.eventsDesc.size})"
+                        2 to "Log (${buildPairedLogCards(summary.eventsDesc).size})"
                     ).forEach { (idx, label) ->
                         val active = subTab == idx
                         Surface(
@@ -1566,17 +1566,31 @@ private fun TagPill(label: String, bg: Color, fg: Color) {
     }
 }
 
-private data class PairedLogCard(
+internal data class PairedLogCard(
     val cardKey: String,
     val reserveEvent: ReserveLabEvent?,
     val fillEvent: ReserveLabEvent?
 )
 
+internal fun countPairedLabEntries(events: List<ReserveLabEvent>): Int {
+    if (events.isEmpty()) return 0
+    return events
+        .groupBy { it.vehicleName.lowercase(Locale.US) }
+        .values
+        .sumOf { vehicleEvents ->
+            val sortedDesc = vehicleEvents.sortedWith(
+                compareByDescending<ReserveLabEvent> { it.timestampMs }
+                    .thenByDescending { it.type == ReserveLabEventType.FILL_UP }
+            )
+            buildPairedLogCards(sortedDesc).size
+        }
+}
+
 /**
  * Merges a Fill-Up and its immediately preceding Reserve Hit (logged together within 5 minutes)
  * into one connected timeline card instead of two separate cards.
  */
-private fun buildPairedLogCards(eventsDesc: List<ReserveLabEvent>): List<PairedLogCard> {
+internal fun buildPairedLogCards(eventsDesc: List<ReserveLabEvent>): List<PairedLogCard> {
     val result = mutableListOf<PairedLogCard>()
     var i = 0
     while (i < eventsDesc.size) {
