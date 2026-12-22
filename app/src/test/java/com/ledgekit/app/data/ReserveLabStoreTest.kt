@@ -133,4 +133,38 @@ class ReserveLabStoreTest {
         assertEquals(74080.0, nonNullBand.second, 0.01)
         assertEquals(74088.0, nonNullBand.third, 0.01)
     }
+
+    @Test
+    fun toFuelFillEntryAnchorsReserveFillToPrecedingReserveHitAndKeepsTopUpsUnanchored() {
+        val r0 = ReserveLabEvent(
+            id = "r0", vehicleName = "My Bike", type = ReserveLabEventType.RESERVE_HIT,
+            odometerKm = 74390.0, timestampMs = 1000L
+        )
+        val f1 = ReserveLabEvent(
+            id = "f1", vehicleName = "My Bike", type = ReserveLabEventType.FILL_UP,
+            odometerKm = 74395.0, timestampMs = 2000L,
+            amountInr = 200.0, pricePerLiter = 108.03, liters = 1.85,
+            city = "Karur", note = "Shell pump"
+        )
+        val f2 = ReserveLabEvent(
+            id = "f2", vehicleName = "My Bike", type = ReserveLabEventType.FILL_UP,
+            odometerKm = 74420.0, timestampMs = 3000L,
+            amountInr = 300.0, pricePerLiter = 108.03, liters = 2.78,
+            city = "Chennai"
+        )
+        val all = listOf(r0, f1, f2)
+
+        val firstEntry = ReserveLabStore.toFuelFillEntry(f1, all)
+        assertTrue(firstEntry.isReserve)
+        assertEquals(74390.0, firstEntry.odometerKm, 0.01)
+        assertEquals("Karur", firstEntry.city)
+        assertEquals("Filled at 74395 km · Shell pump", firstEntry.note)
+        assertEquals(200.0, firstEntry.amountPaid, 0.01)
+
+        val secondEntry = ReserveLabStore.toFuelFillEntry(f2, all)
+        assertFalse(secondEntry.isReserve)
+        assertEquals(74420.0, secondEntry.odometerKm, 0.01)
+        assertEquals("Chennai", secondEntry.city)
+        assertEquals("", secondEntry.note)
+    }
 }

@@ -40,10 +40,12 @@ import com.ledgekit.app.data.FuelFillEntry
 import com.ledgekit.app.data.MileageStore
 import com.ledgekit.app.data.ReserveBaselineMode
 import com.ledgekit.app.data.ReserveLabEvent
+import com.ledgekit.app.data.ReserveLabEventType
 import com.ledgekit.app.data.ReserveLabStore
 import com.ledgekit.app.data.OdometerScanResult
 import com.ledgekit.app.data.OdometerScanner
 import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.VehicleProfile
 import com.ledgekit.app.data.WalletEntity
 import androidx.compose.animation.animateColorAsState
@@ -97,6 +99,7 @@ fun MileageCalculatorScreen(
     var labBaselineMode by remember { mutableStateOf(ReserveBaselineMode.ROLLING_3) }
     var labCustomRateInput by rememberSaveable { mutableStateOf("") }
     var labLiveOdoInput by rememberSaveable { mutableStateOf("") }
+    var labAutoSyncFuelLog by remember { mutableStateOf(true) }
     var showAddLabEventDialog by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         showGuide = !WalkthroughPrefs.hasSeenSuspend(context, "mileage_calculator")
@@ -106,6 +109,7 @@ fun MileageCalculatorScreen(
         entries = loadedEntries
         labEvents = ReserveLabStore.loadEvents(context)
         labBaselineMode = ReserveLabStore.loadBaselineMode(context)
+        labAutoSyncFuelLog = ReserveLabStore.loadAutoSyncFuelLog(context)
         val savedCustom = ReserveLabStore.loadCustomMileage(context)
         if (savedCustom != null) {
             labCustomRateInput = String.format(Locale.US, "%.1f", savedCustom)
@@ -1094,28 +1098,49 @@ fun MileageCalculatorScreen(
                     onToggleLapExcluded = { endEventId, currentlyExcluded ->
                         labEvents = ReserveLabStore.toggleLapExcluded(context, endEventId, currentlyExcluded)
                     },
+                    autoSyncFuelLog = labAutoSyncFuelLog,
+                    existingFuelEntryIds = remember(entries) { entries.map { it.id }.toSet() },
                     onDeleteEvent = { eventId ->
                         labEvents = ReserveLabStore.deleteEvent(context, eventId)
                         Toast.makeText(context, "Reserve Lab event deleted", Toast.LENGTH_SHORT).show()
                     },
                     onCopyFillToFuelLog = { fillEvent ->
                         scope.launch {
-                            val newEntry = FuelFillEntry(
-                                vehicleName = fillEvent.vehicleName,
-                                dateMillis = fillEvent.timestampMs,
-                                odometerKm = fillEvent.odometerKm,
-                                liters = fillEvent.liters,
-                                amountPaid = fillEvent.amountInr,
-                                pricePerLiter = fillEvent.pricePerLiter,
-                                isFullTank = false,
-                                isReserve = false,
-                                note = fillEvent.note.ifBlank { "Copied from Reserve Lab" },
-                                city = fillEvent.city
+                            val newEntry = ReserveLabStore.toFuelFillEntry(fillEvent, labEvents)
+                            val cleanCity = newEntry.city
+                            val resolvedCatId = resolveFuelCategoryId(categories, cleanCity, defaultFuelCategoryId)
+                            val ledgerTitle = if (cleanCity.isNotBlank()) "Petrol - $cleanCity" else "Petrol - ${newEntry.vehicleName}"
+                            val odoPrefix = if (newEntry.odometerKm > 0.0) {
+                                String.format(Locale.US, "Odo: %.0f km • ", newEntry.odometerKm)
+                            } else ""
+                            val ledgerTx = TransactionEntity(
+                                walletId = activeWalletId,
+                                categoryId = resolvedCatId,
+                                title = ledgerTitle,
+                                note = odoPrefix + String.format(
+                                    Locale.US,
+                                    "%.2f L @ %s%.2f/L",
+                                    newEntry.liters,
+                                    currencySymbol,
+                                    newEntry.pricePerLiter
+                                ) +
+                                    (if (newEntry.isReserve) " • Reserve" else "") +
+                                    (if (cleanCity.isNotBlank()) " • ${newEntry.vehicleName}" else "") +
+                                    if (newEntry.note.isNotBlank()) " • ${newEntry.note}" else "",
+                                amount = newEntry.amountPaid,
+                                type = TxType.EXPENSE,
+                                dateMillis = newEntry.dateMillis,
+                                isPaid = true
                             )
-                            val updatedEntries = MileageStore.addEntrySuspend(context, newEntry)
+                            val updatedEntries = MileageStore.addEntryWithLedgerSyncSuspend(context, newEntry, ledgerTx)
                             entries = updatedEntries
+                            vehicleProfiles = MileageStore.loadVehicleProfilesSuspend(context)
                             labEvents = ReserveLabStore.markFillCopiedToFuelLog(context, fillEvent.id, newEntry.id)
-                            Toast.makeText(context, "Copied fill to Fuel Log", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                if (newEntry.isReserve) "Synced to Fuel Log (Reserve) & $ledgerTitle" else "Synced to Fuel Log (Top-up) & $ledgerTitle",
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     }
                 )
@@ -1189,11 +1214,59 @@ fun MileageCalculatorScreen(
             defaultPricePerLiter = MileageStore.getLastFuelPrice(context),
             lastKnownOdo = lastLabOdo,
             currencySymbol = currencySymbol,
+            initialAutoSyncFuelLog = labAutoSyncFuelLog,
             onDismiss = { showAddLabEventDialog = false },
-            onSave = { newEvent ->
-                labEvents = ReserveLabStore.addEvent(context, newEvent)
+            onSave = { newEvent, shouldSync ->
+                val updatedLab = ReserveLabStore.addEvent(context, newEvent)
+                labEvents = updatedLab
                 showAddLabEventDialog = false
-                Toast.makeText(context, "Saved to Reserve Lab (isolated)", Toast.LENGTH_SHORT).show()
+                if (newEvent.type == ReserveLabEventType.FILL_UP) {
+                    labAutoSyncFuelLog = shouldSync
+                    ReserveLabStore.saveAutoSyncFuelLog(context, shouldSync)
+                    if (shouldSync) {
+                        scope.launch {
+                            val newEntry = ReserveLabStore.toFuelFillEntry(newEvent, updatedLab)
+                            val cleanCity = newEntry.city
+                            val resolvedCatId = resolveFuelCategoryId(categories, cleanCity, defaultFuelCategoryId)
+                            val ledgerTitle = if (cleanCity.isNotBlank()) "Petrol - $cleanCity" else "Petrol - ${newEntry.vehicleName}"
+                            val odoPrefix = if (newEntry.odometerKm > 0.0) {
+                                String.format(Locale.US, "Odo: %.0f km • ", newEntry.odometerKm)
+                            } else ""
+                            val ledgerTx = TransactionEntity(
+                                walletId = activeWalletId,
+                                categoryId = resolvedCatId,
+                                title = ledgerTitle,
+                                note = odoPrefix + String.format(
+                                    Locale.US,
+                                    "%.2f L @ %s%.2f/L",
+                                    newEntry.liters,
+                                    currencySymbol,
+                                    newEntry.pricePerLiter
+                                ) +
+                                    (if (newEntry.isReserve) " • Reserve" else "") +
+                                    (if (cleanCity.isNotBlank()) " • ${newEntry.vehicleName}" else "") +
+                                    if (newEntry.note.isNotBlank()) " • ${newEntry.note}" else "",
+                                amount = newEntry.amountPaid,
+                                type = TxType.EXPENSE,
+                                dateMillis = newEntry.dateMillis,
+                                isPaid = true
+                            )
+                            val updatedEntries = MileageStore.addEntryWithLedgerSyncSuspend(context, newEntry, ledgerTx)
+                            entries = updatedEntries
+                            vehicleProfiles = MileageStore.loadVehicleProfilesSuspend(context)
+                            labEvents = ReserveLabStore.markFillCopiedToFuelLog(context, newEvent.id, newEntry.id)
+                            Toast.makeText(
+                                context,
+                                if (newEntry.isReserve) "Saved to Lab, Fuel Log (Reserve) & $ledgerTitle" else "Saved to Lab, Fuel Log (Top-up) & $ledgerTitle",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    } else {
+                        Toast.makeText(context, "Saved to Reserve Lab only", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    Toast.makeText(context, "Reserve Hit saved (anchors next fill)", Toast.LENGTH_SHORT).show()
+                }
             }
         )
     }

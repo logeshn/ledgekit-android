@@ -154,7 +154,7 @@ private fun formatCleanNumber(v: Double): String {
     }
 }
 
-private fun resolveFuelCategoryId(
+internal fun resolveFuelCategoryId(
     categories: List<CategoryEntity>,
     city: String,
     fallbackId: Long

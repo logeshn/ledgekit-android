@@ -544,6 +544,8 @@ internal fun ReserveLabTabContent(
     liveOdoInput: String,
     onLiveOdoChange: (String) -> Unit,
     onToggleLapExcluded: (endEventId: String, currentlyExcluded: Boolean) -> Unit,
+    autoSyncFuelLog: Boolean = true,
+    existingFuelEntryIds: Set<String> = emptySet(),
     onDeleteEvent: (eventId: String) -> Unit,
     onCopyFillToFuelLog: (ReserveLabEvent) -> Unit,
     modifier: Modifier = Modifier
@@ -600,12 +602,12 @@ internal fun ReserveLabTabContent(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(pal.ambBg)
+                        .background(if (autoSyncFuelLog) pal.okBg else pal.ambBg)
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
-                        text = "TEST ONLY",
-                        color = pal.amb,
+                        text = if (autoSyncFuelLog) "SYNC ON" else "LAB ONLY",
+                        color = if (autoSyncFuelLog) pal.ok else pal.amb,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.5.sp
@@ -992,7 +994,7 @@ internal fun ReserveLabTabContent(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Tap + Add Event to log Reserve Hits and Fill-Ups privately without affecting Fuel Log or Ledger.",
+                                    text = "Tap + Add Event to log Reserve Hits and Fill-Ups. Fill-Ups sync to Fuel Log & Ledger when enabled.",
                                     color = pal.t2,
                                     fontSize = 12.sp,
                                     textAlign = TextAlign.Center
@@ -1014,6 +1016,7 @@ internal fun ReserveLabTabContent(
                                     onToggleLapExcluded(matchingLap.endEventId, matchingLap.isExcluded)
                                 }
                             },
+                            isCopiedToFuelLog = event.copiedToFuelLogId != null && event.copiedToFuelLogId in existingFuelEntryIds,
                             onCopyToFuelLog = { onCopyFillToFuelLog(event) },
                             onDelete = { onDeleteEvent(event.id) }
                         )
@@ -1238,6 +1241,7 @@ private fun ReserveLabEventCard(
     lap: ReserveLabLap?,
     currencySymbol: String,
     formattedDate: String,
+    isCopiedToFuelLog: Boolean,
     onToggleExclude: () -> Unit,
     onCopyToFuelLog: () -> Unit,
     onDelete: () -> Unit
@@ -1417,9 +1421,9 @@ private fun ReserveLabEventCard(
                         modifier = Modifier.clickable { onToggleExclude() }
                     )
                 } else if (!isReserve) {
-                    if (event.copiedToFuelLogId != null) {
+                    if (isCopiedToFuelLog) {
                         Text(
-                            text = "Copied to Fuel Log",
+                            text = "Synced to Fuel Log",
                             color = pal.ok,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold
@@ -1488,8 +1492,9 @@ internal fun AddReserveLabEventDialog(
     defaultPricePerLiter: Double,
     lastKnownOdo: Double?,
     currencySymbol: String,
+    initialAutoSyncFuelLog: Boolean,
     onDismiss: () -> Unit,
-    onSave: (ReserveLabEvent) -> Unit
+    onSave: (ReserveLabEvent, Boolean) -> Unit
 ) {
     var eventType by remember { mutableStateOf(ReserveLabEventType.RESERVE_HIT) }
     var odoInput by remember { mutableStateOf("") }
@@ -1501,6 +1506,7 @@ internal fun AddReserveLabEventDialog(
     var cityInput by remember { mutableStateOf("") }
     var noteInput by remember { mutableStateOf("") }
 
+    var syncToFuelLog by remember { mutableStateOf(initialAutoSyncFuelLog) }
     var loadTag by remember { mutableStateOf(LapLoadTag.SINGLE) }
     var terrainTag by remember { mutableStateOf(LapTerrainTag.FLAT) }
     var routeTag by remember { mutableStateOf(LapRouteTag.CITY) }
@@ -1546,7 +1552,12 @@ internal fun AddReserveLabEventDialog(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Isolated log for $vehicleName. Never modifies Fuel Log or Ledger.",
+                    text = if (eventType == ReserveLabEventType.FILL_UP && syncToFuelLog) {
+                        val previewTitle = if (cityInput.isNotBlank()) "Petrol - ${cityInput.trim()}" else "Petrol - $vehicleName"
+                        "Saves to Reserve Lab, Fuel Log & Ledger ($previewTitle)."
+                    } else {
+                        "Log for $vehicleName. Reserve Hits anchor the next Fill-Up."
+                    },
                     color = pal.t2,
                     fontSize = 12.sp
                 )
@@ -1661,6 +1672,40 @@ internal fun AddReserveLabEventDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                if (eventType == ReserveLabEventType.FILL_UP) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = pal.s2,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = "Add to Fuel Log & Ledger",
+                                    color = pal.t1,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = if (cityInput.isNotBlank()) "Ledger title: Petrol - ${cityInput.trim()}" else "Ledger title: Petrol - $vehicleName",
+                                    color = pal.t2,
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Switch(
+                                checked = syncToFuelLog,
+                                onCheckedChange = { syncToFuelLog = it }
+                            )
+                        }
+                    }
+                }
+
                 val odoVal = odoInput.toDoubleOrNull()
                 val fillValid = if (eventType == ReserveLabEventType.FILL_UP) {
                     (amountInput.toDoubleOrNull() ?: 0.0) > 0.0 && (litersInput.toDoubleOrNull() ?: 0.0) > 0.0
@@ -1696,7 +1741,8 @@ internal fun AddReserveLabEventDialog(
                                     terrainTag = terrainTag,
                                     routeTag = routeTag,
                                     triggerTag = triggerTag
-                                )
+                                ),
+                                syncToFuelLog
                             )
                         },
                         enabled = canSave,

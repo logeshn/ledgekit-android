@@ -138,11 +138,19 @@ object ReserveLabStore {
     private const val KEY_EVENTS = "reserve_lab_events_v1"
     private const val KEY_BASELINE_MODE = "reserve_lab_baseline_mode"
     private const val KEY_CUSTOM_RATE = "reserve_lab_custom_rate"
+    private const val KEY_AUTO_SYNC_FUEL_LOG = "reserve_lab_auto_sync_fuel_log"
     private const val LOW_SAMPLE_LITERS_THRESHOLD = 2.5
     private const val ANOMALY_MEDIAN_MULTIPLIER = 1.35
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun loadAutoSyncFuelLog(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AUTO_SYNC_FUEL_LOG, true)
+
+    fun saveAutoSyncFuelLog(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_SYNC_FUEL_LOG, enabled).apply()
+    }
 
     fun loadBaselineMode(context: Context): ReserveBaselineMode {
         val raw = prefs(context).getString(KEY_BASELINE_MODE, ReserveBaselineMode.ROLLING_3.name)
@@ -491,6 +499,60 @@ object ReserveLabStore {
             loadBreakdown = buildBreakdown { it.loadTag.label },
             terrainBreakdown = buildBreakdown { it.terrainTag.label },
             routeBreakdown = buildBreakdown { it.routeTag.label }
+        )
+    }
+
+    /**
+     * Returns the immediately preceding RESERVE_HIT event in chronological order for the same vehicle
+     * if this FILL_UP is the first fill after hitting reserve; returns null for mid-cycle top-ups
+     * or fills with no prior reserve hit.
+     */
+    fun findPrecedingReserveHit(
+        fillEvent: ReserveLabEvent,
+        allEvents: List<ReserveLabEvent>
+    ): ReserveLabEvent? {
+        if (fillEvent.type != ReserveLabEventType.FILL_UP) return null
+        val sorted = sortChronological(
+            allEvents.filter { it.vehicleName.equals(fillEvent.vehicleName, ignoreCase = true) }
+        )
+        val idx = sorted.indexOfFirst { it.id == fillEvent.id }
+        if (idx <= 0) return null
+        val prev = sorted[idx - 1]
+        return if (prev.type == ReserveLabEventType.RESERVE_HIT) prev else null
+    }
+
+    /**
+     * Builds an anchor-aligned FuelFillEntry from a Reserve Lab FILL_UP event:
+     * - If immediately preceded by a RESERVE_HIT, marks isReserve = true and anchors odometerKm
+     *   to the Reserve Hit odometer so Fuel Log mileage matches Reserve Lab exactly, while
+     *   preserving the bunk odometer in the note when they differ.
+     * - Otherwise marks isReserve = false (mid-cycle top-up) at the fill-up's own odometer.
+     */
+    fun toFuelFillEntry(
+        fillEvent: ReserveLabEvent,
+        allEvents: List<ReserveLabEvent>
+    ): FuelFillEntry {
+        val prevReserve = findPrecedingReserveHit(fillEvent, allEvents)
+        val isReserve = prevReserve != null
+        val anchoredOdo = prevReserve?.odometerKm ?: fillEvent.odometerKm
+        val userNote = fillEvent.note.trim()
+        val combinedNote = if (prevReserve != null && fillEvent.odometerKm != prevReserve.odometerKm) {
+            val bunkNote = "Filled at ${fillEvent.odometerKm.roundToInt()} km"
+            if (userNote.isNotBlank()) "$bunkNote · $userNote" else bunkNote
+        } else {
+            userNote
+        }
+        return FuelFillEntry(
+            vehicleName = fillEvent.vehicleName,
+            dateMillis = fillEvent.timestampMs,
+            odometerKm = anchoredOdo,
+            liters = fillEvent.liters,
+            amountPaid = fillEvent.amountInr,
+            pricePerLiter = fillEvent.pricePerLiter,
+            isFullTank = false,
+            isReserve = isReserve,
+            note = combinedNote,
+            city = fillEvent.city.trim()
         )
     }
 
