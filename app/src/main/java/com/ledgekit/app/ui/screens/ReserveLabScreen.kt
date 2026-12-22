@@ -56,6 +56,7 @@ import com.ledgekit.app.data.VehicleMileageSummary
 import com.ledgekit.app.data.VehicleProfile
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.max
@@ -1003,23 +1004,103 @@ internal fun ReserveLabTabContent(
                         }
                     }
                 } else {
-                    items(summary.eventsDesc, key = { it.id }) { event ->
-                        val matchingLap = summary.lapsChrono.firstOrNull { it.endEventId == event.id }
-                        ReserveLabEventCard(
-                            pal = pal,
-                            event = event,
-                            lap = matchingLap,
-                            currencySymbol = currencySymbol,
-                            formattedDate = dateFmt.format(Date(event.timestampMs)),
-                            onToggleExclude = {
-                                if (matchingLap != null) {
-                                    onToggleLapExcluded(matchingLap.endEventId, matchingLap.isExcluded)
+                    // Compact Summary Strip (Latest odo | Fuel logged | Total spend)
+                    item(key = "lab_log_summary") {
+                        val fills = summary.eventsDesc.filter { it.type == ReserveLabEventType.FILL_UP }
+                        val latestOdo = summary.eventsDesc.maxOfOrNull { it.odometerKm } ?: 0.0
+                        val totalLit = fills.sumOf { it.liters }
+                        val totalAmt = fills.sumOf { it.amountInr }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = pal.s2,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
+                                    Text("Latest odo", color = pal.t2, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        if (latestOdo > 0.0) "${fmtInt(latestOdo)} km" else "—",
+                                        color = pal.t1,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
-                            },
-                            isCopiedToFuelLog = event.copiedToFuelLogId != null && event.copiedToFuelLogId in existingFuelEntryIds,
-                            onCopyToFuelLog = { onCopyFillToFuelLog(event) },
-                            onDelete = { onDeleteEvent(event.id) }
-                        )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = pal.s2,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
+                                    Text("Fuel logged", color = pal.t2, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        "${fmtDec(totalLit, 2)} L",
+                                        color = pal.t1,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = pal.s2,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
+                                    Text("Total spend", color = pal.t2, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        "$currencySymbol${totalAmt.roundToInt()}",
+                                        color = pal.t1,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    val pairedCards = buildPairedLogCards(summary.eventsDesc)
+                    items(pairedCards, key = { it.cardKey }) { card ->
+                        val fillEvent = card.fillEvent
+                        val resEvent = card.reserveEvent
+                        if (fillEvent != null && resEvent != null) {
+                            val fillLap = summary.lapsChrono.firstOrNull { it.endEventId == fillEvent.id }
+                            PairedReserveLabCard(
+                                pal = pal,
+                                reserveEvent = resEvent,
+                                fillEvent = fillEvent,
+                                currencySymbol = currencySymbol,
+                                formattedDate = dateFmt.format(Date(resEvent.timestampMs)),
+                                isSynced = fillEvent.copiedToFuelLogId != null && fillEvent.copiedToFuelLogId in existingFuelEntryIds,
+                                onDeleteBoth = {
+                                    onDeleteEvent(fillEvent.id)
+                                    onDeleteEvent(resEvent.id)
+                                },
+                                onCopyToFuelLog = { onCopyFillToFuelLog(fillEvent) },
+                                isExcluded = fillLap?.isExcluded == true
+                            )
+                        } else {
+                            val single = fillEvent ?: resEvent ?: return@items
+                            val matchingLap = summary.lapsChrono.firstOrNull { it.endEventId == single.id }
+                            ReserveLabEventCard(
+                                pal = pal,
+                                event = single,
+                                lap = matchingLap,
+                                currencySymbol = currencySymbol,
+                                formattedDate = dateFmt.format(Date(single.timestampMs)),
+                                onToggleExclude = {
+                                    if (matchingLap != null) {
+                                        onToggleLapExcluded(matchingLap.endEventId, matchingLap.isExcluded)
+                                    }
+                                },
+                                isCopiedToFuelLog = single.copiedToFuelLogId != null && single.copiedToFuelLogId in existingFuelEntryIds,
+                                onCopyToFuelLog = { onCopyFillToFuelLog(single) },
+                                onDelete = { onDeleteEvent(single.id) }
+                            )
+                        }
                     }
                 }
             }
@@ -1485,6 +1566,280 @@ private fun TagPill(label: String, bg: Color, fg: Color) {
     }
 }
 
+private data class PairedLogCard(
+    val cardKey: String,
+    val reserveEvent: ReserveLabEvent?,
+    val fillEvent: ReserveLabEvent?
+)
+
+/**
+ * Merges a Fill-Up and its immediately preceding Reserve Hit (logged together within 5 minutes)
+ * into one connected timeline card instead of two separate cards.
+ */
+private fun buildPairedLogCards(eventsDesc: List<ReserveLabEvent>): List<PairedLogCard> {
+    val result = mutableListOf<PairedLogCard>()
+    var i = 0
+    while (i < eventsDesc.size) {
+        val current = eventsDesc[i]
+        val next = eventsDesc.getOrNull(i + 1)
+        if (
+            current.type == ReserveLabEventType.FILL_UP &&
+            next != null &&
+            next.type == ReserveLabEventType.RESERVE_HIT &&
+            current.vehicleName.equals(next.vehicleName, ignoreCase = true) &&
+            kotlin.math.abs(current.timestampMs - next.timestampMs) <= 5 * 60 * 1000L
+        ) {
+            result.add(
+                PairedLogCard(
+                    cardKey = "pair_${next.id}_${current.id}",
+                    reserveEvent = next,
+                    fillEvent = current
+                )
+            )
+            i += 2
+        } else {
+            result.add(
+                PairedLogCard(
+                    cardKey = current.id,
+                    reserveEvent = if (current.type == ReserveLabEventType.RESERVE_HIT) current else null,
+                    fillEvent = if (current.type == ReserveLabEventType.FILL_UP) current else null
+                )
+            )
+            i += 1
+        }
+    }
+    return result
+}
+
+@Composable
+private fun PairedReserveLabCard(
+    pal: MileagePalette,
+    reserveEvent: ReserveLabEvent,
+    fillEvent: ReserveLabEvent,
+    currencySymbol: String,
+    formattedDate: String,
+    isSynced: Boolean,
+    onDeleteBoth: () -> Unit,
+    onCopyToFuelLog: () -> Unit,
+    isExcluded: Boolean
+) {
+    val cityLabel = fillEvent.city.ifBlank { reserveEvent.city }
+    val ledgerTitle = if (cityLabel.isNotBlank()) "Petrol - $cityLabel" else "Petrol - ${fillEvent.vehicleName}"
+    val isLowSample = fillEvent.liters < 2.5
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = pal.s1,
+        border = BorderStroke(1.dp, if (isExcluded) LabBadRed.copy(alpha = 0.45f) else pal.bd),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Compact header: timestamp + city on left, trash icon tucked on right
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (cityLabel.isNotBlank()) "$formattedDate · $cityLabel" else formattedDate,
+                    color = pal.t2,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                IconButton(
+                    onClick = onDeleteBoth,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteOutline,
+                        contentDescription = "Delete paired event",
+                        tint = LabBadRed.copy(alpha = 0.8f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            // Timeline row 1: Reserve Hit (Amber dot + vertical connector line)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(pal.amb)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .width(2.dp)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(pal.amb.copy(alpha = 0.45f), pal.blue.copy(alpha = 0.45f))
+                                )
+                            )
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "${fmtInt(reserveEvent.odometerKm)} km",
+                            color = pal.t1,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(pal.ambBg)
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text("Reserve hit", color = pal.amb, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TagPill(reserveEvent.loadTag.label, pal.s2, pal.t2)
+                        TagPill(reserveEvent.terrainTag.label, pal.s2, pal.t2)
+                        TagPill(reserveEvent.routeTag.label, pal.s2, pal.t2)
+                        if (reserveEvent.triggerTag != ReserveTriggerTag.NORMAL) {
+                            TagPill(reserveEvent.triggerTag.label, pal.s2, pal.t2)
+                        }
+                    }
+                }
+            }
+
+            // Timeline row 2: Fill-Up (Blue dot)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(pal.blue)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "${fmtInt(fillEvent.odometerKm)} km",
+                            color = pal.t1,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(pal.pbg)
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text("Fill-up", color = pal.ptx, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                        if (isLowSample) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(pal.s2)
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                            ) {
+                                Text("Low sample", color = pal.t2, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                    Text(
+                        text = fillEvent.note.ifBlank {
+                            if (fillEvent.odometerKm != reserveEvent.odometerKm) "Bunk odo ${fmtInt(fillEvent.odometerKm)} km"
+                            else "Anchored to reserve"
+                        },
+                        color = pal.t2,
+                        fontSize = 11.sp
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "$currencySymbol${fillEvent.amountInr.roundToInt()}",
+                        color = pal.t1,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${fmtDec(fillEvent.liters, 2)} L @ $currencySymbol${fmtDec(fillEvent.pricePerLiter, 2)}",
+                        color = pal.t2,
+                        fontSize = 10.5.sp
+                    )
+                }
+            }
+
+            // Footer: Sync status or one-tap copy button
+            HorizontalDivider(color = pal.bd.copy(alpha = 0.7f))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isSynced) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF059669))
+                        )
+                        Text(
+                            text = "Synced to Fuel Log",
+                            color = Color(0xFF047857),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Text(
+                        text = ledgerTitle,
+                        color = pal.t2,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                } else {
+                    Text(
+                        text = "Not in Fuel Log yet",
+                        color = pal.t2,
+                        fontSize = 11.sp
+                    )
+                    Text(
+                        text = "Sync to Fuel Log",
+                        color = pal.blue,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable(onClick = onCopyToFuelLog)
+                    )
+                }
+            }
+        }
+    }
+}
+
 private enum class LabLogMode { RESERVE, FILL, BOTH }
 
 @Composable
@@ -1498,10 +1853,10 @@ internal fun AddReserveLabEventDialog(
     onDismiss: () -> Unit,
     onSave: (List<ReserveLabEvent>, Boolean) -> Unit
 ) {
-    var mode by remember { mutableStateOf(LabLogMode.RESERVE) }
+    var mode by remember { mutableStateOf(LabLogMode.BOTH) }
     var odoInput by remember { mutableStateOf("") }
     var fillOdoInput by remember { mutableStateOf("") }
-    var fillOdoManuallyEdited by remember { mutableStateOf(false) }
+    var showDiffBunkOdo by remember { mutableStateOf(false) }
     var amountInput by remember { mutableStateOf("") }
     var priceInput by remember {
         mutableStateOf(if (defaultPricePerLiter > 0.0) String.format(Locale.US, "%.2f", defaultPricePerLiter) else "108.03")
@@ -1509,6 +1864,7 @@ internal fun AddReserveLabEventDialog(
     var litersInput by remember { mutableStateOf("") }
     var cityInput by remember { mutableStateOf("") }
     var noteInput by remember { mutableStateOf("") }
+    var tagsExpanded by remember { mutableStateOf(false) }
 
     var syncToFuelLog by remember { mutableStateOf(initialAutoSyncFuelLog) }
     var loadTag by remember { mutableStateOf(LapLoadTag.SINGLE) }
@@ -1516,8 +1872,31 @@ internal fun AddReserveLabEventDialog(
     var routeTag by remember { mutableStateOf(LapRouteTag.CITY) }
     var triggerTag by remember { mutableStateOf(ReserveTriggerTag.NORMAL) }
 
+    // Custom LedgeKit Date & Time Picker state
+    val initCal = remember { Calendar.getInstance() }
+    var selYear by remember { mutableIntStateOf(initCal.get(Calendar.YEAR)) }
+    var selMonth by remember { mutableIntStateOf(initCal.get(Calendar.MONTH)) }
+    var selDay by remember { mutableIntStateOf(initCal.get(Calendar.DAY_OF_MONTH)) }
+    var calYear by remember { mutableIntStateOf(selYear) }
+    var calMonth by remember { mutableIntStateOf(selMonth) }
+    var selHour12 by remember {
+        val h = initCal.get(Calendar.HOUR)
+        mutableIntStateOf(if (h == 0) 12 else h)
+    }
+    var selMinute by remember { mutableIntStateOf(initCal.get(Calendar.MINUTE)) }
+    var selIsPm by remember { mutableStateOf(initCal.get(Calendar.AM_PM) == Calendar.PM) }
+    var openPicker by remember { mutableStateOf<String?>(null) } // "date" | "time" | null
+
+    val monthShort = remember { listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec") }
+    val monthFull = remember {
+        listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+    }
+
     val includeReserve = mode == LabLogMode.RESERVE || mode == LabLogMode.BOTH
     val includeFill = mode == LabLogMode.FILL || mode == LabLogMode.BOTH
+    val previewTitle = if (cityInput.isNotBlank()) "Petrol - ${cityInput.trim()}" else "Petrol - $vehicleName"
+    val dateDisplay = String.format(Locale.US, "%02d %s %d", selDay, monthShort[selMonth], selYear)
+    val timeDisplay = String.format(Locale.US, "%02d:%02d %s", selHour12, selMinute, if (selIsPm) "PM" else "AM")
 
     fun recalcFromAmountAndPrice(amtStr: String, priceStr: String) {
         val a = amtStr.toDoubleOrNull()
@@ -1527,12 +1906,12 @@ internal fun AddReserveLabEventDialog(
         }
     }
 
-    fun recalcFromLitersAndPrice(litStr: String, priceStr: String) {
-        val l = litStr.toDoubleOrNull()
-        val p = priceStr.toDoubleOrNull()
-        if (l != null && p != null && p > 0.0) {
-            amountInput = String.format(Locale.US, "%.2f", l * p)
-        }
+    fun selectedTimestampMillis(): Long {
+        val c = Calendar.getInstance()
+        val hour24 = (if (selHour12 == 12) 0 else selHour12) + if (selIsPm) 12 else 0
+        c.set(selYear, selMonth, selDay, hour24, selMinute, 0)
+        c.set(Calendar.MILLISECOND, 0)
+        return c.timeInMillis
     }
 
     Dialog(
@@ -1542,63 +1921,61 @@ internal fun AddReserveLabEventDialog(
         Surface(
             shape = RoundedCornerShape(26.dp),
             color = pal.s1,
+            border = BorderStroke(1.dp, pal.bd),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp)
+                .padding(horizontal = 16.dp)
         ) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = "Add Reserve Lab Event",
-                    color = pal.t1,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = when {
-                        mode == LabLogMode.BOTH && syncToFuelLog -> {
-                            val previewTitle = if (cityInput.isNotBlank()) "Petrol - ${cityInput.trim()}" else "Petrol - $vehicleName"
-                            "Logs Reserve Hit + Fill-Up together & syncs $previewTitle."
-                        }
-                        mode == LabLogMode.BOTH -> "Logs Reserve Hit + Fill-Up together in one step."
-                        includeFill && syncToFuelLog -> {
-                            val previewTitle = if (cityInput.isNotBlank()) "Petrol - ${cityInput.trim()}" else "Petrol - $vehicleName"
-                            "Saves to Reserve Lab, Fuel Log & Ledger ($previewTitle)."
-                        }
-                        else -> "Log for $vehicleName. Reserve Hits anchor the next Fill-Up."
-                    },
-                    color = pal.t2,
-                    fontSize = 12.sp
-                )
+                // Header
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Log fuel event",
+                        color = pal.t1,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = when {
+                            mode == LabLogMode.BOTH && syncToFuelLog -> "Saves Reserve + Fill-Up and syncs $previewTitle"
+                            mode == LabLogMode.BOTH -> "Saves Reserve Hit + Fill-Up in Lab only"
+                            includeFill && syncToFuelLog -> "Saves Fill-Up and syncs $previewTitle"
+                            else -> "Anchors the next Fill-Up for $vehicleName"
+                        },
+                        color = pal.t2,
+                        fontSize = 11.5.sp
+                    )
+                }
 
-                // 3-Way Mode Toggle: Reserve | Fill-Up | Both
+                // 3-Way Segmented Mode Track
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(pal.s2)
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     listOf(
                         LabLogMode.RESERVE to "Reserve",
-                        LabLogMode.FILL to "Fill-Up",
+                        LabLogMode.FILL to "Fill-up",
                         LabLogMode.BOTH to "Both"
                     ).forEach { (m, lbl) ->
                         val active = mode == m
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(9.dp),
                             color = if (active) pal.s1 else Color.Transparent,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(38.dp)
+                                .height(36.dp)
                                 .clickable {
                                     mode = m
-                                    if (m == LabLogMode.BOTH && !fillOdoManuallyEdited) {
+                                    if (m == LabLogMode.BOTH && !showDiffBunkOdo) {
                                         fillOdoInput = odoInput
                                     }
                                 }
@@ -1606,8 +1983,8 @@ internal fun AddReserveLabEventDialog(
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     text = lbl,
-                                    color = if (active) pal.ptx else pal.t2,
-                                    fontSize = 13.sp,
+                                    color = if (active) pal.blue else pal.t2,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -1615,114 +1992,256 @@ internal fun AddReserveLabEventDialog(
                     }
                 }
 
-                // Primary Odometer (Reserve odo when Reserve or Both, Fill odo when Fill-Up)
-                OutlinedTextField(
-                    value = odoInput,
-                    onValueChange = {
-                        odoInput = it
-                        if (mode == LabLogMode.BOTH && !fillOdoManuallyEdited) {
-                            fillOdoInput = it
-                        }
-                    },
-                    label = { Text(if (mode == LabLogMode.BOTH) "Reserve Hit Odo (km)" else "Odometer (km)") },
-                    placeholder = { Text(lastKnownOdo?.let { "Last: ${fmtInt(it)} km" } ?: "e.g. 74470") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (mode == LabLogMode.BOTH) {
-                    OutlinedTextField(
-                        value = fillOdoInput,
-                        onValueChange = {
-                            fillOdoManuallyEdited = true
-                            fillOdoInput = it
-                        },
-                        label = { Text("Fill-Up Odo (km)") },
-                        placeholder = { Text("Same as reserve or bunk reading") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                if (includeFill) {
+                // Odometer (Single input by default; expands only when user taps "+ Different bunk odo")
+                if (mode == LabLogMode.BOTH && showDiffBunkOdo) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedTextField(
-                            value = amountInput,
-                            onValueChange = {
-                                amountInput = it
-                                recalcFromAmountAndPrice(it, priceInput)
-                            },
-                            label = { Text("Amount ($currencySymbol)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
+                        CompactInputBox(
+                            pal = pal,
+                            label = "Reserve odo (km)",
+                            value = odoInput,
+                            placeholder = lastKnownOdo?.let { fmtInt(it) } ?: "74322",
+                            keyboardType = KeyboardType.Decimal,
+                            onValueChange = { odoInput = it },
                             modifier = Modifier.weight(1f)
                         )
-                        OutlinedTextField(
-                            value = priceInput,
-                            onValueChange = {
-                                priceInput = it
-                                recalcFromAmountAndPrice(amountInput, it)
+                        CompactInputBox(
+                            pal = pal,
+                            label = "Bunk odo (km)",
+                            value = fillOdoInput,
+                            placeholder = odoInput.ifBlank { "74324" },
+                            keyboardType = KeyboardType.Decimal,
+                            trailingActionLabel = "Same",
+                            onTrailingAction = {
+                                showDiffBunkOdo = false
+                                fillOdoInput = odoInput
                             },
-                            label = { Text("Price / L") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
+                            onValueChange = { fillOdoInput = it },
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    OutlinedTextField(
-                        value = litersInput,
-                        onValueChange = {
-                            litersInput = it
-                            recalcFromLitersAndPrice(it, priceInput)
+                } else {
+                    CompactInputBox(
+                        pal = pal,
+                        label = when (mode) {
+                            LabLogMode.BOTH -> "Odometer (reserve & fill-up)"
+                            LabLogMode.RESERVE -> "Reserve hit odometer (km)"
+                            LabLogMode.FILL -> "Fill-up odometer (km)"
                         },
-                        label = { Text("Liters") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
+                        value = odoInput,
+                        placeholder = lastKnownOdo?.let { "Last: ${fmtInt(it)} km" } ?: "e.g. 74322",
+                        keyboardType = KeyboardType.Decimal,
+                        trailingActionLabel = if (mode == LabLogMode.BOTH) "+ Different bunk odo" else null,
+                        onTrailingAction = {
+                            showDiffBunkOdo = true
+                            fillOdoInput = odoInput
+                        },
+                        onValueChange = {
+                            odoInput = it
+                            if (!showDiffBunkOdo) fillOdoInput = it
+                        },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
-                if (includeReserve) {
-                    // Lap Context Tags for Reserve Hit
-                    TagSelectorRow("Load", LapLoadTag.entries.map { it to it.label }, loadTag) { loadTag = it }
-                    TagSelectorRow("Terrain", LapTerrainTag.entries.map { it to it.label }, terrainTag) { terrainTag = it }
-                    TagSelectorRow("Route", LapRouteTag.entries.map { it to it.label }, routeTag) { routeTag = it }
-                    TagSelectorRow("Trigger", ReserveTriggerTag.entries.map { it to it.label }, triggerTag) { triggerTag = it }
+                // Fuel Trio: Amount | Price / L | auto Liters
+                if (includeFill) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CompactInputBox(
+                            pal = pal,
+                            label = "Amount ($currencySymbol)",
+                            value = amountInput,
+                            placeholder = "200",
+                            keyboardType = KeyboardType.Decimal,
+                            onValueChange = {
+                                amountInput = it
+                                recalcFromAmountAndPrice(it, priceInput)
+                            },
+                            modifier = Modifier.weight(1.1f)
+                        )
+                        CompactInputBox(
+                            pal = pal,
+                            label = "Price / L",
+                            value = priceInput,
+                            placeholder = "108.03",
+                            keyboardType = KeyboardType.Decimal,
+                            onValueChange = {
+                                priceInput = it
+                                recalcFromAmountAndPrice(amountInput, it)
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = pal.s2,
+                            modifier = Modifier.weight(0.85f)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text("Liters", color = pal.t2, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = litersInput.takeIf { it.isNotBlank() }?.let { "$it L" } ?: "—",
+                                    color = pal.t1,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
                 }
 
-                OutlinedTextField(
-                    value = cityInput,
-                    onValueChange = { cityInput = it },
-                    label = { Text("City") },
-                    placeholder = { Text("e.g. Karur, Chennai") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                // Collapsible quiet Ride Tags (replaces 4 loud blue button rows)
+                if (includeReserve) {
+                    val tagSummary = buildString {
+                        append(loadTag.label)
+                        append(" · ")
+                        append(terrainTag.label)
+                        append(" · ")
+                        append(routeTag.label)
+                        if (triggerTag != ReserveTriggerTag.NORMAL) {
+                            append(" · ")
+                            append(triggerTag.label)
+                        }
+                        append(if (tagsExpanded) " ▴" else " ▾")
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = pal.s1,
+                        border = BorderStroke(1.dp, pal.bd),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { tagsExpanded = !tagsExpanded }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Ride tags", color = pal.t1, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(tagSummary, color = pal.t2, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                            }
+                            if (tagsExpanded) {
+                                HorizontalDivider(color = pal.bd.copy(alpha = 0.7f))
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    QuietTagLine(pal, "Load", LapLoadTag.entries.map { it to it.label }, loadTag) { loadTag = it }
+                                    QuietTagLine(pal, "Terrain", LapTerrainTag.entries.map { it to it.label }, terrainTag) { terrainTag = it }
+                                    QuietTagLine(pal, "Route", LapRouteTag.entries.map { it to it.label }, routeTag) { routeTag = it }
+                                    QuietTagLine(pal, "Trigger", ReserveTriggerTag.entries.map { it to it.label }, triggerTag) { triggerTag = it }
+                                }
+                            }
+                        }
+                    }
+                }
 
-                OutlinedTextField(
-                    value = noteInput,
-                    onValueChange = { noteInput = it },
-                    label = { Text("Note") },
-                    placeholder = { Text("Traffic, slope, headwind...") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                // City + Note side by side
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CompactInputBox(
+                        pal = pal,
+                        label = "City",
+                        value = cityInput,
+                        placeholder = "Karur",
+                        keyboardType = KeyboardType.Text,
+                        smallText = true,
+                        onValueChange = { cityInput = it },
+                        modifier = Modifier.weight(0.9f)
+                    )
+                    CompactInputBox(
+                        pal = pal,
+                        label = "Note (optional)",
+                        value = noteInput,
+                        placeholder = "Traffic, slope...",
+                        keyboardType = KeyboardType.Text,
+                        smallText = true,
+                        onValueChange = { noteInput = it },
+                        modifier = Modifier.weight(1.2f)
+                    )
+                }
 
+                // Custom LedgeKit Date & Time Pill Triggers
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DateTimeTriggerPill(
+                        pal = pal,
+                        label = "Date",
+                        value = dateDisplay,
+                        active = openPicker == "date",
+                        onClick = { openPicker = if (openPicker == "date") null else "date" },
+                        modifier = Modifier.weight(1.15f)
+                    )
+                    DateTimeTriggerPill(
+                        pal = pal,
+                        label = "Time",
+                        value = timeDisplay,
+                        active = openPicker == "time",
+                        onClick = { openPicker = if (openPicker == "time") null else "time" },
+                        modifier = Modifier.weight(0.85f)
+                    )
+                }
+
+                if (openPicker == "date") {
+                    InlineDatePickerCard(
+                        pal = pal,
+                        calYear = calYear,
+                        calMonth = calMonth,
+                        selYear = selYear,
+                        selMonth = selMonth,
+                        selDay = selDay,
+                        monthFullName = monthFull[calMonth],
+                        onPrevMonth = {
+                            if (calMonth == 0) { calMonth = 11; calYear -= 1 } else { calMonth -= 1 }
+                        },
+                        onNextMonth = {
+                            if (calMonth == 11) { calMonth = 0; calYear += 1 } else { calMonth += 1 }
+                        },
+                        onSelectDay = { y, m, d ->
+                            selYear = y; selMonth = m; selDay = d
+                            calYear = y; calMonth = m
+                        },
+                        onDone = { openPicker = null }
+                    )
+                } else if (openPicker == "time") {
+                    InlineTimePickerCard(
+                        pal = pal,
+                        hour12 = selHour12,
+                        minute = selMinute,
+                        isPm = selIsPm,
+                        onSetTime = { h, m, pm ->
+                            selHour12 = h; selMinute = m; selIsPm = pm
+                        },
+                        onDone = { openPicker = null }
+                    )
+                }
+
+                // Sync Bar
                 if (includeFill) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = pal.s2,
+                        color = if (syncToFuelLog) Color(0xFFECFDF5) else pal.s2,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1730,13 +2249,14 @@ internal fun AddReserveLabEventDialog(
                                 Text(
                                     text = "Add to Fuel Log & Ledger",
                                     color = pal.t1,
-                                    fontSize = 13.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = if (cityInput.isNotBlank()) "Ledger title: Petrol - ${cityInput.trim()}" else "Ledger title: Petrol - $vehicleName",
-                                    color = pal.t2,
-                                    fontSize = 11.sp
+                                    text = if (syncToFuelLog) "Creates $previewTitle" else "Keep inside Reserve Lab only",
+                                    color = if (syncToFuelLog) Color(0xFF047857) else pal.t2,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
                             Switch(
@@ -1748,7 +2268,7 @@ internal fun AddReserveLabEventDialog(
                 }
 
                 val odoVal = odoInput.toDoubleOrNull()
-                val fillOdoVal = if (mode == LabLogMode.BOTH) {
+                val fillOdoVal = if (mode == LabLogMode.BOTH && showDiffBunkOdo) {
                     fillOdoInput.toDoubleOrNull()?.takeIf { it > 0.0 } ?: odoVal
                 } else {
                     odoVal
@@ -1760,19 +2280,19 @@ internal fun AddReserveLabEventDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedButton(
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f).height(46.dp)
+                        shape = RoundedCornerShape(13.dp),
+                        modifier = Modifier.weight(0.75f).height(44.dp)
                     ) {
-                        Text("Cancel")
+                        Text("Cancel", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Button(
                         onClick = {
                             if (!canSave || odoVal == null) return@Button
-                            val now = System.currentTimeMillis()
+                            val chosenMs = selectedTimestampMillis()
                             val eventsToSave = mutableListOf<ReserveLabEvent>()
                             if (includeReserve) {
                                 eventsToSave.add(
@@ -1780,7 +2300,7 @@ internal fun AddReserveLabEventDialog(
                                         vehicleName = vehicleName,
                                         type = ReserveLabEventType.RESERVE_HIT,
                                         odometerKm = odoVal,
-                                        timestampMs = now,
+                                        timestampMs = chosenMs,
                                         city = cityInput.trim(),
                                         note = noteInput.trim(),
                                         loadTag = loadTag,
@@ -1796,7 +2316,7 @@ internal fun AddReserveLabEventDialog(
                                         vehicleName = vehicleName,
                                         type = ReserveLabEventType.FILL_UP,
                                         odometerKm = fillOdoVal,
-                                        timestampMs = if (includeReserve) now + 1_000L else now,
+                                        timestampMs = if (includeReserve) chosenMs + 1_000L else chosenMs,
                                         amountInr = amountInput.toDoubleOrNull() ?: 0.0,
                                         pricePerLiter = priceInput.toDoubleOrNull() ?: 0.0,
                                         liters = litersInput.toDoubleOrNull() ?: 0.0,
@@ -1812,13 +2332,467 @@ internal fun AddReserveLabEventDialog(
                             onSave(eventsToSave, syncToFuelLog)
                         },
                         enabled = canSave,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = pal.blue),
-                        modifier = Modifier.weight(1f).height(46.dp)
+                        modifier = Modifier.weight(1.25f).height(44.dp)
                     ) {
-                        Text(if (mode == LabLogMode.BOTH) "Save Both" else "Save", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = when (mode) {
+                                LabLogMode.BOTH -> "Save both"
+                                LabLogMode.RESERVE -> "Save reserve"
+                                LabLogMode.FILL -> "Save fill-up"
+                            },
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactInputBox(
+    pal: MileagePalette,
+    label: String,
+    value: String,
+    placeholder: String,
+    keyboardType: KeyboardType,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    smallText: Boolean = false,
+    trailingActionLabel: String? = null,
+    onTrailingAction: (() -> Unit)? = null
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = pal.s2.copy(alpha = 0.7f),
+        border = BorderStroke(1.dp, pal.bd),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(label, color = pal.t2, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                if (trailingActionLabel != null && onTrailingAction != null) {
+                    Text(
+                        text = trailingActionLabel,
+                        color = pal.blue,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable(onClick = onTrailingAction)
+                    )
+                }
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(
+                    color = pal.t1,
+                    fontSize = if (smallText) 13.5.sp else 16.sp,
+                    fontWeight = if (smallText) FontWeight.SemiBold else FontWeight.Bold
+                ),
+                cursorBrush = SolidColor(pal.blue),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                decorationBox = { inner ->
+                    if (value.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            color = pal.t2.copy(alpha = 0.55f),
+                            fontSize = if (smallText) 13.sp else 15.sp
+                        )
+                    }
+                    inner()
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun <T> QuietTagLine(
+    pal: MileagePalette,
+    title: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = title,
+            color = pal.t2,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.width(50.dp)
+        )
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            options.forEach { (value, lbl) ->
+                val isSel = value == selected
+                Surface(
+                    shape = RoundedCornerShape(9.dp),
+                    color = if (isSel) pal.t1 else pal.s2,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(30.dp)
+                        .clickable { onSelect(value) }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = lbl,
+                            color = if (isSel) pal.s1 else pal.t2,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DateTimeTriggerPill(
+    pal: MileagePalette,
+    label: String,
+    value: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (active) pal.pbg else pal.s2.copy(alpha = 0.7f),
+        border = BorderStroke(1.dp, if (active) pal.blue else pal.bd),
+        modifier = modifier.clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(label, color = if (active) pal.blue else pal.t2, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (active) "▴" else "▾", color = if (active) pal.blue else pal.t2, fontSize = 10.5.sp)
+            }
+            Text(value, color = pal.t1, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun InlineDatePickerCard(
+    pal: MileagePalette,
+    calYear: Int,
+    calMonth: Int,
+    selYear: Int,
+    selMonth: Int,
+    selDay: Int,
+    monthFullName: String,
+    onPrevMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onSelectDay: (Int, Int, Int) -> Unit,
+    onDone: () -> Unit
+) {
+    val cal = remember(calYear, calMonth) {
+        Calendar.getInstance().apply {
+            set(calYear, calMonth, 1, 0, 0, 0)
+        }
+    }
+    val firstDowOffset = cal.get(Calendar.DAY_OF_WEEK) - 1 // Sunday = 0
+    val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+    val today = remember { Calendar.getInstance() }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = pal.s2.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, pal.bd),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Quick presets
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Today" to 0, "Yesterday" to -1, "2 days ago" to -2).forEach { (lbl, offset) ->
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = pal.s1,
+                        border = BorderStroke(1.dp, pal.bd),
+                        modifier = Modifier.clickable {
+                            val t = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, offset) }
+                            onSelectDay(t.get(Calendar.YEAR), t.get(Calendar.MONTH), t.get(Calendar.DAY_OF_MONTH))
+                        }
+                    ) {
+                        Text(
+                            text = lbl,
+                            color = pal.t2,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+
+            // Month navigation
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(9.dp),
+                    color = pal.s1,
+                    border = BorderStroke(1.dp, pal.bd),
+                    modifier = Modifier.size(28.dp).clickable(onClick = onPrevMonth)
+                ) {
+                    Box(contentAlignment = Alignment.Center) { Text("‹", color = pal.t1, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                }
+                Text("$monthFullName $calYear", color = pal.t1, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                Surface(
+                    shape = RoundedCornerShape(9.dp),
+                    color = pal.s1,
+                    border = BorderStroke(1.dp, pal.bd),
+                    modifier = Modifier.size(28.dp).clickable(onClick = onNextMonth)
+                ) {
+                    Box(contentAlignment = Alignment.Center) { Text("›", color = pal.t1, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                }
+            }
+
+            // Day-of-week header
+            Row(modifier = Modifier.fillMaxWidth()) {
+                listOf("S", "M", "T", "W", "T", "F", "S").forEach { d ->
+                    Text(
+                        text = d,
+                        color = pal.t2.copy(alpha = 0.7f),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            // Calendar grid rows
+            val totalCells = firstDowOffset + daysInMonth
+            val rows = (totalCells + 6) / 7
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                for (r in 0 until rows) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        for (c in 0 until 7) {
+                            val idx = r * 7 + c
+                            val dayNum = idx - firstDowOffset + 1
+                            if (dayNum in 1..daysInMonth) {
+                                val isSel = calYear == selYear && calMonth == selMonth && dayNum == selDay
+                                val isToday = calYear == today.get(Calendar.YEAR) &&
+                                    calMonth == today.get(Calendar.MONTH) &&
+                                    dayNum == today.get(Calendar.DAY_OF_MONTH)
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(30.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(if (isSel) pal.blue else Color.Transparent)
+                                        .then(
+                                            if (!isSel && isToday) Modifier.border(1.dp, pal.blue, RoundedCornerShape(9.dp))
+                                            else Modifier
+                                        )
+                                        .clickable { onSelectDay(calYear, calMonth, dayNum) }
+                                ) {
+                                    Text(
+                                        text = dayNum.toString(),
+                                        color = when {
+                                            isSel -> Color.White
+                                            isToday -> pal.blue
+                                            else -> pal.t1
+                                        },
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            } else {
+                                Spacer(modifier = Modifier.weight(1f).height(30.dp))
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = pal.t1,
+                    modifier = Modifier.clickable(onClick = onDone)
+                ) {
+                    Text("Done", color = pal.s1, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InlineTimePickerCard(
+    pal: MileagePalette,
+    hour12: Int,
+    minute: Int,
+    isPm: Boolean,
+    onSetTime: (Int, Int, Boolean) -> Unit,
+    onDone: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = pal.s2.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, pal.bd),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Now", "Morning", "Afternoon", "Evening").forEach { lbl ->
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = pal.s1,
+                        border = BorderStroke(1.dp, pal.bd),
+                        modifier = Modifier.clickable {
+                            when (lbl) {
+                                "Now" -> {
+                                    val n = Calendar.getInstance()
+                                    val h = n.get(Calendar.HOUR)
+                                    onSetTime(if (h == 0) 12 else h, n.get(Calendar.MINUTE), n.get(Calendar.AM_PM) == Calendar.PM)
+                                }
+                                "Morning" -> onSetTime(8, 0, false)
+                                "Afternoon" -> onSetTime(1, 30, true)
+                                "Evening" -> onSetTime(6, 30, true)
+                            }
+                        }
+                    ) {
+                        Text(
+                            text = lbl,
+                            color = pal.t2,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TimeStepperBox(
+                    pal = pal,
+                    value = String.format(Locale.US, "%02d", hour12),
+                    onMinus = { onSetTime(if (hour12 == 1) 12 else hour12 - 1, minute, isPm) },
+                    onPlus = { onSetTime(if (hour12 == 12) 1 else hour12 + 1, minute, isPm) },
+                    modifier = Modifier.weight(1f)
+                )
+                Text(":", color = pal.t2, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                TimeStepperBox(
+                    pal = pal,
+                    value = String.format(Locale.US, "%02d", minute),
+                    onMinus = { onSetTime(hour12, (minute - 5 + 60) % 60, isPm) },
+                    onPlus = { onSetTime(hour12, (minute + 5) % 60, isPm) },
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = pal.s1,
+                    border = BorderStroke(1.dp, pal.bd)
+                ) {
+                    Column(modifier = Modifier.padding(3.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        listOf("AM" to false, "PM" to true).forEach { (lbl, pm) ->
+                            val act = isPm == pm
+                            Surface(
+                                shape = RoundedCornerShape(7.dp),
+                                color = if (act) pal.blue else Color.Transparent,
+                                modifier = Modifier.clickable { onSetTime(hour12, minute, pm) }
+                            ) {
+                                Text(
+                                    text = lbl,
+                                    color = if (act) Color.White else pal.t2,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = pal.t1,
+                    modifier = Modifier.clickable(onClick = onDone)
+                ) {
+                    Text("Done", color = pal.s1, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimeStepperBox(
+    pal: MileagePalette,
+    value: String,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(13.dp),
+        color = pal.s1,
+        border = BorderStroke(1.dp, pal.bd),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = RoundedCornerShape(9.dp),
+                color = pal.s2,
+                modifier = Modifier.size(30.dp).clickable(onClick = onMinus)
+            ) {
+                Box(contentAlignment = Alignment.Center) { Text("−", color = pal.t1, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+            }
+            Text(value, color = pal.t1, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Surface(
+                shape = RoundedCornerShape(9.dp),
+                color = pal.s2,
+                modifier = Modifier.size(30.dp).clickable(onClick = onPlus)
+            ) {
+                Box(contentAlignment = Alignment.Center) { Text("+", color = pal.t1, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
             }
         }
     }
