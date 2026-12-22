@@ -74,11 +74,11 @@ class ReserveLabStoreTest {
         assertFalse(summary.lapsChrono[1].isLowSample)
         assertEquals(42.0, summary.lapsChrono[0].mileageKmPerL, 0.01)
         assertEquals(38.0, summary.lapsChrono[1].mileageKmPerL, 0.01)
-        assertNotNull(summary.expectedLowOdo)
-        assertNotNull(summary.expectedReserveOdo)
-        assertNotNull(summary.expectedHighOdo)
-        assertTrue(summary.expectedLowOdo!! < summary.expectedReserveOdo!!)
-        assertTrue(summary.expectedReserveOdo!! < summary.expectedHighOdo!!)
+        val low = requireNotNull(summary.expectedLowOdo)
+        val mid = requireNotNull(summary.expectedReserveOdo)
+        val high = requireNotNull(summary.expectedHighOdo)
+        assertTrue(low < mid)
+        assertTrue(mid < high)
         assertEquals(2, summary.loadBreakdown.size)
         assertEquals(2, summary.terrainBreakdown.size)
     }
@@ -101,7 +101,7 @@ class ReserveLabStoreTest {
         assertTrue(summary.lapsChrono[2].isAnomaly)
         assertTrue(summary.lapsChrono[2].isExcluded)
         assertEquals(2, summary.validLapCount)
-        assertEquals(40.5, summary.weightedAvgMileage!!, 0.01)
+        assertEquals(40.5, requireNotNull(summary.weightedAvgMileage), 0.01)
     }
 
     @Test
@@ -118,7 +118,7 @@ class ReserveLabStoreTest {
         )
         assertEquals(35.0, summary.activeMileageKmPerL, 0.001)
         assertEquals(70.0, summary.expectedRangeKm, 0.001)
-        assertEquals(1070.0, summary.expectedReserveOdo!!, 0.001)
+        assertEquals(1070.0, requireNotNull(summary.expectedReserveOdo), 0.001)
     }
 
     @Test
@@ -129,9 +129,9 @@ class ReserveLabStoreTest {
             rateKmPerL = 40.0,
             spreadRatio = 0.10
         )
-        assertNotNull(band)
-        assertEquals(74072.0, band!!.first, 0.01)
-        assertEquals(74080.0, band.second, 0.01)
-        assertEquals(74088.0, band.third, 0.01)
+        val nonNullBand = requireNotNull(band)
+        assertEquals(74072.0, nonNullBand.first, 0.01)
+        assertEquals(74080.0, nonNullBand.second, 0.01)
+        assertEquals(74088.0, nonNullBand.third, 0.01)
     }
 }

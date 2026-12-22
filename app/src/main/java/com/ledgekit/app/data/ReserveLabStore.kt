@@ -310,12 +310,13 @@ object ReserveLabStore {
                 }
             } else {
                 // RESERVE_HIT
-                if (anchorOdo != null && openLiters > 0.0 && e.odometerKm > anchorOdo!!) {
-                    val dist = e.odometerKm - anchorOdo!!
+                val prevAnchor = anchorOdo
+                if (prevAnchor != null && openLiters > 0.0 && e.odometerKm > prevAnchor) {
+                    val dist = e.odometerKm - prevAnchor
                     rawLaps += RawLap(
                         index = rawLaps.size + 1,
                         endEvent = e,
-                        startOdo = anchorOdo!!,
+                        startOdo = prevAnchor,
                         endOdo = e.odometerKm,
                         distanceKm = dist,
                         liters = openLiters,
@@ -438,9 +439,10 @@ object ReserveLabStore {
         }
 
         val expectedRangeKm = if (openLiters > 0.0) openLiters * activeRate else 0.0
-        val expectedReserveOdo = if (anchorOdo != null && openLiters > 0.0) anchorOdo!! + expectedRangeKm else null
-        val expectedLowOdo = expectedReserveOdo?.let { anchorOdo!! + expectedRangeKm * (1.0 - spreadRatio) }
-        val expectedHighOdo = expectedReserveOdo?.let { anchorOdo!! + expectedRangeKm * (1.0 + spreadRatio) }
+        val finalAnchor = anchorOdo
+        val expectedReserveOdo = if (finalAnchor != null && openLiters > 0.0) finalAnchor + expectedRangeKm else null
+        val expectedLowOdo = if (finalAnchor != null && expectedReserveOdo != null) finalAnchor + expectedRangeKm * (1.0 - spreadRatio) else null
+        val expectedHighOdo = if (finalAnchor != null && expectedReserveOdo != null) finalAnchor + expectedRangeKm * (1.0 + spreadRatio) else null
 
         fun buildBreakdown(keySelector: (ReserveLabLap) -> String): List<ReserveLabBreakdownItem> =
             validLaps
