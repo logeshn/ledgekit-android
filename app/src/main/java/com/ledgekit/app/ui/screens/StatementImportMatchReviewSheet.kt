@@ -99,7 +99,7 @@ internal fun StatementImportMatchReviewSheet(
         sheetState = sheetState,
         containerColor = cs.surfacePrimary,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = cs.textTertiary.copy(alpha = 0.4f)) }
+        dragHandle = { BottomSheetDefaults.DragHandle(color = cs.borderTertiary) }
     ) {
         Column(
             modifier = Modifier
