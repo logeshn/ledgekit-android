@@ -44,25 +44,26 @@ import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.formatDateOnly
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 internal object EditSheetPalette {
-    val Cobalt = Color(0xFF2F66E8)
-    val CobaltDeep = Color(0xFF2A3FB8)
-    val CobaltSoftLight = Color(0xFFEEF0FA)
-    val CobaltBadgeLight = Color(0xFFDDE3FF)
-    val CanvasLight = Color(0xFFF5F6FB)
-    val TrackLight = Color(0xFFE7E9F4)
-    val InnerTrackLight = Color(0xFFF0F1F8)
-    val BorderLight = Color(0xFFE1E4F0)
-    val InkLight = Color(0xFF11142B)
-    val MutedLight = Color(0xFF5B6075)
-    val ExpenseRed = Color(0xFFC23636)
-    val ExpenseRedDark = Color(0xFFF87171)
-    val IncomeGreen = Color(0xFF17795A)
-    val IncomeGreenDark = Color(0xFF34D399)
+    val Cobalt = CoreColors.Primary500
+    val CobaltDeep = CoreColors.Primary700
+    val CobaltSoftLight = CoreColors.Primary50
+    val CobaltBadgeLight = CoreColors.Primary150
+    val CanvasLight = CoreColors.Grayscale50
+    val TrackLight = CoreColors.Grayscale100
+    val InnerTrackLight = CoreColors.Grayscale50
+    val BorderLight = CoreColors.Grayscale150
+    val InkLight = CoreColors.Grayscale900
+    val MutedLight = CoreColors.Grayscale500
+    val ExpenseRed = CoreColors.Red700
+    val ExpenseRedDark = CoreColors.Red400
+    val IncomeGreen = CoreColors.Green700
+    val IncomeGreenDark = CoreColors.Green400
 }
 
 @Composable
@@ -145,7 +146,7 @@ internal fun AddTransactionTypeSwitch(
     val trackBg = if (cs.isDark) cs.surfacePrimary else EditSheetPalette.TrackLight
     val activeBg = if (cs.isDark) cs.surfaceInverted else EditSheetPalette.InkLight
     val activeFg = if (cs.isDark) cs.textInverted else Color.White
-    val inactiveFg = if (cs.isDark) cs.textSecondary else Color(0xFF4A4F66)
+    val inactiveFg = cs.textSecondary
 
     Surface(
         shape = RoundedCornerShape(16.dp),

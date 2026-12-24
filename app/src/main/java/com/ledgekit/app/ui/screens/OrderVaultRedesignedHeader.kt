@@ -36,6 +36,7 @@ import com.ledgekit.app.ui.components.D3SpringProgressBar
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 @Composable
@@ -59,11 +60,11 @@ internal fun OrderVaultTopWorkspaceBar(
     onToggleGuide: () -> Unit
 ) {
     val cs = LedgeKitDesign.colors
-    val accentColor = if (cs.isDark) Color(0xFF7678F8) else Color(0xFF5B5CE6)
-    val accentSoft = if (cs.isDark) Color(0xFF7678F8).copy(alpha = 0.18f) else Color(0xFFECECFE)
-    val accentText = if (cs.isDark) Color(0xFFA5A7FF) else Color(0xFF4647C8)
-    val successSoft = if (cs.isDark) Color(0xFF34D399).copy(alpha = 0.16f) else Color(0xFFE3F8F0)
-    val successText = if (cs.isDark) Color(0xFF34D399) else Color(0xFF0E9F6E)
+    val accentColor = cs.actionPrimary
+    val accentSoft = if (cs.isDark) cs.actionPrimary.copy(alpha = 0.18f) else CoreColors.Primary50
+    val accentText = if (cs.isDark) CoreColors.Primary200 else CoreColors.Primary700
+    val successSoft = cs.surfaceSuccessSubtle
+    val successText = cs.textSuccess
 
     Column(
         modifier = Modifier
@@ -209,7 +210,7 @@ internal fun OrderVaultTopWorkspaceBar(
                     val pillBg by animateColorAsState(
                         targetValue = when {
                             isSel -> cs.surfacePrimary
-                            isSpotlight -> Color(0xFF10B981).copy(alpha = 0.22f + 0.30f * analyzeGlowAlpha)
+                            isSpotlight -> cs.textSuccess.copy(alpha = 0.22f + 0.30f * analyzeGlowAlpha)
                             else -> Color.Transparent
                         },
                         animationSpec = D3Springs.spec(D3SpringPreset.FADE),
@@ -220,7 +221,7 @@ internal fun OrderVaultTopWorkspaceBar(
                         color = pillBg,
                         shadowElevation = if (isSel) 1.dp else 0.dp,
                         border = if (isSpotlight) {
-                            BorderStroke(1.2.dp, Color(0xFF34D399).copy(alpha = analyzeGlowAlpha))
+                            BorderStroke(1.2.dp, cs.borderSuccess.copy(alpha = analyzeGlowAlpha))
                         } else {
                             null
                         },

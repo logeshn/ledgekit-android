@@ -57,6 +57,7 @@ import com.ledgekit.app.data.ReserveLabSummary
 import com.ledgekit.app.data.ReserveTriggerTag
 import com.ledgekit.app.data.VehicleMileageSummary
 import com.ledgekit.app.data.VehicleProfile
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -69,15 +70,15 @@ import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
-private val HeroGradStart = Color(0xFF4B68F5)
-private val HeroGradMid = Color(0xFF3A54E5)
-private val HeroGradEnd = Color(0xFF263BB2)
-private val HeroMint = Color(0xFF8CF5CC)
-private val HeroMintDot = Color(0xFF7BF0C4)
-private val LabBadRed = Color(0xFFC23636)
-private val LabBadBg = Color(0xFFFBE5E5)
-private val LabHillAmber = Color(0xFFD97706)
-private val LabHighwayGreen = Color(0xFF17795A)
+private val HeroGradStart = CoreColors.Primary400
+private val HeroGradMid = CoreColors.Primary500
+private val HeroGradEnd = CoreColors.Primary700
+private val HeroMint = CoreColors.Green300
+private val HeroMintDot = CoreColors.Green400
+private val LabBadRed = CoreColors.Red700
+private val LabBadBg = CoreColors.Red100
+private val LabHillAmber = CoreColors.Yellow700
+private val LabHighwayGreen = CoreColors.Green700
 
 private fun fmtInt(v: Double?): String {
     if (v == null) return "—"
@@ -1396,14 +1397,14 @@ private enum class TimelineDotKind {
     ADDON_HOLLOW_BLUE
 }
 
-private val TimelineAmberDot = Color(0xFFB45309)
-private val TimelineBlue = Color(0xFF2563EB)
-private val TimelineAmberPillBg = Color(0xFFFFEDD5)
-private val TimelineAmberPillFg = Color(0xFF9A3412)
-private val TimelineBluePillBg = Color(0xFFE0E9FF)
-private val TimelineBluePillFg = Color(0xFF1E40AF)
-private val TimelineSyncedGreen = Color(0xFF047857)
-private val TimelineDeleteRed = Color(0xFFDC2626)
+private val TimelineAmberDot = CoreColors.Yellow700
+private val TimelineBlue = CoreColors.Primary600
+private val TimelineAmberPillBg = CoreColors.Yellow100
+private val TimelineAmberPillFg = CoreColors.Yellow800
+private val TimelineBluePillBg = CoreColors.Primary50
+private val TimelineBluePillFg = CoreColors.Primary700
+private val TimelineSyncedGreen = CoreColors.Green700
+private val TimelineDeleteRed = CoreColors.Red700
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
