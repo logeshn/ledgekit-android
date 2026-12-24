@@ -716,8 +716,8 @@ internal fun AddSplitExpenseDialog(
                         val sel = splitMode == mode
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (sel) Color(0xFF10B981) else LedgeKitDesign.colors.surfaceSecondary,
-                            border = BorderStroke(1.dp, if (sel) Color(0xFF34D399) else LedgeKitDesign.colors.borderPrimary),
+                            color = if (sel) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.surfaceSecondary,
+                            border = BorderStroke(1.dp, if (sel) LedgeKitDesign.colors.borderSuccess else LedgeKitDesign.colors.borderPrimary),
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable { splitMode = mode }
@@ -728,7 +728,7 @@ internal fun AddSplitExpenseDialog(
                             ) {
                                 Text(
                                     text = mode.label,
-                                    color = if (sel) Color(0xFF052E16) else LedgeKitDesign.colors.textSecondary,
+                                    color = if (sel) Color.White else LedgeKitDesign.colors.textSecondary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -767,8 +767,8 @@ internal fun AddSplitExpenseDialog(
                                 val sel = m in selectedMembers
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = if (sel) Color(0xFF10B981).copy(alpha = 0.14f) else LedgeKitDesign.colors.surfaceSecondary,
-                                    border = BorderStroke(1.dp, if (sel) Color(0xFF10B981) else LedgeKitDesign.colors.borderPrimary),
+                                    color = if (sel) LedgeKitDesign.colors.surfaceSuccessSubtle else LedgeKitDesign.colors.surfaceSecondary,
+                                    border = BorderStroke(1.dp, if (sel) LedgeKitDesign.colors.borderSuccess else LedgeKitDesign.colors.borderPrimary),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
@@ -1058,12 +1058,12 @@ internal fun SettleTransferDialog(
                                 val sel = chosenWalletId == w.id
                                 Surface(
                                     shape = RoundedCornerShape(99.dp),
-                                    color = if (sel) Color(0xFF10B981) else LedgeKitDesign.colors.surfaceSecondary,
+                                    color = if (sel) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.surfaceSecondary,
                                     modifier = Modifier.clickable { chosenWalletId = w.id }
                                 ) {
                                     Text(
                                         text = w.name,
-                                        color = if (sel) Color(0xFF052E16) else LedgeKitDesign.colors.textSecondary,
+                                        color = if (sel) Color.White else LedgeKitDesign.colors.textSecondary,
                                         fontSize = 11.sp,
                                         fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -1173,7 +1173,7 @@ internal fun ShareSplitDialog(
                     },
                     enabled = !isPublishingLive,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F66E8)),
+                    colors = ButtonDefaults.buttonColors(containerColor = LedgeKitDesign.colors.actionPrimary, contentColor = Color.White),
                     shape = LedgeKitButtonShape
                 ) {
                     Icon(Icons.Default.CloudDone, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -1212,14 +1212,14 @@ internal fun ShareSplitDialog(
                         context.startActivity(Intent.createChooser(sendIntent, "Share Split Summary & Link"))
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                    colors = ButtonDefaults.buttonColors(containerColor = LedgeKitDesign.colors.textSuccess, contentColor = Color.White),
                     shape = LedgeKitButtonShape
                 ) {
-                    Icon(Icons.Default.Share, contentDescription = null, tint = Color(0xFF052E16), modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = if (liveShareUrl != null) "Share WhatsApp Summary + Live Link" else "Share WhatsApp Summary + Link",
-                        color = Color(0xFF052E16),
+                        color = Color.White,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

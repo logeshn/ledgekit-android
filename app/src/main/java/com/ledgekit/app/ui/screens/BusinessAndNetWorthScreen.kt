@@ -295,24 +295,24 @@ fun BusinessAndNetWorthScreen(
                     Text(
                         text = "DAILY BUSINESS CLOSING • ${dailyClosing.dateLabel}",
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFF38BDF8),
+                        color = LedgeKitDesign.colors.textInfo,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = AskLedgeKitEngine.formatMoney(dailyClosing.netProfitPaise, dailyClosing.currencySymbol),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (dailyClosing.netProfitPaise >= 0L) LedgeKitDesign.colors.textSuccess else Color(0xFFFB7185)
+                        color = if (dailyClosing.netProfitPaise >= 0L) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textError
                     )
                     MetricRow(
                         "Today's Sales",
                         AskLedgeKitEngine.formatMoney(dailyClosing.salesPaise, dailyClosing.currencySymbol),
-                        Color(0xFF34D399)
+                        LedgeKitDesign.colors.textSuccess
                     )
                     MetricRow(
                         "Today's Business Expenses",
                         AskLedgeKitEngine.formatMoney(dailyClosing.expensesPaise, dailyClosing.currencySymbol),
-                        Color(0xFFFB7185)
+                        LedgeKitDesign.colors.textError
                     )
                     if (dailyClosing.channelBreakdown.isNotEmpty()) {
                         HorizontalDivider()
@@ -348,18 +348,18 @@ fun BusinessAndNetWorthScreen(
                     Text(
                         text = "MONTHLY BUSINESS P&L • ${monthlyPnL.monthLabel.uppercase(Locale.US)}",
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFFF59E0B),
+                        color = LedgeKitDesign.colors.textWarning,
                         fontWeight = FontWeight.SemiBold
                     )
                     MetricRow(
                         "Revenue",
                         AskLedgeKitEngine.formatMoney(monthlyPnL.revenuePaise, monthlyPnL.currencySymbol),
-                        Color(0xFF34D399)
+                        LedgeKitDesign.colors.textSuccess
                     )
                     MetricRow(
                         "COGS / Wholesale Stock",
                         AskLedgeKitEngine.formatMoney(monthlyPnL.cogsPaise, monthlyPnL.currencySymbol),
-                        Color(0xFFFB7185)
+                        LedgeKitDesign.colors.textError
                     )
                     MetricRow(
                         "Gross Profit",
@@ -369,13 +369,13 @@ fun BusinessAndNetWorthScreen(
                     MetricRow(
                         "Operating Expenses",
                         AskLedgeKitEngine.formatMoney(monthlyPnL.operatingExpensePaise, monthlyPnL.currencySymbol),
-                        Color(0xFFFB7185)
+                        LedgeKitDesign.colors.textError
                     )
                     HorizontalDivider()
                     MetricRow(
                         "Net Profit (${String.format(Locale.US, "%.1f%%", monthlyPnL.marginPercent)} margin)",
                         AskLedgeKitEngine.formatMoney(monthlyPnL.netProfitPaise, monthlyPnL.currencySymbol),
-                        if (monthlyPnL.netProfitPaise >= 0L) Color(0xFF34D399) else Color(0xFFFB7185)
+                        if (monthlyPnL.netProfitPaise >= 0L) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textError
                     )
                     MetricRow(
                         "Previous Month Net Profit",
@@ -407,12 +407,12 @@ fun BusinessAndNetWorthScreen(
                     MetricRow(
                         "Receivables (Customers owe you)",
                         AskLedgeKitEngine.formatMoney(khataSnap.totalReceivablesPaise, monthlyPnL.currencySymbol),
-                        Color(0xFF34D399)
+                        LedgeKitDesign.colors.textSuccess
                     )
                     MetricRow(
                         "Payables (You owe suppliers)",
                         AskLedgeKitEngine.formatMoney(khataSnap.totalPayablesPaise, monthlyPnL.currencySymbol),
-                        Color(0xFFFB7185)
+                        LedgeKitDesign.colors.textError
                     )
                     if (khataSnap.khataEntries.isEmpty()) {
                         Text(
@@ -439,7 +439,7 @@ fun BusinessAndNetWorthScreen(
                                     text = AskLedgeKitEngine.formatMoney(entry.balancePaise, monthlyPnL.currencySymbol),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (entry.balancePaise >= 0L) LedgeKitDesign.colors.textSuccess else Color(0xFFFB7185)
+                                    color = if (entry.balancePaise >= 0L) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textError
                                 )
                                 IconButton(
                                     onClick = {
@@ -492,7 +492,7 @@ fun BusinessAndNetWorthScreen(
                         Text(
                             text = "Low stock alert: ${khataSnap.lowStockItems.joinToString(", ") { "${it.name} (${it.quantity} ${it.unit})" }}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFF59E0B),
+                            color = LedgeKitDesign.colors.textWarning,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -521,7 +521,7 @@ fun BusinessAndNetWorthScreen(
                                     text = AskLedgeKitEngine.formatMoney(item.stockValuePaise, monthlyPnL.currencySymbol),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (item.isLowStock) Color(0xFFF59E0B) else LedgeKitDesign.colors.textPrimary
+                                    color = if (item.isLowStock) LedgeKitDesign.colors.textWarning else LedgeKitDesign.colors.textPrimary
                                 )
                                 IconButton(
                                     onClick = {

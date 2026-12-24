@@ -73,8 +73,8 @@ internal fun MoreHubTopBar(
     onToggleTheme: () -> Unit
 ) {
     val cs = LedgeKitDesign.colors
-    val okColor = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
-    val okBg = if (isDark) Color(0x2410B981) else Color(0xFFECFDF5)
+    val okColor = LedgeKitDesign.colors.textSuccess
+    val okBg = LedgeKitDesign.colors.surfaceSuccessSubtle
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -200,7 +200,7 @@ internal fun MoreSpendingHeroCard(
     onExportMonthlyPdf: () -> Unit
 ) {
     val isDark = LedgeKitDesign.colors.isDark
-    val heroBg = if (isDark) Color(0xFF172136) else Color(0xFF0F172A)
+    val heroBg = if (isDark) Color(0xFF172136) else LedgeKitDesign.colors.surfaceInverted
     val heroInk = Color(0xFFF8FAFC)
     val heroSub = Color(0xFF94A3B8)
     val pillBg = Color(0x1EFFFFFF)
@@ -347,11 +347,11 @@ internal fun MoreSpendingHeroCard(
                         modifier = Modifier
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(if (isEncrypted) statusGreen else Color(0xFFF59E0B))
+                            .background(if (isEncrypted) statusGreen else LedgeKitDesign.colors.textWarning)
                     )
                     Text(
                         text = if (isEncrypted) "SQLCipher AES-256" else "Encryption fallback",
-                        color = if (isEncrypted) statusGreen else Color(0xFFFBBF24),
+                        color = if (isEncrypted) statusGreen else LedgeKitDesign.colors.textWarning,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
