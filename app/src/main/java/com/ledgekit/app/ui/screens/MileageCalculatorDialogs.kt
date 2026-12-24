@@ -32,13 +32,11 @@ import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Route
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,7 +46,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -910,37 +907,113 @@ private fun FuelAutoField(
 }
 
 @Composable
+private fun MileageModalDialog(
+    pal: MileagePalette,
+    title: String,
+    subtitle: String? = null,
+    onDismiss: () -> Unit,
+    dismissOnClickOutside: Boolean = true,
+    content: @Composable () -> Unit,
+    actions: @Composable (() -> Unit)? = null
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = dismissOnClickOutside,
+            dismissOnClickOutside = dismissOnClickOutside
+        )
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = pal.s1,
+            border = BorderStroke(1.dp, pal.bd)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = title,
+                        color = pal.t1,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            color = pal.t2,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
+
+                content()
+
+                if (actions != null) {
+                    Spacer(Modifier.height(2.dp))
+                    actions()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun mileageModalFieldColors(pal: MileagePalette) = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = pal.blue,
+    unfocusedBorderColor = pal.bd,
+    focusedContainerColor = pal.s2,
+    unfocusedContainerColor = pal.s2,
+    focusedTextColor = pal.t1,
+    unfocusedTextColor = pal.t1,
+    focusedLabelColor = pal.blue,
+    unfocusedLabelColor = pal.t2,
+    cursorColor = pal.blue
+)
+
+@Composable
 internal fun AddVehicleDialog(
     newVehicleInput: String,
     onNewVehicleInputChange: (String) -> Unit,
     onAdd: (VehicleProfile) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val pal = mileagePalette()
     var tankCapStr by remember { mutableStateOf("12") }
     var reserveCapStr by remember { mutableStateOf("2") }
-    AlertDialog(
-        containerColor = LedgeKitDesign.colors.surfacePrimary,
-        titleContentColor = LedgeKitDesign.colors.textPrimary,
-        textContentColor = LedgeKitDesign.colors.textSecondary,
-        onDismissRequest = onDismiss,
-        title = { Text("Add Vehicle", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+
+    MileageModalDialog(
+        pal = pal,
+        title = "Add Vehicle",
+        subtitle = "Set tank and reserve capacity for accurate range tracking.",
+        onDismiss = onDismiss,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = newVehicleInput,
                     onValueChange = onNewVehicleInputChange,
                     label = { Text("Vehicle name (e.g., Sport Bike, Jupiter)") },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = mileageModalFieldColors(pal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = tankCapStr,
                         onValueChange = { tankCapStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text("Tank (Liters)") },
+                        label = { Text("Tank (L)") },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = mileageModalFieldColors(pal),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -949,6 +1022,8 @@ internal fun AddVehicleDialog(
                         value = reserveCapStr,
                         onValueChange = { reserveCapStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
                         label = { Text("Reserve (L)") },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = mileageModalFieldColors(pal),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -956,20 +1031,42 @@ internal fun AddVehicleDialog(
                 }
             }
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val name = newVehicleInput.trim()
-                    if (name.isNotBlank()) {
-                        val tank = (tankCapStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 12.0).coerceIn(1.0, 500.0)
-                        val reserve = (reserveCapStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 2.0).coerceIn(0.0, tank)
-                        onAdd(VehicleProfile(name = name, tankCapacityLiters = tank, reserveCapacityLiters = reserve))
+        actions = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = pal.s2,
+                    border = BorderStroke(1.dp, pal.bd),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                        .clickable(onClick = onDismiss)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("Cancel", color = pal.t2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
-            ) { Text("Add") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+                Button(
+                    onClick = {
+                        val name = newVehicleInput.trim()
+                        if (name.isNotBlank()) {
+                            val tank = (tankCapStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 12.0).coerceIn(1.0, 500.0)
+                            val reserve = (reserveCapStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 2.0).coerceIn(0.0, tank)
+                            onAdd(VehicleProfile(name = name, tankCapacityLiters = tank, reserveCapacityLiters = reserve))
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = pal.blue),
+                    modifier = Modifier
+                        .weight(1.2f)
+                        .height(46.dp)
+                ) {
+                    Text("Add Vehicle", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
     )
 }
@@ -983,37 +1080,34 @@ internal fun EditVehicleDialog(
     onDelete: (name: String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val pal = mileagePalette()
     var editName by remember(selectedProfile) { mutableStateOf(selectedProfile.name) }
     var editTank by remember(selectedProfile) { mutableStateOf(String.format(Locale.US, "%.1f", selectedProfile.tankCapacityLiters)) }
     var editReserve by remember(selectedProfile) { mutableStateOf(String.format(Locale.US, "%.1f", selectedProfile.reserveCapacityLiters)) }
-    AlertDialog(
-        containerColor = LedgeKitDesign.colors.surfacePrimary,
-        titleContentColor = LedgeKitDesign.colors.textPrimary,
-        textContentColor = LedgeKitDesign.colors.textSecondary,
-        onDismissRequest = onDismiss,
-        title = { Text("Edit Vehicle & Tank", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    "Renaming updates all past fuel logs for this vehicle automatically.",
-                    fontSize = 11.sp,
-                    color = LedgeKitDesign.colors.textSecondary
-                )
+
+    MileageModalDialog(
+        pal = pal,
+        title = "Edit Vehicle & Tank",
+        subtitle = "Renaming updates all past fuel logs for this vehicle automatically.",
+        onDismiss = onDismiss,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = editName,
                     onValueChange = { editName = it },
-                    label = { Text("Vehicle Name (e.g., Sport Bike, Jupiter)") },
+                    label = { Text("Vehicle name (e.g., Sport Bike, Jupiter)") },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = mileageModalFieldColors(pal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = editTank,
                         onValueChange = { editTank = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text("Tank Capacity (L)") },
+                        label = { Text("Tank (L)") },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = mileageModalFieldColors(pal),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -1022,6 +1116,8 @@ internal fun EditVehicleDialog(
                         value = editReserve,
                         onValueChange = { editReserve = it.filter { ch -> ch.isDigit() || ch == '.' } },
                         label = { Text("Reserve (L)") },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = mileageModalFieldColors(pal),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -1029,28 +1125,59 @@ internal fun EditVehicleDialog(
                 }
             }
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val cleanName = editName.trim()
-                    if (cleanName.isBlank()) {
-                        Toast.makeText(context, "Enter a vehicle name", Toast.LENGTH_SHORT).show()
-                        return@Button
+        actions = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = pal.s2,
+                        border = BorderStroke(1.dp, pal.bd),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp)
+                            .clickable(onClick = onDismiss)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("Cancel", color = pal.t2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
-                    val tank = (editTank.toDoubleOrNull()?.takeIf { it.isFinite() } ?: selectedProfile.tankCapacityLiters).coerceIn(1.0, 500.0)
-                    val reserve = (editReserve.toDoubleOrNull()?.takeIf { it.isFinite() } ?: selectedProfile.reserveCapacityLiters).coerceIn(0.0, tank)
-                    onSave(selectedProfile.name, VehicleProfile(cleanName, tank, reserve))
+                    Button(
+                        onClick = {
+                            val cleanName = editName.trim()
+                            if (cleanName.isBlank()) {
+                                Toast.makeText(context, "Enter a vehicle name", Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
+                            val tank = (editTank.toDoubleOrNull()?.takeIf { it.isFinite() } ?: selectedProfile.tankCapacityLiters).coerceIn(1.0, 500.0)
+                            val reserve = (editReserve.toDoubleOrNull()?.takeIf { it.isFinite() } ?: selectedProfile.reserveCapacityLiters).coerceIn(0.0, tank)
+                            onSave(selectedProfile.name, VehicleProfile(cleanName, tank, reserve))
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = pal.blue),
+                        modifier = Modifier
+                            .weight(1.2f)
+                            .height(46.dp)
+                    ) {
+                        Text("Save Changes", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
-            ) { Text("Save") }
-        },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (canDelete) {
-                    TextButton(onClick = { onDelete(selectedProfile.name) }) {
-                        Text("Delete", color = Color(0xFFFB7185))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFDC2626).copy(alpha = 0.08f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp)
+                            .clickable { onDelete(selectedProfile.name) }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("Delete Vehicle", color = Color(0xFFDC2626), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
             }
         }
     )
@@ -1121,63 +1248,95 @@ internal fun OdometerScanSourceDialog(
     onPickFromGallery: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        containerColor = LedgeKitDesign.colors.surfacePrimary,
-        titleContentColor = LedgeKitDesign.colors.textPrimary,
-        textContentColor = LedgeKitDesign.colors.textSecondary,
-        onDismissRequest = onDismiss,
-        title = { Text("Scan Speedometer", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "Works on analog drum meters (auto-ignores 1/10th km last digit) and digital LCD/TFT odometers.",
-                    fontSize = 12.sp,
-                    color = LedgeKitDesign.colors.textSecondary
-                )
+    val pal = mileagePalette()
+
+    MileageModalDialog(
+        pal = pal,
+        title = "Scan Speedometer",
+        subtitle = "Works on analog drum meters (auto-ignores 1/10th km last digit) and digital LCD/TFT odometers.",
+        onDismiss = onDismiss,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = onTakeCameraPhoto,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = pal.blue),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
                 ) {
-                    Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Color(0xFF052E16), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Take Photo with Camera", color = Color(0xFF052E16), fontWeight = FontWeight.ExtraBold)
+                    Text("Take Photo with Camera", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
-                FilledTonalButton(
-                    onClick = onPickFromGallery,
-                    modifier = Modifier.fillMaxWidth()
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = pal.s2,
+                    border = BorderStroke(1.dp, pal.bd),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clickable(onClick = onPickFromGallery)
                 ) {
-                    Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Pick from Gallery", fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.PhotoLibrary, contentDescription = null, tint = pal.t1, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Pick from Gallery", color = pal.t1, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+        actions = {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = pal.s2,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .clickable(onClick = onDismiss)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("Cancel", color = pal.t2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     )
 }
 
 @Composable
 internal fun OdometerScanningDialog() {
-    AlertDialog(
-        containerColor = LedgeKitDesign.colors.surfacePrimary,
-        titleContentColor = LedgeKitDesign.colors.textPrimary,
-        textContentColor = LedgeKitDesign.colors.textSecondary,
-        onDismissRequest = {},
-        title = { Text("Reading Speedometer...") },
-        text = {
+    val pal = mileagePalette()
+
+    MileageModalDialog(
+        pal = pal,
+        title = "Reading Speedometer…",
+        subtitle = "Detecting km reading on-device.",
+        onDismiss = {},
+        dismissOnClickOutside = false,
+        content = {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
-                Text("Detecting km reading on-device...", fontSize = 13.sp)
+                CircularProgressIndicator(
+                    color = pal.blue,
+                    modifier = Modifier.size(26.dp),
+                    strokeWidth = 3.dp
+                )
+                Text(
+                    text = "Scanning digits from photo…",
+                    color = pal.t2,
+                    fontSize = 13.5.sp
+                )
             }
-        },
-        confirmButton = {}
+        }
     )
 }
 
@@ -1189,6 +1348,7 @@ internal fun AdaptMissedFillDialog(
     onAdapt: (FuelFillEntry) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val pal = mileagePalette()
     val e = metric.entry
     val suggestedLiters = metric.autoDetectedMissedLiters ?: 0.0
     val suggestedRupees = if (suggestedLiters > 0.0 && e.pricePerLiter > 0.0) suggestedLiters * e.pricePerLiter else 0.0
@@ -1196,62 +1356,77 @@ internal fun AdaptMissedFillDialog(
         mutableStateOf(if (suggestedRupees > 0.0) String.format(Locale.US, "%.0f", suggestedRupees) else "")
     }
 
-    AlertDialog(
-        containerColor = LedgeKitDesign.colors.surfacePrimary,
-        titleContentColor = LedgeKitDesign.colors.textPrimary,
-        textContentColor = LedgeKitDesign.colors.textSecondary,
-        onDismissRequest = onDismiss,
-        title = { Text("Adapt Missed Fill-Up", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = if (metric.autoDetectedMissedLiters != null) {
-                        String.format(
-                            Locale.US,
-                            "This fill covered %.0f km with %.2f L (%.1f km/L raw). Based on your average, roughly %.1f L (≈ %s) was missed in between.",
-                            metric.distanceSincePrevKm ?: 0.0,
-                            e.liters,
-                            metric.rawUnadjustedMileage ?: 0.0,
-                            metric.autoDetectedMissedLiters,
-                            formatINR(suggestedRupees, currencySymbol)
-                        )
-                    } else {
-                        "Enter the approximate $currencySymbol spent on the missed fill-up so LedgeKit can adapt this segment's mileage & spend."
-                    },
-                    fontSize = 12.sp,
-                    color = LedgeKitDesign.colors.textSecondary
-                )
-                OutlinedTextField(
-                    value = estSpendInput,
-                    onValueChange = { estSpendInput = it },
-                    label = { Text("Approx. Missed Fuel Spend ($currencySymbol)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+    val subtitleText = if (metric.autoDetectedMissedLiters != null) {
+        String.format(
+            Locale.US,
+            "Covered %.0f km on %.2f L (%.1f km/L raw). Based on your avg, ~%.1f L (≈ %s) was missed in between.",
+            metric.distanceSincePrevKm ?: 0.0,
+            e.liters,
+            metric.rawUnadjustedMileage ?: 0.0,
+            metric.autoDetectedMissedLiters,
+            formatINR(suggestedRupees, currencySymbol)
+        )
+    } else {
+        "Enter the approximate $currencySymbol spent on the missed fill-up so LedgeKit can adapt this segment's mileage & spend."
+    }
+
+    MileageModalDialog(
+        pal = pal,
+        title = "Adapt Missed Fill-Up",
+        subtitle = subtitleText,
+        onDismiss = onDismiss,
+        content = {
+            OutlinedTextField(
+                value = estSpendInput,
+                onValueChange = { estSpendInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                label = { Text("Approx. Missed Fuel Spend ($currencySymbol)") },
+                shape = RoundedCornerShape(14.dp),
+                colors = mileageModalFieldColors(pal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val sp = (estSpendInput.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0).coerceAtLeast(0.0)
-                    val price = if (e.pricePerLiter > 0.0) e.pricePerLiter else MileageStore.getLastFuelPrice(context)
-                    val lit = if (sp > 0.0 && price > 0.0) sp / price else 0.0
-                    onAdapt(
-                        e.copy(
-                            missedPreviousFill = true,
-                            estimatedMissedSpend = sp,
-                            estimatedMissedLiters = lit
-                        )
-                    )
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+        actions = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Adapt & Recalculate", color = Color(0xFF052E16), fontWeight = FontWeight.ExtraBold)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = pal.s2,
+                    border = BorderStroke(1.dp, pal.bd),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                        .clickable(onClick = onDismiss)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("Cancel", color = pal.t2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Button(
+                    onClick = {
+                        val sp = (estSpendInput.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0).coerceAtLeast(0.0)
+                        val price = if (e.pricePerLiter > 0.0) e.pricePerLiter else MileageStore.getLastFuelPrice(context)
+                        val lit = if (sp > 0.0 && price > 0.0) sp / price else 0.0
+                        onAdapt(
+                            e.copy(
+                                missedPreviousFill = true,
+                                estimatedMissedSpend = sp,
+                                estimatedMissedLiters = lit
+                            )
+                        )
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = pal.blue),
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .height(46.dp)
+                ) {
+                    Text("Adapt & Recalc", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
 }
@@ -1262,6 +1437,7 @@ internal fun OdometerScanResultDialog(
     onDismiss: () -> Unit,
     onPickKm: (Long) -> Unit
 ) {
+    val pal = mileagePalette()
     var selectedIdx by remember(result) { mutableIntStateOf(0) }
     var meterMode by remember(result) {
         mutableStateOf(
@@ -1283,28 +1459,18 @@ internal fun OdometerScanResultDialog(
     val parsedKm = editableKmText.trim().toLongOrNull()?.takeIf { it > 0L }
     val isManuallyEdited = parsedKm != null && parsedKm != resolvedKm
 
-    AlertDialog(
-        containerColor = LedgeKitDesign.colors.surfacePrimary,
-        titleContentColor = LedgeKitDesign.colors.textPrimary,
-        textContentColor = LedgeKitDesign.colors.textSecondary,
-        onDismissRequest = onDismiss,
-        title = {
-            Column {
-                Text("Picked Odometer Reading", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-                Text(
-                    text = if (result.detectedAnalogDial) "Analog speedometer dial detected" else "Digital / cluster meter detected",
-                    fontSize = 11.sp,
-                    color = LedgeKitDesign.colors.textSecondary
-                )
-            }
-        },
-        text = {
+    MileageModalDialog(
+        pal = pal,
+        title = "Picked Odometer Reading",
+        subtitle = if (result.detectedAnalogDial) "Analog speedometer dial detected" else "Digital / cluster meter detected",
+        onDismiss = onDismiss,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // Big Detected KM preview card
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = LedgeKitDesign.colors.surfaceSecondary,
-                    border = BorderStroke(1.2.dp, Color(0xFF10B981)),
+                    shape = RoundedCornerShape(18.dp),
+                    color = pal.pbg,
+                    border = BorderStroke(1.dp, pal.blue.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -1314,13 +1480,13 @@ internal fun OdometerScanResultDialog(
                     ) {
                         Text(
                             text = "${activeCandidate.label.uppercase(Locale.US)} READING",
-                            color = LedgeKitDesign.colors.textSuccess,
+                            color = pal.ptx,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = "${parsedKm ?: resolvedKm} km",
-                            color = LedgeKitDesign.colors.textPrimary,
+                            color = pal.t1,
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -1334,7 +1500,7 @@ internal fun OdometerScanResultDialog(
                             } else {
                                 "Raw ${activeCandidate.rawToken} (full km)"
                             },
-                            color = LedgeKitDesign.colors.textSecondary,
+                            color = pal.t2,
                             fontSize = 11.sp
                         )
                     }
@@ -1344,11 +1510,12 @@ internal fun OdometerScanResultDialog(
                 OutlinedTextField(
                     value = editableKmText,
                     onValueChange = { raw ->
-                        val digitsOnly = raw.filter { it.isDigit() }.take(7)
-                        editableKmText = digitsOnly
+                        editableKmText = raw.filter { it.isDigit() }.take(7)
                     },
                     label = { Text("Edit scanned reading (km)") },
-                    suffix = { Text("km", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp) },
+                    suffix = { Text("km", color = pal.t2, fontSize = 12.sp) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = mileageModalFieldColors(pal),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -1378,11 +1545,11 @@ internal fun OdometerScanResultDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Ignore last digit (1/10th km)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Ignore last digit (1/10th km)", color = pal.t1, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "Turn ON for analog white/red tenth digit (${activeCandidate.fullKm} → ${activeCandidate.droppedLastDigitKm} km)",
                                 fontSize = 10.sp,
-                                color = LedgeKitDesign.colors.textSecondary
+                                color = pal.t2
                             )
                         }
                         Switch(
@@ -1395,7 +1562,7 @@ internal fun OdometerScanResultDialog(
                 // Other detected numbers from the photo
                 if (result.candidates.size > 1) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Other numbers found in photo:", fontSize = 11.sp, color = LedgeKitDesign.colors.textSecondary)
+                        Text("Other numbers found in photo:", fontSize = 11.sp, color = pal.t2)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(result.candidates.indices.toList()) { idx ->
                                 val c = result.candidates[idx]
@@ -1414,21 +1581,41 @@ internal fun OdometerScanResultDialog(
                 }
             }
         },
-        confirmButton = {
-            Button(
-                onClick = { parsedKm?.let { onPickKm(it) } },
-                enabled = parsedKm != null,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+        actions = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = if (parsedKm != null) "Use $parsedKm km" else "Enter valid km",
-                    color = Color(0xFF052E16),
-                    fontWeight = FontWeight.ExtraBold
-                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = pal.s2,
+                    border = BorderStroke(1.dp, pal.bd),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                        .clickable(onClick = onDismiss)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("Cancel", color = pal.t2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Button(
+                    onClick = { parsedKm?.let { onPickKm(it) } },
+                    enabled = parsedKm != null,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = pal.blue),
+                    modifier = Modifier
+                        .weight(1.3f)
+                        .height(46.dp)
+                ) {
+                    Text(
+                        text = if (parsedKm != null) "Use $parsedKm km" else "Enter valid km",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
 }
