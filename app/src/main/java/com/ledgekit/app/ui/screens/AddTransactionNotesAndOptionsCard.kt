@@ -59,6 +59,7 @@ import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 @Composable
@@ -83,7 +84,7 @@ internal fun SegmentedOptionBar(
     val cs = LedgeKitDesign.colors
     val trackBg = if (cs.isDark) cs.surfaceSecondary else EditSheetPalette.InnerTrackLight
     val activeBg = if (cs.isDark) cs.surfacePrimary else Color.White
-    val activeFg = if (cs.isDark) Color(0xFF93A8FF) else EditSheetPalette.CobaltDeep
+    val activeFg = if (cs.isDark) CoreColors.Primary350 else EditSheetPalette.CobaltDeep
     val inactiveFg = if (cs.isDark) cs.textSecondary else EditSheetPalette.MutedLight
 
     Surface(
@@ -156,7 +157,7 @@ internal fun AddTransactionDetailsCard(
     val ink = if (cs.isDark) cs.textPrimary else EditSheetPalette.InkLight
     val muted = if (cs.isDark) cs.textSecondary else EditSheetPalette.MutedLight
     val softPillBg = if (cs.isDark) EditSheetPalette.Cobalt.copy(alpha = 0.18f) else EditSheetPalette.CobaltSoftLight
-    val softPillFg = if (cs.isDark) Color(0xFF9FB2FF) else EditSheetPalette.CobaltDeep
+    val softPillFg = if (cs.isDark) CoreColors.Primary200 else EditSheetPalette.CobaltDeep
 
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -461,11 +462,11 @@ internal fun AddTransactionOrganiseCard(
     val cs = LedgeKitDesign.colors
     val cardBg = if (cs.isDark) cs.surfacePrimary else Color.White
     val cardBorder = if (cs.isDark) BorderStroke(1.dp, cs.borderPrimary) else null
-    val dividerColor = if (cs.isDark) cs.borderPrimary else Color(0xFFECEEF6)
+    val dividerColor = if (cs.isDark) cs.borderPrimary else CoreColors.Grayscale50
     val ink = if (cs.isDark) cs.textPrimary else EditSheetPalette.InkLight
     val muted = if (cs.isDark) cs.textSecondary else EditSheetPalette.MutedLight
     val softTagBg = if (cs.isDark) cs.surfaceSecondary else EditSheetPalette.CobaltSoftLight
-    val accentFg = if (cs.isDark) Color(0xFF9FB2FF) else EditSheetPalette.CobaltDeep
+    val accentFg = if (cs.isDark) CoreColors.Primary200 else EditSheetPalette.CobaltDeep
 
     val excludedFromBudget = BudgetEnhancementsStore.isExcludedFromBudget(note)
     val activeTags = remember(note) {
@@ -616,7 +617,7 @@ internal fun AddTransactionOrganiseCard(
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = Color.Transparent,
-                        border = BorderStroke(1.5.dp, if (cs.isDark) cs.borderPrimary else Color(0xFFAEB5D6)),
+                        border = BorderStroke(1.5.dp, if (cs.isDark) cs.borderPrimary else CoreColors.Grayscale300),
                         modifier = Modifier
                             .height(34.dp)
                             .clip(RoundedCornerShape(16.dp))
@@ -726,7 +727,7 @@ internal fun AddTransactionOrganiseCard(
                         checkedThumbColor = Color.White,
                         checkedTrackColor = EditSheetPalette.Cobalt,
                         uncheckedThumbColor = Color.White,
-                        uncheckedTrackColor = if (cs.isDark) cs.surfaceSecondary else Color(0xFFA9AEC6),
+                        uncheckedTrackColor = if (cs.isDark) cs.surfaceSecondary else CoreColors.Grayscale300,
                         uncheckedBorderColor = Color.Transparent
                     )
                 )

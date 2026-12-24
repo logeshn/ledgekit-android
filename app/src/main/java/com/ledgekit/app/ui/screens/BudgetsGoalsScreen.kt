@@ -57,6 +57,7 @@ import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.LedgeKitModalDialog
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
@@ -166,7 +167,7 @@ fun BudgetsGoalsScreen(
                                     TactileSegmentedDotRow(
                                         filledCount = onTrackCount,
                                         totalCount = heroStatuses.size,
-                                        filledColor = if (overCount > 0) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta,
+                                        filledColor = if (overCount > 0) CoreColors.Red500 else TactileVelocityTokens.royalBlueCta,
                                         emptyBorderColor = heroMuted.copy(alpha = 0.45f),
                                         dotSize = 9.dp
                                     )
@@ -183,7 +184,7 @@ fun BudgetsGoalsScreen(
                             progress = overallPct,
                             size = 64.dp,
                             strokeWidth = 6.dp,
-                            activeColor = if (overCount > 0) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta,
+                            activeColor = if (overCount > 0) CoreColors.Red500 else TactileVelocityTokens.royalBlueCta,
                             trackColor = TactileVelocityTokens.limeMeterTrack(),
                             labelColor = heroInk
                         )
@@ -196,14 +197,14 @@ fun BudgetsGoalsScreen(
                             centerValue = "$pctInt%",
                             centerLabel = "of monthly budget",
                             targetPillText = "Target ${formatINR(totalLimit, state.totalBalanceCurrencySymbol)}",
-                            arcColor = if (overCount > 0) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta
+                            arcColor = if (overCount > 0) CoreColors.Red500 else TactileVelocityTokens.royalBlueCta
                         )
                     }
 
                     TactileChunkedProgressBar(
                         progress = overallPct,
                         segments = 6,
-                        activeColor = if (overCount > 0) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta,
+                        activeColor = if (overCount > 0) CoreColors.Red500 else TactileVelocityTokens.royalBlueCta,
                         trackColor = TactileVelocityTokens.limeMeterTrack(),
                         height = 9.dp
                     )
@@ -277,13 +278,13 @@ fun BudgetsGoalsScreen(
                             Text(
                                 text = scopeLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (rolloverStatus.isOverBudget) Color(0xFFF59E0B) else LedgeKitDesign.colors.textSecondary
+                                color = if (rolloverStatus.isOverBudget) CoreColors.Yellow500 else LedgeKitDesign.colors.textSecondary
                             )
                             if (rolloverEnabled && rolloverBonus > 0.0) {
                                 Text(
                                     text = "+${formatINR(rolloverBonus, budgetCurrencySymbol)} rolled over from last month (limit ${formatINR(effectiveLimit, budgetCurrencySymbol)})",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF10B981)
+                                    color = CoreColors.Green500
                                 )
                             }
                         }

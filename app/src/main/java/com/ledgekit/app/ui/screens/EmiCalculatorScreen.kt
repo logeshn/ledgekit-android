@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.CoreColors
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -694,7 +696,7 @@ private fun EmiHeroResultCard(
                         modifier = Modifier
                             .weight(feesFrac)
                             .fillMaxHeight()
-                            .background(Color(0xFF11142B))
+                            .background(CoreColors.Grayscale900)
                     )
                 }
             }
@@ -740,13 +742,13 @@ private fun EmiHeroResultCard(
                     ) {
                         Text(
                             text = extraLabel,
-                            color = Color(0xFF2A3FB8),
+                            color = CoreColors.Primary700,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "+${EmiCalculatorEngine.formatMoneyPaise(result.extraOverEnteredPaise, currencySymbol)}",
-                            color = Color(0xFF2A3FB8),
+                            color = CoreColors.Primary700,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             style = TextStyle(fontFeatureSettings = "tnum")

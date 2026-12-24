@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import android.content.Context
@@ -348,7 +349,7 @@ internal fun LazyListScope.dishInflationTab(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = LedgeKitDesign.colors.surfacePrimary,
-                        border = BorderStroke(0.8.dp, Color(0xFFEF4444).copy(alpha = 0.45f)),
+                        border = BorderStroke(0.8.dp, CoreColors.Red500.copy(alpha = 0.45f)),
                         modifier = Modifier.weight(1.2f)
                     ) {
                         Column(Modifier.padding(11.dp)) {
@@ -402,9 +403,9 @@ internal fun LazyListScope.dishInflationTab(
         items(filteredInf, key = { it.key }) { stat ->
             val isOpen = expandedKey == stat.key
             val badgeColor = when {
-                stat.pctChange >= 1.0 -> Color(0xFFEF4444)
-                stat.pctChange <= -1.0 -> Color(0xFF10B981)
-                else -> Color(0xFF64748B)
+                stat.pctChange >= 1.0 -> CoreColors.Red500
+                stat.pctChange <= -1.0 -> CoreColors.Green500
+                else -> CoreColors.Grayscale500
             }
             val pctText = when {
                 stat.pctChange >= 1.0 -> "+${stat.pctChange.roundToInt()}%"
@@ -598,8 +599,8 @@ internal fun LazyListScope.orderVaultWrappedTab(
                         }
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = Color(0xFF10B981).copy(alpha = 0.22f),
-                            border = BorderStroke(1.dp, Color(0xFF34D399))
+                            color = CoreColors.Green500.copy(alpha = 0.22f),
+                            border = BorderStroke(1.dp, CoreColors.Green400)
                         ) {
                             Text(
                                 text = foodiePersona,
@@ -679,7 +680,7 @@ internal fun LazyListScope.orderVaultWrappedTab(
                                 ).show()
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                        colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green500),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth().height(44.dp)
                     ) {

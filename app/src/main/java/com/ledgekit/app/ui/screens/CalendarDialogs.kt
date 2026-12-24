@@ -55,6 +55,7 @@ import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.util.Locale
@@ -451,7 +452,7 @@ internal fun CalendarBulkDeleteDialog(
         confirmButton = {
             Button(
                 onClick = onConfirmDelete,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Red500),
                 shape = LedgeKitButtonShape
             ) {
                 Text("Delete All", color = Color.White)

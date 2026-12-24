@@ -50,6 +50,7 @@ import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.LedgeKitInputShape
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import com.ledgekit.app.data.DateTimeFormatters
@@ -859,8 +860,8 @@ fun CalendarScreen(
                                                     color = LedgeKitDesign.colors.textPrimary,
                                                     fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium
                                                 )
-                                                if (inc > 0) Text("+${formatCompactINR(inc, activeCurrencySymbol)}", fontSize = 8.sp, color = Color(0xFF10B981), maxLines = 1)
-                                                if (exp > 0) Text("-${formatCompactINR(exp, activeCurrencySymbol)}", fontSize = 8.sp, color = Color(0xFFEF4444), maxLines = 1)
+                                                if (inc > 0) Text("+${formatCompactINR(inc, activeCurrencySymbol)}", fontSize = 8.sp, color = CoreColors.Green500, maxLines = 1)
+                                                if (exp > 0) Text("-${formatCompactINR(exp, activeCurrencySymbol)}", fontSize = 8.sp, color = CoreColors.Red500, maxLines = 1)
                                             }
                                         }
                                     } else {
@@ -952,7 +953,7 @@ fun CalendarScreen(
                             onClick = { showBulkDeleteConfirm = true },
                             enabled = selectedList.isNotEmpty(),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.6f)),
+                            border = BorderStroke(1.dp, CoreColors.Red500.copy(alpha = 0.6f)),
                             modifier = Modifier.height(34.dp),
                             colors = ledgeKitOutlinedButtonColors(),
                             shape = LedgeKitButtonShape

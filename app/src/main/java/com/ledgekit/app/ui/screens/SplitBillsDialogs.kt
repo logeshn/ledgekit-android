@@ -96,9 +96,9 @@ internal fun CreateSplitGroupDialog(
     val primary = LedgeKitDesign.colors.actionPrimary
     val avatarColors = remember {
         listOf(
-            Color(0xFF10B981),
-            Color(0xFFF59E0B),
-            Color(0xFF0EA5E9),
+            CoreColors.Green500,
+            CoreColors.Yellow500,
+            CoreColors.Primary400,
             Color(0xFFEC4899)
         )
     }

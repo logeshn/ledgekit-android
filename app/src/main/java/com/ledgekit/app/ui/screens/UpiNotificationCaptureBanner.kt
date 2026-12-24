@@ -33,6 +33,7 @@ import com.ledgekit.app.data.ParsedStatementEntry
 import com.ledgekit.app.data.UpiNotificationCaptureStore
 import com.ledgekit.app.service.UpiNotificationListenerService
 import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
@@ -72,7 +73,7 @@ internal fun UpiNotificationCaptureBanner(
                     Icon(
                         Icons.Default.NotificationsActive,
                         contentDescription = null,
-                        tint = if (accessGranted && captureEnabled) Color(0xFF16A34A) else TactileVelocityTokens.royalBlueCta,
+                        tint = if (accessGranted && captureEnabled) CoreColors.Green600 else TactileVelocityTokens.royalBlueCta,
                         modifier = Modifier.size(18.dp)
                     )
                     Column {
@@ -96,14 +97,14 @@ internal fun UpiNotificationCaptureBanner(
                 if (accessGranted) {
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = if (captureEnabled) Color(0xFF16A34A).copy(alpha = 0.14f) else cs.surfaceSecondary,
+                        color = if (captureEnabled) CoreColors.Green600.copy(alpha = 0.14f) else cs.surfaceSecondary,
                         modifier = Modifier.clickable {
                             UpiNotificationCaptureStore.setCaptureEnabled(ctx, !captureEnabled)
                         }
                     ) {
                         Text(
                             text = if (captureEnabled) "ON" else "PAUSED",
-                            color = if (captureEnabled) Color(0xFF16A34A) else cs.textSecondary,
+                            color = if (captureEnabled) CoreColors.Green600 else cs.textSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)

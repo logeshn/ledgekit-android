@@ -10,6 +10,7 @@ import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import androidx.compose.foundation.BorderStroke
@@ -350,7 +351,7 @@ fun OrderVaultInsightsView(
                             ) {
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text("Total Spend (Tap)", color = ovCs.textTertiary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                                    Text(formatINR(totalSpend), color = Color(0xFFEF4444), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(formatINR(totalSpend), color = CoreColors.Red500, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                             Surface(
@@ -431,7 +432,7 @@ fun OrderVaultInsightsView(
                                     Text("${yb.year}", color = LedgeKitDesign.colors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                                     Text("${yb.count} orders • Avg ${formatINR(yb.avg)}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                 }
-                                Text(formatINR(yb.total), color = Color(0xFFFF6B6B), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                Text(formatINR(yb.total), color = CoreColors.Red400, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                                 Box(Modifier.fillMaxWidth((yb.total / maxYr).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(D3Colors.SignalBright))
@@ -498,7 +499,7 @@ fun OrderVaultInsightsView(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = LedgeKitDesign.colors.surfacePrimary,
-                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) Color(0xFF10B981) else LedgeKitDesign.colors.borderPrimary),
+                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) CoreColors.Green500 else LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth().clickable { expandedKey = if (isExp) null else key }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -516,7 +517,7 @@ fun OrderVaultInsightsView(
                                 Text(formatINR(d.total), color = LedgeKitDesign.colors.textSuccess, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
-                                Box(Modifier.fillMaxWidth((d.total / grand).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(Color(0xFF10B981)))
+                                Box(Modifier.fillMaxWidth((d.total / grand).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(CoreColors.Green500))
                             }
                             if (isExp) {
                                 YearlyStatsDrillDownCard("${d.name} • Yearly Count & Stats", d.orders) { expandedKey = null }
@@ -563,7 +564,7 @@ fun OrderVaultInsightsView(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = LedgeKitDesign.colors.surfacePrimary,
-                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) Color(0xFFF59E0B) else LedgeKitDesign.colors.borderPrimary),
+                        border = BorderStroke(if (isExp) 1.3.dp else 0.7.dp, if (isExp) CoreColors.Yellow500 else LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth().clickable { expandedKey = if (isExp) null else key }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -575,7 +576,7 @@ fun OrderVaultInsightsView(
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (idx < 3 && shopSearchQuery.isBlank()) Color(0xFFF59E0B).copy(alpha = 0.2f) else LedgeKitDesign.colors.surfaceSecondary
+                                        color = if (idx < 3 && shopSearchQuery.isBlank()) CoreColors.Yellow500.copy(alpha = 0.2f) else LedgeKitDesign.colors.surfaceSecondary
                                     ) {
                                         Text(
                                             text = "#${idx + 1}",
@@ -597,10 +598,10 @@ fun OrderVaultInsightsView(
                                     }
                                 }
                                 Spacer(Modifier.width(8.dp))
-                                Text(formatINR(s.total), color = Color(0xFFFF6B6B), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(formatINR(s.total), color = CoreColors.Red400, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
-                                Box(Modifier.fillMaxWidth((s.total / maxShop).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(Color(0xFFF59E0B)))
+                                Box(Modifier.fillMaxWidth((s.total / maxShop).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(CoreColors.Yellow500))
                             }
                             if (isExp) {
                                 YearlyStatsDrillDownCard("${s.name} • Yearly Breakdown", s.orders) { expandedKey = null }

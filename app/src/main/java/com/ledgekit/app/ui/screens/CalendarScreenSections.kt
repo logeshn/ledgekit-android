@@ -41,6 +41,7 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlin.math.abs
@@ -72,7 +73,7 @@ internal fun CalendarSummaryPillBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("▾ ", color = Color(0xFFEF4444), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("▾ ", color = CoreColors.Red500, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = formatINR(periodExpense, activeCurrencySymbol),
                     color = LedgeKitDesign.colors.textError,
@@ -88,7 +89,7 @@ internal fun CalendarSummaryPillBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("▴ ", color = Color(0xFF10B981), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("▴ ", color = CoreColors.Green500, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = formatINR(periodIncome, activeCurrencySymbol),
                     color = LedgeKitDesign.colors.textSuccess,
@@ -192,9 +193,9 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                         else -> ""
                     }
                     val dayColor = when {
-                        group.netTotal > 0.0 -> Color(0xFF34D399)
-                        group.netTotal < 0.0 -> Color(0xFF94A3B8)
-                        else -> Color(0xFF64748B)
+                        group.netTotal > 0.0 -> CoreColors.Green400
+                        group.netTotal < 0.0 -> CoreColors.Grayscale400
+                        else -> CoreColors.Grayscale500
                     }
                     Text(
                         text = "$daySign${formatINR(abs(group.netTotal), activeCurrencySymbol)}",
@@ -264,8 +265,8 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                             backgroundContent = {
                                 val dir = dismissState.dismissDirection
                                 val bg = when (dir) {
-                                    SwipeToDismissBoxValue.StartToEnd -> Color(0xFF4F46E5).copy(alpha = 0.35f)
-                                    SwipeToDismissBoxValue.EndToStart -> Color(0xFFDC2626).copy(alpha = 0.35f)
+                                    SwipeToDismissBoxValue.StartToEnd -> CoreColors.Primary600.copy(alpha = 0.35f)
+                                    SwipeToDismissBoxValue.EndToStart -> CoreColors.Red700.copy(alpha = 0.35f)
                                     else -> Color.Transparent
                                 }
                                 val align = if (dir == SwipeToDismissBoxValue.StartToEnd) {

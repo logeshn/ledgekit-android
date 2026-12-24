@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import com.ledgekit.app.data.Money
@@ -57,7 +58,7 @@ internal fun InsightsSearchBar(
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        placeholder = { Text(placeholder, color = Color(0xFF64748B), fontSize = 13.sp) },
+        placeholder = { Text(placeholder, color = CoreColors.Grayscale500, fontSize = 13.sp) },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(18.dp)) },
         trailingIcon = {
             if (query.isNotEmpty()) {
@@ -156,7 +157,7 @@ internal fun YearlyStatsDrillDownCard(
             // Interactive Yearly Count + Spend Bars (tap any year to filter records!)
             if (yearly.isNotEmpty()) {
                 if (yearly.size > 1) {
-                    Text("Tap a year to filter orders:", color = Color(0xFF64748B), fontSize = 10.sp)
+                    Text("Tap a year to filter orders:", color = CoreColors.Grayscale500, fontSize = 10.sp)
                 }
                 val maxYr = yearly.maxOfOrNull { it.total }?.coerceAtLeast(1.0) ?: 1.0
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -263,7 +264,7 @@ internal fun YearlyStatsDrillDownCard(
                         if (o.itemsSummary.isNotBlank()) {
                             Text(
                                 o.itemsSummary,
-                                color = Color(0xFF64748B),
+                                color = CoreColors.Grayscale500,
                                 fontSize = 10.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -271,7 +272,7 @@ internal fun YearlyStatsDrillDownCard(
                         }
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(formatINR(o.amount), color = Color(0xFFFF6B6B), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(formatINR(o.amount), color = CoreColors.Red400, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 

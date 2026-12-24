@@ -58,6 +58,7 @@ import com.ledgekit.app.ui.components.TactileVerticalStatusTimeline
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -240,7 +241,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 progress = syncRatio,
                                 size = 60.dp,
                                 strokeWidth = 5.5.dp,
-                                activeColor = if (syncRatio >= 0.99f) Color(0xFF10B981) else TactileVelocityTokens.royalBlueCta,
+                                activeColor = if (syncRatio >= 0.99f) CoreColors.Green500 else TactileVelocityTokens.royalBlueCta,
                                 trackColor = TactileVelocityTokens.limeMeterTrack(),
                                 labelColor = heroInk
                             )
@@ -248,7 +249,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
 
                         TactileDotMatrixProgressBar(
                             progress = syncRatio,
-                            activeColor = if (syncRatio >= 0.99f) Color(0xFF10B981) else TactileVelocityTokens.royalBlueCta
+                            activeColor = if (syncRatio >= 0.99f) CoreColors.Green500 else TactileVelocityTokens.royalBlueCta
                         )
 
                         Surface(
@@ -339,7 +340,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                 // Staggered Platform Share Breakdown Bars
                 if (byPlatform.size > 1) {
                     val maxPlatSpend = byPlatform.maxOfOrNull { it.third }?.coerceAtLeast(1.0) ?: 1.0
-                    val platPalette = listOf(Color(0xFFFC8019), Color(0xFFE23744), Color(0xFF10B981), Color(0xFFF59E0B))
+                    val platPalette = listOf(Color(0xFFFC8019), Color(0xFFE23744), CoreColors.Green500, CoreColors.Yellow500)
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = LedgeKitDesign.colors.surfacePrimary,
@@ -382,7 +383,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         }
                     },
                     enabled = chosenOrders.isNotEmpty(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                    colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green500),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().height(44.dp)
                 ) {
@@ -489,7 +490,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = LedgeKitDesign.colors.surfaceSecondary,
-                            contentColor = Color(0xFF38BDF8)
+                            contentColor = CoreColors.Primary400
                         ),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                         modifier = Modifier.weight(1f).height(40.dp)
@@ -730,8 +731,8 @@ internal fun OrderVaultOrdersAndSyncPanel(
                     val syncedTotal = orders.size - unsyncedTotal
                     val syncOpts = listOf(
                         Triple("ALL", "All (${orders.size})", D3Colors.SignalPrimary),
-                        Triple("UNSYNCED", "Unsynced ($unsyncedTotal)", Color(0xFFF59E0B)),
-                        Triple("SYNCED", "Synced ($syncedTotal)", Color(0xFF10B981))
+                        Triple("UNSYNCED", "Unsynced ($unsyncedTotal)", CoreColors.Yellow500),
+                        Triple("SYNCED", "Synced ($syncedTotal)", CoreColors.Green500)
                     )
                     items(syncOpts) { (key, label, accent) ->
                         val isSel = syncStatusFilter == key

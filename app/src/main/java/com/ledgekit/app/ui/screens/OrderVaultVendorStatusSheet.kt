@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.data.VendorSessionStatus
 import com.ledgekit.app.ui.components.d3SpringPress
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 private enum class VendorStatusFilter { ALL, LOGGED_IN, LOGGED_OUT }
@@ -61,11 +62,11 @@ internal fun OrderVaultVendorStatusSheet(
     onDismiss: () -> Unit
 ) {
     val cs = LedgeKitDesign.colors
-    val accent = if (cs.isDark) Color(0xFF7678F8) else Color(0xFF5B5CE6)
-    val accentSoft = if (cs.isDark) Color(0xFF7678F8).copy(alpha = 0.18f) else Color(0xFFECECFE)
-    val accentText = if (cs.isDark) Color(0xFFA5A7FF) else Color(0xFF4647C8)
-    val successSoft = if (cs.isDark) Color(0xFF34D399).copy(alpha = 0.16f) else Color(0xFFE3F8F0)
-    val successText = if (cs.isDark) Color(0xFF34D399) else Color(0xFF0E9F6E)
+    val accent = if (cs.isDark) CoreColors.Primary400 else CoreColors.Primary500
+    val accentSoft = if (cs.isDark) CoreColors.Primary400.copy(alpha = 0.18f) else CoreColors.Primary50
+    val accentText = if (cs.isDark) CoreColors.Primary200 else CoreColors.Primary700
+    val successSoft = if (cs.isDark) CoreColors.Green400.copy(alpha = 0.16f) else CoreColors.Green100
+    val successText = if (cs.isDark) CoreColors.Green400 else CoreColors.Green700
 
     var filter by remember { mutableStateOf(VendorStatusFilter.ALL) }
     val loggedInCount = statuses.count { it.isEffectivelyLoggedIn }

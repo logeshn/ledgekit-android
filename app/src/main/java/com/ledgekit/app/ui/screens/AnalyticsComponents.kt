@@ -36,6 +36,7 @@ import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlin.math.roundToInt
@@ -130,7 +131,7 @@ internal fun CategoryTreeSection(
     accentColor: Color = LedgeKitDesign.colors.actionPrimary
 ) {
     val cs = LedgeKitDesign.colors
-    val treeLineColor = if (cs.isDark) Color(0xFF3F3F46) else Color(0xFFCBD5E1)
+    val treeLineColor = if (cs.isDark) CoreColors.Grayscale700 else CoreColors.Grayscale200
     val isParentExpanded = expandedTileId == node.id
     var ringRevealed by remember(node.id) { mutableStateOf(false) }
     LaunchedEffect(node.id) { ringRevealed = true }

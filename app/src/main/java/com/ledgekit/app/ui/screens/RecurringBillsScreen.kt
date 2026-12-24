@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.CoreColors
+
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -362,7 +364,7 @@ fun RecurringBillsScreen(
                             ) {
                                 Text(
                                     text = "$autoLogCount auto",
-                                    color = Color(0xFF2A3FB8),
+                                    color = CoreColors.Primary700,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)

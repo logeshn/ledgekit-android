@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.CoreColors
+
 import com.ledgekit.app.data.Money
 
 import androidx.compose.foundation.layout.*
@@ -228,7 +230,7 @@ internal fun classifyDishGroup(itemName: String): Triple<String, String, Color> 
         // 1. Biryani & Mandhi (includes Karur/Kongu kuska/kushka & mandhi)
         listOf("biryani", "biriyani", "briyani", "kuska", "kushka", "mandhi", "kabsa").any { l.contains(it) } ||
             hasWholeWord(l, listOf("mandi")) ->
-            Triple("Biryani & Mandhi", "🍛", Color(0xFFF59E0B))
+            Triple("Biryani & Mandhi", "🍛", CoreColors.Yellow500)
 
         // 2. Drinks & Shakes (whole-word for short tokens so "classic" != "lassi" and "tea cake" != "tea")
         !l.contains("tea cake") && (
@@ -240,7 +242,7 @@ internal fun classifyDishGroup(itemName: String): Triple<String, String, Color> 
             ).any { l.contains(it) } ||
                 hasWholeWord(l, listOf("shake", "soda", "tea", "chai", "coke", "pepsi", "sprite", "7up", "fanta", "limca", "lassi", "lime", "water"))
             ) ->
-            Triple("Drinks & Shakes", "🥤", Color(0xFF38BDF8))
+            Triple("Drinks & Shakes", "🥤", CoreColors.Primary400)
 
         // 3. Sweets & Desserts (Karur bakeries/ice cream chains + traditional sweets)
         listOf(
@@ -261,7 +263,7 @@ internal fun classifyDishGroup(itemName: String): Triple<String, String, Color> 
                 "nuggets", "wings", "strips", "chicken pops", "crave box", "kfc",
                 "hot & crispy", "hot and crispy", "chicken tenders", "poppers", "drumstick", "chizza"
             ).any { l.contains(it) } ->
-            Triple("Fried Chicken & Buckets", "🍗", Color(0xFFEF4444))
+            Triple("Fried Chicken & Buckets", "🍗", CoreColors.Red500)
 
         // 5. Shawarma & Rolls (Zwarma, Arabic/Peri Peri Shawarma, Kathi/Wraps)
         listOf("shawarma", "zwarma", "kathi", "frankie", "wrap").any { l.contains(it) } ||
@@ -275,7 +277,7 @@ internal fun classifyDishGroup(itemName: String): Triple<String, String, Color> 
             "naan", "roti", "chapati", "pulka", "phulka", "kulcha", "rumali",
             "white rice", "schezwan rice", "paneer rice", "chicken rice", "egg rice"
         ).any { l.contains(it) } ->
-            Triple("Rice, Noodles & Breads", "🍜", Color(0xFF0EA5E9))
+            Triple("Rice, Noodles & Breads", "🍜", CoreColors.Primary400)
 
         // 7. Burgers, Pizza & Snacks (Karur chaat, bakery snacks, burgers, pizza, momos)
         listOf(
@@ -298,7 +300,7 @@ internal fun classifyDishGroup(itemName: String): Triple<String, String, Color> 
             "rasam", "rava", "satti soru"
         ).any { l.contains(it) } ||
             hasWholeWord(l, listOf("meal")) ->
-            Triple("South Indian & Tiffin", "🥞", Color(0xFF10B981))
+            Triple("South Indian & Tiffin", "🥞", CoreColors.Green500)
 
         // 9. Starters, Grill & Curries (ALL non-veg, veg & egg starters + Kongu/Chettinad dry, grill/tandoori/BBQ & curries)
         listOf(
@@ -317,7 +319,7 @@ internal fun classifyDishGroup(itemName: String): Triple<String, String, Color> 
             Triple("Starters, Grill & Curries", "🔥", Color(0xFFF97316))
 
         else ->
-            Triple("Other Items", "🍽️", Color(0xFF6366F1))
+            Triple("Other Items", "🍽️", CoreColors.Primary500)
     }
 }
 

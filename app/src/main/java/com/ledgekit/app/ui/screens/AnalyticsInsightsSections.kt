@@ -38,6 +38,7 @@ import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.LedgeKitCard
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -113,8 +114,8 @@ internal fun SpendingHeatmapCard(
                                 val isSel = selectedCell?.dayOfMonth == cell.dayOfMonth
                                 val bgColor = when {
                                     cell.spentPaise <= 0L -> cs.surfaceSecondary
-                                    cell.intensity >= 0.75f -> Color(0xFFEF4444).copy(alpha = 0.85f)
-                                    cell.intensity >= 0.45f -> Color(0xFFF59E0B).copy(alpha = 0.75f)
+                                    cell.intensity >= 0.75f -> CoreColors.Red500.copy(alpha = 0.85f)
+                                    cell.intensity >= 0.45f -> CoreColors.Yellow500.copy(alpha = 0.75f)
                                     else -> TactileVelocityTokens.royalBlueCta.copy(alpha = 0.35f + cell.intensity * 0.45f)
                                 }
                                 Surface(
@@ -161,7 +162,7 @@ internal fun SpendingHeatmapCard(
                             )
                             Text(
                                 text = formatINR(Money.fromPaise(cell.spentPaise), currencySymbol),
-                                color = if (cell.spentPaise > 0L) Color(0xFFEF4444) else cs.textSecondary,
+                                color = if (cell.spentPaise > 0L) CoreColors.Red500 else cs.textSecondary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -233,7 +234,7 @@ internal fun MonthOverMonthComparisonCard(
 
             deltas.take(8).forEach { row ->
                 val isIncrease = row.deltaPaise > 0L
-                val deltaColor = if (isIncrease) Color(0xFFEF4444) else Color(0xFF16A34A)
+                val deltaColor = if (isIncrease) CoreColors.Red500 else CoreColors.Green600
                 val sign = if (isIncrease) "+" else "-"
                 val pctStr = row.deltaPercent?.let {
                     val rounded = abs(it).toInt()

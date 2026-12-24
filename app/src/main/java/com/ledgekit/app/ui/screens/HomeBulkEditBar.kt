@@ -57,6 +57,7 @@ import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.WalletEntity
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
@@ -283,7 +284,7 @@ internal fun HomeBulkEditBar(
             text = { Text("This will permanently remove the selected ${selectedIds.size} transactions.") },
             confirmButton = {
                 Button(
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                    colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Red500),
                     onClick = {
                         onBulkDelete()
                         showDeleteDialog = false
@@ -309,7 +310,7 @@ private fun BulkActionPill(
     val cs = LedgeKitDesign.colors
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = if (isDanger) Color(0xFFEF4444) else cs.textInverted.copy(alpha = 0.14f),
+        color = if (isDanger) CoreColors.Red500 else cs.textInverted.copy(alpha = 0.14f),
         modifier = Modifier.clickable { onClick() }
     ) {
         Row(

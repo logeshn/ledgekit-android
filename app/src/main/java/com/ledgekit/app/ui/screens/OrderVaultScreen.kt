@@ -12,6 +12,7 @@ import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import android.content.Context
 import android.widget.Toast
@@ -588,7 +589,7 @@ fun OrderVaultScreen(
                                 },
                                 size = 42.dp,
                                 strokeWidth = 4.dp,
-                                activeColor = if (isAppCap) Color(0xFF10B981) else TactileVelocityTokens.royalBlueCta,
+                                activeColor = if (isAppCap) CoreColors.Green500 else TactileVelocityTokens.royalBlueCta,
                                 trackColor = TactileVelocityTokens.limeMeterTrack(),
                                 labelColor = hudInk,
                                 labelOverride = if (isAppCap) "+${swiggyCaptureState.newlyAddedThisSession}" else "+$sessionCapturedNew"
@@ -602,7 +603,7 @@ fun OrderVaultScreen(
                                         modifier = Modifier
                                             .size(7.dp)
                                             .clip(CircleShape)
-                                            .background(Color(0xFF10B981).copy(alpha = analyzeGlowAlpha))
+                                            .background(CoreColors.Green500.copy(alpha = analyzeGlowAlpha))
                                     )
                                     Text(
                                         text = when {
@@ -626,7 +627,7 @@ fun OrderVaultScreen(
                             }
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = Color(0xFFEF4444),
+                                color = CoreColors.Red500,
                                 modifier = Modifier.d3SpringPress(pressedScale = 0.94f) {
                                     if (isAppCap) {
                                         SwiggyCaptureController.stopCapture("Stopped by user")
@@ -661,7 +662,7 @@ fun OrderVaultScreen(
                             Icon(
                                 imageVector = Icons.Default.CloudOff,
                                 contentDescription = "Live capture paused",
-                                tint = Color(0xFFF59E0B),
+                                tint = CoreColors.Yellow500,
                                 modifier = Modifier.size(44.dp)
                             )
                             Spacer(Modifier.height(12.dp))

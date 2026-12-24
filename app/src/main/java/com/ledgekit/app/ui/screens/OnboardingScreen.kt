@@ -6,6 +6,7 @@ import com.ledgekit.app.ui.components.TactileChunkedProgressBar
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import androidx.compose.animation.AnimatedContent
@@ -90,7 +91,7 @@ private val WALKTHROUGH_PAGES = listOf(
         title = "Budgets, Calendar & Deep Analytics",
         description = "See exactly where your money goes with visual breakdowns, monthly caps, and savings goals.",
         icon = Icons.Default.BarChart,
-        accent = Color(0xFF10B981),
+        accent = CoreColors.Green500,
         highlights = listOf(
             WalkthroughHighlight("Category → Subcategory Trees", "Drill down from top-level spending into every subcategory and individual transaction."),
             WalkthroughHighlight("Budgets & Savings Goals", "Set monthly category limits and track progress toward personal savings targets."),
@@ -102,7 +103,7 @@ private val WALKTHROUGH_PAGES = listOf(
         title = "Local-First & Always Under Your Control",
         description = "All your financial data stays on your device by default — no account required unless you want cloud backup.",
         icon = Icons.Default.Lock,
-        accent = Color(0xFF38BDF8),
+        accent = CoreColors.Primary400,
         highlights = listOf(
             WalkthroughHighlight("Biometric / Fingerprint Lock", "Optionally lock LedgeKit with your phone's fingerprint or screen lock in Settings."),
             WalkthroughHighlight("Full JSON, CSV & Cashew Backup", "Export or restore your complete ledger anytime, or connect Google Drive when you choose."),

@@ -155,14 +155,14 @@ private enum class DebtTxFilter(val label: String) {
 }
 
 private val DEBT_AVATAR_COLORS = listOf(
-    Color(0xFF2F5FE8),
-    Color(0xFF0B6B4C),
-    Color(0xFF8A4B08),
+    CoreColors.Primary500,
+    CoreColors.Green700,
+    CoreColors.Yellow800,
     Color(0xFF5B3FB8),
     Color(0xFF0F766E),
-    Color(0xFFB45309),
+    CoreColors.Yellow700,
     Color(0xFFBE185D),
-    Color(0xFF4338CA)
+    CoreColors.Primary700
 )
 
 internal fun debtInitialsFor(name: String): String {

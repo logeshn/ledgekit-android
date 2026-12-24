@@ -51,6 +51,7 @@ import com.ledgekit.app.data.SpendAlertItem
 import com.ledgekit.app.data.SpendAlertManager
 import com.ledgekit.app.data.SpendAlertSeverity
 import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.time.YearMonth
@@ -170,7 +171,7 @@ internal fun MoreHubModalSheet(
                                 Text(
                                     text = if (dbEncrypted) "Database Encryption: SQLCipher AES-256 Active" else "Database Encryption: Unencrypted Fallback",
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (dbEncrypted) Color(0xFF10B981) else LedgeKitDesign.colors.actionError
+                                    color = if (dbEncrypted) CoreColors.Green500 else LedgeKitDesign.colors.actionError
                                 )
                                 Text(
                                     text = if (dbEncrypted) {
@@ -266,16 +267,16 @@ internal fun MoreHubModalSheet(
                                 Text(
                                     "All monthly budgets & weekly delivery spend look healthy ✓",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFF10B981),
+                                    color = CoreColors.Green500,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             } else {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     activeAlerts.forEach { alert ->
                                         val tint = when (alert.severity) {
-                                            SpendAlertSeverity.CRITICAL -> Color(0xFFEF4444)
-                                            SpendAlertSeverity.WARNING -> Color(0xFFF59E0B)
-                                            SpendAlertSeverity.INFO -> Color(0xFF38BDF8)
+                                            SpendAlertSeverity.CRITICAL -> CoreColors.Red500
+                                            SpendAlertSeverity.WARNING -> CoreColors.Yellow500
+                                            SpendAlertSeverity.INFO -> CoreColors.Primary400
                                         }
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),

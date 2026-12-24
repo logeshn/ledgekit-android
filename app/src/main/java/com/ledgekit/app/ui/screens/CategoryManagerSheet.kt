@@ -74,6 +74,7 @@ import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.CategoryIconPickerSection
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
@@ -577,7 +578,7 @@ internal fun AddEditCategoryDialog(
                                 Icon(
                                     imageVector = Icons.Default.DeleteOutline,
                                     contentDescription = "Delete category",
-                                    tint = Color(0xFFEF4444)
+                                    tint = CoreColors.Red500
                                 )
                             }
                         }
@@ -612,7 +613,7 @@ internal fun AddEditCategoryDialog(
                                     Icon(
                                         imageVector = if (inc) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
                                         contentDescription = null,
-                                        tint = if (selected) Color.White else if (inc) Color(0xFF22C55E) else Color(0xFFEF4444),
+                                        tint = if (selected) Color.White else if (inc) CoreColors.Green500 else CoreColors.Red500,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Spacer(Modifier.width(6.dp))

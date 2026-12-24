@@ -78,6 +78,7 @@ import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -657,7 +658,7 @@ fun WeightTrackerScreen(
                     whyItExists = "Calculates your BMI automatically from height and latest weight and maps it onto the 4-zone color bar.",
                     howToUse = "Enter height once in your profile—BMI updates automatically with every new log.",
                     icon = Icons.Default.MonitorWeight,
-                    accent = Color(0xFF10B981)
+                    accent = CoreColors.Green500
                 ),
                 WalkthroughStep(
                     title = "Auto Local Mirror & Drive Sync",
@@ -665,7 +666,7 @@ fun WeightTrackerScreen(
                     whyItExists = "Every save writes a verified shadow copy locally and syncs to Google Drive when connected.",
                     howToUse = "Tap the Cloud Upload icon in the top bar anytime or enable Daily Auto-Backup below.",
                     icon = Icons.Default.VerifiedUser,
-                    accent = Color(0xFF10B981)
+                    accent = CoreColors.Green500
                 ),
                 WalkthroughStep(
                     title = "Quick Log & Calendar Picker",

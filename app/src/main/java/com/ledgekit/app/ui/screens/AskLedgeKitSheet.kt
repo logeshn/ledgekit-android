@@ -2,6 +2,7 @@ package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
 
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import androidx.compose.ui.res.stringResource
@@ -262,7 +263,7 @@ fun AskLedgeKitSheet(
                             ) {
                                 Text(
                                     text = turn.question,
-                                    color = Color(0xFFE0E7FF),
+                                    color = CoreColors.Primary50,
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                 )

@@ -55,6 +55,7 @@ import com.ledgekit.app.data.WeightEntry
 import com.ledgekit.app.data.WeightPersonProfile
 import com.ledgekit.app.data.WeightTrackerStore
 import com.ledgekit.app.ui.components.CategoryIconBadge
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.util.Locale
 import kotlin.math.abs
@@ -343,10 +344,10 @@ internal fun WeightBmiCard(
                                 .clip(RoundedCornerShape(999.dp)),
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Box(Modifier.weight(4.5f).fillMaxHeight().background(Color(0xFF60A5FA)))
-                            Box(Modifier.weight(6.5f).fillMaxHeight().background(Color(0xFF10B981)))
-                            Box(Modifier.weight(5.0f).fillMaxHeight().background(Color(0xFFF59E0B)))
-                            Box(Modifier.weight(6.0f).fillMaxHeight().background(Color(0xFFEF4444)))
+                            Box(Modifier.weight(4.5f).fillMaxHeight().background(CoreColors.Primary400))
+                            Box(Modifier.weight(6.5f).fillMaxHeight().background(CoreColors.Green500))
+                            Box(Modifier.weight(5.0f).fillMaxHeight().background(CoreColors.Yellow500))
+                            Box(Modifier.weight(6.0f).fillMaxHeight().background(CoreColors.Red500))
                         }
                         Box(
                             modifier = Modifier

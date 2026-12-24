@@ -47,6 +47,7 @@ import com.ledgekit.app.ui.components.TactileSegmentedDotRow
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
@@ -245,7 +246,7 @@ fun SplitBillsScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(40.dp))
+                            Icon(Icons.Default.Groups, contentDescription = null, tint = CoreColors.Primary400, modifier = Modifier.size(40.dp))
                             Text("Split Trips, Dinners & Shared Bills", color = LedgeKitDesign.colors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "Create a group, add who paid what, share a live link with friends, and settle balances directly into your LedgeKit wallet.",
@@ -329,7 +330,7 @@ fun SplitBillsScreen(
                                     progress = settledRatio,
                                     size = 58.dp,
                                     strokeWidth = 5.5.dp,
-                                    activeColor = if (abs(yourNet) <= 0.5) Color(0xFF10B981) else TactileVelocityTokens.royalBlueCta,
+                                    activeColor = if (abs(yourNet) <= 0.5) CoreColors.Green500 else TactileVelocityTokens.royalBlueCta,
                                     trackColor = TactileVelocityTokens.limeMeterTrack(),
                                     labelColor = heroInk
                                 )
@@ -481,7 +482,7 @@ fun SplitBillsScreen(
                                                 },
                                                 modifier = Modifier.weight(1f),
                                                 colors = ButtonDefaults.buttonColors(
-                                                    containerColor = Color(0xFF15803D)
+                                                    containerColor = CoreColors.Green700
                                                 ),
                                                 contentPadding = PaddingValues(vertical = 6.dp),
                                                 shape = LedgeKitButtonShape
@@ -557,7 +558,7 @@ fun SplitBillsScreen(
                                         }
                                         Button(
                                             onClick = { settlingTransfer = t },
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                                            colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green500),
                                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                             shape = RoundedCornerShape(8.dp),
                                             modifier = Modifier.height(32.dp)
@@ -774,7 +775,7 @@ fun SplitBillsScreen(
                     whyItExists = "Organizes shared expenses by trip or occasion (e.g., Ooty Trip, Dinner) and optionally attaches your UPI ID so friends get a 1-tap Pay button.",
                     howToUse = "Tap '+ New Group', enter the group name, add each person one by one with the '+ Add' button, and optionally add your UPI ID. You can also tap '+ Add Person' anytime inside a group.",
                     icon = Icons.Default.Groups,
-                    accent = Color(0xFF38BDF8)
+                    accent = CoreColors.Primary400
                 ),
                 WalkthroughStep(
                     title = "+ Add Split",
@@ -790,7 +791,7 @@ fun SplitBillsScreen(
                     whyItExists = "Simplifies all group expenses into the minimum number of transfers so nobody has to do manual math.",
                     howToUse = "Check the 'WHO OWES WHOM' card anytime to see exact transfer amounts between friends.",
                     icon = Icons.Default.SwapHoriz,
-                    accent = Color(0xFFFBBF24)
+                    accent = CoreColors.Yellow300
                 ),
                 WalkthroughStep(
                     title = "Settle & Sync to Wallet",
@@ -798,7 +799,7 @@ fun SplitBillsScreen(
                     whyItExists = "Marks a debt as paid and optionally logs the incoming or outgoing amount straight into your main LedgeKit wallet balance.",
                     howToUse = "Tap 'Settle' next to any transfer, keep 'Sync to Main Wallet' ON, pick your wallet, and confirm.",
                     icon = Icons.Default.AccountBalanceWallet,
-                    accent = Color(0xFF34D399)
+                    accent = CoreColors.Green400
                 ),
                 WalkthroughStep(
                     title = "Share Link & Offline HTML Card",
@@ -806,7 +807,7 @@ fun SplitBillsScreen(
                     whyItExists = "Lets friends view the full split breakdown and UPI pay button in their browser with zero server or login required.",
                     howToUse = "Tap the Share icon or 'Share Link' button to send a WhatsApp summary + GitHub Pages link, or share an Offline HTML Card that opens directly in any browser.",
                     icon = Icons.Default.Share,
-                    accent = Color(0xFF38BDF8)
+                    accent = CoreColors.Primary400
                 ),
                 WalkthroughStep(
                     title = "Import Shared Link",

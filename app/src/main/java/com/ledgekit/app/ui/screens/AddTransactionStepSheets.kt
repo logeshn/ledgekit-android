@@ -70,6 +70,7 @@ import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.util.Locale
@@ -182,8 +183,8 @@ internal fun AddTransactionStepSheetsOverlay(
     val sheetDark = sheetCs.surfacePrimary
     val cardDark = sheetCs.surfaceSecondary
     val fieldDark = sheetCs.surfaceSecondary
-    val pillAccent = Color(0xFFADB6E6)
-    val pillAccentText = Color(0xFF1A1E33)
+    val pillAccent = CoreColors.Grayscale300
+    val pillAccentText = CoreColors.Grayscale900
 
     Box(
         modifier = Modifier
@@ -602,7 +603,7 @@ internal fun AddTransactionStepSheetsOverlay(
                             amountError?.let { errText ->
                                 Text(
                                     text = errText,
-                                    color = Color(0xFFFF6B6B),
+                                    color = CoreColors.Red400,
                                     fontSize = 12.sp,
                                     textAlign = TextAlign.End,
                                     modifier = Modifier.fillMaxWidth()

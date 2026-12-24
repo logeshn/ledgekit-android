@@ -64,6 +64,7 @@ import com.ledgekit.app.viewmodel.FinanceUiState
 import java.util.Locale
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
@@ -460,7 +461,7 @@ internal fun SettingsBackupPassphraseDialog(
                     colors = ledgeKitOutlinedTextFieldColors()
                 )
                 errMsg?.let { msg ->
-                    Text(msg, color = Color(0xFFEF4444), style = MaterialTheme.typography.bodySmall)
+                    Text(msg, color = CoreColors.Red500, style = MaterialTheme.typography.bodySmall)
                 }
                 if (hasCloudPassphrase) {
                     TextButton(
@@ -473,7 +474,7 @@ internal fun SettingsBackupPassphraseDialog(
                         colors = ledgeKitTextButtonColors(),
                         shape = LedgeKitButtonShape
                     ) {
-                        Text("Disable & Clear Saved Passphrase", color = Color(0xFFEF4444))
+                        Text("Disable & Clear Saved Passphrase", color = CoreColors.Red500)
                     }
                 }
             }

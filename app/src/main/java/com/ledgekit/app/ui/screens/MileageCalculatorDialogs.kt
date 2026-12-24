@@ -1186,7 +1186,7 @@ internal fun MileageWalkthroughDialog(onDismiss: () -> Unit) {
                 whyItExists = "Lets you track multiple vehicles separately (e.g., Sport Bike, TVS Jupiter, Car) with each vehicle's exact tank and reserve capacity.",
                 howToUse = "Tap 'Rename / Tank' to rename default vehicles and set Tank Capacity (e.g., 12 L) & Reserve Capacity (e.g., 2 L). All past logs migrate automatically.",
                 icon = Icons.Default.Edit,
-                accent = Color(0xFF38BDF8)
+                accent = CoreColors.Primary400
             ),
             WalkthroughStep(
                 title = "Reserve-to-Reserve Fuel Tracking",
@@ -1194,7 +1194,7 @@ internal fun MileageWalkthroughDialog(onDismiss: () -> Unit) {
                 whyItExists = "Most riders don't fill full tank every time—they put ₹500 when hitting Reserve and ride until the next Reserve hit.",
                 howToUse = "Keep 'Vehicle hit Reserve?' checked when logging at reserve. LedgeKit auto-calculates liters, tank level %, estimated range, and uses the previous fill's fuel on your next reserve hit for exact km/L.",
                 icon = Icons.Default.LocalGasStation,
-                accent = Color(0xFF34D399)
+                accent = CoreColors.Green400
             ),
             WalkthroughStep(
                 title = "Scan Speedometer Photo",
@@ -1202,7 +1202,7 @@ internal fun MileageWalkthroughDialog(onDismiss: () -> Unit) {
                 whyItExists = "Reads your odometer automatically from a camera photo or gallery image on both analog and digital meters.",
                 howToUse = "Tap 'Scan Speedometer Photo' in Quick Calculator or Log Fill-Up. It automatically strips the white/red 1/10th km last digit on analog meters.",
                 icon = Icons.Default.PhotoCamera,
-                accent = Color(0xFF10B981)
+                accent = CoreColors.Green500
             ),
             WalkthroughStep(
                 title = "Multi-Trip Refills & Common Avg",
@@ -1210,7 +1210,7 @@ internal fun MileageWalkthroughDialog(onDismiss: () -> Unit) {
                 whyItExists = "Groups multiple refills from the same trip (e.g., Ooty Trip, Daily Commute) while keeping your vehicle's overall Common Avg accurate.",
                 howToUse = "Add a Trip Name when logging a fill-up, then tap any trip card in the horizontal strip to filter its individual fills.",
                 icon = Icons.Default.Route,
-                accent = Color(0xFFFBBF24)
+                accent = CoreColors.Yellow300
             ),
             WalkthroughStep(
                 title = "Smart Missed-Fill Adaptation",
@@ -1218,7 +1218,7 @@ internal fun MileageWalkthroughDialog(onDismiss: () -> Unit) {
                 whyItExists = "If you forget to log a petrol refill once, your next entry won't ruin your Common Avg with a fake spike.",
                 howToUse = "Either check 'Missed logging a previous fill-up?' with an approx. ₹ estimate, or tap the amber 'Missed Fill Detected' banner on any flagged fill-up to adapt it in 1 tap.",
                 icon = Icons.Default.AutoFixHigh,
-                accent = Color(0xFFF59E0B)
+                accent = CoreColors.Yellow500
             )
         ),
         onDismiss = onDismiss

@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitMotion
 import com.ledgekit.app.ui.theme.LedgeKitRadius
@@ -431,8 +432,8 @@ fun LedgeKitFloatingNavBar(
             .padding(horizontal = LedgeKitSpacing.S200, vertical = LedgeKitSpacing.S100),
         contentAlignment = Alignment.Center
     ) {
-        val navSurface = if (cs.isDark) Color(0xFF181B33) else Color(0xFFFFFFFF)
-        val navBorder = if (cs.isDark) Color(0xFF262B4E) else Color(0xFFE8EBF5)
+        val navSurface = if (cs.isDark) CoreColors.Grayscale900 else Color.White
+        val navBorder = if (cs.isDark) CoreColors.Grayscale800 else CoreColors.Grayscale100
         Surface(
             shape = RoundedCornerShape(999.dp),
             color = navSurface.copy(alpha = 0.98f),
@@ -489,8 +490,8 @@ fun LedgeKitFloatingNavBar(
                         }
                     }
                     val selected = item.index == selectedIndex
-                    val activePillBg = if (cs.isDark) Color(0xFF26306B) else Color(0xFFDDE3FF)
-                    val activeTintColor = if (cs.isDark) Color(0xFF8EA0FF) else Color(0xFF2A3FB8)
+                    val activePillBg = if (cs.isDark) CoreColors.Primary800 else CoreColors.Primary150
+                    val activeTintColor = if (cs.isDark) CoreColors.Primary350 else CoreColors.Primary700
                     val pillColor by animateColorAsState(
                         targetValue = if (selected) activePillBg else Color.Transparent,
                         animationSpec = LedgeKitMotion.stateTween(),

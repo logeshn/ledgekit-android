@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.d3SpringPress
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 @Composable
@@ -50,10 +51,10 @@ internal fun OrderVaultFloatingFetchActions(
             val isSingleRunning = isFetchingAll
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = if (isSingleRunning) Color(0xFFEF4444) else fetchCs.surfacePrimary,
+                color = if (isSingleRunning) CoreColors.Red500 else fetchCs.surfacePrimary,
                 border = BorderStroke(
                     1.2.dp,
-                    if (isSingleRunning) Color(0xFFEF4444) else Color(selectedPlatform.accentHex)
+                    if (isSingleRunning) CoreColors.Red500 else Color(selectedPlatform.accentHex)
                 ),
                 shadowElevation = 6.dp,
                 modifier = Modifier.d3SpringPress(pressedScale = 0.94f) {
@@ -98,7 +99,7 @@ internal fun OrderVaultFloatingFetchActions(
 
         Surface(
             shape = RoundedCornerShape(999.dp),
-            color = if (isFetchingAllApps) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta,
+            color = if (isFetchingAllApps) CoreColors.Red500 else TactileVelocityTokens.royalBlueCta,
             shadowElevation = 8.dp,
             modifier = Modifier.d3SpringPress(pressedScale = 0.94f) {
                 if (isFetchingAllApps) {

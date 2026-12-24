@@ -44,6 +44,7 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.d3SpringPress
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
@@ -216,10 +217,10 @@ fun TransactionRow(
     val cs = LedgeKitDesign.colors
     val isPositive = tx.type == TxType.INCOME || tx.type == TxType.BORROWED
     val amtColor = when (tx.type) {
-        TxType.INCOME -> Color(0xFF10B981)
-        TxType.EXPENSE -> Color(0xFFEF4444)
-        TxType.TRANSFER -> Color(0xFF3B82F6)
-        else -> Color(0xFFF59E0B)
+        TxType.INCOME -> CoreColors.Green500
+        TxType.EXPENSE -> CoreColors.Red500
+        TxType.TRANSFER -> CoreColors.Primary500
+        else -> CoreColors.Yellow500
     }
     val prefix = if (tx.type == TxType.TRANSFER) "⇄ " else if (isPositive) "+" else "-"
 

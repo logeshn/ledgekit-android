@@ -3,6 +3,7 @@ package com.ledgekit.app.ui.screens
 import androidx.compose.ui.res.stringResource
 import com.ledgekit.app.R
 
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import com.ledgekit.app.ui.components.TactileVelocityTokens
@@ -94,7 +95,7 @@ fun FingerprintLockScreen(
                 if (!errorMessage.isNullOrBlank()) {
                     Text(
                         text = errorMessage,
-                        color = Color(0xFFEF4444),
+                        color = CoreColors.Red500,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -138,7 +139,7 @@ fun StartupCrashRecoveryScreen(errorTrace: String) {
         ) {
             Text(
                 text = "LedgeKit Startup Diagnostic",
-                color = Color(0xFFFF6B6B),
+                color = CoreColors.Red400,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold
             )

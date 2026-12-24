@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.util.Locale
 
@@ -200,17 +201,17 @@ internal fun MoreSpendingHeroCard(
     onExportMonthlyPdf: () -> Unit
 ) {
     val isDark = LedgeKitDesign.colors.isDark
-    val heroBg = if (isDark) Color(0xFF172136) else LedgeKitDesign.colors.surfaceInverted
-    val heroInk = Color(0xFFF8FAFC)
-    val heroSub = Color(0xFF94A3B8)
-    val pillBg = Color(0x1EFFFFFF)
+    val heroBg = if (isDark) CoreColors.Grayscale870 else LedgeKitDesign.colors.surfaceInverted
+    val heroInk = CoreColors.Grayscale50
+    val heroSub = CoreColors.Grayscale400
+    val pillBg = Color.White.copy(alpha = 0.12f)
     val accent = LedgeKitDesign.colors.actionPrimary
-    val statusGreen = Color(0xFF34D399)
+    val statusGreen = CoreColors.Green400
 
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = heroBg,
-        border = BorderStroke(1.dp, Color(0x18FFFFFF)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.09f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -269,7 +270,7 @@ internal fun MoreSpendingHeroCard(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = pillBg,
-                    border = BorderStroke(1.dp, Color(0x1AFFFFFF)),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
@@ -300,7 +301,7 @@ internal fun MoreSpendingHeroCard(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = pillBg,
-                    border = BorderStroke(1.dp, Color(0x1AFFFFFF)),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
@@ -331,7 +332,7 @@ internal fun MoreSpendingHeroCard(
             }
 
             Spacer(Modifier.height(12.dp))
-            HorizontalDivider(color = Color(0x16FFFFFF))
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
             Spacer(Modifier.height(10.dp))
 
             Row(

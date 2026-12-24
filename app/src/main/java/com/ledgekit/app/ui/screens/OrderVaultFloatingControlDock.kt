@@ -40,6 +40,7 @@ import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 @Composable
@@ -68,11 +69,11 @@ internal fun OrderVaultFloatingControlDock(
 ) {
     val fetchCs = LedgeKitDesign.colors
     val primaryBg = if (isFetchingAll) {
-        Color(0xFFDC2626)
+        CoreColors.Red700
     } else if (fetchCs.isDark) {
-        Color(0xFF7678F8)
+        CoreColors.Primary400
     } else {
-        Color(0xFF5B5CE6)
+        CoreColors.Primary500
     }
     val fetchLabel = when {
         isFetchingAll && isFetchingAllApps -> "Stop ($multiAppCurrentIndex/$multiAppTotalCount)"

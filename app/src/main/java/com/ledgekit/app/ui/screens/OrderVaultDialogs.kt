@@ -1,6 +1,7 @@
 package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import android.content.Context
@@ -231,7 +232,7 @@ internal fun OrderVaultSyncControlsDialog(
                     colors = ledgeKitOutlinedButtonColors(),
                     shape = LedgeKitButtonShape
                 ) {
-                    Text("Reset Sync Status (Allow Re-Sync)", fontSize = 12.sp, color = Color(0xFFFF6B6B))
+                    Text("Reset Sync Status (Allow Re-Sync)", fontSize = 12.sp, color = CoreColors.Red400)
                 }
             }
         },
@@ -260,7 +261,7 @@ internal fun OrderVaultConfirmRemoveSyncedDialog(
         },
         confirmButton = {
             Button(
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Red500),
                 onClick = {
                     onDismiss()
                     onConfirm()
@@ -294,7 +295,7 @@ internal fun OrderVaultConfirmClearVaultDialog(
                 },
                 colors = ledgeKitTextButtonColors(),
                 shape = LedgeKitButtonShape
-            ) { Text("Clear All", color = Color(0xFFFF6B6B)) }
+            ) { Text("Clear All", color = CoreColors.Red400) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel") }
