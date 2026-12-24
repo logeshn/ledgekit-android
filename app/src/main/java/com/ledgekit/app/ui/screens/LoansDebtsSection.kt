@@ -21,7 +21,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Handshake
-import androidx.compose.material3.AlertDialog
+import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -311,7 +311,7 @@ private fun LoanRepaymentDialog(
     }
     var noteText by remember(person.personKey) { mutableStateOf("") }
 
-    AlertDialog(
+    LedgeKitModalDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
@@ -488,7 +488,7 @@ internal fun AddBudgetSubLimitDialog(
     var selectedCatId by remember(expenseParents) { mutableStateOf(expenseParents.firstOrNull()?.id) }
     var limitText by remember { mutableStateOf("") }
 
-    AlertDialog(
+    LedgeKitModalDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,

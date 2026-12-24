@@ -25,7 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
+import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -392,7 +392,7 @@ internal fun CalendarBulkCategoryDialog(
     onDismiss: () -> Unit
 ) {
     val cs = LedgeKitDesign.colors
-    AlertDialog(
+    LedgeKitModalDialog(
         containerColor = cs.surfacePrimary,
         titleContentColor = cs.textPrimary,
         textContentColor = cs.textSecondary,
@@ -437,7 +437,7 @@ internal fun CalendarBulkDeleteDialog(
     onDismiss: () -> Unit
 ) {
     val cs = LedgeKitDesign.colors
-    AlertDialog(
+    LedgeKitModalDialog(
         containerColor = cs.surfacePrimary,
         titleContentColor = cs.textPrimary,
         textContentColor = cs.textSecondary,

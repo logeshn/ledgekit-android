@@ -38,7 +38,7 @@ import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material3.AlertDialog
+import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -88,7 +88,7 @@ internal fun PasteStatementTextDialog(
     onParse: (String) -> Unit
 ) {
     var text by remember { mutableStateOf("") }
-    AlertDialog(
+    LedgeKitModalDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
@@ -134,7 +134,7 @@ internal fun PdfPasswordPromptDialog(
     onSubmit: (String) -> Unit
 ) {
     var password by remember { mutableStateOf("") }
-    AlertDialog(
+    LedgeKitModalDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,

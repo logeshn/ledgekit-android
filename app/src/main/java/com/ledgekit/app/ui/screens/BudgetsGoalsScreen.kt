@@ -53,6 +53,7 @@ import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
@@ -423,7 +424,7 @@ fun BudgetsGoalsScreen(
         var limit by remember { mutableStateOf("") }
         var selectedCategoryId by remember { mutableStateOf<Long?>(null) }
         val expenseCategories = remember(state.categories) { state.categories.filter { !it.isIncome } }
-        AlertDialog(
+        LedgeKitModalDialog(
             containerColor = LedgeKitDesign.colors.surfacePrimary,
             titleContentColor = LedgeKitDesign.colors.textPrimary,
             textContentColor = LedgeKitDesign.colors.textSecondary,
@@ -474,7 +475,7 @@ fun BudgetsGoalsScreen(
     if (showGoalDialog) {
         var name by remember { mutableStateOf("") }
         var target by remember { mutableStateOf("") }
-        AlertDialog(
+        LedgeKitModalDialog(
             containerColor = LedgeKitDesign.colors.surfacePrimary,
             titleContentColor = LedgeKitDesign.colors.textPrimary,
             textContentColor = LedgeKitDesign.colors.textSecondary,

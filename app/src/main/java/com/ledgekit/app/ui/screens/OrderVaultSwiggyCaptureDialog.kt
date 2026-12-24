@@ -3,6 +3,7 @@ package com.ledgekit.app.ui.screens
 import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileSegmentedDotRow
 import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import android.widget.Toast
@@ -51,7 +52,7 @@ internal fun SwiggyAppCaptureDialog(
         isServiceEnabled = SwiggyCaptureController.isAccessibilityServiceEnabled(context)
     }
 
-    AlertDialog(
+    LedgeKitModalDialog(
         onDismissRequest = onDismiss,
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
@@ -197,7 +198,7 @@ internal fun SwiggyAppCaptureDialog(
                 }
 
                 if (showAccessibilityDisclosure) {
-                    AlertDialog(
+                    LedgeKitModalDialog(
                         onDismissRequest = { showAccessibilityDisclosure = false },
                         containerColor = LedgeKitDesign.colors.surfacePrimary,
                         titleContentColor = LedgeKitDesign.colors.textPrimary,

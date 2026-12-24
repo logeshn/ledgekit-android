@@ -25,7 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.AlertDialog
+import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -673,7 +673,7 @@ fun AddTransactionSheet(
             }
 
             if (showDeleteConfirm && initialTx != null && onDeleteTx != null) {
-                AlertDialog(
+                LedgeKitModalDialog(
                     containerColor = LedgeKitDesign.colors.surfacePrimary,
                     titleContentColor = LedgeKitDesign.colors.textPrimary,
                     textContentColor = LedgeKitDesign.colors.textSecondary,

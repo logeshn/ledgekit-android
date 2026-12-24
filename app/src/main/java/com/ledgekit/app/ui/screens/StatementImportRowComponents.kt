@@ -34,7 +34,7 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.UploadFile
-import androidx.compose.material3.AlertDialog
+import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -681,7 +681,7 @@ internal fun GmailScanDialog(
     var selectedDays by remember { mutableIntStateOf(30) }
     val options = listOf(7 to "7 days", 30 to "30 days", 90 to "90 days")
 
-    AlertDialog(
+    LedgeKitModalDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(24.dp),
         containerColor = cs.surfacePrimary,

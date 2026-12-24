@@ -31,7 +31,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.AlertDialog
+import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
@@ -548,7 +548,7 @@ fun BusinessAndNetWorthScreen(
         var partyName by remember { mutableStateOf("") }
         var amountStr by remember { mutableStateOf("") }
         var partyType by remember { mutableStateOf(KhataPartyType.CUSTOMER) }
-        AlertDialog(
+        LedgeKitModalDialog(
             containerColor = LedgeKitDesign.colors.surfacePrimary,
             titleContentColor = LedgeKitDesign.colors.textPrimary,
             textContentColor = LedgeKitDesign.colors.textSecondary,
@@ -602,7 +602,7 @@ fun BusinessAndNetWorthScreen(
         var itemName by remember { mutableStateOf("") }
         var qtyStr by remember { mutableStateOf("10") }
         var costStr by remember { mutableStateOf("") }
-        AlertDialog(
+        LedgeKitModalDialog(
             containerColor = LedgeKitDesign.colors.surfacePrimary,
             titleContentColor = LedgeKitDesign.colors.textPrimary,
             textContentColor = LedgeKitDesign.colors.textSecondary,
