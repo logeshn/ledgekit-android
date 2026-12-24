@@ -28,7 +28,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="Auto-Fetch Inbox (0)"
-            android:textColor="#E4E4E7"
+            android:textColor="@color/widget_text_primary"
             android:textSize="12.5sp"
             android:textStyle="bold" />
 
@@ -39,7 +39,7 @@
             android:background="@drawable/widget_btn_surface"
             android:gravity="center"
             android:text="↻"
-            android:textColor="#D4D4D8"
+            android:textColor="@color/widget_text_secondary"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -53,7 +53,7 @@
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
             android:text="✓ Add All"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/widget_text_on_accent"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -84,7 +84,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="All caught up"
-                android:textColor="#FFFFFF"
+                android:textColor="@color/widget_text_primary"
                 android:textSize="13.5sp"
                 android:textStyle="bold" />
 
@@ -94,7 +94,7 @@
                 android:layout_marginTop="3dp"
                 android:gravity="center"
                 android:text="New UPI, Gmail &amp; Swiggy alerts will appear here for 1-tap Add or Edit."
-                android:textColor="#8E8E93"
+                android:textColor="@color/widget_text_muted"
                 android:textSize="11sp" />
         </LinearLayout>
     </FrameLayout>

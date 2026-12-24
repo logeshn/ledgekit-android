@@ -8,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -49,6 +50,9 @@ import com.ledgekit.app.data.PendingCapturedNotification
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.UpiNotificationCaptureStore
 import com.ledgekit.app.data.WalletEntity
+import com.ledgekit.app.ui.components.LedgeKitInputShape
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -74,7 +78,7 @@ class AutoFetchQuickEditActivity : ComponentActivity() {
         }
 
         setContent {
-            LedgeKitTheme(darkTheme = true) {
+            LedgeKitTheme(darkTheme = isSystemInDarkTheme()) {
                 AutoFetchQuickEditOverlay(
                     item = item,
                     onDismiss = { finish() },
@@ -110,8 +114,9 @@ private fun AutoFetchQuickEditOverlay(
     onDismiss: () -> Unit,
     onSaveAndAdd: suspend (String, Long, String, Long?, Long?, String) -> Unit
 ) {
+    val cs = LedgeKitDesign.colors
     val scope = rememberCoroutineScope()
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
 
     var title by remember { mutableStateOf(item.merchant) }
     var amountText by remember {
@@ -177,8 +182,8 @@ private fun AutoFetchQuickEditOverlay(
                 .fillMaxWidth()
                 .clickable(enabled = false) { },
             shape = RoundedCornerShape(24.dp),
-            color = Color(0xFF181818),
-            border = BorderStroke(1.dp, Color(0xFF2E2E33)),
+            color = cs.surfacePrimary,
+            border = BorderStroke(1.dp, cs.borderPrimary),
             shadowElevation = 18.dp
         ) {
             Column(
@@ -193,23 +198,23 @@ private fun AutoFetchQuickEditOverlay(
                     Column {
                         Text(
                             text = "Quick Edit Capture",
-                            color = Color.White,
+                            color = cs.textPrimary,
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "${item.appLabel} · ${AutoFetchWidgetCommitHelper.formatRelativeTime(item.timestampMillis)}",
-                            color = Color(0xFFA3A3A3),
+                            color = cs.textSecondary,
                             fontSize = 11.5.sp
                         )
                     }
                     Surface(
                         shape = RoundedCornerShape(99.dp),
-                        color = Color(0x2E2F66E8)
+                        color = cs.actionPrimary.copy(alpha = 0.14f)
                     ) {
                         Text(
                             text = AutoFetchWidgetCommitHelper.shortSourceLabel(item.appLabel),
-                            color = Color(0xFF6B9BFF),
+                            color = cs.textInfo,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -229,9 +234,12 @@ private fun AutoFetchQuickEditOverlay(
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable { txType = typeKey },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (selected) Color(0xFF2F66E8) else Color(0xFF232326),
-                            border = BorderStroke(1.dp, if (selected) Color(0xFF4D82F7) else Color(0xFF323236))
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (selected) cs.actionPrimary else cs.surfaceSecondary,
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) cs.borderActionPrimary else cs.borderPrimary
+                            )
                         ) {
                             Box(
                                 modifier = Modifier.padding(vertical = 8.dp),
@@ -239,7 +247,7 @@ private fun AutoFetchQuickEditOverlay(
                             ) {
                                 Text(
                                     text = label,
-                                    color = if (selected) Color.White else Color(0xFFD4D4D8),
+                                    color = if (selected) Color.White else cs.textPrimary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -248,16 +256,7 @@ private fun AutoFetchQuickEditOverlay(
                     }
                 }
 
-                val fieldColors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF2F66E8),
-                    unfocusedBorderColor = Color(0xFF323236),
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
-                    focusedContainerColor = Color(0xFF222226),
-                    unfocusedContainerColor = Color(0xFF222226),
-                    focusedLabelColor = Color(0xFF6B9BFF),
-                    unfocusedLabelColor = Color(0xFFA3A3A3)
-                )
+                val fieldColors = ledgeKitOutlinedTextFieldColors()
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
@@ -267,7 +266,7 @@ private fun AutoFetchQuickEditOverlay(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         colors = fieldColors,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = LedgeKitInputShape,
                         modifier = Modifier.weight(0.95f)
                     )
                     OutlinedTextField(
@@ -276,7 +275,7 @@ private fun AutoFetchQuickEditOverlay(
                         label = { Text("Merchant") },
                         singleLine = true,
                         colors = fieldColors,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = LedgeKitInputShape,
                         modifier = Modifier.weight(1.35f)
                     )
                 }
@@ -284,7 +283,12 @@ private fun AutoFetchQuickEditOverlay(
                 // Category chips
                 if (filteredCategories.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Category", color = Color(0xFFA3A3A3), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Category",
+                            color = cs.textSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -294,12 +298,15 @@ private fun AutoFetchQuickEditOverlay(
                                 Surface(
                                     modifier = Modifier.clickable { selectedCategoryId = cat.id },
                                     shape = RoundedCornerShape(99.dp),
-                                    color = if (selected) Color(0xFF2F66E8) else Color(0xFF232326),
-                                    border = BorderStroke(1.dp, if (selected) Color(0xFF4D82F7) else Color(0xFF323236))
+                                    color = if (selected) cs.actionPrimary else cs.surfaceSecondary,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) cs.borderActionPrimary else cs.borderPrimary
+                                    )
                                 ) {
                                     Text(
                                         text = cat.name,
-                                        color = if (selected) Color.White else Color(0xFFD4D4D8),
+                                        color = if (selected) Color.White else cs.textPrimary,
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Medium,
                                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
@@ -313,7 +320,12 @@ private fun AutoFetchQuickEditOverlay(
                 // Wallet chips
                 if (wallets.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Account", color = Color(0xFFA3A3A3), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Account",
+                            color = cs.textSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -323,12 +335,15 @@ private fun AutoFetchQuickEditOverlay(
                                 Surface(
                                     modifier = Modifier.clickable { selectedWalletId = wallet.id },
                                     shape = RoundedCornerShape(99.dp),
-                                    color = if (selected) Color(0xFF16A34A) else Color(0xFF232326),
-                                    border = BorderStroke(1.dp, if (selected) Color(0xFF22C55E) else Color(0xFF323236))
+                                    color = if (selected) cs.textSuccess else cs.surfaceSecondary,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) cs.borderSuccess else cs.borderPrimary
+                                    )
                                 ) {
                                     Text(
                                         text = wallet.name,
-                                        color = if (selected) Color.White else Color(0xFFD4D4D8),
+                                        color = if (selected) Color.White else cs.textPrimary,
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Medium,
                                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
@@ -345,7 +360,7 @@ private fun AutoFetchQuickEditOverlay(
                     label = { Text("Note") },
                     singleLine = true,
                     colors = fieldColors,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = LedgeKitInputShape,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -359,10 +374,11 @@ private fun AutoFetchQuickEditOverlay(
                         onClick = onDismiss,
                         enabled = !isSaving,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color(0xFF323236)),
+                        border = BorderStroke(1.dp, cs.borderPrimary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.textPrimary),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Cancel", color = Color(0xFFD4D4D8))
+                        Text("Cancel")
                     }
                     Button(
                         onClick = {
@@ -385,10 +401,16 @@ private fun AutoFetchQuickEditOverlay(
                         },
                         enabled = !isSaving,
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = cs.textSuccess,
+                            contentColor = Color.White
+                        ),
                         modifier = Modifier.weight(1.4f)
                     ) {
-                        Text(if (isSaving) "Saving..." else "Save & Add", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (isSaving) "Saving..." else "Save & Add",
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }

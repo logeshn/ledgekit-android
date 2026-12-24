@@ -2,7 +2,7 @@ package com.ledgekit.app.widget
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
+import androidx.core.content.ContextCompat
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import com.ledgekit.app.R
@@ -44,11 +44,12 @@ private class AutoFetchInboxRemoteViewsFactory(
         val relTime = AutoFetchWidgetCommitHelper.formatRelativeTime(item.timestampMillis)
         val formattedAmount = AutoFetchWidgetCommitHelper.formatAmount(item.amountPaise, "₹")
 
-        val amountColor = when (item.txType) {
-            TxType.INCOME -> Color.parseColor("#22C55E")
-            TxType.TRANSFER -> Color.parseColor("#6B9BFF")
-            else -> Color.parseColor("#FFFFFF")
+        val amountColorRes = when (item.txType) {
+            TxType.INCOME -> R.color.widget_amount_income
+            TxType.TRANSFER -> R.color.widget_amount_transfer
+            else -> R.color.widget_text_primary
         }
+        val amountColor = ContextCompat.getColor(context, amountColorRes)
         val prefix = if (item.txType == TxType.INCOME) "+" else ""
 
         val metaText = buildString {

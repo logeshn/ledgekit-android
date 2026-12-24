@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg_card">#FFFFFF</color>
+    <color name="widget_bg_card_border">#E6E8ED</color>
+    <color name="widget_row_surface">#F4F5F8</color>
+    <color name="widget_row_border">#E6E8ED</color>
+    <color name="widget_btn_surface">#F4F5F8</color>
+    <color name="widget_btn_surface_border">#DCDFE6</color>
+    <color name="widget_btn_dismiss">#EBECEF</color>
+    <color name="widget_btn_primary">#2F66E8</color>
+    <color name="widget_btn_accent_soft">#1F2F66E8</color>
+    <color name="widget_source_badge">#1A2F66E8</color>
+    <color name="widget_btn_emerald">#16A34A</color>
+    <color name="widget_dot_blue">#2F66E8</color>
+    <color name="widget_dot_green">#16A34A</color>
+    <color name="widget_text_primary">#11142B</color>
+    <color name="widget_text_secondary">#5B6075</color>
+    <color name="widget_text_muted">#6B7088</color>
+    <color name="widget_text_accent">#2554C7</color>
+    <color name="widget_text_on_accent">#FFFFFF</color>
+    <color name="widget_amount_income">#15803D</color>
+    <color name="widget_amount_transfer">#2554C7</color>
+</resources>
