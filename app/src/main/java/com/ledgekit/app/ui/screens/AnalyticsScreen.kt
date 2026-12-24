@@ -377,7 +377,7 @@ fun AnalyticsScreen(
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = cs.surfacePrimary,
-                        border = BorderStroke(1.dp, if (pnlNet >= 0.0) Color(0xFF10B981).copy(alpha = 0.45f) else Color(0xFFEF4444).copy(alpha = 0.45f)),
+                        border = BorderStroke(1.dp, if (pnlNet >= 0.0) LedgeKitDesign.colors.borderSuccess else LedgeKitDesign.colors.borderError),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -401,7 +401,7 @@ fun AnalyticsScreen(
                                         }
                                         Text(
                                             text = marginSubtitle,
-                                            color = if (pnlMargin >= 0) Color(0xFF10B981) else Color(0xFFEF4444),
+                                            color = if (pnlMargin >= 0) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textError,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
@@ -417,7 +417,7 @@ fun AnalyticsScreen(
                                         progress = (pnlMargin.toFloat() / 100f).coerceIn(0f, 1f),
                                         size = 52.dp,
                                         strokeWidth = 5.dp,
-                                        activeColor = if (pnlMargin >= 0) Color(0xFF10B981) else Color(0xFFEF4444),
+                                        activeColor = if (pnlMargin >= 0) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textError,
                                         trackColor = cs.surfaceSecondary,
                                         labelColor = cs.textPrimary,
                                         labelOverride = clampedRingLabel
@@ -564,14 +564,14 @@ fun AnalyticsScreen(
                                 title = "Latest MoM",
                                 value = intel.momLatestLabel,
                                 badge = intel.momPct?.let { "${if (it >= 0) "↑" else "↓"}${abs(it).roundToInt()}%" } ?: "—",
-                                badgeColor = if ((intel.momPct ?: 0.0) > 0) Color(0xFFFF6B6B) else Color(0xFF22C55E),
+                                badgeColor = if ((intel.momPct ?: 0.0) > 0) LedgeKitDesign.colors.textError else LedgeKitDesign.colors.textSuccess,
                                 modifier = Modifier.weight(1f)
                             )
                             MiniStatCard(
                                 title = "Peak Spend Day",
                                 value = intel.peakDayLabel,
                                 badge = "Peak",
-                                badgeColor = Color(0xFFF59E0B),
+                                badgeColor = LedgeKitDesign.colors.textWarning,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -587,7 +587,7 @@ fun AnalyticsScreen(
                                 title = "Online Cadence",
                                 value = intel.onlineCadenceText,
                                 badge = "Delivery",
-                                badgeColor = Color(0xFF38BDF8),
+                                badgeColor = LedgeKitDesign.colors.textInfo,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -599,20 +599,20 @@ fun AnalyticsScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SectionLabel("Key Totals")
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            KpiCard("Total Spend", formatINR(intel.totalSpend), "${intel.txCount} tx • ${formatINR(intel.avgTx)} avg", Color(0xFFFF6B6B), Modifier.weight(1f))
+                            KpiCard("Total Spend", formatINR(intel.totalSpend), "${intel.txCount} tx • ${formatINR(intel.avgTx)} avg", LedgeKitDesign.colors.textError, Modifier.weight(1f))
                             KpiCard("Avg Daily", formatINR(intel.avgDaily), "${intel.activeDays} active days", D3Colors.SignalBright, Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             KpiCard("Online Food", formatINR(intel.onlineSpend), "${intel.onlineCount} orders", D3Colors.SignalPrimary, Modifier.weight(1f))
-                            KpiCard("Normal Food", formatINR(intel.normalFoodSpend), "${intel.normalFoodCount} tx", Color(0xFF10B981), Modifier.weight(1f))
+                            KpiCard("Normal Food", formatINR(intel.normalFoodSpend), "${intel.normalFoodCount} tx", LedgeKitDesign.colors.textSuccess, Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val topCities = intel.cityTotals.entries.filter { it.key != "Other" }.take(2)
                             topCities.forEachIndexed { index, (city, spend) ->
-                                KpiCard("$city Spend", formatINR(spend), "Tagged $city", if (index == 0) Color(0xFF10B981) else D3Colors.SignalBright, Modifier.weight(1f))
+                                KpiCard("$city Spend", formatINR(spend), "Tagged $city", if (index == 0) LedgeKitDesign.colors.textSuccess else D3Colors.SignalBright, Modifier.weight(1f))
                             }
                             if (topCities.isEmpty()) {
-                                KpiCard("City Spend", formatINR(0.0), "No location tags", Color(0xFF10B981), Modifier.weight(1f))
+                                KpiCard("City Spend", formatINR(0.0), "No location tags", LedgeKitDesign.colors.textSuccess, Modifier.weight(1f))
                                 KpiCard("City Spend", formatINR(0.0), "No location tags", D3Colors.SignalBright, Modifier.weight(1f))
                             }
                         }
@@ -646,7 +646,7 @@ fun AnalyticsScreen(
                                         Row(
                                             modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)
                                         ) {
-                                            if (normFrac > 0f) Box(Modifier.fillMaxWidth(normFrac).fillMaxHeight().background(Color(0xFF475569)))
+                                            if (normFrac > 0f) Box(Modifier.fillMaxWidth(normFrac).fillMaxHeight().background(LedgeKitDesign.colors.textTertiary))
                                             if (onFrac > 0f) Box(Modifier.fillMaxWidth(onFrac).fillMaxHeight().background(D3Colors.SignalPrimary))
                                         }
                                     }
@@ -689,7 +689,7 @@ fun AnalyticsScreen(
                                                 .width(18.dp)
                                                 .fillMaxHeight(hFrac * 0.72f)
                                                 .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                                                .background(if (isWknd) D3Colors.SignalPrimary else Color(0xFF475569))
+                                                .background(if (isWknd) D3Colors.SignalPrimary else LedgeKitDesign.colors.textTertiary)
                                         )
                                         Spacer(Modifier.height(4.dp))
                                         Text(lbl, fontSize = 11.sp, color = if (isWknd) D3Colors.SignalBright else LedgeKitDesign.colors.textPrimary, fontWeight = FontWeight.SemiBold)
@@ -749,11 +749,11 @@ fun AnalyticsScreen(
                         SectionLabel("Online vs Normal Food")
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             KpiCard("Online Orders", formatINR(intel.onlineSpend), "${intel.onlineCount} orders", D3Colors.SignalPrimary, Modifier.weight(1f))
-                            KpiCard("Normal Food", formatINR(intel.normalFoodSpend), "${intel.normalFoodCount} tx", Color(0xFF10B981), Modifier.weight(1f))
+                            KpiCard("Normal Food", formatINR(intel.normalFoodSpend), "${intel.normalFoodCount} tx", LedgeKitDesign.colors.textSuccess, Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             KpiCard("Swiggy", formatINR(intel.swiggySpend), "${intel.swiggyCount} orders", Color(0xFFF97316), Modifier.weight(1f))
-                            KpiCard("Zomato", formatINR(intel.zomatoSpend), "${intel.zomatoCount} orders", Color(0xFFEF4444), Modifier.weight(1f))
+                            KpiCard("Zomato", formatINR(intel.zomatoSpend), "${intel.zomatoCount} orders", LedgeKitDesign.colors.textError, Modifier.weight(1f))
                         }
                     }
                 }
@@ -780,7 +780,7 @@ fun AnalyticsScreen(
                                         Text(r.name, color = LedgeKitDesign.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("${r.platform.ifBlank { "Online" }} • ${r.orders} orders • Avg ${formatINR(r.total / r.orders.coerceAtLeast(1))}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                     }
-                                    Text(formatINR(r.total), color = Color(0xFFFF6B6B), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(formatINR(r.total), color = LedgeKitDesign.colors.textError, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 if (isExp) {
                                     InlineTxDrillDown(
@@ -890,7 +890,7 @@ fun AnalyticsScreen(
                                     Text(formatINR(sum), color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
-                                    Box(Modifier.fillMaxWidth((sum / maxB).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().background(Color(0xFF38BDF8)))
+                                    Box(Modifier.fillMaxWidth((sum / maxB).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().background(LedgeKitDesign.colors.textInfo))
                                 }
                             }
                         }
@@ -908,7 +908,7 @@ fun AnalyticsScreen(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = LedgeKitDesign.colors.surfacePrimary,
-                        border = BorderStroke(if (isExp) 1.4.dp else 0.7.dp, if (isExp) Color(0xFFF59E0B) else LedgeKitDesign.colors.borderPrimary),
+                        border = BorderStroke(if (isExp) 1.4.dp else 0.7.dp, if (isExp) LedgeKitDesign.colors.textWarning else LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth().clickable { expandedTileId = if (isExp) null else tileKey }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -917,7 +917,7 @@ fun AnalyticsScreen(
                                     Text(h.title, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text("${h.count}× • Avg ${formatINR(h.total / h.count.coerceAtLeast(1))}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                 }
-                                Text(formatINR(h.total), color = Color(0xFFF59E0B), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(formatINR(h.total), color = LedgeKitDesign.colors.textWarning, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             }
                             if (isExp) {
                                 InlineTxDrillDown("${h.title} (${matchingTxs.size})", matchingTxs, state, activeCurrencySymbol) { expandedTileId = null }
@@ -940,7 +940,7 @@ fun AnalyticsScreen(
                                 Text(e.tx.title.ifBlank { e.parentCategory }, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${e.parentCategory} • ${e.dateKey}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                             }
-                            Text(formatINR(Money.fromPaise(e.tx.effectiveAmountPaise)), color = Color(0xFFFF5A5F), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(formatINR(Money.fromPaise(e.tx.effectiveAmountPaise)), color = LedgeKitDesign.colors.textError, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -953,7 +953,7 @@ fun AnalyticsScreen(
                         SectionLabel("Run-Rate & Forecast (Trailing 3 Months)")
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             KpiCard("Lifestyle Run-Rate", "${formatINR(intel.lifestyleRunRateMo)}/mo", "${formatINR(intel.lifestyleRunRateMo * 12)} / yr", D3Colors.SignalBright, Modifier.weight(1f))
-                            KpiCard("Total Run-Rate", "${formatINR(intel.totalRunRateMo)}/mo", "${formatINR(intel.totalRunRateMo * 12)} / yr", Color(0xFFFF6B6B), Modifier.weight(1f))
+                            KpiCard("Total Run-Rate", "${formatINR(intel.totalRunRateMo)}/mo", "${formatINR(intel.totalRunRateMo * 12)} / yr", LedgeKitDesign.colors.textError, Modifier.weight(1f))
                         }
                     }
                 }
@@ -972,11 +972,11 @@ fun AnalyticsScreen(
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Spend DNA: Essential vs Discretionary", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Row(modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(99.dp))) {
-                                Box(Modifier.weight(essPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(Color(0xFF10B981)))
+                                Box(Modifier.weight(essPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(LedgeKitDesign.colors.textSuccess))
                                 Box(Modifier.weight(discPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(D3Colors.SignalPrimary))
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Essential $essPct% (${formatCompactINR(intel.essentialSpend, activeCurrencySymbol)})", color = Color(0xFF10B981), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Essential $essPct% (${formatCompactINR(intel.essentialSpend, activeCurrencySymbol)})", color = LedgeKitDesign.colors.textSuccess, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 Text("Discretionary $discPct% (${formatCompactINR(intel.discretionarySpend, activeCurrencySymbol)})", color = D3Colors.SignalBright, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -1003,11 +1003,11 @@ fun AnalyticsScreen(
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = if (isUp) Color(0xFFFF5A5F).copy(alpha = 0.18f) else Color(0xFF10B981).copy(alpha = 0.18f)
+                                    color = if (isUp) LedgeKitDesign.colors.surfaceErrorSubtle else LedgeKitDesign.colors.surfaceSuccessSubtle
                                 ) {
                                     Text(
                                         text = "${if (isUp) "↑" else "↓"} ${abs(m.changePct).roundToInt()}%",
-                                        color = if (isUp) Color(0xFFFF6B6B) else LedgeKitDesign.colors.textSuccess,
+                                        color = if (isUp) LedgeKitDesign.colors.textError else LedgeKitDesign.colors.textSuccess,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)

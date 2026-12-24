@@ -503,7 +503,7 @@ internal fun ExpectedReserveHeroBanner(
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             textStyle = TextStyle(
-                                color = Color(0xFF11142B),
+                                color = LedgeKitDesign.colors.textPrimary,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.End
@@ -515,7 +515,7 @@ internal fun ExpectedReserveHeroBanner(
                                     if (liveOdoInput.isEmpty()) {
                                         Text(
                                             text = "Odo",
-                                            color = Color(0xFF94A3B8),
+                                            color = LedgeKitDesign.colors.textTertiary,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Medium
                                         )
@@ -527,7 +527,7 @@ internal fun ExpectedReserveHeroBanner(
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = "km",
-                            color = Color(0xFF6B7088),
+                            color = LedgeKitDesign.colors.textSecondary,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -1179,7 +1179,7 @@ private fun TrendDotLegend(label: String, color: Color) {
         )
         Text(
             text = label,
-            color = Color(0xFF5B6075),
+            color = LedgeKitDesign.colors.textSecondary,
             fontSize = 10.sp,
             fontWeight = FontWeight.Medium
         )
@@ -1197,7 +1197,7 @@ private fun MileageTrendBarChart(laps: List<ReserveLabLap>) {
         ) {
             Text(
                 text = "Log 2+ reserve hits to plot your mileage trend.",
-                color = Color(0xFF5B6075),
+                color = LedgeKitDesign.colors.textSecondary,
                 fontSize = 12.sp
             )
         }
@@ -1221,7 +1221,7 @@ private fun MileageTrendBarChart(laps: List<ReserveLabLap>) {
                 val x = idx * slotW + (slotW - barW) / 2f
                 val y = chartH - barH
                 val barColor = when {
-                    lap.isExcluded -> Color(0xFFE4A3A3)
+                    lap.isExcluded -> LedgeKitDesign.colors.borderError
                     lap.terrainTag == LapTerrainTag.HILL -> LabHillAmber
                     lap.routeTag == LapRouteTag.HIGHWAY -> LabHighwayGreen
                     else -> HeroGradMid
@@ -1242,14 +1242,14 @@ private fun MileageTrendBarChart(laps: List<ReserveLabLap>) {
                 ) {
                     Text(
                         text = fmtDec(lap.mileageKmPerL, 1),
-                        color = if (lap.isExcluded) LabBadRed else Color(0xFF11142B),
+                        color = if (lap.isExcluded) LedgeKitDesign.colors.textError else LedgeKitDesign.colors.textPrimary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
                     Text(
                         text = "L${lap.index}",
-                        color = Color(0xFF6B7088),
+                        color = LedgeKitDesign.colors.textSecondary,
                         fontSize = 9.5.sp
                     )
                 }
@@ -1522,7 +1522,7 @@ private fun TimelineOpenCycleRow(
             val r = 6.dp.toPx()
             val cy = r + 2.dp.toPx()
             drawCircle(
-                color = Color(0xFF64748B),
+                color = LedgeKitDesign.colors.textSecondary,
                 radius = r,
                 center = Offset(cx, cy),
                 style = Stroke(
@@ -1531,7 +1531,7 @@ private fun TimelineOpenCycleRow(
                 )
             )
             drawLine(
-                color = Color(0xFF94A3B8),
+                color = LedgeKitDesign.colors.textTertiary,
                 start = Offset(cx, cy + r + 2.dp.toPx()),
                 end = Offset(cx, size.height),
                 strokeWidth = 3.dp.toPx(),
@@ -1588,7 +1588,7 @@ private fun TimelineEventRow(
 
             if (hasLineAbove) {
                 drawLine(
-                    color = if (isTopLineDashed) Color(0xFF94A3B8) else TimelineBlue,
+                    color = if (isTopLineDashed) LedgeKitDesign.colors.textTertiary else LedgeKitDesign.colors.actionPrimary,
                     start = Offset(cx, 0f),
                     end = Offset(cx, (dotCenterY - dotRadius).coerceAtLeast(0f)),
                     strokeWidth = lineW,
@@ -3059,7 +3059,7 @@ private fun <T> TagSelectorRow(
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
             text = title,
-            color = Color(0xFF5B6075),
+            color = LedgeKitDesign.colors.textSecondary,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold
         )
@@ -3071,7 +3071,7 @@ private fun <T> TagSelectorRow(
                 val isSel = selected == value
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (isSel) HeroGradMid else Color(0xFFEEF0FA),
+                    color = if (isSel) LedgeKitDesign.colors.actionPrimary else LedgeKitDesign.colors.surfaceSecondary,
                     modifier = Modifier
                         .weight(1f)
                         .height(34.dp)
@@ -3080,7 +3080,7 @@ private fun <T> TagSelectorRow(
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = label,
-                            color = if (isSel) Color.White else Color(0xFF5B6075),
+                            color = if (isSel) Color.White else LedgeKitDesign.colors.textSecondary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
