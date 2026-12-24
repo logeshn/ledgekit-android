@@ -1,5 +1,8 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.LedgeKitInputShape
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -358,7 +361,9 @@ private fun BulkCategoryPickerDialog(
                     onValueChange = { query = it },
                     label = { Text("Search category or subcategory") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
                 LazyColumn(
                     modifier = Modifier
@@ -430,7 +435,9 @@ private fun BulkTagDialog(
                     onValueChange = { tagInput = it },
                     label = { Text("Tag name (e.g. swiggy)") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
                 if (existingTags.isNotEmpty()) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

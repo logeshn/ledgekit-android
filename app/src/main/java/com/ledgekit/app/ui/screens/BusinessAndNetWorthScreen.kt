@@ -1,5 +1,8 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.LedgeKitInputShape
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+
 import androidx.compose.ui.res.stringResource
 import com.ledgekit.app.R
 
@@ -568,13 +571,18 @@ fun BusinessAndNetWorthScreen(
                             label = { Text("Supplier (Payable)") }
                         )
                     }
-                    OutlinedTextField(value = partyName, onValueChange = { partyName = it }, label = { Text("Party Name") }, singleLine = true)
+                    OutlinedTextField(value = partyName, onValueChange = { partyName = it }, label = { Text("Party Name") }, singleLine = true,
+        shape = LedgeKitInputShape,
+        colors = ledgeKitOutlinedTextFieldColors()
+    )
                     OutlinedTextField(
                         value = amountStr,
                         onValueChange = { amountStr = it },
                         label = { Text("Amount (${monthlyPnL.currencySymbol})") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true
+                        singleLine = true,
+                        shape = LedgeKitInputShape,
+                        colors = ledgeKitOutlinedTextFieldColors()
                     )
                 }
             },
@@ -610,20 +618,27 @@ fun BusinessAndNetWorthScreen(
             title = { Text("Add Stock Item") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = itemName, onValueChange = { itemName = it }, label = { Text("Item Name") }, singleLine = true)
+                    OutlinedTextField(value = itemName, onValueChange = { itemName = it }, label = { Text("Item Name") }, singleLine = true,
+        shape = LedgeKitInputShape,
+        colors = ledgeKitOutlinedTextFieldColors()
+    )
                     OutlinedTextField(
                         value = qtyStr,
                         onValueChange = { qtyStr = it },
                         label = { Text("Quantity") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true
+                        singleLine = true,
+                        shape = LedgeKitInputShape,
+                        colors = ledgeKitOutlinedTextFieldColors()
                     )
                     OutlinedTextField(
                         value = costStr,
                         onValueChange = { costStr = it },
                         label = { Text("Unit Cost (${monthlyPnL.currencySymbol})") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true
+                        singleLine = true,
+                        shape = LedgeKitInputShape,
+                        colors = ledgeKitOutlinedTextFieldColors()
                     )
                 }
             },

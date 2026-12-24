@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -322,7 +324,8 @@ internal fun AddTransactionDetailsCard(
                             label = { Text("Store") },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            colors = ledgeKitOutlinedTextFieldColors()
                         )
                         OutlinedTextField(
                             value = orderLocation,
@@ -330,7 +333,8 @@ internal fun AddTransactionDetailsCard(
                             label = { Text("City") },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            colors = ledgeKitOutlinedTextFieldColors()
                         )
                     }
                     OutlinedTextField(
@@ -338,7 +342,8 @@ internal fun AddTransactionDetailsCard(
                         onValueChange = onOrderItemsChange,
                         label = { Text("Items (e.g. Chicken Biryani x1)") },
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ledgeKitOutlinedTextFieldColors()
                     )
                 }
             }
@@ -661,7 +666,8 @@ internal fun AddTransactionOrganiseCard(
                                     }
                                 }
                             ),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            colors = ledgeKitOutlinedTextFieldColors()
                         )
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -876,7 +882,8 @@ internal fun AddTransactionMoreOptionsDrawer(
                             label = { Text("Split ways") },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            colors = ledgeKitOutlinedTextFieldColors()
                         )
                         if (isRecurring) {
                             OutlinedTextField(
@@ -885,7 +892,8 @@ internal fun AddTransactionMoreOptionsDrawer(
                                 label = { Text("Repeat days") },
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
+                                colors = ledgeKitOutlinedTextFieldColors()
                             )
                         }
                     }

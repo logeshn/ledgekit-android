@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+
 import android.content.Context
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -147,7 +149,8 @@ internal fun OrderVaultAccountProfilesSheet(
                                 label = { Text("Account label") },
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
+                                colors = ledgeKitOutlinedTextFieldColors()
                             )
                             FilledTonalButton(
                                 onClick = {

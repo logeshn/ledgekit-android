@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -149,7 +151,8 @@ internal fun CategoryManagerContent(
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                colors = ledgeKitOutlinedTextFieldColors()
             )
             Surface(
                 shape = RoundedCornerShape(14.dp),
@@ -651,7 +654,8 @@ internal fun AddEditCategoryDialog(
                         placeholder = { Text("e.g. Groceries, Fruits, Salon") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        colors = ledgeKitOutlinedTextFieldColors()
                     )
                 }
 
@@ -829,7 +833,8 @@ internal fun AddEditCategoryDialog(
                                 },
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ledgeKitOutlinedTextFieldColors()
                             )
                         }
                         Surface(

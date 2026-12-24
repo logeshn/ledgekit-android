@@ -1,5 +1,8 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.LedgeKitInputShape
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -217,7 +220,9 @@ internal fun SettingsEditNameDialog(
                 onValueChange = { if (it.length <= 40) draftName = it },
                 singleLine = true,
                 placeholder = { Text("Enter your name") },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                shape = LedgeKitInputShape,
+                colors = ledgeKitOutlinedTextFieldColors()
             )
         },
         confirmButton = {
@@ -364,7 +369,9 @@ internal fun SettingsFxTableDialog(
                             onValueChange = { draftInputs[cur.code] = it },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
-                            prefix = { Text("₹") }
+                            prefix = { Text("₹") },
+                            shape = LedgeKitInputShape,
+                            colors = ledgeKitOutlinedTextFieldColors()
                         )
                     }
                 }
@@ -429,7 +436,9 @@ internal fun SettingsBackupPassphraseDialog(
                     label = { Text("Passphrase (min 6 chars)") },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
                 OutlinedTextField(
                     value = pass2,
@@ -437,7 +446,9 @@ internal fun SettingsBackupPassphraseDialog(
                     label = { Text("Confirm Passphrase") },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
                 errMsg?.let { msg ->
                     Text(msg, color = Color(0xFFEF4444), style = MaterialTheme.typography.bodySmall)

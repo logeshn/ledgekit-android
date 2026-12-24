@@ -1,5 +1,8 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.LedgeKitInputShape
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+
 import androidx.compose.ui.res.stringResource
 import com.ledgekit.app.R
 
@@ -432,13 +435,18 @@ fun BudgetsGoalsScreen(
             title = { Text("New Monthly Budget") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Budget Name") }, singleLine = true)
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Budget Name") }, singleLine = true,
+        shape = LedgeKitInputShape,
+        colors = ledgeKitOutlinedTextFieldColors()
+    )
                     OutlinedTextField(
                         value = limit,
                         onValueChange = { limit = it },
                         label = { Text("Limit ($activeSym)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true
+                        singleLine = true,
+                        shape = LedgeKitInputShape,
+                        colors = ledgeKitOutlinedTextFieldColors()
                     )
                     Text("Category scope", style = MaterialTheme.typography.labelSmall, color = LedgeKitDesign.colors.textSecondary)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -483,13 +491,18 @@ fun BudgetsGoalsScreen(
             title = { Text("New Savings Goal") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Goal Name") }, singleLine = true)
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Goal Name") }, singleLine = true,
+        shape = LedgeKitInputShape,
+        colors = ledgeKitOutlinedTextFieldColors()
+    )
                     OutlinedTextField(
                         value = target,
                         onValueChange = { target = it },
                         label = { Text("Target Amount ($activeSym)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true
+                        singleLine = true,
+                        shape = LedgeKitInputShape,
+                        colors = ledgeKitOutlinedTextFieldColors()
                     )
                 }
             },

@@ -244,7 +244,8 @@ internal fun CategoryIconPickerSection(
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                colors = ledgeKitOutlinedTextFieldColors()
             )
 
             // Group filter chips for fast browsing across all icons
@@ -313,7 +314,8 @@ internal fun CategoryIconPickerSection(
                 placeholder = { Text("Tap here & pick emoji 😊") },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                colors = ledgeKitOutlinedTextFieldColors()
             )
 
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

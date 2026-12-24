@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -232,7 +234,8 @@ internal fun StatementCategoryPickerSection(
                             }
                         },
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ledgeKitOutlinedTextFieldColors()
                     )
 
                     if (searchQ.isNotBlank()) {
@@ -348,7 +351,8 @@ internal fun StatementNotesSection(
             minLines = 3,
             maxLines = 5,
             shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            colors = ledgeKitOutlinedTextFieldColors()
         )
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

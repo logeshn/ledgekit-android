@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -108,7 +110,8 @@ internal fun PasteStatementTextDialog(
                     minLines = 5,
                     maxLines = 10,
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
             }
         },
@@ -161,7 +164,8 @@ internal fun PdfPasswordPromptDialog(
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
             }
         },
@@ -477,7 +481,8 @@ internal fun EditStatementItemDialog(
                             }
                         },
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ledgeKitOutlinedTextFieldColors()
                     )
 
                     AnimatedVisibility(

@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -196,7 +198,8 @@ internal fun StatementMultiTagSection(
                 placeholder = { Text("Add tags (e.g. karur, friends)", fontSize = 13.sp) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                colors = ledgeKitOutlinedTextFieldColors()
             )
             Surface(
                 shape = RoundedCornerShape(14.dp),
@@ -463,7 +466,8 @@ internal fun SplitStatementItemDialog(
                                     label = { Text("Title", fontSize = 11.sp) },
                                     singleLine = true,
                                     shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1.45f)
+                                    modifier = Modifier.weight(1.45f),
+                                    colors = ledgeKitOutlinedTextFieldColors()
                                 )
                                 OutlinedTextField(
                                     value = leg.amountText,
@@ -475,7 +479,8 @@ internal fun SplitStatementItemDialog(
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f),
+                                    colors = ledgeKitOutlinedTextFieldColors()
                                 )
                             }
 
@@ -621,7 +626,8 @@ internal fun SplitStatementItemDialog(
                                         },
                                         singleLine = true,
                                         shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = ledgeKitOutlinedTextFieldColors()
                                     )
                                     if (filteredCategories.isEmpty()) {
                                         Text(
@@ -865,7 +871,8 @@ internal fun BulkTagStatementItemsDialog(
                     placeholder = { Text("New tag(s), e.g. karur, trip", fontSize = 13.sp) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
                 Surface(
                     shape = RoundedCornerShape(14.dp),

@@ -1,5 +1,8 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.LedgeKitInputShape
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+
 import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
 import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -271,7 +274,8 @@ internal fun CreateSplitGroupDialog(
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
             }
 
@@ -368,7 +372,8 @@ internal fun CreateSplitGroupDialog(
                         shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { addPersonNow() }),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        colors = ledgeKitOutlinedTextFieldColors()
                     )
                     FilledTonalButton(
                         onClick = { addPersonNow() },
@@ -411,7 +416,8 @@ internal fun CreateSplitGroupDialog(
                     placeholder = { Text("name@okicici") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
                 Text(
                     text = "Adds a one-tap Pay button when friends settle up with you.",
@@ -523,7 +529,9 @@ internal fun AddPersonToGroupDialog(
                     label = { Text("Name") },
                     placeholder = { Text("e.g., Karthik") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
             }
         },
@@ -597,7 +605,9 @@ internal fun AddSplitExpenseDialog(
                     onValueChange = { title = it },
                     label = { Text("What was it for? (e.g., Hotel, Fuel, Dinner)") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
                 OutlinedTextField(
                     value = amountText,
@@ -605,7 +615,9 @@ internal fun AddSplitExpenseDialog(
                     label = { Text("Total Amount ($currencySymbol)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
 
                 if (showExpenseDatePicker) {
@@ -829,7 +841,9 @@ internal fun AddSplitExpenseDialog(
                                         prefix = { Text(currencySymbol) },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        modifier = Modifier.width(120.dp)
+                                        modifier = Modifier.width(120.dp),
+                                        shape = LedgeKitInputShape,
+                                        colors = ledgeKitOutlinedTextFieldColors()
                                     )
                                 }
                             }
@@ -885,7 +899,9 @@ internal fun AddSplitExpenseDialog(
                                         suffix = { Text("%") },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        modifier = Modifier.width(110.dp)
+                                        modifier = Modifier.width(110.dp),
+                                        shape = LedgeKitInputShape,
+                                        colors = ledgeKitOutlinedTextFieldColors()
                                     )
                                 }
                             }
@@ -1114,7 +1130,9 @@ internal fun ShareSplitDialog(
                     label = { Text("Live Sync Worker URL (Cloudflare)") },
                     placeholder = { Text("https://ledgekit-split-live.xxx.workers.dev") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
 
                 Button(
@@ -1168,7 +1186,9 @@ internal fun ShareSplitDialog(
                     },
                     label = { Text("Web Viewer URL (GitHub Pages split.html)") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
 
                 Button(
@@ -1269,7 +1289,9 @@ internal fun ImportSplitLinkDialog(
                     onValueChange = { linkText = it },
                     label = { Text("Paste link here") },
                     maxLines = 4,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
             }
         },

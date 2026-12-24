@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import androidx.compose.ui.res.stringResource
@@ -372,7 +374,8 @@ fun AskLedgeKitSheet(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(
                         onSend = { sendQuestion(draftQuery) }
-                    )
+                    ),
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
                 Surface(
                     shape = CircleShape,

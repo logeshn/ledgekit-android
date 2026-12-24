@@ -1,5 +1,8 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.LedgeKitInputShape
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -336,14 +339,18 @@ private fun LoanRepaymentDialog(
                     label = { Text("Amount ($currencySymbol)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
                 OutlinedTextField(
                     value = noteText,
                     onValueChange = { noteText = it },
                     label = { Text("Note (optional)") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
             }
         },
@@ -507,7 +514,9 @@ internal fun AddBudgetSubLimitDialog(
                     label = { Text("Category Limit ($currencySymbol)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
                 LazyColumn(
                     modifier = Modifier

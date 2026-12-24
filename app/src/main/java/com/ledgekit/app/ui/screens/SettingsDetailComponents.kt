@@ -1,5 +1,8 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.LedgeKitInputShape
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+
 import com.ledgekit.app.data.Money
 
 
@@ -194,7 +197,8 @@ internal fun EditDataDetailContent(
                                 label = { Text("Account name") },
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1.35f)
+                                modifier = Modifier.weight(1.35f),
+                                colors = ledgeKitOutlinedTextFieldColors()
                             )
                             OutlinedTextField(
                                 value = newBal,
@@ -202,7 +206,8 @@ internal fun EditDataDetailContent(
                                 label = { Text("Opening $displaySym") },
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(0.9f)
+                                modifier = Modifier.weight(0.9f),
+                                colors = ledgeKitOutlinedTextFieldColors()
                             )
                         }
                         Button(
@@ -324,7 +329,8 @@ internal fun EditDataDetailContent(
                                             label = { Text("Account name") },
                                             singleLine = true,
                                             shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier.weight(1f),
+                                            colors = ledgeKitOutlinedTextFieldColors()
                                         )
                                         Button(
                                             onClick = {
@@ -360,7 +366,10 @@ internal fun EditDataDetailContent(
             EditDataSection.TITLES -> {
                 var newTitle by remember { mutableStateOf("") }
                 var selectedCatId by remember { mutableStateOf(state.categories.firstOrNull()?.id ?: 1L) }
-                OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, label = { Text("Title keyword (e.g. Mani's Dum Biryani)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, label = { Text("Title keyword (e.g. Mani's Dum Biryani)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        shape = LedgeKitInputShape,
+        colors = ledgeKitOutlinedTextFieldColors()
+    )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(state.categories, key = { "at_cat_${it.id}" }) { c ->
                         FilterChip(selected = selectedCatId == c.id, onClick = { selectedCatId = c.id }, label = { Text(c.name, fontSize = 11.sp) })
@@ -390,8 +399,14 @@ internal fun EditDataDetailContent(
                 var bName by remember { mutableStateOf("") }
                 var bLimit by remember { mutableStateOf("") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value = bName, onValueChange = { bName = it }, label = { Text("Budget Name") }, singleLine = true, modifier = Modifier.weight(1.2f))
-                    OutlinedTextField(value = bLimit, onValueChange = { bLimit = it }, label = { Text("Limit $displaySym") }, singleLine = true, modifier = Modifier.weight(0.9f))
+                    OutlinedTextField(value = bName, onValueChange = { bName = it }, label = { Text("Budget Name") }, singleLine = true, modifier = Modifier.weight(1.2f),
+        shape = LedgeKitInputShape,
+        colors = ledgeKitOutlinedTextFieldColors()
+    )
+                    OutlinedTextField(value = bLimit, onValueChange = { bLimit = it }, label = { Text("Limit $displaySym") }, singleLine = true, modifier = Modifier.weight(0.9f),
+        shape = LedgeKitInputShape,
+        colors = ledgeKitOutlinedTextFieldColors()
+    )
                     Button(onClick = {
                         val amt = bLimit.toDoubleOrNull() ?: 0.0
                         if (bName.isNotBlank() && Money.isValidAmount(amt)) {
@@ -418,8 +433,14 @@ internal fun EditDataDetailContent(
                 var gName by remember { mutableStateOf("") }
                 var gTarget by remember { mutableStateOf("") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value = gName, onValueChange = { gName = it }, label = { Text("Goal Name") }, singleLine = true, modifier = Modifier.weight(1.2f))
-                    OutlinedTextField(value = gTarget, onValueChange = { gTarget = it }, label = { Text("Target $displaySym") }, singleLine = true, modifier = Modifier.weight(0.9f))
+                    OutlinedTextField(value = gName, onValueChange = { gName = it }, label = { Text("Goal Name") }, singleLine = true, modifier = Modifier.weight(1.2f),
+        shape = LedgeKitInputShape,
+        colors = ledgeKitOutlinedTextFieldColors()
+    )
+                    OutlinedTextField(value = gTarget, onValueChange = { gTarget = it }, label = { Text("Target $displaySym") }, singleLine = true, modifier = Modifier.weight(0.9f),
+        shape = LedgeKitInputShape,
+        colors = ledgeKitOutlinedTextFieldColors()
+    )
                     Button(onClick = {
                         val amt = gTarget.toDoubleOrNull() ?: 0.0
                         if (gName.isNotBlank() && Money.isValidAmount(amt)) {
@@ -580,7 +601,9 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors()
                 )
 
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
