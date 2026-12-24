@@ -363,7 +363,7 @@ fun WeightTrackerScreen(
                                 Text(
                                     text = analytics.currentWeightKg?.let { String.format(Locale.US, "%.1f", it) } ?: "—",
                                     color = cs.textPrimary,
-                                    fontSize = 42.sp,
+                                    fontSize = 48.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     lineHeight = 44.sp
                                 )
@@ -436,7 +436,7 @@ fun WeightTrackerScreen(
                             OutlinedTextField(
                                 value = quickWeightText,
                                 onValueChange = { quickWeightText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                                placeholder = { Text("Quick log (kg)", color = cs.textTertiary, fontSize = 13.sp) },
+                                placeholder = { Text("Quick log (kg)", color = cs.textTertiary, fontSize = 14.sp) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -481,7 +481,7 @@ fun WeightTrackerScreen(
                                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
                                 modifier = Modifier.height(52.dp)
                             ) {
-                                Text("Log", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Log", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }

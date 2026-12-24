@@ -295,7 +295,7 @@ fun RecurringBillsScreen(
                             Text(
                                 text = "EMI Calc",
                                 color = p.royalBlueDark,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -311,7 +311,7 @@ fun RecurringBillsScreen(
                             Text(
                                 text = "?",
                                 color = p.royalBlueDark,
-                                fontSize = 17.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -340,7 +340,7 @@ fun RecurringBillsScreen(
                         Text(
                             text = "$defaultCurrencySymbol${String.format(Locale.US, "%.0f", monthlyTotal)}",
                             color = Color.White,
-                            fontSize = 44.sp,
+                            fontSize = 48.sp,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-1).sp,
                             style = TextStyle(fontFeatureSettings = "tnum")
@@ -353,7 +353,7 @@ fun RecurringBillsScreen(
                                 Text(
                                     text = "$dueSoonCount due soon",
                                     color = if (dueSoonCount > 0) p.warnFg else p.inkMuted,
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
@@ -365,7 +365,7 @@ fun RecurringBillsScreen(
                                 Text(
                                     text = "$autoLogCount auto",
                                     color = CoreColors.Primary700,
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
@@ -450,7 +450,7 @@ fun RecurringBillsScreen(
                             Text(
                                 text = "EMI Calculator",
                                 color = p.inkPrimary,
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
@@ -495,7 +495,7 @@ fun RecurringBillsScreen(
                             Text(
                                 text = label,
                                 color = if (selected) p.selectedDarkPillFg else p.inkMuted,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -533,14 +533,14 @@ fun RecurringBillsScreen(
                             Text(
                                 text = if (bills.isEmpty()) "No recurring bills yet" else "No bills match this filter",
                                 color = p.inkPrimary,
-                                fontSize = 17.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Center
                             )
                             Text(
                                 text = "Add EMIs, rent, broadband, mobile recharge, or OTT subscriptions with due alerts and optional auto-logging.",
                                 color = p.inkMuted,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 lineHeight = 19.sp,
                                 textAlign = TextAlign.Center
                             )
@@ -632,7 +632,7 @@ fun RecurringBillsScreen(
                                         Text(
                                             text = bill.name,
                                             color = p.inkPrimary,
-                                            fontSize = 15.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -654,7 +654,7 @@ fun RecurringBillsScreen(
                                         Text(
                                             text = "$billSym${String.format(Locale.US, "%.0f", bill.amount)}",
                                             color = p.dangerFg,
-                                            fontSize = 17.sp,
+                                            fontSize = 16.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             style = TextStyle(fontFeatureSettings = "tnum")
                                         )
@@ -729,7 +729,7 @@ fun RecurringBillsScreen(
                                             Text(
                                                 text = "Mark Paid & Log",
                                                 color = p.royalBlueDark,
-                                                fontSize = 13.sp,
+                                                fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -759,7 +759,7 @@ fun RecurringBillsScreen(
                 Text(
                     text = inlineToast,
                     color = p.toastFg,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                 )
             }
@@ -919,7 +919,7 @@ private fun RecurringBillsGuideSheet(
                     Text(
                         text = "Tracks all your fixed monthly/yearly bills (EMIs, rent, broadband, mobile recharge, OTT) in one place so you never miss a due date and always know your fixed monthly burn.",
                         color = p.inkPrimary,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         lineHeight = 19.sp
                     )
                 }
@@ -950,7 +950,7 @@ private fun RecurringBillsGuideSheet(
                                 Text(
                                     text = label,
                                     color = if (selected) p.royalBlueDark else p.inkMuted,
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -991,7 +991,7 @@ private fun RecurringBillsGuideSheet(
                             Text(
                                 text = step.title,
                                 color = p.inkPrimary,
-                                fontSize = 17.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
@@ -1003,7 +1003,7 @@ private fun RecurringBillsGuideSheet(
                             Text(
                                 text = step.whatItDoes,
                                 color = p.inkPrimary,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 lineHeight = 19.sp
                             )
                             Text(
@@ -1015,7 +1015,7 @@ private fun RecurringBillsGuideSheet(
                             Text(
                                 text = step.howToUse,
                                 color = p.inkPrimary,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 lineHeight = 19.sp
                             )
                         }
@@ -1045,7 +1045,7 @@ private fun RecurringBillsGuideSheet(
                             Text(
                                 text = "Previous",
                                 color = p.inkMuted,
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }

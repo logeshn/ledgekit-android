@@ -270,7 +270,7 @@ fun EmiCalculatorScreen(
                     Text(
                         text = mode.hint,
                         color = p.inkMuted,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         lineHeight = 18.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 4.dp)
@@ -348,7 +348,7 @@ fun EmiCalculatorScreen(
                                         Text(
                                             text = "${m}m",
                                             color = if (selected) Color.White else p.inkPrimary,
-                                            fontSize = 13.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -371,7 +371,7 @@ fun EmiCalculatorScreen(
                                 Text(
                                     text = "Include Processing Fee & GST",
                                     color = p.inkPrimary,
-                                    fontSize = 15.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
@@ -589,7 +589,7 @@ private fun EmiLabeledInput(
                     cursorBrush = SolidColor(palette.royalBlue),
                     textStyle = TextStyle(
                         color = palette.inkPrimary,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Normal
                     ),
                     modifier = Modifier.fillMaxWidth(),
@@ -598,7 +598,7 @@ private fun EmiLabeledInput(
                             Text(
                                 text = placeholder,
                                 color = palette.inkSubtle,
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -660,7 +660,7 @@ private fun EmiHeroResultCard(
                 Text(
                     text = EmiCalculatorEngine.formatMoneyPaise(headPaise, currencySymbol),
                     color = Color.White,
-                    fontSize = 38.sp,
+                    fontSize = 36.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-1).sp,
                     style = TextStyle(fontFeatureSettings = "tnum")
@@ -723,7 +723,7 @@ private fun EmiHeroResultCard(
                 Text(
                     text = EmiCalculatorEngine.formatMoneyPaise(result.grandTotalPaise, currencySymbol),
                     color = Color.White,
-                    fontSize = 22.sp,
+                    fontSize = 24.sp,
                     fontWeight = FontWeight.SemiBold,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )
@@ -743,13 +743,13 @@ private fun EmiHeroResultCard(
                         Text(
                             text = extraLabel,
                             color = CoreColors.Primary700,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "+${EmiCalculatorEngine.formatMoneyPaise(result.extraOverEnteredPaise, currencySymbol)}",
                             color = CoreColors.Primary700,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             style = TextStyle(fontFeatureSettings = "tnum")
                         )
@@ -818,12 +818,12 @@ private fun EmiBreakdownCard(
                     Text(
                         text = label,
                         color = palette.inkMuted,
-                        fontSize = 13.sp
+                        fontSize = 14.sp
                     )
                     Text(
                         text = value,
                         color = palette.inkPrimary,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         style = TextStyle(fontFeatureSettings = "tnum")
                     )
@@ -840,13 +840,13 @@ private fun EmiBreakdownCard(
                 Text(
                     text = "Grand total",
                     color = palette.inkPrimary,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = EmiCalculatorEngine.formatMoneyPaise(result.grandTotalPaise, currencySymbol),
                     color = palette.royalBlueDark,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )

@@ -100,7 +100,7 @@ internal fun StatementCategoryPickerSection(
                     Text(
                         text = "Loaded from title",
                         color = cs.textInfo,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
@@ -151,7 +151,7 @@ internal fun StatementCategoryPickerSection(
                     Text(
                         text = activeParentName.ifBlank { heroCat?.name ?: "Select category" },
                         color = cs.textPrimary,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -159,7 +159,7 @@ internal fun StatementCategoryPickerSection(
                     Text(
                         text = activeSubLabel,
                         color = cs.textSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -171,7 +171,7 @@ internal fun StatementCategoryPickerSection(
                     Text(
                         text = if (categoryPickerOpen) "Done" else "Change",
                         color = cs.textInfo,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Icon(
@@ -210,7 +210,7 @@ internal fun StatementCategoryPickerSection(
                     OutlinedTextField(
                         value = categorySearch,
                         onValueChange = onSearchChange,
-                        placeholder = { Text("Search category or subcategory…", fontSize = 13.sp) },
+                        placeholder = { Text("Search category or subcategory…", fontSize = 14.sp) },
                         singleLine = true,
                         leadingIcon = {
                             Icon(
@@ -243,7 +243,7 @@ internal fun StatementCategoryPickerSection(
                             Text(
                                 text = "No category matches \"$searchQ\".",
                                 color = cs.textSecondary,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
                             )
                         } else {
@@ -284,7 +284,7 @@ internal fun StatementCategoryPickerSection(
                                 Text(
                                     text = "Subcategory of $activeParentName",
                                     color = cs.textSecondary,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 FlowRow(
@@ -341,13 +341,13 @@ internal fun StatementNotesSection(
             Text(
                 text = "${note.length} / $MAX_STATEMENT_NOTE_LENGTH",
                 color = cs.textTertiary,
-                fontSize = 11.5.sp
+                fontSize = 12.sp
             )
         }
         OutlinedTextField(
             value = note,
             onValueChange = { onNoteChange(it.take(MAX_STATEMENT_NOTE_LENGTH)) },
-            placeholder = { Text("Add a note, such as what this was for", fontSize = 13.5.sp) },
+            placeholder = { Text("Add a note, such as what this was for", fontSize = 14.sp) },
             minLines = 3,
             maxLines = 5,
             shape = RoundedCornerShape(12.dp),
@@ -421,7 +421,7 @@ internal fun StatementAccountChip(
             Text(
                 text = name,
                 color = if (selected) cs.textInfo else cs.textPrimary,
-                fontSize = 13.sp,
+                fontSize = 14.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
             )
         }
@@ -471,7 +471,7 @@ private fun StatementCategoryIconChip(
             Text(
                 text = label,
                 color = if (selected) cs.textInfo else cs.textPrimary,
-                fontSize = 13.sp,
+                fontSize = 14.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -524,7 +524,7 @@ private fun StatementCategorySearchResultRow(
                 Text(
                     text = category.name,
                     color = cs.textPrimary,
-                    fontSize = 13.5.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

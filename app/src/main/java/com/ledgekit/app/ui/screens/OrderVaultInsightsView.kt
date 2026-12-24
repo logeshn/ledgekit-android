@@ -290,7 +290,7 @@ fun OrderVaultInsightsView(
                     Text(
                         "Capture orders first to unlock District, Shop, Item Tree, and Yearly insights.",
                         color = LedgeKitDesign.colors.textSecondary,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         modifier = Modifier.padding(16.dp)
                     )
                 }
@@ -473,7 +473,7 @@ fun OrderVaultInsightsView(
                                         Text("${list.size} orders • $pct% share", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                     }
                                 }
-                                Text(formatINR(sum), color = LedgeKitDesign.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(formatINR(sum), color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                                 Box(Modifier.fillMaxWidth((sum / grand).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(pAccent))
@@ -505,7 +505,7 @@ fun OrderVaultInsightsView(
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("📍 ${d.name}", color = LedgeKitDesign.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("📍 ${d.name}", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text(
                                         "${d.orders.size} orders ($pct%) • Top: ${d.topShop}",
                                         color = LedgeKitDesign.colors.textSecondary,
@@ -514,7 +514,7 @@ fun OrderVaultInsightsView(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Text(formatINR(d.total), color = LedgeKitDesign.colors.textSuccess, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(formatINR(d.total), color = LedgeKitDesign.colors.textSuccess, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                                 Box(Modifier.fillMaxWidth((d.total / grand).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(CoreColors.Green500))
@@ -598,7 +598,7 @@ fun OrderVaultInsightsView(
                                     }
                                 }
                                 Spacer(Modifier.width(8.dp))
-                                Text(formatINR(s.total), color = CoreColors.Red400, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(formatINR(s.total), color = CoreColors.Red400, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                                 Box(Modifier.fillMaxWidth((s.total / maxShop).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().background(CoreColors.Yellow500))

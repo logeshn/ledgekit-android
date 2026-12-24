@@ -58,7 +58,7 @@ internal fun InsightsSearchBar(
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        placeholder = { Text(placeholder, color = CoreColors.Grayscale500, fontSize = 13.sp) },
+        placeholder = { Text(placeholder, color = CoreColors.Grayscale500, fontSize = 14.sp) },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(18.dp)) },
         trailingIcon = {
             if (query.isNotEmpty()) {
@@ -323,7 +323,7 @@ internal fun WrappedStatRow(label: String, value: String, subtitle: String) {
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotBlank()) {
                 Text(subtitle, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

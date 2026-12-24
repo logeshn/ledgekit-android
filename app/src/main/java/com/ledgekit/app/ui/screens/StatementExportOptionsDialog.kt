@@ -147,7 +147,7 @@ internal fun StatementExportOptionsDialog(
                         Text(
                             text = ymLabel,
                             color = cs.textPrimary,
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         IconButton(
@@ -234,7 +234,7 @@ internal fun StatementExportOptionsDialog(
                     Text(
                         text = "Turn off for a pure income & expense statement",
                         color = cs.textSecondary,
-                        fontSize = 11.5.sp
+                        fontSize = 12.sp
                     )
                 }
                 Switch(

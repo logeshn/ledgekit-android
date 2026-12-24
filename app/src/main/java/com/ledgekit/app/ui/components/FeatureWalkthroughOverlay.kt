@@ -263,7 +263,7 @@ fun FeatureWalkthroughDialog(
                                             Text(
                                                 text = step.title,
                                                 color = cs.textPrimary,
-                                                fontSize = 17.sp,
+                                                fontSize = 16.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -279,7 +279,7 @@ fun FeatureWalkthroughDialog(
                                         Text(
                                             text = step.whyItExists,
                                             color = cs.textSecondary,
-                                            fontSize = 13.sp,
+                                            fontSize = 14.sp,
                                             lineHeight = 19.sp
                                         )
                                     }

@@ -90,7 +90,7 @@ internal fun OrderVaultAnalyzeLayer(
                         "Action Required: ${actionRequiredOrders.size} unmatched orders",
                         fontWeight = FontWeight.SemiBold,
                         color = LedgeKitDesign.colors.textError,
-                        fontSize = 13.sp
+                        fontSize = 14.sp
                     )
                     Text(
                         "Review →",

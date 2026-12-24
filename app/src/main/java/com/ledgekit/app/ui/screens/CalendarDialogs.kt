@@ -159,7 +159,7 @@ internal fun CalendarCategoryFilterDialog(
                     Text(
                         "Search categories (e.g. Food, Dinner, Rent)...",
                         color = cs.textTertiary,
-                        fontSize = 13.sp
+                        fontSize = 14.sp
                     )
                 },
                 leadingIcon = {
@@ -248,7 +248,7 @@ internal fun CalendarCategoryFilterDialog(
                         Text(
                             text = "No matching categories found.",
                             color = cs.textTertiary,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             modifier = Modifier.padding(vertical = 18.dp, horizontal = 4.dp)
                         )
                     }
@@ -313,7 +313,7 @@ private fun CategoryFilterGroupItem(
                 Text(
                     text = parent.name,
                     color = if (isParentSelected) cs.actionPrimary else cs.textPrimary,
-                    fontSize = 13.5.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -421,7 +421,7 @@ internal fun CalendarBulkCategoryDialog(
                         Text(
                             text = state.categoryDisplayName(cat.id),
                             color = cs.textPrimary,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                         )
@@ -487,7 +487,7 @@ internal fun InlinePeriodTabItem(
             Text(
                 text = title,
                 color = if (isSelected) LedgeKitDesign.colors.textPrimary else LedgeKitDesign.colors.textTertiary,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1
             )

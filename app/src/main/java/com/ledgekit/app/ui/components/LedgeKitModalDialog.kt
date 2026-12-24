@@ -82,7 +82,7 @@ fun LedgeKitModalDialog(
                         LocalContentColor provides titleContentColor,
                         LocalTextStyle provides LocalTextStyle.current.copy(
                             color = titleContentColor,
-                            fontSize = 19.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold,
                             lineHeight = 24.sp
                         )
@@ -95,7 +95,7 @@ fun LedgeKitModalDialog(
                         LocalContentColor provides textContentColor,
                         LocalTextStyle provides LocalTextStyle.current.copy(
                             color = textContentColor,
-                            fontSize = 13.5.sp,
+                            fontSize = 14.sp,
                             lineHeight = 19.sp
                         )
                     ) {

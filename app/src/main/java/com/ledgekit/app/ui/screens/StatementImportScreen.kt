@@ -556,7 +556,7 @@ fun StatementImportScreen(
                                 )
                                 Text(
                                     text = "On-device",
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = LedgeKitDesign.colors.textSecondary
                                 )

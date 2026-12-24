@@ -642,7 +642,7 @@ fun MileageCalculatorScreen(
                                             Text(
                                                 text = "${formatINR(summary.openReserveSpend, currencySymbol)} · ${String.format(Locale.US, "%.2f L", summary.openReserveLiters)}",
                                                 color = pal.t1,
-                                                fontSize = 15.sp,
+                                                fontSize = 14.sp,
                                                 lineHeight = 19.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
@@ -735,7 +735,7 @@ fun MileageCalculatorScreen(
                                                 Text(
                                                     text = tr.tripName,
                                                     color = pal.t1,
-                                                    fontSize = 13.sp,
+                                                    fontSize = 14.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
@@ -743,7 +743,7 @@ fun MileageCalculatorScreen(
                                                 Text(
                                                     text = tr.avgMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "Baseline fill",
                                                     color = pal.blue,
-                                                    fontSize = 15.sp,
+                                                    fontSize = 14.sp,
                                                     fontWeight = FontWeight.SemiBold
                                                 )
                                                 Text(
@@ -781,7 +781,7 @@ fun MileageCalculatorScreen(
                                         text = "No fill-ups logged for $selectedVehicle yet",
                                         color = pal.t1,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 15.sp
+                                        fontSize = 14.sp
                                     )
                                     Text(
                                         text = "Tap '+ Log Fill-Up' below whenever you refuel. Mark Reserve fills when your vehicle hits reserve—partial fills in between pool automatically into the cycle.",
@@ -1032,7 +1032,7 @@ fun MileageCalculatorScreen(
                                         Text(
                                             text = formatINR(e.amountPaid, currencySymbol),
                                             color = pal.t1,
-                                            fontSize = 15.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {

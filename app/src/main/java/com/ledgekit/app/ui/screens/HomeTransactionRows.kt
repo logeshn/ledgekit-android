@@ -171,7 +171,7 @@ internal fun DayGroupedTransactionRow(
                 Text(
                     text = "$prefix${formatINR(tx.amount, currencySymbol)}",
                     color = amountColor,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                 )
@@ -291,7 +291,7 @@ fun TransactionRow(
                     Text(
                         text = "$prefix${formatINR(tx.amount, currencySymbol)}",
                         color = amtColor,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )

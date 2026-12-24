@@ -404,7 +404,7 @@ private fun BulkCategoryPickerDialog(
                                 Text(
                                     text = label,
                                     color = LedgeKitDesign.colors.textPrimary,
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

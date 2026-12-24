@@ -143,7 +143,7 @@ internal fun OrderVaultFloatingControlDock(
                         Text(
                             text = fetchLabel,
                             color = Color.White,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -273,7 +273,7 @@ internal fun OrderVaultFloatingControlDock(
                             Text(
                                 text = "Orders",
                                 color = fetchCs.textPrimary,
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1
                             )

@@ -121,7 +121,7 @@ internal fun AddTransactionReceiptPreviewDialog(
                         text = "Receipt Preview",
                         color = sheetCs.textPrimary,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp
+                        fontSize = 14.sp
                     )
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, contentDescription = "Close", tint = sheetCs.textSecondary)
@@ -326,7 +326,7 @@ internal fun AddTransactionStepSheetsOverlay(
                             Text(
                                 nextLabel,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -369,7 +369,7 @@ internal fun AddTransactionStepSheetsOverlay(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Select Category", color = sheetCs.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Select Category", color = sheetCs.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                             TextButton(onClick = {
                                 onStepChange(if (amtVal <= 0.0) CashewAddStep.ENTER_AMOUNT else CashewAddStep.FULL_FORM)
                             }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
@@ -579,7 +579,7 @@ internal fun AddTransactionStepSheetsOverlay(
                             Text(
                                 text = groupedExpr.ifBlank { " " },
                                 color = sheetCs.textTertiary,
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 textAlign = TextAlign.End,
                                 maxLines = 1,
@@ -672,7 +672,7 @@ internal fun AddTransactionStepSheetsOverlay(
                                                     Text(
                                                         key,
                                                         color = sheetCs.textPrimary,
-                                                        fontSize = 22.sp,
+                                                        fontSize = 24.sp,
                                                         fontWeight = FontWeight.Medium
                                                     )
                                                 }
@@ -712,7 +712,7 @@ internal fun AddTransactionStepSheetsOverlay(
                                 .fillMaxWidth()
                                 .height(52.dp)
                         ) {
-                            Text("Set Amount", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                            Text("Set Amount", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         }
                     }
                 }
@@ -750,7 +750,7 @@ internal fun CashewPillChip(
             Text(
                 text = label,
                 color = if (selected) LedgeKitDesign.colors.textPrimary else LedgeKitDesign.colors.textSecondary,
-                fontSize = 13.sp,
+                fontSize = 14.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

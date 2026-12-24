@@ -301,14 +301,14 @@ fun TactileSemiCircularArcGauge(
                 Text(
                     text = centerValue,
                     color = cs.textPrimary,
-                    fontSize = 26.sp,
+                    fontSize = 24.sp,
                     fontWeight = FontWeight.SemiBold,
                     style = LedgeKitTextStyles.Heading4.copy(fontFeatureSettings = "tnum")
                 )
                 Text(
                     text = centerLabel,
                     color = cs.textSecondary,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -418,7 +418,7 @@ fun TactileBentoMetricTile(
                         Text(
                             text = deltaBadge,
                             color = deltaInk,
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
@@ -690,7 +690,7 @@ fun TactileSelectionDock(
                     Text(
                         text = ctaLabel,
                         color = ctaFg,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     if (isReady) {

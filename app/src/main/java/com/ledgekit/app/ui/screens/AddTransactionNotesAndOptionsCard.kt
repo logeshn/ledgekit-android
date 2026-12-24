@@ -113,7 +113,7 @@ internal fun SegmentedOptionBar(
                         Text(
                             text = label,
                             color = if (isSelected) activeFg else inactiveFg,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -218,7 +218,7 @@ internal fun AddTransactionDetailsCard(
                                     Text(
                                         text = sugTitle,
                                         color = ink,
-                                        fontSize = 13.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.Medium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -263,7 +263,7 @@ internal fun AddTransactionDetailsCard(
                                 Text(
                                     text = merchantName,
                                     color = ink,
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -277,7 +277,7 @@ internal fun AddTransactionDetailsCard(
                         onValueChange = onNoteChange,
                         placeholder = { Text("Add a note", color = muted) },
                         minLines = 3,
-                        textStyle = TextStyle(fontSize = 15.sp, color = ink),
+                        textStyle = TextStyle(fontSize = 14.sp, color = ink),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = fieldBg,
@@ -578,7 +578,7 @@ internal fun AddTransactionOrganiseCard(
                                 Text(
                                     text = "#$tag",
                                     color = accentFg,
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Icon(
@@ -607,7 +607,7 @@ internal fun AddTransactionOrganiseCard(
                                 Text(
                                     text = "#$tag",
                                     color = ink,
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -637,7 +637,7 @@ internal fun AddTransactionOrganiseCard(
                             Text(
                                 text = "Add",
                                 color = accentFg,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -653,7 +653,7 @@ internal fun AddTransactionOrganiseCard(
                         OutlinedTextField(
                             value = customTagInput,
                             onValueChange = { customTagInput = it },
-                            placeholder = { Text("Enter tag name", color = muted, fontSize = 13.sp) },
+                            placeholder = { Text("Enter tag name", color = muted, fontSize = 14.sp) },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -689,7 +689,7 @@ internal fun AddTransactionOrganiseCard(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier.padding(horizontal = 14.dp)
                             ) {
-                                Text("Add", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Add", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -711,7 +711,7 @@ internal fun AddTransactionOrganiseCard(
                     Text(
                         text = "Exclude from budget",
                         color = ink,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(

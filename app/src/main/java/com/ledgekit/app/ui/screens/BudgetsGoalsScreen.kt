@@ -149,7 +149,7 @@ fun BudgetsGoalsScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = androidx.compose.ui.unit.TextUnit(0.08f, androidx.compose.ui.unit.TextUnitType.Em)
                             )
-                            Text(stringResource(R.string.screen_budgets_goals), color = heroInk, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.screen_budgets_goals), color = heroInk, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 text = if (visibleBudgets.isEmpty()) "No monthly limits yet"
                                 else "${formatINR(totalSpent, state.totalBalanceCurrencySymbol)} of ${formatINR(totalLimit, state.totalBalanceCurrencySymbol)}",

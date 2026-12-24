@@ -173,7 +173,7 @@ internal fun CreateSplitGroupDialog(
                         .background(primary.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(selectedPreset.icon, fontSize = 21.sp)
+                    Text(selectedPreset.icon, fontSize = 20.sp)
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -336,7 +336,7 @@ internal fun CreateSplitGroupDialog(
                                 ) {
                                     Text(
                                         text = person.trim().firstOrNull()?.uppercase() ?: "?",
-                                        fontSize = 10.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Color.White
                                     )
@@ -344,7 +344,7 @@ internal fun CreateSplitGroupDialog(
                                 Text(
                                     text = person,
                                     color = if (isSelf) primary else LedgeKitDesign.colors.textPrimary,
-                                    fontSize = 12.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     softWrap = false
@@ -426,7 +426,7 @@ internal fun CreateSplitGroupDialog(
                 )
                 Text(
                     text = "Adds a one-tap Pay button when friends settle up with you.",
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     color = LedgeKitDesign.colors.textSecondary.copy(alpha = 0.8f)
                 )
                 Row(
@@ -671,7 +671,7 @@ internal fun AddSplitExpenseDialog(
                             Text(
                                 text = DateTimeFormatters.formatDayMonthYear(selectedDateMillis),
                                 color = LedgeKitDesign.colors.textPrimary,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -795,7 +795,7 @@ internal fun AddSplitExpenseDialog(
                                                 tint = if (sel) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textSecondary,
                                                 modifier = Modifier.size(18.dp)
                                             )
-                                            Text(m, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                            Text(m, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                         }
                                         val share = if (sel && totalAmount > 0.0 && selectedMembers.isNotEmpty()) {
                                             totalAmount / selectedMembers.size
@@ -840,7 +840,7 @@ internal fun AddSplitExpenseDialog(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(m, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                    Text(m, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
                                     OutlinedTextField(
                                         value = exactInputs[m] ?: "",
                                         onValueChange = { v ->
@@ -890,7 +890,7 @@ internal fun AddSplitExpenseDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(m, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp)
+                                        Text(m, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp)
                                         if (totalAmount > 0.0) {
                                             Text(
                                                 text = "$currencySymbol${String.format(Locale.US, "%.0f", rupeePreview)}",
@@ -1033,7 +1033,7 @@ internal fun SettleTransferDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("${transfer.from} pays ${transfer.to} for $groupName.", color = LedgeKitDesign.colors.textSecondary, fontSize = 13.sp)
+                Text("${transfer.from} pays ${transfer.to} for $groupName.", color = LedgeKitDesign.colors.textSecondary, fontSize = 14.sp)
                 if (involvesYou) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1041,7 +1041,7 @@ internal fun SettleTransferDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Sync to Main Wallet", color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Sync to Main Wallet", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 if (transfer.to.equals("You", ignoreCase = true)) "Logs $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)} as Income" else "Logs $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)} as Expense",
                                 color = LedgeKitDesign.colors.textSecondary,

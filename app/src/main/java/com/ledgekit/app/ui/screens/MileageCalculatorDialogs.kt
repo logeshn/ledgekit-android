@@ -355,13 +355,13 @@ internal fun LogFuelFillDialog(
                     Text(
                         text = if (isEditing) "Edit Fill-Up" else "Log Fill-Up",
                         color = pal.t1,
-                        fontSize = 22.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Enter any two of amount, price and liters. The third fills in automatically.",
                         color = pal.t2,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         lineHeight = 18.sp
                     )
                 }
@@ -407,7 +407,7 @@ internal fun LogFuelFillDialog(
                         Text(
                             text = "Odometer (km)",
                             color = pal.t2,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         OutlinedTextField(
@@ -463,7 +463,7 @@ internal fun LogFuelFillDialog(
                         Text(
                             text = "City",
                             color = pal.t2,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         OutlinedTextField(
@@ -533,7 +533,7 @@ internal fun LogFuelFillDialog(
                             Text(
                                 text = if (isCar) "Reserve fill (car was on reserve)" else "Reserve fill (bike was on reserve)",
                                 color = pal.t1,
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f)
                             )
@@ -640,7 +640,7 @@ internal fun LogFuelFillDialog(
                                 onCheckedChange = { missedPrevFill = it },
                                 colors = CheckboxDefaults.colors(checkedColor = pal.blue)
                             )
-                            Text("Missed logging a previous fill-up?", fontSize = 13.sp, color = pal.t1)
+                            Text("Missed logging a previous fill-up?", fontSize = 14.sp, color = pal.t1)
                         }
                         if (missedPrevFill) {
                             OutlinedTextField(
@@ -678,7 +678,7 @@ internal fun LogFuelFillDialog(
                                 },
                                 colors = CheckboxDefaults.colors(checkedColor = pal.blue)
                             )
-                            Text("Full tank (tank-to-tank)", fontSize = 13.sp, color = pal.t1)
+                            Text("Full tank (tank-to-tank)", fontSize = 14.sp, color = pal.t1)
                         }
                         if (!isEditing) {
                             Row(
@@ -692,7 +692,7 @@ internal fun LogFuelFillDialog(
                                     onCheckedChange = { alsoAddToLedger = it },
                                     colors = CheckboxDefaults.colors(checkedColor = pal.blue)
                                 )
-                                Text("Also log as Petrol expense in Ledger", fontSize = 13.sp, color = pal.t1)
+                                Text("Also log as Petrol expense in Ledger", fontSize = 14.sp, color = pal.t1)
                             }
                         }
                     }
@@ -823,7 +823,7 @@ private fun FuelAutoField(
             Text(
                 text = label,
                 color = pal.t2,
-                fontSize = 13.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold
             )
             if (isAuto) {
@@ -928,7 +928,7 @@ private fun MileageModalDialog(
                     Text(
                         text = title,
                         color = cs.textPrimary,
-                        fontSize = 19.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     if (!subtitle.isNullOrBlank()) {
@@ -1157,7 +1157,7 @@ internal fun EditVehicleDialog(
                             .clickable { onDelete(selectedProfile.name) }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("Delete Vehicle", color = LedgeKitDesign.colors.textError, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Delete Vehicle", color = LedgeKitDesign.colors.textError, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -1314,7 +1314,7 @@ internal fun OdometerScanningDialog() {
                 Text(
                     text = "Scanning digits from photo…",
                     color = pal.t2,
-                    fontSize = 13.5.sp
+                    fontSize = 14.sp
                 )
             }
         }
@@ -1466,7 +1466,7 @@ internal fun OdometerScanResultDialog(
                         Text(
                             text = "${parsedKm ?: resolvedKm} km",
                             color = pal.t1,
-                            fontSize = 28.sp,
+                            fontSize = 30.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(

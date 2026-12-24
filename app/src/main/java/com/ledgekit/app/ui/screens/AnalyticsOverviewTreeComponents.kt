@@ -101,7 +101,7 @@ internal fun OverviewSpendCompositionCard(
                     Text(
                         text = "$rangeLabel outgoing",
                         color = cs.textTertiary,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -119,7 +119,7 @@ internal fun OverviewSpendCompositionCard(
                     Text(
                         text = "$txCount transactions",
                         color = cs.textSecondary,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -275,7 +275,7 @@ internal fun OverviewExpandableCategoryCard(
                     Text(
                         text = node.name,
                         color = cs.textPrimary,
-                        fontSize = 14.5.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -283,7 +283,7 @@ internal fun OverviewExpandableCategoryCard(
                     Text(
                         text = "${node.pctOfOutgoing}% of spend · $subCountLabel",
                         color = cs.textTertiary,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -386,14 +386,14 @@ internal fun OverviewExpandableCategoryCard(
                         Text(
                             text = "Avg ${formatINR(avgPerTx, currencySymbol)} / tx",
                             color = cs.textTertiary,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         val isAllOpen = expandedDrillDownId == node.id
                         Text(
                             text = if (isAllOpen) "Hide ${node.name} tx" else "Inspect all ${node.txCount} ${node.name} tx ›",
                             color = cs.actionPrimary,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -516,7 +516,7 @@ private fun OverviewSubcategoryBranchRow(
                         Text(
                             text = sub.name,
                             color = cs.textPrimary,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -561,13 +561,13 @@ private fun OverviewSubcategoryBranchRow(
                     Text(
                         text = formatINR(sub.amount, currencySymbol),
                         color = cs.textError,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "${sub.txCount} tx ›",
                         color = cs.textTertiary,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

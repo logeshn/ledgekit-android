@@ -91,13 +91,13 @@ internal fun SmsInboxScannerCard(
                     Text(
                         text = "Scan SMS inbox",
                         color = cs.textPrimary,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "ICICI, Pluxee, SBI, HDFC, Axis & UPI alerts",
                         color = cs.textSecondary,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -123,7 +123,7 @@ internal fun SmsInboxScannerCard(
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = "Scan ${selectedRange.displayLabel} SMS",
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false
@@ -172,14 +172,14 @@ internal fun ExtractSummaryCard(
                     Text(
                         text = title,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         color = cs.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = subtitle,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         color = cs.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -229,7 +229,7 @@ internal fun ExtractSummaryCard(
                 if (dupCount > 0) {
                     Text(
                         text = "Skip dups",
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = cs.textWarning,
                         maxLines = 1,
@@ -267,7 +267,7 @@ private fun TappableStatPill(
     ) {
         Text(
             text = label,
-            fontSize = 11.5.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = tint,
             maxLines = 1,
@@ -383,7 +383,7 @@ internal fun CompactPillChip(
     ) {
         Text(
             text = label,
-            fontSize = 11.5.sp,
+            fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = if (selected) accent else cs.textSecondary,
             maxLines = 1,
@@ -420,7 +420,7 @@ internal fun ExtractBulkActionRow(
         ) {
             Text(
                 text = "New ($visibleNewCount)",
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = cs.actionPrimary,
                 maxLines = 1,
@@ -447,7 +447,7 @@ internal fun ExtractBulkActionRow(
                 )
                 Text(
                     text = if (selectedCount > 0) "Tag ($selectedCount)" else "Tag",
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (selectedCount > 0) cs.textPrimary else cs.textSecondary.copy(alpha = 0.5f),
                     maxLines = 1,
@@ -463,7 +463,7 @@ internal fun ExtractBulkActionRow(
         ) {
             Text(
                 text = "Clear",
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = cs.textSecondary,
                 maxLines = 1,
@@ -492,7 +492,7 @@ internal fun ExtractBulkActionRow(
                 )
                 Text(
                     text = if (extraFilterCount > 0) "Filters ($extraFilterCount)" else "Filters",
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (activeFilters) cs.actionPrimary else cs.textSecondary,
                     maxLines = 1,
@@ -583,7 +583,7 @@ internal fun MoreFiltersDrawer(
                             label = {
                                 Text(
                                     text = "Ignore Income ($incomeCount)",
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.sp,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -606,7 +606,7 @@ internal fun MoreFiltersDrawer(
                             label = {
                                 Text(
                                     text = "Ignore Expense ($expenseCount)",
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.sp,
                                     maxLines = 1,
                                     softWrap = false
                                 )

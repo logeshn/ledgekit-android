@@ -115,7 +115,7 @@ fun LedgeKitDatePickerDialog(
                             Text(
                                 text = lbl,
                                 color = c.textSecondary,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                             )
@@ -230,7 +230,7 @@ fun LedgeKitDatePickerDialog(
                                                 isToday -> c.actionPrimary
                                                 else -> c.textPrimary
                                             },
-                                            fontSize = 13.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -360,7 +360,7 @@ fun LedgeKitTimePickerDialog(
                             Text(
                                 text = lbl,
                                 color = c.textSecondary,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                             )

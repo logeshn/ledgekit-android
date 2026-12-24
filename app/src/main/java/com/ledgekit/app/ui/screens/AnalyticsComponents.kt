@@ -100,7 +100,7 @@ internal fun MiniStatCard(title: String, value: String, badge: String, badgeColo
                 Text(title, color = LedgeKitDesign.colors.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                 Text(badge, color = badgeColor, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             }
-            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -115,7 +115,7 @@ internal fun KpiCard(title: String, value: String, sub: String, accent: Color, m
     ) {
         Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-            Text(value, color = accent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, color = accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, color = LedgeKitDesign.colors.textTertiary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -192,7 +192,7 @@ internal fun CategoryTreeSection(
                     Text(
                         text = node.name,
                         color = cs.textPrimary,
-                        fontSize = 15.5.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -208,13 +208,13 @@ internal fun CategoryTreeSection(
                     Text(
                         text = "▾ ${formatINR(node.amount, currencySymbol)}",
                         color = cs.textError,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "${node.txCount} transactions",
                         color = cs.textTertiary,
-                        fontSize = 11.5.sp
+                        fontSize = 12.sp
                     )
                 }
             }
@@ -302,7 +302,7 @@ internal fun CategoryTreeSection(
                                         Text(
                                             text = sub.name,
                                             color = cs.textPrimary,
-                                            fontSize = 13.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -342,7 +342,7 @@ internal fun CategoryTreeSection(
                                     Text(
                                         text = "▾ ${formatINR(sub.amount, currencySymbol)}",
                                         color = cs.textError,
-                                        fontSize = 13.5.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
@@ -398,12 +398,12 @@ internal fun InlineTxDrillDown(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(tx.title.ifBlank { catName }, color = cs.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(tx.title.ifBlank { catName }, color = cs.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("$catName • ${formatShortDate(tx.dateMillis)}", color = cs.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (tx.note.isNotBlank()) Text(tx.note, color = cs.textTertiary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(formatINR(Money.fromPaise(tx.effectiveAmountPaise), currencySymbol), color = if (tx.type == TxType.INCOME) cs.textSuccess else cs.textError, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(formatINR(Money.fromPaise(tx.effectiveAmountPaise), currencySymbol), color = if (tx.type == TxType.INCOME) cs.textSuccess else cs.textError, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             if (txs.size > 25) {
@@ -415,7 +415,7 @@ internal fun InlineTxDrillDown(
 
 @Composable
 internal fun SectionLabel(text: String) {
-    Text(text = text, color = LedgeKitDesign.colors.textSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp, bottom = 2.dp))
+    Text(text = text, color = LedgeKitDesign.colors.textSecondary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp, bottom = 2.dp))
 }
 
 @Composable

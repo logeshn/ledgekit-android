@@ -153,7 +153,7 @@ internal fun MoreHubSearchBar(
         placeholder = {
             Text(
                 text = "Search tools, backup, currency, vault…",
-                fontSize = 13.sp,
+                fontSize = 14.sp,
                 color = cs.textTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -224,7 +224,7 @@ internal fun MoreSpendingHeroCard(
                     Text(
                         text = "All Spending Summary",
                         color = heroInk,
-                        fontSize = 17.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -385,7 +385,7 @@ internal fun MoreSectionHeader(
         Text(
             text = title,
             color = cs.textPrimary,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold
         )
         if (!hint.isNullOrBlank()) {

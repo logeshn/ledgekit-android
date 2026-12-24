@@ -143,7 +143,7 @@ internal fun CategoryManagerContent(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search categories...", fontSize = 13.sp) },
+                placeholder = { Text("Search categories...", fontSize = 14.sp) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -304,7 +304,7 @@ internal fun CategoryManagerContent(
                                         text = parent.name,
                                         color = cs.textPrimary,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 15.sp,
+                                        fontSize = 14.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -620,7 +620,7 @@ internal fun AddEditCategoryDialog(
                                     Text(
                                         text = label,
                                         color = if (selected) Color.White else cs.textSecondary,
-                                        fontSize = 13.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -967,7 +967,7 @@ internal fun AddEditCategoryDialog(
                             initialCategory == null -> "Add Category"
                             else -> "Save Changes"
                         },
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

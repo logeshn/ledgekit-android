@@ -212,13 +212,13 @@ fun TactileVerticalStatusTimeline(
                         Text(
                             text = step.title,
                             color = cs.textPrimary,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = step.subtitle,
                             color = cs.textSecondary,
-                            fontSize = 11.5.sp
+                            fontSize = 12.sp
                         )
                     }
                 }

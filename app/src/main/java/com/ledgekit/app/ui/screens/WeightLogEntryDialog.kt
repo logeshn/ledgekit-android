@@ -220,7 +220,7 @@ internal fun WeightLogEntryDialog(
                                 tint = accent,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Text("Entry date", color = cs.textSecondary, fontSize = 13.sp)
+                            Text("Entry date", color = cs.textSecondary, fontSize = 14.sp)
                         }
                         Text(
                             text = DateTimeFormatters.formatDayMonthYear(pickedDateMillis),

@@ -81,14 +81,14 @@ fun FingerprintLockScreen(
                 Text(
                     text = stringResource(R.string.lock_screen_title),
                     color = heroInk,
-                    fontSize = 22.sp,
+                    fontSize = 24.sp,
                     fontWeight = FontWeight.SemiBold
                 )
 
                 Text(
                     text = stringResource(R.string.lock_screen_subtitle),
                     color = heroMuted,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     textAlign = TextAlign.Center
                 )
 
@@ -146,7 +146,7 @@ fun StartupCrashRecoveryScreen(errorTrace: String) {
             Text(
                 text = "The database could not initialize safely. Your data was not deleted. Tap Copy Error below and share it so we can fix it immediately.",
                 color = LedgeKitDesign.colors.textSecondary,
-                fontSize = 13.sp
+                fontSize = 14.sp
             )
             Button(
                 onClick = {

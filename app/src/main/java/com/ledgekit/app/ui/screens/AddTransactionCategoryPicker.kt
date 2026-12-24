@@ -164,7 +164,7 @@ internal fun AddTransactionCategoryPicker(
             OutlinedTextField(
                 value = categorySearch,
                 onValueChange = onCategorySearchChange,
-                placeholder = { Text("Search categories", color = muted, fontSize = 15.sp) },
+                placeholder = { Text("Search categories", color = muted, fontSize = 14.sp) },
                 singleLine = true,
                 leadingIcon = {
                     Icon(
@@ -181,7 +181,7 @@ internal fun AddTransactionCategoryPicker(
                         }
                     }
                 },
-                textStyle = TextStyle(fontSize = 15.sp, color = ink),
+                textStyle = TextStyle(fontSize = 14.sp, color = ink),
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = cardBg,

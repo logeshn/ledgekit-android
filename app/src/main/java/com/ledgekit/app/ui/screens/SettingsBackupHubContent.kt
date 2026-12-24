@@ -187,7 +187,7 @@ internal fun BackupHubContent(
                             Text(
                                 text = displayName,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
@@ -247,7 +247,7 @@ internal fun BackupHubContent(
                 ) {
                     Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Sync to Drive", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text("Sync to Drive", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
                 FilledTonalButton(
                     onClick = onRequestRestoreDrive,
@@ -257,7 +257,7 @@ internal fun BackupHubContent(
                 ) {
                     Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Restore", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text("Restore", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
 
@@ -330,7 +330,7 @@ internal fun BackupHubContent(
                                 ) {
                                     Text(
                                         text = freq.label,
-                                        fontSize = 12.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                         color = if (selected) primary else LedgeKitDesign.colors.textSecondary,
                                         maxLines = 1
@@ -449,7 +449,7 @@ internal fun BackupHubContent(
                     text = "Import payment statements",
                     color = Color.White,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -524,7 +524,7 @@ internal fun BackupHubContent(
                     colors = ledgeKitTextButtonColors(),
                     shape = LedgeKitButtonShape
                 ) {
-                    Text("Options", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Options", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
             }
             Row(
@@ -541,7 +541,7 @@ internal fun BackupHubContent(
                 ) {
                     Text(
                         text = if (isExportingPdf) "Exporting…" else "This month",
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
@@ -559,7 +559,7 @@ internal fun BackupHubContent(
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = "Last month",
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = LedgeKitDesign.colors.textPrimary,
                             maxLines = 1

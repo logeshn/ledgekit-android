@@ -347,7 +347,7 @@ internal fun OrderVaultActiveAccountStrip(
             Text(
                 text = subText,
                 color = cs.textSecondary,
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

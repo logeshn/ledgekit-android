@@ -144,7 +144,7 @@ internal fun LoansDebtsOverviewSection(
                     Text(
                         formatINR(Money.fromPaise(overview.totalTheyOweYouPaise), state.totalBalanceCurrencySymbol),
                         color = LedgeKitDesign.colors.textSuccess,
-                        fontSize = 17.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -165,7 +165,7 @@ internal fun LoansDebtsOverviewSection(
                     Text(
                         formatINR(Money.fromPaise(overview.totalYouOweThemPaise), state.totalBalanceCurrencySymbol),
                         color = LedgeKitDesign.colors.textError,
-                        fontSize = 17.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -181,7 +181,7 @@ internal fun LoansDebtsOverviewSection(
                         "All ${overview.settledCount} loan accounts are settled!"
                     },
                     color = cs.textSecondary,
-                    fontSize = 13.sp
+                    fontSize = 14.sp
                 )
             }
         } else {
@@ -248,7 +248,7 @@ private fun PersonLoanCard(
                     Text(
                         text = person.displayName,
                         color = cs.textPrimary,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -560,7 +560,7 @@ internal fun AddBudgetSubLimitDialog(
                                 Text(
                                     text = cat.name,
                                     color = LedgeKitDesign.colors.textPrimary,
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis

@@ -91,7 +91,7 @@ internal fun DebtSettingsSheet(
         ) {
             Text(
                 text = "Debt settings",
-                fontSize = 22.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = palette.ink
             )
@@ -104,7 +104,7 @@ internal fun DebtSettingsSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Include in Expense Tracker",
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ink
                     )
@@ -115,7 +115,7 @@ internal fun DebtSettingsSheet(
                         } else {
                             "Off · Kept separate from monthly balance and Home"
                         },
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         lineHeight = 18.sp,
                         color = palette.textSecondary
                     )
@@ -158,7 +158,7 @@ internal fun DebtSettingsSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Text("Export all debts", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Export all debts", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -235,7 +235,7 @@ internal fun DebtSettingsSheet(
                         } else {
                             "Adds records from the file and keeps everything you already have. Duplicates are skipped."
                         },
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         lineHeight = 18.sp,
                         color = if (replaceMode) palette.err else palette.textSecondary
                     )
@@ -256,7 +256,7 @@ internal fun DebtSettingsSheet(
                     ) {
                         Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Replace everything", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Replace everything", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 } else {
                     Button(
@@ -272,7 +272,7 @@ internal fun DebtSettingsSheet(
                     ) {
                         Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Import and merge", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Import and merge", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -286,7 +286,7 @@ internal fun DebtSettingsSheet(
                 border = BorderStroke(1.5.dp, palette.borderStrong),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink)
             ) {
-                Text("Close", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Close", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -348,7 +348,7 @@ internal fun DebtPersonHistorySheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = person.name,
-                        fontSize = 22.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ink,
                         maxLines = 1,
@@ -357,7 +357,7 @@ internal fun DebtPersonHistorySheet(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = subtitle,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         color = palette.textSecondary
                     )
                 }
@@ -379,7 +379,7 @@ internal fun DebtPersonHistorySheet(
                             isOweMe -> "Remaining to receive"
                             else -> "Remaining to pay"
                         },
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = when {
                             isSettled -> palette.textSecondary
@@ -390,7 +390,7 @@ internal fun DebtPersonHistorySheet(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (isSettled) "${currencySymbol}0" else formatINR(Money.fromPaise(stats.remainingPaise), currencySymbol),
-                        fontSize = 32.sp,
+                        fontSize = 30.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ink
                     )
@@ -407,7 +407,7 @@ internal fun DebtPersonHistorySheet(
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Settled ${formatINR(Money.fromPaise(stats.settledPaise), currencySymbol)} of ${formatINR(Money.fromPaise(stats.principalPaise), currencySymbol)}",
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         color = palette.textSecondary
                     )
                 }
@@ -431,7 +431,7 @@ internal fun DebtPersonHistorySheet(
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Settle", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Settle", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 OutlinedButton(
@@ -445,7 +445,7 @@ internal fun DebtPersonHistorySheet(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Add entry", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Add entry", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -496,7 +496,7 @@ internal fun DebtPersonHistorySheet(
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = meta,
-                                        fontSize = 12.5.sp,
+                                        fontSize = 12.sp,
                                         color = palette.textSecondary,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
@@ -531,7 +531,7 @@ internal fun DebtPersonHistorySheet(
                 border = BorderStroke(1.5.dp, palette.borderStrong),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink)
             ) {
-                Text("Close", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Close", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }

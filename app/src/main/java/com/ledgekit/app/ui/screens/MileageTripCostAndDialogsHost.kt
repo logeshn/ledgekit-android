@@ -74,7 +74,7 @@ internal fun MileageSoftField(
             shape = RoundedCornerShape(12.dp),
             textStyle = TextStyle(
                 color = cs.textPrimary,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 fontFeatureSettings = "tnum"
             ),
@@ -402,7 +402,7 @@ internal fun MileageTripCostEstimatorCard(
                             Text(
                                 text = "$cnt",
                                 color = if (isSel) Color.White else cs.textSecondary,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                             )
@@ -432,7 +432,7 @@ internal fun MileageTripCostEstimatorCard(
                         Text(
                             text = if (estCost > 0.0) formatINR(perRiderCost, currencySymbol) else "—",
                             color = TactileVelocityTokens.royalBlueCta,
-                            fontSize = 22.sp,
+                            fontSize = 24.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }

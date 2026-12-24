@@ -332,7 +332,7 @@ internal fun PersonProfileDialog(
                     Text(
                         text = "Delete profile",
                         color = cs.textError,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

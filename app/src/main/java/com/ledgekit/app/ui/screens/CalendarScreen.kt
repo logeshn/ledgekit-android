@@ -591,7 +591,7 @@ fun CalendarScreen(
                                     Text(
                                         text = d.dayOfMonth.toString().padStart(2, '0'),
                                         color = tileFg,
-                                        fontSize = 13.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Box(
@@ -626,7 +626,7 @@ fun CalendarScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search title, notes, category, wallet...", fontSize = 13.sp, color = LedgeKitDesign.colors.textTertiary) },
+                    placeholder = { Text("Search title, notes, category, wallet...", fontSize = 14.sp, color = LedgeKitDesign.colors.textTertiary) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(18.dp)) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {

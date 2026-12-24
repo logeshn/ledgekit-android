@@ -331,7 +331,7 @@ internal fun EditStatementItemDialog(
                     Text(
                         text = "Edit transaction",
                         color = cs.textPrimary,
-                        fontSize = 21.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(Modifier.height(3.dp))
@@ -348,7 +348,7 @@ internal fun EditStatementItemDialog(
                         Text(
                             text = DateTimeFormatters.formatDateWithYear(item.entry.dateMillis),
                             color = cs.textSecondary,
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -408,7 +408,7 @@ internal fun EditStatementItemDialog(
                             Text(
                                 text = "From statement · ${item.matchStatus.label}",
                                 color = cs.textInfo,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Spacer(Modifier.height(2.dp))
@@ -440,7 +440,7 @@ internal fun EditStatementItemDialog(
                         Text(
                             text = "Split this bill into multiple categories / parts",
                             color = cs.textInfo,
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -607,7 +607,7 @@ internal fun EditStatementItemDialog(
                                 ) {
                                     Text(
                                         text = label,
-                                        fontSize = 13.5.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.SemiBold,
                                         color = chipText
                                     )
@@ -782,7 +782,7 @@ internal fun EditStatementItemDialog(
                                         "Remember category for this UPI ID"
                                     },
                                     color = cs.textPrimary,
-                                    fontSize = 13.5.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     lineHeight = 18.sp
                                 )
@@ -797,7 +797,7 @@ internal fun EditStatementItemDialog(
                                 Text(
                                     text = "Still editable individually any time",
                                     color = cs.textTertiary,
-                                    fontSize = 11.5.sp
+                                    fontSize = 12.sp
                                 )
                             }
                         }
@@ -827,7 +827,7 @@ internal fun EditStatementItemDialog(
                         .height(50.dp),
                     colors = ledgeKitOutlinedButtonColors()
                 ) {
-                    Text("Cancel", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
+                    Text("Cancel", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
                 Button(
                     onClick = {
@@ -855,7 +855,7 @@ internal fun EditStatementItemDialog(
                 ) {
                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Save changes", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
+                    Text("Save changes", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
             }
         }

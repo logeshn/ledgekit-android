@@ -101,7 +101,7 @@ internal fun OrderVaultVendorStatusSheet(
                     Text(
                         text = "Vendor Logins & Accounts",
                         color = cs.textPrimary,
-                        fontSize = 17.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -131,7 +131,7 @@ internal fun OrderVaultVendorStatusSheet(
                         Text(
                             text = label,
                             color = if (selected) Color.White else cs.textSecondary,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                         )
@@ -231,7 +231,7 @@ internal fun OrderVaultVendorStatusSheet(
                                         Text(
                                             text = if (isLoggedIn) "Logged In" else "Logged Out",
                                             color = if (isLoggedIn) successText else cs.textSecondary,
-                                            fontSize = 10.5.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -251,7 +251,7 @@ internal fun OrderVaultVendorStatusSheet(
                                             Text(
                                                 text = prof.label,
                                                 color = accentText,
-                                                fontSize = 10.5.sp,
+                                                fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                             )
@@ -322,7 +322,7 @@ internal fun OrderVaultVendorStatusSheet(
                                             Text(
                                                 text = "Manage",
                                                 color = cs.textPrimary,
-                                                fontSize = 11.5.sp,
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -353,7 +353,7 @@ internal fun OrderVaultVendorStatusSheet(
                                             Text(
                                                 text = "Add Account",
                                                 color = accentText,
-                                                fontSize = 11.5.sp,
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }

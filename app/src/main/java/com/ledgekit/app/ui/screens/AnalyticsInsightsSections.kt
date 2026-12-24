@@ -163,7 +163,7 @@ internal fun SpendingHeatmapCard(
                             Text(
                                 text = formatINR(Money.fromPaise(cell.spentPaise), currencySymbol),
                                 color = if (cell.spentPaise > 0L) CoreColors.Red500 else cs.textSecondary,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -259,7 +259,7 @@ internal fun MonthOverMonthComparisonCard(
                         Text(
                             text = row.name,
                             color = cs.textPrimary,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -327,7 +327,7 @@ internal fun TagSpendBreakdownCard(
                         Text(
                             text = "#${item.tag} (${item.txCount})",
                             color = cs.textPrimary,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(

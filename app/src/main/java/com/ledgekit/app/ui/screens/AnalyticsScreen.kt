@@ -427,11 +427,11 @@ fun AnalyticsScreen(
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(if (isBizWallet) "Revenue" else "Income", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
-                                    Text(formatINR(kotlin.math.round(pnlIncome)).removeSuffix(".00"), color = LedgeKitDesign.colors.textSuccess, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(formatINR(kotlin.math.round(pnlIncome)).removeSuffix(".00"), color = LedgeKitDesign.colors.textSuccess, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(if (isBizWallet) "Costs" else "Expenses", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
-                                    Text(formatINR(kotlin.math.round(pnlExpense)).removeSuffix(".00"), color = LedgeKitDesign.colors.textError, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(formatINR(kotlin.math.round(pnlExpense)).removeSuffix(".00"), color = LedgeKitDesign.colors.textError, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(if (isBizWallet) "Net Profit" else "Net", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
@@ -439,7 +439,7 @@ fun AnalyticsScreen(
                                     Text(
                                         "$prefix${formatINR(kotlin.math.round(abs(pnlNet))).removeSuffix(".00")}",
                                         color = if (pnlNet >= 0.0) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textError,
-                                        fontSize = 13.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -524,7 +524,7 @@ fun AnalyticsScreen(
                                 Text(
                                     text = if (allOpen) "Collapse all" else "Expand all",
                                     color = cs.textPrimary,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
                                 )
@@ -777,10 +777,10 @@ fun AnalyticsScreen(
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(r.name, color = LedgeKitDesign.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(r.name, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("${r.platform.ifBlank { "Online" }} • ${r.orders} orders • Avg ${formatINR(r.total / r.orders.coerceAtLeast(1))}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                                     }
-                                    Text(formatINR(r.total), color = LedgeKitDesign.colors.textError, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(formatINR(r.total), color = LedgeKitDesign.colors.textError, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 if (isExp) {
                                     InlineTxDrillDown(
@@ -837,7 +837,7 @@ fun AnalyticsScreen(
                             Text(
                                 text = "Total Monthly Savings: ${formatINR(monthlySave)} / mo",
                                 color = LedgeKitDesign.colors.textSuccess,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.align(Alignment.End)
                             )

@@ -457,7 +457,7 @@ fun SettingsScreen(
                     Text(
                         text = "No matching tools or settings for \"$searchQuery\".",
                         color = LedgeKitDesign.colors.textSecondary,
-                        fontSize = 13.sp
+                        fontSize = 14.sp
                     )
                 }
             }

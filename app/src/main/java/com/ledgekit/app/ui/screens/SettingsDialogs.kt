@@ -321,7 +321,7 @@ internal fun SettingsCurrencyPickerDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("${cur.code} (${cur.symbol}) • ${cur.name}", fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, fontSize = 13.sp)
+                            Text("${cur.code} (${cur.symbol}) • ${cur.name}", fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, fontSize = 14.sp)
                             if (selected) {
                                 Text("Active", color = LedgeKitDesign.colors.actionPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }

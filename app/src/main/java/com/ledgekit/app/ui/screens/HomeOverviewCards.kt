@@ -168,7 +168,7 @@ internal fun HomeWalletStrip(
                         formatter = { formatINR(it, state.totalBalanceCurrencySymbol) },
                         color = if (incomeEnabled && allNeg) palette.er else palette.txPrimary,
                         style = LedgeKitTextStyles.Body1.copy(
-                            fontSize = 19.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.4).sp
                         )
@@ -251,7 +251,7 @@ internal fun HomeWalletStrip(
                         formatter = { formatINR(it, w.currencySymbol.ifBlank { "₹" }) },
                         color = if (isNeg) palette.er else palette.txPrimary,
                         style = LedgeKitTextStyles.Body1.copy(
-                            fontSize = 19.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.4).sp
                         )
@@ -316,7 +316,7 @@ internal fun HomeLentBorrowedRow(
                 Text(
                     text = formatINR(lentTotal, currencySymbol),
                     color = palette.ok,
-                    fontSize = 19.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -357,7 +357,7 @@ internal fun HomeLentBorrowedRow(
                 Text(
                     text = formatINR(borrowedTotal, currencySymbol),
                     color = palette.er,
-                    fontSize = 19.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -436,7 +436,7 @@ internal fun HomeNetTrendCard(
                 Text(
                     text = formatINR(activeBalanceValue, activeBalanceSym),
                     color = palette.txPrimary,
-                    fontSize = 19.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }

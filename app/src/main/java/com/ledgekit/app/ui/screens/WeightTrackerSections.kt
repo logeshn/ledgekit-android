@@ -563,7 +563,7 @@ internal fun WeightHistoryCard(
                                 Text(
                                     text = String.format(Locale.US, "%.1f kg", entry.weightKg),
                                     color = cs.textPrimary,
-                                    fontSize = 15.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 if (delta != null && abs(delta) >= 0.05) {

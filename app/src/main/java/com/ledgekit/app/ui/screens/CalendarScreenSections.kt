@@ -73,11 +73,11 @@ internal fun CalendarSummaryPillBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("▾ ", color = CoreColors.Red500, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("▾ ", color = CoreColors.Red500, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = formatINR(periodExpense, activeCurrencySymbol),
                     color = LedgeKitDesign.colors.textError,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -89,11 +89,11 @@ internal fun CalendarSummaryPillBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("▴ ", color = CoreColors.Green500, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("▴ ", color = CoreColors.Green500, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = formatINR(periodIncome, activeCurrencySymbol),
                     color = LedgeKitDesign.colors.textSuccess,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -118,7 +118,7 @@ internal fun CalendarSummaryPillBar(
                 Text(
                     text = "$netPrefix${formatINR(abs(periodNet), activeCurrencySymbol)}",
                     color = netColor,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -184,7 +184,7 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                     Text(
                         text = group.headerTitle,
                         color = LedgeKitDesign.colors.textSecondary,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     val daySign = when {
@@ -200,7 +200,7 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                     Text(
                         text = "$daySign${formatINR(abs(group.netTotal), activeCurrencySymbol)}",
                         color = dayColor,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

@@ -310,7 +310,7 @@ fun DebtManagerScreen(
                 title = {
                     Text(
                         text = "Debt manager",
-                        fontSize = 22.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ink
                     )
@@ -409,7 +409,7 @@ fun DebtManagerScreen(
                                     ) {
                                         Text(
                                             text = count.toString(),
-                                            fontSize = 11.5.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = if (selected) palette.accentText else palette.textSecondary,
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
@@ -450,13 +450,13 @@ fun DebtManagerScreen(
                                 ) {
                                     Text(
                                         text = title,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = palette.textSecondary
                                     )
                                     Text(
                                         text = amount,
-                                        fontSize = 15.5.sp,
+                                        fontSize = 16.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = color,
                                         maxLines = 1,
@@ -492,7 +492,7 @@ fun DebtManagerScreen(
                                 Text(
                                     text = "Search person or note",
                                     color = palette.muted,
-                                    fontSize = 14.5.sp
+                                    fontSize = 14.sp
                                 )
                             },
                             colors = OutlinedTextFieldDefaults.colors(
@@ -526,7 +526,7 @@ fun DebtManagerScreen(
                                 )
                                 Text(
                                     text = if (txSortDesc) "Newest" else "Oldest",
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = palette.ink
                                 )
@@ -557,7 +557,7 @@ fun DebtManagerScreen(
                                 ) {
                                     Text(
                                         text = filter.label,
-                                        fontSize = 13.5.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                         color = if (selected) palette.accentText else palette.textSecondary
                                     )
@@ -576,12 +576,12 @@ fun DebtManagerScreen(
                     ) {
                         Text(
                             text = "${flatTransactions.size} ${if (flatTransactions.size == 1) "entry" else "entries"} · Flat list",
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             color = palette.textSecondary
                         )
                         Text(
                             text = if (txSortDesc) "Date & time ↓" else "Date & time ↑",
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             color = palette.textSecondary
                         )
                     }
@@ -651,7 +651,7 @@ fun DebtManagerScreen(
                         Text(
                             text = "Search person or phone",
                             color = palette.muted,
-                            fontSize = 15.sp
+                            fontSize = 14.sp
                         )
                     },
                     colors = OutlinedTextFieldDefaults.colors(
@@ -702,7 +702,7 @@ fun DebtManagerScreen(
                                 if (filter != DebtFilter.SETTLED || count > 0) {
                                     Text(
                                         text = count.toString(),
-                                        fontSize = 12.5.sp,
+                                        fontSize = 12.sp,
                                         color = (if (selected) palette.accentText else palette.textSecondary)
                                             .copy(alpha = 0.85f)
                                     )
@@ -929,7 +929,7 @@ private fun DebtHeroSummaryCard(
                 ) {
                     Text(
                         text = "$activeCount active",
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.textSecondary,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
@@ -968,7 +968,7 @@ private fun DebtHeroSummaryCard(
                             )
                             Text(
                                 text = "I gave",
-                                fontSize = 12.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = palette.ok
                             )
@@ -985,7 +985,7 @@ private fun DebtHeroSummaryCard(
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = oweMeSub,
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             color = palette.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1011,7 +1011,7 @@ private fun DebtHeroSummaryCard(
                             )
                             Text(
                                 text = "I borrowed",
-                                fontSize = 12.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = palette.err
                             )
@@ -1028,7 +1028,7 @@ private fun DebtHeroSummaryCard(
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = iOweSub,
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             color = palette.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1109,7 +1109,7 @@ private fun DebtPersonCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = subtitle,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         color = palette.textSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -1126,7 +1126,7 @@ private fun DebtPersonCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = dirLabel,
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         color = palette.textSecondary
                     )
                 }
@@ -1139,12 +1139,12 @@ private fun DebtPersonCard(
                 ) {
                     Text(
                         text = "Settled ${formatINR(Money.fromPaise(stats.settledPaise), currencySymbol)} of ${formatINR(Money.fromPaise(stats.principalPaise), currencySymbol)}",
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         color = palette.textSecondary
                     )
                     Text(
                         text = "${stats.progressPct}%",
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ink
                     )
@@ -1308,7 +1308,7 @@ private fun DebtFlatTransactionRow(
             ) {
                 Text(
                     text = person.name,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = palette.ink,
                     maxLines = 1,
@@ -1330,7 +1330,7 @@ private fun DebtFlatTransactionRow(
             }
             Text(
                 text = subText,
-                fontSize = 12.5.sp,
+                fontSize = 12.sp,
                 color = palette.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1342,14 +1342,14 @@ private fun DebtFlatTransactionRow(
         ) {
             Text(
                 text = "$sign${formatINR(Money.fromPaise(entry.amountPaise), currencySymbol)}",
-                fontSize = 15.5.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = amtColor,
                 maxLines = 1
             )
             Text(
                 text = timeText,
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 color = palette.muted,
                 maxLines = 1
             )

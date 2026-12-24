@@ -353,7 +353,7 @@ fun HomeScreen(
                         )
                         Text(
                             text = if (displayName.isNotBlank()) displayName else "LedgeKit",
-                            fontSize = 21.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.3).sp,
                             lineHeight = 24.sp,
@@ -427,7 +427,7 @@ fun HomeScreen(
                     OutlinedTextField(
                         value = quickSearch,
                         onValueChange = { quickSearch = it },
-                        placeholder = { Text("Search Tea, Petrol, Biryani...", fontSize = 13.sp) },
+                        placeholder = { Text("Search Tea, Petrol, Biryani...", fontSize = 14.sp) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -570,7 +570,7 @@ fun HomeScreen(
                                     formatter = { formatINR(it, state.totalBalanceCurrencySymbol) },
                                     color = palette.txPrimary,
                                     style = LedgeKitTextStyles.Heading4.copy(
-                                        fontSize = 28.sp,
+                                        fontSize = 30.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         letterSpacing = (-0.6).sp
                                     )

@@ -234,7 +234,7 @@ internal fun AddOrEditBillSheet(
                                     cursorBrush = SolidColor(p.royalBlue),
                                     textStyle = TextStyle(
                                         color = p.inkPrimary,
-                                        fontSize = 52.sp,
+                                        fontSize = 48.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         letterSpacing = (-1.5).sp,
                                         textAlign = TextAlign.Center,
@@ -247,7 +247,7 @@ internal fun AddOrEditBillSheet(
                                                 Text(
                                                     text = "0",
                                                     color = p.inkSubtle,
-                                                    fontSize = 52.sp,
+                                                    fontSize = 48.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     letterSpacing = (-1.5).sp
                                                 )
@@ -317,7 +317,7 @@ internal fun AddOrEditBillSheet(
                                         Text(
                                             text = t.label,
                                             color = if (selected) p.royalBlueDark else p.inkPrimary,
-                                            fontSize = 13.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -381,7 +381,7 @@ internal fun AddOrEditBillSheet(
                                     Text(
                                         text = c.label,
                                         color = if (selected) Color.White else p.inkPrimary,
-                                        fontSize = 13.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -488,7 +488,7 @@ internal fun AddOrEditBillSheet(
                                             Text(
                                                 text = w.name,
                                                 color = if (selected) p.royalBlueDark else p.inkPrimary,
-                                                fontSize = 13.sp,
+                                                fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -523,7 +523,7 @@ internal fun AddOrEditBillSheet(
                                     Text(
                                         text = if (d == 0) "Same day" else "${d}d",
                                         color = if (selected) Color.White else p.inkPrimary,
-                                        fontSize = 13.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1
                                     )
@@ -546,7 +546,7 @@ internal fun AddOrEditBillSheet(
                                 Text(
                                     text = "Auto-log on due date",
                                     color = p.inkPrimary,
-                                    fontSize = 15.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
@@ -576,7 +576,7 @@ internal fun AddOrEditBillSheet(
                                     Text(
                                         text = "Bill active",
                                         color = p.inkPrimary,
-                                        fontSize = 15.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
@@ -641,7 +641,7 @@ internal fun AddOrEditBillSheet(
                     Text(
                         text = errorMessage,
                         color = p.toastFg,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                     )
                 }
@@ -676,7 +676,7 @@ internal fun AddOrEditBillSheet(
                         Text(
                             text = if (isEdit) "Delete" else "Cancel",
                             color = if (isEdit) p.dangerFg else p.inkMuted,
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -763,7 +763,7 @@ private fun PrototypeOutlinedInput(
                 cursorBrush = SolidColor(palette.royalBlue),
                 textStyle = TextStyle(
                     color = palette.inkPrimary,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Normal
                 ),
                 modifier = Modifier.fillMaxWidth(),
@@ -772,7 +772,7 @@ private fun PrototypeOutlinedInput(
                         Text(
                             text = placeholder,
                             color = palette.inkSubtle,
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

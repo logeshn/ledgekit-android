@@ -53,7 +53,7 @@ internal fun SettingsFeatureModulesCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Include Income Tracking", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Include Income Tracking", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Text(
                         "Turn off to run LedgeKit as a 100% pure expense tracker. Existing income records stay safely preserved in backups.",
                         style = MaterialTheme.typography.bodySmall,
@@ -79,7 +79,7 @@ internal fun SettingsFeatureModulesCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Include Debt in Expense Tracker", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Include Debt in Expense Tracker", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Text(
                         "When off, lend & borrow records stay isolated inside Debt Manager and never count toward monthly balance, Home, or Activity.",
                         style = MaterialTheme.typography.bodySmall,
@@ -104,7 +104,7 @@ internal fun SettingsFeatureModulesCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("OrderVault Live WebView Capture", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("OrderVault Live WebView Capture", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Text(
                         "Turn off to run OrderVault in offline archive & import-only mode.",
                         style = MaterialTheme.typography.bodySmall,
@@ -125,7 +125,7 @@ internal fun SettingsFeatureModulesCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Monthly Budget Rollover", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Monthly Budget Rollover", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Text(
                         "Carry unused budget surplus from last month into this month.",
                         style = MaterialTheme.typography.bodySmall,
@@ -146,7 +146,7 @@ internal fun SettingsFeatureModulesCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Mileage Calculator Module", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Mileage Calculator Module", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Text(
                         "Show Mileage shortcut on Home and More.",
                         style = MaterialTheme.typography.bodySmall,
@@ -167,7 +167,7 @@ internal fun SettingsFeatureModulesCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Weight Tracker Module", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Weight Tracker Module", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Text(
                         "Show Weight Tracker card in More.",
                         style = MaterialTheme.typography.bodySmall,

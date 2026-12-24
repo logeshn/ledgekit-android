@@ -219,7 +219,7 @@ internal fun SwiggyAppCaptureDialog(
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     "LedgeKit uses Android's AccessibilityService API solely when you explicitly start a Swiggy Order Capture session.",
-                                    fontSize = 13.sp
+                                    fontSize = 14.sp
                                 )
                                 Text(
                                     "• Data read: Only visible Swiggy Past Orders cards (restaurant/store name, order total, date, and item titles) while you are inside the Swiggy app.",
@@ -265,7 +265,7 @@ internal fun SwiggyAppCaptureDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Auto-scroll & tap 'View More'", color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text("Auto-scroll & tap 'View More'", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Text("Turn off to scroll Swiggy manually while LedgeKit captures.", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                     }
                     Switch(

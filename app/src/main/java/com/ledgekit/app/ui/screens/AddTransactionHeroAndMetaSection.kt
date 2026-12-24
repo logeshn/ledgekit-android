@@ -122,7 +122,7 @@ internal fun AddTransactionTopBar(
                     Text(
                         "Quick",
                         color = EditSheetPalette.Cobalt,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -255,7 +255,7 @@ internal fun AddTransactionHeroCard(
                 Text(
                     text = typeLabel,
                     color = typeColor,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Row(
@@ -307,7 +307,7 @@ internal fun AddTransactionHeroCard(
                             .background(badgeBg)
                     ) {
                         when {
-                            txType == TxType.TRANSFER -> Text("🔁", fontSize = 22.sp)
+                            txType == TxType.TRANSFER -> Text("🔁", fontSize = 24.sp)
                             categorySelected && selCat != null -> {
                                 CategoryIconBadge(
                                     iconKey = selCat.iconKey,
@@ -319,7 +319,7 @@ internal fun AddTransactionHeroCard(
                                     isIncome = selCat.isIncome
                                 )
                             }
-                            else -> Text("🏷️", fontSize = 22.sp)
+                            else -> Text("🏷️", fontSize = 24.sp)
                         }
                     }
 
@@ -363,7 +363,7 @@ internal fun AddTransactionHeroCard(
                             Text(
                                 text = "Change",
                                 color = EditSheetPalette.Cobalt,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Icon(
@@ -424,7 +424,7 @@ internal fun AddTransactionDateTimeRow(
                 Text(
                     text = dateLabel,
                     color = ink,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -461,14 +461,14 @@ internal fun AddTransactionDateTimeRow(
                     Text(
                         text = hourMin,
                         color = ink,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         style = TextStyle(fontFeatureSettings = "tnum")
                     )
                     Text(
                         text = amPm,
                         color = muted,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
                     )
                 }

@@ -146,7 +146,7 @@ internal fun StatementMultiTagSection(
                 Text(
                     text = "${activeTags.size} tag(s)",
                     color = cs.textInfo,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -198,7 +198,7 @@ internal fun StatementMultiTagSection(
             OutlinedTextField(
                 value = tagInput,
                 onValueChange = { tagInput = it },
-                placeholder = { Text("Add tags (e.g. karur, friends)", fontSize = 13.sp) },
+                placeholder = { Text("Add tags (e.g. karur, friends)", fontSize = 14.sp) },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.weight(1f),
@@ -241,7 +241,7 @@ internal fun StatementMultiTagSection(
                         Text(
                             text = "+ #$tag",
                             color = cs.textSecondary,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
@@ -352,7 +352,7 @@ internal fun SplitStatementItemDialog(
                     Text(
                         text = item.editedTitle,
                         color = cs.textSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -365,7 +365,7 @@ internal fun SplitStatementItemDialog(
                         text = Money.format(Money.fromPaise(totalPaise), currencySymbol),
                         color = cs.textInfo,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
@@ -544,7 +544,7 @@ internal fun SplitStatementItemDialog(
                                                 Text(
                                                     text = sug.title,
                                                     color = cs.textInfo,
-                                                    fontSize = 11.5.sp,
+                                                    fontSize = 12.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     maxLines = 1
                                                 )
@@ -585,7 +585,7 @@ internal fun SplitStatementItemDialog(
                                     Text(
                                         text = if (!parentName.isNullOrBlank()) "$parentName › ${cat.name}" else cat?.name ?: "Category",
                                         color = cs.textPrimary,
-                                        fontSize = 13.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f),
                                         maxLines = 1,
@@ -683,7 +683,7 @@ internal fun SplitStatementItemDialog(
                                                 Text(
                                                     text = label,
                                                     color = if (isSel) cs.textInfo else cs.textPrimary,
-                                                    fontSize = 11.5.sp,
+                                                    fontSize = 12.sp,
                                                     fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                                                     maxLines = 1
                                                 )
@@ -759,7 +759,7 @@ internal fun SplitStatementItemDialog(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Add another split part", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Add another split part", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -856,13 +856,13 @@ internal fun BulkTagStatementItemsDialog(
             Text(
                 text = "Tag $selectedCount selected transaction(s)",
                 color = cs.textPrimary,
-                fontSize = 19.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = "Pick one or more #tags to attach to all selected rows before importing.",
                 color = cs.textSecondary,
-                fontSize = 12.5.sp
+                fontSize = 12.sp
             )
 
             Row(
@@ -873,7 +873,7 @@ internal fun BulkTagStatementItemsDialog(
                 OutlinedTextField(
                     value = customInput,
                     onValueChange = { customInput = it },
-                    placeholder = { Text("New tag(s), e.g. karur, trip", fontSize = 13.sp) },
+                    placeholder = { Text("New tag(s), e.g. karur, trip", fontSize = 14.sp) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f),

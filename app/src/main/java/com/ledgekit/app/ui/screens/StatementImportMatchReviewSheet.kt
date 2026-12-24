@@ -261,7 +261,7 @@ internal fun StatementImportMatchReviewSheet(
                 ) {
                     Icon(Icons.Default.AddCircleOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text("Add New", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Add New", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
                 OutlinedButton(
                     onClick = onIgnoreNew,
@@ -274,7 +274,7 @@ internal fun StatementImportMatchReviewSheet(
                 ) {
                     Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text("Ignore New", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Ignore New", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
             }
         }
@@ -339,7 +339,7 @@ private fun MatchComparisonCard(
                 Text(
                     text = amountText,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     color = amountColor
                 )
             }

@@ -202,7 +202,7 @@ internal fun StatementImportEmptyView(
                     Text(
                         text = "Choose statement file",
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp
+                        fontSize = 14.sp
                     )
                 }
 
@@ -597,7 +597,7 @@ internal fun StatementCandidateRow(
                         ) {
                             Text(
                                 text = if (canReviewMatch) "Review" else item.matchStatus.label,
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = statusColor,
                                 maxLines = 1,
@@ -758,7 +758,7 @@ internal fun GmailScanDialog(
                             ) {
                                 Text(
                                     text = label,
-                                    fontSize = 12.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     color = if (isSelected) Color.White else cs.textSecondary,
                                     maxLines = 1,

@@ -354,7 +354,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             Text(
                                 text = "Spend by Platform",
                                 color = LedgeKitDesign.colors.textPrimary,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             byPlatform.take(4).forEachIndexed { idx, (plat, cnt, spend) ->
@@ -784,7 +784,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search restaurant or dish...", fontSize = 13.sp) },
+                    placeholder = { Text("Search restaurant or dish...", fontSize = 14.sp) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
@@ -801,7 +801,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         text = if (orders.isEmpty()) "No orders captured yet. Switch to 'Capture', sign in once, and tap 'Fetch All Orders'."
                         else "No orders match your filter.",
                         color = LedgeKitDesign.colors.textSecondary,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         modifier = Modifier.padding(16.dp)
                     )
                 }
@@ -872,7 +872,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         Text(
                             text = formatINR(o.amount),
                             color = LedgeKitDesign.colors.textError,
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }

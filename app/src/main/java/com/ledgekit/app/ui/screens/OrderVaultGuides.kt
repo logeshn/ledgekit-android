@@ -227,7 +227,7 @@ private fun VaultGuideStepRow(step: String, title: String, body: String) {
             }
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Text(body, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, lineHeight = 15.sp)
         }
     }
@@ -296,7 +296,7 @@ internal fun AnalyzeReadyCoachmark(
                             Text(
                                 text = if (newCount > 0) "Fetch Complete! (+$newCount new)" else "Fetch Complete!",
                                 color = LedgeKitDesign.colors.textSuccess,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -571,13 +571,13 @@ internal fun OrdersSyncWalkthroughOverlay(
                             Text(
                                 text = current.title,
                                 color = LedgeKitDesign.colors.textPrimary,
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = current.whatItDoes,
                                 color = LedgeKitDesign.colors.textSecondary,
-                                fontSize = 12.5.sp,
+                                fontSize = 12.sp,
                                 lineHeight = 18.sp
                             )
 
@@ -590,7 +590,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                 Text(
                                     text = "Tip: ${current.tip}",
                                     color = LedgeKitDesign.colors.textInfo,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.sp,
                                     lineHeight = 16.sp,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                 )
@@ -672,14 +672,14 @@ internal fun OrdersSyncWalkthroughOverlay(
                                         Text(
                                             text = "${idx + 1}. ${step.badgeLabel}",
                                             color = LedgeKitDesign.colors.textPrimary,
-                                            fontSize = 12.5.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                     Text(
                                         text = step.whatItDoes,
                                         color = LedgeKitDesign.colors.textSecondary,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.sp,
                                         lineHeight = 16.sp
                                     )
                                 }
