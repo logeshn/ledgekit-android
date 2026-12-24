@@ -58,6 +58,7 @@ import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.util.Locale
 import kotlin.math.abs
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 @Composable
 internal fun WeightTrendChart(
@@ -427,7 +428,8 @@ internal fun WeightBackupStatusCard(
                     TextButton(
                         onClick = onBackupDriveNow,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        modifier = Modifier.height(30.dp)
+                        modifier = Modifier.height(30.dp),
+                        colors = ledgeKitTextButtonColors()
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.CloudUpload,

@@ -68,6 +68,7 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 /** Strict calculator expression evaluator delegated to [AmountInputHelper]. */
 internal fun evaluateCalcExpression(expr: String): Double? =
@@ -690,13 +691,14 @@ fun AddTransactionSheet(
                                 showDeleteConfirm = false
                                 onDeleteTx(initialTx)
                                 onDismiss()
-                            }
+                            },
+                            colors = ledgeKitTextButtonColors()
                         ) {
                             Text("Delete", color = EditSheetPalette.ExpenseRed, fontWeight = FontWeight.Bold)
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showDeleteConfirm = false }) {
+                        TextButton(onClick = { showDeleteConfirm = false }, colors = ledgeKitTextButtonColors()) {
                             Text("Cancel")
                         }
                     }

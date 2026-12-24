@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 
 @Composable
 fun FingerprintLockScreen(
@@ -153,7 +154,8 @@ fun StartupCrashRecoveryScreen(errorTrace: String) {
                     Toast.makeText(ctx, "Copied error trace", Toast.LENGTH_SHORT).show()
                 },
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                colors = ledgeKitPrimaryButtonColors()
             ) {
                 Icon(Icons.Default.ContentCopy, contentDescription = null)
                 Spacer(Modifier.width(8.dp))

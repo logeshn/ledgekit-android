@@ -57,6 +57,9 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.abs
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 private data class SplitGroupPreset(
     val icon: String,
@@ -462,7 +465,8 @@ internal fun CreateSplitGroupDialog(
                     border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .height(48.dp),
+                    colors = ledgeKitOutlinedButtonColors()
                 ) {
                     Text("Cancel", fontWeight = FontWeight.Bold, color = LedgeKitDesign.colors.textSecondary)
                 }
@@ -491,7 +495,8 @@ internal fun CreateSplitGroupDialog(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .weight(1.7f)
-                        .height(48.dp)
+                        .height(48.dp),
+                    colors = ledgeKitPrimaryButtonColors()
                 ) {
                     val label = if (canCreate) {
                         "Create · $effectiveMemberCount people"
@@ -545,13 +550,14 @@ internal fun AddPersonToGroupDialog(
                             Toast.makeText(context, "$clean is already in this group", Toast.LENGTH_SHORT).show()
                         else -> onAddPerson(clean)
                     }
-                }
+                },
+                colors = ledgeKitPrimaryButtonColors()
             ) {
                 Text("Add Person")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
         }
     )
 }
@@ -984,13 +990,14 @@ internal fun AddSplitExpenseDialog(
                             )
                         }
                     }
-                }
+                },
+                colors = ledgeKitPrimaryButtonColors()
             ) {
                 Text("Add")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
         }
     )
 }
@@ -1066,12 +1073,12 @@ internal fun SettleTransferDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(syncToWallet && involvesYou, chosenWalletId) }) {
+            Button(onClick = { onConfirm(syncToWallet && involvesYou, chosenWalletId) }, colors = ledgeKitPrimaryButtonColors()) {
                 Text("Confirm Settlement")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
         }
     )
 }
@@ -1218,7 +1225,8 @@ internal fun ShareSplitDialog(
                         cm.setPrimaryClip(ClipData.newPlainText("LedgeKit Split Link", snapshotShareUrl))
                         Toast.makeText(context, "Offline snapshot link copied!", Toast.LENGTH_SHORT).show()
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ledgeKitOutlinedButtonColors()
                 ) {
                     Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
@@ -1249,7 +1257,8 @@ internal fun ShareSplitDialog(
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ledgeKitOutlinedButtonColors()
                 ) {
                     Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
@@ -1258,7 +1267,7 @@ internal fun ShareSplitDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Done") }
         }
     )
 }
@@ -1304,13 +1313,14 @@ internal fun ImportSplitLinkDialog(
                     } else {
                         onImport(decoded)
                     }
-                }
+                },
+                colors = ledgeKitPrimaryButtonColors()
             ) {
                 Text("Import")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
         }
     )
 }

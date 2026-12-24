@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.FeatureFlagsStore
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 
 @Composable
 internal fun SettingsFeatureModulesCard(
@@ -186,7 +187,8 @@ internal fun SettingsFeatureModulesCard(
                         Toast.makeText(ctx, "OrderVault WebView cookies & storage cleared", Toast.LENGTH_SHORT).show()
                     }
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                colors = ledgeKitOutlinedButtonColors()
             ) {
                 Text("Clear OrderVault WebView Cookies & Cache", fontSize = 12.sp)
             }

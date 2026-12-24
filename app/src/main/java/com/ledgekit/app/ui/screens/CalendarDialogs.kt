@@ -58,6 +58,7 @@ import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.util.Locale
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -140,7 +141,8 @@ internal fun CalendarCategoryFilterDialog(
                         onClick = {
                             onSelectCategory(null)
                             onDismiss()
-                        }
+                        },
+                        colors = ledgeKitTextButtonColors()
                     ) {
                         Text("Clear", color = cs.actionPrimary, fontWeight = FontWeight.Bold)
                     }
@@ -425,7 +427,7 @@ internal fun CalendarBulkCategoryDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", color = cs.actionPrimary) }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel", color = cs.actionPrimary) }
         }
     )
 }
@@ -453,7 +455,7 @@ internal fun CalendarBulkDeleteDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", color = cs.textSecondary) }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel", color = cs.textSecondary) }
         }
     )
 }

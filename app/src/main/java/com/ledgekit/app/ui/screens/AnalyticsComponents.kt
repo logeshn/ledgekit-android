@@ -39,6 +39,7 @@ import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlin.math.roundToInt
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 enum class InsightRange(val label: String, val days: Int?) {
     THIS_MONTH("This Month", null),
@@ -381,7 +382,7 @@ internal fun InlineTxDrillDown(
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = cs.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                TextButton(onClick = onHide, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(24.dp)) {
+                TextButton(onClick = onHide, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(24.dp), colors = ledgeKitTextButtonColors()) {
                     Icon(Icons.Default.Close, contentDescription = "Hide", tint = cs.textSecondary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Hide", fontSize = 11.sp, color = cs.textSecondary)

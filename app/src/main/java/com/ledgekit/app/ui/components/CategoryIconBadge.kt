@@ -171,7 +171,8 @@ internal fun CategoryIconPickerSection(
             if (selectedPackIconId != null || customEmoji.isNotEmpty()) {
                 TextButton(
                     onClick = onResetAuto,
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                    colors = ledgeKitTextButtonColors()
                 ) {
                     Text("Reset Auto", fontSize = 11.sp)
                 }

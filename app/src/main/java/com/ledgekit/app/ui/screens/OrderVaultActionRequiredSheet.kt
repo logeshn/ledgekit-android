@@ -24,6 +24,9 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.data.DateTimeFormatters
 import java.util.Locale
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -203,7 +206,7 @@ internal fun OrderVaultActionRequiredSheet(
                                                     onMergeOrdersIntoTx(cm.orders, tx) { msg ->
                                                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                                     }
-                                                }) {
+                                                }, colors = ledgeKitTextButtonColors()) {
                                                     Text(
                                                         if (cm.orders.size > 1) "Merge ${cm.orders.size}" else "Merge Note",
                                                         fontSize = 11.sp,
@@ -242,7 +245,8 @@ internal fun OrderVaultActionRequiredSheet(
                                                     }
                                                 },
                                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                                modifier = Modifier.height(26.dp)
+                                                modifier = Modifier.height(26.dp),
+                                                colors = ledgeKitTextButtonColors()
                                             ) {
                                                 Text(
                                                     if (showAllForDay) {
@@ -291,7 +295,7 @@ internal fun OrderVaultActionRequiredSheet(
                                                     onMergeOrderIntoTx(o, tx) { msg ->
                                                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                                     }
-                                                }) {
+                                                }, colors = ledgeKitTextButtonColors()) {
                                                     Text(if (linkedCount > 0) "Append" else "Merge Note", fontSize = 11.sp)
                                                 }
                                             }
@@ -310,7 +314,8 @@ internal fun OrderVaultActionRequiredSheet(
                                         onClick = {
                                             onImportToLedger(listOf(o), syncWalletId, if (smartCategoryEnabled) null else syncCategoryId, false)
                                         },
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier.weight(1f),
+                                        colors = ledgeKitPrimaryButtonColors()
                                     ) {
                                         Text("Add New", fontSize = 12.sp)
                                     }
@@ -318,7 +323,8 @@ internal fun OrderVaultActionRequiredSheet(
                                         onClick = {
                                             onDismissOrder(o.id)
                                         },
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier.weight(1f),
+                                        colors = ledgeKitOutlinedButtonColors()
                                     ) {
                                         Text("Dismiss", fontSize = 12.sp)
                                     }

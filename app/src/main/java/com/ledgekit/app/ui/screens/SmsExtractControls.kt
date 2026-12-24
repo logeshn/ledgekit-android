@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.SmsTimeRange
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 
 /**
  * Compact scanner card shown on the empty Extract view.
@@ -114,7 +116,8 @@ internal fun SmsInboxScannerCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp),
-                shape = RoundedCornerShape(999.dp)
+                shape = RoundedCornerShape(999.dp),
+                colors = ledgeKitPrimaryButtonColors()
             ) {
                 Icon(Icons.Default.Sms, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
@@ -653,7 +656,8 @@ internal fun FilteredEmptyCard(onResetFilters: () -> Unit) {
             OutlinedButton(
                 onClick = onResetFilters,
                 shape = RoundedCornerShape(999.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                colors = ledgeKitOutlinedButtonColors()
             ) {
                 Text("Reset filters", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }

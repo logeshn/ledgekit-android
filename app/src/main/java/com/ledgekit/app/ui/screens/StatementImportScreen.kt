@@ -85,6 +85,7 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 
 private enum class StatementFilter(val label: String) {
     ALL("All"),
@@ -672,7 +673,8 @@ fun StatementImportScreen(
                                         ).show()
                                     }
                                 }
-                            }
+                            },
+                            colors = ledgeKitPrimaryButtonColors()
                         ) {
                             Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))

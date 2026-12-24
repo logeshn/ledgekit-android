@@ -66,6 +66,8 @@ import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.formatShortDate
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -183,7 +185,7 @@ internal fun SettingsQuickDrawerSheet(
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     if (!tx.isPaid) {
-                                        TextButton(onClick = { onMarkTxPaid(tx) }) { Text("Pay", fontSize = 11.sp) }
+                                        TextButton(onClick = { onMarkTxPaid(tx) }, colors = ledgeKitTextButtonColors()) { Text("Pay", fontSize = 11.sp) }
                                     }
                                     Text(formatINR(tx.amount), fontWeight = FontWeight.Bold, color = cs.textPrimary)
                                 }
@@ -228,11 +230,12 @@ internal fun SettingsEditNameDialog(
         confirmButton = {
             Button(
                 enabled = draftName.trim().isNotEmpty(),
-                onClick = { onSave(draftName.trim()) }
+                onClick = { onSave(draftName.trim()) },
+                colors = ledgeKitPrimaryButtonColors()
             ) { Text("Save") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
         }
     )
 }
@@ -273,9 +276,9 @@ internal fun SettingsMergeCategoriesDialog(
                     onMerge(fromId, toId)
                     onDismiss()
                 }
-            }) { Text("Merge") }
+            }, colors = ledgeKitPrimaryButtonColors()) { Text("Merge") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") } }
     )
 }
 
@@ -325,7 +328,7 @@ internal fun SettingsCurrencyPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Close") }
         }
     )
 }
@@ -389,7 +392,8 @@ internal fun SettingsFxTableDialog(
                     onRatesUpdated()
                     onDismiss()
                     Toast.makeText(ctx, "Offline FX rates saved ✓", Toast.LENGTH_SHORT).show()
-                }
+                },
+                colors = ledgeKitPrimaryButtonColors()
             ) { Text("Save") }
         },
         dismissButton = {
@@ -399,9 +403,10 @@ internal fun SettingsFxTableDialog(
                         FxRateStore.resetCustomRates(ctx)
                         onRatesUpdated()
                         Toast.makeText(ctx, "FX rates reset to defaults", Toast.LENGTH_SHORT).show()
-                    }
+                    },
+                    colors = ledgeKitTextButtonColors()
                 ) { Text("Reset") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
             }
         }
     )
@@ -460,7 +465,8 @@ internal fun SettingsBackupPassphraseDialog(
                             onPassphraseChanged(false)
                             onDismiss()
                             Toast.makeText(ctx, "Cloud backup passphrase cleared", Toast.LENGTH_SHORT).show()
-                        }
+                        },
+                        colors = ledgeKitTextButtonColors()
                     ) {
                         Text("Disable & Clear Saved Passphrase", color = Color(0xFFEF4444))
                     }
@@ -486,11 +492,12 @@ internal fun SettingsBackupPassphraseDialog(
                             }
                         }
                     }
-                }
+                },
+                colors = ledgeKitPrimaryButtonColors()
             ) { Text("Save") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
         }
     )
 }
@@ -514,8 +521,8 @@ internal fun SettingsConfirmRestoreDialog(
             Button(onClick = {
                 onDismiss()
                 onConfirm()
-            }) { Text(confirmLabel) }
+            }, colors = ledgeKitPrimaryButtonColors()) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") } }
     )
 }

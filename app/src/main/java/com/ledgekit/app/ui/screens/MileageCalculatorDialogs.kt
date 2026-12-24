@@ -85,6 +85,7 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.util.Locale
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 
 internal data class MileagePalette(
     val bg: Color,
@@ -725,7 +726,8 @@ internal fun LogFuelFillDialog(
                         border = BorderStroke(1.dp, pal.bd),
                         modifier = Modifier
                             .weight(1f)
-                            .height(52.dp)
+                            .height(52.dp),
+                        colors = ledgeKitOutlinedButtonColors()
                     ) {
                         Text(
                             text = "Cancel",

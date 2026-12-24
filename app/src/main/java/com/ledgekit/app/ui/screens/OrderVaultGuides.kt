@@ -42,6 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 @Composable
 internal fun UpwardPointerTriangle(
@@ -182,7 +184,8 @@ internal fun OrderVaultGuideOverlay(
                         OutlinedButton(
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f),
-                            border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary)
+                            border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
+                            colors = ledgeKitOutlinedButtonColors()
                         ) {
                             Text("Got it", color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
@@ -314,7 +317,8 @@ internal fun AnalyzeReadyCoachmark(
                     ) {
                         TextButton(
                             onClick = onDismiss,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            colors = ledgeKitTextButtonColors()
                         ) {
                             Text("Later", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
                         }
@@ -598,7 +602,8 @@ internal fun OrdersSyncWalkthroughOverlay(
                                 if (stepIndex > 0) stepIndex-- else onDismiss()
                             },
                             modifier = Modifier.weight(1f),
-                            border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary)
+                            border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
+                            colors = ledgeKitOutlinedButtonColors()
                         ) {
                             Text(
                                 text = if (stepIndex > 0) "← Back" else "Skip",

@@ -65,6 +65,8 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 private val HeroGradStart = Color(0xFF4B68F5)
 private val HeroGradMid = Color(0xFF3A54E5)
@@ -2035,7 +2037,7 @@ private fun HowMileageCalculatedDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    TextButton(onClick = onToggleExclude) {
+                    TextButton(onClick = onToggleExclude, colors = ledgeKitTextButtonColors()) {
                         Text(
                             text = if (lap.isExcluded) "Include in avg" else "Exclude from avg",
                             color = if (lap.isExcluded) cs.textSuccess else cs.textSecondary,
@@ -2525,7 +2527,8 @@ internal fun AddReserveLabEventDialog(
                     OutlinedButton(
                         onClick = onDismiss,
                         shape = RoundedCornerShape(13.dp),
-                        modifier = Modifier.weight(0.75f).height(44.dp)
+                        modifier = Modifier.weight(0.75f).height(44.dp),
+                        colors = ledgeKitOutlinedButtonColors()
                     ) {
                         Text("Cancel", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }

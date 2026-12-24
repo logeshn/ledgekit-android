@@ -52,6 +52,8 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.time.YearMonth
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 @Composable
 internal fun BackupHubSheetHeader(
@@ -239,7 +241,8 @@ internal fun BackupHubContent(
                     onClick = onBackupDriveJson,
                     shape = RoundedCornerShape(15.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    colors = ledgeKitPrimaryButtonColors()
                 ) {
                     Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
@@ -516,7 +519,8 @@ internal fun BackupHubContent(
                 }
                 TextButton(
                     enabled = !isExportingPdf,
-                    onClick = onOpenStatementExportOptions
+                    onClick = onOpenStatementExportOptions,
+                    colors = ledgeKitTextButtonColors()
                 ) {
                     Text("Options", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }

@@ -49,6 +49,7 @@ import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.util.Locale
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -323,7 +324,8 @@ internal fun PersonProfileDialog(
             if (canDelete) {
                 TextButton(
                     onClick = onDelete,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    colors = ledgeKitTextButtonColors()
                 ) {
                     Text(
                         text = "Delete profile",

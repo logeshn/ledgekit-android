@@ -45,6 +45,7 @@ import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -297,7 +298,8 @@ fun TransactionRow(
                     TextButton(
                         onClick = onDelete,
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                        modifier = Modifier.height(24.dp)
+                        modifier = Modifier.height(24.dp),
+                        colors = ledgeKitTextButtonColors()
                     ) {
                         Text("Delete", fontSize = 11.sp, color = cs.textSecondary)
                     }

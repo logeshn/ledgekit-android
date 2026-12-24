@@ -58,6 +58,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicReference
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -222,7 +225,7 @@ internal fun OrderVaultAccountProfilesSheet(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        TextButton(onClick = { forceShowSaveForm = true }) {
+                        TextButton(onClick = { forceShowSaveForm = true }, colors = ledgeKitTextButtonColors()) {
                             Text("Save new", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
@@ -315,7 +318,8 @@ internal fun OrderVaultAccountProfilesSheet(
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(48.dp),
+                    colors = ledgeKitPrimaryButtonColors()
                 ) {
                     Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -338,7 +342,8 @@ internal fun OrderVaultAccountProfilesSheet(
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(46.dp)
+                    .height(46.dp),
+                colors = ledgeKitOutlinedButtonColors()
             ) {
                 Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(8.dp))

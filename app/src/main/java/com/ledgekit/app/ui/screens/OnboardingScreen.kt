@@ -42,6 +42,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 private data class WalkthroughHighlight(
     val title: String,
@@ -150,7 +152,8 @@ fun OnboardingScreen(
                     onClick = {
                         keyboard?.hide()
                         onFinish(cleanedName)
-                    }
+                    },
+                    colors = ledgeKitTextButtonColors()
                 ) {
                     Text("Skip", fontWeight = FontWeight.SemiBold)
                 }
@@ -386,7 +389,8 @@ fun OnboardingScreen(
                         OutlinedButton(
                             onClick = { currentStep-- },
                             shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.weight(0.9f).height(50.dp)
+                            modifier = Modifier.weight(0.9f).height(50.dp),
+                            colors = ledgeKitOutlinedButtonColors()
                         ) {
                             Text("Back", fontWeight = FontWeight.SemiBold)
                         }

@@ -55,6 +55,8 @@ import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.effectiveAmountPaise
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import kotlin.math.abs
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -235,7 +237,8 @@ internal fun StatementImportMatchReviewSheet(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(48.dp),
+                colors = ledgeKitPrimaryButtonColors()
             ) {
                 Icon(Icons.Default.MergeType, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
@@ -253,7 +256,8 @@ internal fun StatementImportMatchReviewSheet(
                     border = BorderStroke(1.dp, LedgeKitDesign.colors.actionPrimary.copy(alpha = 0.45f)),
                     modifier = Modifier
                         .weight(1f)
-                        .height(46.dp)
+                        .height(46.dp),
+                    colors = ledgeKitOutlinedButtonColors()
                 ) {
                     Icon(Icons.Default.AddCircleOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(5.dp))

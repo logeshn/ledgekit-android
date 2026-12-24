@@ -69,6 +69,7 @@ import com.ledgekit.app.data.StatementMatchStatus
 import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -419,7 +420,7 @@ private fun StatementParseErrorBanner(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                     )
                 }
-                TextButton(onClick = onPickFile) {
+                TextButton(onClick = onPickFile, colors = ledgeKitTextButtonColors()) {
                     Text(
                         text = "Choose another file",
                         fontSize = 12.sp,
@@ -781,7 +782,7 @@ internal fun GmailScanDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) {
                 Text("Cancel", color = cs.textSecondary, fontWeight = FontWeight.SemiBold)
             }
         }

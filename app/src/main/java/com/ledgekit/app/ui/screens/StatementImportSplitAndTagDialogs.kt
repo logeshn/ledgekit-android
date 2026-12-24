@@ -72,6 +72,8 @@ import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.util.Locale
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 private val DEFAULT_SUGGESTED_TAGS = listOf("shared", "reimbursable", "friends", "family", "work", "trip")
 
@@ -398,7 +400,7 @@ internal fun SplitStatementItemDialog(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
-                    TextButton(onClick = ::splitEqually) {
+                    TextButton(onClick = ::splitEqually, colors = ledgeKitTextButtonColors()) {
                         Text("Split Equally", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -751,7 +753,8 @@ internal fun SplitStatementItemDialog(
                         )
                     },
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ledgeKitOutlinedButtonColors()
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
@@ -769,7 +772,8 @@ internal fun SplitStatementItemDialog(
                 OutlinedButton(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier.weight(1f).height(48.dp)
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    colors = ledgeKitOutlinedButtonColors()
                 ) {
                     Text("Cancel", fontWeight = FontWeight.SemiBold)
                 }
@@ -952,7 +956,8 @@ internal fun BulkTagStatementItemsDialog(
                 OutlinedButton(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier.weight(1f).height(48.dp)
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    colors = ledgeKitOutlinedButtonColors()
                 ) {
                     Text("Cancel", fontWeight = FontWeight.SemiBold)
                 }

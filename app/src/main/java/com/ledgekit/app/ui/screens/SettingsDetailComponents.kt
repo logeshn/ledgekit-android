@@ -46,6 +46,8 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.viewmodel.FinanceUiState
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 
 @Composable
@@ -380,7 +382,7 @@ internal fun EditDataDetailContent(
                         onAddAssociatedTitle(newTitle.trim(), selectedCatId, false)
                         newTitle = ""
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Save Auto-Title Rule") }
+                }, modifier = Modifier.fillMaxWidth(), colors = ledgeKitPrimaryButtonColors()) { Text("Save Auto-Title Rule") }
                 LazyColumn(modifier = Modifier.heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(state.associatedTitles, key = { "at_${it.id}" }) { a ->
                         Card(shape = RoundedCornerShape(12.dp)) {
@@ -413,7 +415,7 @@ internal fun EditDataDetailContent(
                             onAddBudget(bName.trim(), amt, null, 0xFF10B981L)
                             bName = ""; bLimit = ""
                         }
-                    }) { Text("Add") }
+                    }, colors = ledgeKitPrimaryButtonColors()) { Text("Add") }
                 }
                 LazyColumn(modifier = Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.budgets, key = { "eb_${it.id}" }) { b ->
@@ -447,7 +449,7 @@ internal fun EditDataDetailContent(
                             onAddGoal(gName.trim(), amt, 0.0, 0xFF3B82F6L)
                             gName = ""; gTarget = ""
                         }
-                    }) { Text("Add") }
+                    }, colors = ledgeKitPrimaryButtonColors()) { Text("Add") }
                 }
                 LazyColumn(modifier = Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.goals, key = { "eg_${it.id}" }) { g ->
@@ -516,13 +518,14 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
         }
     }
 
+    val terminalCs = LedgeKitDesign.colors
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Color(0xFF0A0D12)
+            color = terminalCs.background
         ) {
             Column(
                 modifier = Modifier
@@ -540,9 +543,9 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = ">_ LedgeKit Terminal",
-                            color = Color(0xFF22C55E),
+                            color = terminalCs.textSuccess,
                             fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = 16.sp
                         )
                         Text(
@@ -564,8 +567,8 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                 cm?.setPrimaryClip(ClipData.newPlainText("LedgeKit Logs", text))
                                 Toast.makeText(ctx, "Copied ${allLogs.size} log lines", Toast.LENGTH_SHORT).show()
                             }
-                        }) {
-                            Text("Copy", color = Color(0xFF38BDF8), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                        }, colors = ledgeKitTextButtonColors()) {
+                            Text("Copy", color = terminalCs.textInfo, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                         }
                         TextButton(onClick = {
                             if (levelFilter == "CRASH") {
@@ -575,8 +578,8 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                             } else {
                                 AppLogger.clear()
                             }
-                        }) {
-                            Text("Clear", color = Color(0xFFF59E0B), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                        }, colors = ledgeKitTextButtonColors()) {
+                            Text("Clear", color = terminalCs.textWarning, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                         }
                         IconButton(onClick = onDismiss) {
                             Icon(Icons.Default.Close, contentDescription = "Close Terminal", tint = LedgeKitDesign.colors.textPrimary)
@@ -592,7 +595,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                             "Filter logs (e.g. instamart, zepto, swiggy, keys)...",
                             fontFamily = FontFamily.Monospace,
                             fontSize = 12.sp,
-                            color = Color(0xFF64748B)
+                            color = terminalCs.textTertiary
                         )
                     },
                     singleLine = true,
@@ -620,7 +623,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                     chipLabel,
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 11.sp,
-                                    color = if (f == "CRASH" && !lastCrash.isNullOrBlank()) Color(0xFFEF4444) else Color.Unspecified
+                                    color = if (f == "CRASH" && !lastCrash.isNullOrBlank()) terminalCs.textError else Color.Unspecified
                                 )
                             }
                         )

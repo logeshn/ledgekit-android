@@ -61,6 +61,8 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import java.util.*
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -925,7 +927,8 @@ fun CalendarScreen(
                             selectedTxIds = if (selectedTxIds.size == displayedTxs.size) emptySet()
                             else displayedTxs.map { it.id }.toSet()
                         },
-                        contentPadding = PaddingValues(horizontal = 6.dp)
+                        contentPadding = PaddingValues(horizontal = 6.dp),
+                        colors = ledgeKitTextButtonColors()
                     ) {
                         Text(
                             if (selectedTxIds.size == displayedTxs.size && displayedTxs.isNotEmpty()) "Clear" else "All (${displayedTxs.size})",
@@ -948,7 +951,8 @@ fun CalendarScreen(
                             enabled = selectedList.isNotEmpty(),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.6f)),
-                            modifier = Modifier.height(34.dp)
+                            modifier = Modifier.height(34.dp),
+                            colors = ledgeKitOutlinedButtonColors()
                         ) {
                             Icon(Icons.Default.Delete, contentDescription = null, tint = LedgeKitDesign.colors.textError, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
@@ -989,7 +993,8 @@ fun CalendarScreen(
                             onRestoreTx(deleted)
                             recentlyDeletedTx = null
                         },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        colors = ledgeKitTextButtonColors()
                     ) {
                         Text("UNDO", color = LedgeKitDesign.colors.textSuccess, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                     }

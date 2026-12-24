@@ -65,6 +65,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -563,7 +565,8 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             onClick = { onShowConfirmRemoveSynced() },
                             shape = RoundedCornerShape(10.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.weight(1f).height(38.dp)
+                            modifier = Modifier.weight(1f).height(38.dp),
+                            colors = ledgeKitOutlinedButtonColors()
                         ) {
                             Icon(Icons.Default.Delete, contentDescription = null, tint = LedgeKitDesign.colors.textError, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(5.dp))
@@ -589,7 +592,8 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             TextButton(
                                 onClick = { onSelectedOrderIdsChange(filteredUnsynced.map { it.id }.toSet()) },
                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                modifier = Modifier.height(26.dp)
+                                modifier = Modifier.height(26.dp),
+                                colors = ledgeKitTextButtonColors()
                             ) {
                                 Text("Select All (${filteredUnsynced.size})", fontSize = 11.sp)
                             }
@@ -597,7 +601,8 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 TextButton(
                                     onClick = { onSelectedOrderIdsChange(emptySet()) },
                                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                    modifier = Modifier.height(26.dp)
+                                    modifier = Modifier.height(26.dp),
+                                    colors = ledgeKitTextButtonColors()
                                 ) {
                                     Text("Clear", fontSize = 11.sp, color = LedgeKitDesign.colors.textError)
                                 }
@@ -640,7 +645,8 @@ internal fun OrderVaultOrdersAndSyncPanel(
                     OutlinedButton(
                         onClick = { onShowConfirmClearVault() },
                         enabled = orders.isNotEmpty(),
-                        contentPadding = PaddingValues(horizontal = 12.dp)
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        colors = ledgeKitOutlinedButtonColors()
                     ) {
                         Icon(Icons.Default.Delete, contentDescription = "Clear", tint = LedgeKitDesign.colors.textError, modifier = Modifier.size(16.dp))
                     }

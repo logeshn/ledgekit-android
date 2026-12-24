@@ -61,6 +61,8 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 @Composable
 fun BudgetsGoalsScreen(
@@ -474,9 +476,9 @@ fun BudgetsGoalsScreen(
                         onAddBudget(name.trim(), amt, selectedCategoryId, 0xFF10B981)
                         showBudgetDialog = false
                     }
-                }) { Text("Save") }
+                }, colors = ledgeKitPrimaryButtonColors()) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { showBudgetDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showBudgetDialog = false }, colors = ledgeKitTextButtonColors()) { Text("Cancel") } }
         )
     }
 
@@ -513,9 +515,9 @@ fun BudgetsGoalsScreen(
                         onAddGoal(name.trim(), amt, 0.0, 0xFF3B82F6)
                         showGoalDialog = false
                     }
-                }) { Text("Save") }
+                }, colors = ledgeKitPrimaryButtonColors()) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { showGoalDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showGoalDialog = false }, colors = ledgeKitTextButtonColors()) { Text("Cancel") } }
         )
     }
 }

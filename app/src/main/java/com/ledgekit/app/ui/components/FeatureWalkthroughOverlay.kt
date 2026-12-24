@@ -348,7 +348,8 @@ fun FeatureWalkthroughDialog(
                                 }
                             },
                             enabled = currentIdx > 0,
-                            border = BorderStroke(1.dp, cs.borderPrimary)
+                            border = BorderStroke(1.dp, cs.borderPrimary),
+                            colors = ledgeKitOutlinedButtonColors()
                         ) {
                             Text(
                                 text = "Previous",

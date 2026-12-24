@@ -53,6 +53,7 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 
 data class StatementExportOptions(
     val yearMonth: YearMonth,
@@ -252,7 +253,8 @@ internal fun StatementExportOptionsDialog(
                 OutlinedButton(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier.weight(1f).height(48.dp)
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    colors = ledgeKitOutlinedButtonColors()
                 ) {
                     Text("Cancel", fontWeight = FontWeight.SemiBold)
                 }

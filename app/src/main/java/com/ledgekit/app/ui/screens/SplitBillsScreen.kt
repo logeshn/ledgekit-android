@@ -53,6 +53,8 @@ import com.ledgekit.app.ui.components.WalkthroughStep
 import com.ledgekit.app.data.DateTimeFormatters
 import java.util.Locale
 import kotlin.math.abs
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -249,7 +251,7 @@ fun SplitBillsScreen(
                                 color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 13.sp
                             )
-                            Button(onClick = { showCreateGroupDialog = true }) {
+                            Button(onClick = { showCreateGroupDialog = true }, colors = ledgeKitPrimaryButtonColors()) {
                                 Text("Create First Group")
                             }
                         }
@@ -501,7 +503,8 @@ fun SplitBillsScreen(
                                                     }
                                                 },
                                                 modifier = Modifier.weight(1f),
-                                                contentPadding = PaddingValues(vertical = 6.dp)
+                                                contentPadding = PaddingValues(vertical = 6.dp),
+                                                colors = ledgeKitOutlinedButtonColors()
                                             ) {
                                                 Text("Dismiss", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
                                             }

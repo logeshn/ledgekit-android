@@ -34,6 +34,8 @@ import com.ledgekit.app.data.UpiNotificationCaptureStore
 import com.ledgekit.app.service.UpiNotificationListenerService
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 
 @Composable
 internal fun UpiNotificationCaptureBanner(
@@ -118,7 +120,8 @@ internal fun UpiNotificationCaptureBanner(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ledgeKitOutlinedButtonColors()
                 ) {
                     Text("Enable Notification Access", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -134,13 +137,15 @@ internal fun UpiNotificationCaptureBanner(
                             onLoadPendingEntries(entries, ids)
                         },
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ledgeKitPrimaryButtonColors()
                     ) {
                         Text("Review Pending (${pending.size})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                     OutlinedButton(
                         onClick = { UpiNotificationCaptureStore.clearAll(ctx) },
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ledgeKitOutlinedButtonColors()
                     ) {
                         Text("Clear", fontSize = 12.sp)
                     }

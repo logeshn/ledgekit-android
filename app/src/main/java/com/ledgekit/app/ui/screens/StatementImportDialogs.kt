@@ -83,6 +83,9 @@ import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 @Composable
 internal fun PasteStatementTextDialog(
@@ -118,13 +121,14 @@ internal fun PasteStatementTextDialog(
         confirmButton = {
             Button(
                 enabled = text.isNotBlank(),
-                onClick = { onParse(text) }
+                onClick = { onParse(text) },
+                colors = ledgeKitPrimaryButtonColors()
             ) {
                 Text("Parse")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
         }
     )
 }
@@ -172,13 +176,14 @@ internal fun PdfPasswordPromptDialog(
         confirmButton = {
             Button(
                 enabled = password.isNotEmpty(),
-                onClick = { onSubmit(password) }
+                onClick = { onSubmit(password) },
+                colors = ledgeKitPrimaryButtonColors()
             ) {
                 Text("Unlock")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
         }
     )
 }
@@ -419,7 +424,8 @@ internal fun EditStatementItemDialog(
                         onClick = onSplitRequest,
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.2.dp, cs.actionPrimary.copy(alpha = 0.55f)),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ledgeKitOutlinedButtonColors()
                     ) {
                         Icon(
                             Icons.Default.CallSplit,
@@ -815,7 +821,8 @@ internal fun EditStatementItemDialog(
                     border = BorderStroke(1.5.dp, cs.borderTertiary),
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp)
+                        .height(50.dp),
+                    colors = ledgeKitOutlinedButtonColors()
                 ) {
                     Text("Cancel", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
                 }

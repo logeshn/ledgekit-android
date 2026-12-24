@@ -84,6 +84,8 @@ import com.ledgekit.app.ui.theme.LedgeKitSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.util.Locale
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -399,7 +401,7 @@ fun BusinessAndNetWorthScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
-                        TextButton(onClick = { showAddKhataDialog = true }) { Text("+ Entry") }
+                        TextButton(onClick = { showAddKhataDialog = true }, colors = ledgeKitTextButtonColors()) { Text("+ Entry") }
                     }
                     MetricRow(
                         "Receivables (Customers owe you)",
@@ -453,7 +455,7 @@ fun BusinessAndNetWorthScreen(
                             }
                         }
                         if (khataSnap.khataEntries.size > 8) {
-                            TextButton(onClick = { showAllKhata = !showAllKhata }) {
+                            TextButton(onClick = { showAllKhata = !showAllKhata }, colors = ledgeKitTextButtonColors()) {
                                 Text(if (showAllKhata) "Show less" else "View all (${khataSnap.khataEntries.size})")
                             }
                         }
@@ -478,7 +480,7 @@ fun BusinessAndNetWorthScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
-                        TextButton(onClick = { showAddInventoryDialog = true }) { Text("+ Item") }
+                        TextButton(onClick = { showAddInventoryDialog = true }, colors = ledgeKitTextButtonColors()) { Text("+ Item") }
                     }
                     MetricRow(
                         "Total Stock Value (${khataSnap.inventoryItems.size} items)",
@@ -535,7 +537,7 @@ fun BusinessAndNetWorthScreen(
                             }
                         }
                         if (khataSnap.inventoryItems.size > 10) {
-                            TextButton(onClick = { showAllInventory = !showAllInventory }) {
+                            TextButton(onClick = { showAllInventory = !showAllInventory }, colors = ledgeKitTextButtonColors()) {
                                 Text(if (showAllInventory) "Show less" else "View all (${khataSnap.inventoryItems.size})")
                             }
                         }
@@ -600,9 +602,9 @@ fun BusinessAndNetWorthScreen(
                         scope.launch(Dispatchers.IO) { BusinessKhataAndInventoryStore.save(ctx, updated) }
                         showAddKhataDialog = false
                     }
-                }) { Text("Save") }
+                }, colors = ledgeKitPrimaryButtonColors()) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { showAddKhataDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showAddKhataDialog = false }, colors = ledgeKitTextButtonColors()) { Text("Cancel") } }
         )
     }
 
@@ -657,9 +659,9 @@ fun BusinessAndNetWorthScreen(
                         scope.launch(Dispatchers.IO) { BusinessKhataAndInventoryStore.save(ctx, updated) }
                         showAddInventoryDialog = false
                     }
-                }) { Text("Save") }
+                }, colors = ledgeKitPrimaryButtonColors()) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { showAddInventoryDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showAddInventoryDialog = false }, colors = ledgeKitTextButtonColors()) { Text("Cancel") } }
         )
     }
 }

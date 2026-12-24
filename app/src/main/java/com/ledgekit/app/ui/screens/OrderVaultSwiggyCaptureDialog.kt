@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.ledgekit.app.accessibility.SwiggyCaptureController
+import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 
 @Composable
 internal fun SwiggyAppCaptureDialog(
@@ -144,7 +147,8 @@ internal fun SwiggyAppCaptureDialog(
                             OutlinedButton(
                                 onClick = { SwiggyCaptureController.openAccessibilitySettings(context) },
                                 modifier = Modifier.fillMaxWidth(),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                colors = ledgeKitOutlinedButtonColors()
                             ) {
                                 Text("Open Accessibility Settings", fontSize = 11.sp)
                             }
@@ -181,14 +185,16 @@ internal fun SwiggyAppCaptureDialog(
                                 OutlinedButton(
                                     onClick = { SwiggyCaptureController.openAppInfoSettings(context) },
                                     modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    colors = ledgeKitOutlinedButtonColors()
                                 ) {
                                     Text("Open App Info", fontSize = 11.sp, maxLines = 1)
                                 }
                                 Button(
                                     onClick = { showAccessibilityDisclosure = true },
                                     modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    colors = ledgeKitPrimaryButtonColors()
                                 ) {
                                     Text("Accessibility", fontSize = 11.sp, maxLines = 1)
                                 }
@@ -232,13 +238,14 @@ internal fun SwiggyAppCaptureDialog(
                                 onClick = {
                                     showAccessibilityDisclosure = false
                                     SwiggyCaptureController.openAccessibilitySettings(context)
-                                }
+                                },
+                                colors = ledgeKitPrimaryButtonColors()
                             ) {
                                 Text("I Understand & Agree")
                             }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showAccessibilityDisclosure = false }) {
+                            TextButton(onClick = { showAccessibilityDisclosure = false }, colors = ledgeKitTextButtonColors()) {
                                 Text("Decline")
                             }
                         }
@@ -325,7 +332,7 @@ internal fun SwiggyAppCaptureDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) {
                 Text("Close", color = LedgeKitDesign.colors.textSecondary)
             }
         }
