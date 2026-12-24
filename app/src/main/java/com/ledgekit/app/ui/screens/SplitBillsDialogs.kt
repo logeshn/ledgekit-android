@@ -1,12 +1,12 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.ui.theme.D3Colors
 
 import kotlinx.coroutines.launch
-import android.app.DatePickerDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -49,7 +49,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import com.ledgekit.app.data.DateTimeFormatters
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -565,6 +564,7 @@ internal fun AddSplitExpenseDialog(
     var title by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
     var selectedDateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var showExpenseDatePicker by remember { mutableStateOf(false) }
     var paidBy by remember { mutableStateOf(group.members.firstOrNull() ?: "You") }
     var splitMode by remember { mutableStateOf(SplitMode.EQUAL) }
     var selectedMembers by remember { mutableStateOf(group.members.toSet()) }
@@ -607,6 +607,21 @@ internal fun AddSplitExpenseDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                if (showExpenseDatePicker) {
+                    LedgeKitDatePickerDialog(
+                        initialMillis = selectedDateMillis,
+                        onSelectDate = { y, m1, d ->
+                            val zone = ZoneId.systemDefault()
+                            selectedDateMillis = LocalDate.of(y, m1, d)
+                                .atTime(12, 0)
+                                .atZone(zone)
+                                .toInstant()
+                                .toEpochMilli()
+                            showExpenseDatePicker = false
+                        },
+                        onDismiss = { showExpenseDatePicker = false }
+                    )
+                }
                 // Calendar Date Picker row
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -614,23 +629,7 @@ internal fun AddSplitExpenseDialog(
                     border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
-                            val zone = ZoneId.systemDefault()
-                            val current = Instant.ofEpochMilli(selectedDateMillis).atZone(zone).toLocalDate()
-                            DatePickerDialog(
-                                context,
-                                { _, y, m, d ->
-                                    selectedDateMillis = LocalDate.of(y, m + 1, d)
-                                        .atTime(12, 0)
-                                        .atZone(zone)
-                                        .toInstant()
-                                        .toEpochMilli()
-                                },
-                                current.year,
-                                current.monthValue - 1,
-                                current.dayOfMonth
-                            ).show()
-                        }
+                        .clickable { showExpenseDatePicker = true }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),

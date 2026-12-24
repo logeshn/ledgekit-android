@@ -1,6 +1,5 @@
 package com.ledgekit.app.ui.screens
 
-import android.app.DatePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -65,7 +64,7 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.RecurringBill
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatINR
-import java.time.Instant
+import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -96,6 +95,7 @@ internal fun AddOrEditBillSheet(
     var cycle by remember { mutableStateOf(initialBill?.cycle ?: BillCycle.MONTHLY) }
     var tag by remember { mutableStateOf(initialBill?.tag ?: BillTag.EMI) }
     var nextDueMillis by remember { mutableLongStateOf(initialBill?.nextDueMillis ?: System.currentTimeMillis()) }
+    var showDueDatePicker by remember { mutableStateOf(false) }
     var remindDays by remember { mutableIntStateOf(initialBill?.remindDaysBefore ?: 2) }
     var autoLog by remember { mutableStateOf(initialBill?.autoLogToLedger ?: false) }
     var isActive by remember { mutableStateOf(initialBill?.isActive ?: true) }
@@ -390,6 +390,22 @@ internal fun AddOrEditBillSheet(
                             }
                         }
 
+                        if (showDueDatePicker) {
+                            LedgeKitDatePickerDialog(
+                                initialMillis = nextDueMillis,
+                                title = "Select Next Due Date",
+                                onSelectDate = { y, m1, d ->
+                                    val zone = ZoneId.systemDefault()
+                                    nextDueMillis = LocalDate.of(y, m1, d)
+                                        .atTime(9, 0)
+                                        .atZone(zone)
+                                        .toInstant()
+                                        .toEpochMilli()
+                                    showDueDatePicker = false
+                                },
+                                onDismiss = { showDueDatePicker = false }
+                            )
+                        }
                         Surface(
                             shape = RoundedCornerShape(18.dp),
                             color = p.bgCard,
@@ -397,23 +413,7 @@ internal fun AddOrEditBillSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(56.dp)
-                                .clickable {
-                                    val zone = ZoneId.systemDefault()
-                                    val current = Instant.ofEpochMilli(nextDueMillis).atZone(zone).toLocalDate()
-                                    DatePickerDialog(
-                                        context,
-                                        { _, y, m, d ->
-                                            nextDueMillis = LocalDate.of(y, m + 1, d)
-                                                .atTime(9, 0)
-                                                .atZone(zone)
-                                                .toInstant()
-                                                .toEpochMilli()
-                                        },
-                                        current.year,
-                                        current.monthValue - 1,
-                                        current.dayOfMonth
-                                    ).show()
-                                }
+                                .clickable { showDueDatePicker = true }
                         ) {
                             Row(
                                 modifier = Modifier

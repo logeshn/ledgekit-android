@@ -1,7 +1,5 @@
 package com.ledgekit.app.ui.screens
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -60,6 +58,8 @@ import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
+import com.ledgekit.app.ui.components.LedgeKitTimePickerDialog
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlinx.coroutines.Dispatchers
@@ -306,32 +306,15 @@ fun AddTransactionSheet(
         }
     }
 
+    var showTxDatePicker by remember { mutableStateOf(false) }
+    var showTxTimePicker by remember { mutableStateOf(false) }
+
     fun openDatePicker() {
-        val zone = ZoneId.systemDefault()
-        val zdt = Instant.ofEpochMilli(txDateMillis).atZone(zone)
-        DatePickerDialog(
-            context,
-            { _, y, m, d ->
-                txDateMillis = zdt.withYear(y).withMonth(m + 1).withDayOfMonth(d).toInstant().toEpochMilli()
-            },
-            zdt.year,
-            zdt.monthValue - 1,
-            zdt.dayOfMonth
-        ).show()
+        showTxDatePicker = true
     }
 
     fun openTimePicker() {
-        val zone = ZoneId.systemDefault()
-        val zdt = Instant.ofEpochMilli(txDateMillis).atZone(zone)
-        TimePickerDialog(
-            context,
-            { _, h, min ->
-                txDateMillis = zdt.withHour(h).withMinute(min).toInstant().toEpochMilli()
-            },
-            zdt.hour,
-            zdt.minute,
-            false
-        ).show()
+        showTxTimePicker = true
     }
 
     fun buildPipeNote(): String {
@@ -659,6 +642,34 @@ fun AddTransactionSheet(
                         }
                     }
                 }
+            }
+
+            if (showTxDatePicker) {
+                LedgeKitDatePickerDialog(
+                    initialMillis = txDateMillis,
+                    onSelectDate = { y, m1, d ->
+                        val zone = ZoneId.systemDefault()
+                        val zdt = Instant.ofEpochMilli(txDateMillis).atZone(zone)
+                        txDateMillis = zdt.withYear(y).withMonth(m1).withDayOfMonth(d).toInstant().toEpochMilli()
+                        showTxDatePicker = false
+                    },
+                    onDismiss = { showTxDatePicker = false }
+                )
+            }
+
+            if (showTxTimePicker) {
+                val zdt = Instant.ofEpochMilli(txDateMillis).atZone(ZoneId.systemDefault())
+                LedgeKitTimePickerDialog(
+                    initialHour24 = zdt.hour,
+                    initialMinute = zdt.minute,
+                    onSelectTime = { h, min ->
+                        val zone = ZoneId.systemDefault()
+                        val cur = Instant.ofEpochMilli(txDateMillis).atZone(zone)
+                        txDateMillis = cur.withHour(h).withMinute(min).toInstant().toEpochMilli()
+                        showTxTimePicker = false
+                    },
+                    onDismiss = { showTxTimePicker = false }
+                )
             }
 
             if (showDeleteConfirm && initialTx != null && onDeleteTx != null) {

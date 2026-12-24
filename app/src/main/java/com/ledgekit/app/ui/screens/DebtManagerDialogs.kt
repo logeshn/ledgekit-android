@@ -40,11 +40,10 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NorthEast
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SouthWest
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
+import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
+import com.ledgekit.app.ui.components.LedgeKitTimePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -55,11 +54,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -1480,114 +1475,44 @@ private fun DebtDatePickerField(
     }
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = localDateMillisToUtcMidnight(selectedDateMillis)
-        )
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pickerState.selectedDateMillis?.let { utc ->
-                            val pickedLocal = utcDateMillisToLocalNoon(utc)
-                            onDateSelected(mergeLocalDateWithTime(pickedLocal, selectedDateMillis))
-                        }
-                        showDatePicker = false
-                    }
-                ) {
-                    Text("Set date")
+        LedgeKitDatePickerDialog(
+            initialMillis = selectedDateMillis,
+            onSelectDate = { y, m1, d ->
+                val calPicked = Calendar.getInstance().apply {
+                    set(Calendar.YEAR, y)
+                    set(Calendar.MONTH, m1 - 1)
+                    set(Calendar.DAY_OF_MONTH, d)
+                    set(Calendar.HOUR_OF_DAY, 12)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
                 }
+                onDateSelected(mergeLocalDateWithTime(calPicked.timeInMillis, selectedDateMillis))
+                showDatePicker = false
             },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel")
-                }
-            }
-        ) {
-            DatePicker(state = pickerState)
-        }
+            onDismiss = { showDatePicker = false }
+        )
     }
 
     if (showTimePicker) {
         val cal = remember(selectedDateMillis) {
             Calendar.getInstance().apply { timeInMillis = selectedDateMillis }
         }
-        val timeState = rememberTimePickerState(
-            initialHour = cal.get(Calendar.HOUR_OF_DAY),
+        LedgeKitTimePickerDialog(
+            initialHour24 = cal.get(Calendar.HOUR_OF_DAY),
             initialMinute = cal.get(Calendar.MINUTE),
-            is24Hour = false
-        )
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            title = { Text("Select time", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    TimePicker(state = timeState)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf(
-                            "Now" to (-1 to -1),
-                            "9:00 AM" to (9 to 0),
-                            "1:30 PM" to (13 to 30),
-                            "7:00 PM" to (19 to 0)
-                        ).forEach { (label, hm) ->
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = palette.tint,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable {
-                                        if (hm.first < 0) {
-                                            val nowCal = Calendar.getInstance()
-                                            onDateSelected(
-                                                applyTimeToDateMillis(
-                                                    selectedDateMillis,
-                                                    nowCal.get(Calendar.HOUR_OF_DAY),
-                                                    nowCal.get(Calendar.MINUTE)
-                                                )
-                                            )
-                                        } else {
-                                            onDateSelected(
-                                                applyTimeToDateMillis(selectedDateMillis, hm.first, hm.second)
-                                            )
-                                        }
-                                        showTimePicker = false
-                                    }
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.accentText,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
+            onSelectTime = { h24, min ->
+                val updated = Calendar.getInstance().apply {
+                    timeInMillis = selectedDateMillis
+                    set(Calendar.HOUR_OF_DAY, h24)
+                    set(Calendar.MINUTE, min)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
                 }
+                onDateSelected(updated.timeInMillis)
+                showTimePicker = false
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDateSelected(applyTimeToDateMillis(selectedDateMillis, timeState.hour, timeState.minute))
-                        showTimePicker = false
-                    }
-                ) {
-                    Text("Set time")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { showTimePicker = false }
         )
     }
 }

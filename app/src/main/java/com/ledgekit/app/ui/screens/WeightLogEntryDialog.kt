@@ -1,6 +1,5 @@
 package com.ledgekit.app.ui.screens
 
-import android.app.DatePickerDialog
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -52,8 +51,8 @@ import com.ledgekit.app.data.WeightPersonProfile
 import com.ledgekit.app.data.WeightTrackerStore
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
 import com.ledgekit.app.ui.theme.LedgeKitDesign
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -76,6 +75,7 @@ internal fun WeightLogEntryDialog(
         mutableStateOf(editingEntry?.weightKg?.let { String.format(Locale.US, "%.1f", it) } ?: "")
     }
     var pickedDateMillis by remember(editingEntry) {
+    var showWeightDatePicker by remember { mutableStateOf(false) }
         mutableLongStateOf(editingEntry?.dateMillis ?: System.currentTimeMillis())
     }
     var noteText by remember(editingEntry) { mutableStateOf(editingEntry?.note ?: "") }
@@ -181,29 +181,29 @@ internal fun WeightLogEntryDialog(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
+                if (showWeightDatePicker) {
+                    LedgeKitDatePickerDialog(
+                        initialMillis = pickedDateMillis,
+                        title = "Select Weigh-In Date",
+                        onSelectDate = { y, m1, d ->
+                            val zone = ZoneId.systemDefault()
+                            pickedDateMillis = LocalDate.of(y, m1, d)
+                                .atTime(8, 0)
+                                .atZone(zone)
+                                .toInstant()
+                                .toEpochMilli()
+                            showWeightDatePicker = false
+                        },
+                        onDismiss = { showWeightDatePicker = false }
+                    )
+                }
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = cs.surfaceSecondary,
                     border = BorderStroke(1.dp, cs.borderPrimary),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
-                            val zone = ZoneId.systemDefault()
-                            val current = Instant.ofEpochMilli(pickedDateMillis).atZone(zone).toLocalDate()
-                            DatePickerDialog(
-                                context,
-                                { _, y, m, d ->
-                                    pickedDateMillis = LocalDate.of(y, m + 1, d)
-                                        .atTime(8, 0)
-                                        .atZone(zone)
-                                        .toInstant()
-                                        .toEpochMilli()
-                                },
-                                current.year,
-                                current.monthValue - 1,
-                                current.dayOfMonth
-                            ).show()
-                        }
+                        .clickable { showWeightDatePicker = true }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),

@@ -1,8 +1,8 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
-import android.app.DatePickerDialog
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +23,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,7 +37,6 @@ import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.WalletEntity
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -57,6 +60,7 @@ internal fun OrderVaultSyncControlsDialog(
     onResetSyncStatus: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    var showSyncStartDatePicker by remember { mutableStateOf(false) }
     AlertDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
@@ -90,27 +94,27 @@ internal fun OrderVaultSyncControlsDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        if (showSyncStartDatePicker) {
+                            LedgeKitDatePickerDialog(
+                                initialMillis = syncStartDateMillis,
+                                title = "Select Sync Start Date",
+                                onSelectDate = { y, m1, d ->
+                                    val zone = ZoneId.systemDefault()
+                                    val picked = LocalDate.of(y, m1, d)
+                                        .atStartOfDay(zone)
+                                        .toInstant()
+                                        .toEpochMilli()
+                                    onSyncStartDateChange(picked)
+                                    OrderVaultStore.setSyncStartDateMillis(context, picked)
+                                    showSyncStartDatePicker = false
+                                },
+                                onDismiss = { showSyncStartDatePicker = false }
+                            )
+                        }
                         Text("Sync Start Date", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         OutlinedButton(
                             enabled = !includeAllOlder,
-                            onClick = {
-                                val zone = ZoneId.systemDefault()
-                                val current = Instant.ofEpochMilli(syncStartDateMillis).atZone(zone).toLocalDate()
-                                DatePickerDialog(
-                                    context,
-                                    { _, y, m, d ->
-                                        val picked = LocalDate.of(y, m + 1, d)
-                                            .atStartOfDay(zone)
-                                            .toInstant()
-                                            .toEpochMilli()
-                                        onSyncStartDateChange(picked)
-                                        OrderVaultStore.setSyncStartDateMillis(context, picked)
-                                    },
-                                    current.year,
-                                    current.monthValue - 1,
-                                    current.dayOfMonth
-                                ).show()
-                            },
+                            onClick = { showSyncStartDatePicker = true },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             modifier = Modifier.height(30.dp)
                         ) {
