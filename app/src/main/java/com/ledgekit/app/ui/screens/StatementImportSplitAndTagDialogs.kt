@@ -74,6 +74,7 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.util.Locale
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 private val DEFAULT_SUGGESTED_TAGS = listOf("shared", "reimbursable", "friends", "family", "work", "trip")
 
@@ -400,7 +401,7 @@ internal fun SplitStatementItemDialog(
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
                     )
-                    TextButton(onClick = ::splitEqually, colors = ledgeKitTextButtonColors()) {
+                    TextButton(onClick = ::splitEqually, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
                         Text("Split Equally", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }

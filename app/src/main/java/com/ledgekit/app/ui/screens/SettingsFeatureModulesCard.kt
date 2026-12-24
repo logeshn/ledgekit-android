@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 @Composable
 internal fun SettingsFeatureModulesCard(
@@ -188,7 +189,8 @@ internal fun SettingsFeatureModulesCard(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                colors = ledgeKitOutlinedButtonColors()
+                colors = ledgeKitOutlinedButtonColors(),
+                shape = LedgeKitButtonShape
             ) {
                 Text("Clear OrderVault WebView Cookies & Cache", fontSize = 12.sp)
             }

@@ -172,7 +172,8 @@ internal fun CategoryIconPickerSection(
                 TextButton(
                     onClick = onResetAuto,
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                    colors = ledgeKitTextButtonColors()
+                    colors = ledgeKitTextButtonColors(),
+                    shape = LedgeKitButtonShape
                 ) {
                     Text("Reset Auto", fontSize = 11.sp)
                 }

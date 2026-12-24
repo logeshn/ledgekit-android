@@ -66,6 +66,7 @@ import com.ledgekit.app.viewmodel.FinanceUiState
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 @Composable
 internal fun LoansDebtsOverviewSection(
@@ -365,13 +366,14 @@ private fun LoanRepaymentDialog(
                     val paise = amountText.toDoubleOrNull()?.let { Money.toPaise(it) } ?: 0L
                     if (paise > 0L) onConfirm(paise, noteText)
                 },
-                colors = ledgeKitPrimaryButtonColors()
+                colors = ledgeKitPrimaryButtonColors(),
+                shape = LedgeKitButtonShape
             ) {
                 Text("Save")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel") }
         }
     )
 }
@@ -577,13 +579,14 @@ internal fun AddBudgetSubLimitDialog(
                     val paise = limitText.toDoubleOrNull()?.let { Money.toPaise(it) } ?: 0L
                     if (paise > 0L) onSave(catId, paise)
                 },
-                colors = ledgeKitPrimaryButtonColors()
+                colors = ledgeKitPrimaryButtonColors(),
+                shape = LedgeKitButtonShape
             ) {
                 Text("Save Sub-Limit")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel") }
         }
     )
 }

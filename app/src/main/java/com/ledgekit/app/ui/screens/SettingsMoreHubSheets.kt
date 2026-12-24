@@ -55,6 +55,7 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.time.YearMonth
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -330,7 +331,8 @@ internal fun MoreHubModalSheet(
                                 OutlinedButton(
                                     onClick = onOpenFxTable,
                                     modifier = Modifier.weight(1f),
-                                    colors = ledgeKitOutlinedButtonColors()
+                                    colors = ledgeKitOutlinedButtonColors(),
+                                    shape = LedgeKitButtonShape
                                 ) {
                                     Text("Edit FX Rates", fontSize = 12.sp)
                                 }

@@ -59,6 +59,7 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.util.Locale
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -142,7 +143,8 @@ internal fun CalendarCategoryFilterDialog(
                             onSelectCategory(null)
                             onDismiss()
                         },
-                        colors = ledgeKitTextButtonColors()
+                        colors = ledgeKitTextButtonColors(),
+                        shape = LedgeKitButtonShape
                     ) {
                         Text("Clear", color = cs.actionPrimary, fontWeight = FontWeight.SemiBold)
                     }
@@ -427,7 +429,7 @@ internal fun CalendarBulkCategoryDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel", color = cs.actionPrimary) }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel", color = cs.actionPrimary) }
         }
     )
 }
@@ -449,13 +451,14 @@ internal fun CalendarBulkDeleteDialog(
         confirmButton = {
             Button(
                 onClick = onConfirmDelete,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                shape = LedgeKitButtonShape
             ) {
                 Text("Delete All", color = Color.White)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel", color = cs.textSecondary) }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel", color = cs.textSecondary) }
         }
     )
 }

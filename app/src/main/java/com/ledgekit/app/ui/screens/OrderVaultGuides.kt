@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 @Composable
 internal fun UpwardPointerTriangle(
@@ -185,7 +186,8 @@ internal fun OrderVaultGuideOverlay(
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f),
                             border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
-                            colors = ledgeKitOutlinedButtonColors()
+                            colors = ledgeKitOutlinedButtonColors(),
+                            shape = LedgeKitButtonShape
                         ) {
                             Text("Got it", color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
@@ -193,7 +195,8 @@ internal fun OrderVaultGuideOverlay(
                             Button(
                                 onClick = onOpenAnalyze,
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White)
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White),
+                                shape = LedgeKitButtonShape
                             ) {
                                 Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                             }
@@ -318,7 +321,8 @@ internal fun AnalyzeReadyCoachmark(
                         TextButton(
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f),
-                            colors = ledgeKitTextButtonColors()
+                            colors = ledgeKitTextButtonColors(),
+                            shape = LedgeKitButtonShape
                         ) {
                             Text("Later", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
                         }
@@ -326,7 +330,8 @@ internal fun AnalyzeReadyCoachmark(
                             onClick = onOpenAnalyze,
                             modifier = Modifier.weight(1.3f),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            shape = LedgeKitButtonShape
                         ) {
                             Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
@@ -603,7 +608,8 @@ internal fun OrdersSyncWalkthroughOverlay(
                             },
                             modifier = Modifier.weight(1f),
                             border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
-                            colors = ledgeKitOutlinedButtonColors()
+                            colors = ledgeKitOutlinedButtonColors(),
+                            shape = LedgeKitButtonShape
                         ) {
                             Text(
                                 text = if (stepIndex > 0) "← Back" else "Skip",
@@ -617,7 +623,8 @@ internal fun OrdersSyncWalkthroughOverlay(
                                 if (stepIndex < steps.lastIndex) stepIndex++ else onDismiss()
                             },
                             modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White)
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White),
+                            shape = LedgeKitButtonShape
                         ) {
                             Text(
                                 text = if (stepIndex < steps.lastIndex) "Next →" else "Got it ✓",
@@ -682,7 +689,8 @@ internal fun OrdersSyncWalkthroughOverlay(
                     Button(
                         onClick = onDismiss,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White)
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White),
+                        shape = LedgeKitButtonShape
                     ) {
                         Text("Got it ✓", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }

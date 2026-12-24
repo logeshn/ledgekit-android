@@ -46,6 +46,7 @@ import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.formatDateOnly
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 internal object EditSheetPalette {
     val Cobalt = Color(0xFF2F66E8)
@@ -116,7 +117,7 @@ internal fun AddTransactionTopBar(
                 }
             }
             showQuickFlow -> {
-                TextButton(onClick = onQuickFlow, colors = ledgeKitTextButtonColors()) {
+                TextButton(onClick = onQuickFlow, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
                     Text(
                         "Quick",
                         color = EditSheetPalette.Cobalt,

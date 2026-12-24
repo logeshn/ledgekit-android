@@ -42,6 +42,7 @@ import java.time.ZoneId
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 @Composable
 internal fun OrderVaultSyncControlsDialog(
@@ -120,7 +121,8 @@ internal fun OrderVaultSyncControlsDialog(
                             onClick = { showSyncStartDatePicker = true },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             modifier = Modifier.height(30.dp),
-                            colors = ledgeKitOutlinedButtonColors()
+                            colors = ledgeKitOutlinedButtonColors(),
+                            shape = LedgeKitButtonShape
                         ) {
                             Text(DateTimeFormatters.formatDayMonthYear(syncStartDateMillis), fontSize = 11.sp)
                         }
@@ -226,14 +228,15 @@ internal fun OrderVaultSyncControlsDialog(
                 OutlinedButton(
                     onClick = onResetSyncStatus,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ledgeKitOutlinedButtonColors()
+                    colors = ledgeKitOutlinedButtonColors(),
+                    shape = LedgeKitButtonShape
                 ) {
                     Text("Reset Sync Status (Allow Re-Sync)", fontSize = 12.sp, color = Color(0xFFFF6B6B))
                 }
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss, colors = ledgeKitPrimaryButtonColors()) { Text("Done") }
+            Button(onClick = onDismiss, colors = ledgeKitPrimaryButtonColors(), shape = LedgeKitButtonShape) { Text("Done") }
         }
     )
 }
@@ -261,11 +264,12 @@ internal fun OrderVaultConfirmRemoveSyncedDialog(
                 onClick = {
                     onDismiss()
                     onConfirm()
-                }
+                },
+                shape = LedgeKitButtonShape
             ) { Text("Remove & Reset") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel") }
         }
     )
 }
@@ -288,11 +292,12 @@ internal fun OrderVaultConfirmClearVaultDialog(
                     onDismiss()
                     onConfirm()
                 },
-                colors = ledgeKitTextButtonColors()
+                colors = ledgeKitTextButtonColors(),
+                shape = LedgeKitButtonShape
             ) { Text("Clear All", color = Color(0xFFFF6B6B)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel") }
         }
     )
 }
@@ -318,11 +323,12 @@ internal fun OrderVaultConfirmRepairSyncedDialog(
                     onDismiss()
                     onConfirm()
                 },
-                colors = ledgeKitTextButtonColors()
+                colors = ledgeKitTextButtonColors(),
+                shape = LedgeKitButtonShape
             ) { Text("Run Repair") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel") }
         }
     )
 }

@@ -69,6 +69,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 /** Strict calculator expression evaluator delegated to [AmountInputHelper]. */
 internal fun evaluateCalcExpression(expr: String): Double? =
@@ -692,13 +693,14 @@ fun AddTransactionSheet(
                                 onDeleteTx(initialTx)
                                 onDismiss()
                             },
-                            colors = ledgeKitTextButtonColors()
+                            colors = ledgeKitTextButtonColors(),
+                            shape = LedgeKitButtonShape
                         ) {
                             Text("Delete", color = EditSheetPalette.ExpenseRed, fontWeight = FontWeight.SemiBold)
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showDeleteConfirm = false }, colors = ledgeKitTextButtonColors()) {
+                        TextButton(onClick = { showDeleteConfirm = false }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
                             Text("Cancel")
                         }
                     }

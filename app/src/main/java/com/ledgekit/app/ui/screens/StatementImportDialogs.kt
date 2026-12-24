@@ -86,6 +86,7 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 @Composable
 internal fun PasteStatementTextDialog(
@@ -122,13 +123,14 @@ internal fun PasteStatementTextDialog(
             Button(
                 enabled = text.isNotBlank(),
                 onClick = { onParse(text) },
-                colors = ledgeKitPrimaryButtonColors()
+                colors = ledgeKitPrimaryButtonColors(),
+                shape = LedgeKitButtonShape
             ) {
                 Text("Parse")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel") }
         }
     )
 }
@@ -177,13 +179,14 @@ internal fun PdfPasswordPromptDialog(
             Button(
                 enabled = password.isNotEmpty(),
                 onClick = { onSubmit(password) },
-                colors = ledgeKitPrimaryButtonColors()
+                colors = ledgeKitPrimaryButtonColors(),
+                shape = LedgeKitButtonShape
             ) {
                 Text("Unlock")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
+            TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel") }
         }
     )
 }

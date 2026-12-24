@@ -60,6 +60,7 @@ import com.ledgekit.app.ui.theme.LedgeKitTheme
 import com.ledgekit.app.viewmodel.FinanceViewModel
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 private enum class DriveAction { SIGN_IN, BACKUP, RESTORE }
 
@@ -986,11 +987,12 @@ class MainActivity : FragmentActivity() {
                                                 Toast.makeText(context, "Opened shared split: ${incomingGroup.name}", Toast.LENGTH_LONG).show()
                                             }
                                         },
-                                        colors = ledgeKitPrimaryButtonColors()
+                                        colors = ledgeKitPrimaryButtonColors(),
+                                        shape = LedgeKitButtonShape
                                     ) { Text("Import") }
                                 },
                                 dismissButton = {
-                                    TextButton(onClick = { pendingIncomingSplitGroup = null }, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
+                                    TextButton(onClick = { pendingIncomingSplitGroup = null }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel") }
                                 }
                             )
                         }

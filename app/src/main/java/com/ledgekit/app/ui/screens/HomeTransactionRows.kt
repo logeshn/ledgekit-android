@@ -46,6 +46,7 @@ import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -299,7 +300,8 @@ fun TransactionRow(
                         onClick = onDelete,
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                         modifier = Modifier.height(24.dp),
-                        colors = ledgeKitTextButtonColors()
+                        colors = ledgeKitTextButtonColors(),
+                        shape = LedgeKitButtonShape
                     ) {
                         Text("Delete", fontSize = 11.sp, color = cs.textSecondary)
                     }

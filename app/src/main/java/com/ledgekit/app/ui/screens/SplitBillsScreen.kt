@@ -55,6 +55,7 @@ import java.util.Locale
 import kotlin.math.abs
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -251,7 +252,7 @@ fun SplitBillsScreen(
                                 color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 13.sp
                             )
-                            Button(onClick = { showCreateGroupDialog = true }, colors = ledgeKitPrimaryButtonColors()) {
+                            Button(onClick = { showCreateGroupDialog = true }, colors = ledgeKitPrimaryButtonColors(), shape = LedgeKitButtonShape) {
                                 Text("Create First Group")
                             }
                         }
@@ -482,7 +483,8 @@ fun SplitBillsScreen(
                                                 colors = ButtonDefaults.buttonColors(
                                                     containerColor = Color(0xFF15803D)
                                                 ),
-                                                contentPadding = PaddingValues(vertical = 6.dp)
+                                                contentPadding = PaddingValues(vertical = 6.dp),
+                                                shape = LedgeKitButtonShape
                                             ) {
                                                 Text("Confirm", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                             }
@@ -504,7 +506,8 @@ fun SplitBillsScreen(
                                                 },
                                                 modifier = Modifier.weight(1f),
                                                 contentPadding = PaddingValues(vertical = 6.dp),
-                                                colors = ledgeKitOutlinedButtonColors()
+                                                colors = ledgeKitOutlinedButtonColors(),
+                                                shape = LedgeKitButtonShape
                                             ) {
                                                 Text("Dismiss", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
                                             }

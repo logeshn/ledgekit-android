@@ -86,6 +86,7 @@ import com.ledgekit.app.viewmodel.FinanceUiState
 import java.util.Locale
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -401,7 +402,7 @@ fun BusinessAndNetWorthScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
-                        TextButton(onClick = { showAddKhataDialog = true }, colors = ledgeKitTextButtonColors()) { Text("+ Entry") }
+                        TextButton(onClick = { showAddKhataDialog = true }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("+ Entry") }
                     }
                     MetricRow(
                         "Receivables (Customers owe you)",
@@ -455,7 +456,7 @@ fun BusinessAndNetWorthScreen(
                             }
                         }
                         if (khataSnap.khataEntries.size > 8) {
-                            TextButton(onClick = { showAllKhata = !showAllKhata }, colors = ledgeKitTextButtonColors()) {
+                            TextButton(onClick = { showAllKhata = !showAllKhata }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
                                 Text(if (showAllKhata) "Show less" else "View all (${khataSnap.khataEntries.size})")
                             }
                         }
@@ -480,7 +481,7 @@ fun BusinessAndNetWorthScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
-                        TextButton(onClick = { showAddInventoryDialog = true }, colors = ledgeKitTextButtonColors()) { Text("+ Item") }
+                        TextButton(onClick = { showAddInventoryDialog = true }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("+ Item") }
                     }
                     MetricRow(
                         "Total Stock Value (${khataSnap.inventoryItems.size} items)",
@@ -537,7 +538,7 @@ fun BusinessAndNetWorthScreen(
                             }
                         }
                         if (khataSnap.inventoryItems.size > 10) {
-                            TextButton(onClick = { showAllInventory = !showAllInventory }, colors = ledgeKitTextButtonColors()) {
+                            TextButton(onClick = { showAllInventory = !showAllInventory }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
                                 Text(if (showAllInventory) "Show less" else "View all (${khataSnap.inventoryItems.size})")
                             }
                         }
@@ -602,9 +603,9 @@ fun BusinessAndNetWorthScreen(
                         scope.launch(Dispatchers.IO) { BusinessKhataAndInventoryStore.save(ctx, updated) }
                         showAddKhataDialog = false
                     }
-                }, colors = ledgeKitPrimaryButtonColors()) { Text("Save") }
+                }, colors = ledgeKitPrimaryButtonColors(), shape = LedgeKitButtonShape) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { showAddKhataDialog = false }, colors = ledgeKitTextButtonColors()) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showAddKhataDialog = false }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel") } }
         )
     }
 
@@ -659,9 +660,9 @@ fun BusinessAndNetWorthScreen(
                         scope.launch(Dispatchers.IO) { BusinessKhataAndInventoryStore.save(ctx, updated) }
                         showAddInventoryDialog = false
                     }
-                }, colors = ledgeKitPrimaryButtonColors()) { Text("Save") }
+                }, colors = ledgeKitPrimaryButtonColors(), shape = LedgeKitButtonShape) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { showAddInventoryDialog = false }, colors = ledgeKitTextButtonColors()) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showAddInventoryDialog = false }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel") } }
         )
     }
 }

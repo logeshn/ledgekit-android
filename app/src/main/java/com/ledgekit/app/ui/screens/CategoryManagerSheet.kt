@@ -77,6 +77,7 @@ import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 private enum class CategoryTypeFilter(val label: String) {
     ALL("All"),
@@ -196,7 +197,8 @@ internal fun CategoryManagerContent(
             TextButton(
                 onClick = onOpenMergeDialog,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                colors = ledgeKitTextButtonColors()
+                colors = ledgeKitTextButtonColors(),
+                shape = LedgeKitButtonShape
             ) {
                 Icon(Icons.AutoMirrored.Filled.MergeType, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))

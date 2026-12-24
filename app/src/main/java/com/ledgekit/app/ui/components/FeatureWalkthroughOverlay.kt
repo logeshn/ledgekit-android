@@ -349,7 +349,8 @@ fun FeatureWalkthroughDialog(
                             },
                             enabled = currentIdx > 0,
                             border = BorderStroke(1.dp, cs.borderPrimary),
-                            colors = ledgeKitOutlinedButtonColors()
+                            colors = ledgeKitOutlinedButtonColors(),
+                            shape = LedgeKitButtonShape
                         ) {
                             Text(
                                 text = "Previous",
@@ -368,7 +369,8 @@ fun FeatureWalkthroughDialog(
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = primaryBlue,
                                 contentColor = Color.White
-                            )
+                            ),
+                            shape = LedgeKitButtonShape
                         ) {
                             Text(
                                 text = if (currentIdx < steps.lastIndex) "Next →" else "Got It!",
@@ -446,7 +448,8 @@ fun FeatureWalkthroughDialog(
                         colors = ButtonDefaults.buttonColors(
                             containerColor = primaryBlue,
                             contentColor = Color.White
-                        )
+                        ),
+                        shape = LedgeKitButtonShape
                     ) {
                         Text("Close Guide", color = Color.White, fontWeight = FontWeight.SemiBold)
                     }

@@ -67,6 +67,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 private val HeroGradStart = Color(0xFF4B68F5)
 private val HeroGradMid = Color(0xFF3A54E5)
@@ -2037,7 +2038,7 @@ private fun HowMileageCalculatedDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    TextButton(onClick = onToggleExclude, colors = ledgeKitTextButtonColors()) {
+                    TextButton(onClick = onToggleExclude, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
                         Text(
                             text = if (lap.isExcluded) "Include in avg" else "Exclude from avg",
                             color = if (lap.isExcluded) cs.textSuccess else cs.textSecondary,

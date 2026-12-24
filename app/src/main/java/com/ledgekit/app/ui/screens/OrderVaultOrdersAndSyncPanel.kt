@@ -67,6 +67,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -593,7 +594,8 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 onClick = { onSelectedOrderIdsChange(filteredUnsynced.map { it.id }.toSet()) },
                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                                 modifier = Modifier.height(26.dp),
-                                colors = ledgeKitTextButtonColors()
+                                colors = ledgeKitTextButtonColors(),
+                                shape = LedgeKitButtonShape
                             ) {
                                 Text("Select All (${filteredUnsynced.size})", fontSize = 11.sp)
                             }
@@ -602,7 +604,8 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                     onClick = { onSelectedOrderIdsChange(emptySet()) },
                                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                                     modifier = Modifier.height(26.dp),
-                                    colors = ledgeKitTextButtonColors()
+                                    colors = ledgeKitTextButtonColors(),
+                                    shape = LedgeKitButtonShape
                                 ) {
                                     Text("Clear", fontSize = 11.sp, color = LedgeKitDesign.colors.textError)
                                 }
@@ -646,7 +649,8 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         onClick = { onShowConfirmClearVault() },
                         enabled = orders.isNotEmpty(),
                         contentPadding = PaddingValues(horizontal = 12.dp),
-                        colors = ledgeKitOutlinedButtonColors()
+                        colors = ledgeKitOutlinedButtonColors(),
+                        shape = LedgeKitButtonShape
                     ) {
                         Icon(Icons.Default.Delete, contentDescription = "Clear", tint = LedgeKitDesign.colors.textError, modifier = Modifier.size(16.dp))
                     }

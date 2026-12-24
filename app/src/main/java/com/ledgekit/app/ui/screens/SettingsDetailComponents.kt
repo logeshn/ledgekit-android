@@ -48,6 +48,7 @@ import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.viewmodel.FinanceUiState
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 
 @Composable
@@ -382,7 +383,7 @@ internal fun EditDataDetailContent(
                         onAddAssociatedTitle(newTitle.trim(), selectedCatId, false)
                         newTitle = ""
                     }
-                }, modifier = Modifier.fillMaxWidth(), colors = ledgeKitPrimaryButtonColors()) { Text("Save Auto-Title Rule") }
+                }, modifier = Modifier.fillMaxWidth(), colors = ledgeKitPrimaryButtonColors(), shape = LedgeKitButtonShape) { Text("Save Auto-Title Rule") }
                 LazyColumn(modifier = Modifier.heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(state.associatedTitles, key = { "at_${it.id}" }) { a ->
                         Card(shape = RoundedCornerShape(12.dp)) {
@@ -415,7 +416,7 @@ internal fun EditDataDetailContent(
                             onAddBudget(bName.trim(), amt, null, 0xFF10B981L)
                             bName = ""; bLimit = ""
                         }
-                    }, colors = ledgeKitPrimaryButtonColors()) { Text("Add") }
+                    }, colors = ledgeKitPrimaryButtonColors(), shape = LedgeKitButtonShape) { Text("Add") }
                 }
                 LazyColumn(modifier = Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.budgets, key = { "eb_${it.id}" }) { b ->
@@ -449,7 +450,7 @@ internal fun EditDataDetailContent(
                             onAddGoal(gName.trim(), amt, 0.0, 0xFF3B82F6L)
                             gName = ""; gTarget = ""
                         }
-                    }, colors = ledgeKitPrimaryButtonColors()) { Text("Add") }
+                    }, colors = ledgeKitPrimaryButtonColors(), shape = LedgeKitButtonShape) { Text("Add") }
                 }
                 LazyColumn(modifier = Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.goals, key = { "eg_${it.id}" }) { g ->
@@ -567,7 +568,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                 cm?.setPrimaryClip(ClipData.newPlainText("LedgeKit Logs", text))
                                 Toast.makeText(ctx, "Copied ${allLogs.size} log lines", Toast.LENGTH_SHORT).show()
                             }
-                        }, colors = ledgeKitTextButtonColors()) {
+                        }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
                             Text("Copy", color = terminalCs.textInfo, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                         }
                         TextButton(onClick = {
@@ -578,7 +579,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                             } else {
                                 AppLogger.clear()
                             }
-                        }, colors = ledgeKitTextButtonColors()) {
+                        }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
                             Text("Clear", color = terminalCs.textWarning, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                         }
                         IconButton(onClick = onDismiss) {

@@ -54,6 +54,7 @@ import com.ledgekit.app.viewmodel.FinanceUiState
 import java.time.YearMonth
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 @Composable
 internal fun BackupHubSheetHeader(
@@ -520,7 +521,8 @@ internal fun BackupHubContent(
                 TextButton(
                     enabled = !isExportingPdf,
                     onClick = onOpenStatementExportOptions,
-                    colors = ledgeKitTextButtonColors()
+                    colors = ledgeKitTextButtonColors(),
+                    shape = LedgeKitButtonShape
                 ) {
                     Text("Options", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 }

@@ -60,6 +60,7 @@ import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 @Composable
 internal fun HomeTagFilterRow(
@@ -263,14 +264,14 @@ internal fun HomeBulkEditBar(
                     onBulkBudgetExclude(true)
                     showBudgetDialog = false
                     onClearSelection()
-                }, colors = ledgeKitPrimaryButtonColors()) { Text("Exclude (#nobudget)") }
+                }, colors = ledgeKitPrimaryButtonColors(), shape = LedgeKitButtonShape) { Text("Exclude (#nobudget)") }
             },
             dismissButton = {
                 TextButton(onClick = {
                     onBulkBudgetExclude(false)
                     showBudgetDialog = false
                     onClearSelection()
-                }, colors = ledgeKitTextButtonColors()) { Text("Include in Budget") }
+                }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Include in Budget") }
             }
         )
     }
@@ -287,11 +288,12 @@ internal fun HomeBulkEditBar(
                         onBulkDelete()
                         showDeleteDialog = false
                         onClearSelection()
-                    }
+                    },
+                    shape = LedgeKitButtonShape
                 ) { Text("Delete", color = Color.White) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }, colors = ledgeKitTextButtonColors()) { Text("Cancel") }
+                TextButton(onClick = { showDeleteDialog = false }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel") }
             }
         )
     }
@@ -412,7 +414,7 @@ private fun BulkCategoryPickerDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel") } }
     )
 }
 
@@ -465,13 +467,13 @@ private fun BulkTagDialog(
             Button(onClick = {
                 val norm = TransactionTagEngine.normalizeTag(tagInput)
                 if (norm.isNotEmpty()) onApply(norm, true)
-            }, colors = ledgeKitPrimaryButtonColors()) { Text("Add Tag") }
+            }, colors = ledgeKitPrimaryButtonColors(), shape = LedgeKitButtonShape) { Text("Add Tag") }
         },
         dismissButton = {
             TextButton(onClick = {
                 val norm = TransactionTagEngine.normalizeTag(tagInput)
                 if (norm.isNotEmpty()) onApply(norm, false) else onDismiss()
-            }, colors = ledgeKitTextButtonColors()) { Text(if (tagInput.isBlank()) "Cancel" else "Remove Tag") }
+            }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text(if (tagInput.isBlank()) "Cancel" else "Remove Tag") }
         }
     )
 }
@@ -511,6 +513,6 @@ private fun BulkWalletDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors()) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel") } }
     )
 }

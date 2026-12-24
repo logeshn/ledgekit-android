@@ -77,6 +77,7 @@ import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 internal data class TitleSuggestion(
     val title: String,
@@ -370,7 +371,7 @@ internal fun AddTransactionStepSheetsOverlay(
                             Text("Select Category", color = sheetCs.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                             TextButton(onClick = {
                                 onStepChange(if (amtVal <= 0.0) CashewAddStep.ENTER_AMOUNT else CashewAddStep.FULL_FORM)
-                            }, colors = ledgeKitTextButtonColors()) {
+                            }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
                                 Text("Done", color = pillAccent, fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -559,7 +560,7 @@ internal fun AddTransactionStepSheetsOverlay(
                                 fontSize = 24.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            TextButton(onClick = { onStepChange(CashewAddStep.ENTER_TITLE) }, colors = ledgeKitTextButtonColors()) {
+                            TextButton(onClick = { onStepChange(CashewAddStep.ENTER_TITLE) }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
                                 Text(
                                     title.ifBlank { "Edit Title" },
                                     color = pillAccent,

@@ -30,6 +30,7 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlin.math.abs
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 internal fun LazyListScope.homeTransactionFeedItems(
     state: FinanceUiState,
@@ -170,7 +171,7 @@ internal fun LazyListScope.homeTransactionFeedItems(
                         color = palette.txSecondary,
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    Button(onClick = onImportCashewSql, modifier = Modifier.fillMaxWidth(), colors = ledgeKitPrimaryButtonColors()) {
+                    Button(onClick = onImportCashewSql, modifier = Modifier.fillMaxWidth(), colors = ledgeKitPrimaryButtonColors(), shape = LedgeKitButtonShape) {
                         Text("Import Cashew .sql Backup")
                     }
                 }

@@ -61,6 +61,7 @@ import java.util.concurrent.atomic.AtomicReference
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -225,7 +226,7 @@ internal fun OrderVaultAccountProfilesSheet(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        TextButton(onClick = { forceShowSaveForm = true }, colors = ledgeKitTextButtonColors()) {
+                        TextButton(onClick = { forceShowSaveForm = true }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
                             Text("Save new", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }

@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
 private data class WalkthroughHighlight(
     val title: String,
@@ -153,7 +154,8 @@ fun OnboardingScreen(
                         keyboard?.hide()
                         onFinish(cleanedName)
                     },
-                    colors = ledgeKitTextButtonColors()
+                    colors = ledgeKitTextButtonColors(),
+                    shape = LedgeKitButtonShape
                 ) {
                     Text("Skip", fontWeight = FontWeight.SemiBold)
                 }
