@@ -43,6 +43,7 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.effectiveAmountPaise
 import com.ledgekit.app.ui.components.LedgeKitAnimatedAmount
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
@@ -73,28 +74,31 @@ internal data class HomePalette(
 )
 
 @Composable
-internal fun homePalette(isDark: Boolean): HomePalette = HomePalette(
-    bgCanvas = if (isDark) Color(0xFF0E1020) else Color(0xFFF5F6FB),
-    s1 = if (isDark) Color(0xFF181B33) else Color(0xFFFFFFFF),
-    s2 = if (isDark) Color(0xFF232748) else Color(0xFFEEF0FA),
-    trk = if (isDark) Color(0xFF14172B) else Color(0xFFECEEF6),
-    bd = if (isDark) Color(0xFF262B4E) else Color(0xFFE8EBF5),
-    bd2 = if (isDark) Color(0xFF3A416E) else Color(0xFFD8DCEB),
-    dv = if (isDark) Color(0xFF24294A) else Color(0xFFECEEF6),
-    txPrimary = if (isDark) Color(0xFFF2F3FA) else Color(0xFF11142B),
-    txSecondary = if (isDark) Color(0xFFA7ACC6) else Color(0xFF5B6075),
-    ac = LedgeKitDesign.colors.actionPrimary,
-    act = if (isDark) Color(0xFF8EA0FF) else Color(0xFF2A3FB8),
-    acs = if (isDark) Color(0xFF26306B) else Color(0xFFDDE3FF),
-    ok = if (isDark) Color(0xFF3DD68C) else Color(0xFF17795A),
-    okBg = if (isDark) Color(0x243DD68C) else Color(0xFFE6F6F0),
-    warn = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309),
-    warnBg = if (isDark) Color(0x26FBBF24) else Color(0xFFFEF3C7),
-    er = if (isDark) Color(0xFFFF8A8A) else Color(0xFFC23636),
-    erBg = if (isDark) Color(0x24FF8A8A) else Color(0xFFFDECEC),
-    inv = if (isDark) Color(0xFFF2F3FA) else Color(0xFF11142B),
-    onInv = if (isDark) Color(0xFF0E1020) else Color(0xFFFFFFFF)
-)
+internal fun homePalette(isDark: Boolean): HomePalette {
+    val cs = LedgeKitDesign.colors
+    return HomePalette(
+        bgCanvas = cs.background,
+        s1 = cs.surfacePrimary,
+        s2 = cs.surfaceSecondary,
+        trk = cs.surfaceSecondarySubtle,
+        bd = cs.borderPrimary,
+        bd2 = cs.borderSecondary,
+        dv = cs.borderSecondary,
+        txPrimary = cs.textPrimary,
+        txSecondary = cs.textSecondary,
+        ac = cs.actionPrimary,
+        act = if (isDark) CoreColors.Primary200 else CoreColors.Primary700,
+        acs = cs.actionPrimary.copy(alpha = if (isDark) 0.24f else 0.14f),
+        ok = cs.textSuccess,
+        okBg = cs.surfaceSuccessSubtle,
+        warn = cs.textWarning,
+        warnBg = cs.surfaceWarningSubtle,
+        er = cs.textError,
+        erBg = cs.surfaceErrorSubtle,
+        inv = cs.surfaceInverted,
+        onInv = cs.textInverted
+    )
+}
 
 @Composable
 internal fun HomeWalletStrip(
