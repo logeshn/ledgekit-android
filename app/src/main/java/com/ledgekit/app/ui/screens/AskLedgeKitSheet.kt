@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import androidx.compose.ui.res.stringResource
 import com.ledgekit.app.R
 
@@ -130,7 +132,7 @@ fun AskLedgeKitSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = D3Radii.Sheet, topEnd = D3Radii.Sheet),
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = LedgeKitDesign.colors.surfacePrimary
     ) {
         Column(
             modifier = Modifier
@@ -221,7 +223,7 @@ fun AskLedgeKitSheet(
                     item {
                         Card(
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfaceSecondary),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
@@ -234,7 +236,7 @@ fun AskLedgeKitSheet(
                                 Text(
                                     text = "Type a merchant, category, or question below (like \"Swiggy this month\", \"net worth\", or \"daily closing\"), or tap any quick prompt.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = LedgeKitDesign.colors.textSecondary
                                 )
                             }
                         }
@@ -269,7 +271,7 @@ fun AskLedgeKitSheet(
                         Card(
                             shape = RoundedCornerShape(4.dp, 16.dp, 16.dp, 16.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                containerColor = LedgeKitDesign.colors.surfaceSecondary
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -277,7 +279,7 @@ fun AskLedgeKitSheet(
                                 Text(
                                     text = turn.answer.headline,
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = LedgeKitDesign.colors.actionPrimary,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Spacer(Modifier.height(2.dp))
@@ -291,7 +293,7 @@ fun AskLedgeKitSheet(
                                     Text(
                                         text = "• $detail",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = LedgeKitDesign.colors.textSecondary,
                                         modifier = Modifier.padding(vertical = 1.5.dp)
                                     )
                                 }
@@ -336,7 +338,7 @@ fun AskLedgeKitSheet(
             }
 
             Spacer(Modifier.height(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            HorizontalDivider(color = LedgeKitDesign.colors.borderPrimary.copy(alpha = 0.5f))
             Spacer(Modifier.height(8.dp))
 
             // Horizontal tappable suggestion strip (acts as 1-tap chat replies)
@@ -374,7 +376,7 @@ fun AskLedgeKitSheet(
                 )
                 Surface(
                     shape = CircleShape,
-                    color = if (draftQuery.isNotBlank()) TactileVelocityTokens.royalBlueCta else MaterialTheme.colorScheme.surfaceVariant,
+                    color = if (draftQuery.isNotBlank()) TactileVelocityTokens.royalBlueCta else LedgeKitDesign.colors.surfaceSecondary,
                     modifier = Modifier.size(48.dp)
                 ) {
                     IconButton(
@@ -384,7 +386,7 @@ fun AskLedgeKitSheet(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Send,
                             contentDescription = "Send question",
-                            tint = if (draftQuery.isNotBlank()) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (draftQuery.isNotBlank()) Color.White else LedgeKitDesign.colors.textSecondary
                         )
                     }
                 }

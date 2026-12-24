@@ -123,7 +123,7 @@ fun OnboardingScreen(
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+        color = LedgeKitDesign.colors.background
     ) {
         Column(
             modifier = Modifier
@@ -176,7 +176,7 @@ fun OnboardingScreen(
                             modifier = Modifier
                                 .size(80.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.primary),
+                                .background(LedgeKitDesign.colors.actionPrimary),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -199,7 +199,7 @@ fun OnboardingScreen(
                         Text(
                             text = "Your private, on-device expense tracker and OrderVault. Let's personalize your space first.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = LedgeKitDesign.colors.textSecondary,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
@@ -208,8 +208,8 @@ fun OnboardingScreen(
 
                         Card(
                             shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary),
+                            border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary.copy(alpha = 0.5f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -245,7 +245,7 @@ fun OnboardingScreen(
 
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                                    color = LedgeKitDesign.colors.actionPrimary.copy(alpha = 0.10f),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
@@ -255,7 +255,7 @@ fun OnboardingScreen(
                                             "Stored only on your phone — no Google sign-in required."
                                         },
                                         fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.primary,
+                                        color = LedgeKitDesign.colors.actionPrimary,
                                         fontWeight = FontWeight.Medium,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
                                     )
@@ -308,7 +308,7 @@ fun OnboardingScreen(
                         Text(
                             text = page.description,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = LedgeKitDesign.colors.textSecondary,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 6.dp)
                         )
@@ -322,8 +322,8 @@ fun OnboardingScreen(
                             page.highlights.forEach { item ->
                                 Card(
                                     shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                                    colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary),
+                                    border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary.copy(alpha = 0.45f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
@@ -348,7 +348,7 @@ fun OnboardingScreen(
                                             Text(
                                                 text = item.subtitle,
                                                 fontSize = 12.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = LedgeKitDesign.colors.textSecondary,
                                                 lineHeight = 17.sp
                                             )
                                         }

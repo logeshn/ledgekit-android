@@ -161,13 +161,13 @@ internal fun MoreHubModalSheet(
 
                 MoreHubSheet.SECURITY -> {
                     val lastBgRun = remember { SpendAlertManager.getLastBackgroundRunMillis(ctx) }
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary)) {
                         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     text = if (dbEncrypted) "Database Encryption: SQLCipher AES-256 Active" else "Database Encryption: Unencrypted Fallback",
                                     fontWeight = FontWeight.Bold,
-                                    color = if (dbEncrypted) Color(0xFF10B981) else MaterialTheme.colorScheme.error
+                                    color = if (dbEncrypted) Color(0xFF10B981) else LedgeKitDesign.colors.actionError
                                 )
                                 Text(
                                     text = if (dbEncrypted) {
@@ -181,10 +181,10 @@ internal fun MoreHubModalSheet(
                                         }
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (dbEncrypted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                                    color = if (dbEncrypted) LedgeKitDesign.colors.textSecondary else LedgeKitDesign.colors.actionError
                                 )
                             }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            HorizontalDivider(color = LedgeKitDesign.colors.borderPrimary.copy(alpha = 0.4f))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -196,7 +196,7 @@ internal fun MoreHubModalSheet(
                                 }
                                 Switch(checked = state.biometricLockEnabled, onCheckedChange = onToggleBiometricLock)
                             }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            HorizontalDivider(color = LedgeKitDesign.colors.borderPrimary.copy(alpha = 0.4f))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -227,13 +227,13 @@ internal fun MoreHubModalSheet(
                                 Text(
                                     text = "Last background check (WorkManager): ${DateTimeFormatters.formatShortDate(lastBgRun)}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = LedgeKitDesign.colors.textSecondary
                                 )
                             }
                         }
                     }
 
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary)) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -245,7 +245,7 @@ internal fun MoreHubModalSheet(
                                     Text(
                                         "Notify at 80%/100% of monthly budgets or weekly delivery spend spikes.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = LedgeKitDesign.colors.textSecondary
                                     )
                                 }
                                 Switch(
@@ -282,7 +282,7 @@ internal fun MoreHubModalSheet(
                                         ) {
                                             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                 Text(alert.title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tint)
-                                                Text(alert.message, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
+                                                Text(alert.message, fontSize = 11.sp, color = LedgeKitDesign.colors.textPrimary)
                                             }
                                         }
                                     }
@@ -310,13 +310,13 @@ internal fun MoreHubModalSheet(
                 }
 
                 MoreHubSheet.CURRENCY -> {
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary)) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Display Currency & FX Rates", fontWeight = FontWeight.Bold)
                             Text(
                                 text = "Roll up multi-currency wallets into $displayCurrencyCode (${FxRateStore.symbolForCode(displayCurrencyCode)}) using local offline rates.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = LedgeKitDesign.colors.textSecondary
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilledTonalButton(
@@ -337,7 +337,7 @@ internal fun MoreHubModalSheet(
                 }
 
                 MoreHubSheet.APPEARANCE -> {
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary)) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),

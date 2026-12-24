@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import com.ledgekit.app.ui.theme.D3Radii
 
 import android.widget.Toast
@@ -44,7 +46,7 @@ internal fun OrderVaultActionRequiredSheet(
     ModalBottomSheet(
         onDismissRequest = { onDismiss() },
         shape = RoundedCornerShape(topStart = D3Radii.Sheet, topEnd = D3Radii.Sheet),
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = LedgeKitDesign.colors.surfacePrimary
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -60,7 +62,7 @@ internal fun OrderVaultActionRequiredSheet(
                     Text(
                         "Match old ledger expenses to update notes, add as new, or dismiss.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = LedgeKitDesign.colors.textSecondary
                     )
                 }
                 FilledTonalButton(onClick = {
@@ -82,7 +84,7 @@ internal fun OrderVaultActionRequiredSheet(
                 Text(
                     "All orders are matched or resolved!",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = LedgeKitDesign.colors.actionPrimary
                 )
             } else {
                 LazyColumn(
@@ -120,7 +122,7 @@ internal fun OrderVaultActionRequiredSheet(
 
                         Card(
                             shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                            colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfaceSecondary)
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -136,14 +138,14 @@ internal fun OrderVaultActionRequiredSheet(
                                         Text(
                                             (if (o.hasValidDate) DateTimeFormatters.formatDateWithYear(o.dateMillis) else "Date unknown") + " • $previewTitle",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = LedgeKitDesign.colors.textSecondary
                                         )
                                     }
                                     Spacer(Modifier.width(10.dp))
                                     Text(
                                         "₹${String.format(Locale.US, "%.2f", o.amount)}",
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = LedgeKitDesign.colors.actionPrimary
                                     )
                                 }
                                 Text(
@@ -158,7 +160,7 @@ internal fun OrderVaultActionRequiredSheet(
                                         "Consolidated match (2+ orders in 1 expense):",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.tertiary
+                                        color = LedgeKitDesign.colors.actionWarning
                                     )
                                     consolidatedMatches.forEach { cm ->
                                         val tx = cm.transaction
@@ -172,7 +174,7 @@ internal fun OrderVaultActionRequiredSheet(
                                         }
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
+                                            color = LedgeKitDesign.colors.surfaceWarningSubtle.copy(alpha = 0.45f),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Row(
@@ -185,14 +187,14 @@ internal fun OrderVaultActionRequiredSheet(
                                                     Text(
                                                         "${DateTimeFormatters.formatDateWithYear(tx.dateMillis)} • ₹${String.format(Locale.US, "%.2f", tx.amount)}",
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        color = LedgeKitDesign.colors.textSecondary,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                     Text(
                                                         peerSummary,
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.tertiary,
+                                                        color = LedgeKitDesign.colors.actionWarning,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
@@ -227,7 +229,7 @@ internal fun OrderVaultActionRequiredSheet(
                                             },
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.primary,
+                                            color = LedgeKitDesign.colors.actionPrimary,
                                             modifier = Modifier.weight(1f)
                                         )
                                         if (sameDayAllCandidates.isNotEmpty()) {
@@ -258,7 +260,7 @@ internal fun OrderVaultActionRequiredSheet(
                                         val linkedCount = OrderVaultStore.parseSourceOrderIds(tx.sourceOrderId).size
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = MaterialTheme.colorScheme.surface,
+                                            color = LedgeKitDesign.colors.surfacePrimary,
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Row(
@@ -272,7 +274,7 @@ internal fun OrderVaultActionRequiredSheet(
                                                         "${DateTimeFormatters.formatDateWithYear(tx.dateMillis)} • ₹${String.format(Locale.US, "%.2f", tx.amount)}" +
                                                             (if (linkedCount > 0) " • $linkedCount linked" else ""),
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        color = LedgeKitDesign.colors.textSecondary,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
@@ -299,7 +301,7 @@ internal fun OrderVaultActionRequiredSheet(
                                     Text(
                                         "No existing expense found within ±1 day.",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = LedgeKitDesign.colors.textSecondary
                                     )
                                 }
 

@@ -279,7 +279,7 @@ fun BusinessAndNetWorthScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    containerColor = LedgeKitDesign.colors.surfaceSecondary.copy(alpha = 0.55f)
                 )
             ) {
                 Column(
@@ -314,14 +314,14 @@ fun BusinessAndNetWorthScreen(
                             MetricRow(
                                 label = ch.walletName,
                                 value = "Sales ${AskLedgeKitEngine.formatMoney(ch.salesPaise, dailyClosing.currencySymbol)} • Net ${AskLedgeKitEngine.formatMoney(ch.netPaise, dailyClosing.currencySymbol)}",
-                                valueColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                valueColor = LedgeKitDesign.colors.textSecondary
                             )
                         }
                     } else {
                         Text(
                             text = "No business wallet/category entries logged today yet.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = LedgeKitDesign.colors.textSecondary
                         )
                     }
                 }
@@ -332,7 +332,7 @@ fun BusinessAndNetWorthScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    containerColor = LedgeKitDesign.colors.surfaceSecondary.copy(alpha = 0.55f)
                 )
             ) {
                 Column(
@@ -358,7 +358,7 @@ fun BusinessAndNetWorthScreen(
                     MetricRow(
                         "Gross Profit",
                         AskLedgeKitEngine.formatMoney(monthlyPnL.grossProfitPaise, monthlyPnL.currencySymbol),
-                        MaterialTheme.colorScheme.onSurface
+                        LedgeKitDesign.colors.textPrimary
                     )
                     MetricRow(
                         "Operating Expenses",
@@ -374,7 +374,7 @@ fun BusinessAndNetWorthScreen(
                     MetricRow(
                         "Previous Month Net Profit",
                         AskLedgeKitEngine.formatMoney(monthlyPnL.prevMonthNetProfitPaise, monthlyPnL.currencySymbol),
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        LedgeKitDesign.colors.textSecondary
                     )
                 }
             }
@@ -382,7 +382,7 @@ fun BusinessAndNetWorthScreen(
             // Customer / Supplier Khata Ledger
             Card(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfaceSecondary),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -412,7 +412,7 @@ fun BusinessAndNetWorthScreen(
                         Text(
                             text = "No khata entries yet. Tap + Entry to track customer credit or supplier dues.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = LedgeKitDesign.colors.textSecondary
                         )
                     } else {
                         HorizontalDivider()
@@ -426,7 +426,7 @@ fun BusinessAndNetWorthScreen(
                                 Text(
                                     text = "${entry.partyName} (${if (entry.partyType == KhataPartyType.CUSTOMER) "Customer" else "Supplier"})",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = LedgeKitDesign.colors.textSecondary,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
@@ -461,7 +461,7 @@ fun BusinessAndNetWorthScreen(
             // Business Inventory Stock Tracker
             Card(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfaceSecondary),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -480,7 +480,7 @@ fun BusinessAndNetWorthScreen(
                     MetricRow(
                         "Total Stock Value (${khataSnap.inventoryItems.size} items)",
                         AskLedgeKitEngine.formatMoney(khataSnap.totalStockValuePaise, monthlyPnL.currencySymbol),
-                        MaterialTheme.colorScheme.primary
+                        LedgeKitDesign.colors.actionPrimary
                     )
                     if (khataSnap.lowStockItems.isNotEmpty()) {
                         Text(
@@ -494,7 +494,7 @@ fun BusinessAndNetWorthScreen(
                         Text(
                             text = "No inventory items yet. Tap + Item to track stock quantities and reorder levels.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = LedgeKitDesign.colors.textSecondary
                         )
                     } else {
                         HorizontalDivider()
@@ -508,14 +508,14 @@ fun BusinessAndNetWorthScreen(
                                 Text(
                                     text = "${item.name} • ${item.quantity} ${item.unit}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = LedgeKitDesign.colors.textSecondary,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
                                     text = AskLedgeKitEngine.formatMoney(item.stockValuePaise, monthlyPnL.currencySymbol),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (item.isLowStock) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurface
+                                    color = if (item.isLowStock) Color(0xFFF59E0B) else LedgeKitDesign.colors.textPrimary
                                 )
                                 IconButton(
                                     onClick = {
@@ -659,7 +659,7 @@ private fun MetricRow(label: String, value: String, valueColor: Color) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = LedgeKitDesign.colors.textSecondary
         )
         Text(
             text = value,
