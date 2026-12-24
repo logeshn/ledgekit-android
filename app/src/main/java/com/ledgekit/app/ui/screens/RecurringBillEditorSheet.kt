@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.CoreColors
+
 import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
@@ -50,7 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -382,7 +383,7 @@ internal fun AddOrEditBillSheet(
                                 ) {
                                     Text(
                                         text = c.label,
-                                        color = if (selected) Color.White else p.inkPrimary,
+                                        color = if (selected) CoreColors.Grayscale00 else p.inkPrimary,
                                         fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
@@ -524,7 +525,7 @@ internal fun AddOrEditBillSheet(
                                 ) {
                                     Text(
                                         text = if (d == 0) "Same day" else "${d}d",
-                                        color = if (selected) Color.White else p.inkPrimary,
+                                        color = if (selected) CoreColors.Grayscale00 else p.inkPrimary,
                                         fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1
@@ -714,7 +715,7 @@ internal fun AddOrEditBillSheet(
                     shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = p.royalBlue,
-                        contentColor = Color.White
+                        contentColor = CoreColors.Grayscale00
                     ),
                     modifier = Modifier
                         .weight(1f)

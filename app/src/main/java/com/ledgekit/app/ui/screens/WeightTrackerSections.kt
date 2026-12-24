@@ -273,7 +273,7 @@ internal fun WeightBmiCard(
                     Button(
                         onClick = onEditProfile,
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = CoreColors.Grayscale00),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier.height(34.dp)
                     ) {

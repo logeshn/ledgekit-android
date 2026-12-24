@@ -157,7 +157,7 @@ internal fun PrototypePillSwitch(
                     .offset(x = thumbOffset)
                     .size(24.dp)
                     .clip(CircleShape)
-                    .background(Color.White)
+                    .background(CoreColors.Grayscale00)
             )
         }
     }

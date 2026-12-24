@@ -293,7 +293,7 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                                                 tint = LedgeKitDesign.colors.textInfo,
                                                 modifier = Modifier.size(18.dp)
                                             )
-                                            Text("Edit", color = Color.White, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
+                                            Text("Edit", color = CoreColors.Grayscale00, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                                         }
                                     } else if (dir == SwipeToDismissBoxValue.EndToStart) {
                                         Row(

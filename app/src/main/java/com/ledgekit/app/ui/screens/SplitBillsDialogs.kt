@@ -6,6 +6,7 @@ import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
 import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
 import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import com.ledgekit.app.ui.theme.CoreColors
+import com.ledgekit.app.ui.theme.LedgeKitCategoryColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
@@ -99,7 +100,7 @@ internal fun CreateSplitGroupDialog(
             CoreColors.Green500,
             CoreColors.Yellow500,
             CoreColors.Primary400,
-            Color(0xFFEC4899)
+            LedgeKitCategoryColors.Pink
         )
     }
 
@@ -338,7 +339,7 @@ internal fun CreateSplitGroupDialog(
                                         text = person.trim().firstOrNull()?.uppercase() ?: "?",
                                         fontSize = LedgeKitTextStyles.Micro.fontSize,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Color.White
+                                        color = CoreColors.Grayscale00
                                     )
                                 }
                                 Text(
@@ -698,7 +699,7 @@ internal fun AddSplitExpenseDialog(
                         ) {
                             Text(
                                 text = m,
-                                color = if (sel) Color.White else LedgeKitDesign.colors.textSecondary,
+                                color = if (sel) CoreColors.Grayscale00 else LedgeKitDesign.colors.textSecondary,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -729,7 +730,7 @@ internal fun AddSplitExpenseDialog(
                             ) {
                                 Text(
                                     text = mode.label,
-                                    color = if (sel) Color.White else LedgeKitDesign.colors.textSecondary,
+                                    color = if (sel) CoreColors.Grayscale00 else LedgeKitDesign.colors.textSecondary,
                                     fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -1064,7 +1065,7 @@ internal fun SettleTransferDialog(
                                 ) {
                                     Text(
                                         text = w.name,
-                                        color = if (sel) Color.White else LedgeKitDesign.colors.textSecondary,
+                                        color = if (sel) CoreColors.Grayscale00 else LedgeKitDesign.colors.textSecondary,
                                         fontSize = LedgeKitTextStyles.Micro.fontSize,
                                         fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -1174,10 +1175,10 @@ internal fun ShareSplitDialog(
                     },
                     enabled = !isPublishingLive,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = LedgeKitDesign.colors.actionPrimary, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = LedgeKitDesign.colors.actionPrimary, contentColor = CoreColors.Grayscale00),
                     shape = LedgeKitButtonShape
                 ) {
-                    Icon(Icons.Default.CloudDone, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.CloudDone, contentDescription = null, tint = CoreColors.Grayscale00, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = when {
@@ -1185,7 +1186,7 @@ internal fun ShareSplitDialog(
                             liveShareUrl != null -> "Sync & Copy Live Link"
                             else -> "Enable & Copy Live Auto-Update Link"
                         },
-                        color = Color.White,
+                        color = CoreColors.Grayscale00,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -1213,14 +1214,14 @@ internal fun ShareSplitDialog(
                         context.startActivity(Intent.createChooser(sendIntent, "Share Split Summary & Link"))
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = CoreColors.Grayscale00),
                     shape = LedgeKitButtonShape
                 ) {
-                    Icon(Icons.Default.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Share, contentDescription = null, tint = CoreColors.Grayscale00, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = if (liveShareUrl != null) "Share WhatsApp Summary + Live Link" else "Share WhatsApp Summary + Link",
-                        color = Color.White,
+                        color = CoreColors.Grayscale00,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

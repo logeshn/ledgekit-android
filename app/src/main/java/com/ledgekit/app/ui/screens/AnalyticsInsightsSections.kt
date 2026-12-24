@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -131,7 +130,7 @@ internal fun SpendingHeatmapCard(
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
                                             text = cell.dayOfMonth.toString(),
-                                            color = if (cell.spentPaise > 0L && cell.intensity >= 0.45f) Color.White else cs.textPrimary,
+                                            color = if (cell.spentPaise > 0L && cell.intensity >= 0.45f) CoreColors.Grayscale00 else cs.textPrimary,
                                             fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             fontWeight = if (cell.spentPaise > 0L) FontWeight.SemiBold else FontWeight.Normal
                                         )

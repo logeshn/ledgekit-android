@@ -174,7 +174,7 @@ internal fun CategoryManagerContent(
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = "Add Category",
-                        tint = Color.White,
+                        tint = CoreColors.Grayscale00,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -614,13 +614,13 @@ internal fun AddEditCategoryDialog(
                                     Icon(
                                         imageVector = if (inc) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
                                         contentDescription = null,
-                                        tint = if (selected) Color.White else if (inc) CoreColors.Green500 else CoreColors.Red500,
+                                        tint = if (selected) CoreColors.Grayscale00 else if (inc) CoreColors.Green500 else CoreColors.Red500,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = label,
-                                        color = if (selected) Color.White else cs.textSecondary,
+                                        color = if (selected) CoreColors.Grayscale00 else cs.textSecondary,
                                         fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -896,7 +896,7 @@ internal fun AddEditCategoryDialog(
                                                 )
                                                 Text(
                                                     text = p.name,
-                                                    color = if (isSel) Color.White else cs.textPrimary,
+                                                    color = if (isSel) CoreColors.Grayscale00 else cs.textPrimary,
                                                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                     fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                                                     maxLines = 1,
@@ -956,7 +956,7 @@ internal fun AddEditCategoryDialog(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = TactileVelocityTokens.royalBlueCta,
-                        contentColor = Color.White
+                        contentColor = CoreColors.Grayscale00
                     ),
                     modifier = Modifier
                         .fillMaxWidth()

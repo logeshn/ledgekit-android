@@ -42,6 +42,8 @@ import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.theme.CoreColors
+import com.ledgekit.app.ui.theme.LedgeKitTerminalColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.components.formatShortDate
@@ -226,7 +228,7 @@ internal fun EditDataDetailContent(
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = cs.actionPrimary,
-                                contentColor = Color.White
+                                contentColor = CoreColors.Grayscale00
                             ),
                             modifier = Modifier.fillMaxWidth().height(44.dp)
                         ) {
@@ -345,7 +347,7 @@ internal fun EditDataDetailContent(
                                             shape = RoundedCornerShape(12.dp),
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = cs.actionPrimary,
-                                                contentColor = Color.White
+                                                contentColor = CoreColors.Grayscale00
                                             )
                                         ) {
                                             Text("Save", fontWeight = FontWeight.SemiBold)
@@ -639,7 +641,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
                                 "No unhandled crash recorded since last clear.",
-                                color = Color(0xFF64748B),
+                                color = LedgeKitTerminalColors.Muted,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 textAlign = TextAlign.Center,
@@ -658,7 +660,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                         lineHeight = LedgeKitTextStyles.Caption5.lineHeight,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .background(Color(0xFF1A1116), RoundedCornerShape(8.dp))
+                                            .background(LedgeKitTerminalColors.Bg, RoundedCornerShape(8.dp))
                                             .padding(10.dp)
                                     )
                                 }
@@ -669,7 +671,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
                             "No logs captured yet. Run OrderVault Fetch All or browse to see live logs here.",
-                            color = Color(0xFF64748B),
+                            color = LedgeKitTerminalColors.Muted,
                             fontFamily = FontFamily.Monospace,
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             textAlign = TextAlign.Center,
@@ -684,11 +686,11 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                         ) {
                             items(filtered, key = { it.id }) { entry ->
                                 val lvlColor = when (entry.level) {
-                                    "ERR" -> Color(0xFFEF4444)
-                                    "WRN" -> Color(0xFFF59E0B)
-                                    "VLT" -> Color(0xFF22C55E)
-                                    "INF" -> Color(0xFF38BDF8)
-                                    else -> Color(0xFF94A3B8)
+                                    "ERR" -> LedgeKitTerminalColors.Err
+                                    "WRN" -> LedgeKitTerminalColors.Wrn
+                                    "VLT" -> LedgeKitTerminalColors.Vlt
+                                    "INF" -> LedgeKitTerminalColors.Inf
+                                    else -> LedgeKitTerminalColors.Default
                                 }
                                 Column(
                                     modifier = Modifier

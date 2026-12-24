@@ -41,7 +41,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -59,6 +58,7 @@ import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
 import com.ledgekit.app.ui.components.LedgeKitTimePickerDialog
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
@@ -631,12 +631,12 @@ fun AddTransactionSheet(
                             Icon(
                                 Icons.Default.Check,
                                 contentDescription = null,
-                                tint = if (transferInvalid) sheetCs.textDisabled else Color.White,
+                                tint = if (transferInvalid) sheetCs.textDisabled else CoreColors.Grayscale00,
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
                                 text = bottomCtaLabel,
-                                color = if (transferInvalid) sheetCs.textDisabled else Color.White,
+                                color = if (transferInvalid) sheetCs.textDisabled else CoreColors.Grayscale00,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = LedgeKitTextStyles.Body3.fontSize,
                                 modifier = Modifier.padding(start = 8.dp)

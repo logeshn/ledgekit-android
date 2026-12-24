@@ -82,6 +82,7 @@ import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.CategoryIconBadge
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
@@ -769,7 +770,7 @@ internal fun EditStatementItemDialog(
                                         Icon(
                                             Icons.Default.Check,
                                             contentDescription = null,
-                                            tint = Color.White,
+                                            tint = CoreColors.Grayscale00,
                                             modifier = Modifier.size(14.dp)
                                         )
                                     }
@@ -848,7 +849,7 @@ internal fun EditStatementItemDialog(
                     shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = cs.actionPrimary,
-                        contentColor = Color.White
+                        contentColor = CoreColors.Grayscale00
                     ),
                     modifier = Modifier
                         .weight(1.45f)

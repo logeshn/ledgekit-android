@@ -39,6 +39,7 @@ import com.ledgekit.app.data.OdometerScanResult
 import com.ledgekit.app.data.VehicleProfile
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import kotlinx.coroutines.CoroutineScope
@@ -402,7 +403,7 @@ internal fun MileageTripCostEstimatorCard(
                         ) {
                             Text(
                                 text = "$cnt",
-                                color = if (isSel) Color.White else cs.textSecondary,
+                                color = if (isSel) CoreColors.Grayscale00 else cs.textSecondary,
                                 fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)

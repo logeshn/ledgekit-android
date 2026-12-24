@@ -204,14 +204,14 @@ internal fun MoreSpendingHeroCard(
     val heroBg = if (isDark) CoreColors.Grayscale870 else LedgeKitDesign.colors.surfaceInverted
     val heroInk = CoreColors.Grayscale50
     val heroSub = CoreColors.Grayscale400
-    val pillBg = Color.White.copy(alpha = 0.12f)
+    val pillBg = CoreColors.Grayscale00.copy(alpha = 0.12f)
     val accent = LedgeKitDesign.colors.actionPrimary
     val statusGreen = CoreColors.Green400
 
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = heroBg,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.09f)),
+        border = BorderStroke(1.dp, CoreColors.Grayscale00.copy(alpha = 0.09f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -247,14 +247,14 @@ internal fun MoreSpendingHeroCard(
                     ) {
                         Text(
                             text = "Open",
-                            color = Color.White,
+                            color = CoreColors.Grayscale00,
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = CoreColors.Grayscale00,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -270,7 +270,7 @@ internal fun MoreSpendingHeroCard(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = pillBg,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+                    border = BorderStroke(1.dp, CoreColors.Grayscale00.copy(alpha = 0.10f)),
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
@@ -301,7 +301,7 @@ internal fun MoreSpendingHeroCard(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = pillBg,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+                    border = BorderStroke(1.dp, CoreColors.Grayscale00.copy(alpha = 0.10f)),
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
@@ -332,7 +332,7 @@ internal fun MoreSpendingHeroCard(
             }
 
             Spacer(Modifier.height(12.dp))
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            HorizontalDivider(color = CoreColors.Grayscale00.copy(alpha = 0.08f))
             Spacer(Modifier.height(10.dp))
 
             Row(

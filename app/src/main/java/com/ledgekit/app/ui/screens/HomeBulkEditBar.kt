@@ -46,7 +46,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -292,7 +291,7 @@ internal fun HomeBulkEditBar(
                         onClearSelection()
                     },
                     shape = LedgeKitButtonShape
-                ) { Text("Delete", color = Color.White) }
+                ) { Text("Delete", color = CoreColors.Grayscale00) }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel") }
@@ -322,12 +321,12 @@ private fun BulkActionPill(
             Icon(
                 icon,
                 contentDescription = label,
-                tint = if (isDanger) Color.White else cs.textInverted,
+                tint = if (isDanger) CoreColors.Grayscale00 else cs.textInverted,
                 modifier = Modifier.size(14.dp)
             )
             Text(
                 text = label,
-                color = if (isDanger) Color.White else cs.textInverted,
+                color = if (isDanger) CoreColors.Grayscale00 else cs.textInverted,
                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold
             )

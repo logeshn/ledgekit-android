@@ -329,7 +329,7 @@ internal fun OrderVaultActiveAccountStrip(
         ) {
             Text(
                 text = (primaryProfile?.label?.firstOrNull() ?: platform.label.first()).uppercaseChar().toString(),
-                color = Color.White,
+                color = CoreColors.Grayscale00,
                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold
             )

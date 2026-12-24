@@ -84,7 +84,7 @@ internal fun OrderVaultGuideOverlay(
         modifier = Modifier
             .fillMaxSize()
             .zIndex(10f)
-            .background(Color.Black.copy(alpha = 0.72f))
+            .background(CoreColors.Grayscale1000.copy(alpha = 0.72f))
             .clickable { onDismiss() }
             .padding(horizontal = 14.dp, vertical = 6.dp)
     ) {
@@ -114,12 +114,12 @@ internal fun OrderVaultGuideOverlay(
                         Icon(
                             imageVector = Icons.Default.ArrowUpward,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = CoreColors.Grayscale00,
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
                             text = "Analyze button is right here",
-                            color = Color.White,
+                            color = CoreColors.Grayscale00,
                             fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -196,10 +196,10 @@ internal fun OrderVaultGuideOverlay(
                             Button(
                                 onClick = onOpenAnalyze,
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = CoreColors.Grayscale00),
                                 shape = LedgeKitButtonShape
                             ) {
-                                Text("Open Analyze →", color = Color.White, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                                Text("Open Analyze →", color = CoreColors.Grayscale00, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -330,11 +330,11 @@ internal fun AnalyzeReadyCoachmark(
                         Button(
                             onClick = onOpenAnalyze,
                             modifier = Modifier.weight(1.3f),
-                            colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = CoreColors.Grayscale00),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             shape = LedgeKitButtonShape
                         ) {
-                            Text("Open Analyze →", color = Color.White, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                            Text("Open Analyze →", color = CoreColors.Grayscale00, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -441,7 +441,7 @@ internal fun OrdersSyncWalkthroughOverlay(
         modifier = Modifier
             .fillMaxSize()
             .zIndex(12f)
-            .background(Color.Black.copy(alpha = 0.78f))
+            .background(CoreColors.Grayscale1000.copy(alpha = 0.78f))
             .clickable { onDismiss() }
             .padding(horizontal = 14.dp, vertical = 18.dp),
         contentAlignment = Alignment.Center
@@ -624,12 +624,12 @@ internal fun OrdersSyncWalkthroughOverlay(
                                 if (stepIndex < steps.lastIndex) stepIndex++ else onDismiss()
                             },
                             modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = CoreColors.Grayscale00),
                             shape = LedgeKitButtonShape
                         ) {
                             Text(
                                 text = if (stepIndex < steps.lastIndex) "Next →" else "Got it ✓",
-                                color = Color.White,
+                                color = CoreColors.Grayscale00,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -690,10 +690,10 @@ internal fun OrdersSyncWalkthroughOverlay(
                     Button(
                         onClick = onDismiss,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = CoreColors.Grayscale00),
                         shape = LedgeKitButtonShape
                     ) {
-                        Text("Got it ✓", color = Color.White, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
+                        Text("Got it ✓", color = CoreColors.Grayscale00, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

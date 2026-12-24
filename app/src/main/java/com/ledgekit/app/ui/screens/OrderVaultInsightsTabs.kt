@@ -1,6 +1,7 @@
 package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.ui.theme.CoreColors
+import com.ledgekit.app.ui.theme.LedgeKitContrastColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
@@ -25,7 +26,6 @@ import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -685,9 +685,9 @@ internal fun LazyListScope.orderVaultWrappedTab(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth().height(44.dp)
                     ) {
-                        Icon(Icons.Default.Download, contentDescription = null, tint = Color(0xFF052E16), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Download, contentDescription = null, tint = LedgeKitContrastColors.OnBrightGreen, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Save Wrapped PNG to Gallery", color = Color(0xFF052E16), fontWeight = FontWeight.SemiBold)
+                        Text("Save Wrapped PNG to Gallery", color = LedgeKitContrastColors.OnBrightGreen, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

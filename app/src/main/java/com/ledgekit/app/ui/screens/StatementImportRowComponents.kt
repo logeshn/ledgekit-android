@@ -67,6 +67,7 @@ import com.ledgekit.app.data.SmsTimeRange
 import com.ledgekit.app.data.StatementMatchStatus
 import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
@@ -187,7 +188,7 @@ internal fun StatementImportEmptyView(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = cs.actionPrimary,
-                        contentColor = Color.White
+                        contentColor = CoreColors.Grayscale00
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -760,7 +761,7 @@ internal fun GmailScanDialog(
                                     text = label,
                                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else cs.textSecondary,
+                                    color = if (isSelected) CoreColors.Grayscale00 else cs.textSecondary,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -776,7 +777,7 @@ internal fun GmailScanDialog(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = cs.actionPrimary,
-                    contentColor = Color.White
+                    contentColor = CoreColors.Grayscale00
                 )
             ) {
                 Text("Scan Gmail", fontWeight = FontWeight.SemiBold)

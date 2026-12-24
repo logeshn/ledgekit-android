@@ -74,7 +74,7 @@ internal fun OrderVaultFloatingFetchActions(
                         Icon(
                             imageVector = Icons.Default.Stop,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = CoreColors.Grayscale00,
                             modifier = Modifier.size(15.dp)
                         )
                     } else {
@@ -87,7 +87,7 @@ internal fun OrderVaultFloatingFetchActions(
                     }
                     Text(
                         text = if (isSingleRunning) "Stop" else "Fetch ${selectedPlatform.label}",
-                        color = if (isSingleRunning) Color.White else fetchCs.textPrimary,
+                        color = if (isSingleRunning) CoreColors.Grayscale00 else fetchCs.textPrimary,
                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -117,12 +117,12 @@ internal fun OrderVaultFloatingFetchActions(
                 Icon(
                     imageVector = if (isFetchingAllApps) Icons.Default.Stop else Icons.Default.CloudDownload,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = CoreColors.Grayscale00,
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
                     text = if (isFetchingAllApps) "Stop ($multiAppCurrentIndex/$multiAppTotalCount)" else "Fetch All Apps",
-                    color = Color.White,
+                    color = CoreColors.Grayscale00,
                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,

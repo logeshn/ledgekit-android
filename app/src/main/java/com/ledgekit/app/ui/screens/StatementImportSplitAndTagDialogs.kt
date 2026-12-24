@@ -53,7 +53,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +69,7 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.CategoryIconBadge
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.util.Locale
@@ -216,7 +216,7 @@ internal fun StatementMultiTagSection(
                     Icon(
                         Icons.Default.Add,
                         contentDescription = "Add tag",
-                        tint = if (tagInput.isNotBlank()) Color.White else cs.textTertiary,
+                        tint = if (tagInput.isNotBlank()) CoreColors.Grayscale00 else cs.textTertiary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -795,7 +795,7 @@ internal fun SplitStatementItemDialog(
                     shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = cs.actionPrimary,
-                        contentColor = Color.White
+                        contentColor = CoreColors.Grayscale00
                     ),
                     modifier = Modifier.weight(1.45f).height(48.dp)
                 ) {
@@ -891,7 +891,7 @@ internal fun BulkTagStatementItemsDialog(
                         Icon(
                             Icons.Default.Add,
                             contentDescription = "Add tag",
-                            tint = if (customInput.isNotBlank()) Color.White else cs.textTertiary
+                            tint = if (customInput.isNotBlank()) CoreColors.Grayscale00 else cs.textTertiary
                         )
                     }
                 }
@@ -975,7 +975,7 @@ internal fun BulkTagStatementItemsDialog(
                     shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = cs.actionPrimary,
-                        contentColor = Color.White
+                        contentColor = CoreColors.Grayscale00
                     ),
                     modifier = Modifier.weight(1.4f).height(48.dp)
                 ) {

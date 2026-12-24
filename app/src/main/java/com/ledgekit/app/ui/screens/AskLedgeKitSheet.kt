@@ -390,7 +390,7 @@ fun AskLedgeKitSheet(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Send,
                             contentDescription = "Send question",
-                            tint = if (draftQuery.isNotBlank()) Color.White else LedgeKitDesign.colors.textSecondary
+                            tint = if (draftQuery.isNotBlank()) CoreColors.Grayscale00 else LedgeKitDesign.colors.textSecondary
                         )
                     }
                 }

@@ -376,7 +376,7 @@ private fun CategoryFilterGroupItem(
                             )
                             Text(
                                 text = sub.name,
-                                color = if (isSubSelected) Color.White else cs.textPrimary,
+                                color = if (isSubSelected) CoreColors.Grayscale00 else cs.textPrimary,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -456,7 +456,7 @@ internal fun CalendarBulkDeleteDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Red500),
                 shape = LedgeKitButtonShape
             ) {
-                Text("Delete All", color = Color.White)
+                Text("Delete All", color = CoreColors.Grayscale00)
             }
         },
         dismissButton = {

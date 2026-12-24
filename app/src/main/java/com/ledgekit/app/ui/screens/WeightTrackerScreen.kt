@@ -214,7 +214,7 @@ fun WeightTrackerScreen(
                 },
                 shape = RoundedCornerShape(24.dp),
                 containerColor = accent,
-                contentColor = Color.White
+                contentColor = CoreColors.Grayscale00
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
@@ -258,7 +258,7 @@ fun WeightTrackerScreen(
                         ) {
                             Text(
                                 text = profile.name,
-                                color = if (sel) Color.White else cs.textSecondary,
+                                color = if (sel) CoreColors.Grayscale00 else cs.textSecondary,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = if (sel) FontWeight.SemiBold else FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
@@ -477,7 +477,7 @@ fun WeightTrackerScreen(
                                     }
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = CoreColors.Grayscale00),
                                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
                                 modifier = Modifier.height(52.dp)
                             ) {

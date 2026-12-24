@@ -395,7 +395,7 @@ fun OrderVaultInsightsView(
                     ) {
                         Text(
                             text = tab.label,
-                            color = if (isSel) Color.White else tabCs.textSecondary,
+                            color = if (isSel) CoreColors.Grayscale00 else tabCs.textSecondary,
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)

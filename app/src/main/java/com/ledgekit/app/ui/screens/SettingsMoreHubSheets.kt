@@ -369,7 +369,7 @@ internal fun MoreHubModalSheet(
                                             Icon(
                                                 imageVector = Icons.Default.Check,
                                                 contentDescription = "Selected accent",
-                                                tint = Color.White,
+                                                tint = CoreColors.Grayscale00,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }

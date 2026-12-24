@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.CoreColors
+
 import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
@@ -267,7 +269,7 @@ fun MileageCalculatorScreen(
                     },
                     shape = RoundedCornerShape(24.dp),
                     containerColor = pal.blue,
-                    contentColor = Color.White
+                    contentColor = CoreColors.Grayscale00
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
@@ -278,7 +280,7 @@ fun MileageCalculatorScreen(
                     onClick = { showAddLabEventDialog = true },
                     shape = RoundedCornerShape(24.dp),
                     containerColor = pal.blue,
-                    contentColor = Color.White
+                    contentColor = CoreColors.Grayscale00
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
@@ -493,12 +495,12 @@ fun MileageCalculatorScreen(
                                             Icon(
                                                 imageVector = Icons.Default.DirectionsCar,
                                                 contentDescription = null,
-                                                tint = if (isSel) Color.White else pal.t2,
+                                                tint = if (isSel) CoreColors.Grayscale00 else pal.t2,
                                                 modifier = Modifier.size(15.dp)
                                             )
                                             Text(
                                                 text = v,
-                                                color = if (isSel) Color.White else pal.t1,
+                                                color = if (isSel) CoreColors.Grayscale00 else pal.t1,
                                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                 fontWeight = FontWeight.SemiBold
                                             )

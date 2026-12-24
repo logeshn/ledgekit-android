@@ -7,6 +7,7 @@ import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.CoreColors
+import com.ledgekit.app.ui.theme.LedgeKitBrandColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
@@ -80,7 +81,7 @@ private val WALKTHROUGH_PAGES = listOf(
         title = "Auto-Import Swiggy, Zomato & More",
         description = "Capture your entire food and grocery order history from Swiggy, Zomato, Zepto, and Blinkit automatically.",
         icon = Icons.AutoMirrored.Filled.ReceiptLong,
-        accent = Color(0xFFFC8019),
+        accent = LedgeKitBrandColors.SwiggyOrange,
         highlights = listOf(
             WalkthroughHighlight("Web & Native Swiggy App Capture", "Fetch years of past orders cleanly with automatic deduplication and multi-year dates."),
             WalkthroughHighlight("Smart Meal Categorization", "Automatically matches Breakfast, Lunch, Dinner, Snacks, and Groceries into your ledger."),
@@ -191,7 +192,7 @@ fun OnboardingScreen(
                             Icon(
                                 imageVector = Icons.Default.AutoAwesome,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = CoreColors.Grayscale00,
                                 modifier = Modifier.size(40.dp)
                             )
                         }
@@ -411,7 +412,7 @@ fun OnboardingScreen(
                         shape = RoundedCornerShape(999.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = TactileVelocityTokens.royalBlueCta,
-                            contentColor = Color.White
+                            contentColor = CoreColors.Grayscale00
                         ),
                         modifier = Modifier.weight(1.4f).height(50.dp)
                     ) {

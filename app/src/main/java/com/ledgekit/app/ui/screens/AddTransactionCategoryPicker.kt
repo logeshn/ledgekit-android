@@ -49,6 +49,7 @@ import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.CategoryIconBadge
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
@@ -70,7 +71,7 @@ internal fun AddTransactionCategoryPicker(
 ) {
     val cs = LedgeKitDesign.colors
     val canvasBg = if (cs.isDark) cs.background else EditSheetPalette.CanvasLight
-    val cardBg = if (cs.isDark) cs.surfacePrimary else Color.White
+    val cardBg = if (cs.isDark) cs.surfacePrimary else CoreColors.Grayscale00
     val ink = if (cs.isDark) cs.textPrimary else EditSheetPalette.InkLight
     val muted = if (cs.isDark) cs.textSecondary else EditSheetPalette.MutedLight
     val chipIdleBg = if (cs.isDark) cs.surfaceSecondary else EditSheetPalette.CobaltSoftLight
@@ -240,7 +241,7 @@ internal fun AddTransactionCategoryPicker(
                                     )
                                     Text(
                                         text = cat.name,
-                                        color = if (isSelected) Color.White else ink,
+                                        color = if (isSelected) CoreColors.Grayscale00 else ink,
                                         fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
@@ -297,7 +298,7 @@ internal fun AddTransactionCategoryPicker(
                                     )
                                     Text(
                                         text = if (pName != null) "$pName › ${sc.name}" else sc.name,
-                                        color = if (isSelected) Color.White else ink,
+                                        color = if (isSelected) CoreColors.Grayscale00 else ink,
                                         fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
@@ -477,7 +478,7 @@ private fun CategorySubChip(
                 Icon(
                     Icons.Default.Check,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = CoreColors.Grayscale00,
                     modifier = Modifier.size(15.dp)
                 )
             } else if (iconKey != null) {
@@ -493,7 +494,7 @@ private fun CategorySubChip(
             }
             Text(
                 text = label,
-                color = if (selected) Color.White else idleFg,
+                color = if (selected) CoreColors.Grayscale00 else idleFg,
                 fontSize = LedgeKitTextStyles.Body6.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,

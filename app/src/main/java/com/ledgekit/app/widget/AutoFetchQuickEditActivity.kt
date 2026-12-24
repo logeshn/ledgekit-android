@@ -248,7 +248,7 @@ private fun AutoFetchQuickEditOverlay(
                             ) {
                                 Text(
                                     text = label,
-                                    color = if (selected) Color.White else cs.textPrimary,
+                                    color = if (selected) CoreColors.Grayscale00 else cs.textPrimary,
                                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -307,7 +307,7 @@ private fun AutoFetchQuickEditOverlay(
                                 ) {
                                     Text(
                                         text = cat.name,
-                                        color = if (selected) Color.White else cs.textPrimary,
+                                        color = if (selected) CoreColors.Grayscale00 else cs.textPrimary,
                                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         fontWeight = FontWeight.Medium,
                                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
@@ -344,7 +344,7 @@ private fun AutoFetchQuickEditOverlay(
                                 ) {
                                     Text(
                                         text = wallet.name,
-                                        color = if (selected) Color.White else cs.textPrimary,
+                                        color = if (selected) CoreColors.Grayscale00 else cs.textPrimary,
                                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         fontWeight = FontWeight.Medium,
                                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
@@ -404,7 +404,7 @@ private fun AutoFetchQuickEditOverlay(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = CoreColors.Green700,
-                            contentColor = Color.White
+                            contentColor = CoreColors.Grayscale00
                         ),
                         modifier = Modifier.weight(1.4f)
                     ) {

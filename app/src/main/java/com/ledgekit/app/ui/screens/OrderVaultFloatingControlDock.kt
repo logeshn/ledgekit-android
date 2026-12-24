@@ -136,13 +136,13 @@ internal fun OrderVaultFloatingControlDock(
                         Icon(
                             imageVector = if (isFetchingAll) Icons.Default.Stop else Icons.Default.CloudDownload,
                             contentDescription = fetchLabel,
-                            tint = Color.White,
+                            tint = CoreColors.Grayscale00,
                             modifier = Modifier.size(17.dp)
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = fetchLabel,
-                            color = Color.White,
+                            color = CoreColors.Grayscale00,
                             fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,

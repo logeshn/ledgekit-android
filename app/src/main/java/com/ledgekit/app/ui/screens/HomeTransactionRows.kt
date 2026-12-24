@@ -100,7 +100,7 @@ internal fun DayGroupedTransactionRow(
                         Icon(
                             Icons.Default.CheckCircle,
                             contentDescription = "Selected",
-                            tint = Color.White,
+                            tint = CoreColors.Grayscale00,
                             modifier = Modifier.size(20.dp)
                         )
                     } else {

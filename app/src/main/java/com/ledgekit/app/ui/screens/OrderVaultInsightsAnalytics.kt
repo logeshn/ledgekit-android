@@ -1,5 +1,9 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitCategoryColors
+
+import com.ledgekit.app.ui.theme.LedgeKitBrandColors
+
 import com.ledgekit.app.ui.theme.CoreColors
 
 import com.ledgekit.app.data.Money
@@ -254,7 +258,7 @@ internal fun classifyDishGroup(itemName: String): Triple<String, String, Color> 
             "barfi", "burfi", "peda", "soan papdi", "sweet", "dessert",
             "kaju biscuit", "cookie", "mango duet"
         ).any { l.contains(it) } ->
-            Triple("Sweets & Desserts", "🍨", Color(0xFFA855F7))
+            Triple("Sweets & Desserts", "🍨", LedgeKitCategoryColors.Purple)
 
         // 4. Fried Chicken & Buckets (KFC, Meat & Eat, Al Habibi, Mingles, Popcorn, Wings, Strips, Nuggets)
         listOf("burger", "atho", "shawarma", "parotta").none { l.contains(it) } &&
@@ -268,7 +272,7 @@ internal fun classifyDishGroup(itemName: String): Triple<String, String, Color> 
         // 5. Shawarma & Rolls (Zwarma, Arabic/Peri Peri Shawarma, Kathi/Wraps)
         listOf("shawarma", "zwarma", "kathi", "frankie", "wrap").any { l.contains(it) } ||
             hasWholeWord(l, listOf("roll", "rolls")) ->
-            Triple("Shawarma & Rolls", "🌯", Color(0xFFEC4899))
+            Triple("Shawarma & Rolls", "🌯", LedgeKitCategoryColors.Pink)
 
         // 6. Rice, Noodles & Breads (checked before Snacks/Starters so Bun Parotta, Tandoori Roti, Egg Fried Rice land here)
         listOf(
@@ -288,7 +292,7 @@ internal fun classifyDishGroup(itemName: String): Triple<String, String, Color> 
             "nachos", "taco"
         ).any { l.contains(it) } ||
             hasWholeWord(l, listOf("bun", "sub", "chat")) ->
-            Triple("Burgers, Pizza & Snacks", "🍔", Color(0xFFEAB308))
+            Triple("Burgers, Pizza & Snacks", "🍔", LedgeKitCategoryColors.Amber)
 
         // 8. South Indian & Tiffin (checked before Starters so Egg Dosa, Egg Paniyaram, Meals & Satti Soru land here)
         listOf(
@@ -316,7 +320,7 @@ internal fun classifyDishGroup(itemName: String): Triple<String, String, Color> 
             "gravy", "masala", "chettinad", "kadai", "kurma", "salna", "kosha",
             "dal", "chana", "rajma", "paya", "soup"
         ).any { l.contains(it) } ->
-            Triple("Starters, Grill & Curries", "🔥", Color(0xFFF97316))
+            Triple("Starters, Grill & Curries", "🔥", LedgeKitBrandColors.SwiggyOrangeAlt)
 
         else ->
             Triple("Other Items", "🍽️", CoreColors.Primary500)

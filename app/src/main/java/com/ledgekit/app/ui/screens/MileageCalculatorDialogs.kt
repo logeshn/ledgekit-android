@@ -787,7 +787,7 @@ internal fun LogFuelFillDialog(
                         shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = pal.blue,
-                            contentColor = Color.White
+                            contentColor = CoreColors.Grayscale00
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -1048,7 +1048,7 @@ internal fun AddVehicleDialog(
                         .weight(1.2f)
                         .height(46.dp)
                 ) {
-                    Text("Add Vehicle", color = Color.White, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
+                    Text("Add Vehicle", color = CoreColors.Grayscale00, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -1144,7 +1144,7 @@ internal fun EditVehicleDialog(
                             .weight(1.2f)
                             .height(46.dp)
                     ) {
-                        Text("Save Changes", color = Color.White, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
+                        Text("Save Changes", color = CoreColors.Grayscale00, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 if (canDelete) {
@@ -1247,9 +1247,9 @@ internal fun OdometerScanSourceDialog(
                         .fillMaxWidth()
                         .height(48.dp)
                 ) {
-                    Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = CoreColors.Grayscale00, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Take Photo with Camera", color = Color.White, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
+                    Text("Take Photo with Camera", color = CoreColors.Grayscale00, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                 }
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -1404,7 +1404,7 @@ internal fun AdaptMissedFillDialog(
                         .weight(1.4f)
                         .height(46.dp)
                 ) {
-                    Text("Adapt & Recalc", color = Color.White, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
+                    Text("Adapt & Recalc", color = CoreColors.Grayscale00, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -1589,7 +1589,7 @@ internal fun OdometerScanResultDialog(
                 ) {
                     Text(
                         text = if (parsedKm != null) "Use $parsedKm km" else "Enter valid km",
-                        color = Color.White,
+                        color = CoreColors.Grayscale00,
                         fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )

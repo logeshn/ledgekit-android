@@ -190,7 +190,7 @@ internal fun AddTransactionStepSheetsOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.58f))
+            .background(CoreColors.Grayscale1000.copy(alpha = 0.58f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null

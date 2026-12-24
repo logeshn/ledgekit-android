@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.AutoBackupFrequency
 import com.ledgekit.app.data.SpendAlertManager
 import com.ledgekit.app.data.TransactionEntity
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
@@ -432,14 +433,14 @@ internal fun BackupHubContent(
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = Color.White.copy(alpha = 0.2f),
+                color = CoreColors.Grayscale00.copy(alpha = 0.2f),
                 modifier = Modifier.size(44.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.UploadFile,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = CoreColors.Grayscale00,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -447,7 +448,7 @@ internal fun BackupHubContent(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Import payment statements",
-                    color = Color.White,
+                    color = CoreColors.Grayscale00,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = LedgeKitTextStyles.Body6.fontSize,
                     maxLines = 1,
@@ -455,7 +456,7 @@ internal fun BackupHubContent(
                 )
                 Text(
                     text = "PDF, CSV, Excel, Gmail alerts & UPI",
-                    color = Color.White.copy(alpha = 0.86f),
+                    color = CoreColors.Grayscale00.copy(alpha = 0.86f),
                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -464,7 +465,7 @@ internal fun BackupHubContent(
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.9f),
+                tint = CoreColors.Grayscale00.copy(alpha = 0.9f),
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -665,7 +666,7 @@ private fun LocalBackupRow(
                     text = leftLabel,
                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (leftPrimary) Color.White else LedgeKitDesign.colors.textPrimary,
+                    color = if (leftPrimary) CoreColors.Grayscale00 else LedgeKitDesign.colors.textPrimary,
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                 )
             }

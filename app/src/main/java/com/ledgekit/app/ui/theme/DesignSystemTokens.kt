@@ -94,6 +94,39 @@ object CoreColors {
     )
 }
 
+object LedgeKitBrandColors {
+    val SwiggyOrange = Color(0xFFFC8019)
+    val SwiggyOrangeAlt = Color(0xFFF97316)
+    val SwiggyOrangeDeep = Color(0xFFEA580C)
+    val ZomatoRed = Color(0xFFE23744)
+}
+
+object LedgeKitTerminalColors {
+    val Bg = Color(0xFF1A1116)
+    val Muted = Color(0xFF64748B)
+    val Err = Color(0xFFEF4444)
+    val Wrn = Color(0xFFF59E0B)
+    val Vlt = Color(0xFF22C55E)
+    val Inf = Color(0xFF38BDF8)
+    val Default = Color(0xFF94A3B8)
+}
+
+object LedgeKitCategoryColors {
+    val Violet = Color(0xFF8B5CF6)
+    val Pink = Color(0xFFEC4899)
+    val Cyan = Color(0xFF06B6D4)
+    val Purple = Color(0xFFA855F7)
+    val Amber = Color(0xFFEAB308)
+    val IndigoDeep = Color(0xFF5B3FB8)
+    val TealDeep = Color(0xFF0F766E)
+    val RoseDeep = Color(0xFFBE185D)
+}
+
+object LedgeKitContrastColors {
+    val OnBrightGreen = Color(0xFF052E16)
+    val OnBrightSky = Color(0xFF082F49)
+}
+
 /**
  * Layer 2: Color System — semantic tokens with Light and Dark modes.
  * Every UI element binds to these semantic roles rather than raw hex values.

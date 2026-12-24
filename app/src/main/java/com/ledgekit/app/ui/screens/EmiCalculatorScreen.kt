@@ -349,7 +349,7 @@ fun EmiCalculatorScreen(
                                     ) {
                                         Text(
                                             text = "${m}m",
-                                            color = if (selected) Color.White else p.inkPrimary,
+                                            color = if (selected) CoreColors.Grayscale00 else p.inkPrimary,
                                             fontSize = LedgeKitTextStyles.Body6.fontSize,
                                             fontWeight = FontWeight.SemiBold
                                         )
@@ -530,7 +530,7 @@ fun EmiCalculatorScreen(
                         shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (addedToBills) p.okFg else p.royalBlue,
-                            contentColor = Color.White
+                            contentColor = CoreColors.Grayscale00
                         ),
                         modifier = Modifier.height(56.dp)
                     ) {
@@ -654,14 +654,14 @@ private fun EmiHeroResultCard(
             Column {
                 Text(
                     text = headLabel,
-                    color = Color.White,
+                    color = CoreColors.Grayscale00,
                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = LedgeKitLetterSpacing.Wide
                 )
                 Text(
                     text = EmiCalculatorEngine.formatMoneyPaise(headPaise, currencySymbol),
-                    color = Color.White,
+                    color = CoreColors.Grayscale00,
                     fontSize = LedgeKitTextStyles.Heading3.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = LedgeKitLetterSpacing.Tighter,
@@ -682,7 +682,7 @@ private fun EmiHeroResultCard(
                         modifier = Modifier
                             .weight(principalFrac)
                             .fillMaxHeight()
-                            .background(Color.White)
+                            .background(CoreColors.Grayscale00)
                     )
                 }
                 if (interestFrac > 0.001f) {
@@ -705,7 +705,7 @@ private fun EmiHeroResultCard(
 
             Text(
                 text = splitLabel,
-                color = Color.White,
+                color = CoreColors.Grayscale00,
                 fontSize = LedgeKitTextStyles.Caption5.fontSize
             )
 
@@ -718,13 +718,13 @@ private fun EmiHeroResultCard(
             ) {
                 Text(
                     text = "TOTAL AT TENURE END",
-                    color = Color.White,
+                    color = CoreColors.Grayscale00,
                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = EmiCalculatorEngine.formatMoneyPaise(result.grandTotalPaise, currencySymbol),
-                    color = Color.White,
+                    color = CoreColors.Grayscale00,
                     fontSize = LedgeKitTextStyles.Heading5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     style = TextStyle(fontFeatureSettings = "tnum")
@@ -734,7 +734,7 @@ private fun EmiHeroResultCard(
             if (result.extraOverEnteredPaise > 0L) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color.White,
+                    color = CoreColors.Grayscale00,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(

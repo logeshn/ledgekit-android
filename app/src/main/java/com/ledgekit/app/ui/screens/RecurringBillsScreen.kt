@@ -334,14 +334,14 @@ fun RecurringBillsScreen(
                     ) {
                         Text(
                             text = "MONTHLY FIXED",
-                            color = Color.White,
+                            color = CoreColors.Grayscale00,
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = LedgeKitLetterSpacing.Wide
                         )
                         Text(
                             text = "$defaultCurrencySymbol${String.format(Locale.US, "%.0f", monthlyTotal)}",
-                            color = Color.White,
+                            color = CoreColors.Grayscale00,
                             fontSize = LedgeKitTextStyles.Heading2.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = LedgeKitLetterSpacing.Tighter,
@@ -362,7 +362,7 @@ fun RecurringBillsScreen(
                             }
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = Color.White
+                                color = CoreColors.Grayscale00
                             ) {
                                 Text(
                                     text = "$autoLogCount auto",
@@ -380,7 +380,7 @@ fun RecurringBillsScreen(
                         ) {
                             Text(
                                 text = "Auto-Log",
-                                color = Color.White,
+                                color = CoreColors.Grayscale00,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -397,13 +397,13 @@ fun RecurringBillsScreen(
                                             .fillMaxWidth(coverageFraction)
                                             .fillMaxHeight()
                                             .clip(RoundedCornerShape(4.dp))
-                                            .background(Color.White)
+                                            .background(CoreColors.Grayscale00)
                                     )
                                 }
                             }
                             Text(
                                 text = "$autoLogCount of $activeCount",
-                                color = Color.White,
+                                color = CoreColors.Grayscale00,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize
                             )
                         }
@@ -789,12 +789,12 @@ fun RecurringBillsScreen(
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = CoreColors.Grayscale00,
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
                     text = "Add Bill",
-                    color = Color.White,
+                    color = CoreColors.Grayscale00,
                     fontSize = LedgeKitTextStyles.Body3.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -1063,7 +1063,7 @@ private fun RecurringBillsGuideSheet(
                         shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = p.royalBlue,
-                            contentColor = Color.White
+                            contentColor = CoreColors.Grayscale00
                         ),
                         modifier = Modifier
                             .weight(1f)

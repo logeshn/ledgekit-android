@@ -5,6 +5,7 @@ import com.ledgekit.app.ui.components.TactileSegmentedDotRow
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import com.ledgekit.app.ui.theme.CoreColors
+import com.ledgekit.app.ui.theme.LedgeKitBrandColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
@@ -19,7 +20,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,7 +67,7 @@ internal fun SwiggyAppCaptureDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = Color(0xFFFC8019))
+                Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = LedgeKitBrandColors.SwiggyOrange)
                 Text("Swiggy App Capture", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Title2.fontSize)
             }
         },
@@ -332,10 +332,10 @@ internal fun SwiggyAppCaptureDialog(
                         }
                         onDismiss()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFC8019)),
+                    colors = ButtonDefaults.buttonColors(containerColor = LedgeKitBrandColors.SwiggyOrange),
                     shape = LedgeKitButtonShape
                 ) {
-                    Text("Start & Open Swiggy", fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text("Start & Open Swiggy", fontWeight = FontWeight.SemiBold, color = CoreColors.Grayscale00)
                 }
             }
         },
@@ -356,8 +356,8 @@ internal fun SwiggyAppCaptureChip(
     val fetchCs = LedgeKitDesign.colors
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = if (active) LedgeKitDesign.colors.surfaceSuccessSubtle else Color(0xFFFC8019).copy(alpha = 0.12f),
-        border = BorderStroke(1.2.dp, if (active) LedgeKitDesign.colors.borderSuccess else Color(0xFFFC8019)),
+        color = if (active) LedgeKitDesign.colors.surfaceSuccessSubtle else LedgeKitBrandColors.SwiggyOrange.copy(alpha = 0.12f),
+        border = BorderStroke(1.2.dp, if (active) LedgeKitDesign.colors.borderSuccess else LedgeKitBrandColors.SwiggyOrange),
         modifier = Modifier.d3SpringPress(pressedScale = 0.95f) { onClick() }
     ) {
         Row(
@@ -368,7 +368,7 @@ internal fun SwiggyAppCaptureChip(
             Icon(
                 Icons.Default.PhoneAndroid,
                 contentDescription = "Swiggy App Capture",
-                tint = if (active) LedgeKitDesign.colors.textSuccess else Color(0xFFFC8019),
+                tint = if (active) LedgeKitDesign.colors.textSuccess else LedgeKitBrandColors.SwiggyOrange,
                 modifier = Modifier.size(14.dp)
             )
             Text(

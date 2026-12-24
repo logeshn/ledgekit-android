@@ -48,6 +48,7 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.CoreColors
+import com.ledgekit.app.ui.theme.LedgeKitCategoryColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
@@ -64,9 +65,9 @@ internal val OVERVIEW_CATEGORY_PALETTE = listOf(
     CoreColors.Primary500,
     CoreColors.Yellow500,
     CoreColors.Green500,
-    Color(0xFF8B5CF6),
-    Color(0xFFEC4899),
-    Color(0xFF06B6D4)
+    LedgeKitCategoryColors.Violet,
+    LedgeKitCategoryColors.Pink,
+    LedgeKitCategoryColors.Cyan
 )
 
 @OptIn(ExperimentalLayoutApi::class)

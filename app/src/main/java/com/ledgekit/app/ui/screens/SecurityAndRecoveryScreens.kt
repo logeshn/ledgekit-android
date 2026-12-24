@@ -106,7 +106,7 @@ fun FingerprintLockScreen(
                     shape = RoundedCornerShape(999.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = TactileVelocityTokens.royalBlueCta,
-                        contentColor = Color.White
+                        contentColor = CoreColors.Grayscale00
                     ),
                     modifier = Modifier
                         .fillMaxWidth()

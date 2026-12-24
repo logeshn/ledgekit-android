@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.CategoryIconPack
 import com.ledgekit.app.data.CategoryPackIcon
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
@@ -200,7 +201,7 @@ internal fun CategoryIconPickerSection(
                     ) {
                         Text(
                             text = title,
-                            color = if (isSel) Color.White else cs.textSecondary,
+                            color = if (isSel) CoreColors.Grayscale00 else cs.textSecondary,
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center,

@@ -638,7 +638,7 @@ fun OrderVaultScreen(
                             ) {
                                 Text(
                                     text = "Stop",
-                                    color = Color.White,
+                                    color = CoreColors.Grayscale00,
                                     fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)

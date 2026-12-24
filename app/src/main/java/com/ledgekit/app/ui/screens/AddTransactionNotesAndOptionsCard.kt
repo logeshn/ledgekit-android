@@ -59,6 +59,7 @@ import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.CoreColors
+import com.ledgekit.app.ui.theme.LedgeKitBrandColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
@@ -84,7 +85,7 @@ internal fun SegmentedOptionBar(
 ) {
     val cs = LedgeKitDesign.colors
     val trackBg = if (cs.isDark) cs.surfaceSecondary else EditSheetPalette.InnerTrackLight
-    val activeBg = if (cs.isDark) cs.surfacePrimary else Color.White
+    val activeBg = if (cs.isDark) cs.surfacePrimary else CoreColors.Grayscale00
     val activeFg = if (cs.isDark) CoreColors.Primary350 else EditSheetPalette.CobaltDeep
     val inactiveFg = if (cs.isDark) cs.textSecondary else EditSheetPalette.MutedLight
 
@@ -151,10 +152,10 @@ internal fun AddTransactionDetailsCard(
     onOrderItemsChange: (String) -> Unit
 ) {
     val cs = LedgeKitDesign.colors
-    val cardBg = if (cs.isDark) cs.surfacePrimary else Color.White
+    val cardBg = if (cs.isDark) cs.surfacePrimary else CoreColors.Grayscale00
     val cardBorder = if (cs.isDark) BorderStroke(1.dp, cs.borderPrimary) else null
     val fieldBorder = if (cs.isDark) cs.borderPrimary else EditSheetPalette.BorderLight
-    val fieldBg = if (cs.isDark) cs.surfaceSecondary else Color.White
+    val fieldBg = if (cs.isDark) cs.surfaceSecondary else CoreColors.Grayscale00
     val ink = if (cs.isDark) cs.textPrimary else EditSheetPalette.InkLight
     val muted = if (cs.isDark) cs.textSecondary else EditSheetPalette.MutedLight
     val softPillBg = if (cs.isDark) EditSheetPalette.Cobalt.copy(alpha = 0.18f) else EditSheetPalette.CobaltSoftLight
@@ -251,11 +252,11 @@ internal fun AddTransactionDetailsCard(
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = Color(0xFFF97316).copy(alpha = 0.14f)
+                                    color = LedgeKitBrandColors.SwiggyOrangeAlt.copy(alpha = 0.14f)
                                 ) {
                                     Text(
                                         text = platformBadge,
-                                        color = Color(0xFFEA580C),
+                                        color = LedgeKitBrandColors.SwiggyOrangeDeep,
                                         fontSize = LedgeKitTextStyles.Micro.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
@@ -428,12 +429,12 @@ internal fun AddTransactionDetailsCard(
                         Icon(
                             Icons.AutoMirrored.Filled.ReceiptLong,
                             contentDescription = "Template",
-                            tint = if (isOnlineOrder) Color.White else softPillFg,
+                            tint = if (isOnlineOrder) CoreColors.Grayscale00 else softPillFg,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
                             text = "Template",
-                            color = if (isOnlineOrder) Color.White else softPillFg,
+                            color = if (isOnlineOrder) CoreColors.Grayscale00 else softPillFg,
                             fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -461,7 +462,7 @@ internal fun AddTransactionOrganiseCard(
     availableTags: List<String>
 ) {
     val cs = LedgeKitDesign.colors
-    val cardBg = if (cs.isDark) cs.surfacePrimary else Color.White
+    val cardBg = if (cs.isDark) cs.surfacePrimary else CoreColors.Grayscale00
     val cardBorder = if (cs.isDark) BorderStroke(1.dp, cs.borderPrimary) else null
     val dividerColor = if (cs.isDark) cs.borderPrimary else CoreColors.Grayscale50
     val ink = if (cs.isDark) cs.textPrimary else EditSheetPalette.InkLight
@@ -690,7 +691,7 @@ internal fun AddTransactionOrganiseCard(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier.padding(horizontal = 14.dp)
                             ) {
-                                Text("Add", color = Color.White, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
+                                Text("Add", color = CoreColors.Grayscale00, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -725,9 +726,9 @@ internal fun AddTransactionOrganiseCard(
                     checked = excludedFromBudget,
                     onCheckedChange = { onNoteChange(BudgetEnhancementsStore.toggleBudgetExcluded(note)) },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
+                        checkedThumbColor = CoreColors.Grayscale00,
                         checkedTrackColor = EditSheetPalette.Cobalt,
-                        uncheckedThumbColor = Color.White,
+                        uncheckedThumbColor = CoreColors.Grayscale00,
                         uncheckedTrackColor = if (cs.isDark) cs.surfaceSecondary else CoreColors.Grayscale300,
                         uncheckedBorderColor = Color.Transparent
                     )
@@ -755,7 +756,7 @@ internal fun AddTransactionMoreOptionsDrawer(
     activeCurrencySymbol: String
 ) {
     val cs = LedgeKitDesign.colors
-    val cardBg = if (cs.isDark) cs.surfacePrimary else Color.White
+    val cardBg = if (cs.isDark) cs.surfacePrimary else CoreColors.Grayscale00
     val cardBorder = if (cs.isDark) BorderStroke(1.dp, cs.borderPrimary) else null
     val muted = if (cs.isDark) cs.textSecondary else EditSheetPalette.MutedLight
 

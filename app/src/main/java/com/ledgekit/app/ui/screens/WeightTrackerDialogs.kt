@@ -46,6 +46,7 @@ import com.ledgekit.app.data.WeightPersonProfile
 import com.ledgekit.app.data.WeightTrackerStore
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.util.Locale
@@ -182,7 +183,7 @@ internal fun PersonProfileDialog(
                         ) {
                             Text(
                                 text = label,
-                                color = if (sel) Color.White else cs.textSecondary,
+                                color = if (sel) CoreColors.Grayscale00 else cs.textSecondary,
                                 fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
@@ -275,7 +276,7 @@ internal fun PersonProfileDialog(
                         ) {
                             Text(
                                 text = g,
-                                color = if (sel) Color.White else cs.textSecondary,
+                                color = if (sel) CoreColors.Grayscale00 else cs.textSecondary,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
@@ -313,7 +314,7 @@ internal fun PersonProfileDialog(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = accent,
-                    contentColor = Color.White
+                    contentColor = CoreColors.Grayscale00
                 ),
                 modifier = Modifier
                     .fillMaxWidth()

@@ -147,7 +147,7 @@ internal fun AddTransactionTypeSwitch(
     }
     val trackBg = if (cs.isDark) cs.surfacePrimary else EditSheetPalette.TrackLight
     val activeBg = if (cs.isDark) cs.surfaceInverted else EditSheetPalette.InkLight
-    val activeFg = if (cs.isDark) cs.textInverted else Color.White
+    val activeFg = if (cs.isDark) cs.textInverted else CoreColors.Grayscale00
     val inactiveFg = cs.textSecondary
 
     Surface(
@@ -203,7 +203,7 @@ internal fun AddTransactionHeroCard(
     onTapCategory: () -> Unit
 ) {
     val cs = LedgeKitDesign.colors
-    val cardBg = if (cs.isDark) cs.surfacePrimary else Color.White
+    val cardBg = if (cs.isDark) cs.surfacePrimary else CoreColors.Grayscale00
     val cardBorder = if (cs.isDark) BorderStroke(1.dp, cs.borderPrimary) else null
     val rowBg = if (cs.isDark) cs.surfaceSecondary else EditSheetPalette.CanvasLight
     val badgeBg = if (cs.isDark) EditSheetPalette.Cobalt.copy(alpha = 0.22f) else EditSheetPalette.CobaltBadgeLight
@@ -389,7 +389,7 @@ internal fun AddTransactionDateTimeRow(
     onOpenTimePicker: () -> Unit
 ) {
     val cs = LedgeKitDesign.colors
-    val cardBg = if (cs.isDark) cs.surfacePrimary else Color.White
+    val cardBg = if (cs.isDark) cs.surfacePrimary else CoreColors.Grayscale00
     val cardBorder = if (cs.isDark) BorderStroke(1.dp, cs.borderPrimary) else null
     val ink = if (cs.isDark) cs.textPrimary else EditSheetPalette.InkLight
     val muted = if (cs.isDark) cs.textSecondary else EditSheetPalette.MutedLight

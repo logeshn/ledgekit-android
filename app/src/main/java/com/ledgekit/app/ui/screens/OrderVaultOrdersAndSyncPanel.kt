@@ -58,6 +58,7 @@ import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.CoreColors
+import com.ledgekit.app.ui.theme.LedgeKitBrandColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import kotlinx.coroutines.CoroutineScope
@@ -340,7 +341,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                 // Staggered Platform Share Breakdown Bars
                 if (byPlatform.size > 1) {
                     val maxPlatSpend = byPlatform.maxOfOrNull { it.third }?.coerceAtLeast(1.0) ?: 1.0
-                    val platPalette = listOf(Color(0xFFFC8019), Color(0xFFE23744), CoreColors.Green500, CoreColors.Yellow500)
+                    val platPalette = listOf(LedgeKitBrandColors.SwiggyOrange, LedgeKitBrandColors.ZomatoRed, CoreColors.Green500, CoreColors.Yellow500)
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = LedgeKitDesign.colors.surfacePrimary,
@@ -748,7 +749,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = accent.copy(alpha = 0.24f),
-                                selectedLabelColor = Color.White
+                                selectedLabelColor = CoreColors.Grayscale00
                             )
                         )
                     }

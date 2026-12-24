@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.text.DateFormatSymbols
@@ -226,7 +227,7 @@ fun LedgeKitDatePickerDialog(
                                         Text(
                                             text = dayNum.toString(),
                                             color = when {
-                                                isSel -> Color.White
+                                                isSel -> CoreColors.Grayscale00
                                                 isToday -> c.actionPrimary
                                                 else -> c.textPrimary
                                             },
@@ -272,7 +273,7 @@ fun LedgeKitDatePickerDialog(
                             .weight(1.2f)
                             .height(44.dp)
                     ) {
-                        Text("Set Date", color = Color.White, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
+                        Text("Set Date", color = CoreColors.Grayscale00, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -396,7 +397,7 @@ fun LedgeKitTimePickerDialog(
                         ) {
                             Text(
                                 text = "AM",
-                                color = if (!isPm) Color.White else c.textSecondary,
+                                color = if (!isPm) CoreColors.Grayscale00 else c.textSecondary,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -410,7 +411,7 @@ fun LedgeKitTimePickerDialog(
                         ) {
                             Text(
                                 text = "PM",
-                                color = if (isPm) Color.White else c.textSecondary,
+                                color = if (isPm) CoreColors.Grayscale00 else c.textSecondary,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -452,7 +453,7 @@ fun LedgeKitTimePickerDialog(
                             .weight(1.2f)
                             .height(44.dp)
                     ) {
-                        Text("Set Time", color = Color.White, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
+                        Text("Set Time", color = CoreColors.Grayscale00, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

@@ -84,6 +84,7 @@ import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.ColorSystem
 import com.ledgekit.app.ui.theme.CoreColors
+import com.ledgekit.app.ui.theme.LedgeKitCategoryColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
@@ -135,7 +136,7 @@ internal fun debtPaletteFor(cs: ColorSystem): DebtPalette = DebtPalette(
     errSurface = cs.surfaceErrorSubtle,
     okSurface = cs.surfaceSuccessSubtle,
     btn = cs.actionPrimary,
-    btnText = Color.White,
+    btnText = CoreColors.Grayscale00,
     handle = cs.borderPrimary
 )
 
@@ -159,10 +160,10 @@ private val DEBT_AVATAR_COLORS = listOf(
     CoreColors.Primary500,
     CoreColors.Green700,
     CoreColors.Yellow800,
-    Color(0xFF5B3FB8),
-    Color(0xFF0F766E),
+    LedgeKitCategoryColors.IndigoDeep,
+    LedgeKitCategoryColors.TealDeep,
     CoreColors.Yellow700,
-    Color(0xFFBE185D),
+    LedgeKitCategoryColors.RoseDeep,
     CoreColors.Primary700
 )
 
@@ -1094,7 +1095,7 @@ private fun DebtPersonCard(
                         text = debtInitialsFor(person.name),
                         fontSize = LedgeKitTextStyles.Body3.fontSize,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.White
+                        color = CoreColors.Grayscale00
                     )
                 }
 

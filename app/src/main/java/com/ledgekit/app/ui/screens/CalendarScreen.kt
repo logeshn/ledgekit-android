@@ -471,12 +471,12 @@ fun CalendarScreen(
                                         Icon(
                                             imageVector = Icons.Default.BarChart,
                                             contentDescription = "Show Insights",
-                                            tint = Color.White,
+                                            tint = CoreColors.Grayscale00,
                                             modifier = Modifier.size(14.dp)
                                         )
                                         Text(
                                             text = if (isViewingCurrent) "Show Insights" else "Insights",
-                                            color = Color.White,
+                                            color = CoreColors.Grayscale00,
                                             fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1

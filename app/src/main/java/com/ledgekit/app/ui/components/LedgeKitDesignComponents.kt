@@ -109,8 +109,8 @@ fun LedgeKitButton(
 
     val contentColor = when {
         !enabled -> cs.textDisabled
-        type == LedgeKitButtonType.Primary -> Color.White
-        type == LedgeKitButtonType.Error -> Color.White
+        type == LedgeKitButtonType.Primary -> CoreColors.Grayscale00
+        type == LedgeKitButtonType.Error -> CoreColors.Grayscale00
         type == LedgeKitButtonType.Warning -> cs.textInverted
         else -> cs.textPrimary
     }
@@ -432,7 +432,7 @@ fun LedgeKitFloatingNavBar(
             .padding(horizontal = LedgeKitSpacing.S200, vertical = LedgeKitSpacing.S100),
         contentAlignment = Alignment.Center
     ) {
-        val navSurface = if (cs.isDark) CoreColors.Grayscale900 else Color.White
+        val navSurface = if (cs.isDark) CoreColors.Grayscale900 else CoreColors.Grayscale00
         val navBorder = if (cs.isDark) CoreColors.Grayscale800 else CoreColors.Grayscale100
         Surface(
             shape = RoundedCornerShape(999.dp),
@@ -483,7 +483,7 @@ fun LedgeKitFloatingNavBar(
                                 Icon(
                                     imageVector = Icons.Default.Add,
                                     contentDescription = null,
-                                    tint = Color.White,
+                                    tint = CoreColors.Grayscale00,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }

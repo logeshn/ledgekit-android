@@ -51,6 +51,7 @@ import com.ledgekit.app.data.WeightTrackerStore
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.time.LocalDate
@@ -273,7 +274,7 @@ internal fun WeightLogEntryDialog(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = accent,
-                    contentColor = Color.White
+                    contentColor = CoreColors.Grayscale00
                 ),
                 modifier = Modifier
                     .fillMaxWidth()

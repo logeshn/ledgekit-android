@@ -130,7 +130,7 @@ internal fun OrderVaultVendorStatusSheet(
                     ) {
                         Text(
                             text = label,
-                            color = if (selected) Color.White else cs.textSecondary,
+                            color = if (selected) CoreColors.Grayscale00 else cs.textSecondary,
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
@@ -283,13 +283,13 @@ internal fun OrderVaultVendorStatusSheet(
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Filled.Login,
                                                 contentDescription = "Login",
-                                                tint = Color.White,
+                                                tint = CoreColors.Grayscale00,
                                                 modifier = Modifier.size(15.dp)
                                             )
                                             Spacer(Modifier.size(5.dp))
                                             Text(
                                                 text = "Login & Save Cookies",
-                                                color = Color.White,
+                                                color = CoreColors.Grayscale00,
                                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                 fontWeight = FontWeight.SemiBold
                                             )

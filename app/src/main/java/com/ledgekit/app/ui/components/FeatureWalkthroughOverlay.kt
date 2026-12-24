@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import kotlinx.coroutines.Dispatchers
@@ -191,7 +192,7 @@ fun FeatureWalkthroughDialog(
                             ) {
                                 Text(
                                     text = label,
-                                    color = if (sel) Color.White else cs.textSecondary,
+                                    color = if (sel) CoreColors.Grayscale00 else cs.textSecondary,
                                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium
                                 )
@@ -368,13 +369,13 @@ fun FeatureWalkthroughDialog(
                             },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = primaryBlue,
-                                contentColor = Color.White
+                                contentColor = CoreColors.Grayscale00
                             ),
                             shape = LedgeKitButtonShape
                         ) {
                             Text(
                                 text = if (currentIdx < steps.lastIndex) "Next →" else "Got It!",
-                                color = Color.White,
+                                color = CoreColors.Grayscale00,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -447,11 +448,11 @@ fun FeatureWalkthroughDialog(
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = primaryBlue,
-                            contentColor = Color.White
+                            contentColor = CoreColors.Grayscale00
                         ),
                         shape = LedgeKitButtonShape
                     ) {
-                        Text("Close Guide", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("Close Guide", color = CoreColors.Grayscale00, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

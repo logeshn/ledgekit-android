@@ -146,7 +146,7 @@ object TactileVelocityTokens {
     fun limeActiveDayBg(): Color = royalBlueCta
 
     @Composable
-    fun limeActiveDayText(): Color = Color.White
+    fun limeActiveDayText(): Color = CoreColors.Grayscale00
 
     @Composable
     fun limeMeterFilled(): Color = royalBlueCta
@@ -283,7 +283,7 @@ fun TactileSemiCircularArcGauge(
                 val thumbX = centerX + (radius * cos(angleRad)).toFloat()
                 val thumbY = centerY + (radius * sin(angleRad)).toFloat()
                 drawCircle(
-                    color = Color.White,
+                    color = CoreColors.Grayscale00,
                     radius = 9.dp.toPx(),
                     center = Offset(thumbX, thumbY)
                 )
@@ -472,7 +472,7 @@ fun TactileFilterPillChip(
         label = "filterPillBg"
     )
     val fg by animateColorAsState(
-        targetValue = if (selected) Color.White else cs.textSecondary,
+        targetValue = if (selected) CoreColors.Grayscale00 else cs.textSecondary,
         animationSpec = D3Springs.spec(D3SpringPreset.FADE),
         label = "filterPillFg"
     )
@@ -580,7 +580,7 @@ fun TactileSelectableTiltCard(
                     Icon(
                         imageVector = Icons.Default.Check,
                         contentDescription = "Selected",
-                        tint = Color.White,
+                        tint = CoreColors.Grayscale00,
                         modifier = Modifier.size(14.dp)
                     )
                 }
@@ -666,7 +666,7 @@ fun TactileSelectionDock(
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = "Ready",
-                            tint = Color.White,
+                            tint = CoreColors.Grayscale00,
                             modifier = Modifier.size(16.dp)
                         )
                     }

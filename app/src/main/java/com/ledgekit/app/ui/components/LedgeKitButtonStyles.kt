@@ -4,8 +4,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 val LedgeKitButtonShape = RoundedCornerShape(12.dp)
@@ -15,7 +15,7 @@ fun ledgeKitPrimaryButtonColors(): ButtonColors {
     val cs = LedgeKitDesign.colors
     return ButtonDefaults.buttonColors(
         containerColor = cs.actionPrimary,
-        contentColor = Color.White,
+        contentColor = CoreColors.Grayscale00,
         disabledContainerColor = cs.actionPrimaryDisabled,
         disabledContentColor = cs.textDisabled
     )

@@ -3,6 +3,8 @@ package com.ledgekit.app.ui.screens
 import com.ledgekit.app.ui.components.TactileCircularProgressRing
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.CoreColors
+import com.ledgekit.app.ui.theme.LedgeKitBrandColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
@@ -283,7 +285,7 @@ fun AnalyticsScreen(
                             ) {
                                 Text(
                                     text = if (excludeFixed) "Excl. Rent/Biz ✓" else "Excl. Rent/Biz",
-                                    color = if (excludeFixed) Color.White else heroInk,
+                                    color = if (excludeFixed) CoreColors.Grayscale00 else heroInk,
                                     fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
@@ -350,7 +352,7 @@ fun AnalyticsScreen(
                         ) {
                             Text(
                                 text = tabs[idx],
-                                color = if (isSel) Color.White else cs.textSecondary,
+                                color = if (isSel) CoreColors.Grayscale00 else cs.textSecondary,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
@@ -752,7 +754,7 @@ fun AnalyticsScreen(
                             KpiCard("Normal Food", formatINR(intel.normalFoodSpend), "${intel.normalFoodCount} tx", LedgeKitDesign.colors.textSuccess, Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            KpiCard("Swiggy", formatINR(intel.swiggySpend), "${intel.swiggyCount} orders", Color(0xFFF97316), Modifier.weight(1f))
+                            KpiCard("Swiggy", formatINR(intel.swiggySpend), "${intel.swiggyCount} orders", LedgeKitBrandColors.SwiggyOrangeAlt, Modifier.weight(1f))
                             KpiCard("Zomato", formatINR(intel.zomatoSpend), "${intel.zomatoCount} orders", LedgeKitDesign.colors.textError, Modifier.weight(1f))
                         }
                     }

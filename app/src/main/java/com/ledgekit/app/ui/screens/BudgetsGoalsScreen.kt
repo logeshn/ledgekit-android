@@ -240,8 +240,8 @@ fun BudgetsGoalsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                Text("Add budget", color = Color.White, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
+                                Icon(Icons.Default.Add, contentDescription = null, tint = CoreColors.Grayscale00, modifier = Modifier.size(16.dp))
+                                Text("Add budget", color = CoreColors.Grayscale00, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }

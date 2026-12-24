@@ -47,6 +47,7 @@ import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.CoreColors
+import com.ledgekit.app.ui.theme.LedgeKitContrastColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.components.WalkthroughPrefs
@@ -171,7 +172,7 @@ fun SplitBillsScreen(
                 ExtendedFloatingActionButton(
                     onClick = { showAddExpenseDialog = true },
                     containerColor = TactileVelocityTokens.royalBlueCta,
-                    contentColor = Color(0xFF082F49)
+                    contentColor = LedgeKitContrastColors.OnBrightSky
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
@@ -223,7 +224,7 @@ fun SplitBillsScreen(
                         ) {
                             Text(
                                 text = g.name,
-                                color = if (sel) Color.White else cs.textSecondary,
+                                color = if (sel) CoreColors.Grayscale00 else cs.textSecondary,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
@@ -314,7 +315,7 @@ fun SplitBillsScreen(
                                         TactileSegmentedDotRow(
                                             filledCount = selectedGroup.members.size,
                                             totalCount = selectedGroup.members.size.coerceAtLeast(2),
-                                            filledColor = Color.White,
+                                            filledColor = CoreColors.Grayscale00,
                                             emptyBorderColor = heroMuted.copy(alpha = 0.45f),
                                             dotSize = 8.dp
                                         )
@@ -347,7 +348,7 @@ fun SplitBillsScreen(
                                     Surface(
                                         shape = RoundedCornerShape(99.dp),
                                         color = TactileVelocityTokens.skyInnerCardBg(),
-                                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.35f))
+                                        border = BorderStroke(0.8.dp, CoreColors.Grayscale00.copy(alpha = 0.35f))
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -563,7 +564,7 @@ fun SplitBillsScreen(
                                             shape = RoundedCornerShape(8.dp),
                                             modifier = Modifier.height(32.dp)
                                         ) {
-                                            Text("Settle", color = Color(0xFF052E16), fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
+                                            Text("Settle", color = LedgeKitContrastColors.OnBrightGreen, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 }
