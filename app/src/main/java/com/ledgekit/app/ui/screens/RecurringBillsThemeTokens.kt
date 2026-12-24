@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.BillTag
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 @Immutable
@@ -70,72 +71,37 @@ internal data class RecurringBillsPalette(
 @Composable
 internal fun rememberRecurringBillsPalette(): RecurringBillsPalette {
     val cs = LedgeKitDesign.colors
-    val isDark = cs.isDark
-    val accent = cs.actionPrimary
-    return remember(isDark, accent) {
-        if (!isDark) {
-            RecurringBillsPalette(
-                bgPage = Color(0xFFF5F6FB),
-                bgCard = Color(0xFFFFFFFF),
-                royalBlue = accent,
-                royalBlueDark = Color(0xFF2A3FB8),
-                royalBlueTint = Color(0xFFDDE3FF),
-                pillBg = Color(0xFFEEF0FA),
-                trackBg = Color(0xFFE7E9F4),
-                guideTrackBg = Color(0xFFF0F1F8),
-                inkPrimary = Color(0xFF11142B),
-                inkMuted = Color(0xFF5B6075),
-                inkSubtle = Color(0xFF6B7088),
-                borderInput = Color(0xFFE1E4F0),
-                divider = Color(0xFFECEEF6),
-                switchOffTrack = Color(0xFFA9AEC6),
-                heroTrack = Color(0xFF6A80F4),
-                barInterest = Color(0xFFAEBBFF),
-                dangerBg = Color(0xFFFBE5E5),
-                dangerFg = Color(0xFFC23636),
-                dangerBorder = Color(0xFFE4A3A3),
-                warnBg = Color(0xFFFFF0D6),
-                warnFg = Color(0xFF8A5300),
-                okBg = Color(0xFFE1F2EC),
-                okFg = Color(0xFF17795A),
-                dragHandle = Color(0xFFAEB5D6),
-                toastBg = Color(0xFF11142B),
-                toastFg = Color(0xFFFFFFFF),
-                selectedDarkPillBg = Color(0xFF11142B),
-                selectedDarkPillFg = Color(0xFFFFFFFF)
-            )
-        } else {
-            RecurringBillsPalette(
-                bgPage = Color(0xFF12131A),
-                bgCard = Color(0xFF1C1E28),
-                royalBlue = accent,
-                royalBlueDark = Color(0xFF9EB0FF),
-                royalBlueTint = Color(0xFF252D52),
-                pillBg = Color(0xFF262938),
-                trackBg = Color(0xFF242736),
-                guideTrackBg = Color(0xFF242736),
-                inkPrimary = Color(0xFFF4F6FF),
-                inkMuted = Color(0xFFA0A6BE),
-                inkSubtle = Color(0xFF868CA6),
-                borderInput = Color(0xFF33384D),
-                divider = Color(0xFF2B2F42),
-                switchOffTrack = Color(0xFF4D526B),
-                heroTrack = Color(0xFF7B90FA),
-                barInterest = Color(0xFFAEBBFF),
-                dangerBg = Color(0xFF3C1E24),
-                dangerFg = Color(0xFFFF8A8A),
-                dangerBorder = Color(0xFF8F454E),
-                warnBg = Color(0xFF3D2E15),
-                warnFg = Color(0xFFFFC971),
-                okBg = Color(0xFF16352C),
-                okFg = Color(0xFF5CE1B5),
-                dragHandle = Color(0xFF4D526B),
-                toastBg = Color(0xFFF4F6FF),
-                toastFg = Color(0xFF11142B),
-                selectedDarkPillBg = Color(0xFFF4F6FF),
-                selectedDarkPillFg = Color(0xFF11142B)
-            )
-        }
+    return remember(cs) {
+        RecurringBillsPalette(
+            bgPage = cs.background,
+            bgCard = cs.surfacePrimary,
+            royalBlue = cs.actionPrimary,
+            royalBlueDark = if (cs.isDark) CoreColors.Primary200 else CoreColors.Primary700,
+            royalBlueTint = cs.actionPrimary.copy(alpha = if (cs.isDark) 0.24f else 0.14f),
+            pillBg = cs.surfaceSecondary,
+            trackBg = cs.surfaceSecondarySubtle,
+            guideTrackBg = cs.surfaceSecondary,
+            inkPrimary = cs.textPrimary,
+            inkMuted = cs.textSecondary,
+            inkSubtle = cs.textTertiary,
+            borderInput = cs.borderPrimary,
+            divider = cs.borderSecondary,
+            switchOffTrack = cs.borderPrimary,
+            heroTrack = cs.actionPrimary.copy(alpha = 0.65f),
+            barInterest = CoreColors.Primary200,
+            dangerBg = cs.surfaceErrorSubtle,
+            dangerFg = cs.textError,
+            dangerBorder = cs.borderError,
+            warnBg = cs.surfaceWarningSubtle,
+            warnFg = cs.textWarning,
+            okBg = cs.surfaceSuccessSubtle,
+            okFg = cs.textSuccess,
+            dragHandle = cs.borderPrimary,
+            toastBg = cs.surfaceInverted,
+            toastFg = cs.textInverted,
+            selectedDarkPillBg = cs.surfaceInverted,
+            selectedDarkPillFg = cs.textInverted
+        )
     }
 }
 
