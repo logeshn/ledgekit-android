@@ -52,6 +52,7 @@ import com.ledgekit.app.data.UpiNotificationCaptureStore
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.LedgeKitInputShape
 import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTheme
 import kotlinx.coroutines.Dispatchers
@@ -402,7 +403,7 @@ private fun AutoFetchQuickEditOverlay(
                         enabled = !isSaving,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = cs.textSuccess,
+                            containerColor = CoreColors.Green700,
                             contentColor = Color.White
                         ),
                         modifier = Modifier.weight(1.4f)

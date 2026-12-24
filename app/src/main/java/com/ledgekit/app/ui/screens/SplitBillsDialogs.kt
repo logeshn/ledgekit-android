@@ -5,6 +5,7 @@ import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
 
 import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
 import com.ledgekit.app.ui.components.LedgeKitModalDialog
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import com.ledgekit.app.data.Money
@@ -1212,7 +1213,7 @@ internal fun ShareSplitDialog(
                         context.startActivity(Intent.createChooser(sendIntent, "Share Split Summary & Link"))
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = LedgeKitDesign.colors.textSuccess, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = Color.White),
                     shape = LedgeKitButtonShape
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
