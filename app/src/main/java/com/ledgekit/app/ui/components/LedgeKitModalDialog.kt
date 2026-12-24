@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -85,7 +84,7 @@ fun LedgeKitModalDialog(
                             color = titleContentColor,
                             fontSize = LedgeKitTextStyles.Title2.fontSize,
                             fontWeight = FontWeight.SemiBold,
-                            lineHeight = 24.sp
+                            lineHeight = LedgeKitTextStyles.Body3.lineHeight
                         )
                     ) {
                         title()
@@ -97,7 +96,7 @@ fun LedgeKitModalDialog(
                         LocalTextStyle provides LocalTextStyle.current.copy(
                             color = textContentColor,
                             fontSize = LedgeKitTextStyles.Body6.fontSize,
-                            lineHeight = 20.sp
+                            lineHeight = LedgeKitTextStyles.Body6.lineHeight
                         )
                     ) {
                         text()

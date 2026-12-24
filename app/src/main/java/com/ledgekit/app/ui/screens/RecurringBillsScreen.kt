@@ -543,7 +543,7 @@ fun RecurringBillsScreen(
                                 text = "Add EMIs, rent, broadband, mobile recharge, or OTT subscriptions with due alerts and optional auto-logging.",
                                 color = p.inkMuted,
                                 fontSize = LedgeKitTextStyles.Body6.fontSize,
-                                lineHeight = 20.sp,
+                                lineHeight = LedgeKitTextStyles.Body6.lineHeight,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -643,7 +643,7 @@ fun RecurringBillsScreen(
                                             text = "${bill.cycle.label} • Due ${DateTimeFormatters.formatDayMonthYear(bill.nextDueMillis)} • $walletName",
                                             color = p.inkMuted,
                                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                                            lineHeight = 16.sp,
+                                            lineHeight = LedgeKitTextStyles.Caption5.lineHeight,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -922,7 +922,7 @@ private fun RecurringBillsGuideSheet(
                         text = "Tracks all your fixed monthly/yearly bills (EMIs, rent, broadband, mobile recharge, OTT) in one place so you never miss a due date and always know your fixed monthly burn.",
                         color = p.inkPrimary,
                         fontSize = LedgeKitTextStyles.Body6.fontSize,
-                        lineHeight = 20.sp
+                        lineHeight = LedgeKitTextStyles.Body6.lineHeight
                     )
                 }
             }
@@ -1006,7 +1006,7 @@ private fun RecurringBillsGuideSheet(
                                 text = step.whatItDoes,
                                 color = p.inkPrimary,
                                 fontSize = LedgeKitTextStyles.Body6.fontSize,
-                                lineHeight = 20.sp
+                                lineHeight = LedgeKitTextStyles.Body6.lineHeight
                             )
                             Text(
                                 text = "How to use it",
@@ -1018,7 +1018,7 @@ private fun RecurringBillsGuideSheet(
                                 text = step.howToUse,
                                 color = p.inkPrimary,
                                 fontSize = LedgeKitTextStyles.Body6.fontSize,
-                                lineHeight = 20.sp
+                                lineHeight = LedgeKitTextStyles.Body6.lineHeight
                             )
                         }
                     }

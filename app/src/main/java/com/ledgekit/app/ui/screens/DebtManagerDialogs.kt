@@ -892,7 +892,7 @@ internal fun AddDebtRecordSheet(
                             "Kept separate: this entry will not change your monthly balance or Activity."
                         },
                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                        lineHeight = 20.sp,
+                        lineHeight = LedgeKitTextStyles.Body6.lineHeight,
                         color = palette.textSecondary
                     )
                 }

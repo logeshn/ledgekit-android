@@ -273,7 +273,7 @@ fun EmiCalculatorScreen(
                         text = mode.hint,
                         color = p.inkMuted,
                         fontSize = LedgeKitTextStyles.Body6.fontSize,
-                        lineHeight = 20.sp,
+                        lineHeight = LedgeKitTextStyles.Body6.lineHeight,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 4.dp)
                     )
@@ -380,7 +380,7 @@ fun EmiCalculatorScreen(
                                     text = "Applies GST on monthly interest and fee in Month 1",
                                     color = p.inkMuted,
                                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                                    lineHeight = 16.sp
+                                    lineHeight = LedgeKitTextStyles.Caption5.lineHeight
                                 )
                             }
                             PrototypePillSwitch(
@@ -450,7 +450,7 @@ fun EmiCalculatorScreen(
                             text = "Enter an amount and bank interest rate above to see the full monthly statement schedule.",
                             color = p.inkMuted,
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                            lineHeight = 16.sp,
+                            lineHeight = LedgeKitTextStyles.Caption5.lineHeight,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -888,7 +888,7 @@ private fun EmiMonthlyScheduleCard(
                 text = "Rounded to the nearest paisa; final month adjusts closing balance to zero.",
                 color = palette.inkMuted,
                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                lineHeight = 16.sp,
+                lineHeight = LedgeKitTextStyles.Caption5.lineHeight,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
             )
             Text(

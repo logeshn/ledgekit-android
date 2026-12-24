@@ -356,7 +356,7 @@ fun HomeScreen(
                             fontSize = LedgeKitTextStyles.Title1.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.3).sp,
-                            lineHeight = 24.sp,
+                            lineHeight = LedgeKitTextStyles.Body3.lineHeight,
                             color = palette.txPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

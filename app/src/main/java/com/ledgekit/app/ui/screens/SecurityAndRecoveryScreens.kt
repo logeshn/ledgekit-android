@@ -176,7 +176,7 @@ fun StartupCrashRecoveryScreen(errorTrace: String) {
                     color = LedgeKitDesign.colors.textError,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
-                    lineHeight = 16.sp
+                    lineHeight = LedgeKitTextStyles.Caption5.lineHeight
                 )
             }
         }

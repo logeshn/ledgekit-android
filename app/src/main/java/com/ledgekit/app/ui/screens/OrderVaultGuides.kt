@@ -229,7 +229,7 @@ private fun VaultGuideStepRow(step: String, title: String, body: String) {
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
-            Text(body, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, lineHeight = 16.sp)
+            Text(body, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, lineHeight = LedgeKitTextStyles.Caption5.lineHeight)
         }
     }
 }
@@ -314,7 +314,7 @@ internal fun AnalyzeReadyCoachmark(
                         text = "$orderCount orders are ready. Tap Analyze right above ↑ to explore Yearly Spend, Top Shops, Districts & Dish Tree.",
                         color = LedgeKitDesign.colors.textPrimary,
                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                        lineHeight = 16.sp
+                        lineHeight = LedgeKitTextStyles.Caption5.lineHeight
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -579,7 +579,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                 text = current.whatItDoes,
                                 color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                                lineHeight = 20.sp
+                                lineHeight = LedgeKitTextStyles.Body6.lineHeight
                             )
 
                             Surface(
@@ -592,7 +592,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                     text = "Tip: ${current.tip}",
                                     color = LedgeKitDesign.colors.textInfo,
                                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                                    lineHeight = 16.sp,
+                                    lineHeight = LedgeKitTextStyles.Caption5.lineHeight,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                 )
                             }
@@ -681,7 +681,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                         text = step.whatItDoes,
                                         color = LedgeKitDesign.colors.textSecondary,
                                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                                        lineHeight = 16.sp
+                                        lineHeight = LedgeKitTextStyles.Caption5.lineHeight
                                     )
                                 }
                             }

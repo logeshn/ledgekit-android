@@ -166,7 +166,7 @@ fun FeatureWalkthroughDialog(
                             text = screenPurpose,
                             color = cs.textSecondary,
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                            lineHeight = 16.sp
+                            lineHeight = LedgeKitTextStyles.Caption5.lineHeight
                         )
                     }
                 }
@@ -281,7 +281,7 @@ fun FeatureWalkthroughDialog(
                                             text = step.whyItExists,
                                             color = cs.textSecondary,
                                             fontSize = LedgeKitTextStyles.Body6.fontSize,
-                                            lineHeight = 20.sp
+                                            lineHeight = LedgeKitTextStyles.Body6.lineHeight
                                         )
                                     }
 
@@ -305,7 +305,7 @@ fun FeatureWalkthroughDialog(
                                                 text = step.howToUse,
                                                 color = cs.textSecondary,
                                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                                                lineHeight = 20.sp
+                                                lineHeight = LedgeKitTextStyles.Body6.lineHeight
                                             )
                                         }
                                     }
@@ -430,13 +430,13 @@ fun FeatureWalkthroughDialog(
                                         text = step.whyItExists,
                                         color = cs.textSecondary,
                                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                                        lineHeight = 16.sp
+                                        lineHeight = LedgeKitTextStyles.Caption5.lineHeight
                                     )
                                     Text(
                                         text = "Tip: ${step.howToUse}",
                                         color = cs.textTertiary,
                                         fontSize = 11.sp,
-                                        lineHeight = 16.sp
+                                        lineHeight = LedgeKitTextStyles.Caption5.lineHeight
                                     )
                                 }
                             }

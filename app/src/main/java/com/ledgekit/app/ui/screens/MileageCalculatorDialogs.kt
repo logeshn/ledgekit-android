@@ -363,7 +363,7 @@ internal fun LogFuelFillDialog(
                         text = "Enter any two of amount, price and liters. The third fills in automatically.",
                         color = pal.t2,
                         fontSize = LedgeKitTextStyles.Body6.fontSize,
-                        lineHeight = 20.sp
+                        lineHeight = LedgeKitTextStyles.Body6.lineHeight
                     )
                 }
 
@@ -937,7 +937,7 @@ private fun MileageModalDialog(
                             text = subtitle,
                             color = cs.textSecondary,
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                            lineHeight = 16.sp
+                            lineHeight = LedgeKitTextStyles.Caption5.lineHeight
                         )
                     }
                 }
@@ -1623,14 +1623,14 @@ internal fun MileageKpiCard(
                 text = label,
                 color = pal.t2,
                 fontSize = 11.sp,
-                lineHeight = 16.sp,
+                lineHeight = LedgeKitTextStyles.Caption5.lineHeight,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = value,
                 color = valueColor,
                 fontSize = LedgeKitTextStyles.Title2.fontSize,
-                lineHeight = 24.sp,
+                lineHeight = LedgeKitTextStyles.Body3.lineHeight,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1639,7 +1639,7 @@ internal fun MileageKpiCard(
                 text = sub,
                 color = pal.t3,
                 fontSize = 11.sp,
-                lineHeight = 16.sp,
+                lineHeight = LedgeKitTextStyles.Caption5.lineHeight,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

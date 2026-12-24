@@ -359,7 +359,7 @@ fun OnboardingScreen(
                                                 text = item.subtitle,
                                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                 color = LedgeKitDesign.colors.textSecondary,
-                                                lineHeight = 16.sp
+                                                lineHeight = LedgeKitTextStyles.Caption5.lineHeight
                                             )
                                         }
                                     }

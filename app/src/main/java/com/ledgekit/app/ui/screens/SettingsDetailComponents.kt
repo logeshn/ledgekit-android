@@ -656,7 +656,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                         color = LedgeKitDesign.colors.textError,
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 11.sp,
-                                        lineHeight = 16.sp,
+                                        lineHeight = LedgeKitTextStyles.Caption5.lineHeight,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(Color(0xFF1A1116), RoundedCornerShape(8.dp))
@@ -709,7 +709,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                         color = LedgeKitDesign.colors.textPrimary,
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 11.sp,
-                                        lineHeight = 16.sp
+                                        lineHeight = LedgeKitTextStyles.Caption5.lineHeight
                                     )
                                 }
                             }

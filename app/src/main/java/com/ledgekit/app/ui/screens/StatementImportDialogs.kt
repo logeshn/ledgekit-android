@@ -417,7 +417,7 @@ internal fun EditStatementItemDialog(
                                 text = provenanceText,
                                 color = cs.textSecondary,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                                lineHeight = 16.sp
+                                lineHeight = LedgeKitTextStyles.Caption5.lineHeight
                             )
                         }
                     }
@@ -785,7 +785,7 @@ internal fun EditStatementItemDialog(
                                     color = cs.textPrimary,
                                     fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.SemiBold,
-                                    lineHeight = 20.sp
+                                    lineHeight = LedgeKitTextStyles.Body6.lineHeight
                                 )
                                 Spacer(Modifier.height(3.dp))
                                 Text(
