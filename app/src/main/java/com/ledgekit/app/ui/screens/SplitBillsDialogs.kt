@@ -140,16 +140,7 @@ internal fun CreateSplitGroupDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         contentColor = LedgeKitDesign.colors.textPrimary,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 6.dp)
-                    .width(38.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(LedgeKitDesign.colors.borderPrimary)
-            )
-        }
+        dragHandle = { BottomSheetDefaults.DragHandle(color = LedgeKitDesign.colors.borderTertiary) }
     ) {
         Column(
             modifier = Modifier
