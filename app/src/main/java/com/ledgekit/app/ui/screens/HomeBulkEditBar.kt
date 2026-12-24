@@ -50,7 +50,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.ui.components.CategoryIconBadge
@@ -399,7 +398,7 @@ private fun BulkCategoryPickerDialog(
                                     parentName = parent,
                                     isIncome = cat.isIncome,
                                     size = 22.dp,
-                                    emojiFontSize = 15.sp
+                                    emojiFontSize = LedgeKitTextStyles.Body6.fontSize
                                 )
                                 Text(
                                     text = label,

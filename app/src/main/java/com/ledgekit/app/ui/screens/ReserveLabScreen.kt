@@ -41,7 +41,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.data.LapLoadTag
@@ -2655,7 +2654,7 @@ private fun CompactInputBox(
                 singleLine = true,
                 textStyle = TextStyle(
                     color = pal.t1,
-                    fontSize = if (smallText) 13.5.sp else 16.sp,
+                    fontSize = if (smallText) LedgeKitTextStyles.Body6.fontSize else LedgeKitTextStyles.Body3.fontSize,
                     fontWeight = if (smallText) FontWeight.SemiBold else FontWeight.SemiBold
                 ),
                 cursorBrush = SolidColor(pal.blue),
@@ -2665,7 +2664,7 @@ private fun CompactInputBox(
                         Text(
                             text = placeholder,
                             color = pal.t2.copy(alpha = 0.55f),
-                            fontSize = if (smallText) 13.sp else 15.sp
+                            fontSize = if (smallText) LedgeKitTextStyles.Body6.fontSize else LedgeKitTextStyles.Body6.fontSize
                         )
                     }
                     inner()

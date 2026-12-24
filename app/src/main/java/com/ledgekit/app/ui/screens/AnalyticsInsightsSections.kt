@@ -27,7 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.AnalyticsComparisonEngine
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.DailySpendCell
@@ -250,7 +249,7 @@ internal fun MonthOverMonthComparisonCard(
                         iconKey = catById[row.categoryId]?.iconKey,
                         fallbackEmoji = row.emoji,
                         size = 28.dp,
-                        emojiFontSize = 16.sp,
+                        emojiFontSize = LedgeKitTextStyles.Body3.fontSize,
                         categoryName = row.name,
                         parentName = row.parentName,
                         isIncome = false

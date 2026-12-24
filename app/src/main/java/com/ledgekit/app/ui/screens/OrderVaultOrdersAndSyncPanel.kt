@@ -58,6 +58,7 @@ import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.CoreColors
+import com.ledgekit.app.ui.theme.LedgeKitContrastColors
 import com.ledgekit.app.ui.theme.LedgeKitBrandColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
@@ -384,7 +385,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         }
                     },
                     enabled = chosenOrders.isNotEmpty(),
-                    colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green500),
+                    colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green500, contentColor = LedgeKitContrastColors.OnBrightGreen),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().height(44.dp)
                 ) {

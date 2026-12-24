@@ -36,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.DateTimeFormatters
 import androidx.compose.ui.platform.LocalContext
@@ -222,14 +221,14 @@ internal fun AddTransactionHeroCard(
         else -> if (cs.isDark) EditSheetPalette.ExpenseRedDark else EditSheetPalette.ExpenseRed
     }
     val amountSize = when {
-        formattedNumberOnly.length <= 6 -> 52.sp
-        formattedNumberOnly.length <= 9 -> 42.sp
-        else -> 32.sp
+        formattedNumberOnly.length <= 6 -> LedgeKitTextStyles.Heading2.fontSize
+        formattedNumberOnly.length <= 9 -> LedgeKitTextStyles.Heading2.fontSize
+        else -> LedgeKitTextStyles.Heading4.fontSize
     }
     val currencySize = when {
-        formattedNumberOnly.length <= 6 -> 32.sp
-        formattedNumberOnly.length <= 9 -> 26.sp
-        else -> 22.sp
+        formattedNumberOnly.length <= 6 -> LedgeKitTextStyles.Heading4.fontSize
+        formattedNumberOnly.length <= 9 -> LedgeKitTextStyles.Heading5.fontSize
+        else -> LedgeKitTextStyles.Heading5.fontSize
     }
 
     Surface(
@@ -315,7 +314,7 @@ internal fun AddTransactionHeroCard(
                                     iconKey = selCat.iconKey,
                                     fallbackEmoji = fallbackEmoji,
                                     size = 34.dp,
-                                    emojiFontSize = 22.sp,
+                                    emojiFontSize = LedgeKitTextStyles.Heading5.fontSize,
                                     categoryName = selCat.name,
                                     parentName = selParentName,
                                     isIncome = selCat.isIncome

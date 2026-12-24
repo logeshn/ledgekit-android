@@ -57,7 +57,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.AssociatedTitleEntity
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.CategoryEntity
@@ -536,7 +535,7 @@ internal fun SplitStatementItemDialog(
                                                         iconKey = sugCat.iconKey,
                                                         fallbackEmoji = CategoryEmojiHelper.emojiFor(sugCat),
                                                         size = 15.dp,
-                                                        emojiFontSize = 10.sp,
+                                                        emojiFontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                                         categoryName = sugCat.name,
                                                         parentName = sugParent,
                                                         isIncome = sugCat.isIncome
@@ -577,7 +576,7 @@ internal fun SplitStatementItemDialog(
                                             iconKey = cat.iconKey,
                                             fallbackEmoji = CategoryEmojiHelper.emojiFor(cat),
                                             size = 22.dp,
-                                            emojiFontSize = 14.sp,
+                                            emojiFontSize = LedgeKitTextStyles.Body6.fontSize,
                                             categoryName = cat.name,
                                             parentName = parentName,
                                             isIncome = cat.isIncome
@@ -676,7 +675,7 @@ internal fun SplitStatementItemDialog(
                                                     iconKey = candidate.iconKey,
                                                     fallbackEmoji = CategoryEmojiHelper.emojiFor(candidate),
                                                     size = 16.dp,
-                                                    emojiFontSize = 11.sp,
+                                                    emojiFontSize = LedgeKitTextStyles.Micro.fontSize,
                                                     categoryName = candidate.name,
                                                     parentName = candParent,
                                                     isIncome = candidate.isIncome

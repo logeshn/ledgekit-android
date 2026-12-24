@@ -65,7 +65,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.data.CategoryEmojiHelper
@@ -296,7 +295,7 @@ internal fun CategoryManagerContent(
                                         categoryName = parent.name,
                                         isIncome = parent.isIncome,
                                         size = 40.dp,
-                                        emojiFontSize = 21.sp
+                                        emojiFontSize = LedgeKitTextStyles.Title1.fontSize
                                     )
                                 }
 
@@ -391,7 +390,7 @@ internal fun CategoryManagerContent(
                                                 parentName = parent.name,
                                                 isIncome = sub.isIncome,
                                                 size = 18.dp,
-                                                emojiFontSize = 14.sp
+                                                emojiFontSize = LedgeKitTextStyles.Body6.fontSize
                                             )
                                             Text(
                                                 text = sub.name,
@@ -650,7 +649,7 @@ internal fun AddEditCategoryDialog(
                             categoryName = name.trim().ifBlank { null },
                             isIncome = isIncome,
                             size = 52.dp,
-                            emojiFontSize = 28.sp
+                            emojiFontSize = LedgeKitTextStyles.Heading4.fontSize
                         )
                     }
                     OutlinedTextField(
@@ -801,7 +800,7 @@ internal fun AddEditCategoryDialog(
                                         categoryName = selectedParent.name,
                                         isIncome = selectedParent.isIncome,
                                         size = 26.dp,
-                                        emojiFontSize = 16.sp
+                                        emojiFontSize = LedgeKitTextStyles.Body3.fontSize
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
@@ -892,7 +891,7 @@ internal fun AddEditCategoryDialog(
                                                     categoryName = p.name,
                                                     isIncome = p.isIncome,
                                                     size = 18.dp,
-                                                    emojiFontSize = 13.sp
+                                                    emojiFontSize = LedgeKitTextStyles.Body6.fontSize
                                                 )
                                                 Text(
                                                     text = p.name,

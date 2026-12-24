@@ -63,7 +63,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.ledgekit.app.data.AmountInputHelper
 import com.ledgekit.app.data.CategoryEntity
@@ -417,7 +416,7 @@ internal fun AddTransactionStepSheetsOverlay(
                                                 parentName = pName.takeIf { it.isNotBlank() },
                                                 isIncome = sc.isIncome,
                                                 size = 18.dp,
-                                                emojiFontSize = 13.sp
+                                                emojiFontSize = LedgeKitTextStyles.Body6.fontSize
                                             )
                                         },
                                         onClick = {
@@ -447,7 +446,7 @@ internal fun AddTransactionStepSheetsOverlay(
                                             categoryName = p.name,
                                             isIncome = p.isIncome,
                                             size = 18.dp,
-                                            emojiFontSize = 13.sp
+                                            emojiFontSize = LedgeKitTextStyles.Body6.fontSize
                                         )
                                     },
                                     onClick = {
@@ -493,7 +492,7 @@ internal fun AddTransactionStepSheetsOverlay(
                                                 parentName = activeParentName.takeIf { it.isNotBlank() },
                                                 isIncome = sc.isIncome,
                                                 size = 18.dp,
-                                                emojiFontSize = 13.sp
+                                                emojiFontSize = LedgeKitTextStyles.Body6.fontSize
                                             )
                                         },
                                         onClick = {
@@ -540,9 +539,9 @@ internal fun AddTransactionStepSheetsOverlay(
                         else -> "—"
                     }
                     val resultFontSize = when {
-                        liveResultText.length <= 7 -> 34.sp
-                        liveResultText.length <= 10 -> 28.sp
-                        else -> 24.sp
+                        liveResultText.length <= 7 -> LedgeKitTextStyles.Heading3.fontSize
+                        liveResultText.length <= 10 -> LedgeKitTextStyles.Heading4.fontSize
+                        else -> LedgeKitTextStyles.Heading5.fontSize
                     }
 
                     Column(

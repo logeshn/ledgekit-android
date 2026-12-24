@@ -61,7 +61,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.CoreColors
@@ -415,7 +414,7 @@ fun TactileCircularProgressRing(
         Text(
             text = labelOverride ?: "$pctInt%",
             color = labelColor,
-            fontSize = if (size >= 60.dp) 15.sp else 12.sp,
+            fontSize = if (size >= 60.dp) LedgeKitTextStyles.Body6.fontSize else LedgeKitTextStyles.Caption5.fontSize,
             fontWeight = FontWeight.SemiBold,
             style = LedgeKitTextStyles.Caption3.copy(fontFeatureSettings = "tnum"),
             maxLines = 1

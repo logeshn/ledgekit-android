@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.FuelFillEntry
 import com.ledgekit.app.data.FuelEntryMetrics
@@ -121,7 +120,7 @@ internal fun MileageStatTile(
             Text(
                 text = value,
                 color = valueColor,
-                fontSize = if (isHero) 22.sp else 18.sp,
+                fontSize = if (isHero) LedgeKitTextStyles.Heading5.fontSize else LedgeKitTextStyles.Title2.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )

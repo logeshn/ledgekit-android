@@ -43,7 +43,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.ui.components.CategoryIconBadge
@@ -140,7 +139,7 @@ internal fun StatementCategoryPickerSection(
                                 iconKey = heroCat.iconKey,
                                 fallbackEmoji = CategoryEmojiHelper.emojiFor(heroCat),
                                 size = 32.dp,
-                                emojiFontSize = 20.sp,
+                                emojiFontSize = LedgeKitTextStyles.Title1.fontSize,
                                 categoryName = heroCat.name,
                                 parentName = activeParentName.takeIf { heroCat.parentCategoryId != null },
                                 isIncome = heroCat.isIncome
@@ -413,7 +412,7 @@ internal fun StatementAccountChip(
                         iconKey = null,
                         fallbackEmoji = "💼",
                         size = 20.dp,
-                        emojiFontSize = 13.sp,
+                        emojiFontSize = LedgeKitTextStyles.Body6.fontSize,
                         categoryName = name,
                         isIncome = false
                     )
@@ -462,7 +461,7 @@ private fun StatementCategoryIconChip(
                         iconKey = category.iconKey,
                         fallbackEmoji = CategoryEmojiHelper.emojiFor(category),
                         size = 20.dp,
-                        emojiFontSize = 13.sp,
+                        emojiFontSize = LedgeKitTextStyles.Body6.fontSize,
                         categoryName = category.name,
                         parentName = parentName,
                         isIncome = category.isIncome
@@ -514,7 +513,7 @@ private fun StatementCategorySearchResultRow(
                         iconKey = category.iconKey,
                         fallbackEmoji = CategoryEmojiHelper.emojiFor(category),
                         size = 26.dp,
-                        emojiFontSize = 16.sp,
+                        emojiFontSize = LedgeKitTextStyles.Body3.fontSize,
                         categoryName = category.name,
                         parentName = parentName,
                         isIncome = category.isIncome

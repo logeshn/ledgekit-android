@@ -51,7 +51,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.ui.components.CategoryIconBadge
@@ -311,7 +310,7 @@ private fun CategoryFilterGroupItem(
                     categoryName = parent.name,
                     isIncome = parent.isIncome,
                     size = 26.dp,
-                    emojiFontSize = 15.sp
+                    emojiFontSize = LedgeKitTextStyles.Body6.fontSize
                 )
                 Text(
                     text = parent.name,
@@ -374,7 +373,7 @@ private fun CategoryFilterGroupItem(
                                 parentName = parent.name,
                                 isIncome = sub.isIncome,
                                 size = 16.dp,
-                                emojiFontSize = 12.sp
+                                emojiFontSize = LedgeKitTextStyles.Caption5.fontSize
                             )
                             Text(
                                 text = sub.name,

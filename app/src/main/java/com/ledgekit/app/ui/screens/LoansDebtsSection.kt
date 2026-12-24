@@ -46,7 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.BudgetEntity
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.CategorySubLimitProgress
@@ -445,7 +444,7 @@ internal fun BudgetSubLimitsSection(
                                 fallbackEmoji = item.categoryEmoji,
                                 categoryName = item.categoryName,
                                 size = 18.dp,
-                                emojiFontSize = 13.sp
+                                emojiFontSize = LedgeKitTextStyles.Body6.fontSize
                             )
                             Text(
                                 text = item.categoryName,
@@ -556,7 +555,7 @@ internal fun AddBudgetSubLimitDialog(
                                     categoryName = cat.name,
                                     isIncome = cat.isIncome,
                                     size = 20.dp,
-                                    emojiFontSize = 14.sp
+                                    emojiFontSize = LedgeKitTextStyles.Body6.fontSize
                                 )
                                 Text(
                                     text = cat.name,

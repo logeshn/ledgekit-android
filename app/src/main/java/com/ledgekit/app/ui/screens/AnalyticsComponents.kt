@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
@@ -183,7 +182,7 @@ internal fun CategoryTreeSection(
                                 fallbackEmoji = node.emoji,
                                 categoryName = node.name,
                                 size = 30.dp,
-                                emojiFontSize = 19.sp
+                                emojiFontSize = LedgeKitTextStyles.Title2.fontSize
                             )
                         }
                     }
@@ -288,7 +287,7 @@ internal fun CategoryTreeSection(
                                             categoryName = sub.name,
                                             parentName = node.name,
                                             size = 18.dp,
-                                            emojiFontSize = 13.sp
+                                            emojiFontSize = LedgeKitTextStyles.Body6.fontSize
                                         )
                                     }
                                 }

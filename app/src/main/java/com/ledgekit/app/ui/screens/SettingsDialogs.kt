@@ -55,7 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.FxRateStore
 import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.TransactionEntity
@@ -173,7 +172,7 @@ internal fun SettingsQuickDrawerSheet(
                                         iconKey = catObj?.iconKey,
                                         fallbackEmoji = catLabel.take(2),
                                         size = 30.dp,
-                                        emojiFontSize = 15.sp,
+                                        emojiFontSize = LedgeKitTextStyles.Body6.fontSize,
                                         categoryName = catObj?.name ?: catLabel,
                                         parentName = parentObj?.name,
                                         isIncome = tx.type == TxType.INCOME

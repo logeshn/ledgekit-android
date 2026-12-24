@@ -44,7 +44,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TxType
@@ -234,7 +233,7 @@ internal fun AddTransactionCategoryPicker(
                                         iconKey = cat.iconKey,
                                         fallbackEmoji = state.categoryEmoji(cat.id),
                                         size = 22.dp,
-                                        emojiFontSize = 14.sp,
+                                        emojiFontSize = LedgeKitTextStyles.Body6.fontSize,
                                         categoryName = cat.name,
                                         parentName = pName,
                                         isIncome = cat.isIncome
@@ -291,7 +290,7 @@ internal fun AddTransactionCategoryPicker(
                                         iconKey = sc.iconKey,
                                         fallbackEmoji = state.categoryEmoji(sc.id),
                                         size = 22.dp,
-                                        emojiFontSize = 14.sp,
+                                        emojiFontSize = LedgeKitTextStyles.Body6.fontSize,
                                         categoryName = sc.name,
                                         parentName = pName,
                                         isIncome = sc.isIncome
@@ -372,7 +371,7 @@ internal fun AddTransactionCategoryPicker(
                                         iconKey = parent.iconKey,
                                         fallbackEmoji = state.categoryEmoji(parent.id),
                                         size = 34.dp,
-                                        emojiFontSize = 22.sp,
+                                        emojiFontSize = LedgeKitTextStyles.Heading5.fontSize,
                                         categoryName = parent.name,
                                         parentName = null,
                                         isIncome = parent.isIncome
@@ -486,7 +485,7 @@ private fun CategorySubChip(
                     iconKey = iconKey,
                     fallbackEmoji = fallbackEmoji,
                     size = 20.dp,
-                    emojiFontSize = 13.sp,
+                    emojiFontSize = LedgeKitTextStyles.Body6.fontSize,
                     categoryName = categoryName,
                     parentName = parentName,
                     isIncome = isIncome

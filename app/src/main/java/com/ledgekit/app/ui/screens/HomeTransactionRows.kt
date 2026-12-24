@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.CategoryEmojiHelper
@@ -110,7 +109,7 @@ internal fun DayGroupedTransactionRow(
                             categoryName = pillLabel,
                             isIncome = tx.type == TxType.INCOME,
                             size = 40.dp,
-                            emojiFontSize = 19.sp
+                            emojiFontSize = LedgeKitTextStyles.Title2.fontSize
                         )
                     }
                 }
@@ -250,7 +249,7 @@ fun TransactionRow(
                     iconKey = iconKey,
                     fallbackEmoji = categoryLabel.take(2),
                     size = 34.dp,
-                    emojiFontSize = 17.sp,
+                    emojiFontSize = LedgeKitTextStyles.Body3.fontSize,
                     categoryName = categoryName ?: categoryLabel,
                     parentName = parentName,
                     isIncome = isIncome || isPositive
@@ -369,7 +368,7 @@ internal fun HomeCategoryFilterRow(
                         categoryName = cat.name,
                         isIncome = cat.isIncome,
                         size = 24.dp,
-                        emojiFontSize = 14.sp
+                        emojiFontSize = LedgeKitTextStyles.Body6.fontSize
                     )
                     Text(
                         text = cat.name,

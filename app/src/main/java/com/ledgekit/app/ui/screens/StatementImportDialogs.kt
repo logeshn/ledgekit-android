@@ -69,7 +69,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.AssociatedTitleEntity
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.CategoryEntity
@@ -529,7 +528,7 @@ internal fun EditStatementItemDialog(
                                                 iconKey = sugCat.iconKey,
                                                 fallbackEmoji = CategoryEmojiHelper.emojiFor(sugCat),
                                                 size = 18.dp,
-                                                emojiFontSize = 13.sp,
+                                                emojiFontSize = LedgeKitTextStyles.Body6.fontSize,
                                                 categoryName = sugCat.name,
                                                 parentName = sugParentName,
                                                 isIncome = sugCat.isIncome

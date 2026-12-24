@@ -42,7 +42,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.D3SpringPreset
@@ -266,7 +265,7 @@ internal fun OverviewExpandableCategoryCard(
                             fallbackEmoji = node.emoji,
                             categoryName = node.name,
                             size = 24.dp,
-                            emojiFontSize = 16.sp
+                            emojiFontSize = LedgeKitTextStyles.Body3.fontSize
                         )
                     }
                 }
@@ -503,7 +502,7 @@ private fun OverviewSubcategoryBranchRow(
                             categoryName = sub.name,
                             parentName = parentName,
                             size = 20.dp,
-                            emojiFontSize = 14.sp
+                            emojiFontSize = LedgeKitTextStyles.Body6.fontSize
                         )
                     }
                 }

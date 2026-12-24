@@ -55,7 +55,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.CategoryIconPack
 import com.ledgekit.app.data.CategoryPackIcon
@@ -76,7 +75,7 @@ fun CategoryIconBadge(
     fallbackEmoji: String,
     modifier: Modifier = Modifier,
     size: Dp = 28.dp,
-    emojiFontSize: TextUnit = 18.sp,
+    emojiFontSize: TextUnit = LedgeKitTextStyles.Title2.fontSize,
     categoryName: String? = null,
     parentName: String? = null,
     isIncome: Boolean = false,
