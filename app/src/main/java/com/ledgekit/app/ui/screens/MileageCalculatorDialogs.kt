@@ -83,6 +83,7 @@ import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
 import com.ledgekit.app.ui.components.WalkthroughStep
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.D3Colors
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.util.Locale
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
@@ -106,41 +107,23 @@ internal data class MileagePalette(
 
 @Composable
 internal fun mileagePalette(): MileagePalette {
-    return if (LedgeKitDesign.colors.isDark) {
-        MileagePalette(
-            bg = Color(0xFF0E1116),
-            s1 = Color(0xFF171B22),
-            s2 = Color(0xFF1F242D),
-            bd = Color(0xFF2A303B),
-            t1 = Color(0xFFF1F5F9),
-            t2 = Color(0xFFA4ADBB),
-            t3 = Color(0xFF8E98A8),
-            ok = Color(0xFF4ADE80),
-            okBg = Color(0xFF4ADE80).copy(alpha = 0.16f),
-            blue = Color(0xFF3B6EF5),
-            pbg = Color(0xFF1E2A4A),
-            ptx = Color(0xFF9DB8FF),
-            amb = Color(0xFFFBBF24),
-            ambBg = Color(0xFFFBBF24).copy(alpha = 0.16f)
-        )
-    } else {
-        MileagePalette(
-            bg = Color(0xFFF4F6FA),
-            s1 = Color(0xFFFFFFFF),
-            s2 = Color(0xFFE9EDF4),
-            bd = Color(0xFFE1E6EE),
-            t1 = Color(0xFF0F172A),
-            t2 = Color(0xFF5B6577),
-            t3 = Color(0xFF667085),
-            ok = Color(0xFF15803D),
-            okBg = Color(0xFF15803D).copy(alpha = 0.14f),
-            blue = Color(0xFF2563EB),
-            pbg = Color(0xFFE3ECFF),
-            ptx = Color(0xFF1E40AF),
-            amb = Color(0xFFB45309),
-            ambBg = Color(0xFFF59E0B).copy(alpha = 0.16f)
-        )
-    }
+    val cs = LedgeKitDesign.colors
+    return MileagePalette(
+        bg = cs.background,
+        s1 = cs.surfacePrimary,
+        s2 = cs.surfaceSecondary,
+        bd = cs.borderPrimary,
+        t1 = cs.textPrimary,
+        t2 = cs.textSecondary,
+        t3 = cs.textTertiary,
+        ok = cs.textSuccess,
+        okBg = cs.surfaceSuccessSubtle,
+        blue = cs.actionPrimary,
+        pbg = cs.actionPrimary.copy(alpha = if (cs.isDark) 0.24f else 0.14f),
+        ptx = if (cs.isDark) CoreColors.Primary200 else CoreColors.Primary700,
+        amb = cs.textWarning,
+        ambBg = cs.surfaceWarningSubtle
+    )
 }
 
 private fun formatCleanNumber(v: Double): String {
@@ -1167,14 +1150,14 @@ internal fun EditVehicleDialog(
                 if (canDelete) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFDC2626).copy(alpha = 0.08f),
+                        color = LedgeKitDesign.colors.surfaceErrorSubtle,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(40.dp)
                             .clickable { onDelete(selectedProfile.name) }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("Delete Vehicle", color = Color(0xFFDC2626), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Delete Vehicle", color = LedgeKitDesign.colors.textError, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
