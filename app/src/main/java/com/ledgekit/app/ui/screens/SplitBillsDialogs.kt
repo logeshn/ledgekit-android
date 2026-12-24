@@ -1,6 +1,7 @@
 package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
+import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import com.ledgekit.app.data.Money
@@ -507,7 +508,7 @@ internal fun AddPersonToGroupDialog(
     val context = LocalContext.current
     var personName by remember { mutableStateOf("") }
 
-    AlertDialog(
+    LedgeKitModalDialog(
         onDismissRequest = onDismiss,
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
@@ -578,7 +579,7 @@ internal fun AddSplitExpenseDialog(
 
     val totalAmount = amountText.toDoubleOrNull() ?: 0.0
 
-    AlertDialog(
+    LedgeKitModalDialog(
         onDismissRequest = onDismiss,
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
@@ -992,7 +993,7 @@ internal fun SettleTransferDialog(
     var syncToWallet by remember { mutableStateOf(involvesYou) }
     var chosenWalletId by remember { mutableLongStateOf(defaultWalletId) }
 
-    AlertDialog(
+    LedgeKitModalDialog(
         onDismissRequest = onDismiss,
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
@@ -1081,7 +1082,7 @@ internal fun ShareSplitDialog(
         SplitBillsStore.buildWhatsAppShareText(group, activeShareUrl, currencySymbol)
     }
 
-    AlertDialog(
+    LedgeKitModalDialog(
         onDismissRequest = onDismiss,
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
@@ -1250,7 +1251,7 @@ internal fun ImportSplitLinkDialog(
     val context = LocalContext.current
     var linkText by remember { mutableStateOf("") }
 
-    AlertDialog(
+    LedgeKitModalDialog(
         onDismissRequest = onDismiss,
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,

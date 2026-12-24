@@ -27,7 +27,7 @@ import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Title
-import androidx.compose.material3.AlertDialog
+import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -205,7 +205,7 @@ internal fun SettingsEditNameDialog(
             currentName?.takeIf { !it.equals("Local User", ignoreCase = true) }.orEmpty()
         )
     }
-    AlertDialog(
+    LedgeKitModalDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
@@ -240,7 +240,7 @@ internal fun SettingsMergeCategoriesDialog(
 ) {
     var fromId by remember { mutableStateOf(state.categories.firstOrNull()?.id ?: 0L) }
     var toId by remember { mutableStateOf(state.categories.lastOrNull()?.id ?: 0L) }
-    AlertDialog(
+    LedgeKitModalDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
@@ -281,7 +281,7 @@ internal fun SettingsCurrencyPickerDialog(
     onCurrencySelected: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    LedgeKitModalDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
@@ -341,7 +341,7 @@ internal fun SettingsFxTableDialog(
             }
         }
     }
-    AlertDialog(
+    LedgeKitModalDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
@@ -410,7 +410,7 @@ internal fun SettingsBackupPassphraseDialog(
     var pass1 by remember { mutableStateOf("") }
     var pass2 by remember { mutableStateOf("") }
     var errMsg by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
+    LedgeKitModalDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
@@ -492,7 +492,7 @@ internal fun SettingsConfirmRestoreDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    LedgeKitModalDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,

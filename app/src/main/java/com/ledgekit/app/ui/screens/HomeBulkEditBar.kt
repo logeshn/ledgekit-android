@@ -27,7 +27,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material3.AlertDialog
+import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -246,7 +246,7 @@ internal fun HomeBulkEditBar(
     }
 
     if (showBudgetDialog) {
-        AlertDialog(
+        LedgeKitModalDialog(
             containerColor = LedgeKitDesign.colors.surfacePrimary,
             titleContentColor = LedgeKitDesign.colors.textPrimary,
             textContentColor = LedgeKitDesign.colors.textSecondary,
@@ -271,7 +271,7 @@ internal fun HomeBulkEditBar(
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
+        LedgeKitModalDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text("Delete ${selectedIds.size} Transactions?") },
             text = { Text("This will permanently remove the selected ${selectedIds.size} transactions.") },
@@ -345,7 +345,7 @@ private fun BulkCategoryPickerDialog(
             }
     }
 
-    AlertDialog(
+    LedgeKitModalDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
@@ -417,7 +417,7 @@ private fun BulkTagDialog(
     onApply: (String, Boolean) -> Unit
 ) {
     var tagInput by remember { mutableStateOf("") }
-    AlertDialog(
+    LedgeKitModalDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
@@ -474,7 +474,7 @@ private fun BulkWalletDialog(
     onDismiss: () -> Unit,
     onPick: (Long) -> Unit
 ) {
-    AlertDialog(
+    LedgeKitModalDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
