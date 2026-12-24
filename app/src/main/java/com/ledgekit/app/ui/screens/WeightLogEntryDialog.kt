@@ -75,9 +75,9 @@ internal fun WeightLogEntryDialog(
         mutableStateOf(editingEntry?.weightKg?.let { String.format(Locale.US, "%.1f", it) } ?: "")
     }
     var pickedDateMillis by remember(editingEntry) {
-    var showWeightDatePicker by remember { mutableStateOf(false) }
         mutableLongStateOf(editingEntry?.dateMillis ?: System.currentTimeMillis())
     }
+    var showWeightDatePicker by remember { mutableStateOf(false) }
     var noteText by remember(editingEntry) { mutableStateOf(editingEntry?.note ?: "") }
     val liveW = weightText.toDoubleOrNull()
     val liveBmi = WeightTrackerStore.computeBmi(liveW, selectedProfile.heightCm)
