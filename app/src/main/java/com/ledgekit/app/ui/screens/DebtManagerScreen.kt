@@ -83,6 +83,8 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.theme.ColorSystem
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.io.File
 import java.text.SimpleDateFormat
@@ -113,53 +115,28 @@ internal data class DebtPalette(
     val handle: Color
 )
 
-internal fun debtPaletteFor(isDark: Boolean): DebtPalette = if (isDark) {
-    DebtPalette(
-        canvas = Color(0xFF0E1020),
-        surface = Color(0xFF181B33),
-        ink = Color(0xFFF2F3FA),
-        textSecondary = Color(0xFFA7ACC6),
-        muted = Color(0xFF8A90AD),
-        accent = Color(0xFF7B90FF),
-        accentText = Color(0xFFB4C2FF),
-        tint = Color(0xFF2A3470),
-        neutral = Color(0xFF232748),
-        segTrack = Color(0xFF232748),
-        borderSubtle = Color(0xFF2A2F55),
-        borderStrong = Color(0xFF8088AD),
-        divider = Color(0xFF262A4A),
-        err = Color(0xFFFF8A8A),
-        ok = Color(0xFF3DD68C),
-        errSurface = Color(0xFF3A1F2E),
-        okSurface = Color(0xFF14352A),
-        btn = Color(0xFF7B90FF),
-        btnText = Color(0xFF0E1020),
-        handle = Color(0xFF2E3566)
-    )
-} else {
-    DebtPalette(
-        canvas = Color(0xFFF5F6FB),
-        surface = Color(0xFFFFFFFF),
-        ink = Color(0xFF11142B),
-        textSecondary = Color(0xFF5B6075),
-        muted = Color(0xFF6B7088),
-        accent = Color(0xFF2F66E8),
-        accentText = Color(0xFF2A3FB8),
-        tint = Color(0xFFDDE3FF),
-        neutral = Color(0xFFEEF0FA),
-        segTrack = Color(0xFFE9EBF5),
-        borderSubtle = Color(0xFFE1E4F0),
-        borderStrong = Color(0xFF8D93AE),
-        divider = Color(0xFFECEEF6),
-        err = Color(0xFFC23636),
-        ok = Color(0xFF17795A),
-        errSurface = Color(0xFFFBE9E9),
-        okSurface = Color(0xFFE2F4EC),
-        btn = Color(0xFF2F66E8),
-        btnText = Color(0xFFFFFFFF),
-        handle = Color(0xFFD5D9EA)
-    )
-}
+internal fun debtPaletteFor(cs: ColorSystem): DebtPalette = DebtPalette(
+    canvas = cs.background,
+    surface = cs.surfacePrimary,
+    ink = cs.textPrimary,
+    textSecondary = cs.textSecondary,
+    muted = cs.textTertiary,
+    accent = cs.actionPrimary,
+    accentText = if (cs.isDark) CoreColors.Primary200 else CoreColors.Primary700,
+    tint = cs.actionPrimary.copy(alpha = if (cs.isDark) 0.24f else 0.14f),
+    neutral = cs.surfaceSecondary,
+    segTrack = cs.surfaceSecondarySubtle,
+    borderSubtle = cs.borderPrimary,
+    borderStrong = cs.borderSecondary,
+    divider = cs.borderSecondary,
+    err = cs.textError,
+    ok = cs.textSuccess,
+    errSurface = cs.surfaceErrorSubtle,
+    okSurface = cs.surfaceSuccessSubtle,
+    btn = cs.actionPrimary,
+    btnText = Color.White,
+    handle = cs.borderPrimary
+)
 
 private enum class DebtFilter(val label: String) {
     ALL("All"),
@@ -212,7 +189,7 @@ fun DebtManagerScreen(
 ) {
     val ctx = LocalContext.current
     val cs = LedgeKitDesign.colors
-    val palette = remember(cs.isDark) { debtPaletteFor(cs.isDark) }
+    val palette = remember(cs) { debtPaletteFor(cs) }
     val includeInExpenseTracker by FeatureFlagsStore.debtInExpenseTrackerFlow(ctx).collectAsState()
 
     var people by remember { mutableStateOf(DebtManagerStore.loadPeople(ctx)) }
