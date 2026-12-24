@@ -132,7 +132,7 @@ internal fun LoansDebtsOverviewSection(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = TactileVelocityTokens.pastelGreenBg(),
-                border = BorderStroke(1.dp, Color(0xFF16A34A).copy(alpha = 0.25f)),
+                border = BorderStroke(1.dp, LedgeKitDesign.colors.borderSuccess.copy(alpha = 0.25f)),
                 modifier = Modifier.weight(1f)
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -144,7 +144,7 @@ internal fun LoansDebtsOverviewSection(
                     )
                     Text(
                         formatINR(Money.fromPaise(overview.totalTheyOweYouPaise), state.totalBalanceCurrencySymbol),
-                        color = Color(0xFF16A34A),
+                        color = LedgeKitDesign.colors.textSuccess,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -152,20 +152,20 @@ internal fun LoansDebtsOverviewSection(
             }
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = Color(0xFFEF4444).copy(alpha = 0.10f),
-                border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.25f)),
+                color = LedgeKitDesign.colors.surfaceErrorSubtle,
+                border = BorderStroke(1.dp, LedgeKitDesign.colors.borderError.copy(alpha = 0.25f)),
                 modifier = Modifier.weight(1f)
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         "You Owe",
-                        color = Color(0xFFDC2626),
+                        color = LedgeKitDesign.colors.textError,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         formatINR(Money.fromPaise(overview.totalYouOweThemPaise), state.totalBalanceCurrencySymbol),
-                        color = Color(0xFFEF4444),
+                        color = LedgeKitDesign.colors.textError,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -228,9 +228,9 @@ private fun PersonLoanCard(
 ) {
     val cs = LedgeKitDesign.colors
     val statusColor = when {
-        person.isSettled -> Color(0xFF64748B)
-        person.theyOweYou -> Color(0xFF16A34A)
-        else -> Color(0xFFEF4444)
+        person.isSettled -> LedgeKitDesign.colors.textSecondary
+        person.theyOweYou -> LedgeKitDesign.colors.textSuccess
+        else -> LedgeKitDesign.colors.textError
     }
     val statusLabel = when {
         person.isSettled -> "Settled"
@@ -420,7 +420,7 @@ internal fun BudgetSubLimitsSection(
         }
 
         subLimitProgress.forEach { item ->
-            val barColor = if (item.isOver) Color(0xFFEF4444) else TactileVelocityTokens.royalBlueCta
+            val barColor = if (item.isOver) LedgeKitDesign.colors.textError else TactileVelocityTokens.royalBlueCta
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = cs.surfaceSecondary.copy(alpha = 0.65f),
@@ -458,7 +458,7 @@ internal fun BudgetSubLimitsSection(
                         }
                         Text(
                             text = "${formatINR(Money.fromPaise(item.spentPaise), currencySymbol)} / ${formatINR(Money.fromPaise(item.subLimit.limitPaise), currencySymbol)}",
-                            color = if (item.isOver) Color(0xFFEF4444) else cs.textSecondary,
+                            color = if (item.isOver) cs.textError else cs.textSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
                         )

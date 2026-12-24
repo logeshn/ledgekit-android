@@ -47,6 +47,7 @@ import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 
@@ -58,9 +59,9 @@ data class InsightsLaunchRequest(
 )
 
 internal val OVERVIEW_CATEGORY_PALETTE = listOf(
-    Color(0xFF2F66E8),
-    Color(0xFFF59E0B),
-    Color(0xFF10B981),
+    CoreColors.Primary500,
+    CoreColors.Yellow500,
+    CoreColors.Green500,
     Color(0xFF8B5CF6),
     Color(0xFFEC4899),
     Color(0xFF06B6D4)
@@ -215,8 +216,8 @@ internal fun OverviewExpandableCategoryCard(
     currencySymbol: String
 ) {
     val cs = LedgeKitDesign.colors
-    val treeLineColor = if (cs.isDark) Color(0xFF3F3F46) else Color(0xFFCBD5E1)
-    val openBorderColor = if (cs.isDark) Color(0xFF44444C) else Color(0xFFCBD5E1)
+    val treeLineColor = cs.borderPrimary
+    val openBorderColor = cs.borderPrimary
     val chevronRotation by animateFloatAsState(
         targetValue = if (isExpanded) 180f else 0f,
         animationSpec = D3Springs.spec(D3SpringPreset.SETTLE),

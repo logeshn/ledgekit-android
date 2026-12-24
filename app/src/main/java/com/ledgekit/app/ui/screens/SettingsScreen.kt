@@ -59,6 +59,7 @@ import com.ledgekit.app.data.SpendAlertManager
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlinx.coroutines.Dispatchers
@@ -243,7 +244,7 @@ fun SettingsScreen(
             MoreListRowItem(
                 id = "ask",
                 icon = Icons.Default.AutoAwesome,
-                accentColor = Color(0xFF7C3AED),
+                accentColor = CoreColors.Primary600,
                 title = "Ask LedgeKit",
                 subtitle = "Offline natural-language answers on spend, net worth & P&L",
                 searchKeywords = "ai offline natural language query ask",
@@ -254,7 +255,7 @@ fun SettingsScreen(
             MoreListRowItem(
                 id = "debt_manager",
                 icon = Icons.Default.SwapHoriz,
-                accentColor = Color(0xFF15803D),
+                accentColor = CoreColors.Green700,
                 title = "Debt Manager (Lend & Borrow)",
                 subtitle = "Track money given & borrowed, pick Contacts, partial or full settle",
                 searchKeywords = "debt lend borrow loan settle contacts iou",
@@ -265,7 +266,7 @@ fun SettingsScreen(
             MoreListRowItem(
                 id = "splits",
                 icon = Icons.Default.Group,
-                accentColor = Color(0xFF2563EB),
+                accentColor = CoreColors.Primary500,
                 title = "Split Bills & IOU Tracker",
                 subtitle = "Group trips, shareable links, UPI pay & settle into wallet",
                 searchKeywords = "split bills iou group trips settle",
@@ -276,7 +277,7 @@ fun SettingsScreen(
             MoreListRowItem(
                 id = "pnl",
                 icon = Icons.Default.AccountBalance,
-                accentColor = Color(0xFF059669),
+                accentColor = CoreColors.Green600,
                 title = "Net Worth & Business P&L",
                 subtitle = "Assets vs liabilities, daily closing & monthly business profit",
                 searchKeywords = "net worth business profit loss closing",
@@ -287,7 +288,7 @@ fun SettingsScreen(
             MoreListRowItem(
                 id = "bills",
                 icon = Icons.Default.Autorenew,
-                accentColor = Color(0xFFE11D48),
+                accentColor = CoreColors.Red700,
                 title = "Recurring Bills & Subscriptions",
                 subtitle = "EMIs, rent, broadband & OTT renewals with alerts",
                 searchKeywords = "emi rent broadband ott recurring bills subscriptions",
@@ -299,7 +300,7 @@ fun SettingsScreen(
                 MoreListRowItem(
                     id = "mileage",
                     icon = Icons.Default.LocalGasStation,
-                    accentColor = Color(0xFFD97706),
+                    accentColor = CoreColors.Yellow700,
                     title = "Mileage Calculator & Fuel Log",
                     subtitle = "Calculate km/L, trip fuel cost & track vehicle fill-ups",
                     searchKeywords = "mileage fuel petrol diesel car bike km",
@@ -312,7 +313,7 @@ fun SettingsScreen(
                 MoreListRowItem(
                     id = "weight",
                     icon = Icons.Default.MonitorWeight,
-                    accentColor = Color(0xFF0D9488),
+                    accentColor = CoreColors.Green600,
                     title = "Weight Tracker",
                     subtitle = "Multi-person weight log, calendar & progress chart",
                     searchKeywords = "weight bmi health tracker",
@@ -324,7 +325,7 @@ fun SettingsScreen(
             MoreListRowItem(
                 id = "manage",
                 icon = Icons.Default.EditNote,
-                accentColor = Color(0xFF475569),
+                accentColor = CoreColors.Grayscale600,
                 title = "Edit, Delete & Manage Data",
                 subtitle = "Accounts, Categories, Auto-Titles, Budgets, Goals & Loans",
                 searchKeywords = "edit delete manage categories accounts titles budgets goals loans",
@@ -337,7 +338,7 @@ fun SettingsScreen(
         MoreListRowItem(
             id = "backup",
             icon = Icons.Default.CloudSync,
-            accentColor = Color(0xFF2563EB),
+            accentColor = CoreColors.Primary500,
             title = "Import, Export & Cloud Backup",
             subtitle = if (isLocalAccount) {
                 "Local-first • PDF, Cashew .sql, JSON & CSV"
@@ -350,7 +351,7 @@ fun SettingsScreen(
         MoreListRowItem(
             id = "security",
             icon = Icons.Default.Shield,
-            accentColor = Color(0xFF059669),
+            accentColor = CoreColors.Green600,
             title = "Vault, Security & Alerts",
             subtitle = "${if (dbEncrypted) "AES-256 active" else "Fallback"} • Biometrics ${if (state.biometricLockEnabled) "on" else "off"} • Alerts ${if (spendAlertsEnabled) "on" else "off"}",
             searchKeywords = "vault security sqlcipher biometric fingerprint screenshot flag_secure alerts budget",
@@ -359,7 +360,7 @@ fun SettingsScreen(
         MoreListRowItem(
             id = "currency",
             icon = Icons.Default.CurrencyExchange,
-            accentColor = Color(0xFFD97706),
+            accentColor = CoreColors.Yellow700,
             title = "Currency & Offline FX Rates",
             subtitle = "Display in $displayCurrencyCode (${FxRateStore.symbolForCode(displayCurrencyCode)}) • Multi-currency rollup",
             searchKeywords = "currency fx rates exchange inr usd eur",
@@ -368,7 +369,7 @@ fun SettingsScreen(
         MoreListRowItem(
             id = "appearance",
             icon = Icons.Default.Palette,
-            accentColor = Color(0xFF7C3AED),
+            accentColor = CoreColors.Primary600,
             title = "Appearance & Feature Modules",
             subtitle = "${if (state.darkTheme) "Dark" else "Light"} theme • $activeModuleCount of 4 modules active",
             searchKeywords = "theme dark light accent colour ordervault rollover mileage weight kill switch",
