@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.OrderVaultStore
@@ -81,7 +80,7 @@ internal fun OrderVaultSyncControlsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Auto-Sync New Orders", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
-                        Text("Automatically add newly captured orders to LedgeKit", fontSize = 11.sp, color = LedgeKitDesign.colors.textSecondary)
+                        Text("Automatically add newly captured orders to LedgeKit", fontSize = LedgeKitTextStyles.Micro.fontSize, color = LedgeKitDesign.colors.textSecondary)
                     }
                     Switch(
                         checked = autoSyncEnabled,
@@ -125,7 +124,7 @@ internal fun OrderVaultSyncControlsDialog(
                             colors = ledgeKitOutlinedButtonColors(),
                             shape = LedgeKitButtonShape
                         ) {
-                            Text(DateTimeFormatters.formatDayMonthYear(syncStartDateMillis), fontSize = 11.sp)
+                            Text(DateTimeFormatters.formatDayMonthYear(syncStartDateMillis), fontSize = LedgeKitTextStyles.Micro.fontSize)
                         }
                     }
 
@@ -145,7 +144,7 @@ internal fun OrderVaultSyncControlsDialog(
                                         onSyncStartDateChange(c)
                                         OrderVaultStore.setSyncStartDateMillis(context, c)
                                     },
-                                    label = { Text(lbl, fontSize = 11.sp) }
+                                    label = { Text(lbl, fontSize = LedgeKitTextStyles.Micro.fontSize) }
                                 )
                             }
                         }
@@ -197,7 +196,7 @@ internal fun OrderVaultSyncControlsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Smart Auto-Category", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
-                        Text("Maps Dinner/Lunch/Breakfast, Snacks, Tea & Groceries automatically", fontSize = 11.sp, color = LedgeKitDesign.colors.textSecondary)
+                        Text("Maps Dinner/Lunch/Breakfast, Snacks, Tea & Groceries automatically", fontSize = LedgeKitTextStyles.Micro.fontSize, color = LedgeKitDesign.colors.textSecondary)
                     }
                     Switch(
                         checked = smartCategoryEnabled,

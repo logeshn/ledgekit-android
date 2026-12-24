@@ -78,7 +78,7 @@ internal fun SpendingHeatmapCard(
                     Text(
                         text = "$monthLabel • ${heatmap.activeDays} active days • Avg ${formatINR(Money.fromPaise(heatmap.averageActiveDayPaise), currencySymbol)}/day",
                         color = cs.textSecondary,
-                        fontSize = 11.sp
+                        fontSize = LedgeKitTextStyles.Micro.fontSize
                     )
                 }
             }
@@ -89,7 +89,7 @@ internal fun SpendingHeatmapCard(
                     Text(
                         text = d,
                         color = cs.textTertiary,
-                        fontSize = 10.sp,
+                        fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f)
@@ -132,7 +132,7 @@ internal fun SpendingHeatmapCard(
                                         Text(
                                             text = cell.dayOfMonth.toString(),
                                             color = if (cell.spentPaise > 0L && cell.intensity >= 0.45f) Color.White else cs.textPrimary,
-                                            fontSize = 11.sp,
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             fontWeight = if (cell.spentPaise > 0L) FontWeight.SemiBold else FontWeight.Normal
                                         )
                                     }
@@ -215,7 +215,7 @@ internal fun MonthOverMonthComparisonCard(
                     Text(
                         text = "Biggest month-over-month shifts",
                         color = cs.textSecondary,
-                        fontSize = 11.sp
+                        fontSize = LedgeKitTextStyles.Micro.fontSize
                     )
                 }
                 Surface(
@@ -226,7 +226,7 @@ internal fun MonthOverMonthComparisonCard(
                     Text(
                         text = if (showSubcategories) "Subcategories" else "Categories",
                         color = cs.textPrimary,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
@@ -268,7 +268,7 @@ internal fun MonthOverMonthComparisonCard(
                         Text(
                             text = "$prevLabel: ${formatINR(Money.fromPaise(row.previousPaise), currencySymbol)} → $curLabel: ${formatINR(Money.fromPaise(row.currentPaise), currencySymbol)}",
                             color = cs.textSecondary,
-                            fontSize = 11.sp
+                            fontSize = LedgeKitTextStyles.Micro.fontSize
                         )
                     }
                     Surface(
@@ -278,7 +278,7 @@ internal fun MonthOverMonthComparisonCard(
                         Text(
                             text = "$sign${formatINR(Money.fromPaise(abs(row.deltaPaise)), currencySymbol)}$pctStr",
                             color = deltaColor,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
@@ -313,7 +313,7 @@ internal fun TagSpendBreakdownCard(
                 Text(
                     text = "${items.size} active #tags in this period",
                     color = cs.textSecondary,
-                    fontSize = 11.sp
+                    fontSize = LedgeKitTextStyles.Micro.fontSize
                 )
             }
 

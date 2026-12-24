@@ -186,7 +186,7 @@ internal fun HomeBulkEditBar(
                             Text(
                                 if (selectedIds.size >= allVisibleIds.size) "Deselect" else "Select All",
                                 color = cs.textInverted,
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -455,7 +455,7 @@ private fun BulkTagDialog(
                             ) {
                                 Text(
                                     text = "#$t",
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     color = LedgeKitDesign.colors.textPrimary,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )

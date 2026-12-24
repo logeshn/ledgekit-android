@@ -65,7 +65,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.R
 import com.ledgekit.app.data.AutoBackupFrequency
 import com.ledgekit.app.data.SpendAlertManager
@@ -347,7 +346,7 @@ fun WeightTrackerScreen(
                                     Text(
                                         text = goalPillText,
                                         color = accent,
-                                        fontSize = 11.sp,
+                                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
@@ -366,7 +365,7 @@ fun WeightTrackerScreen(
                                     color = cs.textPrimary,
                                     fontSize = LedgeKitTextStyles.Heading2.fontSize,
                                     fontWeight = FontWeight.SemiBold,
-                                    lineHeight = 44.sp
+                                    lineHeight = LedgeKitTextStyles.Heading2.lineHeight
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text(
@@ -387,7 +386,7 @@ fun WeightTrackerScreen(
                                         Text(
                                             text = String.format(Locale.US, "%s %.1f kg", arrow, abs(chg)),
                                             color = badgeFg,
-                                            fontSize = 11.sp,
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                         )
@@ -414,7 +413,7 @@ fun WeightTrackerScreen(
                                         Text(
                                             text = label,
                                             color = if (sel) accent else cs.textSecondary,
-                                            fontSize = 11.sp,
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }

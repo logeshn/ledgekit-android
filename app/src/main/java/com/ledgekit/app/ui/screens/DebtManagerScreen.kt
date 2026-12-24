@@ -1322,7 +1322,7 @@ private fun DebtFlatTransactionRow(
                 ) {
                     Text(
                         text = pillLabel,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = badgeFg,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)

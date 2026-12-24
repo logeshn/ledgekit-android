@@ -116,7 +116,7 @@ internal fun LoansDebtsOverviewSection(
                     Text(
                         text = if (showSettled) "Hide Settled" else "Show Settled (${overview.settledCount})",
                         color = if (showSettled) cs.textInverted else cs.textSecondary,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
@@ -139,7 +139,7 @@ internal fun LoansDebtsOverviewSection(
                     Text(
                         "Owed to You",
                         color = TactileVelocityTokens.pastelGreenText(),
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -160,7 +160,7 @@ internal fun LoansDebtsOverviewSection(
                     Text(
                         "You Owe",
                         color = LedgeKitDesign.colors.textError,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -257,7 +257,7 @@ private fun PersonLoanCard(
                     Text(
                         text = "${person.transactionCount} entries • Last ${formatShortDate(person.lastDateMillis)}",
                         color = cs.textSecondary,
-                        fontSize = 11.sp
+                        fontSize = LedgeKitTextStyles.Micro.fontSize
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
@@ -270,7 +270,7 @@ private fun PersonLoanCard(
                     Text(
                         text = statusLabel,
                         color = statusColor,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -400,7 +400,7 @@ internal fun BudgetSubLimitsSection(
             Text(
                 text = if (subLimitProgress.isEmpty()) "Category Sub-Limits" else "Category Sub-Limits (${subLimitProgress.size})",
                 color = cs.textSecondary,
-                fontSize = 11.sp,
+                fontSize = LedgeKitTextStyles.Micro.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
             Surface(
@@ -414,7 +414,7 @@ internal fun BudgetSubLimitsSection(
                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(13.dp), tint = cs.textPrimary)
-                    Text("Sub-Limit", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = cs.textPrimary)
+                    Text("Sub-Limit", fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold, color = cs.textPrimary)
                 }
             }
         }
@@ -459,7 +459,7 @@ internal fun BudgetSubLimitsSection(
                         Text(
                             text = "${formatINR(Money.fromPaise(item.spentPaise), currencySymbol)} / ${formatINR(Money.fromPaise(item.subLimit.limitPaise), currencySymbol)}",
                             color = if (item.isOver) cs.textError else cs.textSecondary,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         IconButton(

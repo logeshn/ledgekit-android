@@ -256,7 +256,7 @@ internal fun AddTransactionDetailsCard(
                                     Text(
                                         text = platformBadge,
                                         color = Color(0xFFEA580C),
-                                        fontSize = 11.sp,
+                                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                     )

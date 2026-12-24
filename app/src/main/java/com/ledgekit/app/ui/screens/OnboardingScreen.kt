@@ -303,7 +303,7 @@ fun OnboardingScreen(
                         Text(
                             text = page.badge,
                             color = page.accent,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 1.2.sp
                         )

@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.BudgetEnhancementsStore
 import com.ledgekit.app.data.BudgetEntity
 import com.ledgekit.app.data.TransactionEntity
@@ -145,7 +144,7 @@ fun BudgetsGoalsScreen(
                             Text(
                                 text = "MONTHLY BUDGETS",
                                 color = heroMuted,
-                                fontSize = 10.sp,
+                                fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = androidx.compose.ui.unit.TextUnit(0.08f, androidx.compose.ui.unit.TextUnitType.Em)
                             )
@@ -174,7 +173,7 @@ fun BudgetsGoalsScreen(
                                     Text(
                                         text = "$onTrackCount/${heroStatuses.size} on track",
                                         color = heroMuted,
-                                        fontSize = 11.sp,
+                                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }

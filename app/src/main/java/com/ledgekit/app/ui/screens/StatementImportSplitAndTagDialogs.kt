@@ -467,7 +467,7 @@ internal fun SplitStatementItemDialog(
                                         activeTitleKey = leg.key
                                         legs = legs.map { if (it.key == leg.key) it.copy(title = v) else it }
                                     },
-                                    label = { Text("Title", fontSize = 11.sp) },
+                                    label = { Text("Title", fontSize = LedgeKitTextStyles.Micro.fontSize) },
                                     singleLine = true,
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.weight(1.45f),
@@ -479,7 +479,7 @@ internal fun SplitStatementItemDialog(
                                         val filtered = v.filter { it.isDigit() || it == '.' }
                                         legs = legs.map { if (it.key == leg.key) it.copy(amountText = filtered) else it }
                                     },
-                                    label = { Text("Amount ($currencySymbol)", fontSize = 11.sp) },
+                                    label = { Text("Amount ($currencySymbol)", fontSize = LedgeKitTextStyles.Micro.fontSize) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     shape = RoundedCornerShape(12.dp),
@@ -730,7 +730,7 @@ internal fun SplitStatementItemDialog(
                                         Text(
                                             text = "#$tag",
                                             color = if (active) cs.textInfo else cs.textSecondary,
-                                            fontSize = 11.sp,
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )

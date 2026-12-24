@@ -43,7 +43,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.data.VendorSessionStatus
 import com.ledgekit.app.ui.components.d3SpringPress
@@ -204,7 +203,7 @@ internal fun OrderVaultVendorStatusSheet(
                                     Text(
                                         text = detail,
                                         color = cs.textSecondary,
-                                        fontSize = 11.sp,
+                                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -232,7 +231,7 @@ internal fun OrderVaultVendorStatusSheet(
                                         Text(
                                             text = if (isLoggedIn) "Logged In" else "Logged Out",
                                             color = if (isLoggedIn) successText else cs.textSecondary,
-                                            fontSize = 11.sp,
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -252,7 +251,7 @@ internal fun OrderVaultVendorStatusSheet(
                                             Text(
                                                 text = prof.label,
                                                 color = accentText,
-                                                fontSize = 11.sp,
+                                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                                 fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                             )

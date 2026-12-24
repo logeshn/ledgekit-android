@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.AutoBackupFrequency
 import com.ledgekit.app.data.SpendAlertManager
 import com.ledgekit.app.data.TransactionEntity
@@ -293,7 +292,7 @@ internal fun BackupHubContent(
                             )
                             Text(
                                 text = lastSyncStr,
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = greenColor,
                                 maxLines = 1

@@ -584,7 +584,7 @@ internal fun AddDebtRecordSheet(
                                     ) {
                                         Text(
                                             text = "PHONE CONTACTS & RECENT (${dropdownSuggestions.size})",
-                                            fontSize = 11.sp,
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             fontWeight = FontWeight.SemiBold,
                                             letterSpacing = 0.5.sp,
                                             color = palette.muted
@@ -691,7 +691,7 @@ internal fun AddDebtRecordSheet(
                                                     ) {
                                                         Text(
                                                             text = if (isPhoneBook) "Phone" else "Recent",
-                                                            fontSize = 11.sp,
+                                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                                                             fontWeight = FontWeight.SemiBold,
                                                             color = if (isPhoneBook) palette.accentText else palette.textSecondary,
                                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)

@@ -43,7 +43,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.ledgekit.app.data.SplitBillsStore
 import com.ledgekit.app.data.SplitLiveSyncClient
@@ -224,7 +223,7 @@ internal fun CreateSplitGroupDialog(
                     )
                     Text(
                         text = "Optional preset",
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         color = LedgeKitDesign.colors.textSecondary.copy(alpha = 0.75f)
                     )
                 }
@@ -300,7 +299,7 @@ internal fun CreateSplitGroupDialog(
                     )
                     Text(
                         text = "Add at least 1 other person",
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         color = LedgeKitDesign.colors.textSecondary.copy(alpha = 0.75f)
                     )
                 }
@@ -337,7 +336,7 @@ internal fun CreateSplitGroupDialog(
                                 ) {
                                     Text(
                                         text = person.trim().firstOrNull()?.uppercase() ?: "?",
-                                        fontSize = 11.sp,
+                                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Color.White
                                     )
@@ -412,7 +411,7 @@ internal fun CreateSplitGroupDialog(
                     )
                     Text(
                         text = "Optional",
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         color = LedgeKitDesign.colors.textSecondary.copy(alpha = 0.75f)
                     )
                 }
@@ -445,7 +444,7 @@ internal fun CreateSplitGroupDialog(
                         ) {
                             Text(
                                 text = handle,
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = LedgeKitDesign.colors.textSecondary,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -679,7 +678,7 @@ internal fun AddSplitExpenseDialog(
                         Text(
                             text = "Change Date",
                             color = D3Colors.SignalBright,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -731,7 +730,7 @@ internal fun AddSplitExpenseDialog(
                                 Text(
                                     text = mode.label,
                                     color = if (sel) Color.White else LedgeKitDesign.colors.textSecondary,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -753,13 +752,13 @@ internal fun AddSplitExpenseDialog(
                                     "Select people to include"
                                 },
                                 color = LedgeKitDesign.colors.textSuccess,
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = if (selectedMembers.size == group.members.size) "All selected" else "Select All",
                                 color = D3Colors.SignalBright,
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.clickable { selectedMembers = group.members.toSet() }
                             )
@@ -824,13 +823,13 @@ internal fun AddSplitExpenseDialog(
                             Text(
                                 text = "Assigned $currencySymbol${String.format(Locale.US, "%.0f", assigned)} / $currencySymbol${String.format(Locale.US, "%.0f", totalAmount)}",
                                 color = if (abs(remaining) <= 0.5 && totalAmount > 0.0) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textWarning,
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = if (abs(remaining) <= 0.5) "✓ Balanced" else "Left: $currencySymbol${String.format(Locale.US, "%.0f", remaining)}",
                                 color = if (abs(remaining) <= 0.5) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textError,
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -871,13 +870,13 @@ internal fun AddSplitExpenseDialog(
                             Text(
                                 text = "Total: ${String.format(Locale.US, "%.1f", totalPct)}%",
                                 color = if (abs(remPct) <= 0.5) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textWarning,
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = if (abs(remPct) <= 0.5) "✓ 100% matched" else "${String.format(Locale.US, "%.1f", remPct)}% left",
                                 color = if (abs(remPct) <= 0.5) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textError,
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -896,7 +895,7 @@ internal fun AddSplitExpenseDialog(
                                             Text(
                                                 text = "$currencySymbol${String.format(Locale.US, "%.0f", rupeePreview)}",
                                                 color = LedgeKitDesign.colors.textSecondary,
-                                                fontSize = 11.sp
+                                                fontSize = LedgeKitTextStyles.Micro.fontSize
                                             )
                                         }
                                     }
@@ -1046,7 +1045,7 @@ internal fun SettleTransferDialog(
                             Text(
                                 if (transfer.to.equals("You", ignoreCase = true)) "Logs $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)} as Income" else "Logs $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)} as Expense",
                                 color = LedgeKitDesign.colors.textSecondary,
-                                fontSize = 11.sp
+                                fontSize = LedgeKitTextStyles.Micro.fontSize
                             )
                         }
                         Switch(checked = syncToWallet, onCheckedChange = { syncToWallet = it })
@@ -1066,7 +1065,7 @@ internal fun SettleTransferDialog(
                                     Text(
                                         text = w.name,
                                         color = if (sel) Color.White else LedgeKitDesign.colors.textSecondary,
-                                        fontSize = 11.sp,
+                                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                                         fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                     )

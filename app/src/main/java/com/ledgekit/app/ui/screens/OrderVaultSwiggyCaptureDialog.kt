@@ -25,7 +25,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.ledgekit.app.accessibility.SwiggyCaptureController
@@ -139,13 +138,13 @@ internal fun SwiggyAppCaptureDialog(
                             Text(
                                 "Service enabled in Settings, but Android has not connected it (common after an APK update).",
                                 color = TactileVelocityTokens.pastelAmberText(),
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
                                 "Open Accessibility Settings → LedgeKit Swiggy Order Capture → turn OFF, then ON again.",
                                 color = LedgeKitDesign.colors.textSecondary,
-                                fontSize = 11.sp
+                                fontSize = LedgeKitTextStyles.Micro.fontSize
                             )
                             OutlinedButton(
                                 onClick = { SwiggyCaptureController.openAccessibilitySettings(context) },
@@ -154,7 +153,7 @@ internal fun SwiggyAppCaptureDialog(
                                 colors = ledgeKitOutlinedButtonColors(),
                                 shape = LedgeKitButtonShape
                             ) {
-                                Text("Open Accessibility Settings", fontSize = 11.sp)
+                                Text("Open Accessibility Settings", fontSize = LedgeKitTextStyles.Micro.fontSize)
                             }
                         }
                     }
@@ -174,12 +173,12 @@ internal fun SwiggyAppCaptureDialog(
                             Text("One-time setup:", color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "1. Android 13+ (APK install): tap Open App Info → ⋮ (top-right) → Allow restricted settings.",
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 color = LedgeKitDesign.colors.textSecondary
                             )
                             Text(
                                 "2. Tap Accessibility Settings → Downloaded apps → LedgeKit Swiggy Order Capture → ON.",
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 color = LedgeKitDesign.colors.textSecondary
                             )
                             Row(
@@ -193,7 +192,7 @@ internal fun SwiggyAppCaptureDialog(
                                     colors = ledgeKitOutlinedButtonColors(),
                                     shape = LedgeKitButtonShape
                                 ) {
-                                    Text("Open App Info", fontSize = 11.sp, maxLines = 1)
+                                    Text("Open App Info", fontSize = LedgeKitTextStyles.Micro.fontSize, maxLines = 1)
                                 }
                                 Button(
                                     onClick = { showAccessibilityDisclosure = true },
@@ -202,7 +201,7 @@ internal fun SwiggyAppCaptureDialog(
                                     colors = ledgeKitPrimaryButtonColors(),
                                     shape = LedgeKitButtonShape
                                 ) {
-                                    Text("Accessibility", fontSize = 11.sp, maxLines = 1)
+                                    Text("Accessibility", fontSize = LedgeKitTextStyles.Micro.fontSize, maxLines = 1)
                                 }
                             }
                         }
@@ -267,7 +266,7 @@ internal fun SwiggyAppCaptureDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Auto-scroll & tap 'View More'", color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.Medium)
-                        Text("Turn off to scroll Swiggy manually while LedgeKit captures.", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
+                        Text("Turn off to scroll Swiggy manually while LedgeKit captures.", color = LedgeKitDesign.colors.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize)
                     }
                     Switch(
                         checked = captureState.autoScrollEnabled,
@@ -286,18 +285,18 @@ internal fun SwiggyAppCaptureDialog(
                         modifier = Modifier.padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(captureState.statusMessage, color = LedgeKitDesign.colors.textInfo, fontSize = 11.sp)
+                        Text(captureState.statusMessage, color = LedgeKitDesign.colors.textInfo, fontSize = LedgeKitTextStyles.Micro.fontSize)
                         Text(
                             "Session: ${captureState.capturedThisSession} seen • +${captureState.newlyAddedThisSession} new • ${captureState.scrollSteps} scrolls",
                             color = LedgeKitDesign.colors.textSecondary,
-                            fontSize = 11.sp
+                            fontSize = LedgeKitTextStyles.Micro.fontSize
                         )
                     }
                 }
 
                 Text(
                     "Privacy: Strictly scoped to Swiggy only while capture is active. Ignores OTP/payment screens and all other apps. Data stays 100% on-device.",
-                    fontSize = 10.sp,
+                    fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                     color = LedgeKitDesign.colors.textSecondary
                 )
             }

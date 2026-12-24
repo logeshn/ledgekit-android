@@ -60,7 +60,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.AskLedgeKitEngine
 import com.ledgekit.app.data.BusinessFinanceEngine
 import com.ledgekit.app.data.DateTimeFormatters
@@ -185,7 +184,7 @@ fun BusinessAndNetWorthScreen(
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
                                 text = "NET WORTH • ${netWorth.walletRows.size} ACCOUNTS",
-                                fontSize = 10.sp,
+                                fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = heroMuted
                             )

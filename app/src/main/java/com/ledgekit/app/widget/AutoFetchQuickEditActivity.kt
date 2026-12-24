@@ -42,7 +42,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.AppDatabase
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.Money
@@ -217,7 +216,7 @@ private fun AutoFetchQuickEditOverlay(
                         Text(
                             text = AutoFetchWidgetCommitHelper.shortSourceLabel(item.appLabel),
                             color = cs.textInfo,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
@@ -288,7 +287,7 @@ private fun AutoFetchQuickEditOverlay(
                         Text(
                             "Category",
                             color = cs.textSecondary,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         Row(
@@ -325,7 +324,7 @@ private fun AutoFetchQuickEditOverlay(
                         Text(
                             "Account",
                             color = cs.textSecondary,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         Row(

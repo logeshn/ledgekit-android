@@ -126,7 +126,7 @@ internal fun OverviewSpendCompositionCard(
                     Text(
                         text = "Avg ${formatINR(avgPerTx, currencySymbol)} / tx",
                         color = cs.textTertiary,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -185,7 +185,7 @@ internal fun OverviewSpendCompositionCard(
                                 Text(
                                     text = cat.name,
                                     color = if (isExpanded) cs.actionPrimary else cs.textPrimary,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -193,7 +193,7 @@ internal fun OverviewSpendCompositionCard(
                                 Text(
                                     text = "${cat.pctOfOutgoing}%",
                                     color = if (isExpanded) cs.actionPrimary else cs.textSecondary,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -304,7 +304,7 @@ internal fun OverviewExpandableCategoryCard(
                     Text(
                         text = "${node.txCount} tx",
                         color = cs.textTertiary,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -531,7 +531,7 @@ private fun OverviewSubcategoryBranchRow(
                             Text(
                                 text = "${sub.pctOfCategory}%",
                                 color = cs.textSecondary,
-                                fontSize = 10.sp,
+                                fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                             )
@@ -568,7 +568,7 @@ private fun OverviewSubcategoryBranchRow(
                     Text(
                         text = "${sub.txCount} tx ›",
                         color = cs.textTertiary,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

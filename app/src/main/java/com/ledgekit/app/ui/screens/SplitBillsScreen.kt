@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.SplitBillsStore
 import com.ledgekit.app.data.SplitGroup
@@ -322,7 +321,7 @@ fun SplitBillsScreen(
                                         Text(
                                             "${selectedGroup.members.size} members",
                                             color = heroMuted,
-                                            fontSize = 11.sp,
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -356,7 +355,7 @@ fun SplitBillsScreen(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Icon(Icons.Default.Person, contentDescription = null, tint = TactileVelocityTokens.softIceBlueInk(), modifier = Modifier.size(13.dp))
-                                            Text(member, color = LedgeKitDesign.colors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(member, color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 }
@@ -372,7 +371,7 @@ fun SplitBillsScreen(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Icon(Icons.Default.PersonAdd, contentDescription = null, tint = TactileVelocityTokens.softIceBlueInk(), modifier = Modifier.size(13.dp))
-                                        Text("Add Person", color = TactileVelocityTokens.softIceBlueInk(), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("Add Person", color = TactileVelocityTokens.softIceBlueInk(), fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -395,7 +394,7 @@ fun SplitBillsScreen(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Icon(Icons.Default.Link, contentDescription = null, tint = TactileVelocityTokens.softIceBlueInk(), modifier = Modifier.size(14.dp))
-                                            Text("Share Link", color = TactileVelocityTokens.softIceBlueInk(), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Share Link", color = TactileVelocityTokens.softIceBlueInk(), fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                     IconButton(
@@ -433,7 +432,7 @@ fun SplitBillsScreen(
                                 Text(
                                     "PENDING WEB CONFIRMATIONS (${pendingClaims.size})",
                                     color = LedgeKitDesign.colors.textWarning,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 pendingClaims.forEach { claim ->
@@ -457,7 +456,7 @@ fun SplitBillsScreen(
                                                     Text(
                                                         claim.note,
                                                         color = LedgeKitDesign.colors.textSecondary,
-                                                        fontSize = 11.sp
+                                                        fontSize = LedgeKitTextStyles.Micro.fontSize
                                                     )
                                                 }
                                             }
@@ -533,7 +532,7 @@ fun SplitBillsScreen(
                             modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("WHO OWES WHOM", color = D3Colors.SignalBright, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("WHO OWES WHOM", color = D3Colors.SignalBright, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
                             if (summary.suggestedTransfers.isEmpty()) {
                                 Text("✅ Everyone is settled up!", color = LedgeKitDesign.colors.textSuccess, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                             } else {
@@ -564,7 +563,7 @@ fun SplitBillsScreen(
                                             shape = RoundedCornerShape(8.dp),
                                             modifier = Modifier.height(32.dp)
                                         ) {
-                                            Text("Settle", color = Color(0xFF052E16), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Settle", color = Color(0xFF052E16), fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 }
@@ -578,7 +577,7 @@ fun SplitBillsScreen(
                     Text(
                         text = "EXPENSES (${selectedGroup.expenses.size})",
                         color = LedgeKitDesign.colors.textSecondary,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
@@ -616,7 +615,7 @@ fun SplitBillsScreen(
                                     Text(
                                         "Paid by ${exp.paidBy} • $splitInfo • ${DateTimeFormatters.formatDayMonth(exp.dateMillis)}",
                                         color = LedgeKitDesign.colors.textSecondary,
-                                        fontSize = 11.sp
+                                        fontSize = LedgeKitTextStyles.Micro.fontSize
                                     )
                                 }
                                 Row(

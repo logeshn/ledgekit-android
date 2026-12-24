@@ -64,7 +64,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.data.CategoryEntity
@@ -505,7 +504,7 @@ internal fun LogFuelFillDialog(
                                         onClick = {
                                             cityStr = if (cityStr.trim().equals(sug, ignoreCase = true)) "" else sug
                                         },
-                                        label = { Text(sug, fontSize = 11.sp) }
+                                        label = { Text(sug, fontSize = LedgeKitTextStyles.Micro.fontSize) }
                                     )
                                 }
                             }
@@ -571,7 +570,7 @@ internal fun LogFuelFillDialog(
                             Text(
                                 text = if (alsoAddToLedger) "Ledger: On" else "Ledger: Off",
                                 color = pal.t3,
-                                fontSize = 11.sp
+                                fontSize = LedgeKitTextStyles.Micro.fontSize
                             )
                         }
                     }
@@ -586,7 +585,7 @@ internal fun LogFuelFillDialog(
                                 selectedProfile.usableCapacityLiters
                             ),
                             color = pal.t3,
-                            fontSize = 11.sp
+                            fontSize = LedgeKitTextStyles.Micro.fontSize
                         )
                         OutlinedTextField(
                             value = tripStr,
@@ -610,7 +609,7 @@ internal fun LogFuelFillDialog(
                                 FilterChip(
                                     selected = tripStr.equals(sug, ignoreCase = true),
                                     onClick = { tripStr = if (tripStr.equals(sug, ignoreCase = true)) "" else sug },
-                                    label = { Text(sug, fontSize = 11.sp) }
+                                    label = { Text(sug, fontSize = LedgeKitTextStyles.Micro.fontSize) }
                                 )
                             }
                         }
@@ -835,7 +834,7 @@ private fun FuelAutoField(
                     Text(
                         text = "Auto",
                         color = pal.ptx,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
@@ -1461,7 +1460,7 @@ internal fun OdometerScanResultDialog(
                         Text(
                             text = "${activeCandidate.label.uppercase(Locale.US)} READING",
                             color = pal.ptx,
-                            fontSize = 10.sp,
+                            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
@@ -1481,7 +1480,7 @@ internal fun OdometerScanResultDialog(
                                 "Raw ${activeCandidate.rawToken} (full km)"
                             },
                             color = pal.t2,
-                            fontSize = 11.sp
+                            fontSize = LedgeKitTextStyles.Micro.fontSize
                         )
                     }
                 }
@@ -1510,7 +1509,7 @@ internal fun OdometerScanResultDialog(
                                 meterMode = mode
                                 manualDropOverride = null
                             },
-                            label = { Text(mode.label, fontSize = 11.sp) }
+                            label = { Text(mode.label, fontSize = LedgeKitTextStyles.Micro.fontSize) }
                         )
                     }
                 }
@@ -1528,7 +1527,7 @@ internal fun OdometerScanResultDialog(
                             Text("Ignore last digit (1/10th km)", color = pal.t1, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "Turn ON for analog white/red tenth digit (${activeCandidate.fullKm} → ${activeCandidate.droppedLastDigitKm} km)",
-                                fontSize = 10.sp,
+                                fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                 color = pal.t2
                             )
                         }
@@ -1542,7 +1541,7 @@ internal fun OdometerScanResultDialog(
                 // Other detected numbers from the photo
                 if (result.candidates.size > 1) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Other numbers found in photo:", fontSize = 11.sp, color = pal.t2)
+                        Text("Other numbers found in photo:", fontSize = LedgeKitTextStyles.Micro.fontSize, color = pal.t2)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(result.candidates.indices.toList()) { idx ->
                                 val c = result.candidates[idx]
@@ -1553,7 +1552,7 @@ internal fun OdometerScanResultDialog(
                                         selectedIdx = idx
                                         manualDropOverride = null
                                     },
-                                    label = { Text("${c.label}: $preview km", fontSize = 11.sp) }
+                                    label = { Text("${c.label}: $preview km", fontSize = LedgeKitTextStyles.Micro.fontSize) }
                                 )
                             }
                         }
@@ -1622,7 +1621,7 @@ internal fun MileageKpiCard(
             Text(
                 text = label,
                 color = pal.t2,
-                fontSize = 11.sp,
+                fontSize = LedgeKitTextStyles.Micro.fontSize,
                 lineHeight = LedgeKitTextStyles.Caption5.lineHeight,
                 fontWeight = FontWeight.SemiBold
             )
@@ -1638,7 +1637,7 @@ internal fun MileageKpiCard(
             Text(
                 text = sub,
                 color = pal.t3,
-                fontSize = 11.sp,
+                fontSize = LedgeKitTextStyles.Micro.fontSize,
                 lineHeight = LedgeKitTextStyles.Caption5.lineHeight,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

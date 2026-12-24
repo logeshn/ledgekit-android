@@ -65,7 +65,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import com.ledgekit.app.data.AskLedgeKitAnswer
 import com.ledgekit.app.data.AskLedgeKitEngine
@@ -190,7 +189,7 @@ fun AskLedgeKitSheet(
                             )
                             Text(
                                 text = stringResource(R.string.ask_ledgekit_subtitle),
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 color = askMuted
                             )
                         }

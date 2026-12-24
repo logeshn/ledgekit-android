@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.ReviewableStatementItem
@@ -310,7 +309,7 @@ private fun MatchComparisonCard(
             ) {
                 Text(
                     text = badgeText,
-                    fontSize = 10.sp,
+                    fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     color = badgeTint,
                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)

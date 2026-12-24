@@ -140,7 +140,7 @@ internal fun DayGroupedTransactionRow(
                         Text(
                             text = pillLabel,
                             color = palette.act,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -155,7 +155,7 @@ internal fun DayGroupedTransactionRow(
                             Text(
                                 text = "#$tag",
                                 color = palette.txSecondary,
-                                fontSize = 10.sp,
+                                fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -305,7 +305,7 @@ fun TransactionRow(
                         colors = ledgeKitTextButtonColors(),
                         shape = LedgeKitButtonShape
                     ) {
-                        Text("Delete", fontSize = 11.sp, color = cs.textSecondary)
+                        Text("Delete", fontSize = LedgeKitTextStyles.Micro.fontSize, color = cs.textSecondary)
                     }
                 }
             }

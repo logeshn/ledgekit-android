@@ -1,6 +1,7 @@
 package com.ledgekit.app.ui.components
 
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -21,7 +22,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.Money
 import java.util.*
@@ -126,7 +126,7 @@ fun StackedBarChart(
             labels.forEach { lbl ->
                 Text(
                     text = lbl,
-                    fontSize = 10.sp,
+                    fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                     color = LedgeKitDesign.colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Clip

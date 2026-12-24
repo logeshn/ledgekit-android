@@ -345,7 +345,7 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = if (displayName.isNotBlank()) "$todayHeadingDate · $greetingText" else todayHeadingDate,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.Medium,
                             color = palette.txSecondary,
                             maxLines = 1,
@@ -550,7 +550,7 @@ fun HomeScreen(
                                 Text(
                                     text = paceLabel,
                                     color = pacePillFg,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                 )
@@ -624,7 +624,7 @@ fun HomeScreen(
                                     Text(
                                         text = "$daysRemaining ${if (daysRemaining == 1) "day" else "days"} left",
                                         color = palette.txSecondary,
-                                        fontSize = 10.sp,
+                                        fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                         fontWeight = FontWeight.Medium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -657,7 +657,7 @@ fun HomeScreen(
                                         Text(
                                             text = "Month Insights",
                                             color = Color.White,
-                                            fontSize = 11.sp,
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -702,7 +702,7 @@ fun HomeScreen(
                         Text(
                             text = "BALANCES BY CURRENCY (NO FX CONVERSION)",
                             color = homeCs.textTertiary,
-                            fontSize = 10.sp,
+                            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -720,7 +720,7 @@ fun HomeScreen(
                                         Text(
                                             text = sub.isoCode,
                                             color = LedgeKitDesign.colors.actionPrimary,
-                                            fontSize = 11.sp,
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(

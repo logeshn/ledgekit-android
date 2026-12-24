@@ -59,7 +59,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.CoreColors
@@ -197,7 +196,7 @@ fun TactileFrostedPill(
         Text(
             text = text,
             color = TactileVelocityTokens.softIceBlueInk(),
-            fontSize = 11.sp,
+            fontSize = LedgeKitTextStyles.Micro.fontSize,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -418,7 +417,7 @@ fun TactileBentoMetricTile(
                         Text(
                             text = deltaBadge,
                             color = deltaInk,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )

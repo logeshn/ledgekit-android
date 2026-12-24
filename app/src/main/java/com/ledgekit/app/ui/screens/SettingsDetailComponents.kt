@@ -27,7 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -376,7 +375,7 @@ internal fun EditDataDetailContent(
     )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(state.categories, key = { "at_cat_${it.id}" }) { c ->
-                        FilterChip(selected = selectedCatId == c.id, onClick = { selectedCatId = c.id }, label = { Text(c.name, fontSize = 11.sp) })
+                        FilterChip(selected = selectedCatId == c.id, onClick = { selectedCatId = c.id }, label = { Text(c.name, fontSize = LedgeKitTextStyles.Micro.fontSize) })
                     }
                 }
                 Button(onClick = {
@@ -554,7 +553,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                             text = "${filtered.size} / ${allLogs.size} log entries (newest first)",
                             color = LedgeKitDesign.colors.textSecondary,
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp
+                            fontSize = LedgeKitTextStyles.Micro.fontSize
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -624,7 +623,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                 Text(
                                     chipLabel,
                                     fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     color = if (f == "CRASH" && !lastCrash.isNullOrBlank()) terminalCs.textError else Color.Unspecified
                                 )
                             }
@@ -655,7 +654,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                         text = crashBody,
                                         color = LedgeKitDesign.colors.textError,
                                         fontFamily = FontFamily.Monospace,
-                                        fontSize = 11.sp,
+                                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                                         lineHeight = LedgeKitTextStyles.Caption5.lineHeight,
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -702,13 +701,13 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                         color = lvlColor,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 10.sp
+                                        fontSize = LedgeKitTextStyles.MicroSm.fontSize
                                     )
                                     Text(
                                         text = entry.message,
                                         color = LedgeKitDesign.colors.textPrimary,
                                         fontFamily = FontFamily.Monospace,
-                                        fontSize = 11.sp,
+                                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                                         lineHeight = LedgeKitTextStyles.Caption5.lineHeight
                                     )
                                 }

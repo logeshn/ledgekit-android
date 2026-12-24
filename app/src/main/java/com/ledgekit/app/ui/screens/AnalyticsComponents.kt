@@ -98,8 +98,8 @@ internal fun MiniStatCard(title: String, value: String, badge: String, badgeColo
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = LedgeKitDesign.colors.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                Text(badge, color = badgeColor, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Text(title, color = LedgeKitDesign.colors.textSecondary, fontSize = LedgeKitTextStyles.MicroSm.fontSize, fontWeight = FontWeight.SemiBold)
+                Text(badge, color = badgeColor, fontSize = LedgeKitTextStyles.MicroSm.fontSize, fontWeight = FontWeight.SemiBold)
             }
             Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -115,9 +115,9 @@ internal fun KpiCard(title: String, value: String, sub: String, accent: Color, m
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            Text(title, color = LedgeKitDesign.colors.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.Medium)
             Text(value, color = accent, fontSize = LedgeKitTextStyles.Body3.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, color = LedgeKitDesign.colors.textTertiary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, color = LedgeKitDesign.colors.textTertiary, fontSize = LedgeKitTextStyles.MicroSm.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -317,7 +317,7 @@ internal fun CategoryTreeSection(
                                             Text(
                                                 text = "${sub.pctOfCategory}%",
                                                 color = cs.textSecondary,
-                                                fontSize = 10.sp,
+                                                fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                                 fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                             )
@@ -349,7 +349,7 @@ internal fun CategoryTreeSection(
                                     Text(
                                         text = "${sub.txCount} tx ›",
                                         color = cs.textTertiary,
-                                        fontSize = 11.sp
+                                        fontSize = LedgeKitTextStyles.Micro.fontSize
                                     )
                                 }
                             }
@@ -388,7 +388,7 @@ internal fun InlineTxDrillDown(
                 TextButton(onClick = onHide, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(24.dp), colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
                     Icon(Icons.Default.Close, contentDescription = "Hide", tint = cs.textSecondary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Hide", fontSize = 11.sp, color = cs.textSecondary)
+                    Text("Hide", fontSize = LedgeKitTextStyles.Micro.fontSize, color = cs.textSecondary)
                 }
             }
             txs.take(25).forEach { tx ->
@@ -400,15 +400,15 @@ internal fun InlineTxDrillDown(
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(tx.title.ifBlank { catName }, color = cs.textPrimary, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("$catName • ${formatShortDate(tx.dateMillis)}", color = cs.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (tx.note.isNotBlank()) Text(tx.note, color = cs.textTertiary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("$catName • ${formatShortDate(tx.dateMillis)}", color = cs.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (tx.note.isNotBlank()) Text(tx.note, color = cs.textTertiary, fontSize = LedgeKitTextStyles.MicroSm.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(formatINR(Money.fromPaise(tx.effectiveAmountPaise), currencySymbol), color = if (tx.type == TxType.INCOME) cs.textSuccess else cs.textError, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                 }
             }
             if (txs.size > 25) {
-                Text("+ ${txs.size - 25} more transactions", fontSize = 11.sp, color = D3Colors.SignalBright, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text("+ ${txs.size - 25} more transactions", fontSize = LedgeKitTextStyles.Micro.fontSize, color = D3Colors.SignalBright, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }

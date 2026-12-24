@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.VaultAccountProfile
 import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.D3SpringProgressBar
@@ -115,7 +114,7 @@ internal fun OrderVaultTopWorkspaceBar(
                 Text(
                     text = "${VaultPlatform.entries.size} apps • $acctSuffix",
                     color = cs.textSecondary,
-                    fontSize = 11.sp,
+                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -133,7 +132,7 @@ internal fun OrderVaultTopWorkspaceBar(
                 Text(
                     text = "$loggedInVendorsCount/${VaultPlatform.entries.size}",
                     color = if (loggedInVendorsCount > 0) successText else cs.textSecondary,
-                    fontSize = 11.sp,
+                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false,
@@ -153,7 +152,7 @@ internal fun OrderVaultTopWorkspaceBar(
                 Text(
                     text = if (pendingSyncCount > 0) "$pendingSyncCount to sync" else "All synced",
                     color = if (pendingSyncCount > 0) accentText else successText,
-                    fontSize = 11.sp,
+                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false,
@@ -262,7 +261,7 @@ internal fun OrderVaultTopWorkspaceBar(
                                     Text(
                                         text = "$badge",
                                         color = accentText,
-                                        fontSize = 10.sp,
+                                        fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
@@ -348,7 +347,7 @@ internal fun OrderVaultActiveAccountStrip(
             Text(
                 text = subText,
                 color = cs.textSecondary,
-                fontSize = 11.sp,
+                fontSize = LedgeKitTextStyles.Micro.fontSize,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -374,7 +373,7 @@ internal fun OrderVaultActiveAccountStrip(
                 Text(
                     text = if (profiles.isNotEmpty()) "Accounts (${profiles.size})" else "Accounts",
                     color = cs.textPrimary,
-                    fontSize = 11.sp,
+                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false

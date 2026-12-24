@@ -331,7 +331,7 @@ private fun CategoryFilterGroupItem(
                     Text(
                         text = "${subcategories.size} sub",
                         color = cs.textTertiary,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -505,7 +505,7 @@ internal fun InlinePeriodTabItem(
             Text(
                 text = subtitle,
                 color = if (isSelected) D3Colors.SignalPrimary else LedgeKitDesign.colors.textTertiary,
-                fontSize = 9.sp,
+                fontSize = LedgeKitTextStyles.MicroXs.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )

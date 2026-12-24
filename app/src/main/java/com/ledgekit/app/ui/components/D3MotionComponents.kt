@@ -1,6 +1,7 @@
 package com.ledgekit.app.ui.components
 
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -38,7 +39,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.D3Radii
 import com.ledgekit.app.ui.theme.D3SpringPreset
@@ -200,7 +200,7 @@ fun D3SectionTag(
             text = text.uppercase(),
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             color = accentColor,
-            fontSize = 10.sp,
+            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.08.em,
             maxLines = 1

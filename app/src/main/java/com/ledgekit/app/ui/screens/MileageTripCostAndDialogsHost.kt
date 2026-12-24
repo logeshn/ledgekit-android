@@ -127,7 +127,7 @@ internal fun MileageStatTile(
             Text(
                 text = sub,
                 color = if (isHero) titleColor.copy(alpha = 0.85f) else cs.textSecondary,
-                fontSize = 11.sp,
+                fontSize = LedgeKitTextStyles.Micro.fontSize,
                 maxLines = 1
             )
         }

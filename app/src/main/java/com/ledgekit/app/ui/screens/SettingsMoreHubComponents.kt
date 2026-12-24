@@ -43,7 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
@@ -354,14 +353,14 @@ internal fun MoreSpendingHeroCard(
                     Text(
                         text = if (isEncrypted) "SQLCipher AES-256" else "Encryption fallback",
                         color = if (isEncrypted) statusGreen else LedgeKitDesign.colors.textWarning,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
                 Text(
                     text = driveStatusText,
                     color = heroSub,
-                    fontSize = 11.sp,
+                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -446,7 +445,7 @@ internal fun MoreShortcutDock(items: List<MoreShortcutItem>) {
                                 Text(
                                     text = item.label,
                                     color = cs.textPrimary,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -476,8 +475,8 @@ internal fun MoreShortcutDock(items: List<MoreShortcutItem>) {
                                     Text(
                                         text = displayBadge,
                                         color = cs.background,
-                                        fontSize = 9.sp,
-                                        lineHeight = 11.sp,
+                                        fontSize = LedgeKitTextStyles.MicroXs.fontSize,
+                                        lineHeight = LedgeKitTextStyles.MicroXs.lineHeight,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         softWrap = false,

@@ -49,7 +49,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ledgekit.app.accessibility.SwiggyCaptureController
@@ -511,7 +510,7 @@ fun OrderVaultScreen(
                                         Text(
                                             text = "$platformCount",
                                             color = if (isSel) fetchCs.textPrimary else fetchCs.textTertiary,
-                                            fontSize = 10.sp,
+                                            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                         )
@@ -613,7 +612,7 @@ fun OrderVaultScreen(
                                             else -> "FETCHING ${selectedPlatform.label.uppercase()}"
                                         },
                                         color = hudMuted,
-                                        fontSize = 10.sp,
+                                        fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -640,7 +639,7 @@ fun OrderVaultScreen(
                                 Text(
                                     text = "Stop",
                                     color = Color.White,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )

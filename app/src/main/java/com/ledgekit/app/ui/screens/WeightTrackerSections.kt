@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.BmiResult
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.WeightEntry
@@ -167,7 +166,7 @@ internal fun WeightTrendChart(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(DateTimeFormatters.formatDayMonth(entriesAsc.first().dateMillis), color = cs.textTertiary, fontSize = 11.sp)
+            Text(DateTimeFormatters.formatDayMonth(entriesAsc.first().dateMillis), color = cs.textTertiary, fontSize = LedgeKitTextStyles.Micro.fontSize)
             Text(
                 text = if (goalWeightKg > 0.0) {
                     String.format(Locale.US, "Goal %.1f kg • %d logs", goalWeightKg, entriesAsc.size)
@@ -175,9 +174,9 @@ internal fun WeightTrendChart(
                     "${entriesAsc.size} logs"
                 },
                 color = cs.textTertiary,
-                fontSize = 11.sp
+                fontSize = LedgeKitTextStyles.Micro.fontSize
             )
-            Text(DateTimeFormatters.formatDayMonth(entriesAsc.last().dateMillis), color = cs.textTertiary, fontSize = 11.sp)
+            Text(DateTimeFormatters.formatDayMonth(entriesAsc.last().dateMillis), color = cs.textTertiary, fontSize = LedgeKitTextStyles.Micro.fontSize)
         }
     }
 }
@@ -250,7 +249,7 @@ internal fun WeightBmiCard(
                         Text(
                             text = bmi.category,
                             color = catFg,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
@@ -278,7 +277,7 @@ internal fun WeightBmiCard(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier.height(34.dp)
                     ) {
-                        Text("Set Height", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Set Height", fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                 }
             } else if (bmi == null) {
@@ -301,7 +300,7 @@ internal fun WeightBmiCard(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Text("BMI Score", color = cs.textSecondary, fontSize = 11.sp)
+                            Text("BMI Score", color = cs.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize)
                             Text(
                                 text = String.format(Locale.US, "%.1f", bmi.bmi),
                                 color = cs.textPrimary,
@@ -319,7 +318,7 @@ internal fun WeightBmiCard(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Text("Healthy range", color = cs.textSecondary, fontSize = 11.sp)
+                            Text("Healthy range", color = cs.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize)
                             Text(
                                 text = String.format(Locale.US, "%.1f – %.1f kg", bmi.healthyMinKg, bmi.healthyMaxKg),
                                 color = cs.textPrimary,
@@ -364,7 +363,7 @@ internal fun WeightBmiCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         listOf("14", "18.5", "25", "30", "36").forEach { tick ->
-                            Text(tick, color = cs.textTertiary, fontSize = 10.sp)
+                            Text(tick, color = cs.textTertiary, fontSize = LedgeKitTextStyles.MicroSm.fontSize)
                         }
                     }
                 }
@@ -442,7 +441,7 @@ internal fun WeightBackupStatusCard(
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text("Sync Drive", color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Sync Drive", color = accent, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -581,7 +580,7 @@ internal fun WeightHistoryCard(
                                                 delta
                                             ),
                                             color = if (isLoss) cs.textSuccess else cs.textWarning,
-                                            fontSize = 10.sp,
+                                            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                         )
@@ -601,7 +600,7 @@ internal fun WeightHistoryCard(
                             Text(
                                 text = subText,
                                 color = cs.textSecondary,
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

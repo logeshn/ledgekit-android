@@ -18,7 +18,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.TransactionEntity
@@ -211,7 +210,7 @@ internal fun OrderVaultActionRequiredSheet(
                                                 }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
                                                     Text(
                                                         if (cm.orders.size > 1) "Merge ${cm.orders.size}" else "Merge Note",
-                                                        fontSize = 11.sp,
+                                                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                                                         fontWeight = FontWeight.SemiBold
                                                     )
                                                 }
@@ -257,7 +256,7 @@ internal fun OrderVaultActionRequiredSheet(
                                                     } else {
                                                         "Show all on ${DateTimeFormatters.formatDayMonth(o.dateMillis)} (${sameDayAllCandidates.size})"
                                                     },
-                                                    fontSize = 11.sp,
+                                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                                     fontWeight = FontWeight.SemiBold
                                                 )
                                             }
@@ -299,7 +298,7 @@ internal fun OrderVaultActionRequiredSheet(
                                                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                                     }
                                                 }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
-                                                    Text(if (linkedCount > 0) "Append" else "Merge Note", fontSize = 11.sp)
+                                                    Text(if (linkedCount > 0) "Append" else "Merge Note", fontSize = LedgeKitTextStyles.Micro.fontSize)
                                                 }
                                             }
                                         }

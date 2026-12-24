@@ -416,7 +416,7 @@ fun CalendarScreen(
                             Text(
                                 text = monthTitle,
                                 color = limeSubInk,
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
@@ -440,7 +440,7 @@ fun CalendarScreen(
                                 Text(
                                     text = "$activeWeekDays/7 active",
                                     color = limeSubInk,
-                                    fontSize = 10.sp,
+                                    fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -477,7 +477,7 @@ fun CalendarScreen(
                                         Text(
                                             text = if (isViewingCurrent) "Show Insights" else "Insights",
                                             color = Color.White,
-                                            fontSize = 11.sp,
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1
                                         )
@@ -498,7 +498,7 @@ fun CalendarScreen(
                                     Text(
                                         text = "Today",
                                         color = TactileVelocityTokens.limeActiveDayText(),
-                                        fontSize = 11.sp,
+                                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                     )
@@ -588,7 +588,7 @@ fun CalendarScreen(
                                         }
                                         .padding(vertical = 6.dp)
                                 ) {
-                                    Text(dayAbbrs[idx], color = subFg, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                                    Text(dayAbbrs[idx], color = subFg, fontSize = LedgeKitTextStyles.MicroSm.fontSize, fontWeight = FontWeight.Medium)
                                     Text(
                                         text = d.dayOfMonth.toString().padStart(2, '0'),
                                         color = tileFg,
@@ -651,7 +651,7 @@ fun CalendarScreen(
                         selected = filterCategoryId != null,
                         onClick = { showCategoryFilterDialog = true },
                         leadingIcon = { Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(14.dp)) },
-                        label = { Text(catLabel, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        label = { Text(catLabel, fontSize = LedgeKitTextStyles.Micro.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     )
                 }
                 if (state.wallets.size > 1) {
@@ -659,14 +659,14 @@ fun CalendarScreen(
                         FilterChip(
                             selected = filterWalletId == null,
                             onClick = { filterWalletId = null },
-                            label = { Text("All Wallets", fontSize = 11.sp) }
+                            label = { Text("All Wallets", fontSize = LedgeKitTextStyles.Micro.fontSize) }
                         )
                     }
                     items(state.wallets, key = { "wf_${it.id}" }) { w ->
                         FilterChip(
                             selected = filterWalletId == w.id,
                             onClick = { filterWalletId = if (filterWalletId == w.id) null else w.id },
-                            label = { Text(w.name, fontSize = 11.sp, maxLines = 1) }
+                            label = { Text(w.name, fontSize = LedgeKitTextStyles.Micro.fontSize, maxLines = 1) }
                         )
                     }
                 }
@@ -857,12 +857,12 @@ fun CalendarScreen(
                                             ) {
                                                 Text(
                                                     "$dayNum",
-                                                    fontSize = 11.sp,
+                                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                                     color = LedgeKitDesign.colors.textPrimary,
                                                     fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium
                                                 )
-                                                if (inc > 0) Text("+${formatCompactINR(inc, activeCurrencySymbol)}", fontSize = 8.sp, color = CoreColors.Green500, maxLines = 1)
-                                                if (exp > 0) Text("-${formatCompactINR(exp, activeCurrencySymbol)}", fontSize = 8.sp, color = CoreColors.Red500, maxLines = 1)
+                                                if (inc > 0) Text("+${formatCompactINR(inc, activeCurrencySymbol)}", fontSize = LedgeKitTextStyles.MicroXs.fontSize, color = CoreColors.Green500, maxLines = 1)
+                                                if (exp > 0) Text("-${formatCompactINR(exp, activeCurrencySymbol)}", fontSize = LedgeKitTextStyles.MicroXs.fontSize, color = CoreColors.Red500, maxLines = 1)
                                             }
                                         }
                                     } else {
@@ -948,7 +948,7 @@ fun CalendarScreen(
                         ) {
                             Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Category", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Category", fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
                         }
                         OutlinedButton(
                             onClick = { showBulkDeleteConfirm = true },
@@ -961,7 +961,7 @@ fun CalendarScreen(
                         ) {
                             Icon(Icons.Default.Delete, contentDescription = null, tint = LedgeKitDesign.colors.textError, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Delete", fontSize = 11.sp, color = LedgeKitDesign.colors.textError, fontWeight = FontWeight.SemiBold)
+                            Text("Delete", fontSize = LedgeKitTextStyles.Micro.fontSize, color = LedgeKitDesign.colors.textError, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

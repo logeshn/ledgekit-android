@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.DateTimeFormatters
@@ -199,7 +198,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 Text(
                                     text = "LEDGER SYNC STATUS",
                                     color = heroMuted,
-                                    fontSize = 10.sp,
+                                    fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
@@ -211,7 +210,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 Text(
                                     text = "$activeWalletLabel • $activeCatLabel",
                                     color = heroMuted,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -232,7 +231,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                         Text(
                                             text = "${byPlatform.size} ${if (byPlatform.size == 1) "platform" else "platforms"}",
                                             color = heroMuted,
-                                            fontSize = 11.sp,
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -267,7 +266,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                     text = (if (includeAllOlder) "All older data" else "From ${DateTimeFormatters.formatDayMonthYear(syncStartDateMillis)}") +
                                         if (autoSyncEnabled) " • Auto ON" else " • Manual",
                                     color = LedgeKitDesign.colors.textSecondary,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -285,7 +284,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Icon(Icons.Default.Info, contentDescription = "Guide", tint = TactileVelocityTokens.pastelGreenText(), modifier = Modifier.size(13.dp))
-                                            Text("Guide", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = TactileVelocityTokens.pastelGreenText())
+                                            Text("Guide", fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold, color = TactileVelocityTokens.pastelGreenText())
                                         }
                                     }
                                     Surface(
@@ -299,7 +298,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Icon(Icons.Default.Tune, contentDescription = "Controls", tint = TactileVelocityTokens.pastelBlueText(), modifier = Modifier.size(13.dp))
-                                            Text("Controls", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = TactileVelocityTokens.pastelBlueText())
+                                            Text("Controls", fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold, color = TactileVelocityTokens.pastelBlueText())
                                         }
                                     }
                                 }
@@ -504,7 +503,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             } else {
                                 "2+ Yr Old Matched"
                             },
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -540,7 +539,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             } else {
                                 "2+ Yr Old Synced"
                             },
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -562,7 +561,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         ) {
                             Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text("Fix Synced ($syncedInLedgerCount)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text("Fix Synced ($syncedInLedgerCount)", fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                         OutlinedButton(
                             onClick = { onShowConfirmRemoveSynced() },
@@ -573,7 +572,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         ) {
                             Icon(Icons.Default.Delete, contentDescription = null, tint = LedgeKitDesign.colors.textError, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text("Undo Synced", fontSize = 11.sp, color = LedgeKitDesign.colors.textError, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text("Undo Synced", fontSize = LedgeKitTextStyles.Micro.fontSize, color = LedgeKitDesign.colors.textError, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                     }
                 }
@@ -589,7 +588,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             text = if (selectedOrderIds.isEmpty()) "Tap orders below to pick specific ones"
                             else "${selectedOrderIds.size} selected",
                             color = LedgeKitDesign.colors.textSecondary,
-                            fontSize = 11.sp
+                            fontSize = LedgeKitTextStyles.Micro.fontSize
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(
@@ -599,7 +598,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 colors = ledgeKitTextButtonColors(),
                                 shape = LedgeKitButtonShape
                             ) {
-                                Text("Select All (${filteredUnsynced.size})", fontSize = 11.sp)
+                                Text("Select All (${filteredUnsynced.size})", fontSize = LedgeKitTextStyles.Micro.fontSize)
                             }
                             if (selectedOrderIds.isNotEmpty()) {
                                 TextButton(
@@ -609,7 +608,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                     colors = ledgeKitTextButtonColors(),
                                     shape = LedgeKitButtonShape
                                 ) {
-                                    Text("Clear", fontSize = 11.sp, color = LedgeKitDesign.colors.textError)
+                                    Text("Clear", fontSize = LedgeKitTextStyles.Micro.fontSize, color = LedgeKitDesign.colors.textError)
                                 }
                             }
                         }
@@ -669,9 +668,9 @@ internal fun OrderVaultOrdersAndSyncPanel(
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        Text("Total Spend", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
+                        Text("Total Spend", color = LedgeKitDesign.colors.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize)
                         Text(formatINR(totalSpend), color = LedgeKitDesign.colors.textError, fontSize = LedgeKitTextStyles.Title2.fontSize, fontWeight = FontWeight.SemiBold)
-                        Text("${filteredOrders.size} orders", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
+                        Text("${filteredOrders.size} orders", color = LedgeKitDesign.colors.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize)
                     }
                 }
                 Surface(
@@ -681,9 +680,9 @@ internal fun OrderVaultOrdersAndSyncPanel(
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        Text("Avg Order", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
+                        Text("Avg Order", color = LedgeKitDesign.colors.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize)
                         Text(formatINR(avgOrder), color = D3Colors.SignalBright, fontSize = LedgeKitTextStyles.Title2.fontSize, fontWeight = FontWeight.SemiBold)
-                        Text("${byPlatform.size} platforms", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
+                        Text("${byPlatform.size} platforms", color = LedgeKitDesign.colors.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize)
                     }
                 }
             }
@@ -743,7 +742,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             label = {
                                 Text(
                                     label,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium
                                 )
                             },
@@ -774,7 +773,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             label = {
                                 Text(
                                     mode.label,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = if (sortMode == mode) FontWeight.SemiBold else FontWeight.Normal
                                 )
                             }
@@ -857,13 +856,13 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             Text(
                                 text = "${o.platform} • " + (if (o.hasValidDate) formatDateWithYear(o.dateMillis) else "Date unknown") + if (isSynced) " • Synced" else "",
                                 color = LedgeKitDesign.colors.textSecondary,
-                                fontSize = 11.sp
+                                fontSize = LedgeKitTextStyles.Micro.fontSize
                             )
                             if (o.itemsSummary.isNotBlank()) {
                                 Text(
                                     text = o.itemsSummary,
                                     color = LedgeKitDesign.colors.textSecondary,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )

@@ -33,7 +33,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 
 @Composable
@@ -175,7 +174,7 @@ fun StartupCrashRecoveryScreen(errorTrace: String) {
                     text = errorTrace,
                     color = LedgeKitDesign.colors.textError,
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
+                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                     lineHeight = LedgeKitTextStyles.Caption5.lineHeight
                 )
             }

@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ledgekit.app.data.ParsedStatementEntry
 import com.ledgekit.app.data.UpiNotificationCaptureStore
@@ -90,7 +89,7 @@ internal fun UpiNotificationCaptureBanner(
                                 "Capture GPay, PhonePe, Paytm & bank alerts into this review queue"
                             },
                             color = cs.textSecondary,
-                            fontSize = 11.sp
+                            fontSize = LedgeKitTextStyles.Micro.fontSize
                         )
                     }
                 }
@@ -105,7 +104,7 @@ internal fun UpiNotificationCaptureBanner(
                         Text(
                             text = if (captureEnabled) "ON" else "PAUSED",
                             color = if (captureEnabled) CoreColors.Green600 else cs.textSecondary,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )

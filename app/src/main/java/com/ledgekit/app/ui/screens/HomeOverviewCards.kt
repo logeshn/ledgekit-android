@@ -176,7 +176,7 @@ internal fun HomeWalletStrip(
                     Text(
                         text = if (incomeEnabled) "${state.transactions.size} entries" else "Total spent (expense-only)",
                         color = palette.txSecondary,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -259,7 +259,7 @@ internal fun HomeWalletStrip(
                     Text(
                         text = if (wHasLoans) "$wTxCount tx • loans" else "$wTxCount entries",
                         color = palette.txSecondary,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -300,14 +300,14 @@ internal fun HomeLentBorrowedRow(
                     Text(
                         text = "Lent",
                         color = palette.txSecondary,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Surface(shape = RoundedCornerShape(999.dp), color = palette.okBg) {
                         Text(
                             text = if (lentCount > 0) "To receive · $lentCount" else "To receive",
                             color = palette.ok,
-                            fontSize = 10.sp,
+                            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
@@ -341,14 +341,14 @@ internal fun HomeLentBorrowedRow(
                     Text(
                         text = "Borrowed",
                         color = palette.txSecondary,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Surface(shape = RoundedCornerShape(999.dp), color = palette.erBg) {
                         Text(
                             text = if (borrowedCount > 0) "To pay · $borrowedCount" else "To pay",
                             color = palette.er,
-                            fontSize = 10.sp,
+                            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )

@@ -129,7 +129,7 @@ internal fun FuelLogReserveHeroBanner(
                 Text(
                     text = "EXPECTED RESERVE",
                     color = Color.White.copy(alpha = 0.80f),
-                    fontSize = 11.sp,
+                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.6.sp,
                     maxLines = 1
@@ -144,7 +144,7 @@ internal fun FuelLogReserveHeroBanner(
                     Text(
                         text = if (expectedRangeKm > 0.0) "+${expectedRangeKm.roundToInt()} km" else "Log fill",
                         color = Color.White,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
@@ -218,7 +218,7 @@ private fun HeroMiniStatCard(
         Text(
             text = label,
             color = Color.White.copy(alpha = 0.68f),
-            fontSize = 9.sp,
+            fontSize = LedgeKitTextStyles.MicroXs.fontSize,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.6.sp,
             maxLines = 1
@@ -233,7 +233,7 @@ private fun HeroMiniStatCard(
         Text(
             text = sub,
             color = Color.White.copy(alpha = 0.78f),
-            fontSize = 10.sp,
+            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
             maxLines = 1
         )
     }
@@ -282,7 +282,7 @@ internal fun ExpectedReserveHeroBanner(
                     Text(
                         text = "EXPECTED RESERVE",
                         color = Color.White.copy(alpha = 0.80f),
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.6.sp,
                         maxLines = 1
@@ -305,7 +305,7 @@ internal fun ExpectedReserveHeroBanner(
                         Text(
                             text = summary.baselineLabel,
                             color = Color.White,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1
                         )
@@ -403,19 +403,19 @@ internal fun ExpectedReserveHeroBanner(
                     Text(
                         text = "${runDone.roundToInt()} km run",
                         color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
                         text = "Target ~${summary.expectedReserveOdo?.let { fmtInt(it) + " km" } ?: "—"}",
                         color = Color.White,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = if (summary.expectedRangeKm > 0.0) "$progressPct%" else "—",
                         color = Color.White.copy(alpha = 0.82f),
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -439,7 +439,7 @@ internal fun ExpectedReserveHeroBanner(
                     Text(
                         text = "LIVE ODO CHECK",
                         color = Color.White.copy(alpha = 0.72f),
-                        fontSize = 10.sp,
+                        fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.7.sp
                     )
@@ -452,7 +452,7 @@ internal fun ExpectedReserveHeroBanner(
                         Text(
                             text = "NOT SAVED",
                             color = Color.White.copy(alpha = 0.80f),
-                            fontSize = 9.sp,
+                            fontSize = LedgeKitTextStyles.MicroXs.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.5.sp
                         )
@@ -479,7 +479,7 @@ internal fun ExpectedReserveHeroBanner(
                             Text(
                                 text = "Safe minimum: ${max(0, kmLeftLow ?: 0)} km",
                                 color = Color.White.copy(alpha = 0.78f),
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1
                             )
@@ -530,7 +530,7 @@ internal fun ExpectedReserveHeroBanner(
                         Text(
                             text = "km",
                             color = LedgeKitDesign.colors.textSecondary,
-                            fontSize = 10.sp,
+                            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -620,7 +620,7 @@ internal fun ReserveLabTabContent(
                     Text(
                         text = if (autoSyncFuelLog) "SYNC ON" else "LAB ONLY",
                         color = if (autoSyncFuelLog) pal.ok else pal.amb,
-                        fontSize = 10.sp,
+                        fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.5.sp
                     )
@@ -699,14 +699,14 @@ internal fun ReserveLabTabContent(
                                 Text(
                                     text = "ESTIMATE RESERVE USING",
                                     color = pal.t1,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     letterSpacing = 0.6.sp
                                 )
                                 Text(
                                     text = summary.baselineMode.subtitle,
                                     color = pal.t2,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -952,7 +952,7 @@ internal fun ReserveLabTabContent(
                                             Text(
                                                 text = "Expected ~${fmtInt(lap.expectedReserveOdo)} km · ${lap.loadTag.label}, ${lap.terrainTag.label}",
                                                 color = pal.t2,
-                                                fontSize = 11.sp
+                                                fontSize = LedgeKitTextStyles.Micro.fontSize
                                             )
                                         }
                                         Box(
@@ -964,7 +964,7 @@ internal fun ReserveLabTabContent(
                                             Text(
                                                 text = if (pos) "+$delta km" else "$delta km",
                                                 color = if (pos) pal.ok else LabBadRed,
-                                                fontSize = 11.sp,
+                                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -1031,7 +1031,7 @@ internal fun ReserveLabTabContent(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
-                                    Text("Latest odo", color = pal.t2, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                    Text("Latest odo", color = pal.t2, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.Medium)
                                     Text(
                                         if (latestOdo > 0.0) "${fmtInt(latestOdo)} km" else "—",
                                         color = pal.t1,
@@ -1046,7 +1046,7 @@ internal fun ReserveLabTabContent(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
-                                    Text("Fuel logged", color = pal.t2, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                    Text("Fuel logged", color = pal.t2, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.Medium)
                                     Text(
                                         "${fmtDec(totalLit, 2)} L",
                                         color = pal.t1,
@@ -1061,7 +1061,7 @@ internal fun ReserveLabTabContent(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
-                                    Text("Total spend", color = pal.t2, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                    Text("Total spend", color = pal.t2, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.Medium)
                                     Text(
                                         "$currencySymbol${totalAmt.roundToInt()}",
                                         color = pal.t1,
@@ -1159,7 +1159,7 @@ private fun LabKpiCard(
             Text(
                 text = footnote,
                 color = pal.t3,
-                fontSize = 11.sp,
+                fontSize = LedgeKitTextStyles.Micro.fontSize,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1182,7 +1182,7 @@ private fun TrendDotLegend(label: String, color: Color) {
         Text(
             text = label,
             color = LedgeKitDesign.colors.textSecondary,
-            fontSize = 10.sp,
+            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
             fontWeight = FontWeight.Medium
         )
     }
@@ -1246,14 +1246,14 @@ private fun MileageTrendBarChart(laps: List<ReserveLabLap>) {
                     Text(
                         text = fmtDec(lap.mileageKmPerL, 1),
                         color = if (lap.isExcluded) LedgeKitDesign.colors.textError else LedgeKitDesign.colors.textPrimary,
-                        fontSize = 10.sp,
+                        fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
                     Text(
                         text = "L${lap.index}",
                         color = LedgeKitDesign.colors.textSecondary,
-                        fontSize = 10.sp
+                        fontSize = LedgeKitTextStyles.MicroSm.fontSize
                     )
                 }
             }
@@ -1842,7 +1842,7 @@ private fun TimelineMileagePillRow(
                         Text(
                             text = "Excluded from avg",
                             color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -2335,7 +2335,7 @@ internal fun AddReserveLabEventDialog(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Text("Liters", color = cs.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Liters", color = cs.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     text = litersInput.takeIf { it.isNotBlank() }?.let { "$it L" } ?: "—",
                                     color = cs.textPrimary,
@@ -2504,7 +2504,7 @@ internal fun AddReserveLabEventDialog(
                                 Text(
                                     text = if (syncToFuelLog) "Creates $previewTitle" else "Keep inside Reserve Lab only",
                                     color = if (syncToFuelLog) cs.textSuccess else cs.textSecondary,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -2637,12 +2637,12 @@ private fun CompactInputBox(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(label, color = pal.t2, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(label, color = pal.t2, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 if (trailingActionLabel != null && onTrailingAction != null) {
                     Text(
                         text = trailingActionLabel,
                         color = pal.blue,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clickable(onClick = onTrailingAction)
                     )
@@ -2691,7 +2691,7 @@ private fun <T> QuietTagLine(
         Text(
             text = title,
             color = pal.t2,
-            fontSize = 11.sp,
+            fontSize = LedgeKitTextStyles.Micro.fontSize,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.width(50.dp)
         )
@@ -2713,7 +2713,7 @@ private fun <T> QuietTagLine(
                         Text(
                             text = lbl,
                             color = if (isSel) pal.s1 else pal.t2,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1
                         )
@@ -2747,8 +2747,8 @@ private fun DateTimeTriggerPill(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(label, color = if (active) pal.blue else pal.t2, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                Text(if (active) "▴" else "▾", color = if (active) pal.blue else pal.t2, fontSize = 11.sp)
+                Text(label, color = if (active) pal.blue else pal.t2, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
+                Text(if (active) "▴" else "▾", color = if (active) pal.blue else pal.t2, fontSize = LedgeKitTextStyles.Micro.fontSize)
             }
             Text(value, color = pal.t1, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
@@ -2803,7 +2803,7 @@ private fun InlineDatePickerCard(
                         Text(
                             text = lbl,
                             color = pal.t2,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
@@ -2842,7 +2842,7 @@ private fun InlineDatePickerCard(
                     Text(
                         text = d,
                         color = pal.t2.copy(alpha = 0.7f),
-                        fontSize = 10.sp,
+                        fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f)
@@ -2950,7 +2950,7 @@ private fun InlineTimePickerCard(
                         Text(
                             text = lbl,
                             color = pal.t2,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                         )
@@ -2994,7 +2994,7 @@ private fun InlineTimePickerCard(
                                 Text(
                                     text = lbl,
                                     color = if (act) Color.White else pal.t2,
-                                    fontSize = 11.sp,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
@@ -3066,7 +3066,7 @@ private fun <T> TagSelectorRow(
         Text(
             text = title,
             color = LedgeKitDesign.colors.textSecondary,
-            fontSize = 11.sp,
+            fontSize = LedgeKitTextStyles.Micro.fontSize,
             fontWeight = FontWeight.SemiBold
         )
         Row(

@@ -894,7 +894,7 @@ private fun EmiMonthlyScheduleCard(
             Text(
                 text = "Amounts in $currencySymbol",
                 color = palette.inkMuted,
-                fontSize = 11.sp,
+                fontSize = LedgeKitTextStyles.Micro.fontSize,
                 textAlign = TextAlign.End,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -987,7 +987,7 @@ private fun ScheduleTableRow(
 ) {
     val weight = if (isHeaderOrSum) FontWeight.SemiBold else FontWeight.Normal
     val totalWeight = FontWeight.SemiBold
-    val cellStyle = TextStyle(fontSize = 11.sp, fontFeatureSettings = "tnum")
+    val cellStyle = TextStyle(fontSize = LedgeKitTextStyles.Micro.fontSize, fontFeatureSettings = "tnum")
 
     Row(
         modifier = Modifier

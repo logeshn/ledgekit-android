@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -132,7 +131,7 @@ fun FeatureWalkthroughDialog(
                             Text(
                                 text = "Swipe cards or tap Next to explore",
                                 color = cs.textSecondary,
-                                fontSize = 11.sp
+                                fontSize = LedgeKitTextStyles.Micro.fontSize
                             )
                         }
                     }
@@ -159,7 +158,7 @@ fun FeatureWalkthroughDialog(
                         Text(
                             text = "WHY THIS SCREEN EXISTS",
                             color = primaryBlue,
-                            fontSize = 10.sp,
+                            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
@@ -258,7 +257,7 @@ fun FeatureWalkthroughDialog(
                                             Text(
                                                 text = "STEP ${pageIndex + 1} OF ${steps.size} • ${step.badge.uppercase()}",
                                                 color = primaryBlue,
-                                                fontSize = 10.sp,
+                                                fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                             Text(
@@ -274,7 +273,7 @@ fun FeatureWalkthroughDialog(
                                         Text(
                                             text = "What it does",
                                             color = cs.textTertiary,
-                                            fontSize = 11.sp,
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
@@ -298,7 +297,7 @@ fun FeatureWalkthroughDialog(
                                             Text(
                                                 text = "How to use it",
                                                 color = primaryBlue,
-                                                fontSize = 11.sp,
+                                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                             Text(
@@ -420,7 +419,7 @@ fun FeatureWalkthroughDialog(
                                             Text(
                                                 text = step.badge,
                                                 color = primaryBlue,
-                                                fontSize = 10.sp,
+                                                fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                                 fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
@@ -435,7 +434,7 @@ fun FeatureWalkthroughDialog(
                                     Text(
                                         text = "Tip: ${step.howToUse}",
                                         color = cs.textTertiary,
-                                        fontSize = 11.sp,
+                                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                                         lineHeight = LedgeKitTextStyles.Caption5.lineHeight
                                     )
                                 }

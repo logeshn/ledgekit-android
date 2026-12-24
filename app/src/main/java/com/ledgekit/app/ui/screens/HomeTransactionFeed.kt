@@ -18,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.paging.compose.LazyPagingItems
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.LedgerQueries
@@ -143,7 +142,7 @@ internal fun LazyListScope.homeTransactionFeedItems(
                     Text(
                         text = if (sortNewestFirst) "Date: Newest ↓" else "Date: Oldest ↑",
                         color = palette.act,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
                     )

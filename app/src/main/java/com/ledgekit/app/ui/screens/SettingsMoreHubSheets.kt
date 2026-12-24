@@ -42,7 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.AppDatabase
 import com.ledgekit.app.data.AutoBackupFrequency
 import com.ledgekit.app.data.DateTimeFormatters
@@ -287,7 +286,7 @@ internal fun MoreHubModalSheet(
                                         ) {
                                             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                 Text(alert.title, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold, color = tint)
-                                                Text(alert.message, fontSize = 11.sp, color = LedgeKitDesign.colors.textPrimary)
+                                                Text(alert.message, fontSize = LedgeKitTextStyles.Micro.fontSize, color = LedgeKitDesign.colors.textPrimary)
                                             }
                                         }
                                     }

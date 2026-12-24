@@ -339,6 +339,9 @@ object LedgeKitTextStyles {
     val Caption3 = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, fontStyle = FontStyle.Normal)
     val Caption4 = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, fontStyle = FontStyle.Normal)
     val Caption5 = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Normal, fontStyle = FontStyle.Normal)
+    val Micro = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, fontStyle = FontStyle.Normal)
+    val MicroSm = TextStyle(fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Medium, fontStyle = FontStyle.Normal)
+    val MicroXs = TextStyle(fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.Medium, fontStyle = FontStyle.Normal)
 
     /** Monospace tabular style for numeric financial figures. */
     fun numeric(base: TextStyle): TextStyle = base.copy(

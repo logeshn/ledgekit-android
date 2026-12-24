@@ -339,7 +339,7 @@ fun TactileFloatingPillBadge(
         Text(
             text = text,
             color = contentColor,
-            fontSize = 11.sp,
+            fontSize = LedgeKitTextStyles.Micro.fontSize,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

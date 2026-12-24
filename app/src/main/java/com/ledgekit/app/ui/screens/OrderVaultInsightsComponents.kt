@@ -39,7 +39,6 @@ import java.io.FileOutputStream
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.ui.components.formatCompactINR
 import com.ledgekit.app.ui.components.formatINR
@@ -92,7 +91,7 @@ internal fun CompactMetricBadge(label: String, accent: Color? = null) {
         Text(
             text = label,
             color = accent ?: LedgeKitDesign.colors.textSecondary,
-            fontSize = 10.sp,
+            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )
@@ -153,12 +152,12 @@ internal fun YearlyStatsDrillDownCard(
                 StatMiniPill("Max", formatCompactINR(maxAmt), Modifier.weight(1f))
                 StatMiniPill("Min", formatCompactINR(minAmt), Modifier.weight(1f))
             }
-            Text("Peak Month: $peakMonth", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
+            Text("Peak Month: $peakMonth", color = LedgeKitDesign.colors.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize)
 
             // Interactive Yearly Count + Spend Bars (tap any year to filter records!)
             if (yearly.isNotEmpty()) {
                 if (yearly.size > 1) {
-                    Text("Tap a year to filter orders:", color = CoreColors.Grayscale500, fontSize = 10.sp)
+                    Text("Tap a year to filter orders:", color = CoreColors.Grayscale500, fontSize = LedgeKitTextStyles.MicroSm.fontSize)
                 }
                 val maxYr = yearly.maxOfOrNull { it.total }?.coerceAtLeast(1.0) ?: 1.0
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -189,7 +188,7 @@ internal fun YearlyStatsDrillDownCard(
                                     Text(
                                         "${formatINR(yb.total)} (avg ${formatCompactINR(yb.avg)})",
                                         color = LedgeKitDesign.colors.textSuccess,
-                                        fontSize = 11.sp,
+                                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -217,7 +216,7 @@ internal fun YearlyStatsDrillDownCard(
                     Text(
                         "Showing $selectedYear (${filteredOrders.size} orders)",
                         color = LedgeKitDesign.colors.textInfo,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Surface(
@@ -228,7 +227,7 @@ internal fun YearlyStatsDrillDownCard(
                         Text(
                             "Show All",
                             color = LedgeKitDesign.colors.textPrimary,
-                            fontSize = 10.sp,
+                            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
@@ -260,13 +259,13 @@ internal fun YearlyStatsDrillDownCard(
                         Text(
                             "${o.platform} • " + if (o.hasValidDate) formatDateWithYear(o.dateMillis) else "Date unknown",
                             color = LedgeKitDesign.colors.textSecondary,
-                            fontSize = 10.sp
+                            fontSize = LedgeKitTextStyles.MicroSm.fontSize
                         )
                         if (o.itemsSummary.isNotBlank()) {
                             Text(
                                 o.itemsSummary,
                                 color = CoreColors.Grayscale500,
-                                fontSize = 10.sp,
+                                fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -292,7 +291,7 @@ internal fun YearlyStatsDrillDownCard(
                             "Show +${filteredOrders.size - 6} more orders (all ${filteredOrders.size})"
                         },
                         color = LedgeKitDesign.colors.textInfo,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
                             .padding(vertical = 7.dp)
@@ -308,8 +307,8 @@ internal fun YearlyStatsDrillDownCard(
 internal fun StatMiniPill(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(shape = RoundedCornerShape(8.dp), color = LedgeKitDesign.colors.surfacePrimary, modifier = modifier) {
         Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, color = LedgeKitDesign.colors.textSecondary, fontSize = 9.sp)
-            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(label, color = LedgeKitDesign.colors.textSecondary, fontSize = LedgeKitTextStyles.MicroXs.fontSize)
+            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -323,10 +322,10 @@ internal fun WrappedStatRow(label: String, value: String, subtitle: String) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, color = LedgeKitDesign.colors.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
             Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotBlank()) {
-                Text(subtitle, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = LedgeKitDesign.colors.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

@@ -42,7 +42,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
@@ -121,7 +120,7 @@ internal fun OrderVaultGuideOverlay(
                         Text(
                             text = "Analyze button is right here",
                             color = Color.White,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -224,12 +223,12 @@ private fun VaultGuideStepRow(step: String, title: String, body: String) {
             modifier = Modifier.size(24.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Text(step, color = LedgeKitDesign.colors.textInfo, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(step, color = LedgeKitDesign.colors.textInfo, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
             }
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
-            Text(body, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, lineHeight = LedgeKitTextStyles.Caption5.lineHeight)
+            Text(body, color = LedgeKitDesign.colors.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize, lineHeight = LedgeKitTextStyles.Caption5.lineHeight)
         }
     }
 }
@@ -476,7 +475,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                         Text(
                             text = if (showAllMode) "All ${steps.size} buttons & controls" else "Step ${stepIndex + 1} of ${steps.size}",
                             color = LedgeKitDesign.colors.textSecondary,
-                            fontSize = 11.sp
+                            fontSize = LedgeKitTextStyles.Micro.fontSize
                         )
                     }
                     Row(
@@ -492,7 +491,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                             Text(
                                 text = if (showAllMode) "Tour View" else "View All",
                                 color = LedgeKitDesign.colors.textSuccess,
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )

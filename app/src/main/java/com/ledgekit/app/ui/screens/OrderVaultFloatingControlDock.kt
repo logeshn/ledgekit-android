@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.d3SpringPress
@@ -101,7 +100,7 @@ internal fun OrderVaultFloatingControlDock(
                 Text(
                     text = lastCapturedMsg,
                     color = fetchCs.textSecondary,
-                    fontSize = 11.sp,
+                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -200,7 +199,7 @@ internal fun OrderVaultFloatingControlDock(
                         Text(
                             text = if (fullSyncMode) "Full Sync" else "New Only",
                             color = if (fullSyncMode) TactileVelocityTokens.pastelBlueText() else fetchCs.textSecondary,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                         )
@@ -218,7 +217,7 @@ internal fun OrderVaultFloatingControlDock(
                         Text(
                             text = if (autoSyncEnabled) "Auto-Sync On" else "Auto-Sync Off",
                             color = if (autoSyncEnabled) TactileVelocityTokens.pastelGreenText() else fetchCs.textSecondary,
-                            fontSize = 11.sp,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                         )
@@ -274,7 +273,7 @@ internal fun OrderVaultFloatingControlDock(
                             Text(
                                 text = "Orders",
                                 color = fetchCs.textPrimary,
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1
                             )

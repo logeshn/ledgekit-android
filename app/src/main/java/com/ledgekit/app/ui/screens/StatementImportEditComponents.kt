@@ -101,7 +101,7 @@ internal fun StatementCategoryPickerSection(
                     Text(
                         text = "Loaded from title",
                         color = cs.textInfo,
-                        fontSize = 11.sp,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )

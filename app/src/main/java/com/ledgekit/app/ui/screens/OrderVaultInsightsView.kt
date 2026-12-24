@@ -36,7 +36,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.data.VaultPlatform
@@ -351,7 +350,7 @@ fun OrderVaultInsightsView(
                                 }
                             ) {
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Total Spend (Tap)", color = ovCs.textTertiary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Total Spend (Tap)", color = ovCs.textTertiary, fontSize = LedgeKitTextStyles.MicroSm.fontSize, fontWeight = FontWeight.SemiBold)
                                     Text(formatINR(totalSpend), color = CoreColors.Red500, fontSize = LedgeKitTextStyles.Title2.fontSize, fontWeight = FontWeight.SemiBold)
                                 }
                             }
@@ -361,7 +360,7 @@ fun OrderVaultInsightsView(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Avg • ${districtStats.firstOrNull()?.name ?: "—"}", color = ovCs.textTertiary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("Avg • ${districtStats.firstOrNull()?.name ?: "—"}", color = ovCs.textTertiary, fontSize = LedgeKitTextStyles.MicroSm.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(formatINR(avgOrder), color = TactileVelocityTokens.royalBlueCta, fontSize = LedgeKitTextStyles.Title2.fontSize, fontWeight = FontWeight.SemiBold)
                                 }
                             }
@@ -431,7 +430,7 @@ fun OrderVaultInsightsView(
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column {
                                     Text("${yb.year}", color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Body3.fontSize, fontWeight = FontWeight.SemiBold)
-                                    Text("${yb.count} orders • Avg ${formatINR(yb.avg)}", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
+                                    Text("${yb.count} orders • Avg ${formatINR(yb.avg)}", color = LedgeKitDesign.colors.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize)
                                 }
                                 Text(formatINR(yb.total), color = CoreColors.Red400, fontSize = LedgeKitTextStyles.Body3.fontSize, fontWeight = FontWeight.SemiBold)
                             }
@@ -471,7 +470,7 @@ fun OrderVaultInsightsView(
                                     Box(Modifier.size(10.dp).clip(CircleShape).background(pAccent))
                                     Column {
                                         Text(plat, color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
-                                        Text("${list.size} orders • $pct% share", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
+                                        Text("${list.size} orders • $pct% share", color = LedgeKitDesign.colors.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize)
                                     }
                                 }
                                 Text(formatINR(sum), color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
@@ -510,7 +509,7 @@ fun OrderVaultInsightsView(
                                     Text(
                                         "${d.orders.size} orders ($pct%) • Top: ${d.topShop}",
                                         color = LedgeKitDesign.colors.textSecondary,
-                                        fontSize = 11.sp,
+                                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -582,7 +581,7 @@ fun OrderVaultInsightsView(
                                         Text(
                                             text = "#${idx + 1}",
                                             color = if (idx < 3 && shopSearchQuery.isBlank()) LedgeKitDesign.colors.textWarning else LedgeKitDesign.colors.textSecondary,
-                                            fontSize = 11.sp,
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
                                         )
@@ -592,7 +591,7 @@ fun OrderVaultInsightsView(
                                         Text(
                                             "${s.platforms.joinToString("/")} • ${s.orders.size} orders • Avg ${formatCompactINR(avg)}",
                                             color = LedgeKitDesign.colors.textSecondary,
-                                            fontSize = 11.sp,
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )

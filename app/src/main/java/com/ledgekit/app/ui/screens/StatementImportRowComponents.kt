@@ -59,7 +59,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.ParsedStatementEntry
@@ -174,7 +173,7 @@ internal fun StatementImportEmptyView(
                         ) {
                             Text(
                                 text = label,
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = cs.textSecondary,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -444,7 +443,7 @@ internal fun SummaryStatPill(label: String, tint: Color) {
     ) {
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = LedgeKitTextStyles.Micro.fontSize,
             fontWeight = FontWeight.SemiBold,
             color = tint,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -598,7 +597,7 @@ internal fun StatementCandidateRow(
                         ) {
                             Text(
                                 text = if (canReviewMatch) "Review" else item.matchStatus.label,
-                                fontSize = 11.sp,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = statusColor,
                                 maxLines = 1,
@@ -614,7 +613,7 @@ internal fun StatementCandidateRow(
                         ) {
                             Text(
                                 text = item.matchStatus.label,
-                                fontSize = 10.sp,
+                                fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = statusColor,
                                 maxLines = 1,
@@ -646,7 +645,7 @@ internal fun StatementCandidateRow(
                         ) {
                             Text(
                                 text = "#$tag",
-                                fontSize = 10.sp,
+                                fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = LedgeKitDesign.colors.actionPrimary,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)

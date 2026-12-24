@@ -176,7 +176,7 @@ internal fun CategoryIconPickerSection(
                     colors = ledgeKitTextButtonColors(),
                     shape = LedgeKitButtonShape
                 ) {
-                    Text("Reset Auto", fontSize = 11.sp)
+                    Text("Reset Auto", fontSize = LedgeKitTextStyles.Micro.fontSize)
                 }
             }
         }
@@ -216,7 +216,7 @@ internal fun CategoryIconPickerSection(
                 Text(
                     text = "Suggested for \"${categoryName.trim()}\"",
                     color = cs.textTertiary,
-                    fontSize = 11.sp,
+                    fontSize = LedgeKitTextStyles.Micro.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -258,7 +258,7 @@ internal fun CategoryIconPickerSection(
                     FilterChip(
                         selected = selectedPackGroup == group,
                         onClick = { selectedPackGroup = group },
-                        label = { Text(group, fontSize = 11.sp) }
+                        label = { Text(group, fontSize = LedgeKitTextStyles.Micro.fontSize) }
                     )
                 }
             }
@@ -327,7 +327,7 @@ internal fun CategoryIconPickerSection(
                     FilterChip(
                         selected = selectedEmojiGroupIdx == idx,
                         onClick = { selectedEmojiGroupIdx = idx },
-                        label = { Text(groupName, fontSize = 11.sp) }
+                        label = { Text(groupName, fontSize = LedgeKitTextStyles.Micro.fontSize) }
                     )
                 }
             }
@@ -414,7 +414,7 @@ private fun PackIconTile(
         Text(
             text = icon.label,
             color = if (isSelected) cs.textPrimary else cs.textSecondary,
-            fontSize = 9.sp,
+            fontSize = LedgeKitTextStyles.MicroXs.fontSize,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

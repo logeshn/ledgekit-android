@@ -188,7 +188,7 @@ internal fun SettingsQuickDrawerSheet(
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     if (!tx.isPaid) {
-                                        TextButton(onClick = { onMarkTxPaid(tx) }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Pay", fontSize = 11.sp) }
+                                        TextButton(onClick = { onMarkTxPaid(tx) }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Pay", fontSize = LedgeKitTextStyles.Micro.fontSize) }
                                     }
                                     Text(formatINR(tx.amount), fontWeight = FontWeight.SemiBold, color = cs.textPrimary)
                                 }
@@ -324,7 +324,7 @@ internal fun SettingsCurrencyPickerDialog(
                         ) {
                             Text("${cur.code} (${cur.symbol}) • ${cur.name}", fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, fontSize = LedgeKitTextStyles.Body6.fontSize)
                             if (selected) {
-                                Text("Active", color = LedgeKitDesign.colors.actionPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Active", color = LedgeKitDesign.colors.actionPrimary, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }

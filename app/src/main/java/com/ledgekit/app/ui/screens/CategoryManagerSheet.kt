@@ -807,7 +807,7 @@ internal fun AddEditCategoryDialog(
                                         Text(
                                             text = "Selected parent",
                                             color = cs.textSecondary,
-                                            fontSize = 10.sp,
+                                            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                             fontWeight = FontWeight.Medium
                                         )
                                         Text(
