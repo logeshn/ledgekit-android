@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +40,7 @@ internal fun SettingsFeatureModulesCard(
 ) {
     Card(
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary)
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Feature Modules & Kill Switches", fontWeight = FontWeight.Bold)
@@ -53,7 +55,7 @@ internal fun SettingsFeatureModulesCard(
                     Text(
                         "Turn off to run LedgeKit as a 100% pure expense tracker. Existing income records stay safely preserved in backups.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = LedgeKitDesign.colors.textSecondary
                     )
                 }
                 Switch(
@@ -79,7 +81,7 @@ internal fun SettingsFeatureModulesCard(
                     Text(
                         "When off, lend & borrow records stay isolated inside Debt Manager and never count toward monthly balance, Home, or Activity.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = LedgeKitDesign.colors.textSecondary
                     )
                 }
                 Switch(
@@ -104,7 +106,7 @@ internal fun SettingsFeatureModulesCard(
                     Text(
                         "Turn off to run OrderVault in offline archive & import-only mode.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = LedgeKitDesign.colors.textSecondary
                     )
                 }
                 Switch(
@@ -125,7 +127,7 @@ internal fun SettingsFeatureModulesCard(
                     Text(
                         "Carry unused budget surplus from last month into this month.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = LedgeKitDesign.colors.textSecondary
                     )
                 }
                 Switch(
@@ -146,7 +148,7 @@ internal fun SettingsFeatureModulesCard(
                     Text(
                         "Show Mileage shortcut on Home and More.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = LedgeKitDesign.colors.textSecondary
                     )
                 }
                 Switch(
@@ -167,7 +169,7 @@ internal fun SettingsFeatureModulesCard(
                     Text(
                         "Show Weight Tracker card in More.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = LedgeKitDesign.colors.textSecondary
                     )
                 }
                 Switch(

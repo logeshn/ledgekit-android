@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.components
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -45,7 +47,7 @@ fun CategoryDonutChart(
     modifier: Modifier = Modifier.size(185.dp)
 ) {
     val total = slices.sumOf { it.value }.coerceAtLeast(1.0)
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val trackColor = LedgeKitDesign.colors.surfaceSecondary
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize().padding(14.dp)) {
@@ -70,7 +72,7 @@ fun CategoryDonutChart(
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(centerLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(centerLabel, style = MaterialTheme.typography.labelSmall, color = LedgeKitDesign.colors.textSecondary)
             Text(centerAmount, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
         }
     }
@@ -125,7 +127,7 @@ fun StackedBarChart(
                 Text(
                     text = lbl,
                     fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = LedgeKitDesign.colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Clip
                 )
@@ -152,7 +154,7 @@ fun HorizontalBarRow(
                 .fillMaxWidth()
                 .height(8.dp)
                 .clip(RoundedCornerShape(99.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .background(LedgeKitDesign.colors.surfaceSecondary)
         ) {
             Box(
                 modifier = Modifier

@@ -114,7 +114,7 @@ internal fun OrderVaultAccountProfilesSheet(
             Text(
                 text = "Save multiple logged-in accounts encrypted on-device. Tapping Fetch will automatically swap through all saved accounts.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = LedgeKitDesign.colors.textSecondary
             )
 
             // Save Current Session Card (hidden automatically once current session is saved)
@@ -229,15 +229,15 @@ internal fun OrderVaultAccountProfilesSheet(
             if (profiles.isNotEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                    color = LedgeKitDesign.colors.surfacePrimary,
+                    border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary.copy(alpha = 0.6f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         profiles.forEachIndexed { index, profile ->
                             if (index > 0) {
                                 HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    color = LedgeKitDesign.colors.borderPrimary.copy(alpha = 0.5f)
                                 )
                             }
                             Row(
@@ -258,7 +258,7 @@ internal fun OrderVaultAccountProfilesSheet(
                                     Text(
                                         text = "${profile.cookiesByOrigin.size} session origin(s) saved",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = LedgeKitDesign.colors.textSecondary
                                     )
                                 }
                                 Row(

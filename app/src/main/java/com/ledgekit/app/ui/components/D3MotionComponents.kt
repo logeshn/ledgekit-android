@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.components
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,7 +86,7 @@ fun Modifier.d3SpringScale(
 /** Returns the D3 hairline border color adapted for dark or light theme. */
 @Composable
 fun d3HairlineBorderColor(): Color {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val isDark = LedgeKitDesign.colors.background.luminance() < 0.5f
     return if (isDark) D3Colors.DarkBorderSubtle else D3Colors.LightBorderSubtle
 }
 
@@ -96,7 +97,7 @@ fun d3HairlineBorderColor(): Color {
 fun D3SurfaceCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = D3Radii.Panel,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
+    containerColor: Color = LedgeKitDesign.colors.surfacePrimary,
     borderColor: Color = d3HairlineBorderColor(),
     borderWidth: Dp = 1.dp,
     content: @Composable () -> Unit
@@ -151,7 +152,7 @@ fun D3SpringProgressBar(
     progress: Float,
     color: Color,
     modifier: Modifier = Modifier,
-    trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    trackColor: Color = LedgeKitDesign.colors.surfaceSecondary,
     height: Dp = 10.dp
 ) {
     val animatedProgress by animateFloatAsState(
@@ -187,7 +188,7 @@ fun D3SpringProgressBar(
 fun D3SectionTag(
     text: String,
     modifier: Modifier = Modifier,
-    accentColor: Color = MaterialTheme.colorScheme.primary
+    accentColor: Color = LedgeKitDesign.colors.actionPrimary
 ) {
     Surface(
         modifier = modifier,

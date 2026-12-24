@@ -271,7 +271,7 @@ fun BudgetsGoalsScreen(
                             Text(
                                 text = scopeLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (rolloverStatus.isOverBudget) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (rolloverStatus.isOverBudget) Color(0xFFF59E0B) else LedgeKitDesign.colors.textSecondary
                             )
                             if (rolloverEnabled && rolloverBonus > 0.0) {
                                 Text(
@@ -440,7 +440,7 @@ fun BudgetsGoalsScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true
                     )
-                    Text("Category scope", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Category scope", style = MaterialTheme.typography.labelSmall, color = LedgeKitDesign.colors.textSecondary)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         item(key = "cat_all") {
                             FilterChip(

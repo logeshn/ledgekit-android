@@ -85,7 +85,7 @@ internal fun CreateSplitGroupDialog(
     var newPersonName by remember { mutableStateOf("") }
     var upiId by remember { mutableStateOf("") }
 
-    val primary = MaterialTheme.colorScheme.primary
+    val primary = LedgeKitDesign.colors.actionPrimary
     val avatarColors = remember {
         listOf(
             Color(0xFF10B981),

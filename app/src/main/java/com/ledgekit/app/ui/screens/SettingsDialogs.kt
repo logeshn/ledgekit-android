@@ -73,7 +73,7 @@ internal fun SettingsEditDataSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(topStart = D3Radii.Sheet, topEnd = D3Radii.Sheet),
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = LedgeKitDesign.colors.surfacePrimary
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -120,7 +120,7 @@ internal fun SettingsQuickDrawerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(topStart = D3Radii.Sheet, topEnd = D3Radii.Sheet),
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = LedgeKitDesign.colors.surfacePrimary
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -128,7 +128,7 @@ internal fun SettingsQuickDrawerSheet(
         ) {
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             if (transactions.isEmpty()) {
-                Text("No entries found here yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("No entries found here yet.", style = MaterialTheme.typography.bodySmall, color = LedgeKitDesign.colors.textSecondary)
             } else {
                 val cs = LedgeKitDesign.colors
                 LazyColumn(modifier = Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -296,7 +296,7 @@ internal fun SettingsCurrencyPickerDialog(
                     val selected = cur.code == displayCurrencyCode
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                        color = if (selected) LedgeKitDesign.colors.surfacePrimarySubtle else Color.Transparent,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
@@ -312,7 +312,7 @@ internal fun SettingsCurrencyPickerDialog(
                         ) {
                             Text("${cur.code} (${cur.symbol}) • ${cur.name}", fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, fontSize = 13.sp)
                             if (selected) {
-                                Text("Active", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Active", color = LedgeKitDesign.colors.actionPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -421,7 +421,7 @@ internal fun SettingsBackupPassphraseDialog(
                 Text(
                     "Encrypts Google Drive backups with AES-256-GCM so you can safely restore on another phone. Keep this passphrase safe — it cannot be recovered.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = LedgeKitDesign.colors.textSecondary
                 )
                 OutlinedTextField(
                     value = pass1,

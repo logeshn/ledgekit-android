@@ -99,7 +99,7 @@ internal fun PasteStatementTextDialog(
                 Text(
                     "Paste copied rows from any UPI app, bank statement, CSV, or SMS alert.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = LedgeKitDesign.colors.textSecondary
                 )
                 OutlinedTextField(
                     value = text,
@@ -145,13 +145,13 @@ internal fun PdfPasswordPromptDialog(
                 Text(
                     "Enter the password to unlock \"$fileName\" locally on your device.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = LedgeKitDesign.colors.textSecondary
                 )
                 if (wrongPassword) {
                     Text(
                         "Incorrect password. Please try again.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = LedgeKitDesign.colors.actionError
                     )
                 }
                 OutlinedTextField(

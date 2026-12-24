@@ -480,7 +480,7 @@ fun SettingsScreen(
                 Text(
                     text = "$appVersionLabel • Offline-first",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                    color = LedgeKitDesign.colors.textSecondary.copy(alpha = 0.55f)
                 )
             }
         }

@@ -97,7 +97,7 @@ internal fun EditDataGridTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+            Icon(icon, contentDescription = null, tint = LedgeKitDesign.colors.actionPrimary, modifier = Modifier.size(28.dp))
             Spacer(Modifier.height(8.dp))
             Text(label, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 2)
         }

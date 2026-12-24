@@ -521,7 +521,7 @@ fun StatementImportScreen(
                             Text(
                                 text = loadedFileName.orEmpty(),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = LedgeKitDesign.colors.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -628,7 +628,7 @@ fun StatementImportScreen(
                             Text(
                                 text = "Total: ${Money.format(Money.fromPaise(selectedTotalPaise), currencySym)}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = LedgeKitDesign.colors.textSecondary
                             )
                         }
                         Button(
@@ -695,7 +695,7 @@ fun StatementImportScreen(
                         Text(
                             "Nothing is added automatically — you'll review every entry first.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = LedgeKitDesign.colors.textSecondary
                         )
                     }
                 }
@@ -784,7 +784,7 @@ fun StatementImportScreen(
                                         StatementFilter.DUPLICATES -> LedgeKitDesign.colors.textWarning
                                         StatementFilter.EXPENSE -> LedgeKitDesign.colors.textError
                                         StatementFilter.INCOME -> LedgeKitDesign.colors.textSuccess
-                                        else -> MaterialTheme.colorScheme.primary
+                                        else -> LedgeKitDesign.colors.actionPrimary
                                     }
                                     CompactPillChip(
                                         label = "${filter.label} ($count)",

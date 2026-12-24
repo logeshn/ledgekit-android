@@ -1,9 +1,10 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
 import android.content.Context
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -85,7 +86,7 @@ internal fun SettingsDialogsHost(
             onDismissRequest = onDismissActiveEditSection,
             sheetState = editSheetState,
             shape = RoundedCornerShape(topStart = D3Radii.Sheet, topEnd = D3Radii.Sheet),
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = LedgeKitDesign.colors.surfacePrimary
         ) {
             EditDataDetailContent(
                 section = activeEditSection,

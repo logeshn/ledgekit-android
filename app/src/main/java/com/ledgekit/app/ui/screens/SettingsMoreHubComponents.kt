@@ -183,7 +183,7 @@ internal fun MoreHubSearchBar(
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = cs.surfacePrimary,
             unfocusedContainerColor = cs.surfacePrimary,
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            focusedBorderColor = LedgeKitDesign.colors.actionPrimary,
             unfocusedBorderColor = cs.borderPrimary
         ),
         modifier = Modifier.fillMaxWidth()
@@ -204,7 +204,7 @@ internal fun MoreSpendingHeroCard(
     val heroInk = Color(0xFFF8FAFC)
     val heroSub = Color(0xFF94A3B8)
     val pillBg = Color(0x1EFFFFFF)
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = LedgeKitDesign.colors.actionPrimary
     val statusGreen = Color(0xFF34D399)
 
     Surface(
@@ -400,7 +400,7 @@ internal fun MoreSectionHeader(
 @Composable
 internal fun MoreShortcutDock(items: List<MoreShortcutItem>) {
     val cs = LedgeKitDesign.colors
-    val primary = MaterialTheme.colorScheme.primary
+    val primary = LedgeKitDesign.colors.actionPrimary
     val rows = items.chunked(4)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

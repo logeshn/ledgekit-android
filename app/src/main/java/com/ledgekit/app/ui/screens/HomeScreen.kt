@@ -716,7 +716,7 @@ fun HomeScreen(
                                     ) {
                                         Text(
                                             text = sub.isoCode,
-                                            color = MaterialTheme.colorScheme.primary,
+                                            color = LedgeKitDesign.colors.actionPrimary,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )

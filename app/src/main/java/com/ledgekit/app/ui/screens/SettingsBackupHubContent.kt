@@ -72,20 +72,20 @@ internal fun BackupHubSheetHeader(
             Text(
                 text = "Cloud sync, reports & local data",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = LedgeKitDesign.colors.textSecondary
             )
         }
         Surface(
             onClick = onReplayWalkthrough,
             shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+            color = LedgeKitDesign.colors.surfaceSecondary.copy(alpha = 0.65f),
             modifier = Modifier.size(36.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.HelpOutline,
                     contentDescription = "Backup walkthrough",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = LedgeKitDesign.colors.textSecondary,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -119,16 +119,16 @@ internal fun BackupHubContent(
     onImportCsv: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val primarySoft = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-    val outlineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+    val primary = LedgeKitDesign.colors.actionPrimary
+    val primarySoft = LedgeKitDesign.colors.surfacePrimarySubtle.copy(alpha = 0.45f)
+    val outlineColor = LedgeKitDesign.colors.borderPrimary.copy(alpha = 0.6f)
     val greenColor = LedgeKitDesign.colors.textSuccess
     val errorColor = LedgeKitDesign.colors.textError
 
     // 1. Google Drive Cloud Backup Card
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = LedgeKitDesign.colors.surfacePrimary,
         border = BorderStroke(1.dp, outlineColor),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -196,7 +196,7 @@ internal fun BackupHubContent(
                                 Icon(
                                     imageVector = Icons.Default.Edit,
                                     contentDescription = "Edit display name",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = LedgeKitDesign.colors.textSecondary,
                                     modifier = Modifier.size(13.dp)
                                 )
                             }
@@ -208,7 +208,7 @@ internal fun BackupHubContent(
                                 state.userEmail.orEmpty()
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = LedgeKitDesign.colors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -298,7 +298,7 @@ internal fun BackupHubContent(
                 }
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    color = LedgeKitDesign.colors.surfaceSecondary.copy(alpha = 0.6f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -316,7 +316,7 @@ internal fun BackupHubContent(
                                     Toast.makeText(ctx, "Auto Drive backup: ${freq.label}", Toast.LENGTH_SHORT).show()
                                 },
                                 shape = RoundedCornerShape(11.dp),
-                                color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                color = if (selected) LedgeKitDesign.colors.surfacePrimary else Color.Transparent,
                                 shadowElevation = if (selected) 1.dp else 0.dp,
                                 modifier = Modifier.weight(1f)
                             ) {
@@ -328,7 +328,7 @@ internal fun BackupHubContent(
                                         text = freq.label,
                                         fontSize = 12.5.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (selected) primary else LedgeKitDesign.colors.textSecondary,
                                         maxLines = 1
                                     )
                                 }
@@ -341,7 +341,7 @@ internal fun BackupHubContent(
             // Cloud Encryption Strip
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                color = LedgeKitDesign.colors.surfaceSecondary.copy(alpha = 0.55f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -358,14 +358,14 @@ internal fun BackupHubContent(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(11.dp),
-                            color = if (hasCloudPassphrase) greenColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
+                            color = if (hasCloudPassphrase) greenColor.copy(alpha = 0.14f) else LedgeKitDesign.colors.surfacePrimary,
                             modifier = Modifier.size(34.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.Lock,
                                     contentDescription = null,
-                                    tint = if (hasCloudPassphrase) greenColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (hasCloudPassphrase) greenColor else LedgeKitDesign.colors.textSecondary,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -375,12 +375,12 @@ internal fun BackupHubContent(
                                 text = if (hasCloudPassphrase) "Cloud encryption: On" else "Cloud encryption: Off",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = if (hasCloudPassphrase) greenColor else MaterialTheme.colorScheme.onSurface
+                                color = if (hasCloudPassphrase) greenColor else LedgeKitDesign.colors.textPrimary
                             )
                             Text(
                                 text = "Optional passphrase for Drive backups",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = LedgeKitDesign.colors.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -469,7 +469,7 @@ internal fun BackupHubContent(
     // 3. Monthly Financial Report (.pdf) Card
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = LedgeKitDesign.colors.surfacePrimary,
         border = BorderStroke(1.dp, outlineColor),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -510,7 +510,7 @@ internal fun BackupHubContent(
                         Text(
                             text = "Printable summary with charts",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = LedgeKitDesign.colors.textSecondary
                         )
                     }
                 }
@@ -545,7 +545,7 @@ internal fun BackupHubContent(
                         if (!isExportingPdf) onExportMonthlyPdf(YearMonth.now().minusMonths(1), state.transactions)
                     },
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    color = LedgeKitDesign.colors.surfaceSecondary.copy(alpha = 0.65f),
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
@@ -555,7 +555,7 @@ internal fun BackupHubContent(
                             text = "Last month",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = LedgeKitDesign.colors.textPrimary,
                             maxLines = 1
                         )
                     }
@@ -567,7 +567,7 @@ internal fun BackupHubContent(
     // 4. Local Files & Migration (Grouped 3-Row Card)
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = LedgeKitDesign.colors.surfacePrimary,
         border = BorderStroke(1.dp, outlineColor),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -576,7 +576,7 @@ internal fun BackupHubContent(
                 text = "Local files & migration",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = LedgeKitDesign.colors.textSecondary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
             )
             HorizontalDivider(color = outlineColor.copy(alpha = 0.7f))
@@ -623,8 +623,8 @@ private fun LocalBackupRow(
     rightLabel: String,
     onRightClick: () -> Unit
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val primarySoft = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f)
+    val primary = LedgeKitDesign.colors.actionPrimary
+    val primarySoft = LedgeKitDesign.colors.surfacePrimarySubtle.copy(alpha = 0.48f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -643,7 +643,7 @@ private fun LocalBackupRow(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = LedgeKitDesign.colors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -653,13 +653,13 @@ private fun LocalBackupRow(
             Surface(
                 onClick = onLeftClick,
                 shape = RoundedCornerShape(11.dp),
-                color = if (leftPrimary) primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                color = if (leftPrimary) primary else LedgeKitDesign.colors.surfaceSecondary.copy(alpha = 0.7f)
             ) {
                 Text(
                     text = leftLabel,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (leftPrimary) Color.White else MaterialTheme.colorScheme.onSurface,
+                    color = if (leftPrimary) Color.White else LedgeKitDesign.colors.textPrimary,
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                 )
             }

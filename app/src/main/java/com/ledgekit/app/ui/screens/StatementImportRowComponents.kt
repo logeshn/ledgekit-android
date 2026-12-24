@@ -256,14 +256,14 @@ internal fun StatementImportEmptyView(
             Icon(
                 imageVector = Icons.Default.Lock,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                tint = LedgeKitDesign.colors.textSecondary.copy(alpha = 0.75f),
                 modifier = Modifier.size(13.dp)
             )
             Spacer(Modifier.width(6.dp))
             Text(
                 text = "Parsed offline on your device. Never auto-adds.",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                color = LedgeKitDesign.colors.textSecondary.copy(alpha = 0.8f)
             )
         }
     }
@@ -316,7 +316,7 @@ private fun QuickImportSourceCard(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = LedgeKitDesign.colors.textSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -408,7 +408,7 @@ private fun StatementParseErrorBanner(
                 Surface(
                     onClick = onPasteText,
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                    color = LedgeKitDesign.colors.surfacePrimary,
                     border = BorderStroke(1.dp, errColor.copy(alpha = 0.35f))
                 ) {
                     Text(
@@ -478,18 +478,18 @@ internal fun StatementCandidateRow(
     }
     val cardContainer by animateColorAsState(
         targetValue = if (item.isSelected) {
-            MaterialTheme.colorScheme.surface
+            LedgeKitDesign.colors.surfacePrimary
         } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+            LedgeKitDesign.colors.surfaceSecondary.copy(alpha = 0.55f)
         },
         animationSpec = tween(180),
         label = "rowBg"
     )
     val cardBorder by animateColorAsState(
         targetValue = if (item.isSelected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+            LedgeKitDesign.colors.actionPrimary.copy(alpha = 0.55f)
         } else {
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            LedgeKitDesign.colors.borderPrimary.copy(alpha = 0.5f)
         },
         animationSpec = tween(180),
         label = "rowBorder"
@@ -535,7 +535,7 @@ internal fun StatementCandidateRow(
                     Text(
                         text = DateTimeFormatters.formatDateWithYear(item.entry.dateMillis),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = LedgeKitDesign.colors.textSecondary
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
@@ -553,7 +553,7 @@ internal fun StatementCandidateRow(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            HorizontalDivider(color = LedgeKitDesign.colors.borderPrimary.copy(alpha = 0.35f))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -575,7 +575,7 @@ internal fun StatementCandidateRow(
                         Text(
                             text = labelText,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = LedgeKitDesign.colors.actionPrimary,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -639,13 +639,13 @@ internal fun StatementCandidateRow(
                     itemTags.forEach { tag ->
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                            color = LedgeKitDesign.colors.actionPrimary.copy(alpha = 0.12f)
                         ) {
                             Text(
                                 text = "#$tag",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = LedgeKitDesign.colors.actionPrimary,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
@@ -662,7 +662,7 @@ internal fun StatementCandidateRow(
                 Text(
                     text = metaParts.joinToString(" • "),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    color = LedgeKitDesign.colors.textSecondary.copy(alpha = 0.8f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )

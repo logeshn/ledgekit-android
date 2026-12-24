@@ -674,7 +674,7 @@ fun OrderVaultScreen(
                             Text(
                                 text = "OrderVault is running in Offline Archive Mode. Your saved orders, insights, and CSV/JSON imports remain fully available. Re-enable Live WebView Capture anytime in More → Feature Modules.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = LedgeKitDesign.colors.textSecondary,
                                 textAlign = TextAlign.Center
                             )
                         }

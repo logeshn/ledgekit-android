@@ -164,7 +164,7 @@ internal fun StatementImportMatchReviewSheet(
             // Incoming Transaction Card
             MatchComparisonCard(
                 badgeText = "INCOMING (${item.entry.sourceApp.uppercase()})",
-                badgeTint = MaterialTheme.colorScheme.primary,
+                badgeTint = LedgeKitDesign.colors.actionPrimary,
                 title = item.editedTitle,
                 amountText = "$amountPrefix${Money.format(Money.fromPaise(item.entry.amountPaise), currencySymbol)}",
                 amountColor = amountColor,
@@ -249,7 +249,7 @@ internal fun StatementImportMatchReviewSheet(
                 OutlinedButton(
                     onClick = onAddNew,
                     shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                    border = BorderStroke(1.dp, LedgeKitDesign.colors.actionPrimary.copy(alpha = 0.45f)),
                     modifier = Modifier
                         .weight(1f)
                         .height(46.dp)
@@ -343,7 +343,7 @@ private fun MatchComparisonCard(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = LedgeKitDesign.colors.actionPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

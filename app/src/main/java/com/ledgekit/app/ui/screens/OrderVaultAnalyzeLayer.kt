@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -77,7 +76,7 @@ internal fun OrderVaultAnalyzeLayer(
         if (actionRequiredOrders.isNotEmpty()) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.errorContainer,
+                color = LedgeKitDesign.colors.surfaceErrorSubtle,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onShowActionRequired() }
@@ -90,13 +89,13 @@ internal fun OrderVaultAnalyzeLayer(
                     Text(
                         "Action Required: ${actionRequiredOrders.size} unmatched orders",
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        color = LedgeKitDesign.colors.textError,
                         fontSize = 13.sp
                     )
                     Text(
                         "Review →",
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        color = LedgeKitDesign.colors.textError,
                         fontSize = 12.sp
                     )
                 }
