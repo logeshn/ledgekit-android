@@ -1,5 +1,13 @@
 package com.ledgekit.app
 
+import com.ledgekit.app.ui.theme.LedgeKitDesign
+
+import com.ledgekit.app.ui.components.LedgeKitModalDialog
+
+import androidx.compose.material3.Snackbar
+
+import androidx.compose.foundation.shape.RoundedCornerShape
+
 import com.ledgekit.app.security.BiometricAuthHelper
 import android.app.Activity
 import android.content.Context
@@ -135,7 +143,7 @@ class MainActivity : FragmentActivity() {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background),
+                            .background(LedgeKitDesign.colors.background),
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator()
@@ -151,7 +159,7 @@ class MainActivity : FragmentActivity() {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background),
+                            .background(LedgeKitDesign.colors.background),
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator()
@@ -546,7 +554,17 @@ class MainActivity : FragmentActivity() {
 
                     Box(modifier = Modifier.fillMaxSize().imePadding()) {
                         Scaffold(
-                            snackbarHost = { SnackbarHost(homeSnackbarHostState) },
+                            snackbarHost = {
+                                SnackbarHost(homeSnackbarHostState) { data ->
+                                    Snackbar(
+                                        snackbarData = data,
+                                        shape = RoundedCornerShape(14.dp),
+                                        containerColor = LedgeKitDesign.colors.surfaceInverted,
+                                        contentColor = LedgeKitDesign.colors.textInverted,
+                                        actionColor = LedgeKitDesign.colors.actionPrimary
+                                    )
+                                }
+                            },
                             bottomBar = {
                                 if (isTopLevelTab && !isImeVisible) {
                                     val navHome = stringResource(R.string.nav_home)
@@ -944,7 +962,7 @@ class MainActivity : FragmentActivity() {
                         }
 
                         pendingIncomingSplitGroup?.let { incomingGroup ->
-                            AlertDialog(
+                            LedgeKitModalDialog(
                                 onDismissRequest = { pendingIncomingSplitGroup = null },
                                 title = { Text("Import Shared Split?") },
                                 text = {

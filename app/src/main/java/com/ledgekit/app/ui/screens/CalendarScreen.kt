@@ -1,5 +1,9 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+
+import com.ledgekit.app.ui.components.LedgeKitInputShape
+
 import com.ledgekit.app.ui.theme.D3Colors
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -620,7 +624,7 @@ fun CalendarScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search title, notes, category, wallet...", fontSize = 13.sp, color = Color(0xFF64748B)) },
+                    placeholder = { Text("Search title, notes, category, wallet...", fontSize = 13.sp, color = LedgeKitDesign.colors.textTertiary) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(18.dp)) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
@@ -630,7 +634,8 @@ fun CalendarScreen(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
