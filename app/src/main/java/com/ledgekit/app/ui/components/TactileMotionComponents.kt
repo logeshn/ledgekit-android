@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import kotlin.math.PI
@@ -76,55 +77,58 @@ import kotlin.math.sin
  * reserved for gauges, dot matrices, progress rings, and primary CTAs.
  */
 object TactileVelocityTokens {
-    val royalBlueCta: Color = Color(0xFF4F6EF7)
-    val indigoAccentEnd: Color = Color(0xFF2563EB)
+    val royalBlueCta: Color = CoreColors.Primary500
+    val indigoAccentEnd: Color = CoreColors.Primary600
 
-    // Pearl-White & Soft Lavender-Blue Hero Card (Light: #FFFFFF -> #F1F5FF, Dark: #171D2B -> #111622)
+    // Pearl-White & Soft Lavender-Blue Hero Card mapped to semantic LedgeKitDesign surfaces
     @Composable
     fun skyHeroBrush(): Brush {
-        val isDark = LedgeKitDesign.colors.isDark
-        return if (isDark) {
+        val cs = LedgeKitDesign.colors
+        return if (cs.isDark) {
             Brush.verticalGradient(
-                colors = listOf(Color(0xFF1A2234), Color(0xFF141A28))
+                colors = listOf(cs.surfaceSecondary, cs.surfacePrimary)
             )
         } else {
             Brush.verticalGradient(
-                colors = listOf(Color(0xFFFFFFFF), Color(0xFFF3F6FF))
+                colors = listOf(cs.surfacePrimary, CoreColors.Primary50)
             )
         }
     }
 
     @Composable
-    fun skyHeroBorder(): Color =
-        if (LedgeKitDesign.colors.isDark) Color(0xFF2A3650) else Color(0xFFDCE3F9)
+    fun skyHeroBorder(): Color = LedgeKitDesign.colors.borderPrimary
 
     @Composable
-    fun skyHeroInk(): Color =
-        if (LedgeKitDesign.colors.isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    fun skyHeroInk(): Color = LedgeKitDesign.colors.textPrimary
 
     @Composable
-    fun skyHeroMutedInk(): Color =
-        if (LedgeKitDesign.colors.isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    fun skyHeroMutedInk(): Color = LedgeKitDesign.colors.textSecondary
 
     @Composable
-    fun royalFrostedPillBg(): Color =
-        if (LedgeKitDesign.colors.isDark) Color(0xFF25324D) else Color(0xFFEEF2FF)
+    fun royalFrostedPillBg(): Color {
+        val cs = LedgeKitDesign.colors
+        return if (cs.isDark) cs.actionPrimary.copy(alpha = 0.20f) else CoreColors.Primary50
+    }
 
     @Composable
-    fun royalFrostedPillBorder(): Color =
-        if (LedgeKitDesign.colors.isDark) Color(0xFF3B4E75) else Color(0xFFD4DDFB)
+    fun royalFrostedPillBorder(): Color {
+        val cs = LedgeKitDesign.colors
+        return if (cs.isDark) cs.actionPrimary.copy(alpha = 0.40f) else CoreColors.Primary150
+    }
 
     @Composable
-    fun softIceBlueBg(): Color =
-        if (LedgeKitDesign.colors.isDark) Color(0xFF1E3A5F) else Color(0xFFEEF2FF)
+    fun softIceBlueBg(): Color {
+        val cs = LedgeKitDesign.colors
+        return if (cs.isDark) cs.actionPrimary.copy(alpha = 0.22f) else CoreColors.Primary50
+    }
 
     @Composable
     fun softIceBlueInk(): Color =
-        if (LedgeKitDesign.colors.isDark) Color(0xFF93C5FD) else Color(0xFF3B5BDB)
+        if (LedgeKitDesign.colors.isDark) CoreColors.Primary200 else CoreColors.Primary700
 
     @Composable
     fun skyInnerCardBg(): Color =
-        if (LedgeKitDesign.colors.isDark) Color(0xFF1E273B) else Color(0xFFFFFFFF)
+        if (LedgeKitDesign.colors.isDark) LedgeKitDesign.colors.surfaceSecondary else LedgeKitDesign.colors.surfacePrimary
 
     // Unified Pearl-White Hero for Calendar, Recurring Bills & More Summary
     @Composable
@@ -149,32 +153,31 @@ object TactileVelocityTokens {
     fun limeMeterFilled(): Color = royalBlueCta
 
     @Composable
-    fun limeMeterTrack(): Color =
-        if (LedgeKitDesign.colors.isDark) Color(0xFF2A3650) else Color(0xFFE2E8F0)
+    fun limeMeterTrack(): Color = LedgeKitDesign.colors.surfaceSecondarySubtle
 
     @Composable
     fun limeFloatingStripBg(): Color = skyInnerCardBg()
 
     // Soft pastel tag colors for transaction / category pills
     @Composable
-    fun pastelBlueBg(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFF1E3A5F) else Color(0xFFEEF2FF)
+    fun pastelBlueBg(): Color = softIceBlueBg()
     @Composable
-    fun pastelBlueText(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFF93C5FD) else Color(0xFF3B5BDB)
+    fun pastelBlueText(): Color = softIceBlueInk()
 
     @Composable
-    fun pastelGreenBg(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFF143A24) else Color(0xFFDCFCE7)
+    fun pastelGreenBg(): Color = LedgeKitDesign.colors.surfaceSuccessSubtle
     @Composable
-    fun pastelGreenText(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFF86EFAC) else Color(0xFF15803D)
+    fun pastelGreenText(): Color = LedgeKitDesign.colors.textSuccess
 
     @Composable
-    fun pastelAmberBg(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFF3F2E12) else Color(0xFFFEF3C7)
+    fun pastelAmberBg(): Color = LedgeKitDesign.colors.surfaceWarningSubtle
     @Composable
-    fun pastelAmberText(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFFFCD34D) else Color(0xFFB45309)
+    fun pastelAmberText(): Color = LedgeKitDesign.colors.textWarning
 
     @Composable
-    fun pastelRoseBg(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFF3E1929) else Color(0xFFFEE2E2)
+    fun pastelRoseBg(): Color = LedgeKitDesign.colors.surfaceErrorSubtle
     @Composable
-    fun pastelRoseText(): Color = if (LedgeKitDesign.colors.isDark) Color(0xFFF9A8D4) else Color(0xFFB91C1C)
+    fun pastelRoseText(): Color = LedgeKitDesign.colors.textError
 }
 
 /**
@@ -264,7 +267,7 @@ fun TactileSemiCircularArcGauge(
                 if (animatedProgress > 0.005f) {
                     drawArc(
                         brush = Brush.horizontalGradient(
-                            colors = listOf(Color(0xFF818CF8), arcColor)
+                            colors = listOf(CoreColors.Primary350, arcColor)
                         ),
                         startAngle = 180f,
                         sweepAngle = 180f * animatedProgress,

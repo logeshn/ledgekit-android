@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import com.ledgekit.app.ui.theme.D3Colors
@@ -103,7 +104,7 @@ internal fun OrderVaultGuideOverlay(
             ) {
                 Surface(
                     shape = RoundedCornerShape(99.dp),
-                    color = Color(0xFF059669)
+                    color = CoreColors.Green700
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
@@ -134,7 +135,7 @@ internal fun OrderVaultGuideOverlay(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = LedgeKitDesign.colors.surfacePrimary,
-                border = BorderStroke(1.3.dp, Color(0xFF34D399)),
+                border = BorderStroke(1.3.dp, LedgeKitDesign.colors.borderSuccess),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -195,7 +196,7 @@ internal fun OrderVaultGuideOverlay(
                             Button(
                                 onClick = onOpenAnalyze,
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = Color.White),
                                 shape = LedgeKitButtonShape
                             ) {
                                 Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
@@ -270,7 +271,7 @@ internal fun AnalyzeReadyCoachmark(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = LedgeKitDesign.colors.surfacePrimary,
-                border = BorderStroke(1.3.dp, Color(0xFF34D399)),
+                border = BorderStroke(1.3.dp, LedgeKitDesign.colors.borderSuccess),
                 shadowElevation = 10.dp
             ) {
                 Column(
@@ -329,7 +330,7 @@ internal fun AnalyzeReadyCoachmark(
                         Button(
                             onClick = onOpenAnalyze,
                             modifier = Modifier.weight(1.3f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = Color.White),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             shape = LedgeKitButtonShape
                         ) {
@@ -361,7 +362,7 @@ internal fun OrdersSyncWalkthroughOverlay(
             SyncWalkthroughStep(
                 title = "Action Required Banner",
                 badgeLabel = "Action Required • Review →",
-                accent = Color(0xFFEF4444),
+                accent = CoreColors.Red500,
                 icon = Icons.Default.Info,
                 whatItDoes = "Appears when OrderVault finds orders that aren't linked to your ledger yet. Tap Review to Auto-Match them against existing expenses, Add New, or Dismiss.",
                 tip = "Use Auto-Match first so old bank/UPI entries get rich item notes without creating duplicates."
@@ -377,7 +378,7 @@ internal fun OrdersSyncWalkthroughOverlay(
             SyncWalkthroughStep(
                 title = "Primary Sync Button",
                 badgeLabel = "Sync New / Sync Selected",
-                accent = Color(0xFF10B981),
+                accent = CoreColors.Green500,
                 icon = Icons.Default.Sync,
                 whatItDoes = "The main green button pushes orders into your ledger. If you ticked specific checkboxes below, it syncs only those (Sync Selected); otherwise it syncs all unsynced orders in your current filter and date range.",
                 tip = "Already-synced or cancelled orders are skipped automatically."
@@ -385,7 +386,7 @@ internal fun OrdersSyncWalkthroughOverlay(
             SyncWalkthroughStep(
                 title = "Insert Last 2 Years",
                 badgeLabel = "Insert Last 2 Years",
-                accent = Color(0xFF38BDF8),
+                accent = CoreColors.Primary400,
                 icon = Icons.Default.CloudDownload,
                 whatItDoes = "One-tap shortcut to add every unsynced order from the past 2 years straight into your chosen wallet, even if your Sync Start Date in Controls is newer.",
                 tip = "Great right after your first big Swiggy or Zomato history fetch."
@@ -393,7 +394,7 @@ internal fun OrdersSyncWalkthroughOverlay(
             SyncWalkthroughStep(
                 title = "2+ Yr Old Buttons",
                 badgeLabel = "Fix 2+ Yr Old  •  Insert 2+ Yr Old",
-                accent = Color(0xFF38BDF8),
+                accent = CoreColors.Primary400,
                 icon = Icons.Default.Build,
                 whatItDoes = "Handles historical orders older than 2 years. 'Fix 2+ Yr Old' matches them to existing old ledger transactions and updates their notes; 'Insert 2+ Yr Old' adds remaining unmatched old orders as new transactions.",
                 tip = "Run 'Fix 2+ Yr Old' before 'Insert 2+ Yr Old' if you already imported old Cashew history."
@@ -401,7 +402,7 @@ internal fun OrdersSyncWalkthroughOverlay(
             SyncWalkthroughStep(
                 title = "Fix Synced & Undo Synced",
                 badgeLabel = "Fix Synced  •  Undo Synced",
-                accent = Color(0xFFF59E0B),
+                accent = CoreColors.Yellow500,
                 icon = Icons.Default.Build,
                 whatItDoes = "Shown once you have synced orders in your ledger. 'Fix Synced' repairs titles, notes, and smart categories on existing OrderVault transactions. 'Undo Synced' removes OrderVault-synced transactions from your ledger so you can re-sync cleanly.",
                 tip = "Undo Synced only removes OrderVault-created ledger entries—your captured vault orders stay safe."
@@ -409,7 +410,7 @@ internal fun OrdersSyncWalkthroughOverlay(
             SyncWalkthroughStep(
                 title = "Checkboxes, Select All & Clear",
                 badgeLabel = "☐ Unsynced  vs  • Synced",
-                accent = Color(0xFFA78BFA),
+                accent = CoreColors.Primary350,
                 icon = Icons.Default.CheckCircle,
                 whatItDoes = "Checkboxes appear ONLY on unsynced orders. Rows marked '• Synced' have no checkbox because they're already in your ledger (locked to prevent duplicates). Tap any unsynced row or 'Select All' to pick orders, or 'Clear' to deselect.",
                 tip = "Filter by a single platform first, then tap Select All to bulk-sync just that app."
@@ -417,7 +418,7 @@ internal fun OrdersSyncWalkthroughOverlay(
             SyncWalkthroughStep(
                 title = "CSV, JSON & Clear Vault",
                 badgeLabel = "CSV  •  JSON  •  Trash",
-                accent = Color(0xFF60A5FA),
+                accent = CoreColors.Primary500,
                 icon = Icons.Default.Download,
                 whatItDoes = "Export the currently filtered orders to a CSV spreadsheet or JSON backup file. The red Trash icon clears saved OrderVault cache only (it does not delete transactions already in your ledger).",
                 tip = "Exports respect your active platform filter and search query."
@@ -425,7 +426,7 @@ internal fun OrdersSyncWalkthroughOverlay(
             SyncWalkthroughStep(
                 title = "Platform Filters, Sort & Search",
                 badgeLabel = "Filter  •  Sort  •  Search",
-                accent = Color(0xFF34D399),
+                accent = CoreColors.Green400,
                 icon = Icons.Default.Search,
                 whatItDoes = "Filter orders by All, Zomato, Swiggy, Instamart, Zepto, or Blinkit; sort by Date (Newest/Oldest) or Amount (High/Low); and search by restaurant, dish name, or city.",
                 tip = "The Total Spend, Avg Order, and primary Sync button all adapt to your active filter."
@@ -448,7 +449,7 @@ internal fun OrdersSyncWalkthroughOverlay(
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = LedgeKitDesign.colors.surfacePrimary,
-            border = BorderStroke(1.2.dp, Color(0xFF34D399).copy(alpha = 0.75f)),
+            border = BorderStroke(1.2.dp, LedgeKitDesign.colors.borderSuccess.copy(alpha = 0.75f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 620.dp)
@@ -520,8 +521,8 @@ internal fun OrdersSyncWalkthroughOverlay(
                                     .clip(RoundedCornerShape(99.dp))
                                     .background(
                                         when {
-                                            idx == stepIndex -> Color(0xFF34D399)
-                                            idx < stepIndex -> Color(0xFF34D399).copy(alpha = 0.45f)
+                                            idx == stepIndex -> LedgeKitDesign.colors.textSuccess
+                                            idx < stepIndex -> LedgeKitDesign.colors.textSuccess.copy(alpha = 0.45f)
                                             else -> LedgeKitDesign.colors.borderPrimary
                                         }
                                     )
@@ -623,7 +624,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                 if (stepIndex < steps.lastIndex) stepIndex++ else onDismiss()
                             },
                             modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = Color.White),
                             shape = LedgeKitButtonShape
                         ) {
                             Text(
@@ -689,7 +690,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                     Button(
                         onClick = onDismiss,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = Color.White),
                         shape = LedgeKitButtonShape
                     ) {
                         Text("Got it ✓", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)

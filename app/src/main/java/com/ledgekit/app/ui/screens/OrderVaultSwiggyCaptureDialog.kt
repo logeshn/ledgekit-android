@@ -4,6 +4,7 @@ import com.ledgekit.app.ui.components.TactileFloatingPillBadge
 import com.ledgekit.app.ui.components.TactileSegmentedDotRow
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.LedgeKitModalDialog
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 import android.widget.Toast
@@ -89,7 +90,7 @@ internal fun SwiggyAppCaptureDialog(
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = if (isServiceBound) TactileVelocityTokens.pastelGreenBg() else TactileVelocityTokens.pastelAmberBg(),
-                    border = BorderStroke(1.dp, if (isServiceBound) Color(0xFF10B981).copy(alpha = 0.5f) else Color(0xFFF59E0B).copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, if (isServiceBound) LedgeKitDesign.colors.borderSuccess.copy(alpha = 0.5f) else LedgeKitDesign.colors.borderWarning.copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -110,13 +111,13 @@ internal fun SwiggyAppCaptureDialog(
                             TactileFloatingPillBadge(
                                 text = if (captureState.isCapturing) "LIVE" else "$readinessSteps/3 ready",
                                 containerColor = LedgeKitDesign.colors.surfacePrimary,
-                                contentColor = if (captureState.isCapturing) Color(0xFF10B981) else LedgeKitDesign.colors.textPrimary
+                                contentColor = if (captureState.isCapturing) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textPrimary
                             )
                         }
                         TactileSegmentedDotRow(
                             filledCount = readinessSteps,
                             totalCount = 3,
-                            filledColor = if (isServiceBound) Color(0xFF10B981) else Color(0xFFF59E0B),
+                            filledColor = if (isServiceBound) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textWarning,
                             emptyBorderColor = LedgeKitDesign.colors.textTertiary.copy(alpha = 0.5f),
                             dotSize = 9.dp
                         )
@@ -127,7 +128,7 @@ internal fun SwiggyAppCaptureDialog(
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = LedgeKitDesign.colors.background,
-                        border = BorderStroke(0.8.dp, Color(0xFFF59E0B).copy(alpha = 0.6f)),
+                        border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderWarning.copy(alpha = 0.6f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -296,7 +297,7 @@ internal fun SwiggyAppCaptureDialog(
                 Text(
                     "Privacy: Strictly scoped to Swiggy only while capture is active. Ignores OTP/payment screens and all other apps. Data stays 100% on-device.",
                     fontSize = 10.sp,
-                    color = Color(0xFF64748B)
+                    color = LedgeKitDesign.colors.textSecondary
                 )
             }
         },
@@ -304,7 +305,7 @@ internal fun SwiggyAppCaptureDialog(
             if (captureState.isCapturing) {
                 Button(
                     onClick = { SwiggyCaptureController.stopCapture("Stopped by user") },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                    colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Red700),
                     shape = LedgeKitButtonShape
                 ) {
                     Text("Stop Capture", fontWeight = FontWeight.SemiBold)
@@ -355,8 +356,8 @@ internal fun SwiggyAppCaptureChip(
     val fetchCs = LedgeKitDesign.colors
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = if (active) Color(0xFF10B981).copy(alpha = 0.18f) else Color(0xFFFC8019).copy(alpha = 0.12f),
-        border = BorderStroke(1.2.dp, if (active) Color(0xFF10B981) else Color(0xFFFC8019)),
+        color = if (active) LedgeKitDesign.colors.surfaceSuccessSubtle else Color(0xFFFC8019).copy(alpha = 0.12f),
+        border = BorderStroke(1.2.dp, if (active) LedgeKitDesign.colors.borderSuccess else Color(0xFFFC8019)),
         modifier = Modifier.d3SpringPress(pressedScale = 0.95f) { onClick() }
     ) {
         Row(
@@ -367,7 +368,7 @@ internal fun SwiggyAppCaptureChip(
             Icon(
                 Icons.Default.PhoneAndroid,
                 contentDescription = "Swiggy App Capture",
-                tint = if (active) Color(0xFF10B981) else Color(0xFFFC8019),
+                tint = if (active) LedgeKitDesign.colors.textSuccess else Color(0xFFFC8019),
                 modifier = Modifier.size(14.dp)
             )
             Text(
@@ -388,8 +389,8 @@ internal fun SwiggyStatementChip(
     val fetchCs = LedgeKitDesign.colors
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = Color(0xFF38BDF8).copy(alpha = 0.14f),
-        border = BorderStroke(1.1.dp, Color(0xFF38BDF8)),
+        color = LedgeKitDesign.colors.actionPrimary.copy(alpha = 0.14f),
+        border = BorderStroke(1.1.dp, LedgeKitDesign.colors.actionPrimary),
         modifier = Modifier.d3SpringPress(pressedScale = 0.95f) { onClick() }
     ) {
         Row(
