@@ -96,7 +96,7 @@ fun LedgeKitModalDialog(
                         LocalTextStyle provides LocalTextStyle.current.copy(
                             color = textContentColor,
                             fontSize = 14.sp,
-                            lineHeight = 19.sp
+                            lineHeight = 20.sp
                         )
                     ) {
                         text()

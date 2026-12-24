@@ -541,7 +541,7 @@ fun RecurringBillsScreen(
                                 text = "Add EMIs, rent, broadband, mobile recharge, or OTT subscriptions with due alerts and optional auto-logging.",
                                 color = p.inkMuted,
                                 fontSize = 14.sp,
-                                lineHeight = 19.sp,
+                                lineHeight = 20.sp,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -641,7 +641,7 @@ fun RecurringBillsScreen(
                                             text = "${bill.cycle.label} • Due ${DateTimeFormatters.formatDayMonthYear(bill.nextDueMillis)} • $walletName",
                                             color = p.inkMuted,
                                             fontSize = 12.sp,
-                                            lineHeight = 17.sp,
+                                            lineHeight = 16.sp,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -920,7 +920,7 @@ private fun RecurringBillsGuideSheet(
                         text = "Tracks all your fixed monthly/yearly bills (EMIs, rent, broadband, mobile recharge, OTT) in one place so you never miss a due date and always know your fixed monthly burn.",
                         color = p.inkPrimary,
                         fontSize = 14.sp,
-                        lineHeight = 19.sp
+                        lineHeight = 20.sp
                     )
                 }
             }
@@ -1004,7 +1004,7 @@ private fun RecurringBillsGuideSheet(
                                 text = step.whatItDoes,
                                 color = p.inkPrimary,
                                 fontSize = 14.sp,
-                                lineHeight = 19.sp
+                                lineHeight = 20.sp
                             )
                             Text(
                                 text = "How to use it",
@@ -1016,7 +1016,7 @@ private fun RecurringBillsGuideSheet(
                                 text = step.howToUse,
                                 color = p.inkPrimary,
                                 fontSize = 14.sp,
-                                lineHeight = 19.sp
+                                lineHeight = 20.sp
                             )
                         }
                     }

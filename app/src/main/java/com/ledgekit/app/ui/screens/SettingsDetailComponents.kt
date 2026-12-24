@@ -708,7 +708,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                         color = LedgeKitDesign.colors.textPrimary,
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 11.sp,
-                                        lineHeight = 15.sp
+                                        lineHeight = 16.sp
                                     )
                                 }
                             }

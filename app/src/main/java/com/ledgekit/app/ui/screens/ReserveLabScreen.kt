@@ -1546,7 +1546,7 @@ private fun TimelineOpenCycleRow(
             text = label,
             color = pal.t2,
             fontSize = 14.sp,
-            lineHeight = 18.sp,
+            lineHeight = 20.sp,
             modifier = Modifier
                 .weight(1f)
                 .padding(bottom = 18.dp)
@@ -2009,7 +2009,7 @@ private fun HowMileageCalculatedDialog(
                         text = "A fill-only or add-on entry never closes a cycle. Only the next reserve hit does, with or without a fill.",
                         color = cs.textPrimary,
                         fontSize = 14.sp,
-                        lineHeight = 21.sp,
+                        lineHeight = 20.sp,
                         modifier = Modifier.padding(16.dp)
                     )
                 }

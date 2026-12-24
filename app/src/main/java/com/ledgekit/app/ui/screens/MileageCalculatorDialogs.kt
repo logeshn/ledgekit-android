@@ -362,7 +362,7 @@ internal fun LogFuelFillDialog(
                         text = "Enter any two of amount, price and liters. The third fills in automatically.",
                         color = pal.t2,
                         fontSize = 14.sp,
-                        lineHeight = 18.sp
+                        lineHeight = 20.sp
                     )
                 }
 
@@ -1622,14 +1622,14 @@ internal fun MileageKpiCard(
                 text = label,
                 color = pal.t2,
                 fontSize = 11.sp,
-                lineHeight = 14.sp,
+                lineHeight = 16.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = value,
                 color = valueColor,
                 fontSize = 18.sp,
-                lineHeight = 22.sp,
+                lineHeight = 24.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1638,7 +1638,7 @@ internal fun MileageKpiCard(
                 text = sub,
                 color = pal.t3,
                 fontSize = 11.sp,
-                lineHeight = 14.sp,
+                lineHeight = 16.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

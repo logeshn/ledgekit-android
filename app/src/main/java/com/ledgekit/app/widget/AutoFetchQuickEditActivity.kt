@@ -206,7 +206,7 @@ private fun AutoFetchQuickEditOverlay(
                         Text(
                             text = "${item.appLabel} · ${AutoFetchWidgetCommitHelper.formatRelativeTime(item.timestampMillis)}",
                             color = cs.textSecondary,
-                            fontSize = 11.5.sp
+                            fontSize = 12.sp
                         )
                     }
                     Surface(
@@ -308,7 +308,7 @@ private fun AutoFetchQuickEditOverlay(
                                     Text(
                                         text = cat.name,
                                         color = if (selected) Color.White else cs.textPrimary,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Medium,
                                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                                     )
@@ -345,7 +345,7 @@ private fun AutoFetchQuickEditOverlay(
                                     Text(
                                         text = wallet.name,
                                         color = if (selected) Color.White else cs.textPrimary,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Medium,
                                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                                     )

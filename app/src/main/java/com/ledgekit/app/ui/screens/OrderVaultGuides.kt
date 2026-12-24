@@ -228,7 +228,7 @@ private fun VaultGuideStepRow(step: String, title: String, body: String) {
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(body, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, lineHeight = 15.sp)
+            Text(body, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }
 }
@@ -578,7 +578,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                 text = current.whatItDoes,
                                 color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = 12.sp,
-                                lineHeight = 18.sp
+                                lineHeight = 20.sp
                             )
 
                             Surface(

@@ -784,7 +784,7 @@ internal fun EditStatementItemDialog(
                                     color = cs.textPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    lineHeight = 18.sp
+                                    lineHeight = 20.sp
                                 )
                                 Spacer(Modifier.height(3.dp))
                                 Text(

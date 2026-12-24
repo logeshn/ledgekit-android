@@ -116,7 +116,7 @@ internal fun DebtSettingsSheet(
                             "Off · Kept separate from monthly balance and Home"
                         },
                         fontSize = 12.sp,
-                        lineHeight = 18.sp,
+                        lineHeight = 20.sp,
                         color = palette.textSecondary
                     )
                 }
@@ -236,7 +236,7 @@ internal fun DebtSettingsSheet(
                             "Adds records from the file and keeps everything you already have. Duplicates are skipped."
                         },
                         fontSize = 12.sp,
-                        lineHeight = 18.sp,
+                        lineHeight = 20.sp,
                         color = if (replaceMode) palette.err else palette.textSecondary
                     )
                 }

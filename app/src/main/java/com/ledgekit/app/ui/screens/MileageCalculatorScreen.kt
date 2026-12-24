@@ -602,14 +602,14 @@ fun MileageCalculatorScreen(
                                             text = "Common avg",
                                             color = pal.t2,
                                             fontSize = 11.sp,
-                                            lineHeight = 14.sp,
+                                            lineHeight = 16.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
                                             text = summary.averageMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "—",
                                             color = pal.blue,
                                             fontSize = 18.sp,
-                                            lineHeight = 22.sp,
+                                            lineHeight = 24.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -622,7 +622,7 @@ fun MileageCalculatorScreen(
                                             },
                                             color = pal.t3,
                                             fontSize = 11.sp,
-                                            lineHeight = 14.sp,
+                                            lineHeight = 16.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -635,7 +635,7 @@ fun MileageCalculatorScreen(
                                                 text = "OPEN RESERVE CYCLE",
                                                 color = pal.t2,
                                                 fontSize = 10.sp,
-                                                lineHeight = 13.sp,
+                                                lineHeight = 16.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 letterSpacing = 0.4.sp
                                             )
@@ -643,7 +643,7 @@ fun MileageCalculatorScreen(
                                                 text = "${formatINR(summary.openReserveSpend, currencySymbol)} · ${String.format(Locale.US, "%.2f L", summary.openReserveLiters)}",
                                                 color = pal.t1,
                                                 fontSize = 14.sp,
-                                                lineHeight = 19.sp,
+                                                lineHeight = 20.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -653,7 +653,7 @@ fun MileageCalculatorScreen(
                                                     ?: "pooled in current cycle",
                                                 color = pal.t3,
                                                 fontSize = 11.sp,
-                                                lineHeight = 14.sp,
+                                                lineHeight = 16.sp,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -787,7 +787,7 @@ fun MileageCalculatorScreen(
                                         text = "Tap '+ Log Fill-Up' below whenever you refuel. Mark Reserve fills when your vehicle hits reserve—partial fills in between pool automatically into the cycle.",
                                         color = pal.t2,
                                         fontSize = 12.sp,
-                                        lineHeight = 18.sp
+                                        lineHeight = 20.sp
                                     )
                                 }
                             }
@@ -842,7 +842,7 @@ fun MileageCalculatorScreen(
                                                 text = if (e.odometerKm > 0.0) "${formatKm(e.odometerKm)} km" else "Odo skipped",
                                                 color = if (e.odometerKm > 0.0) pal.t1 else pal.t2,
                                                 fontSize = 14.sp,
-                                                lineHeight = 18.sp,
+                                                lineHeight = 20.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                             if (m.mileageKmPerL != null) {
@@ -854,7 +854,7 @@ fun MileageCalculatorScreen(
                                                         text = String.format(Locale.US, "%.1f km/L", m.mileageKmPerL),
                                                         color = pal.ok,
                                                         fontSize = 11.sp,
-                                                        lineHeight = 14.sp,
+                                                        lineHeight = 16.sp,
                                                         fontWeight = FontWeight.SemiBold,
                                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                                     )
@@ -870,7 +870,7 @@ fun MileageCalculatorScreen(
                                                             text = "Pooled (Reserve)",
                                                             color = pal.amb,
                                                             fontSize = 10.sp,
-                                                            lineHeight = 13.sp,
+                                                            lineHeight = 16.sp,
                                                             fontWeight = FontWeight.SemiBold,
                                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                                         )
@@ -885,7 +885,7 @@ fun MileageCalculatorScreen(
                                                             text = m.calculationMethod.ifBlank { "Reserve" },
                                                             color = pal.ok,
                                                             fontSize = 10.sp,
-                                                            lineHeight = 13.sp,
+                                                            lineHeight = 16.sp,
                                                             fontWeight = FontWeight.SemiBold,
                                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                                         )
@@ -900,7 +900,7 @@ fun MileageCalculatorScreen(
                                                             text = m.calculationMethod.ifBlank { "Full Tank" },
                                                             color = pal.ok,
                                                             fontSize = 10.sp,
-                                                            lineHeight = 13.sp,
+                                                            lineHeight = 16.sp,
                                                             fontWeight = FontWeight.SemiBold,
                                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                                         )
@@ -915,7 +915,7 @@ fun MileageCalculatorScreen(
                                                             text = "Partial",
                                                             color = pal.amb,
                                                             fontSize = 10.sp,
-                                                            lineHeight = 13.sp,
+                                                            lineHeight = 16.sp,
                                                             fontWeight = FontWeight.SemiBold,
                                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                                         )
@@ -931,7 +931,7 @@ fun MileageCalculatorScreen(
                                                         text = e.tripName,
                                                         color = pal.ptx,
                                                         fontSize = 10.sp,
-                                                        lineHeight = 13.sp,
+                                                        lineHeight = 16.sp,
                                                         fontWeight = FontWeight.SemiBold,
                                                         maxLines = 1,
                                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
@@ -947,7 +947,7 @@ fun MileageCalculatorScreen(
                                                         text = "Adapted",
                                                         color = pal.t2,
                                                         fontSize = 10.sp,
-                                                        lineHeight = 13.sp,
+                                                        lineHeight = 16.sp,
                                                         fontWeight = FontWeight.SemiBold,
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                     )
@@ -972,7 +972,7 @@ fun MileageCalculatorScreen(
                                             },
                                             color = pal.t2,
                                             fontSize = 11.sp,
-                                            lineHeight = 15.sp
+                                            lineHeight = 16.sp
                                         )
                                         if (m.mileageKmPerL != null && m.cycleDistanceKm != null && m.cycleLiters != null && m.cycleLiters > 0.0) {
                                             Text(
@@ -985,7 +985,7 @@ fun MileageCalculatorScreen(
                                                 ),
                                                 color = pal.t1,
                                                 fontSize = 11.sp,
-                                                lineHeight = 15.sp,
+                                                lineHeight = 16.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -995,7 +995,7 @@ fun MileageCalculatorScreen(
                                                 if (e.note.isNotBlank()) " · ${e.note}" else "",
                                             color = pal.t3,
                                             fontSize = 11.sp,
-                                            lineHeight = 15.sp,
+                                            lineHeight = 16.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )

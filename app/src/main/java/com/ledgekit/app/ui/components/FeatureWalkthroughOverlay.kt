@@ -165,7 +165,7 @@ fun FeatureWalkthroughDialog(
                             text = screenPurpose,
                             color = cs.textSecondary,
                             fontSize = 12.sp,
-                            lineHeight = 17.sp
+                            lineHeight = 16.sp
                         )
                     }
                 }
@@ -280,7 +280,7 @@ fun FeatureWalkthroughDialog(
                                             text = step.whyItExists,
                                             color = cs.textSecondary,
                                             fontSize = 14.sp,
-                                            lineHeight = 19.sp
+                                            lineHeight = 20.sp
                                         )
                                     }
 
@@ -304,7 +304,7 @@ fun FeatureWalkthroughDialog(
                                                 text = step.howToUse,
                                                 color = cs.textSecondary,
                                                 fontSize = 12.sp,
-                                                lineHeight = 18.sp
+                                                lineHeight = 20.sp
                                             )
                                         }
                                     }
@@ -429,7 +429,7 @@ fun FeatureWalkthroughDialog(
                                         text = step.whyItExists,
                                         color = cs.textSecondary,
                                         fontSize = 12.sp,
-                                        lineHeight = 17.sp
+                                        lineHeight = 16.sp
                                     )
                                     Text(
                                         text = "Tip: ${step.howToUse}",
