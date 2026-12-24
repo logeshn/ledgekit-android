@@ -50,7 +50,8 @@ internal fun OrderVaultActionRequiredSheet(
     ModalBottomSheet(
         onDismissRequest = { onDismiss() },
         shape = RoundedCornerShape(topStart = D3Radii.Sheet, topEnd = D3Radii.Sheet),
-        containerColor = LedgeKitDesign.colors.surfacePrimary
+        containerColor = LedgeKitDesign.colors.surfacePrimary,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = LedgeKitDesign.colors.borderTertiary) }
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
