@@ -1204,6 +1204,7 @@ private fun MileageTrendBarChart(laps: List<ReserveLabLap>) {
         return
     }
     val maxVal = max(10.0, laps.maxOf { it.mileageKmPerL } * 1.15)
+    val excludedBarColor = LedgeKitDesign.colors.borderError
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Canvas(
             modifier = Modifier
@@ -1221,7 +1222,7 @@ private fun MileageTrendBarChart(laps: List<ReserveLabLap>) {
                 val x = idx * slotW + (slotW - barW) / 2f
                 val y = chartH - barH
                 val barColor = when {
-                    lap.isExcluded -> LedgeKitDesign.colors.borderError
+                    lap.isExcluded -> excludedBarColor
                     lap.terrainTag == LapTerrainTag.HILL -> LabHillAmber
                     lap.routeTag == LapRouteTag.HIGHWAY -> LabHighwayGreen
                     else -> HeroGradMid
@@ -1507,6 +1508,8 @@ private fun TimelineOpenCycleRow(
     } else {
         "Current cycle · waiting for fuel & next reserve"
     }
+    val openDotColor = LedgeKitDesign.colors.textSecondary
+    val openLineColor = LedgeKitDesign.colors.textTertiary
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1522,7 +1525,7 @@ private fun TimelineOpenCycleRow(
             val r = 6.dp.toPx()
             val cy = r + 2.dp.toPx()
             drawCircle(
-                color = LedgeKitDesign.colors.textSecondary,
+                color = openDotColor,
                 radius = r,
                 center = Offset(cx, cy),
                 style = Stroke(
@@ -1531,7 +1534,7 @@ private fun TimelineOpenCycleRow(
                 )
             )
             drawLine(
-                color = LedgeKitDesign.colors.textTertiary,
+                color = openLineColor,
                 start = Offset(cx, cy + r + 2.dp.toPx()),
                 end = Offset(cx, size.height),
                 strokeWidth = 3.dp.toPx(),
@@ -1576,6 +1579,7 @@ private fun TimelineEventRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Continuous 14dp timeline rail
+        val topLineColor = if (isTopLineDashed) LedgeKitDesign.colors.textTertiary else LedgeKitDesign.colors.actionPrimary
         Canvas(
             modifier = Modifier
                 .width(14.dp)
@@ -1588,7 +1592,7 @@ private fun TimelineEventRow(
 
             if (hasLineAbove) {
                 drawLine(
-                    color = if (isTopLineDashed) LedgeKitDesign.colors.textTertiary else LedgeKitDesign.colors.actionPrimary,
+                    color = topLineColor,
                     start = Offset(cx, 0f),
                     end = Offset(cx, (dotCenterY - dotRadius).coerceAtLeast(0f)),
                     strokeWidth = lineW,
