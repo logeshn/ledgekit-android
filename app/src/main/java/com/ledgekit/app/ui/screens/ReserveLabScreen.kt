@@ -59,6 +59,7 @@ import com.ledgekit.app.data.VehicleMileageSummary
 import com.ledgekit.app.data.VehicleProfile
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -131,7 +132,7 @@ internal fun FuelLogReserveHeroBanner(
                     color = Color.White.copy(alpha = 0.80f),
                     fontSize = LedgeKitTextStyles.Micro.fontSize,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.6.sp,
+                    letterSpacing = LedgeKitLetterSpacing.Wider,
                     maxLines = 1
                 )
                 Box(
@@ -160,7 +161,7 @@ internal fun FuelLogReserveHeroBanner(
                     color = Color.White,
                     fontSize = LedgeKitTextStyles.Heading5.fontSize,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.5).sp,
+                    letterSpacing = LedgeKitLetterSpacing.Tight,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -220,7 +221,7 @@ private fun HeroMiniStatCard(
             color = Color.White.copy(alpha = 0.68f),
             fontSize = LedgeKitTextStyles.MicroXs.fontSize,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.6.sp,
+            letterSpacing = LedgeKitLetterSpacing.Wider,
             maxLines = 1
         )
         Text(
@@ -284,7 +285,7 @@ internal fun ExpectedReserveHeroBanner(
                         color = Color.White.copy(alpha = 0.80f),
                         fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.6.sp,
+                        letterSpacing = LedgeKitLetterSpacing.Wider,
                         maxLines = 1
                     )
                     Row(
@@ -323,7 +324,7 @@ internal fun ExpectedReserveHeroBanner(
                         color = Color.White,
                         fontSize = LedgeKitTextStyles.Heading5.fontSize,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.5).sp,
+                        letterSpacing = LedgeKitLetterSpacing.Tight,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -441,7 +442,7 @@ internal fun ExpectedReserveHeroBanner(
                         color = Color.White.copy(alpha = 0.72f),
                         fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.7.sp
+                        letterSpacing = LedgeKitLetterSpacing.Wider
                     )
                     Box(
                         modifier = Modifier
@@ -454,7 +455,7 @@ internal fun ExpectedReserveHeroBanner(
                             color = Color.White.copy(alpha = 0.80f),
                             fontSize = LedgeKitTextStyles.MicroXs.fontSize,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.5.sp
+                            letterSpacing = LedgeKitLetterSpacing.Wide
                         )
                     }
                 }
@@ -622,7 +623,7 @@ internal fun ReserveLabTabContent(
                         color = if (autoSyncFuelLog) pal.ok else pal.amb,
                         fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.5.sp
+                        letterSpacing = LedgeKitLetterSpacing.Wide
                     )
                 }
             }
@@ -701,7 +702,7 @@ internal fun ReserveLabTabContent(
                                     color = pal.t1,
                                     fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.6.sp
+                                    letterSpacing = LedgeKitLetterSpacing.Wider
                                 )
                                 Text(
                                     text = summary.baselineMode.subtitle,

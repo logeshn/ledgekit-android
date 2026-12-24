@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import androidx.compose.foundation.BorderStroke
@@ -58,7 +59,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.BillCycle
 import com.ledgekit.app.data.BillTag
 import com.ledgekit.app.data.DateTimeFormatters
@@ -151,7 +151,7 @@ internal fun AddOrEditBillSheet(
                     color = p.inkPrimary,
                     fontSize = LedgeKitTextStyles.Title1.fontSize,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.2).sp
+                    letterSpacing = LedgeKitLetterSpacing.Snug
                 )
                 Surface(
                     shape = CircleShape,
@@ -238,7 +238,7 @@ internal fun AddOrEditBillSheet(
                                         color = p.inkPrimary,
                                         fontSize = LedgeKitTextStyles.Heading2.fontSize,
                                         fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = (-1.5).sp,
+                                        letterSpacing = LedgeKitLetterSpacing.Tighter,
                                         textAlign = TextAlign.Center,
                                         fontFeatureSettings = "tnum"
                                     ),
@@ -251,7 +251,7 @@ internal fun AddOrEditBillSheet(
                                                     color = p.inkSubtle,
                                                     fontSize = LedgeKitTextStyles.Heading2.fontSize,
                                                     fontWeight = FontWeight.SemiBold,
-                                                    letterSpacing = (-1.5).sp
+                                                    letterSpacing = LedgeKitLetterSpacing.Tighter
                                                 )
                                             }
                                             inner()
@@ -362,7 +362,7 @@ internal fun AddOrEditBillSheet(
                             color = p.inkMuted,
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.4.sp
+                            letterSpacing = LedgeKitLetterSpacing.Wide
                         )
 
                         Row(
@@ -463,7 +463,7 @@ internal fun AddOrEditBillSheet(
                                 color = p.inkMuted,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.4.sp
+                                letterSpacing = LedgeKitLetterSpacing.Wide
                             )
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -504,7 +504,7 @@ internal fun AddOrEditBillSheet(
                             color = p.inkMuted,
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.4.sp
+                            letterSpacing = LedgeKitLetterSpacing.Wide
                         )
 
                         Row(
@@ -619,7 +619,7 @@ internal fun AddOrEditBillSheet(
                             color = p.inkMuted,
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.4.sp
+                            letterSpacing = LedgeKitLetterSpacing.Wide
                         )
                         PrototypeOutlinedInput(
                             value = note,

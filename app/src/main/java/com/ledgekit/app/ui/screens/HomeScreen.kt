@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.BudgetRolloverEngine
 import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.Money
@@ -50,6 +49,7 @@ import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.components.TactileChunkedProgressBar
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -355,7 +355,7 @@ fun HomeScreen(
                             text = if (displayName.isNotBlank()) displayName else "LedgeKit",
                             fontSize = LedgeKitTextStyles.Title1.fontSize,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.3).sp,
+                            letterSpacing = LedgeKitLetterSpacing.Snug,
                             lineHeight = LedgeKitTextStyles.Body3.lineHeight,
                             color = palette.txPrimary,
                             maxLines = 1,
@@ -572,7 +572,7 @@ fun HomeScreen(
                                     style = LedgeKitTextStyles.Heading4.copy(
                                         fontSize = LedgeKitTextStyles.Heading4.fontSize,
                                         fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = (-0.6).sp
+                                        letterSpacing = LedgeKitLetterSpacing.Tight
                                     )
                                 )
                                 Text(

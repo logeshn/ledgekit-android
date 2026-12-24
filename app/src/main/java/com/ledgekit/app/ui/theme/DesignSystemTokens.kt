@@ -354,6 +354,16 @@ object LedgeKitTextStyles {
  * Weighted deceleration motion tokens: cubic-bezier(0.22, 1, 0.36, 1).
  * 500ms for layout/position changes, 300ms for state/color/opacity shifts.
  */
+object LedgeKitLetterSpacing {
+    val Tighter = (-1.2).sp
+    val Tight = (-0.5).sp
+    val Snug = (-0.2).sp
+    val Normal = 0.sp
+    val Wide = 0.4.sp
+    val Wider = 0.6.sp
+    val Widest = 1.2.sp
+}
+
 object LedgeKitMotion {
     val EaseOutExpo = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     const val DurationLayout: Int = 500

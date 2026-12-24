@@ -46,6 +46,7 @@ import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.formatDateOnly
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
@@ -102,7 +103,7 @@ internal fun AddTransactionTopBar(
             color = ink,
             fontSize = LedgeKitTextStyles.Title1.fontSize,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.2).sp,
+            letterSpacing = LedgeKitLetterSpacing.Snug,
             modifier = Modifier.weight(1f)
         )
         when {
@@ -275,7 +276,7 @@ internal fun AddTransactionHeroCard(
                         color = ink,
                         fontSize = amountSize,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-1.5).sp,
+                        letterSpacing = LedgeKitLetterSpacing.Tighter,
                         maxLines = 1,
                         softWrap = false,
                         textAlign = TextAlign.Center,

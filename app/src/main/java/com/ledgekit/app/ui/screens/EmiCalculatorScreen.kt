@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import com.ledgekit.app.ui.theme.CoreColors
@@ -59,7 +60,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.EmiCalculationResult
 import com.ledgekit.app.data.EmiCalculatorEngine
 import com.ledgekit.app.data.EmiMode
@@ -146,7 +146,7 @@ fun EmiCalculatorScreen(
                     color = p.inkPrimary,
                     fontSize = LedgeKitTextStyles.Title1.fontSize,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.2).sp
+                    letterSpacing = LedgeKitLetterSpacing.Snug
                 )
             }
 
@@ -211,7 +211,7 @@ fun EmiCalculatorScreen(
                         color = p.inkMuted,
                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.4.sp
+                        letterSpacing = LedgeKitLetterSpacing.Wide
                     )
 
                     // Big underlined amount field
@@ -244,7 +244,7 @@ fun EmiCalculatorScreen(
                                     color = p.inkPrimary,
                                     fontSize = LedgeKitTextStyles.Heading2.fontSize,
                                     fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = (-1.5).sp,
+                                    letterSpacing = LedgeKitLetterSpacing.Tighter,
                                     fontFeatureSettings = "tnum"
                                 ),
                                 modifier = Modifier
@@ -258,7 +258,7 @@ fun EmiCalculatorScreen(
                                                 color = p.inkSubtle,
                                                 fontSize = LedgeKitTextStyles.Heading2.fontSize,
                                                 fontWeight = FontWeight.SemiBold,
-                                                letterSpacing = (-1.5).sp
+                                                letterSpacing = LedgeKitLetterSpacing.Tighter
                                             )
                                         }
                                         inner()
@@ -327,7 +327,7 @@ fun EmiCalculatorScreen(
                                 color = p.inkMuted,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.4.sp
+                                letterSpacing = LedgeKitLetterSpacing.Wide
                             )
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -657,14 +657,14 @@ private fun EmiHeroResultCard(
                     color = Color.White,
                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.4.sp
+                    letterSpacing = LedgeKitLetterSpacing.Wide
                 )
                 Text(
                     text = EmiCalculatorEngine.formatMoneyPaise(headPaise, currencySymbol),
                     color = Color.White,
                     fontSize = LedgeKitTextStyles.Heading3.fontSize,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-1).sp,
+                    letterSpacing = LedgeKitLetterSpacing.Tighter,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )
             }

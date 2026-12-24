@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import androidx.compose.foundation.BorderStroke
@@ -55,7 +56,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.DebtEntryKind
 import com.ledgekit.app.data.DebtManagerStore
@@ -141,7 +141,7 @@ internal fun DebtSettingsSheet(
                     text = "BACKUP",
                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.6.sp,
+                    letterSpacing = LedgeKitLetterSpacing.Wider,
                     color = palette.textSecondary
                 )
                 OutlinedButton(
@@ -170,7 +170,7 @@ internal fun DebtSettingsSheet(
                     text = "IMPORT",
                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.6.sp,
+                    letterSpacing = LedgeKitLetterSpacing.Wider,
                     color = palette.textSecondary
                 )
                 Row(
@@ -456,7 +456,7 @@ internal fun DebtPersonHistorySheet(
                     text = "ENTRIES",
                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.6.sp,
+                    letterSpacing = LedgeKitLetterSpacing.Wider,
                     color = palette.textSecondary
                 )
                 LazyColumn(

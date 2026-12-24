@@ -35,7 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
@@ -52,6 +51,7 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 import com.ledgekit.app.data.DateTimeFormatters
@@ -424,7 +424,7 @@ fun CalendarScreen(
                                 color = limeInk,
                                 fontSize = LedgeKitTextStyles.Heading5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
-                                letterSpacing = (-0.5).sp
+                                letterSpacing = LedgeKitLetterSpacing.Tight
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,

@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import androidx.compose.ui.res.stringResource
@@ -34,7 +35,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.FuelEntryMetrics
@@ -639,7 +639,7 @@ fun MileageCalculatorScreen(
                                                 fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                                                 lineHeight = LedgeKitTextStyles.Caption5.lineHeight,
                                                 fontWeight = FontWeight.SemiBold,
-                                                letterSpacing = 0.4.sp
+                                                letterSpacing = LedgeKitLetterSpacing.Wide
                                             )
                                             Text(
                                                 text = "${formatINR(summary.openReserveSpend, currencySymbol)} · ${String.format(Locale.US, "%.2f L", summary.openReserveLiters)}",

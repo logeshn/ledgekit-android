@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
@@ -47,6 +46,7 @@ import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 
@@ -170,7 +170,7 @@ internal fun HomeWalletStrip(
                         style = LedgeKitTextStyles.Body1.copy(
                             fontSize = LedgeKitTextStyles.Title2.fontSize,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.4).sp
+                            letterSpacing = LedgeKitLetterSpacing.Tight
                         )
                     )
                     Text(
@@ -253,7 +253,7 @@ internal fun HomeWalletStrip(
                         style = LedgeKitTextStyles.Body1.copy(
                             fontSize = LedgeKitTextStyles.Title2.fontSize,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.4).sp
+                            letterSpacing = LedgeKitLetterSpacing.Tight
                         )
                     )
                     Text(

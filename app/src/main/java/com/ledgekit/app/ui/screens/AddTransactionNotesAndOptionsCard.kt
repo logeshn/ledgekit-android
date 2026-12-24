@@ -52,7 +52,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.BudgetEnhancementsStore
 import com.ledgekit.app.data.ReceiptAttachmentStore
 import com.ledgekit.app.data.TransactionTagEngine
@@ -61,6 +60,7 @@ import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 @Composable
@@ -72,7 +72,7 @@ private fun SectionUpperLabel(text: String) {
         color = muted,
         fontSize = LedgeKitTextStyles.Caption5.fontSize,
         fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.4.sp
+        letterSpacing = LedgeKitLetterSpacing.Wide
     )
 }
 

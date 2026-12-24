@@ -49,6 +49,7 @@ import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 
@@ -110,7 +111,7 @@ internal fun OverviewSpendCompositionCard(
                         color = cs.textPrimary,
                         fontSize = LedgeKitTextStyles.Heading5.fontSize,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.5).sp
+                        letterSpacing = LedgeKitLetterSpacing.Tight
                     )
                 }
                 Column(

@@ -50,6 +50,7 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 
@@ -149,7 +150,7 @@ internal fun AddTransactionCategoryPicker(
                 color = ink,
                 fontSize = LedgeKitTextStyles.Title1.fontSize,
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.2).sp,
+                letterSpacing = LedgeKitLetterSpacing.Snug,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -203,7 +204,7 @@ internal fun AddTransactionCategoryPicker(
                         color = muted,
                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.4.sp
+                        letterSpacing = LedgeKitLetterSpacing.Wide
                     )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -260,7 +261,7 @@ internal fun AddTransactionCategoryPicker(
                         color = muted,
                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.4.sp
+                        letterSpacing = LedgeKitLetterSpacing.Wide
                     )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -316,7 +317,7 @@ internal fun AddTransactionCategoryPicker(
                     color = muted,
                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.4.sp
+                    letterSpacing = LedgeKitLetterSpacing.Wide
                 )
                 matchingParents.forEach { parent ->
                     val kids = childrenByParent[parent.id].orEmpty()

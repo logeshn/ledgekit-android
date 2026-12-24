@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import kotlin.math.roundToLong
@@ -77,7 +78,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.ledgekit.app.data.DebtEntryKind
 import com.ledgekit.app.data.DebtManagerStore
@@ -434,7 +434,7 @@ internal fun AddDebtRecordSheet(
                         text = "AMOUNT",
                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.6.sp,
+                        letterSpacing = LedgeKitLetterSpacing.Wider,
                         color = palette.textSecondary
                     )
                     Surface(
@@ -530,7 +530,7 @@ internal fun AddDebtRecordSheet(
                             text = "PERSON",
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.6.sp,
+                            letterSpacing = LedgeKitLetterSpacing.Wider,
                             color = palette.textSecondary
                         )
                         OutlinedTextField(
@@ -586,7 +586,7 @@ internal fun AddDebtRecordSheet(
                                             text = "PHONE CONTACTS & RECENT (${dropdownSuggestions.size})",
                                             fontSize = LedgeKitTextStyles.Micro.fontSize,
                                             fontWeight = FontWeight.SemiBold,
-                                            letterSpacing = 0.5.sp,
+                                            letterSpacing = LedgeKitLetterSpacing.Wide,
                                             color = palette.muted
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -766,7 +766,7 @@ internal fun AddDebtRecordSheet(
                                     text = "PHONE (OPTIONAL)",
                                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.6.sp,
+                                    letterSpacing = LedgeKitLetterSpacing.Wider,
                                     color = palette.textSecondary
                                 )
                                 OutlinedTextField(
@@ -804,7 +804,7 @@ internal fun AddDebtRecordSheet(
                         text = "NOTE OR REASON",
                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.6.sp,
+                        letterSpacing = LedgeKitLetterSpacing.Wider,
                         color = palette.textSecondary
                     )
                     OutlinedTextField(
@@ -832,7 +832,7 @@ internal fun AddDebtRecordSheet(
                             text = "WALLET (EXPENSE TRACKER ON)",
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.6.sp,
+                            letterSpacing = LedgeKitLetterSpacing.Wider,
                             color = palette.textSecondary
                         )
                         Row(
@@ -1085,7 +1085,7 @@ internal fun DebtSettlementSheet(
                     text = "SETTLEMENT AMOUNT",
                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.6.sp,
+                    letterSpacing = LedgeKitLetterSpacing.Wider,
                     color = palette.textSecondary
                 )
                 Surface(
@@ -1316,7 +1316,7 @@ private fun DebtDatePickerField(
                 text = "DATE & TIME",
                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.6.sp,
+                letterSpacing = LedgeKitLetterSpacing.Wider,
                 color = palette.textSecondary
             )
             Text(

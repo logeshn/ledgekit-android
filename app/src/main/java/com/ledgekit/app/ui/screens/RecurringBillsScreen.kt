@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import com.ledgekit.app.ui.theme.CoreColors
@@ -69,7 +70,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.BillCycle
 import com.ledgekit.app.data.BillTag
 import com.ledgekit.app.data.CategoryEntity
@@ -278,7 +278,7 @@ fun RecurringBillsScreen(
                         color = p.inkPrimary,
                         fontSize = LedgeKitTextStyles.Title1.fontSize,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.2).sp,
+                        letterSpacing = LedgeKitLetterSpacing.Snug,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -337,14 +337,14 @@ fun RecurringBillsScreen(
                             color = Color.White,
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.4.sp
+                            letterSpacing = LedgeKitLetterSpacing.Wide
                         )
                         Text(
                             text = "$defaultCurrencySymbol${String.format(Locale.US, "%.0f", monthlyTotal)}",
                             color = Color.White,
                             fontSize = LedgeKitTextStyles.Heading2.fontSize,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-1).sp,
+                            letterSpacing = LedgeKitLetterSpacing.Tighter,
                             style = TextStyle(fontFeatureSettings = "tnum")
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -579,7 +579,7 @@ fun RecurringBillsScreen(
                                 color = p.inkMuted,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.4.sp,
+                                letterSpacing = LedgeKitLetterSpacing.Wide,
                                 modifier = Modifier.padding(start = 4.dp, top = 4.dp)
                             )
                         }
