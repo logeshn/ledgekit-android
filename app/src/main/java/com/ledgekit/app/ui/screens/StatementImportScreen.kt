@@ -59,7 +59,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.AssociatedTitleEntity
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.GmailTransactionReader
@@ -82,6 +81,7 @@ import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.UpiNotificationCaptureStore
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -515,7 +515,7 @@ fun StatementImportScreen(
                         Text(
                             text = "Extract",
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 18.sp,
+                            fontSize = LedgeKitTextStyles.Title2.fontSize,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -556,7 +556,7 @@ fun StatementImportScreen(
                                 )
                                 Text(
                                     text = "On-device",
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     color = LedgeKitDesign.colors.textSecondary
                                 )
@@ -628,7 +628,7 @@ fun StatementImportScreen(
                             Text(
                                 text = "${selectedItems.size} selected",
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp
+                                fontSize = LedgeKitTextStyles.Body6.fontSize
                             )
                             Text(
                                 text = "Total: ${Money.format(Money.fromPaise(selectedTotalPaise), currencySym)}",

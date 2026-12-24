@@ -44,12 +44,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
@@ -118,7 +118,7 @@ internal fun StatementExportOptionsDialog(
             Text(
                 text = "Statement Export Options",
                 color = cs.textPrimary,
-                fontSize = 20.sp,
+                fontSize = LedgeKitTextStyles.Title1.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
 
@@ -127,7 +127,7 @@ internal fun StatementExportOptionsDialog(
                 Text(
                     text = "Statement month",
                     color = cs.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
                 Surface(
@@ -147,7 +147,7 @@ internal fun StatementExportOptionsDialog(
                         Text(
                             text = ymLabel,
                             color = cs.textPrimary,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         IconButton(
@@ -166,7 +166,7 @@ internal fun StatementExportOptionsDialog(
                     Text(
                         text = "Account",
                         color = cs.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(
@@ -195,7 +195,7 @@ internal fun StatementExportOptionsDialog(
                     Text(
                         text = "Filter by #tag (optional)",
                         color = cs.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     FlowRow(
@@ -228,13 +228,13 @@ internal fun StatementExportOptionsDialog(
                     Text(
                         text = "Include transfers",
                         color = cs.textPrimary,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Turn off for a pure income & expense statement",
                         color = cs.textSecondary,
-                        fontSize = 12.sp
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize
                     )
                 }
                 Switch(
@@ -302,7 +302,7 @@ private fun ExportOptionPill(
         Text(
             text = label,
             color = if (selected) cs.textInfo else cs.textSecondary,
-            fontSize = 12.sp,
+            fontSize = LedgeKitTextStyles.Caption5.fontSize,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
         )

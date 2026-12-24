@@ -76,6 +76,7 @@ import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
@@ -143,7 +144,7 @@ internal fun CategoryManagerContent(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search categories...", fontSize = 14.sp) },
+                placeholder = { Text("Search categories...", fontSize = LedgeKitTextStyles.Body6.fontSize) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -191,7 +192,7 @@ internal fun CategoryManagerContent(
                     FilterChip(
                         selected = typeFilter == f,
                         onClick = { typeFilter = f },
-                        label = { Text(f.label, fontSize = 12.sp) }
+                        label = { Text(f.label, fontSize = LedgeKitTextStyles.Caption5.fontSize) }
                     )
                 }
             }
@@ -203,7 +204,7 @@ internal fun CategoryManagerContent(
             ) {
                 Icon(Icons.AutoMirrored.Filled.MergeType, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Merge", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Merge", fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -222,7 +223,7 @@ internal fun CategoryManagerContent(
                     Text("No matching categories", fontWeight = FontWeight.SemiBold, color = cs.textPrimary)
                     Text(
                         "Tap + to add a main category or subcategory with custom emojis.",
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         color = cs.textSecondary
                     )
                 }
@@ -304,14 +305,14 @@ internal fun CategoryManagerContent(
                                         text = parent.name,
                                         color = cs.textPrimary,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = "${if (parent.isIncome) "Income" else "Expense"} • $totalTxCount ${if (totalTxCount == 1) "transaction" else "transactions"}",
                                         color = cs.textSecondary,
-                                        fontSize = 12.sp
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize
                                     )
                                 }
 
@@ -395,7 +396,7 @@ internal fun CategoryManagerContent(
                                             Text(
                                                 text = sub.name,
                                                 color = cs.textPrimary,
-                                                fontSize = 12.sp,
+                                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                 fontWeight = FontWeight.Medium,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -430,7 +431,7 @@ internal fun CategoryManagerContent(
                                             Text(
                                                 text = "Subcategory",
                                                 color = cs.textSecondary,
-                                                fontSize = 12.sp
+                                                fontSize = LedgeKitTextStyles.Caption5.fontSize
                                             )
                                         }
                                     }
@@ -569,7 +570,7 @@ internal fun AddEditCategoryDialog(
                             else -> "Add Category"
                         },
                         color = cs.textPrimary,
-                        fontSize = 20.sp,
+                        fontSize = LedgeKitTextStyles.Title1.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -620,7 +621,7 @@ internal fun AddEditCategoryDialog(
                                     Text(
                                         text = label,
                                         color = if (selected) Color.White else cs.textSecondary,
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -669,7 +670,7 @@ internal fun AddEditCategoryDialog(
                     Text(
                         text = "Badge Color",
                         color = cs.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -721,7 +722,7 @@ internal fun AddEditCategoryDialog(
                             Text(
                                 text = "Main Category",
                                 color = cs.textPrimary,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = if (!isSubcategory) FontWeight.SemiBold else FontWeight.Medium
                             )
                         }
@@ -751,7 +752,7 @@ internal fun AddEditCategoryDialog(
                             Text(
                                 text = if (matchingParents.isEmpty()) "Subcategory (add a main category first)" else "Subcategory",
                                 color = if (matchingParents.isEmpty()) cs.textTertiary else cs.textPrimary,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = if (isSubcategory) FontWeight.SemiBold else FontWeight.Medium
                             )
                         }
@@ -779,7 +780,7 @@ internal fun AddEditCategoryDialog(
                         Text(
                             text = "Parent Category",
                             color = cs.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         if (selectedParent != null) {
@@ -812,7 +813,7 @@ internal fun AddEditCategoryDialog(
                                         Text(
                                             text = selectedParent.name,
                                             color = cs.textPrimary,
-                                            fontSize = 14.sp,
+                                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -825,7 +826,7 @@ internal fun AddEditCategoryDialog(
                             OutlinedTextField(
                                 value = parentQuery,
                                 onValueChange = { parentQuery = it },
-                                placeholder = { Text("Search parent category...", fontSize = 12.sp) },
+                                placeholder = { Text("Search parent category...", fontSize = LedgeKitTextStyles.Caption5.fontSize) },
                                 leadingIcon = {
                                     Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp))
                                 },
@@ -854,7 +855,7 @@ internal fun AddEditCategoryDialog(
                                 Text(
                                     text = "No parent category matches \"$parentQuery\"",
                                     color = cs.textSecondary,
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     modifier = Modifier.padding(12.dp)
                                 )
                             } else {
@@ -896,7 +897,7 @@ internal fun AddEditCategoryDialog(
                                                 Text(
                                                     text = p.name,
                                                     color = if (isSel) Color.White else cs.textPrimary,
-                                                    fontSize = 12.sp,
+                                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                     fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
@@ -967,7 +968,7 @@ internal fun AddEditCategoryDialog(
                             initialCategory == null -> "Add Category"
                             else -> "Save Changes"
                         },
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

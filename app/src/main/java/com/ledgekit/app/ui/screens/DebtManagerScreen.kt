@@ -86,6 +86,7 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.ColorSystem
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -310,7 +311,7 @@ fun DebtManagerScreen(
                 title = {
                     Text(
                         text = "Debt manager",
-                        fontSize = 24.sp,
+                        fontSize = LedgeKitTextStyles.Heading5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ink
                     )
@@ -398,7 +399,7 @@ fun DebtManagerScreen(
                                 ) {
                                     Text(
                                         text = label,
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (selected) palette.ink else palette.textSecondary
                                     )
@@ -409,7 +410,7 @@ fun DebtManagerScreen(
                                     ) {
                                         Text(
                                             text = count.toString(),
-                                            fontSize = 12.sp,
+                                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                             fontWeight = FontWeight.SemiBold,
                                             color = if (selected) palette.accentText else palette.textSecondary,
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
@@ -450,13 +451,13 @@ fun DebtManagerScreen(
                                 ) {
                                     Text(
                                         text = title,
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         color = palette.textSecondary
                                     )
                                     Text(
                                         text = amount,
-                                        fontSize = 16.sp,
+                                        fontSize = LedgeKitTextStyles.Body3.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         color = color,
                                         maxLines = 1,
@@ -492,7 +493,7 @@ fun DebtManagerScreen(
                                 Text(
                                     text = "Search person or note",
                                     color = palette.muted,
-                                    fontSize = 14.sp
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize
                                 )
                             },
                             colors = OutlinedTextFieldDefaults.colors(
@@ -526,7 +527,7 @@ fun DebtManagerScreen(
                                 )
                                 Text(
                                     text = if (txSortDesc) "Newest" else "Oldest",
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     color = palette.ink
                                 )
@@ -557,7 +558,7 @@ fun DebtManagerScreen(
                                 ) {
                                     Text(
                                         text = filter.label,
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                         color = if (selected) palette.accentText else palette.textSecondary
                                     )
@@ -576,12 +577,12 @@ fun DebtManagerScreen(
                     ) {
                         Text(
                             text = "${flatTransactions.size} ${if (flatTransactions.size == 1) "entry" else "entries"} · Flat list",
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             color = palette.textSecondary
                         )
                         Text(
                             text = if (txSortDesc) "Date & time ↓" else "Date & time ↑",
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             color = palette.textSecondary
                         )
                     }
@@ -597,7 +598,7 @@ fun DebtManagerScreen(
                         ) {
                             Text(
                                 text = "No matching transactions.",
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 color = palette.textSecondary,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier
@@ -651,7 +652,7 @@ fun DebtManagerScreen(
                         Text(
                             text = "Search person or phone",
                             color = palette.muted,
-                            fontSize = 14.sp
+                            fontSize = LedgeKitTextStyles.Body6.fontSize
                         )
                     },
                     colors = OutlinedTextFieldDefaults.colors(
@@ -695,14 +696,14 @@ fun DebtManagerScreen(
                             ) {
                                 Text(
                                     text = filter.label,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                     color = if (selected) palette.accentText else palette.textSecondary
                                 )
                                 if (filter != DebtFilter.SETTLED || count > 0) {
                                     Text(
                                         text = count.toString(),
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         color = (if (selected) palette.accentText else palette.textSecondary)
                                             .copy(alpha = 0.85f)
                                     )
@@ -728,7 +729,7 @@ fun DebtManagerScreen(
                     ) {
                         Text(
                             text = emptyMsg,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             color = palette.textSecondary,
                             textAlign = TextAlign.Center,
                             modifier = Modifier
@@ -918,7 +919,7 @@ private fun DebtHeroSummaryCard(
             ) {
                 Text(
                     text = "NET DEBT POSITION",
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.6.sp,
                     color = palette.textSecondary
@@ -929,7 +930,7 @@ private fun DebtHeroSummaryCard(
                 ) {
                     Text(
                         text = "$activeCount active",
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.textSecondary,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
@@ -939,7 +940,7 @@ private fun DebtHeroSummaryCard(
 
             Text(
                 text = "$netSign${formatINR(Money.fromPaise(kotlin.math.abs(totals.netPaise)), currencySymbol)}",
-                fontSize = 36.sp,
+                fontSize = LedgeKitTextStyles.Heading3.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 color = netColor,
                 maxLines = 1,
@@ -968,7 +969,7 @@ private fun DebtHeroSummaryCard(
                             )
                             Text(
                                 text = "I gave",
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = palette.ok
                             )
@@ -976,7 +977,7 @@ private fun DebtHeroSummaryCard(
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = formatINR(Money.fromPaise(totals.toReceivePaise), currencySymbol),
-                            fontSize = 20.sp,
+                            fontSize = LedgeKitTextStyles.Title1.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.ink,
                             maxLines = 1,
@@ -985,7 +986,7 @@ private fun DebtHeroSummaryCard(
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = oweMeSub,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             color = palette.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1011,7 +1012,7 @@ private fun DebtHeroSummaryCard(
                             )
                             Text(
                                 text = "I borrowed",
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = palette.err
                             )
@@ -1019,7 +1020,7 @@ private fun DebtHeroSummaryCard(
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = formatINR(Money.fromPaise(totals.toPayPaise), currencySymbol),
-                            fontSize = 20.sp,
+                            fontSize = LedgeKitTextStyles.Title1.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.ink,
                             maxLines = 1,
@@ -1028,7 +1029,7 @@ private fun DebtHeroSummaryCard(
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = iOweSub,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             color = palette.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1091,7 +1092,7 @@ private fun DebtPersonCard(
                 ) {
                     Text(
                         text = debtInitialsFor(person.name),
-                        fontSize = 16.sp,
+                        fontSize = LedgeKitTextStyles.Body3.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White
                     )
@@ -1100,7 +1101,7 @@ private fun DebtPersonCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = person.name,
-                        fontSize = 16.sp,
+                        fontSize = LedgeKitTextStyles.Body3.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ink,
                         maxLines = 1,
@@ -1109,7 +1110,7 @@ private fun DebtPersonCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = subtitle,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         color = palette.textSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -1119,14 +1120,14 @@ private fun DebtPersonCard(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = if (isSettled) "${currencySymbol}0" else formatINR(Money.fromPaise(stats.remainingPaise), currencySymbol),
-                        fontSize = 18.sp,
+                        fontSize = LedgeKitTextStyles.Title2.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = amountColor
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = dirLabel,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         color = palette.textSecondary
                     )
                 }
@@ -1139,12 +1140,12 @@ private fun DebtPersonCard(
                 ) {
                     Text(
                         text = "Settled ${formatINR(Money.fromPaise(stats.settledPaise), currencySymbol)} of ${formatINR(Money.fromPaise(stats.principalPaise), currencySymbol)}",
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         color = palette.textSecondary
                     )
                     Text(
                         text = "${stats.progressPct}%",
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ink
                     )
@@ -1180,7 +1181,7 @@ private fun DebtPersonCard(
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(5.dp))
-                        Text("Settle", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text("Settle", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
                 OutlinedButton(
@@ -1195,7 +1196,7 @@ private fun DebtPersonCard(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Entry", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text("Entry", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
                 OutlinedButton(
                     onClick = onOpenDetail,
@@ -1209,7 +1210,7 @@ private fun DebtPersonCard(
                 ) {
                     Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("History", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text("History", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }
@@ -1308,7 +1309,7 @@ private fun DebtFlatTransactionRow(
             ) {
                 Text(
                     text = person.name,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     color = palette.ink,
                     maxLines = 1,
@@ -1330,7 +1331,7 @@ private fun DebtFlatTransactionRow(
             }
             Text(
                 text = subText,
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 color = palette.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1342,14 +1343,14 @@ private fun DebtFlatTransactionRow(
         ) {
             Text(
                 text = "$sign${formatINR(Money.fromPaise(entry.amountPaise), currencySymbol)}",
-                fontSize = 16.sp,
+                fontSize = LedgeKitTextStyles.Body3.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 color = amtColor,
                 maxLines = 1
             )
             Text(
                 text = timeText,
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 color = palette.muted,
                 maxLines = 1
             )

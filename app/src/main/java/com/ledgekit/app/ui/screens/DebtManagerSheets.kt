@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -91,7 +93,7 @@ internal fun DebtSettingsSheet(
         ) {
             Text(
                 text = "Debt settings",
-                fontSize = 24.sp,
+                fontSize = LedgeKitTextStyles.Heading5.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 color = palette.ink
             )
@@ -104,7 +106,7 @@ internal fun DebtSettingsSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Include in Expense Tracker",
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ink
                     )
@@ -115,7 +117,7 @@ internal fun DebtSettingsSheet(
                         } else {
                             "Off · Kept separate from monthly balance and Home"
                         },
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         lineHeight = 20.sp,
                         color = palette.textSecondary
                     )
@@ -137,7 +139,7 @@ internal fun DebtSettingsSheet(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "BACKUP",
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.6.sp,
                     color = palette.textSecondary
@@ -158,7 +160,7 @@ internal fun DebtSettingsSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Text("Export all debts", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Export all debts", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -166,7 +168,7 @@ internal fun DebtSettingsSheet(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "IMPORT",
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.6.sp,
                     color = palette.textSecondary
@@ -189,7 +191,7 @@ internal fun DebtSettingsSheet(
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = "Merge",
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (mergeActive) palette.ok else palette.textSecondary
                             )
@@ -208,7 +210,7 @@ internal fun DebtSettingsSheet(
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = "Replace all",
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (replaceMode) palette.err else palette.textSecondary
                             )
@@ -235,7 +237,7 @@ internal fun DebtSettingsSheet(
                         } else {
                             "Adds records from the file and keeps everything you already have. Duplicates are skipped."
                         },
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         lineHeight = 20.sp,
                         color = if (replaceMode) palette.err else palette.textSecondary
                     )
@@ -256,7 +258,7 @@ internal fun DebtSettingsSheet(
                     ) {
                         Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Replace everything", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Replace everything", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                 } else {
                     Button(
@@ -272,7 +274,7 @@ internal fun DebtSettingsSheet(
                     ) {
                         Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Import and merge", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Import and merge", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -286,7 +288,7 @@ internal fun DebtSettingsSheet(
                 border = BorderStroke(1.5.dp, palette.borderStrong),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink)
             ) {
-                Text("Close", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Close", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -340,7 +342,7 @@ internal fun DebtPersonHistorySheet(
                 ) {
                     Text(
                         text = debtInitialsFor(person.name),
-                        fontSize = 16.sp,
+                        fontSize = LedgeKitTextStyles.Body3.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White
                     )
@@ -348,7 +350,7 @@ internal fun DebtPersonHistorySheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = person.name,
-                        fontSize = 24.sp,
+                        fontSize = LedgeKitTextStyles.Heading5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ink,
                         maxLines = 1,
@@ -357,7 +359,7 @@ internal fun DebtPersonHistorySheet(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = subtitle,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         color = palette.textSecondary
                     )
                 }
@@ -379,7 +381,7 @@ internal fun DebtPersonHistorySheet(
                             isOweMe -> "Remaining to receive"
                             else -> "Remaining to pay"
                         },
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = when {
                             isSettled -> palette.textSecondary
@@ -390,7 +392,7 @@ internal fun DebtPersonHistorySheet(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (isSettled) "${currencySymbol}0" else formatINR(Money.fromPaise(stats.remainingPaise), currencySymbol),
-                        fontSize = 30.sp,
+                        fontSize = LedgeKitTextStyles.Heading4.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ink
                     )
@@ -407,7 +409,7 @@ internal fun DebtPersonHistorySheet(
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Settled ${formatINR(Money.fromPaise(stats.settledPaise), currencySymbol)} of ${formatINR(Money.fromPaise(stats.principalPaise), currencySymbol)}",
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         color = palette.textSecondary
                     )
                 }
@@ -431,7 +433,7 @@ internal fun DebtPersonHistorySheet(
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Settle", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Settle", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 OutlinedButton(
@@ -445,14 +447,14 @@ internal fun DebtPersonHistorySheet(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Add entry", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Add entry", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "ENTRIES",
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.6.sp,
                     color = palette.textSecondary
@@ -489,14 +491,14 @@ internal fun DebtPersonHistorySheet(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = kindLabel,
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (isPositive) palette.ok else palette.err
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = meta,
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         color = palette.textSecondary,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
@@ -504,7 +506,7 @@ internal fun DebtPersonHistorySheet(
                                 }
                                 Text(
                                     text = formatINR(Money.fromPaise(entry.amountPaise), currencySymbol),
-                                    fontSize = 16.sp,
+                                    fontSize = LedgeKitTextStyles.Body3.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     color = palette.ink
                                 )
@@ -531,7 +533,7 @@ internal fun DebtPersonHistorySheet(
                 border = BorderStroke(1.5.dp, palette.borderStrong),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink)
             ) {
-                Text("Close", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Close", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
             }
         }
     }

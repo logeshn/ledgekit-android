@@ -38,6 +38,7 @@ import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 @Composable
 internal fun OrderVaultTopWorkspaceBar(
@@ -102,7 +103,7 @@ internal fun OrderVaultTopWorkspaceBar(
                     text = "OrderVault",
                     color = cs.textPrimary,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
+                    fontSize = LedgeKitTextStyles.Body3.fontSize,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -247,7 +248,7 @@ internal fun OrderVaultTopWorkspaceBar(
                                     isSpotlight -> successText
                                     else -> cs.textSecondary
                                 },
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = if (isSel || isSpotlight) FontWeight.SemiBold else FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
@@ -330,7 +331,7 @@ internal fun OrderVaultActiveAccountStrip(
             Text(
                 text = (primaryProfile?.label?.firstOrNull() ?: platform.label.first()).uppercaseChar().toString(),
                 color = Color.White,
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -339,7 +340,7 @@ internal fun OrderVaultActiveAccountStrip(
             Text(
                 text = titleText,
                 color = cs.textPrimary,
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

@@ -250,12 +250,12 @@ fun BusinessAndNetWorthScreen(
                     if (netWorth.lentReceivablesPaise > 0L || netWorth.borrowedPayablesPaise > 0L) {
                         HorizontalDivider(color = TactileVelocityTokens.skyHeroBorder())
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Lent (Receivables)", color = heroMuted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text(AskLedgeKitEngine.formatMoney(netWorth.lentReceivablesPaise, netWorth.currencySymbol), color = bnCs.textSuccess, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Lent (Receivables)", color = heroMuted, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.Medium)
+                            Text(AskLedgeKitEngine.formatMoney(netWorth.lentReceivablesPaise, netWorth.currencySymbol), color = bnCs.textSuccess, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Borrowed (Payables)", color = heroMuted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text(AskLedgeKitEngine.formatMoney(netWorth.borrowedPayablesPaise, netWorth.currencySymbol), color = bnCs.textError, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Borrowed (Payables)", color = heroMuted, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.Medium)
+                            Text(AskLedgeKitEngine.formatMoney(netWorth.borrowedPayablesPaise, netWorth.currencySymbol), color = bnCs.textError, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     if (netWorth.walletRows.isNotEmpty()) {
@@ -265,13 +265,13 @@ fun BusinessAndNetWorthScreen(
                                 Text(
                                     text = if (row.isLiability) "${row.wallet.name} (Liability)" else row.wallet.name,
                                     color = heroMuted,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
                                     text = AskLedgeKitEngine.formatMoney(row.balancePaise, row.wallet.currencySymbol),
                                     color = if (row.isLiability) bnCs.textError else heroInk,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }

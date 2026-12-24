@@ -2,6 +2,7 @@ package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import com.ledgekit.app.data.Money
 
@@ -58,7 +59,7 @@ internal fun InsightsSearchBar(
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        placeholder = { Text(placeholder, color = CoreColors.Grayscale500, fontSize = 14.sp) },
+        placeholder = { Text(placeholder, color = CoreColors.Grayscale500, fontSize = LedgeKitTextStyles.Body6.fontSize) },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(18.dp)) },
         trailingIcon = {
             if (query.isNotEmpty()) {
@@ -139,7 +140,7 @@ internal fun YearlyStatsDrillDownCard(
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = LedgeKitDesign.colors.textInfo, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = LedgeKitDesign.colors.textInfo, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 IconButton(onClick = onClose, modifier = Modifier.size(22.dp)) {
                     Icon(Icons.Default.Close, contentDescription = "Close", tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(14.dp))
                 }
@@ -182,7 +183,7 @@ internal fun YearlyStatsDrillDownCard(
                                     Text(
                                         "${yb.year} • ${yb.count} orders",
                                         color = if (isSelectedYr) LedgeKitDesign.colors.textPrimary else LedgeKitDesign.colors.textSecondary,
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         fontWeight = if (isSelectedYr) FontWeight.SemiBold else FontWeight.SemiBold
                                     )
                                     Text(
@@ -251,7 +252,7 @@ internal fun YearlyStatsDrillDownCard(
                         Text(
                             o.restaurant.ifBlank { o.platform },
                             color = LedgeKitDesign.colors.textPrimary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -272,7 +273,7 @@ internal fun YearlyStatsDrillDownCard(
                         }
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(formatINR(o.amount), color = CoreColors.Red400, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(formatINR(o.amount), color = CoreColors.Red400, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -323,7 +324,7 @@ internal fun WrappedStatRow(label: String, value: String, subtitle: String) {
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotBlank()) {
                 Text(subtitle, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

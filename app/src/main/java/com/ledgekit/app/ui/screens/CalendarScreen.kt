@@ -52,6 +52,7 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.FeatureFlagsStore
@@ -421,7 +422,7 @@ fun CalendarScreen(
                             Text(
                                 text = if (selectionMode) "${selectedTxIds.size} Selected" else "Activity",
                                 color = limeInk,
-                                fontSize = 24.sp,
+                                fontSize = LedgeKitTextStyles.Heading5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = (-0.5).sp
                             )
@@ -591,7 +592,7 @@ fun CalendarScreen(
                                     Text(
                                         text = d.dayOfMonth.toString().padStart(2, '0'),
                                         color = tileFg,
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Box(
@@ -615,7 +616,7 @@ fun CalendarScreen(
                         Text(
                             text = "${displayedTxs.size} ${if (displayedTxs.size == 1) "entry" else "entries"}",
                             color = limeInk,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -626,7 +627,7 @@ fun CalendarScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search title, notes, category, wallet...", fontSize = 14.sp, color = LedgeKitDesign.colors.textTertiary) },
+                    placeholder = { Text("Search title, notes, category, wallet...", fontSize = LedgeKitTextStyles.Body6.fontSize, color = LedgeKitDesign.colors.textTertiary) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(18.dp)) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
@@ -693,7 +694,7 @@ fun CalendarScreen(
                             Text(
                                 text = mode.label,
                                 color = if (isSel) cs.textInverted else cs.textSecondary,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                             )
@@ -935,7 +936,7 @@ fun CalendarScreen(
                     ) {
                         Text(
                             if (selectedTxIds.size == displayedTxs.size && displayedTxs.isNotEmpty()) "Clear" else "All (${displayedTxs.size})",
-                            fontSize = 12.sp
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -987,7 +988,7 @@ fun CalendarScreen(
                     Text(
                         text = "Deleted '${deleted.title.ifBlank { "Transaction" }}' (${formatINR(deleted.amount, deletedSymbol)})",
                         color = LedgeKitDesign.colors.textPrimary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -1001,7 +1002,7 @@ fun CalendarScreen(
                         colors = ledgeKitTextButtonColors(),
                         shape = LedgeKitButtonShape
                     ) {
-                        Text("UNDO", color = LedgeKitDesign.colors.textSuccess, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text("UNDO", color = LedgeKitDesign.colors.textSuccess, fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Caption5.fontSize)
                     }
                     IconButton(onClick = { recentlyDeletedTx = null }, modifier = Modifier.size(24.dp)) {
                         Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(15.dp))

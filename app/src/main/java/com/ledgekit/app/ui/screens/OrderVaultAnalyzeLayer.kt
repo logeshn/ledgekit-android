@@ -1,6 +1,7 @@
 package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import android.content.Context
 import androidx.compose.foundation.background
@@ -19,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.ledgekit.app.BuildConfig
 import com.ledgekit.app.data.CategoryEntity
@@ -90,13 +90,13 @@ internal fun OrderVaultAnalyzeLayer(
                         "Action Required: ${actionRequiredOrders.size} unmatched orders",
                         fontWeight = FontWeight.SemiBold,
                         color = LedgeKitDesign.colors.textError,
-                        fontSize = 14.sp
+                        fontSize = LedgeKitTextStyles.Body6.fontSize
                     )
                     Text(
                         "Review →",
                         fontWeight = FontWeight.SemiBold,
                         color = LedgeKitDesign.colors.textError,
-                        fontSize = 12.sp
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize
                     )
                 }
             }

@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -147,7 +149,7 @@ internal fun AddOrEditBillSheet(
                 Text(
                     text = if (isEdit) "Edit Recurring Bill" else "Add Recurring Bill",
                     color = p.inkPrimary,
-                    fontSize = 20.sp,
+                    fontSize = LedgeKitTextStyles.Title1.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-0.2).sp
                 )
@@ -218,7 +220,7 @@ internal fun AddOrEditBillSheet(
                             Text(
                                 text = dialogSym,
                                 color = p.inkSubtle,
-                                fontSize = 36.sp,
+                                fontSize = LedgeKitTextStyles.Heading3.fontSize,
                                 fontWeight = FontWeight.Medium
                             )
                             Spacer(Modifier.width(8.dp))
@@ -234,7 +236,7 @@ internal fun AddOrEditBillSheet(
                                     cursorBrush = SolidColor(p.royalBlue),
                                     textStyle = TextStyle(
                                         color = p.inkPrimary,
-                                        fontSize = 48.sp,
+                                        fontSize = LedgeKitTextStyles.Heading2.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         letterSpacing = (-1.5).sp,
                                         textAlign = TextAlign.Center,
@@ -247,7 +249,7 @@ internal fun AddOrEditBillSheet(
                                                 Text(
                                                     text = "0",
                                                     color = p.inkSubtle,
-                                                    fontSize = 48.sp,
+                                                    fontSize = LedgeKitTextStyles.Heading2.fontSize,
                                                     fontWeight = FontWeight.SemiBold,
                                                     letterSpacing = (-1.5).sp
                                                 )
@@ -273,7 +275,7 @@ internal fun AddOrEditBillSheet(
                             Text(
                                 text = monthlyEqLabel,
                                 color = p.royalBlueDark,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
@@ -317,7 +319,7 @@ internal fun AddOrEditBillSheet(
                                         Text(
                                             text = t.label,
                                             color = if (selected) p.royalBlueDark else p.inkPrimary,
-                                            fontSize = 14.sp,
+                                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -358,7 +360,7 @@ internal fun AddOrEditBillSheet(
                         Text(
                             text = "BILLING CYCLE",
                             color = p.inkMuted,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.4.sp
                         )
@@ -381,7 +383,7 @@ internal fun AddOrEditBillSheet(
                                     Text(
                                         text = c.label,
                                         color = if (selected) Color.White else p.inkPrimary,
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -425,12 +427,12 @@ internal fun AddOrEditBillSheet(
                                 Text(
                                     text = "Next due date",
                                     color = p.inkMuted,
-                                    fontSize = 14.sp
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize
                                 )
                                 Text(
                                     text = DateTimeFormatters.formatDayMonthYear(nextDueMillis),
                                     color = p.inkPrimary,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -459,7 +461,7 @@ internal fun AddOrEditBillSheet(
                             Text(
                                 text = "PAY FROM WALLET",
                                 color = p.inkMuted,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 0.4.sp
                             )
@@ -488,7 +490,7 @@ internal fun AddOrEditBillSheet(
                                             Text(
                                                 text = w.name,
                                                 color = if (selected) p.royalBlueDark else p.inkPrimary,
-                                                fontSize = 14.sp,
+                                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -500,7 +502,7 @@ internal fun AddOrEditBillSheet(
                         Text(
                             text = "DUE ALERT LEAD TIME",
                             color = p.inkMuted,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.4.sp
                         )
@@ -523,7 +525,7 @@ internal fun AddOrEditBillSheet(
                                     Text(
                                         text = if (d == 0) "Same day" else "${d}d",
                                         color = if (selected) Color.White else p.inkPrimary,
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1
                                     )
@@ -546,13 +548,13 @@ internal fun AddOrEditBillSheet(
                                 Text(
                                     text = "Auto-log on due date",
                                     color = p.inkPrimary,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     text = "Automatically adds expense to ledger when due",
                                     color = p.inkMuted,
-                                    fontSize = 12.sp
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize
                                 )
                             }
                             PrototypePillSwitch(
@@ -576,13 +578,13 @@ internal fun AddOrEditBillSheet(
                                     Text(
                                         text = "Bill active",
                                         color = p.inkPrimary,
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         text = "Pause reminders without deleting this bill",
                                         color = p.inkMuted,
-                                        fontSize = 12.sp
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize
                                     )
                                 }
                                 PrototypePillSwitch(
@@ -615,7 +617,7 @@ internal fun AddOrEditBillSheet(
                         Text(
                             text = "NOTE (OPTIONAL)",
                             color = p.inkMuted,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.4.sp
                         )
@@ -641,7 +643,7 @@ internal fun AddOrEditBillSheet(
                     Text(
                         text = errorMessage,
                         color = p.toastFg,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                     )
                 }
@@ -676,7 +678,7 @@ internal fun AddOrEditBillSheet(
                         Text(
                             text = if (isEdit) "Delete" else "Cancel",
                             color = if (isEdit) p.dangerFg else p.inkMuted,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -726,7 +728,7 @@ internal fun AddOrEditBillSheet(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = if (isEdit) "Update Bill" else "Save Bill",
-                        fontSize = 16.sp,
+                        fontSize = LedgeKitTextStyles.Body3.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -763,7 +765,7 @@ private fun PrototypeOutlinedInput(
                 cursorBrush = SolidColor(palette.royalBlue),
                 textStyle = TextStyle(
                     color = palette.inkPrimary,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.Normal
                 ),
                 modifier = Modifier.fillMaxWidth(),
@@ -772,7 +774,7 @@ private fun PrototypeOutlinedInput(
                         Text(
                             text = placeholder,
                             color = palette.inkSubtle,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

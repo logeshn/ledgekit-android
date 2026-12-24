@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 /**
  * Shared LedgeKit rounded modal dialog replacing stock Material AlertDialog.
@@ -82,7 +83,7 @@ fun LedgeKitModalDialog(
                         LocalContentColor provides titleContentColor,
                         LocalTextStyle provides LocalTextStyle.current.copy(
                             color = titleContentColor,
-                            fontSize = 18.sp,
+                            fontSize = LedgeKitTextStyles.Title2.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             lineHeight = 24.sp
                         )
@@ -95,7 +96,7 @@ fun LedgeKitModalDialog(
                         LocalContentColor provides textContentColor,
                         LocalTextStyle provides LocalTextStyle.current.copy(
                             color = textContentColor,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             lineHeight = 20.sp
                         )
                     ) {

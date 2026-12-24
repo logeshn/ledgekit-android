@@ -54,6 +54,7 @@ import com.ledgekit.app.ui.components.LedgeKitInputShape
 import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.theme.LedgeKitTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -200,13 +201,13 @@ private fun AutoFetchQuickEditOverlay(
                         Text(
                             text = "Quick Edit Capture",
                             color = cs.textPrimary,
-                            fontSize = 16.sp,
+                            fontSize = LedgeKitTextStyles.Body3.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "${item.appLabel} · ${AutoFetchWidgetCommitHelper.formatRelativeTime(item.timestampMillis)}",
                             color = cs.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize
                         )
                     }
                     Surface(
@@ -249,7 +250,7 @@ private fun AutoFetchQuickEditOverlay(
                                 Text(
                                     text = label,
                                     color = if (selected) Color.White else cs.textPrimary,
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -308,7 +309,7 @@ private fun AutoFetchQuickEditOverlay(
                                     Text(
                                         text = cat.name,
                                         color = if (selected) Color.White else cs.textPrimary,
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         fontWeight = FontWeight.Medium,
                                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                                     )
@@ -345,7 +346,7 @@ private fun AutoFetchQuickEditOverlay(
                                     Text(
                                         text = wallet.name,
                                         color = if (selected) Color.White else cs.textPrimary,
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         fontWeight = FontWeight.Medium,
                                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                                     )

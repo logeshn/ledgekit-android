@@ -50,6 +50,7 @@ import com.ledgekit.app.data.AutoBackupFrequency
 import com.ledgekit.app.data.SpendAlertManager
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.time.YearMonth
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
@@ -174,7 +175,7 @@ internal fun BackupHubContent(
                             Text(
                                 text = initials,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 color = primary
                             )
                         }
@@ -187,7 +188,7 @@ internal fun BackupHubContent(
                             Text(
                                 text = displayName,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
@@ -225,7 +226,7 @@ internal fun BackupHubContent(
                 ) {
                     Text(
                         text = if (isLocalAccount) "Connect" else "Sign out",
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isLocalAccount) primary else errorColor,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -247,7 +248,7 @@ internal fun BackupHubContent(
                 ) {
                     Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Sync to Drive", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text("Sync to Drive", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
                 FilledTonalButton(
                     onClick = onRequestRestoreDrive,
@@ -257,7 +258,7 @@ internal fun BackupHubContent(
                 ) {
                     Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Restore", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text("Restore", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
 
@@ -330,7 +331,7 @@ internal fun BackupHubContent(
                                 ) {
                                     Text(
                                         text = freq.label,
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                         color = if (selected) primary else LedgeKitDesign.colors.textSecondary,
                                         maxLines = 1
@@ -398,7 +399,7 @@ internal fun BackupHubContent(
                     ) {
                         Text(
                             text = if (hasCloudPassphrase) "Manage" else "Set",
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             color = primary,
                             modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
@@ -449,14 +450,14 @@ internal fun BackupHubContent(
                     text = "Import payment statements",
                     color = Color.White,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "PDF, CSV, Excel, Gmail alerts & UPI",
                     color = Color.White.copy(alpha = 0.86f),
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -524,7 +525,7 @@ internal fun BackupHubContent(
                     colors = ledgeKitTextButtonColors(),
                     shape = LedgeKitButtonShape
                 ) {
-                    Text("Options", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Options", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
                 }
             }
             Row(
@@ -541,7 +542,7 @@ internal fun BackupHubContent(
                 ) {
                     Text(
                         text = if (isExportingPdf) "Exporting…" else "This month",
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
@@ -559,7 +560,7 @@ internal fun BackupHubContent(
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = "Last month",
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             color = LedgeKitDesign.colors.textPrimary,
                             maxLines = 1
@@ -663,7 +664,7 @@ private fun LocalBackupRow(
             ) {
                 Text(
                     text = leftLabel,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     color = if (leftPrimary) Color.White else LedgeKitDesign.colors.textPrimary,
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
@@ -676,7 +677,7 @@ private fun LocalBackupRow(
             ) {
                 Text(
                     text = rightLabel,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     color = primary,
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)

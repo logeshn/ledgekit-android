@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
+
 import kotlin.math.roundToLong
 
 import android.Manifest
@@ -322,7 +324,7 @@ internal fun AddDebtRecordSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "New record",
-                        fontSize = 24.sp,
+                        fontSize = LedgeKitTextStyles.Heading5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ink
                     )
@@ -333,7 +335,7 @@ internal fun AddDebtRecordSheet(
                         } else {
                             "Add a lend or borrow record"
                         },
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         color = palette.textSecondary
                     )
                 }
@@ -389,7 +391,7 @@ internal fun AddDebtRecordSheet(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "I gave",
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (isGave) palette.ok else palette.textSecondary
                             )
@@ -418,7 +420,7 @@ internal fun AddDebtRecordSheet(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "I borrowed",
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (!isGave) palette.err else palette.textSecondary
                             )
@@ -430,7 +432,7 @@ internal fun AddDebtRecordSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "AMOUNT",
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.6.sp,
                         color = palette.textSecondary
@@ -452,7 +454,7 @@ internal fun AddDebtRecordSheet(
                         ) {
                             Text(
                                 text = currencySymbol,
-                                fontSize = 30.sp,
+                                fontSize = LedgeKitTextStyles.Heading4.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = palette.textSecondary
                             )
@@ -460,7 +462,7 @@ internal fun AddDebtRecordSheet(
                                 if (amountText.isEmpty()) {
                                     Text(
                                         text = "0",
-                                        fontSize = 30.sp,
+                                        fontSize = LedgeKitTextStyles.Heading4.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         color = palette.muted
                                     )
@@ -474,7 +476,7 @@ internal fun AddDebtRecordSheet(
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     textStyle = TextStyle(
-                                        fontSize = 30.sp,
+                                        fontSize = LedgeKitTextStyles.Heading4.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         color = palette.ink
                                     ),
@@ -511,7 +513,7 @@ internal fun AddDebtRecordSheet(
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
                                         text = "+$delta",
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.Medium,
                                         color = palette.textSecondary
                                     )
@@ -526,7 +528,7 @@ internal fun AddDebtRecordSheet(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
                             text = "PERSON",
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.6.sp,
                             color = palette.textSecondary
@@ -591,7 +593,7 @@ internal fun AddDebtRecordSheet(
                                             if (hasContactsPermission) {
                                                 Text(
                                                     text = "System picker",
-                                                    fontSize = 12.sp,
+                                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                     fontWeight = FontWeight.SemiBold,
                                                     color = palette.accent,
                                                     modifier = Modifier.clickable {
@@ -602,7 +604,7 @@ internal fun AddDebtRecordSheet(
                                             }
                                             Text(
                                                 text = "Close",
-                                                fontSize = 12.sp,
+                                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = palette.textSecondary,
                                                 modifier = Modifier.clickable { showContactDropdown = false }
@@ -624,7 +626,7 @@ internal fun AddDebtRecordSheet(
                                         ) {
                                             Text(
                                                 text = "Allow Contacts access to search phone book",
-                                                fontSize = 14.sp,
+                                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = palette.accent
                                             )
@@ -637,7 +639,7 @@ internal fun AddDebtRecordSheet(
                                             } else {
                                                 "No match — keep typing to add \"${nameText.trim()}\""
                                             },
-                                            fontSize = 12.sp,
+                                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                             color = palette.textSecondary,
                                             modifier = Modifier.padding(10.dp)
                                         )
@@ -668,7 +670,7 @@ internal fun AddDebtRecordSheet(
                                                     Column(modifier = Modifier.weight(1f)) {
                                                         Text(
                                                             text = cName,
-                                                            fontSize = 14.sp,
+                                                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                                                             fontWeight = FontWeight.SemiBold,
                                                             color = palette.ink,
                                                             maxLines = 1,
@@ -677,7 +679,7 @@ internal fun AddDebtRecordSheet(
                                                         if (cPhone.isNotBlank()) {
                                                             Text(
                                                                 text = cPhone,
-                                                                fontSize = 12.sp,
+                                                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                                 color = palette.textSecondary,
                                                                 maxLines = 1
                                                             )
@@ -735,7 +737,7 @@ internal fun AddDebtRecordSheet(
                                         ) {
                                             Text(
                                                 text = person.name,
-                                                fontSize = 14.sp,
+                                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                                 color = if (active) palette.accentText else palette.textSecondary,
                                                 maxLines = 1,
@@ -750,7 +752,7 @@ internal fun AddDebtRecordSheet(
                         if (!showPhoneField && phoneText.isBlank()) {
                             Text(
                                 text = "+ Add phone number",
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = palette.accent,
                                 modifier = Modifier
@@ -762,7 +764,7 @@ internal fun AddDebtRecordSheet(
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
                                     text = "PHONE (OPTIONAL)",
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     letterSpacing = 0.6.sp,
                                     color = palette.textSecondary
@@ -800,7 +802,7 @@ internal fun AddDebtRecordSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "NOTE OR REASON",
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.6.sp,
                         color = palette.textSecondary
@@ -828,7 +830,7 @@ internal fun AddDebtRecordSheet(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "WALLET (EXPENSE TRACKER ON)",
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.6.sp,
                             color = palette.textSecondary
@@ -856,7 +858,7 @@ internal fun AddDebtRecordSheet(
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp)) {
                                         Text(
                                             text = w.name,
-                                            fontSize = 14.sp,
+                                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                                             fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Medium,
                                             color = if (picked) palette.accentText else palette.textSecondary,
                                             maxLines = 1,
@@ -889,7 +891,7 @@ internal fun AddDebtRecordSheet(
                         } else {
                             "Kept separate: this entry will not change your monthly balance or Activity."
                         },
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         lineHeight = 20.sp,
                         color = palette.textSecondary
                     )
@@ -907,7 +909,7 @@ internal fun AddDebtRecordSheet(
             ) {
                 Text(
                     text = summaryLine,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     color = palette.textSecondary,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -927,7 +929,7 @@ internal fun AddDebtRecordSheet(
                         border = BorderStroke(1.5.dp, palette.borderStrong),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink)
                     ) {
-                        Text("Cancel", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Cancel", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                     Button(
                         onClick = {
@@ -957,7 +959,7 @@ internal fun AddDebtRecordSheet(
                             disabledContentColor = palette.btnText
                         )
                     ) {
-                        Text("Save record", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Save record", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -1008,14 +1010,14 @@ internal fun DebtSettlementSheet(
             Column {
                 Text(
                     text = "Settle · ${person.name}",
-                    fontSize = 24.sp,
+                    fontSize = LedgeKitTextStyles.Heading5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     color = palette.ink
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = if (isOweMe) "Record payment received" else "Record payment you made",
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     color = palette.textSecondary
                 )
             }
@@ -1028,14 +1030,14 @@ internal fun DebtSettlementSheet(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = if (isOweMe) "Remaining to receive" else "Remaining to pay",
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isOweMe) palette.ok else palette.err
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = formatINR(Money.fromPaise(stats.remainingPaise), currencySymbol),
-                        fontSize = 30.sp,
+                        fontSize = LedgeKitTextStyles.Heading4.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ink
                     )
@@ -1069,7 +1071,7 @@ internal fun DebtSettlementSheet(
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = lbl,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                 color = if (selected) palette.accentText else palette.textSecondary
                             )
@@ -1081,7 +1083,7 @@ internal fun DebtSettlementSheet(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "SETTLEMENT AMOUNT",
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.6.sp,
                     color = palette.textSecondary
@@ -1103,7 +1105,7 @@ internal fun DebtSettlementSheet(
                     ) {
                         Text(
                             text = currencySymbol,
-                            fontSize = 24.sp,
+                            fontSize = LedgeKitTextStyles.Heading5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.textSecondary
                         )
@@ -1119,7 +1121,7 @@ internal fun DebtSettlementSheet(
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             textStyle = TextStyle(
-                                fontSize = 30.sp,
+                                fontSize = LedgeKitTextStyles.Heading4.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = palette.ink
                             ),
@@ -1136,7 +1138,7 @@ internal fun DebtSettlementSheet(
                     } else {
                         "Remaining after settlement: ${formatINR(Money.fromPaise(leftPaise), currencySymbol)} (Partial)"
                     },
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     color = palette.textSecondary
                 )
             }
@@ -1177,7 +1179,7 @@ internal fun DebtSettlementSheet(
                     border = BorderStroke(1.5.dp, palette.borderStrong),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink)
                 ) {
-                    Text("Cancel", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Cancel", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                 }
                 Button(
                     onClick = {
@@ -1197,7 +1199,7 @@ internal fun DebtSettlementSheet(
                         contentColor = palette.btnText
                     )
                 ) {
-                    Text("Record settlement", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Record settlement", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -1312,14 +1314,14 @@ private fun DebtDatePickerField(
         ) {
             Text(
                 text = "DATE & TIME",
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.6.sp,
                 color = palette.textSecondary
             )
             Text(
                 text = displayLabel,
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 color = palette.ink,
                 maxLines = 1,
@@ -1351,7 +1353,7 @@ private fun DebtDatePickerField(
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = "Today",
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (isToday) palette.surface else palette.textSecondary,
                             maxLines = 1
@@ -1372,7 +1374,7 @@ private fun DebtDatePickerField(
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = "Yesterday",
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = if (isYesterday) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (isYesterday) palette.surface else palette.textSecondary,
                             maxLines = 1
@@ -1402,7 +1404,7 @@ private fun DebtDatePickerField(
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = "Pick date",
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = if (isCustom) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (isCustom) palette.surface else palette.textSecondary,
                             maxLines = 1,
@@ -1442,7 +1444,7 @@ private fun DebtDatePickerField(
                     )
                     Text(
                         text = "Time",
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.Medium,
                         color = palette.textSecondary
                     )
@@ -1453,7 +1455,7 @@ private fun DebtDatePickerField(
                 ) {
                     Text(
                         text = formattedTime,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ink
                     )
@@ -1463,7 +1465,7 @@ private fun DebtDatePickerField(
                     ) {
                         Text(
                             text = "Change",
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.accentText,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)

@@ -42,6 +42,7 @@ import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 @Composable
 internal fun OrderVaultFloatingControlDock(
@@ -143,7 +144,7 @@ internal fun OrderVaultFloatingControlDock(
                         Text(
                             text = fetchLabel,
                             color = Color.White,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -168,7 +169,7 @@ internal fun OrderVaultFloatingControlDock(
                         Text(
                             text = "All Apps",
                             color = if (isFetchingAll) fetchCs.textTertiary else fetchCs.textPrimary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false

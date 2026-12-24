@@ -353,7 +353,7 @@ fun HomeScreen(
                         )
                         Text(
                             text = if (displayName.isNotBlank()) displayName else "LedgeKit",
-                            fontSize = 20.sp,
+                            fontSize = LedgeKitTextStyles.Title1.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.3).sp,
                             lineHeight = 24.sp,
@@ -427,7 +427,7 @@ fun HomeScreen(
                     OutlinedTextField(
                         value = quickSearch,
                         onValueChange = { quickSearch = it },
-                        placeholder = { Text("Search Tea, Petrol, Biryani...", fontSize = 14.sp) },
+                        placeholder = { Text("Search Tea, Petrol, Biryani...", fontSize = LedgeKitTextStyles.Body6.fontSize) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -472,7 +472,7 @@ fun HomeScreen(
                                 Text(
                                     text = label,
                                     color = palette.txSecondary,
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -540,7 +540,7 @@ fun HomeScreen(
                                     "Monthly budget"
                                 },
                                 color = palette.txSecondary,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Surface(
@@ -570,7 +570,7 @@ fun HomeScreen(
                                     formatter = { formatINR(it, state.totalBalanceCurrencySymbol) },
                                     color = palette.txPrimary,
                                     style = LedgeKitTextStyles.Heading4.copy(
-                                        fontSize = 30.sp,
+                                        fontSize = LedgeKitTextStyles.Heading4.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         letterSpacing = (-0.6).sp
                                     )
@@ -582,7 +582,7 @@ fun HomeScreen(
                                         "of ${formatINR(totalBudgetLimit, state.totalBalanceCurrencySymbol)} · Left ${formatINR(leftAmount, state.totalBalanceCurrencySymbol)}"
                                     },
                                     color = palette.txSecondary,
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -636,7 +636,7 @@ fun HomeScreen(
                                             "${formatINR(dailyAllowance, state.totalBalanceCurrencySymbol)}/day safe"
                                         },
                                         color = if (isOverBudget) palette.er else palette.txPrimary,
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -726,7 +726,7 @@ fun HomeScreen(
                                         Text(
                                             text = formatINR(sub.totalBalance, sub.symbol),
                                             color = homeCs.textPrimary,
-                                            fontSize = 12.sp,
+                                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }

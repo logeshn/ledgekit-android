@@ -69,6 +69,7 @@ import com.ledgekit.app.data.StatementMatchStatus
 import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
@@ -202,7 +203,7 @@ internal fun StatementImportEmptyView(
                     Text(
                         text = "Choose statement file",
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp
+                        fontSize = LedgeKitTextStyles.Body6.fontSize
                     )
                 }
 
@@ -415,7 +416,7 @@ private fun StatementParseErrorBanner(
                 ) {
                     Text(
                         text = "Paste text instead",
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = errColor,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
@@ -424,7 +425,7 @@ private fun StatementParseErrorBanner(
                 TextButton(onClick = onPickFile, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
                     Text(
                         text = "Choose another file",
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = errColor
                     )
@@ -530,7 +531,7 @@ internal fun StatementCandidateRow(
                     Text(
                         text = item.editedTitle,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -544,7 +545,7 @@ internal fun StatementCandidateRow(
                     Text(
                         text = "$amountPrefix${Money.format(Money.fromPaise(item.entry.amountPaise), currencySymbol)}",
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         color = amountColor
                     )
                     Text(
@@ -758,7 +759,7 @@ internal fun GmailScanDialog(
                             ) {
                                 Text(
                                     text = label,
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     color = if (isSelected) Color.White else cs.textSecondary,
                                     maxLines = 1,

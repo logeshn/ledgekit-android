@@ -2,6 +2,7 @@ package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import com.ledgekit.app.ui.theme.D3Colors
 
@@ -150,7 +151,7 @@ internal fun OrderVaultGuideOverlay(
                         Text(
                             text = "How OrderVault Works",
                             color = LedgeKitDesign.colors.textPrimary,
-                            fontSize = 16.sp,
+                            fontSize = LedgeKitTextStyles.Body3.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         IconButton(onClick = onDismiss, modifier = Modifier.size(26.dp)) {
@@ -190,7 +191,7 @@ internal fun OrderVaultGuideOverlay(
                             colors = ledgeKitOutlinedButtonColors(),
                             shape = LedgeKitButtonShape
                         ) {
-                            Text("Got it", color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Got it", color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                         }
                         if (orderCount > 0) {
                             Button(
@@ -199,7 +200,7 @@ internal fun OrderVaultGuideOverlay(
                                 colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = Color.White),
                                 shape = LedgeKitButtonShape
                             ) {
-                                Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                                Text("Open Analyze →", color = Color.White, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -227,7 +228,7 @@ private fun VaultGuideStepRow(step: String, title: String, body: String) {
             }
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
             Text(body, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }
@@ -296,7 +297,7 @@ internal fun AnalyzeReadyCoachmark(
                             Text(
                                 text = if (newCount > 0) "Fetch Complete! (+$newCount new)" else "Fetch Complete!",
                                 color = LedgeKitDesign.colors.textSuccess,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -312,7 +313,7 @@ internal fun AnalyzeReadyCoachmark(
                     Text(
                         text = "$orderCount orders are ready. Tap Analyze right above ↑ to explore Yearly Spend, Top Shops, Districts & Dish Tree.",
                         color = LedgeKitDesign.colors.textPrimary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         lineHeight = 16.sp
                     )
                     Row(
@@ -325,7 +326,7 @@ internal fun AnalyzeReadyCoachmark(
                             colors = ledgeKitTextButtonColors(),
                             shape = LedgeKitButtonShape
                         ) {
-                            Text("Later", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
+                            Text("Later", color = LedgeKitDesign.colors.textSecondary, fontSize = LedgeKitTextStyles.Caption5.fontSize)
                         }
                         Button(
                             onClick = onOpenAnalyze,
@@ -334,7 +335,7 @@ internal fun AnalyzeReadyCoachmark(
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             shape = LedgeKitButtonShape
                         ) {
-                            Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                            Text("Open Analyze →", color = Color.White, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -469,7 +470,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                         Text(
                             text = "Orders & Sync Walkthrough",
                             color = LedgeKitDesign.colors.textPrimary,
-                            fontSize = 16.sp,
+                            fontSize = LedgeKitTextStyles.Body3.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
@@ -562,7 +563,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                     Text(
                                         text = current.badgeLabel,
                                         color = LedgeKitDesign.colors.textPrimary,
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -571,13 +572,13 @@ internal fun OrdersSyncWalkthroughOverlay(
                             Text(
                                 text = current.title,
                                 color = LedgeKitDesign.colors.textPrimary,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = current.whatItDoes,
                                 color = LedgeKitDesign.colors.textSecondary,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 lineHeight = 20.sp
                             )
 
@@ -590,7 +591,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                 Text(
                                     text = "Tip: ${current.tip}",
                                     color = LedgeKitDesign.colors.textInfo,
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     lineHeight = 16.sp,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                 )
@@ -615,7 +616,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                             Text(
                                 text = if (stepIndex > 0) "← Back" else "Skip",
                                 color = LedgeKitDesign.colors.textPrimary,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -630,7 +631,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                             Text(
                                 text = if (stepIndex < steps.lastIndex) "Next →" else "Got it ✓",
                                 color = Color.White,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -672,14 +673,14 @@ internal fun OrdersSyncWalkthroughOverlay(
                                         Text(
                                             text = "${idx + 1}. ${step.badgeLabel}",
                                             color = LedgeKitDesign.colors.textPrimary,
-                                            fontSize = 12.sp,
+                                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                     Text(
                                         text = step.whatItDoes,
                                         color = LedgeKitDesign.colors.textSecondary,
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         lineHeight = 16.sp
                                     )
                                 }
@@ -693,7 +694,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                         colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700, contentColor = Color.White),
                         shape = LedgeKitButtonShape
                     ) {
-                        Text("Got it ✓", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Got it ✓", color = Color.White, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

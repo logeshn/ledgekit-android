@@ -80,6 +80,7 @@ import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -160,7 +161,7 @@ fun WeightTrackerScreen(
                     Text(
                         text = stringResource(R.string.screen_weight_tracker),
                         color = cs.textPrimary,
-                        fontSize = 20.sp,
+                        fontSize = LedgeKitTextStyles.Title1.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -259,7 +260,7 @@ fun WeightTrackerScreen(
                             Text(
                                 text = profile.name,
                                 color = if (sel) Color.White else cs.textSecondary,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = if (sel) FontWeight.SemiBold else FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                             )
@@ -273,7 +274,7 @@ fun WeightTrackerScreen(
                         Text(
                             text = "+ Add",
                             color = accent,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
                         )
@@ -287,7 +288,7 @@ fun WeightTrackerScreen(
                         Text(
                             text = "Goal & Height",
                             color = cs.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
@@ -324,13 +325,13 @@ fun WeightTrackerScreen(
                                     Text(
                                         text = "Current weight",
                                         color = cs.textPrimary,
-                                        fontSize = 16.sp,
+                                        fontSize = LedgeKitTextStyles.Body3.fontSize,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         text = selectedPerson,
                                         color = cs.textSecondary,
-                                        fontSize = 12.sp
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize
                                     )
                                 }
                             }
@@ -363,7 +364,7 @@ fun WeightTrackerScreen(
                                 Text(
                                     text = analytics.currentWeightKg?.let { String.format(Locale.US, "%.1f", it) } ?: "—",
                                     color = cs.textPrimary,
-                                    fontSize = 48.sp,
+                                    fontSize = LedgeKitTextStyles.Heading2.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     lineHeight = 44.sp
                                 )
@@ -371,7 +372,7 @@ fun WeightTrackerScreen(
                                 Text(
                                     text = "kg",
                                     color = cs.textSecondary,
-                                    fontSize = 16.sp,
+                                    fontSize = LedgeKitTextStyles.Body3.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(bottom = 5.dp)
                                 )
@@ -436,7 +437,7 @@ fun WeightTrackerScreen(
                             OutlinedTextField(
                                 value = quickWeightText,
                                 onValueChange = { quickWeightText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                                placeholder = { Text("Quick log (kg)", color = cs.textTertiary, fontSize = 14.sp) },
+                                placeholder = { Text("Quick log (kg)", color = cs.textTertiary, fontSize = LedgeKitTextStyles.Body6.fontSize) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -481,7 +482,7 @@ fun WeightTrackerScreen(
                                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
                                 modifier = Modifier.height(52.dp)
                             ) {
-                                Text("Log", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Log", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }

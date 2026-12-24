@@ -49,6 +49,7 @@ import com.ledgekit.app.data.VendorSessionStatus
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 private enum class VendorStatusFilter { ALL, LOGGED_IN, LOGGED_OUT }
 
@@ -101,13 +102,13 @@ internal fun OrderVaultVendorStatusSheet(
                     Text(
                         text = "Vendor Logins & Accounts",
                         color = cs.textPrimary,
-                        fontSize = 16.sp,
+                        fontSize = LedgeKitTextStyles.Body3.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "$loggedInCount logged in • $loggedOutCount logged out",
                         color = cs.textSecondary,
-                        fontSize = 12.sp
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize
                     )
                 }
                 IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
@@ -131,7 +132,7 @@ internal fun OrderVaultVendorStatusSheet(
                         Text(
                             text = label,
                             color = if (selected) Color.White else cs.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                         )
@@ -185,7 +186,7 @@ internal fun OrderVaultVendorStatusSheet(
                                     Text(
                                         text = status.platform.label,
                                         color = cs.textPrimary,
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -290,7 +291,7 @@ internal fun OrderVaultVendorStatusSheet(
                                             Text(
                                                 text = "Login & Save Cookies",
                                                 color = Color.White,
-                                                fontSize = 12.sp,
+                                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -322,7 +323,7 @@ internal fun OrderVaultVendorStatusSheet(
                                             Text(
                                                 text = "Manage",
                                                 color = cs.textPrimary,
-                                                fontSize = 12.sp,
+                                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -353,7 +354,7 @@ internal fun OrderVaultVendorStatusSheet(
                                             Text(
                                                 text = "Add Account",
                                                 color = accentText,
-                                                fontSize = 12.sp,
+                                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }

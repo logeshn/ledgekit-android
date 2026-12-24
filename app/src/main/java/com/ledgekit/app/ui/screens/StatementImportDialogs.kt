@@ -83,6 +83,7 @@ import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
@@ -331,7 +332,7 @@ internal fun EditStatementItemDialog(
                     Text(
                         text = "Edit transaction",
                         color = cs.textPrimary,
-                        fontSize = 20.sp,
+                        fontSize = LedgeKitTextStyles.Title1.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(Modifier.height(3.dp))
@@ -348,7 +349,7 @@ internal fun EditStatementItemDialog(
                         Text(
                             text = DateTimeFormatters.formatDateWithYear(item.entry.dateMillis),
                             color = cs.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -362,7 +363,7 @@ internal fun EditStatementItemDialog(
                         text = "$amountPrefix${Money.format(Money.fromPaise(item.entry.amountPaise), currencySymbol)}",
                         color = animatedAmountColor,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp,
+                        fontSize = LedgeKitTextStyles.Body3.fontSize,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
                 }
@@ -408,14 +409,14 @@ internal fun EditStatementItemDialog(
                             Text(
                                 text = "From statement · ${item.matchStatus.label}",
                                 color = cs.textInfo,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = provenanceText,
                                 color = cs.textSecondary,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 lineHeight = 16.sp
                             )
                         }
@@ -440,7 +441,7 @@ internal fun EditStatementItemDialog(
                         Text(
                             text = "Split this bill into multiple categories / parts",
                             color = cs.textInfo,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -451,7 +452,7 @@ internal fun EditStatementItemDialog(
                     Text(
                         text = "Title or merchant",
                         color = cs.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     OutlinedTextField(
@@ -470,7 +471,7 @@ internal fun EditStatementItemDialog(
                                 autoMatchedFromTitle = true
                             }
                         },
-                        placeholder = { Text("Who was this paid to?", fontSize = 14.sp) },
+                        placeholder = { Text("Who was this paid to?", fontSize = LedgeKitTextStyles.Body6.fontSize) },
                         singleLine = true,
                         trailingIcon = {
                             if (title.isNotEmpty()) {
@@ -536,7 +537,7 @@ internal fun EditStatementItemDialog(
                                         Text(
                                             text = if (catLabel.isNotBlank()) "${sug.title} · $catLabel" else sug.title,
                                             color = cs.textPrimary,
-                                            fontSize = 12.sp,
+                                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                             fontWeight = FontWeight.Medium,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -553,7 +554,7 @@ internal fun EditStatementItemDialog(
                     Text(
                         text = "Transaction type",
                         color = cs.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Surface(
@@ -607,7 +608,7 @@ internal fun EditStatementItemDialog(
                                 ) {
                                     Text(
                                         text = label,
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.SemiBold,
                                         color = chipText
                                     )
@@ -622,7 +623,7 @@ internal fun EditStatementItemDialog(
                     Text(
                         text = if (selectedType == TxType.TRANSFER) "From account" else "Account",
                         color = cs.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     FlowRow(
@@ -655,7 +656,7 @@ internal fun EditStatementItemDialog(
                         Text(
                             text = "To account",
                             color = cs.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         FlowRow(
@@ -782,7 +783,7 @@ internal fun EditStatementItemDialog(
                                         "Remember category for this UPI ID"
                                     },
                                     color = cs.textPrimary,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     lineHeight = 20.sp
                                 )
@@ -790,14 +791,14 @@ internal fun EditStatementItemDialog(
                                 Text(
                                     text = "UPI: ${item.upiId}",
                                     color = cs.textSecondary,
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "Still editable individually any time",
                                     color = cs.textTertiary,
-                                    fontSize = 12.sp
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize
                                 )
                             }
                         }
@@ -827,7 +828,7 @@ internal fun EditStatementItemDialog(
                         .height(50.dp),
                     colors = ledgeKitOutlinedButtonColors()
                 ) {
-                    Text("Cancel", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Cancel", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
                 }
                 Button(
                     onClick = {
@@ -855,7 +856,7 @@ internal fun EditStatementItemDialog(
                 ) {
                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Save changes", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Save changes", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
                 }
             }
         }

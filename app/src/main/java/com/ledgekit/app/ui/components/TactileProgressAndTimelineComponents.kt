@@ -212,13 +212,13 @@ fun TactileVerticalStatusTimeline(
                         Text(
                             text = step.title,
                             color = cs.textPrimary,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = step.subtitle,
                             color = cs.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize
                         )
                     }
                 }
@@ -528,7 +528,7 @@ fun TactileAnimatedBreakdownBar(
             Text(
                 text = label,
                 color = cs.textPrimary,
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -552,7 +552,7 @@ fun TactileAnimatedBreakdownBar(
         Text(
             text = valueText,
             color = cs.textSecondary,
-            fontSize = 12.sp,
+            fontSize = LedgeKitTextStyles.Caption5.fontSize,
             fontWeight = FontWeight.SemiBold,
             style = LedgeKitTextStyles.Caption3.copy(fontFeatureSettings = "tnum"),
             maxLines = 1,
@@ -602,7 +602,7 @@ fun TactileExpandableAccordionCard(
                 Text(
                     text = title,
                     color = cs.textPrimary,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
                 Row(
@@ -612,7 +612,7 @@ fun TactileExpandableAccordionCard(
                     Text(
                         text = countLabel,
                         color = cs.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         style = LedgeKitTextStyles.Caption4.copy(fontFeatureSettings = "tnum")
                     )

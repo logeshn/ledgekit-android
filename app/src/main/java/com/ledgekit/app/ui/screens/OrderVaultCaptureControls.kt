@@ -22,12 +22,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 @Composable
 internal fun OrderVaultFloatingFetchActions(
@@ -88,7 +88,7 @@ internal fun OrderVaultFloatingFetchActions(
                     Text(
                         text = if (isSingleRunning) "Stop" else "Fetch ${selectedPlatform.label}",
                         color = if (isSingleRunning) Color.White else fetchCs.textPrimary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         softWrap = false
@@ -123,7 +123,7 @@ internal fun OrderVaultFloatingFetchActions(
                 Text(
                     text = if (isFetchingAllApps) "Stop ($multiAppCurrentIndex/$multiAppTotalCount)" else "Fetch All Apps",
                     color = Color.White,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false

@@ -46,6 +46,7 @@ import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.formatDateOnly
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
@@ -99,7 +100,7 @@ internal fun AddTransactionTopBar(
         Text(
             text = if (isEditing) "Edit transaction" else "Add transaction",
             color = ink,
-            fontSize = 20.sp,
+            fontSize = LedgeKitTextStyles.Title1.fontSize,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.2).sp,
             modifier = Modifier.weight(1f)
@@ -122,7 +123,7 @@ internal fun AddTransactionTopBar(
                     Text(
                         "Quick",
                         color = EditSheetPalette.Cobalt,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -179,7 +180,7 @@ internal fun AddTransactionTypeSwitch(
                         text = label,
                         color = if (selected) activeFg else inactiveFg,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         maxLines = 1
                     )
                 }
@@ -255,7 +256,7 @@ internal fun AddTransactionHeroCard(
                 Text(
                     text = typeLabel,
                     color = typeColor,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
                 Row(
@@ -307,7 +308,7 @@ internal fun AddTransactionHeroCard(
                             .background(badgeBg)
                     ) {
                         when {
-                            txType == TxType.TRANSFER -> Text("🔁", fontSize = 24.sp)
+                            txType == TxType.TRANSFER -> Text("🔁", fontSize = LedgeKitTextStyles.Heading5.fontSize)
                             categorySelected && selCat != null -> {
                                 CategoryIconBadge(
                                     iconKey = selCat.iconKey,
@@ -319,7 +320,7 @@ internal fun AddTransactionHeroCard(
                                     isIncome = selCat.isIncome
                                 )
                             }
-                            else -> Text("🏷️", fontSize = 24.sp)
+                            else -> Text("🏷️", fontSize = LedgeKitTextStyles.Heading5.fontSize)
                         }
                     }
 
@@ -340,7 +341,7 @@ internal fun AddTransactionHeroCard(
                         Text(
                             text = topSubLabel,
                             color = muted,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -348,7 +349,7 @@ internal fun AddTransactionHeroCard(
                         Text(
                             text = mainCatLabel,
                             color = ink,
-                            fontSize = 16.sp,
+                            fontSize = LedgeKitTextStyles.Body3.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -363,7 +364,7 @@ internal fun AddTransactionHeroCard(
                             Text(
                                 text = "Change",
                                 color = EditSheetPalette.Cobalt,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Icon(
@@ -424,7 +425,7 @@ internal fun AddTransactionDateTimeRow(
                 Text(
                     text = dateLabel,
                     color = ink,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -461,14 +462,14 @@ internal fun AddTransactionDateTimeRow(
                     Text(
                         text = hourMin,
                         color = ink,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         style = TextStyle(fontFeatureSettings = "tnum")
                     )
                     Text(
                         text = amPm,
                         color = muted,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.Medium
                     )
                 }

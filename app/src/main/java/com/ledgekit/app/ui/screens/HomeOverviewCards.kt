@@ -149,7 +149,7 @@ internal fun HomeWalletStrip(
                         Text(
                             text = "All Wallets",
                             color = if (allSelected) palette.act else palette.txSecondary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -168,7 +168,7 @@ internal fun HomeWalletStrip(
                         formatter = { formatINR(it, state.totalBalanceCurrencySymbol) },
                         color = if (incomeEnabled && allNeg) palette.er else palette.txPrimary,
                         style = LedgeKitTextStyles.Body1.copy(
-                            fontSize = 18.sp,
+                            fontSize = LedgeKitTextStyles.Title2.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.4).sp
                         )
@@ -232,7 +232,7 @@ internal fun HomeWalletStrip(
                         Text(
                             text = w.name,
                             color = if (isSelected) palette.act else palette.txSecondary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -251,7 +251,7 @@ internal fun HomeWalletStrip(
                         formatter = { formatINR(it, w.currencySymbol.ifBlank { "₹" }) },
                         color = if (isNeg) palette.er else palette.txPrimary,
                         style = LedgeKitTextStyles.Body1.copy(
-                            fontSize = 18.sp,
+                            fontSize = LedgeKitTextStyles.Title2.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.4).sp
                         )
@@ -316,7 +316,7 @@ internal fun HomeLentBorrowedRow(
                 Text(
                     text = formatINR(lentTotal, currencySymbol),
                     color = palette.ok,
-                    fontSize = 18.sp,
+                    fontSize = LedgeKitTextStyles.Title2.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -357,7 +357,7 @@ internal fun HomeLentBorrowedRow(
                 Text(
                     text = formatINR(borrowedTotal, currencySymbol),
                     color = palette.er,
-                    fontSize = 18.sp,
+                    fontSize = LedgeKitTextStyles.Title2.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -430,13 +430,13 @@ internal fun HomeNetTrendCard(
                 Text(
                     text = activeWallet?.name ?: "Net balance",
                     color = palette.txSecondary,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = formatINR(activeBalanceValue, activeBalanceSym),
                     color = palette.txPrimary,
-                    fontSize = 18.sp,
+                    fontSize = LedgeKitTextStyles.Title2.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
             }

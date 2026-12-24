@@ -5,6 +5,7 @@ import com.ledgekit.app.R
 
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 
@@ -81,14 +82,14 @@ fun FingerprintLockScreen(
                 Text(
                     text = stringResource(R.string.lock_screen_title),
                     color = heroInk,
-                    fontSize = 24.sp,
+                    fontSize = LedgeKitTextStyles.Heading5.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
 
                 Text(
                     text = stringResource(R.string.lock_screen_subtitle),
                     color = heroMuted,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     textAlign = TextAlign.Center
                 )
 
@@ -96,7 +97,7 @@ fun FingerprintLockScreen(
                     Text(
                         text = errorMessage,
                         color = CoreColors.Red500,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -140,13 +141,13 @@ fun StartupCrashRecoveryScreen(errorTrace: String) {
             Text(
                 text = "LedgeKit Startup Diagnostic",
                 color = CoreColors.Red400,
-                fontSize = 20.sp,
+                fontSize = LedgeKitTextStyles.Title1.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = "The database could not initialize safely. Your data was not deleted. Tap Copy Error below and share it so we can fix it immediately.",
                 color = LedgeKitDesign.colors.textSecondary,
-                fontSize = 14.sp
+                fontSize = LedgeKitTextStyles.Body6.fontSize
             )
             Button(
                 onClick = {

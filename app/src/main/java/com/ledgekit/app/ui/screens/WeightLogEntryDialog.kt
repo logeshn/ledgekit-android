@@ -44,7 +44,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.WeightEntry
 import com.ledgekit.app.data.WeightPersonProfile
@@ -53,6 +52,7 @@ import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -125,13 +125,13 @@ internal fun WeightLogEntryDialog(
                         Text(
                             text = if (editingEntry == null) "Log Weight" else "Edit Entry",
                             color = cs.textPrimary,
-                            fontSize = 18.sp,
+                            fontSize = LedgeKitTextStyles.Title2.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = selectedPerson,
                             color = cs.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize
                         )
                     }
                 }
@@ -144,7 +144,7 @@ internal fun WeightLogEntryDialog(
                 Text(
                     text = "Weight (kg)",
                     color = cs.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
                 OutlinedTextField(
@@ -167,7 +167,7 @@ internal fun WeightLogEntryDialog(
                     Text(
                         text = String.format(Locale.US, "Live BMI: %.1f • %s", liveBmi.bmi, liveBmi.category),
                         color = cs.textSuccess,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
@@ -178,7 +178,7 @@ internal fun WeightLogEntryDialog(
                 Text(
                     text = "Date",
                     color = cs.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
                 if (showWeightDatePicker) {
@@ -220,12 +220,12 @@ internal fun WeightLogEntryDialog(
                                 tint = accent,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Text("Entry date", color = cs.textSecondary, fontSize = 14.sp)
+                            Text("Entry date", color = cs.textSecondary, fontSize = LedgeKitTextStyles.Body6.fontSize)
                         }
                         Text(
                             text = DateTimeFormatters.formatDayMonthYear(pickedDateMillis),
                             color = cs.textPrimary,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -236,7 +236,7 @@ internal fun WeightLogEntryDialog(
                 Text(
                     text = "Note (optional)",
                     color = cs.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
                 OutlinedTextField(
@@ -281,7 +281,7 @@ internal fun WeightLogEntryDialog(
             ) {
                 Text(
                     text = if (editingEntry == null) "Save weight" else "Update weight",
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
             }

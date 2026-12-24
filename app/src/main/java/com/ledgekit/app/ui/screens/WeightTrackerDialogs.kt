@@ -48,6 +48,7 @@ import com.ledgekit.app.data.WeightTrackerStore
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.util.Locale
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
@@ -144,7 +145,7 @@ internal fun PersonProfileDialog(
                     Text(
                         text = title,
                         color = cs.textPrimary,
-                        fontSize = 18.sp,
+                        fontSize = LedgeKitTextStyles.Title2.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -154,7 +155,7 @@ internal fun PersonProfileDialog(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Name", color = cs.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Name", color = cs.textSecondary, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -171,7 +172,7 @@ internal fun PersonProfileDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Height (for BMI)", color = cs.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Height (for BMI)", color = cs.textSecondary, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("cm" to false, "ft / in" to true).forEach { (label, isFt) ->
                         val sel = useFeetInches == isFt
@@ -233,7 +234,7 @@ internal fun PersonProfileDialog(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("Goal weight (kg)", color = cs.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Goal weight (kg)", color = cs.textSecondary, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(
                         value = goalWeightStr,
                         onValueChange = { goalWeightStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
@@ -249,7 +250,7 @@ internal fun PersonProfileDialog(
                     modifier = Modifier.weight(0.8f),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("Age", color = cs.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Age", color = cs.textSecondary, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(
                         value = ageStr,
                         onValueChange = { ageStr = it.filter { ch -> ch.isDigit() } },
@@ -264,7 +265,7 @@ internal fun PersonProfileDialog(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Gender (optional)", color = cs.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Gender (optional)", color = cs.textSecondary, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Male", "Female", "Other").forEach { g ->
                         val sel = gender.equals(g, ignoreCase = true)
@@ -276,7 +277,7 @@ internal fun PersonProfileDialog(
                             Text(
                                 text = g,
                                 color = if (sel) Color.White else cs.textSecondary,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                             )
@@ -319,7 +320,7 @@ internal fun PersonProfileDialog(
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Text("Save profile", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Save profile", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
             }
 
             if (canDelete) {
@@ -332,7 +333,7 @@ internal fun PersonProfileDialog(
                     Text(
                         text = "Delete profile",
                         color = cs.textError,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -367,7 +368,7 @@ internal fun WeightStatTile(
             Text(
                 text = valueText,
                 color = cs.textPrimary,
-                fontSize = 18.sp,
+                fontSize = LedgeKitTextStyles.Title2.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
         }

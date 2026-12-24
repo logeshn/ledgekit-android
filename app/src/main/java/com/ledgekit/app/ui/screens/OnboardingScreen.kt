@@ -8,6 +8,7 @@ import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -263,7 +264,7 @@ fun OnboardingScreen(
                                         } else {
                                             "Stored only on your phone — no Google sign-in required."
                                         },
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         color = LedgeKitDesign.colors.actionPrimary,
                                         fontWeight = FontWeight.Medium,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
@@ -352,11 +353,11 @@ fun OnboardingScreen(
                                             Text(
                                                 text = item.title,
                                                 fontWeight = FontWeight.SemiBold,
-                                                fontSize = 14.sp
+                                                fontSize = LedgeKitTextStyles.Body6.fontSize
                                             )
                                             Text(
                                                 text = item.subtitle,
-                                                fontSize = 12.sp,
+                                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                 color = LedgeKitDesign.colors.textSecondary,
                                                 lineHeight = 16.sp
                                             )

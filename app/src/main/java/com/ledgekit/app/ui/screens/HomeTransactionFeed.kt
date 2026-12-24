@@ -27,6 +27,7 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.ui.components.formatDateOnly
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlin.math.abs
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
@@ -71,13 +72,13 @@ internal fun LazyListScope.homeTransactionFeedItems(
                     Text(
                         text = "Upcoming (${upcomingList.size})",
                         color = palette.txSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = upcomingNetFmt,
                         color = palette.txSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -130,7 +131,7 @@ internal fun LazyListScope.homeTransactionFeedItems(
                 Text(
                     text = "Recent Activity",
                     color = palette.txPrimary,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
                 Surface(
@@ -217,13 +218,13 @@ internal fun LazyListScope.homeTransactionFeedItems(
                     Text(
                         text = headerDate,
                         color = palette.txSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = netFormatted,
                         color = palette.txSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -273,13 +274,13 @@ internal fun LazyListScope.homeTransactionFeedItems(
                         Text(
                             text = headerDate,
                             color = palette.txSecondary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = netFormatted,
                             color = palette.txSecondary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                     }

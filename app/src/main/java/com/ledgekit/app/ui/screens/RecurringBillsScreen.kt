@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
+
 import com.ledgekit.app.ui.theme.CoreColors
 
 import android.widget.Toast
@@ -274,7 +276,7 @@ fun RecurringBillsScreen(
                     Text(
                         text = "Recurring Bills",
                         color = p.inkPrimary,
-                        fontSize = 20.sp,
+                        fontSize = LedgeKitTextStyles.Title1.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.2).sp,
                         maxLines = 1,
@@ -295,7 +297,7 @@ fun RecurringBillsScreen(
                             Text(
                                 text = "EMI Calc",
                                 color = p.royalBlueDark,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -311,7 +313,7 @@ fun RecurringBillsScreen(
                             Text(
                                 text = "?",
                                 color = p.royalBlueDark,
-                                fontSize = 16.sp,
+                                fontSize = LedgeKitTextStyles.Body3.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -333,14 +335,14 @@ fun RecurringBillsScreen(
                         Text(
                             text = "MONTHLY FIXED",
                             color = Color.White,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.4.sp
                         )
                         Text(
                             text = "$defaultCurrencySymbol${String.format(Locale.US, "%.0f", monthlyTotal)}",
                             color = Color.White,
-                            fontSize = 48.sp,
+                            fontSize = LedgeKitTextStyles.Heading2.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-1).sp,
                             style = TextStyle(fontFeatureSettings = "tnum")
@@ -353,7 +355,7 @@ fun RecurringBillsScreen(
                                 Text(
                                     text = "$dueSoonCount due soon",
                                     color = if (dueSoonCount > 0) p.warnFg else p.inkMuted,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
@@ -365,7 +367,7 @@ fun RecurringBillsScreen(
                                 Text(
                                     text = "$autoLogCount auto",
                                     color = CoreColors.Primary700,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
@@ -379,7 +381,7 @@ fun RecurringBillsScreen(
                             Text(
                                 text = "Auto-Log",
                                 color = Color.White,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Box(
@@ -402,7 +404,7 @@ fun RecurringBillsScreen(
                             Text(
                                 text = "$autoLogCount of $activeCount",
                                 color = Color.White,
-                                fontSize = 12.sp
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize
                             )
                         }
                     }
@@ -450,13 +452,13 @@ fun RecurringBillsScreen(
                             Text(
                                 text = "EMI Calculator",
                                 color = p.inkPrimary,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "Standard, App Charge & No-Cost breakdown",
                                 color = p.inkMuted,
-                                fontSize = 12.sp
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize
                             )
                         }
                         Icon(
@@ -495,7 +497,7 @@ fun RecurringBillsScreen(
                             Text(
                                 text = label,
                                 color = if (selected) p.selectedDarkPillFg else p.inkMuted,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -533,14 +535,14 @@ fun RecurringBillsScreen(
                             Text(
                                 text = if (bills.isEmpty()) "No recurring bills yet" else "No bills match this filter",
                                 color = p.inkPrimary,
-                                fontSize = 16.sp,
+                                fontSize = LedgeKitTextStyles.Body3.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Center
                             )
                             Text(
                                 text = "Add EMIs, rent, broadband, mobile recharge, or OTT subscriptions with due alerts and optional auto-logging.",
                                 color = p.inkMuted,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 lineHeight = 20.sp,
                                 textAlign = TextAlign.Center
                             )
@@ -575,7 +577,7 @@ fun RecurringBillsScreen(
                             Text(
                                 text = currentGroup,
                                 color = p.inkMuted,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 0.4.sp,
                                 modifier = Modifier.padding(start = 4.dp, top = 4.dp)
@@ -632,7 +634,7 @@ fun RecurringBillsScreen(
                                         Text(
                                             text = bill.name,
                                             color = p.inkPrimary,
-                                            fontSize = 14.sp,
+                                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -640,7 +642,7 @@ fun RecurringBillsScreen(
                                         Text(
                                             text = "${bill.cycle.label} • Due ${DateTimeFormatters.formatDayMonthYear(bill.nextDueMillis)} • $walletName",
                                             color = p.inkMuted,
-                                            fontSize = 12.sp,
+                                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                             lineHeight = 16.sp,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
@@ -654,7 +656,7 @@ fun RecurringBillsScreen(
                                         Text(
                                             text = "$billSym${String.format(Locale.US, "%.0f", bill.amount)}",
                                             color = p.dangerFg,
-                                            fontSize = 16.sp,
+                                            fontSize = LedgeKitTextStyles.Body3.fontSize,
                                             fontWeight = FontWeight.SemiBold,
                                             style = TextStyle(fontFeatureSettings = "tnum")
                                         )
@@ -665,7 +667,7 @@ fun RecurringBillsScreen(
                                             Text(
                                                 text = dueBadgeText,
                                                 color = badgeFg,
-                                                fontSize = 12.sp,
+                                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -688,7 +690,7 @@ fun RecurringBillsScreen(
                                             Text(
                                                 text = "Auto-Log",
                                                 color = p.okFg,
-                                                fontSize = 12.sp,
+                                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                 fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                             )
@@ -701,7 +703,7 @@ fun RecurringBillsScreen(
                                         Text(
                                             text = "Alert ${bill.remindDaysBefore}d before",
                                             color = p.inkMuted,
-                                            fontSize = 12.sp,
+                                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                         )
                                     }
@@ -729,7 +731,7 @@ fun RecurringBillsScreen(
                                             Text(
                                                 text = "Mark Paid & Log",
                                                 color = p.royalBlueDark,
-                                                fontSize = 14.sp,
+                                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -759,7 +761,7 @@ fun RecurringBillsScreen(
                 Text(
                     text = inlineToast,
                     color = p.toastFg,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                 )
             }
@@ -793,7 +795,7 @@ fun RecurringBillsScreen(
                 Text(
                     text = "Add Bill",
                     color = Color.White,
-                    fontSize = 16.sp,
+                    fontSize = LedgeKitTextStyles.Body3.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -873,13 +875,13 @@ private fun RecurringBillsGuideSheet(
                     Text(
                         text = "Recurring Bills Guide",
                         color = p.inkPrimary,
-                        fontSize = 20.sp,
+                        fontSize = LedgeKitTextStyles.Title1.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Swipe cards or tap Next to explore",
                         color = p.inkMuted,
-                        fontSize = 12.sp
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize
                     )
                 }
                 Surface(
@@ -913,13 +915,13 @@ private fun RecurringBillsGuideSheet(
                     Text(
                         text = "WHY THIS SCREEN EXISTS",
                         color = p.royalBlueDark,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Tracks all your fixed monthly/yearly bills (EMIs, rent, broadband, mobile recharge, OTT) in one place so you never miss a due date and always know your fixed monthly burn.",
                         color = p.inkPrimary,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         lineHeight = 20.sp
                     )
                 }
@@ -950,7 +952,7 @@ private fun RecurringBillsGuideSheet(
                                 Text(
                                     text = label,
                                     color = if (selected) p.royalBlueDark else p.inkMuted,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -985,37 +987,37 @@ private fun RecurringBillsGuideSheet(
                             Text(
                                 text = "STEP ${idx + 1} OF ${RECURRING_GUIDE_STEPS.size} • ${step.badge.uppercase(Locale.US)}",
                                 color = p.royalBlueDark,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = step.title,
                                 color = p.inkPrimary,
-                                fontSize = 16.sp,
+                                fontSize = LedgeKitTextStyles.Body3.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "What it does",
                                 color = p.inkMuted,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = step.whatItDoes,
                                 color = p.inkPrimary,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 lineHeight = 20.sp
                             )
                             Text(
                                 text = "How to use it",
                                 color = p.inkMuted,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = step.howToUse,
                                 color = p.inkPrimary,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 lineHeight = 20.sp
                             )
                         }
@@ -1045,7 +1047,7 @@ private fun RecurringBillsGuideSheet(
                             Text(
                                 text = "Previous",
                                 color = p.inkMuted,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -1069,7 +1071,7 @@ private fun RecurringBillsGuideSheet(
                     ) {
                         Text(
                             text = if (stepIndex < RECURRING_GUIDE_STEPS.lastIndex) "Next →" else "Got It!",
-                            fontSize = 16.sp,
+                            fontSize = LedgeKitTextStyles.Body3.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                     }

@@ -3,6 +3,7 @@ package com.ledgekit.app.ui.screens
 import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import android.content.Context
 import androidx.compose.foundation.clickable
@@ -79,7 +80,7 @@ internal fun OrderVaultSyncControlsDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Auto-Sync New Orders", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Auto-Sync New Orders", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
                         Text("Automatically add newly captured orders to LedgeKit", fontSize = 11.sp, color = LedgeKitDesign.colors.textSecondary)
                     }
                     Switch(
@@ -115,7 +116,7 @@ internal fun OrderVaultSyncControlsDialog(
                                 onDismiss = { showSyncStartDatePicker = false }
                             )
                         }
-                        Text("Sync Start Date", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Sync Start Date", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
                         OutlinedButton(
                             enabled = !includeAllOlder,
                             onClick = { showSyncStartDatePicker = true },
@@ -167,13 +168,13 @@ internal fun OrderVaultSyncControlsDialog(
                                 OrderVaultStore.setIncludeAllOlder(context, checked)
                             }
                         )
-                        Text("Include all older orders (ignore start date)", fontSize = 12.sp)
+                        Text("Include all older orders (ignore start date)", fontSize = LedgeKitTextStyles.Caption5.fontSize)
                     }
                 }
 
                 if (wallets.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Target Wallet", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Target Wallet", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(wallets) { w ->
                                 FilterChip(
@@ -182,7 +183,7 @@ internal fun OrderVaultSyncControlsDialog(
                                         onSyncWalletChange(w.id)
                                         OrderVaultStore.setSyncWalletId(context, w.id)
                                     },
-                                    label = { Text(w.name, fontSize = 12.sp) }
+                                    label = { Text(w.name, fontSize = LedgeKitTextStyles.Caption5.fontSize) }
                                 )
                             }
                         }
@@ -195,7 +196,7 @@ internal fun OrderVaultSyncControlsDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Smart Auto-Category", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Smart Auto-Category", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
                         Text("Maps Dinner/Lunch/Breakfast, Snacks, Tea & Groceries automatically", fontSize = 11.sp, color = LedgeKitDesign.colors.textSecondary)
                     }
                     Switch(
@@ -209,7 +210,7 @@ internal fun OrderVaultSyncControlsDialog(
 
                 if (!smartCategoryEnabled && expenseCategories.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Fixed Override Category", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Fixed Override Category", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(expenseCategories) { c ->
                                 FilterChip(
@@ -218,7 +219,7 @@ internal fun OrderVaultSyncControlsDialog(
                                         onSyncCategoryChange(c.id)
                                         OrderVaultStore.setSyncCategoryId(context, c.id)
                                     },
-                                    label = { Text(c.name, fontSize = 12.sp) }
+                                    label = { Text(c.name, fontSize = LedgeKitTextStyles.Caption5.fontSize) }
                                 )
                             }
                         }
@@ -231,7 +232,7 @@ internal fun OrderVaultSyncControlsDialog(
                     colors = ledgeKitOutlinedButtonColors(),
                     shape = LedgeKitButtonShape
                 ) {
-                    Text("Reset Sync Status (Allow Re-Sync)", fontSize = 12.sp, color = CoreColors.Red400)
+                    Text("Reset Sync Status (Allow Re-Sync)", fontSize = LedgeKitTextStyles.Caption5.fontSize, color = CoreColors.Red400)
                 }
             }
         },
@@ -255,7 +256,7 @@ internal fun OrderVaultConfirmRemoveSyncedDialog(
         text = {
             Text(
                 "This removes transactions created by OrderVault sync and unlinks manual entries merged in v3.5.15+. Note: manual entries merged in versions prior to v3.5.15 cannot be distinguished from app-created synced rows and will also be removed — back up first if you merged older manual transactions.",
-                fontSize = 14.sp
+                fontSize = LedgeKitTextStyles.Body6.fontSize
             )
         },
         confirmButton = {

@@ -61,6 +61,7 @@ import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 @Composable
 private fun SectionUpperLabel(text: String) {
@@ -69,7 +70,7 @@ private fun SectionUpperLabel(text: String) {
     Text(
         text = text.uppercase(),
         color = muted,
-        fontSize = 12.sp,
+        fontSize = LedgeKitTextStyles.Caption5.fontSize,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.4.sp
     )
@@ -113,7 +114,7 @@ internal fun SegmentedOptionBar(
                         Text(
                             text = label,
                             color = if (isSelected) activeFg else inactiveFg,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -179,7 +180,7 @@ internal fun AddTransactionDetailsCard(
                     placeholder = { Text("Add a title", color = muted) },
                     singleLine = true,
                     textStyle = TextStyle(
-                        fontSize = 16.sp,
+                        fontSize = LedgeKitTextStyles.Body3.fontSize,
                         fontWeight = FontWeight.Medium,
                         color = ink
                     ),
@@ -200,7 +201,7 @@ internal fun AddTransactionDetailsCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         item(key = "rec_lbl") {
-                            Text("Recent", color = muted, fontSize = 12.sp)
+                            Text("Recent", color = muted, fontSize = LedgeKitTextStyles.Caption5.fontSize)
                         }
                         items(titleSuggestions, key = { "ts_${it.first}" }) { (sugTitle, sugCatId) ->
                             Surface(
@@ -218,7 +219,7 @@ internal fun AddTransactionDetailsCard(
                                     Text(
                                         text = sugTitle,
                                         color = ink,
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.Medium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -263,7 +264,7 @@ internal fun AddTransactionDetailsCard(
                                 Text(
                                     text = merchantName,
                                     color = ink,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -277,7 +278,7 @@ internal fun AddTransactionDetailsCard(
                         onValueChange = onNoteChange,
                         placeholder = { Text("Add a note", color = muted) },
                         minLines = 3,
-                        textStyle = TextStyle(fontSize = 14.sp, color = ink),
+                        textStyle = TextStyle(fontSize = LedgeKitTextStyles.Body6.fontSize, color = ink),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = fieldBg,
@@ -301,7 +302,7 @@ internal fun AddTransactionDetailsCard(
                         Text(
                             text = "Raw note",
                             color = EditSheetPalette.Cobalt,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
@@ -377,7 +378,7 @@ internal fun AddTransactionDetailsCard(
                         Text(
                             text = if (isScanningReceipt) "Scanning..." else "Scan receipt",
                             color = softPillFg,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             modifier = Modifier.padding(start = 7.dp)
@@ -433,7 +434,7 @@ internal fun AddTransactionDetailsCard(
                         Text(
                             text = "Template",
                             color = if (isOnlineOrder) Color.White else softPillFg,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             modifier = Modifier.padding(start = 7.dp)
@@ -544,7 +545,7 @@ internal fun AddTransactionOrganiseCard(
                         Text(
                             text = "Select two different accounts for a transfer.",
                             color = if (cs.isDark) EditSheetPalette.ExpenseRedDark else EditSheetPalette.ExpenseRed,
-                            fontSize = 12.sp
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize
                         )
                     }
                 }
@@ -578,7 +579,7 @@ internal fun AddTransactionOrganiseCard(
                                 Text(
                                     text = "#$tag",
                                     color = accentFg,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Icon(
@@ -607,7 +608,7 @@ internal fun AddTransactionOrganiseCard(
                                 Text(
                                     text = "#$tag",
                                     color = ink,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -637,7 +638,7 @@ internal fun AddTransactionOrganiseCard(
                             Text(
                                 text = "Add",
                                 color = accentFg,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -653,7 +654,7 @@ internal fun AddTransactionOrganiseCard(
                         OutlinedTextField(
                             value = customTagInput,
                             onValueChange = { customTagInput = it },
-                            placeholder = { Text("Enter tag name", color = muted, fontSize = 14.sp) },
+                            placeholder = { Text("Enter tag name", color = muted, fontSize = LedgeKitTextStyles.Body6.fontSize) },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -689,7 +690,7 @@ internal fun AddTransactionOrganiseCard(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier.padding(horizontal = 14.dp)
                             ) {
-                                Text("Add", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Add", color = Color.White, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -711,13 +712,13 @@ internal fun AddTransactionOrganiseCard(
                     Text(
                         text = "Exclude from budget",
                         color = ink,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Won't count toward monthly limits",
                         color = muted,
-                        fontSize = 12.sp
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize
                     )
                 }
                 Switch(
@@ -784,7 +785,7 @@ internal fun AddTransactionMoreOptionsDrawer(
                 Text(
                     text = headerLabel,
                     color = if (badges.isEmpty()) muted else EditSheetPalette.Cobalt,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -903,7 +904,7 @@ internal fun AddTransactionMoreOptionsDrawer(
                         Text(
                             text = "Your 1/$people share: ${formatINR(amtVal / people, activeCurrencySymbol)} (1 entry created)",
                             color = EditSheetPalette.Cobalt,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.Medium
                         )
                     }

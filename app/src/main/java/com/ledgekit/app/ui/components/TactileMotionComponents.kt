@@ -301,14 +301,14 @@ fun TactileSemiCircularArcGauge(
                 Text(
                     text = centerValue,
                     color = cs.textPrimary,
-                    fontSize = 24.sp,
+                    fontSize = LedgeKitTextStyles.Heading5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     style = LedgeKitTextStyles.Heading4.copy(fontFeatureSettings = "tnum")
                 )
                 Text(
                     text = centerLabel,
                     color = cs.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -429,7 +429,7 @@ fun TactileBentoMetricTile(
                 Text(
                     text = title,
                     color = cs.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -437,7 +437,7 @@ fun TactileBentoMetricTile(
                 Text(
                     text = value,
                     color = cs.textPrimary,
-                    fontSize = 18.sp,
+                    fontSize = LedgeKitTextStyles.Title2.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     style = LedgeKitTextStyles.Title1.copy(fontFeatureSettings = "tnum"),
                     maxLines = 1,
@@ -505,7 +505,7 @@ fun TactileFilterPillChip(
         Text(
             text = label,
             color = fg,
-            fontSize = 12.sp,
+            fontSize = LedgeKitTextStyles.Caption5.fontSize,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -639,7 +639,7 @@ fun TactileSelectionDock(
                     Text(
                         text = title,
                         color = cs.textPrimary,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -647,7 +647,7 @@ fun TactileSelectionDock(
                     Text(
                         text = subtitle,
                         color = cs.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -690,7 +690,7 @@ fun TactileSelectionDock(
                     Text(
                         text = ctaLabel,
                         color = ctaFg,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     if (isReady) {

@@ -54,6 +54,7 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.effectiveAmountPaise
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import kotlin.math.abs
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
@@ -261,7 +262,7 @@ internal fun StatementImportMatchReviewSheet(
                 ) {
                     Icon(Icons.Default.AddCircleOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text("Add New", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Add New", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
                 }
                 OutlinedButton(
                     onClick = onIgnoreNew,
@@ -274,7 +275,7 @@ internal fun StatementImportMatchReviewSheet(
                 ) {
                     Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text("Ignore New", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Ignore New", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
                 }
             }
         }
@@ -324,7 +325,7 @@ private fun MatchComparisonCard(
                     Text(
                         text = title.ifBlank { "Untitled" },
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         color = cs.textPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -339,7 +340,7 @@ private fun MatchComparisonCard(
                 Text(
                     text = amountText,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     color = amountColor
                 )
             }

@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.data.AmountInputHelper
@@ -61,6 +60,7 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
 import com.ledgekit.app.ui.components.LedgeKitTimePickerDialog
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -638,7 +638,7 @@ fun AddTransactionSheet(
                                 text = bottomCtaLabel,
                                 color = if (transferInvalid) sheetCs.textDisabled else Color.White,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.sp,
+                                fontSize = LedgeKitTextStyles.Body3.fontSize,
                                 modifier = Modifier.padding(start = 8.dp)
                             )
                         }

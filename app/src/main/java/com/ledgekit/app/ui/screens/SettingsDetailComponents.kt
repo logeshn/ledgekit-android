@@ -44,6 +44,7 @@ import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.viewmodel.FinanceUiState
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
@@ -72,7 +73,7 @@ internal fun MoreHubTile(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Icon(icon, contentDescription = null, tint = TactileVelocityTokens.royalBlueCta, modifier = Modifier.size(20.dp))
-            Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = cs.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(label, fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize, color = cs.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (!badge.isNullOrBlank() && badge != "0") {
                 TactileFloatingPillBadge(
                     text = badge,
@@ -105,7 +106,7 @@ internal fun EditDataGridTile(
         ) {
             Icon(icon, contentDescription = null, tint = LedgeKitDesign.colors.actionPrimary, modifier = Modifier.size(28.dp))
             Spacer(Modifier.height(8.dp))
-            Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, textAlign = TextAlign.Center, maxLines = 2)
+            Text(label, fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize, textAlign = TextAlign.Center, maxLines = 2)
         }
     }
 }
@@ -547,7 +548,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                             color = terminalCs.textSuccess,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 16.sp
+                            fontSize = LedgeKitTextStyles.Body3.fontSize
                         )
                         Text(
                             text = "${filtered.size} / ${allLogs.size} log entries (newest first)",
@@ -569,7 +570,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                 Toast.makeText(ctx, "Copied ${allLogs.size} log lines", Toast.LENGTH_SHORT).show()
                             }
                         }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
-                            Text("Copy", color = terminalCs.textInfo, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                            Text("Copy", color = terminalCs.textInfo, fontFamily = FontFamily.Monospace, fontSize = LedgeKitTextStyles.Caption5.fontSize)
                         }
                         TextButton(onClick = {
                             if (levelFilter == "CRASH") {
@@ -580,7 +581,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                 AppLogger.clear()
                             }
                         }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
-                            Text("Clear", color = terminalCs.textWarning, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                            Text("Clear", color = terminalCs.textWarning, fontFamily = FontFamily.Monospace, fontSize = LedgeKitTextStyles.Caption5.fontSize)
                         }
                         IconButton(onClick = onDismiss) {
                             Icon(Icons.Default.Close, contentDescription = "Close Terminal", tint = LedgeKitDesign.colors.textPrimary)
@@ -595,7 +596,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                         Text(
                             "Filter logs (e.g. instamart, zepto, swiggy, keys)...",
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             color = terminalCs.textTertiary
                         )
                     },
@@ -603,7 +604,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                     textStyle = LocalTextStyle.current.copy(
                         color = LedgeKitDesign.colors.textPrimary,
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize
                     ),
                     modifier = Modifier.fillMaxWidth(),
                     shape = LedgeKitInputShape,
@@ -641,7 +642,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                 "No unhandled crash recorded since last clear.",
                                 color = Color(0xFF64748B),
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(24.dp)
                             )
@@ -671,7 +672,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                             "No logs captured yet. Run OrderVault Fetch All or browse to see live logs here.",
                             color = Color(0xFF64748B),
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(24.dp)
                         )

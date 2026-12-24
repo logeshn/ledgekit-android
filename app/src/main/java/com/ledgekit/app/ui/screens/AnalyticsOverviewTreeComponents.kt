@@ -49,6 +49,7 @@ import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 
 data class InsightsLaunchRequest(
@@ -101,13 +102,13 @@ internal fun OverviewSpendCompositionCard(
                     Text(
                         text = "$rangeLabel outgoing",
                         color = cs.textTertiary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = formatINR(totalSpend, currencySymbol),
                         color = cs.textPrimary,
-                        fontSize = 24.sp,
+                        fontSize = LedgeKitTextStyles.Heading5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.5).sp
                     )
@@ -119,7 +120,7 @@ internal fun OverviewSpendCompositionCard(
                     Text(
                         text = "$txCount transactions",
                         color = cs.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -275,7 +276,7 @@ internal fun OverviewExpandableCategoryCard(
                     Text(
                         text = node.name,
                         color = cs.textPrimary,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -283,7 +284,7 @@ internal fun OverviewExpandableCategoryCard(
                     Text(
                         text = "${node.pctOfOutgoing}% of spend · $subCountLabel",
                         color = cs.textTertiary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -297,7 +298,7 @@ internal fun OverviewExpandableCategoryCard(
                     Text(
                         text = formatINR(node.amount, currencySymbol),
                         color = cs.textPrimary,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -386,14 +387,14 @@ internal fun OverviewExpandableCategoryCard(
                         Text(
                             text = "Avg ${formatINR(avgPerTx, currencySymbol)} / tx",
                             color = cs.textTertiary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         val isAllOpen = expandedDrillDownId == node.id
                         Text(
                             text = if (isAllOpen) "Hide ${node.name} tx" else "Inspect all ${node.txCount} ${node.name} tx ›",
                             color = cs.actionPrimary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -516,7 +517,7 @@ private fun OverviewSubcategoryBranchRow(
                         Text(
                             text = sub.name,
                             color = cs.textPrimary,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -561,7 +562,7 @@ private fun OverviewSubcategoryBranchRow(
                     Text(
                         text = formatINR(sub.amount, currencySymbol),
                         color = cs.textError,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(

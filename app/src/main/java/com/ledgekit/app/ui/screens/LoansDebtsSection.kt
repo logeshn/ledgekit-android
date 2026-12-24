@@ -61,6 +61,7 @@ import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
@@ -102,7 +103,7 @@ internal fun LoansDebtsOverviewSection(
                 Text(
                     "People Loans & Debts",
                     color = cs.textPrimary,
-                    fontSize = 18.sp,
+                    fontSize = LedgeKitTextStyles.Title2.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -144,7 +145,7 @@ internal fun LoansDebtsOverviewSection(
                     Text(
                         formatINR(Money.fromPaise(overview.totalTheyOweYouPaise), state.totalBalanceCurrencySymbol),
                         color = LedgeKitDesign.colors.textSuccess,
-                        fontSize = 16.sp,
+                        fontSize = LedgeKitTextStyles.Body3.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -165,7 +166,7 @@ internal fun LoansDebtsOverviewSection(
                     Text(
                         formatINR(Money.fromPaise(overview.totalYouOweThemPaise), state.totalBalanceCurrencySymbol),
                         color = LedgeKitDesign.colors.textError,
-                        fontSize = 16.sp,
+                        fontSize = LedgeKitTextStyles.Body3.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -181,7 +182,7 @@ internal fun LoansDebtsOverviewSection(
                         "All ${overview.settledCount} loan accounts are settled!"
                     },
                     color = cs.textSecondary,
-                    fontSize = 14.sp
+                    fontSize = LedgeKitTextStyles.Body6.fontSize
                 )
             }
         } else {
@@ -248,7 +249,7 @@ private fun PersonLoanCard(
                     Text(
                         text = person.displayName,
                         color = cs.textPrimary,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -263,7 +264,7 @@ private fun PersonLoanCard(
                     Text(
                         text = formatINR(Money.fromPaise(person.absNetBalancePaise), currencySymbol),
                         color = statusColor,
-                        fontSize = 16.sp,
+                        fontSize = LedgeKitTextStyles.Body3.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -285,7 +286,7 @@ private fun PersonLoanCard(
                         shape = RoundedCornerShape(12.dp),
                         colors = ledgeKitOutlinedButtonColors()
                     ) {
-                        Text("Record Payment", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Record Payment", fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                     Button(
                         onClick = onRepayClick,
@@ -295,7 +296,7 @@ private fun PersonLoanCard(
                     ) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.size(4.dp))
-                        Text("Settle", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Settle", fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -335,7 +336,7 @@ private fun LoanRepaymentDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     "Outstanding balance: ${formatINR(fullMajor, currencySymbol)}. Enter a partial amount or keep the full balance to mark settled.",
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     color = LedgeKitDesign.colors.textSecondary
                 )
                 OutlinedTextField(
@@ -449,7 +450,7 @@ internal fun BudgetSubLimitsSection(
                             Text(
                                 text = item.categoryName,
                                 color = cs.textPrimary,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -512,7 +513,7 @@ internal fun AddBudgetSubLimitDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     "Set a monthly spending cap for a specific category inside \"${budget.name}\".",
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     color = LedgeKitDesign.colors.textSecondary
                 )
                 OutlinedTextField(
@@ -560,7 +561,7 @@ internal fun AddBudgetSubLimitDialog(
                                 Text(
                                     text = cat.name,
                                     color = LedgeKitDesign.colors.textPrimary,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis

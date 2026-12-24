@@ -40,6 +40,7 @@ import com.ledgekit.app.data.VehicleProfile
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -59,14 +60,14 @@ internal fun MileageSoftField(
         Text(
             text = label,
             color = cs.textSecondary,
-            fontSize = 12.sp,
+            fontSize = LedgeKitTextStyles.Caption5.fontSize,
             fontWeight = FontWeight.Medium
         )
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
             placeholder = if (placeholder.isNotEmpty()) {
-                { Text(placeholder, color = cs.textTertiary, fontSize = 14.sp) }
+                { Text(placeholder, color = cs.textTertiary, fontSize = LedgeKitTextStyles.Body6.fontSize) }
             } else null,
             trailingIcon = trailingIcon,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
@@ -74,7 +75,7 @@ internal fun MileageSoftField(
             shape = RoundedCornerShape(12.dp),
             textStyle = TextStyle(
                 color = cs.textPrimary,
-                fontSize = 14.sp,
+                fontSize = LedgeKitTextStyles.Body6.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 fontFeatureSettings = "tnum"
             ),
@@ -113,7 +114,7 @@ internal fun MileageStatTile(
             Text(
                 text = label,
                 color = titleColor,
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = if (isHero) FontWeight.SemiBold else FontWeight.Medium
             )
             Text(
@@ -174,7 +175,7 @@ internal fun MileageQuickCalculatorCard(
                 Text(
                     text = "Mileage & Cost / km",
                     color = cs.textPrimary,
-                    fontSize = 16.sp,
+                    fontSize = LedgeKitTextStyles.Body3.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
                 Surface(
@@ -195,7 +196,7 @@ internal fun MileageQuickCalculatorCard(
                                 Text(
                                     text = lbl,
                                     color = if (sel) TactileVelocityTokens.pastelBlueText() else cs.textSecondary,
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
@@ -265,7 +266,7 @@ internal fun MileageQuickCalculatorCard(
                         Text(
                             text = lbl,
                             color = if (sel) TactileVelocityTokens.pastelBlueText() else cs.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                         )
@@ -344,13 +345,13 @@ internal fun MileageTripCostEstimatorCard(
                 Text(
                     text = "Trip Cost Estimator",
                     color = cs.textPrimary,
-                    fontSize = 16.sp,
+                    fontSize = LedgeKitTextStyles.Body3.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "Split with riders",
                     color = cs.textSecondary,
-                    fontSize = 12.sp
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize
                 )
             }
 
@@ -389,7 +390,7 @@ internal fun MileageTripCostEstimatorCard(
                 Text(
                     text = "Split fuel between riders",
                     color = cs.textSecondary,
-                    fontSize = 12.sp
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (1..5).forEach { cnt ->
@@ -402,7 +403,7 @@ internal fun MileageTripCostEstimatorCard(
                             Text(
                                 text = "$cnt",
                                 color = if (isSel) Color.White else cs.textSecondary,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                             )
@@ -427,12 +428,12 @@ internal fun MileageTripCostEstimatorCard(
                         Text(
                             text = if (ridersCount > 1) "Per rider ($ridersCount riders)" else "Estimated trip cost",
                             color = cs.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize
                         )
                         Text(
                             text = if (estCost > 0.0) formatINR(perRiderCost, currencySymbol) else "—",
                             color = TactileVelocityTokens.royalBlueCta,
-                            fontSize = 24.sp,
+                            fontSize = LedgeKitTextStyles.Heading5.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -440,13 +441,13 @@ internal fun MileageTripCostEstimatorCard(
                         Text(
                             text = if (estCost > 0.0) "Total ${formatINR(estCost, currencySymbol)}" else "Enter distance",
                             color = cs.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize
                         )
                         if (neededLiters > 0.0) {
                             Text(
                                 text = String.format(Locale.US, "%.1f L needed", neededLiters),
                                 color = cs.textSecondary,
-                                fontSize = 12.sp
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize
                             )
                         }
                     }

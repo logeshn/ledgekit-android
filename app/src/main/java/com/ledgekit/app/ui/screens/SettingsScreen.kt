@@ -44,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.AppDatabase
 import com.ledgekit.app.data.BudgetEntity
 import com.ledgekit.app.data.CategoryEntity
@@ -60,6 +59,7 @@ import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -457,7 +457,7 @@ fun SettingsScreen(
                     Text(
                         text = "No matching tools or settings for \"$searchQuery\".",
                         color = LedgeKitDesign.colors.textSecondary,
-                        fontSize = 14.sp
+                        fontSize = LedgeKitTextStyles.Body6.fontSize
                     )
                 }
             }

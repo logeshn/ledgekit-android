@@ -48,6 +48,7 @@ import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 internal const val MAX_STATEMENT_NOTE_LENGTH = 200
 private val QUICK_NOTE_TAGS = listOf("Reimbursable", "Shared bill", "Gift")
@@ -89,7 +90,7 @@ internal fun StatementCategoryPickerSection(
             Text(
                 text = "Category",
                 color = cs.textSecondary,
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
             if (autoMatchedFromTitle) {
@@ -151,7 +152,7 @@ internal fun StatementCategoryPickerSection(
                     Text(
                         text = activeParentName.ifBlank { heroCat?.name ?: "Select category" },
                         color = cs.textPrimary,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -159,7 +160,7 @@ internal fun StatementCategoryPickerSection(
                     Text(
                         text = activeSubLabel,
                         color = cs.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -171,7 +172,7 @@ internal fun StatementCategoryPickerSection(
                     Text(
                         text = if (categoryPickerOpen) "Done" else "Change",
                         color = cs.textInfo,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Icon(
@@ -210,7 +211,7 @@ internal fun StatementCategoryPickerSection(
                     OutlinedTextField(
                         value = categorySearch,
                         onValueChange = onSearchChange,
-                        placeholder = { Text("Search category or subcategory…", fontSize = 14.sp) },
+                        placeholder = { Text("Search category or subcategory…", fontSize = LedgeKitTextStyles.Body6.fontSize) },
                         singleLine = true,
                         leadingIcon = {
                             Icon(
@@ -243,7 +244,7 @@ internal fun StatementCategoryPickerSection(
                             Text(
                                 text = "No category matches \"$searchQ\".",
                                 color = cs.textSecondary,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
                             )
                         } else {
@@ -284,7 +285,7 @@ internal fun StatementCategoryPickerSection(
                                 Text(
                                     text = "Subcategory of $activeParentName",
                                     color = cs.textSecondary,
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 FlowRow(
@@ -335,19 +336,19 @@ internal fun StatementNotesSection(
             Text(
                 text = "Notes",
                 color = cs.textSecondary,
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = "${note.length} / $MAX_STATEMENT_NOTE_LENGTH",
                 color = cs.textTertiary,
-                fontSize = 12.sp
+                fontSize = LedgeKitTextStyles.Caption5.fontSize
             )
         }
         OutlinedTextField(
             value = note,
             onValueChange = { onNoteChange(it.take(MAX_STATEMENT_NOTE_LENGTH)) },
-            placeholder = { Text("Add a note, such as what this was for", fontSize = 14.sp) },
+            placeholder = { Text("Add a note, such as what this was for", fontSize = LedgeKitTextStyles.Body6.fontSize) },
             minLines = 3,
             maxLines = 5,
             shape = RoundedCornerShape(12.dp),
@@ -421,7 +422,7 @@ internal fun StatementAccountChip(
             Text(
                 text = name,
                 color = if (selected) cs.textInfo else cs.textPrimary,
-                fontSize = 14.sp,
+                fontSize = LedgeKitTextStyles.Body6.fontSize,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
             )
         }
@@ -471,7 +472,7 @@ private fun StatementCategoryIconChip(
             Text(
                 text = label,
                 color = if (selected) cs.textInfo else cs.textPrimary,
-                fontSize = 14.sp,
+                fontSize = LedgeKitTextStyles.Body6.fontSize,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -524,7 +525,7 @@ private fun StatementCategorySearchResultRow(
                 Text(
                     text = category.name,
                     color = cs.textPrimary,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -533,7 +534,7 @@ private fun StatementCategorySearchResultRow(
                     Text(
                         text = "in $parentName",
                         color = cs.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -570,7 +571,7 @@ private fun StatementQuickNoteChip(
             Text(
                 text = label,
                 color = cs.textSecondary,
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.Medium
             )
         }

@@ -60,6 +60,7 @@ import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.CategoryIconPack
 import com.ledgekit.app.data.CategoryPackIcon
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 /**
  * Renders the 3D Category Pack drawable for any category:
@@ -165,7 +166,7 @@ internal fun CategoryIconPickerSection(
             Text(
                 text = "Category Icon",
                 color = cs.textSecondary,
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
             if (selectedPackIconId != null || customEmoji.isNotEmpty()) {
@@ -200,7 +201,7 @@ internal fun CategoryIconPickerSection(
                         Text(
                             text = title,
                             color = if (isSel) Color.White else cs.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(vertical = 8.dp)
@@ -233,7 +234,7 @@ internal fun CategoryIconPickerSection(
             OutlinedTextField(
                 value = iconSearchQuery,
                 onValueChange = { iconSearchQuery = it },
-                placeholder = { Text("Search icons (e.g. pen, notebook, coffee…)", fontSize = 12.sp) },
+                placeholder = { Text("Search icons (e.g. pen, notebook, coffee…)", fontSize = LedgeKitTextStyles.Caption5.fontSize) },
                 leadingIcon = {
                     Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                 },
@@ -279,7 +280,7 @@ internal fun CategoryIconPickerSection(
                         Text(
                             text = "No icons match \"${iconSearchQuery.trim()}\"",
                             color = cs.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize
                         )
                     }
                 } else {
@@ -367,7 +368,7 @@ internal fun CategoryIconPickerSection(
                                 .clickable { onSelectEmoji(em) },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(text = em, fontSize = 20.sp)
+                            Text(text = em, fontSize = LedgeKitTextStyles.Title1.fontSize)
                         }
                     }
                 }

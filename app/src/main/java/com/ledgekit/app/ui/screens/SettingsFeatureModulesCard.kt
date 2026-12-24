@@ -1,6 +1,7 @@
 package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import android.content.Context
 import android.widget.Toast
@@ -23,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
@@ -53,7 +53,7 @@ internal fun SettingsFeatureModulesCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Include Income Tracking", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Include Income Tracking", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
                     Text(
                         "Turn off to run LedgeKit as a 100% pure expense tracker. Existing income records stay safely preserved in backups.",
                         style = MaterialTheme.typography.bodySmall,
@@ -79,7 +79,7 @@ internal fun SettingsFeatureModulesCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Include Debt in Expense Tracker", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Include Debt in Expense Tracker", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
                     Text(
                         "When off, lend & borrow records stay isolated inside Debt Manager and never count toward monthly balance, Home, or Activity.",
                         style = MaterialTheme.typography.bodySmall,
@@ -104,7 +104,7 @@ internal fun SettingsFeatureModulesCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("OrderVault Live WebView Capture", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("OrderVault Live WebView Capture", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
                     Text(
                         "Turn off to run OrderVault in offline archive & import-only mode.",
                         style = MaterialTheme.typography.bodySmall,
@@ -125,7 +125,7 @@ internal fun SettingsFeatureModulesCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Monthly Budget Rollover", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Monthly Budget Rollover", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
                     Text(
                         "Carry unused budget surplus from last month into this month.",
                         style = MaterialTheme.typography.bodySmall,
@@ -146,7 +146,7 @@ internal fun SettingsFeatureModulesCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Mileage Calculator Module", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Mileage Calculator Module", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
                     Text(
                         "Show Mileage shortcut on Home and More.",
                         style = MaterialTheme.typography.bodySmall,
@@ -167,7 +167,7 @@ internal fun SettingsFeatureModulesCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Weight Tracker Module", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Weight Tracker Module", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Body6.fontSize)
                     Text(
                         "Show Weight Tracker card in More.",
                         style = MaterialTheme.typography.bodySmall,
@@ -192,7 +192,7 @@ internal fun SettingsFeatureModulesCard(
                 colors = ledgeKitOutlinedButtonColors(),
                 shape = LedgeKitButtonShape
             ) {
-                Text("Clear OrderVault WebView Cookies & Cache", fontSize = 12.sp)
+                Text("Clear OrderVault WebView Cookies & Cache", fontSize = LedgeKitTextStyles.Caption5.fontSize)
             }
         }
     }

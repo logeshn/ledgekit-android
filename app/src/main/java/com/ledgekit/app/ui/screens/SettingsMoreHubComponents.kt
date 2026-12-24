@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.util.Locale
 
 internal data class MoreShortcutItem(
@@ -114,7 +115,7 @@ internal fun MoreHubTopBar(
                     Text(
                         text = "$securityScore/3 Protected",
                         color = okColor,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -153,7 +154,7 @@ internal fun MoreHubSearchBar(
         placeholder = {
             Text(
                 text = "Search tools, backup, currency, vault…",
-                fontSize = 14.sp,
+                fontSize = LedgeKitTextStyles.Body6.fontSize,
                 color = cs.textTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -224,13 +225,13 @@ internal fun MoreSpendingHeroCard(
                     Text(
                         text = "All Spending Summary",
                         color = heroInk,
-                        fontSize = 16.sp,
+                        fontSize = LedgeKitTextStyles.Body3.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Your spending statistics all in one place",
                         color = heroSub,
-                        fontSize = 12.sp
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize
                     )
                 }
                 Surface(
@@ -248,7 +249,7 @@ internal fun MoreSpendingHeroCard(
                         Text(
                             text = "Open",
                             color = Color.White,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         Icon(
@@ -291,7 +292,7 @@ internal fun MoreSpendingHeroCard(
                         Text(
                             text = "Import Statement",
                             color = heroInk,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -322,7 +323,7 @@ internal fun MoreSpendingHeroCard(
                         Text(
                             text = if (isExportingPdf) "Exporting…" else "Monthly PDF",
                             color = heroInk,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -385,14 +386,14 @@ internal fun MoreSectionHeader(
         Text(
             text = title,
             color = cs.textPrimary,
-            fontSize = 14.sp,
+            fontSize = LedgeKitTextStyles.Body6.fontSize,
             fontWeight = FontWeight.SemiBold
         )
         if (!hint.isNullOrBlank()) {
             Text(
                 text = hint,
                 color = cs.textTertiary,
-                fontSize = 12.sp
+                fontSize = LedgeKitTextStyles.Caption5.fontSize
             )
         }
     }
@@ -532,7 +533,7 @@ internal fun MoreGroupedListCard(rows: List<MoreListRowItem>) {
                         Text(
                             text = row.title,
                             color = cs.textPrimary,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -540,7 +541,7 @@ internal fun MoreGroupedListCard(rows: List<MoreListRowItem>) {
                         Text(
                             text = row.subtitle,
                             color = cs.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

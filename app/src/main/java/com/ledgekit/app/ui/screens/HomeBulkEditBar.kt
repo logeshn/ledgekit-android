@@ -59,6 +59,7 @@ import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
@@ -86,7 +87,7 @@ internal fun HomeTagFilterRow(
                 Text(
                     text = "All Tags",
                     color = if (active) palette.onInv else palette.txSecondary,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
                 )
@@ -103,7 +104,7 @@ internal fun HomeTagFilterRow(
                 Text(
                     text = "#$tag ($count)",
                     color = if (active) palette.onInv else palette.txSecondary,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
                 )
@@ -165,7 +166,7 @@ internal fun HomeBulkEditBar(
                         Text(
                             text = "${selectedIds.size} selected",
                             color = cs.textInverted,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -327,7 +328,7 @@ private fun BulkActionPill(
             Text(
                 text = label,
                 color = if (isDanger) Color.White else cs.textInverted,
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -404,7 +405,7 @@ private fun BulkCategoryPickerDialog(
                                 Text(
                                     text = label,
                                     color = LedgeKitDesign.colors.textPrimary,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -505,7 +506,7 @@ private fun BulkWalletDialog(
                         Text(
                             text = "${w.name} (${w.currencySymbol})",
                             color = LedgeKitDesign.colors.textPrimary,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                         )

@@ -36,13 +36,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlin.math.abs
 
@@ -73,11 +73,11 @@ internal fun CalendarSummaryPillBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("▾ ", color = CoreColors.Red500, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("▾ ", color = CoreColors.Red500, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = formatINR(periodExpense, activeCurrencySymbol),
                     color = LedgeKitDesign.colors.textError,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -89,11 +89,11 @@ internal fun CalendarSummaryPillBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("▴ ", color = CoreColors.Green500, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("▴ ", color = CoreColors.Green500, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = formatINR(periodIncome, activeCurrencySymbol),
                     color = LedgeKitDesign.colors.textSuccess,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -118,7 +118,7 @@ internal fun CalendarSummaryPillBar(
                 Text(
                     text = "$netPrefix${formatINR(abs(periodNet), activeCurrencySymbol)}",
                     color = netColor,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -159,13 +159,13 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                     Text(
                         text = "No transactions here",
                         color = LedgeKitDesign.colors.textPrimary,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Swipe the ${rangeModeLabel.lowercase()} strip above or tap + to add one.",
                         color = LedgeKitDesign.colors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -184,7 +184,7 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                     Text(
                         text = group.headerTitle,
                         color = LedgeKitDesign.colors.textSecondary,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     val daySign = when {
@@ -200,7 +200,7 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                     Text(
                         text = "$daySign${formatINR(abs(group.netTotal), activeCurrencySymbol)}",
                         color = dayColor,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -293,7 +293,7 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                                                 tint = LedgeKitDesign.colors.textInfo,
                                                 modifier = Modifier.size(18.dp)
                                             )
-                                            Text("Edit", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Edit", color = Color.White, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                                         }
                                     } else if (dir == SwipeToDismissBoxValue.EndToStart) {
                                         Row(
@@ -303,7 +303,7 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                                             Text(
                                                 "Delete",
                                                 color = LedgeKitDesign.colors.textError,
-                                                fontSize = 12.sp,
+                                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                             Icon(

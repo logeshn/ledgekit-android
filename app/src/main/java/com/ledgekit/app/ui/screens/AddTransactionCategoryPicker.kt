@@ -50,6 +50,7 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -146,7 +147,7 @@ internal fun AddTransactionCategoryPicker(
             Text(
                 text = "Pick category",
                 color = ink,
-                fontSize = 20.sp,
+                fontSize = LedgeKitTextStyles.Title1.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.2).sp,
                 modifier = Modifier.weight(1f)
@@ -164,7 +165,7 @@ internal fun AddTransactionCategoryPicker(
             OutlinedTextField(
                 value = categorySearch,
                 onValueChange = onCategorySearchChange,
-                placeholder = { Text("Search categories", color = muted, fontSize = 14.sp) },
+                placeholder = { Text("Search categories", color = muted, fontSize = LedgeKitTextStyles.Body6.fontSize) },
                 singleLine = true,
                 leadingIcon = {
                     Icon(
@@ -181,7 +182,7 @@ internal fun AddTransactionCategoryPicker(
                         }
                     }
                 },
-                textStyle = TextStyle(fontSize = 14.sp, color = ink),
+                textStyle = TextStyle(fontSize = LedgeKitTextStyles.Body6.fontSize, color = ink),
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = cardBg,
@@ -200,7 +201,7 @@ internal fun AddTransactionCategoryPicker(
                     Text(
                         text = "RECENT",
                         color = muted,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.4.sp
                     )
@@ -239,7 +240,7 @@ internal fun AddTransactionCategoryPicker(
                                     Text(
                                         text = cat.name,
                                         color = if (isSelected) Color.White else ink,
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -257,7 +258,7 @@ internal fun AddTransactionCategoryPicker(
                     Text(
                         text = "MATCHING SUBCATEGORIES",
                         color = muted,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.4.sp
                     )
@@ -296,7 +297,7 @@ internal fun AddTransactionCategoryPicker(
                                     Text(
                                         text = if (pName != null) "$pName › ${sc.name}" else sc.name,
                                         color = if (isSelected) Color.White else ink,
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -313,7 +314,7 @@ internal fun AddTransactionCategoryPicker(
                 Text(
                     text = "ALL CATEGORIES",
                     color = muted,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.4.sp
                 )
@@ -378,7 +379,7 @@ internal fun AddTransactionCategoryPicker(
                                 Text(
                                     text = parent.name,
                                     color = ink,
-                                    fontSize = 16.sp,
+                                    fontSize = LedgeKitTextStyles.Body3.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -492,7 +493,7 @@ private fun CategorySubChip(
             Text(
                 text = label,
                 color = if (selected) Color.White else idleFg,
-                fontSize = 14.sp,
+                fontSize = LedgeKitTextStyles.Body6.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

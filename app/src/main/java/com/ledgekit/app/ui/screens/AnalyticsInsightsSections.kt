@@ -40,6 +40,7 @@ import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
@@ -71,7 +72,7 @@ internal fun SpendingHeatmapCard(
                     Text(
                         text = "Spending Heatmap",
                         color = cs.textPrimary,
-                        fontSize = 16.sp,
+                        fontSize = LedgeKitTextStyles.Body3.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -157,13 +158,13 @@ internal fun SpendingHeatmapCard(
                             Text(
                                 text = "$monthLabel ${cell.dayOfMonth} • ${cell.txCount} txns",
                                 color = cs.textPrimary,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = formatINR(Money.fromPaise(cell.spentPaise), currencySymbol),
                                 color = if (cell.spentPaise > 0L) CoreColors.Red500 else cs.textSecondary,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -208,7 +209,7 @@ internal fun MonthOverMonthComparisonCard(
                     Text(
                         text = "$curLabel vs $prevLabel",
                         color = cs.textPrimary,
-                        fontSize = 16.sp,
+                        fontSize = LedgeKitTextStyles.Body3.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -259,7 +260,7 @@ internal fun MonthOverMonthComparisonCard(
                         Text(
                             text = row.name,
                             color = cs.textPrimary,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -306,7 +307,7 @@ internal fun TagSpendBreakdownCard(
                 Text(
                     text = "Spend by Tag",
                     color = cs.textPrimary,
-                    fontSize = 16.sp,
+                    fontSize = LedgeKitTextStyles.Body3.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
@@ -327,13 +328,13 @@ internal fun TagSpendBreakdownCard(
                         Text(
                             text = "#${item.tag} (${item.txCount})",
                             color = cs.textPrimary,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "${formatINR(Money.fromPaise(item.totalPaise), currencySymbol)} • ${item.sharePercent.toInt()}%",
                             color = cs.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                     }

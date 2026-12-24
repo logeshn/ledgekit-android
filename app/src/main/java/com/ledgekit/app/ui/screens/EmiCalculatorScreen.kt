@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
+
 import com.ledgekit.app.ui.theme.CoreColors
 
 import androidx.activity.compose.BackHandler
@@ -142,7 +144,7 @@ fun EmiCalculatorScreen(
                 Text(
                     text = "EMI Calculator",
                     color = p.inkPrimary,
-                    fontSize = 20.sp,
+                    fontSize = LedgeKitTextStyles.Title1.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-0.2).sp
                 )
@@ -176,7 +178,7 @@ fun EmiCalculatorScreen(
                             Text(
                                 text = m.label,
                                 color = if (selected) p.selectedDarkPillFg else p.inkMuted,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -207,7 +209,7 @@ fun EmiCalculatorScreen(
                     Text(
                         text = "${mode.amountLabel.uppercase(Locale.US)} ($currencySymbol)",
                         color = p.inkMuted,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.4.sp
                     )
@@ -225,7 +227,7 @@ fun EmiCalculatorScreen(
                             Text(
                                 text = currencySymbol,
                                 color = p.inkSubtle,
-                                fontSize = 36.sp,
+                                fontSize = LedgeKitTextStyles.Heading3.fontSize,
                                 fontWeight = FontWeight.Medium
                             )
                             Spacer(Modifier.width(8.dp))
@@ -240,7 +242,7 @@ fun EmiCalculatorScreen(
                                 cursorBrush = SolidColor(p.royalBlue),
                                 textStyle = TextStyle(
                                     color = p.inkPrimary,
-                                    fontSize = 48.sp,
+                                    fontSize = LedgeKitTextStyles.Heading2.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     letterSpacing = (-1.5).sp,
                                     fontFeatureSettings = "tnum"
@@ -254,7 +256,7 @@ fun EmiCalculatorScreen(
                                             Text(
                                                 text = "0",
                                                 color = p.inkSubtle,
-                                                fontSize = 48.sp,
+                                                fontSize = LedgeKitTextStyles.Heading2.fontSize,
                                                 fontWeight = FontWeight.SemiBold,
                                                 letterSpacing = (-1.5).sp
                                             )
@@ -270,7 +272,7 @@ fun EmiCalculatorScreen(
                     Text(
                         text = mode.hint,
                         color = p.inkMuted,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         lineHeight = 20.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 4.dp)
@@ -323,7 +325,7 @@ fun EmiCalculatorScreen(
                             Text(
                                 text = "TENURE (MONTHS)",
                                 color = p.inkMuted,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 0.4.sp
                             )
@@ -348,7 +350,7 @@ fun EmiCalculatorScreen(
                                         Text(
                                             text = "${m}m",
                                             color = if (selected) Color.White else p.inkPrimary,
-                                            fontSize = 14.sp,
+                                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -371,13 +373,13 @@ fun EmiCalculatorScreen(
                                 Text(
                                     text = "Include Processing Fee & GST",
                                     color = p.inkPrimary,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     text = "Applies GST on monthly interest and fee in Month 1",
                                     color = p.inkMuted,
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     lineHeight = 16.sp
                                 )
                             }
@@ -441,13 +443,13 @@ fun EmiCalculatorScreen(
                         Text(
                             text = "Ready to calculate",
                             color = p.inkPrimary,
-                            fontSize = 16.sp,
+                            fontSize = LedgeKitTextStyles.Body3.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "Enter an amount and bank interest rate above to see the full monthly statement schedule.",
                             color = p.inkMuted,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             lineHeight = 16.sp,
                             textAlign = TextAlign.Center
                         )
@@ -493,12 +495,12 @@ fun EmiCalculatorScreen(
                         Text(
                             text = "Month 1 bill",
                             color = p.inkMuted,
-                            fontSize = 12.sp
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize
                         )
                         Text(
                             text = EmiCalculatorEngine.formatMoneyPaise(result.month1TotalPaise, currencySymbol),
                             color = p.inkPrimary,
-                            fontSize = 20.sp,
+                            fontSize = LedgeKitTextStyles.Title1.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             style = TextStyle(fontFeatureSettings = "tnum")
                         )
@@ -534,7 +536,7 @@ fun EmiCalculatorScreen(
                     ) {
                         Text(
                             text = if (addedToBills) "Added" else "+ Add to Bills",
-                            fontSize = 16.sp,
+                            fontSize = LedgeKitTextStyles.Body3.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
@@ -562,7 +564,7 @@ private fun EmiLabeledInput(
         Text(
             text = label,
             color = palette.inkMuted,
-            fontSize = 12.sp,
+            fontSize = LedgeKitTextStyles.Caption5.fontSize,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -589,7 +591,7 @@ private fun EmiLabeledInput(
                     cursorBrush = SolidColor(palette.royalBlue),
                     textStyle = TextStyle(
                         color = palette.inkPrimary,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.Normal
                     ),
                     modifier = Modifier.fillMaxWidth(),
@@ -598,7 +600,7 @@ private fun EmiLabeledInput(
                             Text(
                                 text = placeholder,
                                 color = palette.inkSubtle,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -653,14 +655,14 @@ private fun EmiHeroResultCard(
                 Text(
                     text = headLabel,
                     color = Color.White,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.4.sp
                 )
                 Text(
                     text = EmiCalculatorEngine.formatMoneyPaise(headPaise, currencySymbol),
                     color = Color.White,
-                    fontSize = 36.sp,
+                    fontSize = LedgeKitTextStyles.Heading3.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-1).sp,
                     style = TextStyle(fontFeatureSettings = "tnum")
@@ -704,7 +706,7 @@ private fun EmiHeroResultCard(
             Text(
                 text = splitLabel,
                 color = Color.White,
-                fontSize = 12.sp
+                fontSize = LedgeKitTextStyles.Caption5.fontSize
             )
 
             HorizontalDivider(thickness = 1.dp, color = palette.heroTrack)
@@ -717,13 +719,13 @@ private fun EmiHeroResultCard(
                 Text(
                     text = "TOTAL AT TENURE END",
                     color = Color.White,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = EmiCalculatorEngine.formatMoneyPaise(result.grandTotalPaise, currencySymbol),
                     color = Color.White,
-                    fontSize = 24.sp,
+                    fontSize = LedgeKitTextStyles.Heading5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )
@@ -743,13 +745,13 @@ private fun EmiHeroResultCard(
                         Text(
                             text = extraLabel,
                             color = CoreColors.Primary700,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "+${EmiCalculatorEngine.formatMoneyPaise(result.extraOverEnteredPaise, currencySymbol)}",
                             color = CoreColors.Primary700,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             style = TextStyle(fontFeatureSettings = "tnum")
                         )
@@ -805,7 +807,7 @@ private fun EmiBreakdownCard(
             Text(
                 text = "Breakdown",
                 color = palette.inkPrimary,
-                fontSize = 16.sp,
+                fontSize = LedgeKitTextStyles.Body3.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
 
@@ -818,12 +820,12 @@ private fun EmiBreakdownCard(
                     Text(
                         text = label,
                         color = palette.inkMuted,
-                        fontSize = 14.sp
+                        fontSize = LedgeKitTextStyles.Body6.fontSize
                     )
                     Text(
                         text = value,
                         color = palette.inkPrimary,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         style = TextStyle(fontFeatureSettings = "tnum")
                     )
@@ -840,13 +842,13 @@ private fun EmiBreakdownCard(
                 Text(
                     text = "Grand total",
                     color = palette.inkPrimary,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = EmiCalculatorEngine.formatMoneyPaise(result.grandTotalPaise, currencySymbol),
                     color = palette.royalBlueDark,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )
@@ -879,13 +881,13 @@ private fun EmiMonthlyScheduleCard(
             Text(
                 text = "Monthly Statement Schedule",
                 color = palette.inkPrimary,
-                fontSize = 16.sp,
+                fontSize = LedgeKitTextStyles.Body3.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = "Rounded to the nearest paisa; final month adjusts closing balance to zero.",
                 color = palette.inkMuted,
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 lineHeight = 16.sp,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
             )

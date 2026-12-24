@@ -53,6 +53,7 @@ import com.ledgekit.app.data.SpendAlertSeverity
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.time.YearMonth
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
@@ -285,7 +286,7 @@ internal fun MoreHubModalSheet(
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(alert.title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = tint)
+                                                Text(alert.title, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold, color = tint)
                                                 Text(alert.message, fontSize = 11.sp, color = LedgeKitDesign.colors.textPrimary)
                                             }
                                         }
@@ -305,7 +306,7 @@ internal fun MoreHubModalSheet(
                                         },
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Text("Send Alert Notification Now", fontSize = 12.sp)
+                                        Text("Send Alert Notification Now", fontSize = LedgeKitTextStyles.Caption5.fontSize)
                                     }
                                 }
                             }
@@ -327,7 +328,7 @@ internal fun MoreHubModalSheet(
                                     onClick = onOpenCurrencyPicker,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Currency: $displayCurrencyCode", fontSize = 12.sp)
+                                    Text("Currency: $displayCurrencyCode", fontSize = LedgeKitTextStyles.Caption5.fontSize)
                                 }
                                 OutlinedButton(
                                     onClick = onOpenFxTable,
@@ -335,7 +336,7 @@ internal fun MoreHubModalSheet(
                                     colors = ledgeKitOutlinedButtonColors(),
                                     shape = LedgeKitButtonShape
                                 ) {
-                                    Text("Edit FX Rates", fontSize = 12.sp)
+                                    Text("Edit FX Rates", fontSize = LedgeKitTextStyles.Caption5.fontSize)
                                 }
                             }
                         }

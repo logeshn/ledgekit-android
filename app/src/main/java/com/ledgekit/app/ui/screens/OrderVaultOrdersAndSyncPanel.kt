@@ -60,6 +60,7 @@ import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -204,7 +205,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 Text(
                                     text = "$syncedEligibleCount of ${eligibleOrders.size} synced",
                                     color = heroInk,
-                                    fontSize = 18.sp,
+                                    fontSize = LedgeKitTextStyles.Title2.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
@@ -354,7 +355,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             Text(
                                 text = "Spend by Platform",
                                 color = LedgeKitDesign.colors.textPrimary,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             byPlatform.take(4).forEachIndexed { idx, (plat, cnt, spend) ->
@@ -455,7 +456,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         } else {
                             "Last 2 Years Already Synced"
                         },
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -629,7 +630,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("CSV", fontSize = 12.sp)
+                        Text("CSV", fontSize = LedgeKitTextStyles.Caption5.fontSize)
                     }
                     FilledTonalButton(
                         onClick = {
@@ -644,7 +645,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("JSON", fontSize = 12.sp)
+                        Text("JSON", fontSize = LedgeKitTextStyles.Caption5.fontSize)
                     }
                     OutlinedButton(
                         onClick = { onShowConfirmClearVault() },
@@ -669,7 +670,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text("Total Spend", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
-                        Text(formatINR(totalSpend), color = LedgeKitDesign.colors.textError, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text(formatINR(totalSpend), color = LedgeKitDesign.colors.textError, fontSize = LedgeKitTextStyles.Title2.fontSize, fontWeight = FontWeight.SemiBold)
                         Text("${filteredOrders.size} orders", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                     }
                 }
@@ -681,7 +682,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text("Avg Order", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
-                        Text(formatINR(avgOrder), color = D3Colors.SignalBright, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text(formatINR(avgOrder), color = D3Colors.SignalBright, fontSize = LedgeKitTextStyles.Title2.fontSize, fontWeight = FontWeight.SemiBold)
                         Text("${byPlatform.size} platforms", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                     }
                 }
@@ -698,7 +699,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Spend by Platform", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Spend by Platform", color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                         byPlatform.forEach { (plat, cnt, sum) ->
                             val frac = (sum / grandTot).toFloat().coerceIn(0.03f, 1f)
                             val pAccent = Color(
@@ -709,8 +710,8 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("$plat ($cnt)", color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                    Text(formatINR(sum), color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("$plat ($cnt)", color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.Medium)
+                                    Text(formatINR(sum), color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                                 }
                                 Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                                     Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(pAccent))
@@ -760,7 +761,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         FilterChip(
                             selected = filterPlatform == opt,
                             onClick = { filterPlatform = opt },
-                            label = { Text(if (opt == "ALL") "All" else opt, fontSize = 12.sp) }
+                            label = { Text(if (opt == "ALL") "All" else opt, fontSize = LedgeKitTextStyles.Caption5.fontSize) }
                         )
                     }
                 }
@@ -784,7 +785,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search restaurant or dish...", fontSize = 14.sp) },
+                    placeholder = { Text("Search restaurant or dish...", fontSize = LedgeKitTextStyles.Body6.fontSize) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
@@ -801,7 +802,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         text = if (orders.isEmpty()) "No orders captured yet. Switch to 'Capture', sign in once, and tap 'Fetch All Orders'."
                         else "No orders match your filter.",
                         color = LedgeKitDesign.colors.textSecondary,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         modifier = Modifier.padding(16.dp)
                     )
                 }
@@ -847,7 +848,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 Text(
                                     text = o.restaurant,
                                     color = LedgeKitDesign.colors.textPrimary,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -872,7 +873,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         Text(
                             text = formatINR(o.amount),
                             color = LedgeKitDesign.colors.textError,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                     }

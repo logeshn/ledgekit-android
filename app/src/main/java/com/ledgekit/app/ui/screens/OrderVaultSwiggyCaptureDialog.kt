@@ -6,6 +6,7 @@ import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -68,14 +69,14 @@ internal fun SwiggyAppCaptureDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = Color(0xFFFC8019))
-                Text("Swiggy App Capture", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                Text("Swiggy App Capture", fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Title2.fontSize)
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "Optional alternative to web capture: reads all Swiggy & Instamart orders directly from the native Swiggy app's Past Orders screen.",
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     color = LedgeKitDesign.colors.textSecondary
                 )
 
@@ -105,7 +106,7 @@ internal fun SwiggyAppCaptureDialog(
                             Text(
                                 text = readyLabel,
                                 color = if (isServiceBound) TactileVelocityTokens.pastelGreenText() else TactileVelocityTokens.pastelAmberText(),
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             TactileFloatingPillBadge(
@@ -170,7 +171,7 @@ internal fun SwiggyAppCaptureDialog(
                             modifier = Modifier.padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("One-time setup:", color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("One-time setup:", color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "1. Android 13+ (APK install): tap Open App Info → ⋮ (top-right) → Allow restricted settings.",
                                 fontSize = 11.sp,
@@ -219,21 +220,21 @@ internal fun SwiggyAppCaptureDialog(
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     "LedgeKit uses Android's AccessibilityService API solely when you explicitly start a Swiggy Order Capture session.",
-                                    fontSize = 14.sp
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize
                                 )
                                 Text(
                                     "• Data read: Only visible Swiggy Past Orders cards (restaurant/store name, order total, date, and item titles) while you are inside the Swiggy app.",
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     color = LedgeKitDesign.colors.textSecondary
                                 )
                                 Text(
                                     "• Purpose: Automatically import your food & grocery order history into your local OrderVault ledger.",
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     color = LedgeKitDesign.colors.textSecondary
                                 )
                                 Text(
                                     "• Privacy & Sharing: All captured data stays 100% on your device (and your own optional Google Drive backup). Nothing is ever sent to third-party servers.",
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     color = LedgeKitDesign.colors.textSuccess
                                 )
                             }
@@ -265,7 +266,7 @@ internal fun SwiggyAppCaptureDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Auto-scroll & tap 'View More'", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text("Auto-scroll & tap 'View More'", color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.Medium)
                         Text("Turn off to scroll Swiggy manually while LedgeKit captures.", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                     }
                     Switch(
@@ -374,7 +375,7 @@ internal fun SwiggyAppCaptureChip(
             Text(
                 text = if (active) "Swiggy App • $capturedThisSession" else "Swiggy App",
                 color = fetchCs.textPrimary,
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -401,7 +402,7 @@ internal fun SwiggyStatementChip(
             Text(
                 text = label,
                 color = fetchCs.textPrimary,
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
         }

@@ -57,6 +57,7 @@ import com.ledgekit.app.data.WeightTrackerStore
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.util.Locale
 import kotlin.math.abs
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
@@ -74,7 +75,7 @@ internal fun WeightTrendChart(
         Text(
             text = "Log at least 2 entries for $selectedPerson to see your trend curve.",
             color = cs.textSecondary,
-            fontSize = 12.sp,
+            fontSize = LedgeKitTextStyles.Caption5.fontSize,
             modifier = Modifier.padding(vertical = 12.dp)
         )
         return
@@ -221,7 +222,7 @@ internal fun WeightBmiCard(
                         Text(
                             text = "BMI & healthy range",
                             color = cs.textPrimary,
-                            fontSize = 16.sp,
+                            fontSize = LedgeKitTextStyles.Body3.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
@@ -231,7 +232,7 @@ internal fun WeightBmiCard(
                                 "Tap to set height"
                             },
                             color = cs.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize
                         )
                     }
                 }
@@ -266,7 +267,7 @@ internal fun WeightBmiCard(
                     Text(
                         text = "Add $selectedPerson's height (cm or ft/in) to calculate live BMI and healthy range.",
                         color = cs.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(10.dp))
@@ -284,7 +285,7 @@ internal fun WeightBmiCard(
                 Text(
                     text = "Log your first weight entry to see your live BMI score.",
                     color = cs.textSecondary,
-                    fontSize = 12.sp
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize
                 )
             } else {
                 Row(
@@ -304,7 +305,7 @@ internal fun WeightBmiCard(
                             Text(
                                 text = String.format(Locale.US, "%.1f", bmi.bmi),
                                 color = cs.textPrimary,
-                                fontSize = 20.sp,
+                                fontSize = LedgeKitTextStyles.Title1.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -322,7 +323,7 @@ internal fun WeightBmiCard(
                             Text(
                                 text = String.format(Locale.US, "%.1f – %.1f kg", bmi.healthyMinKg, bmi.healthyMaxKg),
                                 color = cs.textPrimary,
-                                fontSize = 16.sp,
+                                fontSize = LedgeKitTextStyles.Body3.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -373,7 +374,7 @@ internal fun WeightBmiCard(
                     bmi.deltaToHealthyKg < 0.0 -> String.format(Locale.US, "~%.1f kg above the healthy range upper limit.", abs(bmi.deltaToHealthyKg))
                     else -> String.format(Locale.US, "~%.1f kg below the healthy range lower limit.", bmi.deltaToHealthyKg)
                 }
-                Text(adviceLine, color = cs.textSecondary, fontSize = 12.sp)
+                Text(adviceLine, color = cs.textSecondary, fontSize = LedgeKitTextStyles.Caption5.fontSize)
             }
         }
     }
@@ -422,7 +423,7 @@ internal fun WeightBackupStatusCard(
                             "Auto local mirror active"
                         },
                         color = cs.textPrimary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -457,7 +458,7 @@ internal fun WeightBackupStatusCard(
                         "Sign in with Google in More to enable Drive Backup"
                     },
                     color = cs.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     modifier = Modifier.weight(1f)
                 )
                 if (isDriveConnected) {
@@ -498,13 +499,13 @@ internal fun WeightHistoryCard(
                 Text(
                     text = "History",
                     color = cs.textPrimary,
-                    fontSize = 16.sp,
+                    fontSize = LedgeKitTextStyles.Body3.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "${entriesDesc.size} logs",
                     color = cs.textSecondary,
-                    fontSize = 12.sp
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize
                 )
             }
 
@@ -524,13 +525,13 @@ internal fun WeightHistoryCard(
                     Text(
                         text = "No weight entries for $selectedPerson",
                         color = cs.textPrimary,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Use Quick Log above or tap '+ Log Weight' to record your first entry.",
                         color = cs.textSecondary,
-                        fontSize = 12.sp
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize
                     )
                 }
             } else {
@@ -563,7 +564,7 @@ internal fun WeightHistoryCard(
                                 Text(
                                     text = String.format(Locale.US, "%.1f kg", entry.weightKg),
                                     color = cs.textPrimary,
-                                    fontSize = 14.sp,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 if (delta != null && abs(delta) >= 0.05) {

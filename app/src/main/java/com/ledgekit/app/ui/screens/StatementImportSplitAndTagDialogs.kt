@@ -71,6 +71,7 @@ import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.util.Locale
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
@@ -139,14 +140,14 @@ internal fun StatementMultiTagSection(
             Text(
                 text = "Tags (multi-tag)",
                 color = cs.textSecondary,
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
             if (activeTags.isNotEmpty()) {
                 Text(
                     text = "${activeTags.size} tag(s)",
                     color = cs.textInfo,
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -175,7 +176,7 @@ internal fun StatementMultiTagSection(
                             Text(
                                 text = "#$tag",
                                 color = cs.textInfo,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Icon(
@@ -198,7 +199,7 @@ internal fun StatementMultiTagSection(
             OutlinedTextField(
                 value = tagInput,
                 onValueChange = { tagInput = it },
-                placeholder = { Text("Add tags (e.g. karur, friends)", fontSize = 14.sp) },
+                placeholder = { Text("Add tags (e.g. karur, friends)", fontSize = LedgeKitTextStyles.Body6.fontSize) },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.weight(1f),
@@ -241,7 +242,7 @@ internal fun StatementMultiTagSection(
                         Text(
                             text = "+ #$tag",
                             color = cs.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
@@ -346,13 +347,13 @@ internal fun SplitStatementItemDialog(
                     Text(
                         text = "Split transaction",
                         color = cs.textPrimary,
-                        fontSize = 20.sp,
+                        fontSize = LedgeKitTextStyles.Title1.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = item.editedTitle,
                         color = cs.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -365,7 +366,7 @@ internal fun SplitStatementItemDialog(
                         text = Money.format(Money.fromPaise(totalPaise), currencySymbol),
                         color = cs.textInfo,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
@@ -397,12 +398,12 @@ internal fun SplitStatementItemDialog(
                             else -> "Over by: ${Money.format(Money.fromPaise(-remainingPaise), currencySymbol)}"
                         },
                         color = statusColor,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = ::splitEqually, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
-                        Text("Split Equally", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Split Equally", fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -438,7 +439,7 @@ internal fun SplitStatementItemDialog(
                                 Text(
                                     text = "Split #${idx + 1}",
                                     color = cs.textInfo,
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 if (legs.size > 2) {
@@ -544,7 +545,7 @@ internal fun SplitStatementItemDialog(
                                                 Text(
                                                     text = sug.title,
                                                     color = cs.textInfo,
-                                                    fontSize = 12.sp,
+                                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                     fontWeight = FontWeight.SemiBold,
                                                     maxLines = 1
                                                 )
@@ -585,7 +586,7 @@ internal fun SplitStatementItemDialog(
                                     Text(
                                         text = if (!parentName.isNullOrBlank()) "$parentName › ${cat.name}" else cat?.name ?: "Category",
                                         color = cs.textPrimary,
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f),
                                         maxLines = 1,
@@ -594,7 +595,7 @@ internal fun SplitStatementItemDialog(
                                     Text(
                                         text = if (isCatOpen) "Done" else "Change",
                                         color = cs.textInfo,
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -616,7 +617,7 @@ internal fun SplitStatementItemDialog(
                                     OutlinedTextField(
                                         value = categorySearch,
                                         onValueChange = { categorySearch = it },
-                                        placeholder = { Text("Search categories…", fontSize = 12.sp) },
+                                        placeholder = { Text("Search categories…", fontSize = LedgeKitTextStyles.Caption5.fontSize) },
                                         leadingIcon = {
                                             Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp))
                                         },
@@ -636,7 +637,7 @@ internal fun SplitStatementItemDialog(
                                         Text(
                                             text = "No matching categories",
                                             color = cs.textSecondary,
-                                            fontSize = 12.sp,
+                                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                             modifier = Modifier.padding(vertical = 6.dp)
                                         )
                                     } else {
@@ -683,7 +684,7 @@ internal fun SplitStatementItemDialog(
                                                 Text(
                                                     text = label,
                                                     color = if (isSel) cs.textInfo else cs.textPrimary,
-                                                    fontSize = 12.sp,
+                                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                     fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                                                     maxLines = 1
                                                 )
@@ -759,7 +760,7 @@ internal fun SplitStatementItemDialog(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Add another split part", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Add another split part", fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -856,13 +857,13 @@ internal fun BulkTagStatementItemsDialog(
             Text(
                 text = "Tag $selectedCount selected transaction(s)",
                 color = cs.textPrimary,
-                fontSize = 18.sp,
+                fontSize = LedgeKitTextStyles.Title2.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = "Pick one or more #tags to attach to all selected rows before importing.",
                 color = cs.textSecondary,
-                fontSize = 12.sp
+                fontSize = LedgeKitTextStyles.Caption5.fontSize
             )
 
             Row(
@@ -873,7 +874,7 @@ internal fun BulkTagStatementItemsDialog(
                 OutlinedTextField(
                     value = customInput,
                     onValueChange = { customInput = it },
-                    placeholder = { Text("New tag(s), e.g. karur, trip", fontSize = 14.sp) },
+                    placeholder = { Text("New tag(s), e.g. karur, trip", fontSize = LedgeKitTextStyles.Body6.fontSize) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f),
@@ -913,7 +914,7 @@ internal fun BulkTagStatementItemsDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text("#$tag", color = cs.textInfo, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("#$tag", color = cs.textInfo, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                                 Icon(Icons.Default.Close, contentDescription = null, tint = cs.textInfo, modifier = Modifier.size(13.dp))
                             }
                         }
@@ -939,7 +940,7 @@ internal fun BulkTagStatementItemsDialog(
                         Text(
                             text = if (isSel) "✓ #$tag" else "+ #$tag",
                             color = if (isSel) cs.textInfo else cs.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )

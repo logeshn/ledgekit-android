@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -125,7 +126,7 @@ fun FeatureWalkthroughDialog(
                             Text(
                                 text = "$screenTitle Guide",
                                 color = cs.textPrimary,
-                                fontSize = 16.sp,
+                                fontSize = LedgeKitTextStyles.Body3.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
@@ -164,7 +165,7 @@ fun FeatureWalkthroughDialog(
                         Text(
                             text = screenPurpose,
                             color = cs.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             lineHeight = 16.sp
                         )
                     }
@@ -192,7 +193,7 @@ fun FeatureWalkthroughDialog(
                                 Text(
                                     text = label,
                                     color = if (sel) Color.White else cs.textSecondary,
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium
                                 )
                             }
@@ -263,7 +264,7 @@ fun FeatureWalkthroughDialog(
                                             Text(
                                                 text = step.title,
                                                 color = cs.textPrimary,
-                                                fontSize = 16.sp,
+                                                fontSize = LedgeKitTextStyles.Body3.fontSize,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -279,7 +280,7 @@ fun FeatureWalkthroughDialog(
                                         Text(
                                             text = step.whyItExists,
                                             color = cs.textSecondary,
-                                            fontSize = 14.sp,
+                                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                                             lineHeight = 20.sp
                                         )
                                     }
@@ -303,7 +304,7 @@ fun FeatureWalkthroughDialog(
                                             Text(
                                                 text = step.howToUse,
                                                 color = cs.textSecondary,
-                                                fontSize = 12.sp,
+                                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                 lineHeight = 20.sp
                                             )
                                         }
@@ -408,7 +409,7 @@ fun FeatureWalkthroughDialog(
                                         Text(
                                             text = "${idx + 1}. ${step.title}",
                                             color = cs.textPrimary,
-                                            fontSize = 14.sp,
+                                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.weight(1f)
                                         )
@@ -428,7 +429,7 @@ fun FeatureWalkthroughDialog(
                                     Text(
                                         text = step.whyItExists,
                                         color = cs.textSecondary,
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         lineHeight = 16.sp
                                     )
                                     Text(

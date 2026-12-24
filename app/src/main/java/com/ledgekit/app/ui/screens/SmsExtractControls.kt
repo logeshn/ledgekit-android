@@ -41,10 +41,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.SmsTimeRange
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 
@@ -91,13 +91,13 @@ internal fun SmsInboxScannerCard(
                     Text(
                         text = "Scan SMS inbox",
                         color = cs.textPrimary,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "ICICI, Pluxee, SBI, HDFC, Axis & UPI alerts",
                         color = cs.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -123,7 +123,7 @@ internal fun SmsInboxScannerCard(
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = "Scan ${selectedRange.displayLabel} SMS",
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false
@@ -172,14 +172,14 @@ internal fun ExtractSummaryCard(
                     Text(
                         text = title,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         color = cs.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = subtitle,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         color = cs.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -193,7 +193,7 @@ internal fun ExtractSummaryCard(
                 ) {
                     Text(
                         text = "Change",
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = cs.actionPrimary,
                         maxLines = 1,
@@ -229,7 +229,7 @@ internal fun ExtractSummaryCard(
                 if (dupCount > 0) {
                     Text(
                         text = "Skip dups",
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = cs.textWarning,
                         maxLines = 1,
@@ -267,7 +267,7 @@ private fun TappableStatPill(
     ) {
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = LedgeKitTextStyles.Caption5.fontSize,
             fontWeight = FontWeight.SemiBold,
             color = tint,
             maxLines = 1,
@@ -318,7 +318,7 @@ internal fun SmsTimeRangeSegmentedBar(
                     ) {
                         Text(
                             text = range.shortLabel,
-                            fontSize = 12.sp,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.SemiBold,
                             color = if (active) cs.actionPrimary else cs.textSecondary,
                             maxLines = 1,
@@ -383,7 +383,7 @@ internal fun CompactPillChip(
     ) {
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = LedgeKitTextStyles.Caption5.fontSize,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = if (selected) accent else cs.textSecondary,
             maxLines = 1,
@@ -420,7 +420,7 @@ internal fun ExtractBulkActionRow(
         ) {
             Text(
                 text = "New ($visibleNewCount)",
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 color = cs.actionPrimary,
                 maxLines = 1,
@@ -447,7 +447,7 @@ internal fun ExtractBulkActionRow(
                 )
                 Text(
                     text = if (selectedCount > 0) "Tag ($selectedCount)" else "Tag",
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     color = if (selectedCount > 0) cs.textPrimary else cs.textSecondary.copy(alpha = 0.5f),
                     maxLines = 1,
@@ -463,7 +463,7 @@ internal fun ExtractBulkActionRow(
         ) {
             Text(
                 text = "Clear",
-                fontSize = 12.sp,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 color = cs.textSecondary,
                 maxLines = 1,
@@ -492,7 +492,7 @@ internal fun ExtractBulkActionRow(
                 )
                 Text(
                     text = if (extraFilterCount > 0) "Filters ($extraFilterCount)" else "Filters",
-                    fontSize = 12.sp,
+                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     color = if (activeFilters) cs.actionPrimary else cs.textSecondary,
                     maxLines = 1,
@@ -583,7 +583,7 @@ internal fun MoreFiltersDrawer(
                             label = {
                                 Text(
                                     text = "Ignore Income ($incomeCount)",
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -606,7 +606,7 @@ internal fun MoreFiltersDrawer(
                             label = {
                                 Text(
                                     text = "Ignore Expense ($expenseCount)",
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -645,7 +645,7 @@ internal fun FilteredEmptyCard(onResetFilters: () -> Unit) {
             Text(
                 text = "No matching alerts",
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
+                fontSize = LedgeKitTextStyles.Body6.fontSize,
                 color = cs.textPrimary
             )
             Text(
@@ -659,7 +659,7 @@ internal fun FilteredEmptyCard(onResetFilters: () -> Unit) {
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 colors = ledgeKitOutlinedButtonColors()
             ) {
-                Text("Reset filters", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Reset filters", fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
             }
         }
     }

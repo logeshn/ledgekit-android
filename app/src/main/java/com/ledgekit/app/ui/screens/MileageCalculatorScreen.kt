@@ -1,5 +1,7 @@
 package com.ledgekit.app.ui.screens
 
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
+
 import androidx.compose.ui.res.stringResource
 import com.ledgekit.app.R
 import kotlinx.coroutines.launch
@@ -230,7 +232,7 @@ fun MileageCalculatorScreen(
                     Text(
                         text = stringResource(R.string.screen_mileage_calculator),
                         color = pal.t1,
-                        fontSize = 20.sp,
+                        fontSize = LedgeKitTextStyles.Title1.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 },
@@ -339,7 +341,7 @@ fun MileageCalculatorScreen(
                                 Text(
                                     text = label,
                                     color = if (isSel) activePillText else pal.t2,
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -497,7 +499,7 @@ fun MileageCalculatorScreen(
                                             Text(
                                                 text = v,
                                                 color = if (isSel) Color.White else pal.t1,
-                                                fontSize = 12.sp,
+                                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -523,7 +525,7 @@ fun MileageCalculatorScreen(
                                             Text(
                                                 text = "Add vehicle",
                                                 color = pal.t1,
-                                                fontSize = 12.sp,
+                                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -554,13 +556,13 @@ fun MileageCalculatorScreen(
                                             selectedProfile.usableCapacityLiters
                                         ),
                                         color = pal.t2,
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         modifier = Modifier.weight(1f)
                                     )
                                     Text(
                                         text = "Edit",
                                         color = pal.blue,
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -608,7 +610,7 @@ fun MileageCalculatorScreen(
                                         Text(
                                             text = summary.averageMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "—",
                                             color = pal.blue,
-                                            fontSize = 18.sp,
+                                            fontSize = LedgeKitTextStyles.Title2.fontSize,
                                             lineHeight = 24.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
@@ -642,7 +644,7 @@ fun MileageCalculatorScreen(
                                             Text(
                                                 text = "${formatINR(summary.openReserveSpend, currencySymbol)} · ${String.format(Locale.US, "%.2f L", summary.openReserveLiters)}",
                                                 color = pal.t1,
-                                                fontSize = 14.sp,
+                                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                                 lineHeight = 20.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
@@ -705,14 +707,14 @@ fun MileageCalculatorScreen(
                                     Text(
                                         text = "Trips & Refill Groups (${summary.trips.size})",
                                         color = pal.t2,
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     if (selectedTripFilter != null) {
                                         Text(
                                             text = "Show All",
                                             color = pal.blue,
-                                            fontSize = 12.sp,
+                                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.clickable { selectedTripFilter = null }
                                         )
@@ -735,7 +737,7 @@ fun MileageCalculatorScreen(
                                                 Text(
                                                     text = tr.tripName,
                                                     color = pal.t1,
-                                                    fontSize = 14.sp,
+                                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                                     fontWeight = FontWeight.SemiBold,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
@@ -743,7 +745,7 @@ fun MileageCalculatorScreen(
                                                 Text(
                                                     text = tr.avgMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "Baseline fill",
                                                     color = pal.blue,
-                                                    fontSize = 14.sp,
+                                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                                                     fontWeight = FontWeight.SemiBold
                                                 )
                                                 Text(
@@ -781,12 +783,12 @@ fun MileageCalculatorScreen(
                                         text = "No fill-ups logged for $selectedVehicle yet",
                                         color = pal.t1,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 14.sp
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize
                                     )
                                     Text(
                                         text = "Tap '+ Log Fill-Up' below whenever you refuel. Mark Reserve fills when your vehicle hits reserve—partial fills in between pool automatically into the cycle.",
                                         color = pal.t2,
-                                        fontSize = 12.sp,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         lineHeight = 20.sp
                                     )
                                 }
@@ -841,7 +843,7 @@ fun MileageCalculatorScreen(
                                             Text(
                                                 text = if (e.odometerKm > 0.0) "${formatKm(e.odometerKm)} km" else "Odo skipped",
                                                 color = if (e.odometerKm > 0.0) pal.t1 else pal.t2,
-                                                fontSize = 14.sp,
+                                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                                 lineHeight = 20.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             )
@@ -1032,7 +1034,7 @@ fun MileageCalculatorScreen(
                                         Text(
                                             text = formatINR(e.amountPaid, currencySymbol),
                                             color = pal.t1,
-                                            fontSize = 14.sp,
+                                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {

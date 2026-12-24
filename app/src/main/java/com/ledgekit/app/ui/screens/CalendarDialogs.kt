@@ -57,6 +57,7 @@ import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.theme.D3Colors
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 import java.util.Locale
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
@@ -129,13 +130,13 @@ internal fun CalendarCategoryFilterDialog(
                     Text(
                         text = "Filter by Category",
                         color = cs.textPrimary,
-                        fontSize = 18.sp,
+                        fontSize = LedgeKitTextStyles.Title2.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Search or pick any category or subcategory",
                         color = cs.textTertiary,
-                        fontSize = 12.sp
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize
                     )
                 }
                 if (selectedCategoryId != null) {
@@ -159,7 +160,7 @@ internal fun CalendarCategoryFilterDialog(
                     Text(
                         "Search categories (e.g. Food, Dinner, Rent)...",
                         color = cs.textTertiary,
-                        fontSize = 14.sp
+                        fontSize = LedgeKitTextStyles.Body6.fontSize
                     )
                 },
                 leadingIcon = {
@@ -228,7 +229,7 @@ internal fun CalendarCategoryFilterDialog(
                             Text(
                                 text = "All Categories",
                                 color = if (isAllSelected) cs.actionPrimary else cs.textPrimary,
-                                fontSize = 14.sp,
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             if (isAllSelected) {
@@ -248,7 +249,7 @@ internal fun CalendarCategoryFilterDialog(
                         Text(
                             text = "No matching categories found.",
                             color = cs.textTertiary,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             modifier = Modifier.padding(vertical = 18.dp, horizontal = 4.dp)
                         )
                     }
@@ -313,7 +314,7 @@ private fun CategoryFilterGroupItem(
                 Text(
                     text = parent.name,
                     color = if (isParentSelected) cs.actionPrimary else cs.textPrimary,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -376,7 +377,7 @@ private fun CategoryFilterGroupItem(
                             Text(
                                 text = sub.name,
                                 color = if (isSubSelected) Color.White else cs.textPrimary,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -421,7 +422,7 @@ internal fun CalendarBulkCategoryDialog(
                         Text(
                             text = state.categoryDisplayName(cat.id),
                             color = cs.textPrimary,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                         )
@@ -487,7 +488,7 @@ internal fun InlinePeriodTabItem(
             Text(
                 text = title,
                 color = if (isSelected) LedgeKitDesign.colors.textPrimary else LedgeKitDesign.colors.textTertiary,
-                fontSize = 14.sp,
+                fontSize = LedgeKitTextStyles.Body6.fontSize,
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1
             )

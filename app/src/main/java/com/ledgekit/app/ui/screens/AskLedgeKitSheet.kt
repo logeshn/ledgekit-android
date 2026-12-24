@@ -4,6 +4,7 @@ import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
 
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import androidx.compose.ui.res.stringResource
 import com.ledgekit.app.R
@@ -183,7 +184,7 @@ fun AskLedgeKitSheet(
                         Column {
                             Text(
                                 text = stringResource(R.string.ask_ledgekit_title),
-                                fontSize = 16.sp,
+                                fontSize = LedgeKitTextStyles.Body3.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = askInk
                             )
@@ -352,7 +353,7 @@ fun AskLedgeKitSheet(
                 items(quickPrompts) { prompt ->
                     AssistChip(
                         onClick = { sendQuestion(prompt) },
-                        label = { Text(prompt, fontSize = 12.sp, maxLines = 1) }
+                        label = { Text(prompt, fontSize = LedgeKitTextStyles.Caption5.fontSize, maxLines = 1) }
                     )
                 }
             }

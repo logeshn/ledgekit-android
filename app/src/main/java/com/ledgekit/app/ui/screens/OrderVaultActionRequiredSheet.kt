@@ -1,6 +1,7 @@
 package com.ledgekit.app.ui.screens
 
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import com.ledgekit.app.ui.theme.D3Radii
 
@@ -78,7 +79,7 @@ internal fun OrderVaultActionRequiredSheet(
                         ).show()
                     }
                 }) {
-                    Text("Auto-Match", fontSize = 12.sp)
+                    Text("Auto-Match", fontSize = LedgeKitTextStyles.Caption5.fontSize)
                 }
             }
 
@@ -187,7 +188,7 @@ internal fun OrderVaultActionRequiredSheet(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Column(modifier = Modifier.weight(1f)) {
-                                                    Text(tx.title.ifBlank { "Untitled Expense" }, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(tx.title.ifBlank { "Untitled Expense" }, fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Caption5.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                     Text(
                                                         "${DateTimeFormatters.formatDateWithYear(tx.dateMillis)} • ₹${String.format(Locale.US, "%.2f", tx.amount)}",
                                                         style = MaterialTheme.typography.labelSmall,
@@ -275,7 +276,7 @@ internal fun OrderVaultActionRequiredSheet(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Column(modifier = Modifier.weight(1f)) {
-                                                    Text(tx.title.ifBlank { "Untitled Expense" }, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(tx.title.ifBlank { "Untitled Expense" }, fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Caption5.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                     Text(
                                                         "${DateTimeFormatters.formatDateWithYear(tx.dateMillis)} • ₹${String.format(Locale.US, "%.2f", tx.amount)}" +
                                                             (if (linkedCount > 0) " • $linkedCount linked" else ""),
@@ -320,7 +321,7 @@ internal fun OrderVaultActionRequiredSheet(
                                         colors = ledgeKitPrimaryButtonColors(),
                                         shape = LedgeKitButtonShape
                                     ) {
-                                        Text("Add New", fontSize = 12.sp)
+                                        Text("Add New", fontSize = LedgeKitTextStyles.Caption5.fontSize)
                                     }
                                     OutlinedButton(
                                         onClick = {
@@ -330,7 +331,7 @@ internal fun OrderVaultActionRequiredSheet(
                                         colors = ledgeKitOutlinedButtonColors(),
                                         shape = LedgeKitButtonShape
                                     ) {
-                                        Text("Dismiss", fontSize = 12.sp)
+                                        Text("Dismiss", fontSize = LedgeKitTextStyles.Caption5.fontSize)
                                     }
                                 }
                             }

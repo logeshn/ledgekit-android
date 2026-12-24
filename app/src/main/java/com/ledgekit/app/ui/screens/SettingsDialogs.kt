@@ -66,6 +66,7 @@ import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.components.formatShortDate
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
@@ -321,7 +322,7 @@ internal fun SettingsCurrencyPickerDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("${cur.code} (${cur.symbol}) • ${cur.name}", fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, fontSize = 14.sp)
+                            Text("${cur.code} (${cur.symbol}) • ${cur.name}", fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, fontSize = LedgeKitTextStyles.Body6.fontSize)
                             if (selected) {
                                 Text("Active", color = LedgeKitDesign.colors.actionPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
@@ -369,7 +370,7 @@ internal fun SettingsFxTableDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("1 ${cur.code} (${cur.symbol})", modifier = Modifier.width(86.dp), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text("1 ${cur.code} (${cur.symbol})", modifier = Modifier.width(86.dp), fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Caption5.fontSize)
                         OutlinedTextField(
                             value = draftInputs[cur.code] ?: "",
                             onValueChange = { draftInputs[cur.code] = it },

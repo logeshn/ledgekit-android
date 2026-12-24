@@ -46,6 +46,7 @@ import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
 
@@ -122,7 +123,7 @@ internal fun DayGroupedTransactionRow(
                 Text(
                     text = tx.title.ifBlank { pillLabel },
                     color = if (isMuted) palette.txSecondary else palette.txPrimary,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -171,7 +172,7 @@ internal fun DayGroupedTransactionRow(
                 Text(
                     text = "$prefix${formatINR(tx.amount, currencySymbol)}",
                     color = amountColor,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                 )
@@ -261,7 +262,7 @@ fun TransactionRow(
                     text = tx.title,
                     fontWeight = FontWeight.SemiBold,
                     color = cs.textPrimary,
-                    fontSize = 14.sp,
+                    fontSize = LedgeKitTextStyles.Body6.fontSize,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -291,7 +292,7 @@ fun TransactionRow(
                     Text(
                         text = "$prefix${formatINR(tx.amount, currencySymbol)}",
                         color = amtColor,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
@@ -341,7 +342,7 @@ internal fun HomeCategoryFilterRow(
                     Text(
                         text = "All",
                         color = if (isAll) palette.act else palette.txPrimary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -373,7 +374,7 @@ internal fun HomeCategoryFilterRow(
                     Text(
                         text = cat.name,
                         color = if (isSelected) palette.act else palette.txPrimary,
-                        fontSize = 12.sp,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

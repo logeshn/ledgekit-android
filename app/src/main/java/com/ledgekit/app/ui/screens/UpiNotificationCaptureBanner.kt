@@ -34,6 +34,7 @@ import com.ledgekit.app.service.UpiNotificationListenerService
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 
@@ -79,7 +80,7 @@ internal fun UpiNotificationCaptureBanner(
                         Text(
                             text = "Live UPI / Bank Capture",
                             color = cs.textPrimary,
-                            fontSize = 14.sp,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
@@ -123,7 +124,7 @@ internal fun UpiNotificationCaptureBanner(
                     shape = RoundedCornerShape(12.dp),
                     colors = ledgeKitOutlinedButtonColors()
                 ) {
-                    Text("Enable Notification Access", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Enable Notification Access", fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                 }
             } else if (pending.isNotEmpty()) {
                 Row(
@@ -140,14 +141,14 @@ internal fun UpiNotificationCaptureBanner(
                         shape = RoundedCornerShape(12.dp),
                         colors = ledgeKitPrimaryButtonColors()
                     ) {
-                        Text("Review Pending (${pending.size})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Review Pending (${pending.size})", fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                     OutlinedButton(
                         onClick = { UpiNotificationCaptureStore.clearAll(ctx) },
                         shape = RoundedCornerShape(12.dp),
                         colors = ledgeKitOutlinedButtonColors()
                     ) {
-                        Text("Clear", fontSize = 12.sp)
+                        Text("Clear", fontSize = LedgeKitTextStyles.Caption5.fontSize)
                     }
                 }
             }

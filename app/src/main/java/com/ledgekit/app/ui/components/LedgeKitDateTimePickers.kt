@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.text.DateFormatSymbols
 import java.util.Calendar
 import java.util.Locale
@@ -89,7 +90,7 @@ fun LedgeKitDatePickerDialog(
                 Text(
                     text = title,
                     color = c.textPrimary,
-                    fontSize = 18.sp,
+                    fontSize = LedgeKitTextStyles.Title2.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
 
@@ -115,7 +116,7 @@ fun LedgeKitDatePickerDialog(
                             Text(
                                 text = lbl,
                                 color = c.textSecondary,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                             )
@@ -145,13 +146,13 @@ fun LedgeKitDatePickerDialog(
                             }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("‹", color = c.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                            Text("‹", color = c.textPrimary, fontSize = LedgeKitTextStyles.Title2.fontSize, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     Text(
                         text = "$monthFullName $calYear",
                         color = c.textPrimary,
-                        fontSize = 14.sp,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Surface(
@@ -170,7 +171,7 @@ fun LedgeKitDatePickerDialog(
                             }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("›", color = c.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                            Text("›", color = c.textPrimary, fontSize = LedgeKitTextStyles.Title2.fontSize, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -230,7 +231,7 @@ fun LedgeKitDatePickerDialog(
                                                 isToday -> c.actionPrimary
                                                 else -> c.textPrimary
                                             },
-                                            fontSize = 14.sp,
+                                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -261,7 +262,7 @@ fun LedgeKitDatePickerDialog(
                             .clickable(onClick = onDismiss)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("Cancel", color = c.textSecondary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Cancel", color = c.textSecondary, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     Button(
@@ -272,7 +273,7 @@ fun LedgeKitDatePickerDialog(
                             .weight(1.2f)
                             .height(44.dp)
                     ) {
-                        Text("Set Date", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Set Date", color = Color.White, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -315,7 +316,7 @@ fun LedgeKitTimePickerDialog(
                 Text(
                     text = title,
                     color = c.textPrimary,
-                    fontSize = 18.sp,
+                    fontSize = LedgeKitTextStyles.Title2.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
 
@@ -360,7 +361,7 @@ fun LedgeKitTimePickerDialog(
                             Text(
                                 text = lbl,
                                 color = c.textSecondary,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                             )
@@ -380,7 +381,7 @@ fun LedgeKitTimePickerDialog(
                         onPlus = { hour12 = if (hour12 == 12) 1 else hour12 + 1 },
                         modifier = Modifier.weight(1f)
                     )
-                    Text(":", color = c.textSecondary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Text(":", color = c.textSecondary, fontSize = LedgeKitTextStyles.Title1.fontSize, fontWeight = FontWeight.SemiBold)
                     PickerStepperBox(
                         value = String.format(Locale.US, "%02d", minute),
                         onMinus = { minute = if (minute == 0) 59 else minute - 1 },
@@ -397,7 +398,7 @@ fun LedgeKitTimePickerDialog(
                             Text(
                                 text = "AM",
                                 color = if (!isPm) Color.White else c.textSecondary,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
@@ -411,7 +412,7 @@ fun LedgeKitTimePickerDialog(
                             Text(
                                 text = "PM",
                                 color = if (isPm) Color.White else c.textSecondary,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
@@ -434,7 +435,7 @@ fun LedgeKitTimePickerDialog(
                             .clickable(onClick = onDismiss)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("Cancel", color = c.textSecondary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Cancel", color = c.textSecondary, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     Button(
@@ -452,7 +453,7 @@ fun LedgeKitTimePickerDialog(
                             .weight(1.2f)
                             .height(44.dp)
                     ) {
-                        Text("Set Time", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Set Time", color = Color.White, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -488,12 +489,12 @@ private fun PickerStepperBox(
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(onClick = onMinus)
             ) {
-                Text("−", color = c.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text("−", color = c.textPrimary, fontSize = LedgeKitTextStyles.Title2.fontSize, fontWeight = FontWeight.SemiBold)
             }
             Text(
                 text = value,
                 color = c.textPrimary,
-                fontSize = 20.sp,
+                fontSize = LedgeKitTextStyles.Title1.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
             Box(
@@ -503,7 +504,7 @@ private fun PickerStepperBox(
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(onClick = onPlus)
             ) {
-                Text("+", color = c.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text("+", color = c.textPrimary, fontSize = LedgeKitTextStyles.Title2.fontSize, fontWeight = FontWeight.SemiBold)
             }
         }
     }

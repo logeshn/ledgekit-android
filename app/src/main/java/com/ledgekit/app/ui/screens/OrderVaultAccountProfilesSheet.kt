@@ -48,12 +48,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ledgekit.app.data.OrderVaultAccountProfileStore
 import com.ledgekit.app.data.VaultAccountProfile
 import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.data.VaultPlatform
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -227,7 +227,7 @@ internal fun OrderVaultAccountProfilesSheet(
                             )
                         }
                         TextButton(onClick = { forceShowSaveForm = true }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) {
-                            Text("Save new", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Save new", fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -259,7 +259,7 @@ internal fun OrderVaultAccountProfilesSheet(
                                     Text(
                                         text = profile.label,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 14.sp,
+                                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -286,7 +286,7 @@ internal fun OrderVaultAccountProfilesSheet(
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Spacer(Modifier.width(4.dp))
-                                        Text("Use", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("Use", fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                                     }
                                     IconButton(
                                         onClick = {

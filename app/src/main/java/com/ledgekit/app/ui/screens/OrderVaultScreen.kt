@@ -14,6 +14,7 @@ import com.ledgekit.app.ui.theme.D3SpringPreset
 import com.ledgekit.app.ui.theme.D3Springs
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import android.content.Context
 import android.widget.Toast
 import android.webkit.WebView
@@ -499,7 +500,7 @@ fun OrderVaultScreen(
                                 Text(
                                     text = platform.label,
                                     color = if (isSel) fetchCs.textPrimary else fetchCs.textSecondary,
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium
                                 )
                                 if (platformCount > 0) {
@@ -619,7 +620,7 @@ fun OrderVaultScreen(
                                 Text(
                                     text = if (isAppCap) swiggyCaptureState.statusMessage else lastCapturedMsg,
                                     color = hudInk,
-                                    fontSize = 12.sp,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis

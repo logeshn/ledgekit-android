@@ -149,12 +149,12 @@ fun BudgetsGoalsScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = androidx.compose.ui.unit.TextUnit(0.08f, androidx.compose.ui.unit.TextUnitType.Em)
                             )
-                            Text(stringResource(R.string.screen_budgets_goals), color = heroInk, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.screen_budgets_goals), color = heroInk, fontSize = LedgeKitTextStyles.Heading5.fontSize, fontWeight = FontWeight.SemiBold)
                             Text(
                                 text = if (visibleBudgets.isEmpty()) "No monthly limits yet"
                                 else "${formatINR(totalSpent, state.totalBalanceCurrencySymbol)} of ${formatINR(totalLimit, state.totalBalanceCurrencySymbol)}",
                                 color = heroMuted,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.Medium
                             )
                             if (heroStatuses.isNotEmpty()) {
@@ -226,7 +226,7 @@ fun BudgetsGoalsScreen(
                             Text(
                                 text = if (rolloverEnabled) "Rollover: ON" else "Rollover: OFF",
                                 color = if (rolloverEnabled) LedgeKitDesign.colors.textInverted else LedgeKitDesign.colors.textSecondary,
-                                fontSize = 12.sp,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                             )
@@ -242,7 +242,7 @@ fun BudgetsGoalsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                Text("Add budget", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Add budget", color = Color.White, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
