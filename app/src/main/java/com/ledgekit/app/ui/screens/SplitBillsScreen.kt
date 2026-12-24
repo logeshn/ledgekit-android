@@ -265,9 +265,9 @@ fun SplitBillsScreen(
                         else -> "You are all settled!"
                     }
                     val netColor = when {
-                        yourNet > 0.5 -> Color(0xFF34D399)
-                        yourNet < -0.5 -> Color(0xFFFB7185)
-                        else -> Color(0xFF94A3B8)
+                        yourNet > 0.5 -> LedgeKitDesign.colors.textSuccess
+                        yourNet < -0.5 -> LedgeKitDesign.colors.textError
+                        else -> LedgeKitDesign.colors.textSecondary
                     }
                     val heroInk = TactileVelocityTokens.skyHeroInk()
                     val heroMuted = TactileVelocityTokens.skyHeroMutedInk()
@@ -404,7 +404,7 @@ fun SplitBillsScreen(
                                         },
                                         modifier = Modifier.size(32.dp)
                                     ) {
-                                        Icon(Icons.Default.DeleteOutline, contentDescription = "Delete Group", tint = Color(0xFFFB7185), modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.DeleteOutline, contentDescription = "Delete Group", tint = LedgeKitDesign.colors.textError, modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }
@@ -417,8 +417,8 @@ fun SplitBillsScreen(
                     item {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFFFFFBEB),
-                            border = BorderStroke(1.dp, Color(0xFFF59E0B)),
+                            color = LedgeKitDesign.colors.surfaceWarningSubtle,
+                            border = BorderStroke(1.dp, LedgeKitDesign.colors.borderWarning),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -427,7 +427,7 @@ fun SplitBillsScreen(
                             ) {
                                 Text(
                                     "PENDING WEB CONFIRMATIONS (${pendingClaims.size})",
-                                    color = Color(0xFFB45309),
+                                    color = LedgeKitDesign.colors.textWarning,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
@@ -444,21 +444,21 @@ fun SplitBillsScreen(
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     "${claim.fromMember} marked paid to ${claim.toMember}",
-                                                    color = Color(0xFF78350F),
+                                                    color = LedgeKitDesign.colors.textPrimary,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Bold
                                                 )
                                                 if (claim.note.isNotBlank()) {
                                                     Text(
                                                         claim.note,
-                                                        color = Color(0xFF92400E),
+                                                        color = LedgeKitDesign.colors.textSecondary,
                                                         fontSize = 11.sp
                                                     )
                                                 }
                                             }
                                             Text(
                                                 "$activeCurrencySymbol${String.format(Locale.US, "%.0f", claim.amount)}",
-                                                color = Color(0xFFB45309),
+                                                color = LedgeKitDesign.colors.textWarning,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.ExtraBold
                                             )
@@ -503,7 +503,7 @@ fun SplitBillsScreen(
                                                 modifier = Modifier.weight(1f),
                                                 contentPadding = PaddingValues(vertical = 6.dp)
                                             ) {
-                                                Text("Dismiss", color = Color(0xFF92400E), fontSize = 12.sp)
+                                                Text("Dismiss", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
                                             }
                                         }
                                     }
@@ -580,7 +580,7 @@ fun SplitBillsScreen(
                     item {
                         Text(
                             text = "Tap '+ Add Split' below to record your first shared expense.",
-                            color = Color(0xFF64748B),
+                            color = LedgeKitDesign.colors.textSecondary,
                             fontSize = 13.sp,
                             modifier = Modifier.padding(horizontal = 4.dp)
                         )
@@ -630,7 +630,7 @@ fun SplitBillsScreen(
                                         },
                                         modifier = Modifier.size(28.dp)
                                     ) {
-                                        Icon(Icons.Default.Close, contentDescription = "Remove", tint = Color(0xFF64748B), modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Default.Close, contentDescription = "Remove", tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(16.dp))
                                     }
                                 }
                             }

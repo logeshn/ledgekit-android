@@ -783,7 +783,7 @@ internal fun AddSplitExpenseDialog(
                                             Icon(
                                                 imageVector = if (sel) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                                                 contentDescription = null,
-                                                tint = if (sel) LedgeKitDesign.colors.textSuccess else Color(0xFF64748B),
+                                                tint = if (sel) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textSecondary,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Text(m, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -793,7 +793,7 @@ internal fun AddSplitExpenseDialog(
                                         } else 0.0
                                         Text(
                                             text = if (sel) "$currencySymbol${String.format(Locale.US, "%.0f", share)}" else "Skipped",
-                                            color = if (sel) LedgeKitDesign.colors.textSuccess else Color(0xFF64748B),
+                                            color = if (sel) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textSecondary,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -819,7 +819,7 @@ internal fun AddSplitExpenseDialog(
                             )
                             Text(
                                 text = if (abs(remaining) <= 0.5) "✓ Balanced" else "Left: $currencySymbol${String.format(Locale.US, "%.0f", remaining)}",
-                                color = if (abs(remaining) <= 0.5) LedgeKitDesign.colors.textSuccess else Color(0xFFFB7185),
+                                color = if (abs(remaining) <= 0.5) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textError,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -866,7 +866,7 @@ internal fun AddSplitExpenseDialog(
                             )
                             Text(
                                 text = if (abs(remPct) <= 0.5) "✓ 100% matched" else "${String.format(Locale.US, "%.1f", remPct)}% left",
-                                color = if (abs(remPct) <= 0.5) LedgeKitDesign.colors.textSuccess else Color(0xFFFB7185),
+                                color = if (abs(remPct) <= 0.5) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textError,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )

@@ -565,9 +565,9 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier.weight(1f).height(38.dp)
                         ) {
-                            Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFFF6B6B), modifier = Modifier.size(15.dp))
+                            Icon(Icons.Default.Delete, contentDescription = null, tint = LedgeKitDesign.colors.textError, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text("Undo Synced", fontSize = 11.sp, color = Color(0xFFFF6B6B), fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("Undo Synced", fontSize = 11.sp, color = LedgeKitDesign.colors.textError, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
@@ -599,7 +599,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                                     modifier = Modifier.height(26.dp)
                                 ) {
-                                    Text("Clear", fontSize = 11.sp, color = Color(0xFFFF6B6B))
+                                    Text("Clear", fontSize = 11.sp, color = LedgeKitDesign.colors.textError)
                                 }
                             }
                         }
@@ -642,7 +642,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         enabled = orders.isNotEmpty(),
                         contentPadding = PaddingValues(horizontal = 12.dp)
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = "Clear", tint = Color(0xFFFF6B6B), modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.Delete, contentDescription = "Clear", tint = LedgeKitDesign.colors.textError, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -658,8 +658,8 @@ internal fun OrderVaultOrdersAndSyncPanel(
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text("Total Spend", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
-                        Text(formatINR(totalSpend), color = Color(0xFFFF6B6B), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("${filteredOrders.size} orders", color = Color(0xFF64748B), fontSize = 11.sp)
+                        Text(formatINR(totalSpend), color = LedgeKitDesign.colors.textError, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("${filteredOrders.size} orders", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                     }
                 }
                 Surface(
@@ -671,7 +671,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text("Avg Order", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                         Text(formatINR(avgOrder), color = D3Colors.SignalBright, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("${byPlatform.size} platforms", color = Color(0xFF64748B), fontSize = 11.sp)
+                        Text("${byPlatform.size} platforms", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                     }
                 }
             }
@@ -850,7 +850,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             if (o.itemsSummary.isNotBlank()) {
                                 Text(
                                     text = o.itemsSummary,
-                                    color = Color(0xFF64748B),
+                                    color = LedgeKitDesign.colors.textSecondary,
                                     fontSize = 11.sp,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -860,7 +860,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = formatINR(o.amount),
-                            color = Color(0xFFFF6B6B),
+                            color = LedgeKitDesign.colors.textError,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
