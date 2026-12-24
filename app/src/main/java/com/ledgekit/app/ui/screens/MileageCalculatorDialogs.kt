@@ -928,7 +928,7 @@ private fun MileageModalDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 24.dp),
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(24.dp),
             color = pal.s1,
             border = BorderStroke(1.dp, pal.bd)
         ) {

@@ -1880,8 +1880,9 @@ private fun HowMileageCalculatedDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 20.dp),
-            shape = RoundedCornerShape(28.dp),
-            color = pal.bg
+            shape = RoundedCornerShape(24.dp),
+            color = pal.bg,
+            border = BorderStroke(1.dp, pal.bd)
         ) {
             Column(
                 modifier = Modifier
@@ -2154,7 +2155,7 @@ internal fun AddReserveLabEventDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(26.dp),
+            shape = RoundedCornerShape(24.dp),
             color = pal.s1,
             border = BorderStroke(1.dp, pal.bd),
             modifier = Modifier

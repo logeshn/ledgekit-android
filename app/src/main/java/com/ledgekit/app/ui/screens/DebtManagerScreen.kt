@@ -143,7 +143,7 @@ internal fun debtPaletteFor(isDark: Boolean): DebtPalette = if (isDark) {
         ink = Color(0xFF11142B),
         textSecondary = Color(0xFF5B6075),
         muted = Color(0xFF6B7088),
-        accent = Color(0xFF3F5BF0),
+        accent = Color(0xFF2F66E8),
         accentText = Color(0xFF2A3FB8),
         tint = Color(0xFFDDE3FF),
         neutral = Color(0xFFEEF0FA),
@@ -155,7 +155,7 @@ internal fun debtPaletteFor(isDark: Boolean): DebtPalette = if (isDark) {
         ok = Color(0xFF17795A),
         errSurface = Color(0xFFFBE9E9),
         okSurface = Color(0xFFE2F4EC),
-        btn = Color(0xFF3F5BF0),
+        btn = Color(0xFF2F66E8),
         btnText = Color(0xFFFFFFFF),
         handle = Color(0xFFD5D9EA)
     )

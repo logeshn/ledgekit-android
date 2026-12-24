@@ -75,7 +75,7 @@ internal fun rememberRecurringBillsPalette(): RecurringBillsPalette {
             RecurringBillsPalette(
                 bgPage = Color(0xFFF5F6FB),
                 bgCard = Color(0xFFFFFFFF),
-                royalBlue = Color(0xFF3F5BF0),
+                royalBlue = Color(0xFF2F66E8),
                 royalBlueDark = Color(0xFF2A3FB8),
                 royalBlueTint = Color(0xFFDDE3FF),
                 pillBg = Color(0xFFEEF0FA),

@@ -100,7 +100,7 @@ internal fun AddTransactionReceiptPreviewDialog(
     val sheetCs = LedgeKitDesign.colors
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(24.dp),
             color = sheetCs.surfacePrimary,
             border = BorderStroke(1.dp, sheetCs.borderPrimary),
             modifier = Modifier.fillMaxWidth()

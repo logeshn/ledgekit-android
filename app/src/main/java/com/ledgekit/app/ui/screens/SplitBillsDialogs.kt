@@ -133,7 +133,7 @@ internal fun CreateSplitGroupDialog(
         sheetState = sheetState,
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         contentColor = LedgeKitDesign.colors.textPrimary,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -1163,7 +1163,7 @@ internal fun ShareSplitDialog(
                     },
                     enabled = !isPublishingLive,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3F5BF0))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F66E8))
                 ) {
                     Icon(Icons.Default.CloudDone, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))

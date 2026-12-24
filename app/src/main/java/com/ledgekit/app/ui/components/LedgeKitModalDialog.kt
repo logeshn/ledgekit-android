@@ -42,7 +42,7 @@ fun LedgeKitModalDialog(
     icon: @Composable (() -> Unit)? = null,
     title: @Composable (() -> Unit)? = null,
     text: @Composable (() -> Unit)? = null,
-    shape: Shape = RoundedCornerShape(28.dp),
+    shape: Shape = RoundedCornerShape(24.dp),
     containerColor: Color = LedgeKitDesign.colors.surfacePrimary,
     titleContentColor: Color = LedgeKitDesign.colors.textPrimary,
     textContentColor: Color = LedgeKitDesign.colors.textSecondary,
@@ -83,7 +83,7 @@ fun LedgeKitModalDialog(
                         LocalTextStyle provides LocalTextStyle.current.copy(
                             color = titleContentColor,
                             fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             lineHeight = 24.sp
                         )
                     ) {

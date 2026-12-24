@@ -82,7 +82,7 @@ fun FeatureWalkthroughDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(24.dp),
             color = cs.surfacePrimary,
             border = BorderStroke(1.dp, cs.borderPrimary),
             shadowElevation = 12.dp,

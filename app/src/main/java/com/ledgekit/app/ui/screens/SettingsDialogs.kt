@@ -139,7 +139,7 @@ internal fun SettingsQuickDrawerSheet(
                         val catObj = state.categories.firstOrNull { it.id == tx.categoryId }
                         val parentObj = catObj?.parentCategoryId?.let { pid -> state.categories.firstOrNull { it.id == pid } }
                         val catLabel = if (parentObj != null) "${parentObj.name} › ${catObj.name}" else catObj?.name ?: "Other"
-                        val catColor = Color(catObj?.colorHex ?: 0xFF3F5BF0)
+                        val catColor = Color(catObj?.colorHex ?: 0xFF2F66E8)
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = cs.surfacePrimary,

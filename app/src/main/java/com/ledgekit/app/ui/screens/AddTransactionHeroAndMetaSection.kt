@@ -47,7 +47,7 @@ import com.ledgekit.app.ui.components.formatDateOnly
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
 internal object EditSheetPalette {
-    val Cobalt = Color(0xFF3F5BF0)
+    val Cobalt = Color(0xFF2F66E8)
     val CobaltDeep = Color(0xFF2A3FB8)
     val CobaltSoftLight = Color(0xFFEEF0FA)
     val CobaltBadgeLight = Color(0xFFDDE3FF)

@@ -323,7 +323,7 @@ internal fun SplitStatementItemDialog(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         containerColor = cs.surfacePrimary,
         dragHandle = { BottomSheetDefaults.DragHandle(color = cs.borderTertiary) }
     ) {
@@ -836,7 +836,7 @@ internal fun BulkTagStatementItemsDialog(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         containerColor = cs.surfacePrimary,
         dragHandle = { BottomSheetDefaults.DragHandle(color = cs.borderTertiary) }
     ) {

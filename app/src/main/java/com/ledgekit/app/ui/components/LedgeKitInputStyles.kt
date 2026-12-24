@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 
-val LedgeKitInputShape = RoundedCornerShape(14.dp)
+val LedgeKitInputShape = RoundedCornerShape(12.dp)
 
 @Composable
 fun ledgeKitOutlinedTextFieldColors(): TextFieldColors {

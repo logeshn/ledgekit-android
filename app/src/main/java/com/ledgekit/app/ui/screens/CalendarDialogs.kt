@@ -107,7 +107,7 @@ internal fun CalendarCategoryFilterDialog(
         sheetState = sheetState,
         containerColor = cs.surfacePrimary,
         contentColor = cs.textPrimary,
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
         Column(
             modifier = Modifier

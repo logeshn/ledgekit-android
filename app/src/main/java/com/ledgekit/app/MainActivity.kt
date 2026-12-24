@@ -558,7 +558,7 @@ class MainActivity : FragmentActivity() {
                                 SnackbarHost(homeSnackbarHostState) { data ->
                                     Snackbar(
                                         snackbarData = data,
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         containerColor = LedgeKitDesign.colors.surfaceInverted,
                                         contentColor = LedgeKitDesign.colors.textInverted,
                                         actionColor = LedgeKitDesign.colors.actionPrimary

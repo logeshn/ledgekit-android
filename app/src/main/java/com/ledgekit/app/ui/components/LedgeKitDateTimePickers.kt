@@ -78,7 +78,7 @@ fun LedgeKitDatePickerDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp),
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(24.dp),
             color = c.surfacePrimary,
             border = BorderStroke(1.dp, c.borderPrimary)
         ) {
@@ -252,7 +252,7 @@ fun LedgeKitDatePickerDialog(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = c.surfaceSecondary,
                         border = BorderStroke(1.dp, c.borderPrimary),
                         modifier = Modifier
@@ -266,7 +266,7 @@ fun LedgeKitDatePickerDialog(
                     }
                     Button(
                         onClick = { onSelectDate(selYear, selMonth + 1, selDay) },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = c.actionPrimary),
                         modifier = Modifier
                             .weight(1.2f)
@@ -304,7 +304,7 @@ fun LedgeKitTimePickerDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp),
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(24.dp),
             color = c.surfacePrimary,
             border = BorderStroke(1.dp, c.borderPrimary)
         ) {
@@ -425,7 +425,7 @@ fun LedgeKitTimePickerDialog(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = c.surfaceSecondary,
                         border = BorderStroke(1.dp, c.borderPrimary),
                         modifier = Modifier
@@ -446,7 +446,7 @@ fun LedgeKitTimePickerDialog(
                             }
                             onSelectTime(h24, minute)
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = c.actionPrimary),
                         modifier = Modifier
                             .weight(1.2f)
@@ -469,7 +469,7 @@ private fun PickerStepperBox(
 ) {
     val c = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = c.surfaceSecondary,
         border = BorderStroke(1.dp, c.borderPrimary),
         modifier = modifier.height(60.dp)
