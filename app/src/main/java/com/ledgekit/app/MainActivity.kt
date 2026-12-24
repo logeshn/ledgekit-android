@@ -1,13 +1,5 @@
 package com.ledgekit.app
 
-import com.ledgekit.app.ui.theme.LedgeKitDesign
-
-import com.ledgekit.app.ui.components.LedgeKitModalDialog
-
-import androidx.compose.material3.Snackbar
-
-import androidx.compose.foundation.shape.RoundedCornerShape
-
 import com.ledgekit.app.security.BiometricAuthHelper
 import android.app.Activity
 import android.content.Context
@@ -28,6 +20,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
@@ -58,7 +51,10 @@ import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.ui.screens.*
 import com.ledgekit.app.ui.components.LedgeKitFloatingNavBar
+import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import com.ledgekit.app.ui.components.LedgeKitNavItem
+import com.ledgekit.app.ui.theme.CoreColors
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitMotion
 import com.ledgekit.app.ui.theme.LedgeKitTheme
 import com.ledgekit.app.viewmodel.FinanceViewModel
@@ -556,12 +552,17 @@ class MainActivity : FragmentActivity() {
                         Scaffold(
                             snackbarHost = {
                                 SnackbarHost(homeSnackbarHostState) { data ->
+                                    val snackbarCs = LedgeKitDesign.colors
                                     Snackbar(
                                         snackbarData = data,
                                         shape = RoundedCornerShape(12.dp),
-                                        containerColor = LedgeKitDesign.colors.surfaceInverted,
-                                        contentColor = LedgeKitDesign.colors.textInverted,
-                                        actionColor = LedgeKitDesign.colors.actionPrimary
+                                        containerColor = snackbarCs.surfaceInverted,
+                                        contentColor = snackbarCs.textInverted,
+                                        actionColor = if (snackbarCs.isDark) {
+                                            snackbarCs.actionPrimary
+                                        } else {
+                                            CoreColors.Primary200
+                                        }
                                     )
                                 }
                             },

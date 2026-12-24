@@ -908,7 +908,6 @@ private fun FuelAutoField(
 
 @Composable
 private fun MileageModalDialog(
-    pal: MileagePalette,
     title: String,
     subtitle: String? = null,
     onDismiss: () -> Unit,
@@ -916,6 +915,7 @@ private fun MileageModalDialog(
     content: @Composable () -> Unit,
     actions: @Composable (() -> Unit)? = null
 ) {
+    val cs = LedgeKitDesign.colors
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -929,8 +929,8 @@ private fun MileageModalDialog(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 24.dp),
             shape = RoundedCornerShape(24.dp),
-            color = pal.s1,
-            border = BorderStroke(1.dp, pal.bd)
+            color = cs.surfacePrimary,
+            border = BorderStroke(1.dp, cs.borderPrimary)
         ) {
             Column(
                 modifier = Modifier
@@ -942,14 +942,14 @@ private fun MileageModalDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = title,
-                        color = pal.t1,
+                        color = cs.textPrimary,
                         fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     if (!subtitle.isNullOrBlank()) {
                         Text(
                             text = subtitle,
-                            color = pal.t2,
+                            color = cs.textSecondary,
                             fontSize = 12.sp,
                             lineHeight = 16.sp
                         )
@@ -992,7 +992,6 @@ internal fun AddVehicleDialog(
     var reserveCapStr by remember { mutableStateOf("2") }
 
     MileageModalDialog(
-        pal = pal,
         title = "Add Vehicle",
         subtitle = "Set tank and reserve capacity for accurate range tracking.",
         onDismiss = onDismiss,
@@ -1086,7 +1085,6 @@ internal fun EditVehicleDialog(
     var editReserve by remember(selectedProfile) { mutableStateOf(String.format(Locale.US, "%.1f", selectedProfile.reserveCapacityLiters)) }
 
     MileageModalDialog(
-        pal = pal,
         title = "Edit Vehicle & Tank",
         subtitle = "Renaming updates all past fuel logs for this vehicle automatically.",
         onDismiss = onDismiss,
@@ -1251,7 +1249,6 @@ internal fun OdometerScanSourceDialog(
     val pal = mileagePalette()
 
     MileageModalDialog(
-        pal = pal,
         title = "Scan Speedometer",
         subtitle = "Works on analog drum meters (auto-ignores 1/10th km last digit) and digital LCD/TFT odometers.",
         onDismiss = onDismiss,
@@ -1312,7 +1309,6 @@ internal fun OdometerScanningDialog() {
     val pal = mileagePalette()
 
     MileageModalDialog(
-        pal = pal,
         title = "Reading Speedometer…",
         subtitle = "Detecting km reading on-device.",
         onDismiss = {},
@@ -1371,7 +1367,6 @@ internal fun AdaptMissedFillDialog(
     }
 
     MileageModalDialog(
-        pal = pal,
         title = "Adapt Missed Fill-Up",
         subtitle = subtitleText,
         onDismiss = onDismiss,
@@ -1460,7 +1455,6 @@ internal fun OdometerScanResultDialog(
     val isManuallyEdited = parsedKm != null && parsedKm != resolvedKm
 
     MileageModalDialog(
-        pal = pal,
         title = "Picked Odometer Reading",
         subtitle = if (result.detectedAnalogDial) "Analog speedometer dial detected" else "Digital / cluster meter detected",
         onDismiss = onDismiss,

@@ -57,6 +57,7 @@ import com.ledgekit.app.data.ReserveLabSummary
 import com.ledgekit.app.data.ReserveTriggerTag
 import com.ledgekit.app.data.VehicleMileageSummary
 import com.ledgekit.app.data.VehicleProfile
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -1091,7 +1092,6 @@ internal fun ReserveLabTabContent(
 
     selectedLapForMath?.let { lap ->
         HowMileageCalculatedDialog(
-            pal = pal,
             lap = lap,
             currencySymbol = currencySymbol,
             onToggleExclude = {
@@ -1859,7 +1859,6 @@ private fun TimelineMileagePillRow(
 
 @Composable
 private fun HowMileageCalculatedDialog(
-    pal: MileagePalette,
     lap: ReserveLabLap,
     currencySymbol: String,
     onToggleExclude: () -> Unit,
@@ -1872,6 +1871,7 @@ private fun HowMileageCalculatedDialog(
         "${fmtDec(lap.liters, 2)} L"
     }
 
+    val cs = LedgeKitDesign.colors
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -1881,8 +1881,8 @@ private fun HowMileageCalculatedDialog(
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 20.dp),
             shape = RoundedCornerShape(24.dp),
-            color = pal.bg,
-            border = BorderStroke(1.dp, pal.bd)
+            color = cs.background,
+            border = BorderStroke(1.dp, cs.borderPrimary)
         ) {
             Column(
                 modifier = Modifier
@@ -1898,7 +1898,7 @@ private fun HowMileageCalculatedDialog(
                 ) {
                     Text(
                         text = "← Back to log",
-                        color = pal.blue,
+                        color = cs.actionPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -1906,15 +1906,16 @@ private fun HowMileageCalculatedDialog(
 
                 Text(
                     text = "How it is calculated",
-                    color = pal.t1,
+                    color = cs.textPrimary,
                     fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
 
                 // Step 1
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = pal.s1,
+                    color = cs.surfacePrimary,
+                    border = BorderStroke(1.dp, cs.borderPrimary),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -1923,12 +1924,12 @@ private fun HowMileageCalculatedDialog(
                     ) {
                         Text(
                             text = "1. Distance between two reserve hits",
-                            color = pal.t2,
+                            color = cs.textSecondary,
                             fontSize = 13.sp
                         )
                         Text(
                             text = "${fmtInt(lap.endOdo)} − ${fmtInt(lap.startOdo)} = ${fmtInt(lap.distanceKm)} km",
-                            color = pal.t1,
+                            color = cs.textPrimary,
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1938,7 +1939,8 @@ private fun HowMileageCalculatedDialog(
                 // Step 2
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = pal.s1,
+                    color = cs.surfacePrimary,
+                    border = BorderStroke(1.dp, cs.borderPrimary),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -1947,12 +1949,12 @@ private fun HowMileageCalculatedDialog(
                     ) {
                         Text(
                             text = "2. All fuel added from the first hit, before the next",
-                            color = pal.t2,
+                            color = cs.textSecondary,
                             fontSize = 13.sp
                         )
                         Text(
                             text = fillsBreakdownText,
-                            color = pal.t1,
+                            color = cs.textPrimary,
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1962,7 +1964,8 @@ private fun HowMileageCalculatedDialog(
                 // Step 3
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = pal.s1,
+                    color = cs.surfacePrimary,
+                    border = BorderStroke(1.dp, cs.borderPrimary),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -1971,18 +1974,18 @@ private fun HowMileageCalculatedDialog(
                     ) {
                         Text(
                             text = "3. Mileage",
-                            color = pal.t2,
+                            color = cs.textSecondary,
                             fontSize = 13.sp
                         )
                         Text(
                             text = "${fmtInt(lap.distanceKm)} ÷ ${fmtDec(lap.liters, 2)} = ${fmtDec(lap.mileageKmPerL, 1)} km/L",
-                            color = pal.t1,
+                            color = cs.textPrimary,
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = "$currencySymbol${lap.costInr.roundToInt()} total · $currencySymbol${fmtDec(lap.costPerKm, 2)}/km",
-                            color = pal.t2,
+                            color = cs.textSecondary,
                             fontSize = 12.5.sp
                         )
                     }
@@ -1991,12 +1994,12 @@ private fun HowMileageCalculatedDialog(
                 // Rule callout
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = pal.s2,
+                    color = cs.surfaceSecondary,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = "A fill-only or add-on entry never closes a cycle. Only the next reserve hit does, with or without a fill.",
-                        color = pal.t1,
+                        color = cs.textPrimary,
                         fontSize = 14.sp,
                         lineHeight = 21.sp,
                         modifier = Modifier.padding(16.dp)
@@ -2007,8 +2010,8 @@ private fun HowMileageCalculatedDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(LabBadBg)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(cs.surfaceErrorSubtle)
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -2016,12 +2019,12 @@ private fun HowMileageCalculatedDialog(
                         Icon(
                             imageVector = Icons.Default.Warning,
                             contentDescription = null,
-                            tint = LabBadRed,
+                            tint = cs.textError,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = "Possible missed fill (>1.35× median). Excluded from avg by default.",
-                            color = LabBadRed,
+                            color = cs.textError,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -2035,7 +2038,7 @@ private fun HowMileageCalculatedDialog(
                     TextButton(onClick = onToggleExclude) {
                         Text(
                             text = if (lap.isExcluded) "Include in avg" else "Exclude from avg",
-                            color = if (lap.isExcluded) pal.ok else pal.t2,
+                            color = if (lap.isExcluded) cs.textSuccess else cs.textSecondary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -2150,14 +2153,15 @@ internal fun AddReserveLabEventDialog(
         return c.timeInMillis
     }
 
+    val cs = LedgeKitDesign.colors
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = pal.s1,
-            border = BorderStroke(1.dp, pal.bd),
+            color = cs.surfacePrimary,
+            border = BorderStroke(1.dp, cs.borderPrimary),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
@@ -2172,9 +2176,9 @@ internal fun AddReserveLabEventDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = if (isEditing) "Edit fuel event" else "Log fuel event",
-                        color = pal.t1,
+                        color = cs.textPrimary,
                         fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = when {
@@ -2183,7 +2187,7 @@ internal fun AddReserveLabEventDialog(
                             includeFill && syncToFuelLog -> "Saves Fill-Up and syncs $previewTitle"
                             else -> "Anchors the next Fill-Up for $vehicleName"
                         },
-                        color = pal.t2,
+                        color = cs.textSecondary,
                         fontSize = 11.5.sp
                     )
                 }

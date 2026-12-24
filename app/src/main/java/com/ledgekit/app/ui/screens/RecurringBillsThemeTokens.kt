@@ -69,13 +69,15 @@ internal data class RecurringBillsPalette(
 
 @Composable
 internal fun rememberRecurringBillsPalette(): RecurringBillsPalette {
-    val isDark = LedgeKitDesign.colors.isDark
-    return remember(isDark) {
+    val cs = LedgeKitDesign.colors
+    val isDark = cs.isDark
+    val accent = cs.actionPrimary
+    return remember(isDark, accent) {
         if (!isDark) {
             RecurringBillsPalette(
                 bgPage = Color(0xFFF5F6FB),
                 bgCard = Color(0xFFFFFFFF),
-                royalBlue = Color(0xFF2F66E8),
+                royalBlue = accent,
                 royalBlueDark = Color(0xFF2A3FB8),
                 royalBlueTint = Color(0xFFDDE3FF),
                 pillBg = Color(0xFFEEF0FA),
@@ -106,7 +108,7 @@ internal fun rememberRecurringBillsPalette(): RecurringBillsPalette {
             RecurringBillsPalette(
                 bgPage = Color(0xFF12131A),
                 bgCard = Color(0xFF1C1E28),
-                royalBlue = Color(0xFF4C68F5),
+                royalBlue = accent,
                 royalBlueDark = Color(0xFF9EB0FF),
                 royalBlueTint = Color(0xFF252D52),
                 pillBg = Color(0xFF262938),

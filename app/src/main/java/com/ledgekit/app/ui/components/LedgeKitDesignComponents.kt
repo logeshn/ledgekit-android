@@ -459,7 +459,7 @@ fun LedgeKitFloatingNavBar(
                         )
                         Surface(
                             shape = CircleShape,
-                            color = if (cs.isDark) Color(0xFF4F6BFF) else Color(0xFF2F66E8),
+                            color = cs.actionPrimary,
                             shadowElevation = 8.dp,
                             modifier = Modifier
                                 .padding(horizontal = LedgeKitSpacing.S50)

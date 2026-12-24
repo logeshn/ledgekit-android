@@ -43,6 +43,7 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.effectiveAmountPaise
 import com.ledgekit.app.ui.components.LedgeKitAnimatedAmount
+import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.components.d3SpringPress
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
@@ -71,6 +72,7 @@ internal data class HomePalette(
     val onInv: Color
 )
 
+@Composable
 internal fun homePalette(isDark: Boolean): HomePalette = HomePalette(
     bgCanvas = if (isDark) Color(0xFF0E1020) else Color(0xFFF5F6FB),
     s1 = if (isDark) Color(0xFF181B33) else Color(0xFFFFFFFF),
@@ -81,7 +83,7 @@ internal fun homePalette(isDark: Boolean): HomePalette = HomePalette(
     dv = if (isDark) Color(0xFF24294A) else Color(0xFFECEEF6),
     txPrimary = if (isDark) Color(0xFFF2F3FA) else Color(0xFF11142B),
     txSecondary = if (isDark) Color(0xFFA7ACC6) else Color(0xFF5B6075),
-    ac = if (isDark) Color(0xFF4F6BFF) else Color(0xFF2F66E8),
+    ac = LedgeKitDesign.colors.actionPrimary,
     act = if (isDark) Color(0xFF8EA0FF) else Color(0xFF2A3FB8),
     acs = if (isDark) Color(0xFF26306B) else Color(0xFFDDE3FF),
     ok = if (isDark) Color(0xFF3DD68C) else Color(0xFF17795A),
