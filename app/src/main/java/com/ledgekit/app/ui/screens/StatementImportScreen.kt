@@ -570,7 +570,10 @@ fun StatementImportScreen(
                             }
                             DropdownMenu(
                                 expanded = showTopOverflow,
-                                onDismissRequest = { showTopOverflow = false }
+                                onDismissRequest = { showTopOverflow = false },
+                                containerColor = LedgeKitDesign.colors.surfacePrimary,
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary)
                             ) {
                                 DropdownMenuItem(
                                     text = { Text("Scan Gmail") },

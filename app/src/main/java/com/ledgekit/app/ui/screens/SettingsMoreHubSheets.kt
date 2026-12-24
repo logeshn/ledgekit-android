@@ -109,7 +109,8 @@ internal fun MoreHubModalSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = LedgeKitDesign.colors.background
+        containerColor = LedgeKitDesign.colors.background,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
             modifier = Modifier

@@ -96,6 +96,7 @@ internal fun StatementImportMatchReviewSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = cs.surfacePrimary,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = { BottomSheetDefaults.DragHandle(color = cs.textTertiary.copy(alpha = 0.4f)) }
     ) {
         Column(

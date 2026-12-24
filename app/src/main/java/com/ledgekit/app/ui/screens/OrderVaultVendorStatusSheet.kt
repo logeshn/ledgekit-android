@@ -81,7 +81,8 @@ internal fun OrderVaultVendorStatusSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = cs.surfacePrimary,
-        contentColor = cs.textPrimary
+        contentColor = cs.textPrimary,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
             modifier = Modifier
