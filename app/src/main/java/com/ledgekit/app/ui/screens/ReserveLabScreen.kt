@@ -2199,7 +2199,7 @@ internal fun AddReserveLabEventDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(pal.s2)
+                        .background(cs.surfaceSecondary)
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
@@ -2211,7 +2211,7 @@ internal fun AddReserveLabEventDialog(
                         val active = mode == m
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (active) pal.s1 else Color.Transparent,
+                            color = if (active) cs.surfacePrimary else Color.Transparent,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(36.dp)
@@ -2225,7 +2225,7 @@ internal fun AddReserveLabEventDialog(
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     text = lbl,
-                                    color = if (active) pal.blue else pal.t2,
+                                    color = if (active) cs.actionPrimary else cs.textSecondary,
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -2321,17 +2321,17 @@ internal fun AddReserveLabEventDialog(
                         )
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = pal.s2,
+                            color = cs.surfaceSecondary,
                             modifier = Modifier.weight(0.85f)
                         ) {
                             Column(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Text("Liters", color = pal.t2, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Liters", color = cs.textSecondary, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     text = litersInput.takeIf { it.isNotBlank() }?.let { "$it L" } ?: "—",
-                                    color = pal.t1,
+                                    color = cs.textPrimary,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1
@@ -2357,8 +2357,8 @@ internal fun AddReserveLabEventDialog(
                     }
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = pal.s1,
-                        border = BorderStroke(1.dp, pal.bd),
+                        color = cs.surfacePrimary,
+                        border = BorderStroke(1.dp, cs.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column {
@@ -2370,11 +2370,11 @@ internal fun AddReserveLabEventDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Ride tags", color = pal.t1, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text(tagSummary, color = pal.t2, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                                Text("Ride tags", color = cs.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(tagSummary, color = cs.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
                             }
                             if (tagsExpanded) {
-                                HorizontalDivider(color = pal.bd.copy(alpha = 0.7f))
+                                HorizontalDivider(color = cs.borderPrimary.copy(alpha = 0.7f))
                                 Column(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -2477,7 +2477,7 @@ internal fun AddReserveLabEventDialog(
                 if (includeFill) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (syncToFuelLog) Color(0xFFECFDF5) else pal.s2,
+                        color = if (syncToFuelLog) cs.surfaceSuccessSubtle else cs.surfaceSecondary,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -2490,13 +2490,13 @@ internal fun AddReserveLabEventDialog(
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
                                     text = "Add to Fuel Log & Ledger",
-                                    color = pal.t1,
+                                    color = cs.textPrimary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     text = if (syncToFuelLog) "Creates $previewTitle" else "Keep inside Reserve Lab only",
-                                    color = if (syncToFuelLog) Color(0xFF047857) else pal.t2,
+                                    color = if (syncToFuelLog) cs.textSuccess else cs.textSecondary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -2579,7 +2579,7 @@ internal fun AddReserveLabEventDialog(
                         },
                         enabled = canSave,
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = pal.blue),
+                        colors = ButtonDefaults.buttonColors(containerColor = cs.actionPrimary),
                         modifier = Modifier.weight(1.25f).height(44.dp)
                     ) {
                         Text(

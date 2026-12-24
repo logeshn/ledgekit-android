@@ -1,11 +1,11 @@
 <resources>
-    <style name="Theme.LedgeKit" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0B0E14</item>
-        <item name="android:statusBarColor">#0B0E14</item>
-        <item name="android:navigationBarColor">#0B0E14</item>
+    <style name="Theme.LedgeKit" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F7F9FC</item>
+        <item name="android:statusBarColor">#F7F9FC</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
     </style>
 
-    <style name="Theme.LedgeKit.WidgetDialog" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.LedgeKit.WidgetDialog" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowContentOverlay">@null</item>
