@@ -149,7 +149,7 @@ fun AskLedgeKitSheet(
             val askInk = TactileVelocityTokens.skyHeroInk()
             val askMuted = TactileVelocityTokens.skyHeroMutedInk()
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = Color.Transparent,
                 border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
                 modifier = Modifier.fillMaxWidth()
@@ -183,7 +183,7 @@ fun AskLedgeKitSheet(
                             Text(
                                 text = stringResource(R.string.ask_ledgekit_title),
                                 fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = askInk
                             )
                             Text(
@@ -288,7 +288,7 @@ fun AskLedgeKitSheet(
                                 Text(
                                     text = turn.answer.primaryValue,
                                     style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.ExtraBold
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 turn.answer.details.forEach { detail ->
@@ -328,7 +328,7 @@ fun AskLedgeKitSheet(
                                             Text(
                                                 text = AskLedgeKitEngine.formatMoney(tx.effectiveAmountPaise, sym),
                                                 style = MaterialTheme.typography.bodySmall,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.SemiBold
                                             )
                                         }
                                     }

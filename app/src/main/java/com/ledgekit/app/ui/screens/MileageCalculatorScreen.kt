@@ -231,7 +231,7 @@ fun MileageCalculatorScreen(
                         text = stringResource(R.string.screen_mileage_calculator),
                         color = pal.t1,
                         fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 },
                 navigationIcon = {
@@ -561,7 +561,7 @@ fun MileageCalculatorScreen(
                                         text = "Edit",
                                         color = pal.blue,
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
@@ -587,7 +587,7 @@ fun MileageCalculatorScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(20.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     color = pal.s1,
                                     border = BorderStroke(1.dp, pal.blue),
                                     modifier = Modifier
@@ -610,7 +610,7 @@ fun MileageCalculatorScreen(
                                             color = pal.blue,
                                             fontSize = 18.sp,
                                             lineHeight = 22.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -636,7 +636,7 @@ fun MileageCalculatorScreen(
                                                 color = pal.t2,
                                                 fontSize = 10.sp,
                                                 lineHeight = 13.sp,
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.SemiBold,
                                                 letterSpacing = 0.4.sp
                                             )
                                             Text(
@@ -644,7 +644,7 @@ fun MileageCalculatorScreen(
                                                 color = pal.t1,
                                                 fontSize = 15.sp,
                                                 lineHeight = 19.sp,
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -722,7 +722,7 @@ fun MileageCalculatorScreen(
                                     items(summary.trips, key = { it.tripName }) { tr ->
                                         val isTripSel = selectedTripFilter.equals(tr.tripName, ignoreCase = true)
                                         Surface(
-                                            shape = RoundedCornerShape(18.dp),
+                                            shape = RoundedCornerShape(16.dp),
                                             color = if (isTripSel) pal.pbg else pal.s1,
                                             border = BorderStroke(1.dp, if (isTripSel) pal.blue else pal.bd),
                                             modifier = Modifier
@@ -736,7 +736,7 @@ fun MileageCalculatorScreen(
                                                     text = tr.tripName,
                                                     color = pal.t1,
                                                     fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Bold,
+                                                    fontWeight = FontWeight.SemiBold,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
@@ -744,7 +744,7 @@ fun MileageCalculatorScreen(
                                                     text = tr.avgMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "Baseline fill",
                                                     color = pal.blue,
                                                     fontSize = 15.sp,
-                                                    fontWeight = FontWeight.Bold
+                                                    fontWeight = FontWeight.SemiBold
                                                 )
                                                 Text(
                                                     text = "${tr.fillCount} refill${if (tr.fillCount == 1) "" else "s"} · ${formatINR(tr.totalSpend, currencySymbol)}",
@@ -768,7 +768,7 @@ fun MileageCalculatorScreen(
                     if (displayedMetrics.isEmpty()) {
                         item {
                             Surface(
-                                shape = RoundedCornerShape(20.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = pal.s1,
                                 border = BorderStroke(1.dp, pal.bd),
                                 modifier = Modifier.fillMaxWidth()
@@ -780,7 +780,7 @@ fun MileageCalculatorScreen(
                                     Text(
                                         text = "No fill-ups logged for $selectedVehicle yet",
                                         color = pal.t1,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         fontSize = 15.sp
                                     )
                                     Text(
@@ -807,7 +807,7 @@ fun MileageCalculatorScreen(
                                 showLogFillDialog = true
                             }
                             Surface(
-                                shape = RoundedCornerShape(20.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = pal.s1,
                                 border = BorderStroke(1.dp, pal.bd),
                                 modifier = Modifier
@@ -820,7 +820,7 @@ fun MileageCalculatorScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Surface(
-                                        shape = RoundedCornerShape(13.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         color = pal.pbg,
                                         modifier = Modifier.size(40.dp)
                                     ) {
@@ -843,7 +843,7 @@ fun MileageCalculatorScreen(
                                                 color = if (e.odometerKm > 0.0) pal.t1 else pal.t2,
                                                 fontSize = 14.sp,
                                                 lineHeight = 18.sp,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.SemiBold
                                             )
                                             if (m.mileageKmPerL != null) {
                                                 Surface(
@@ -855,7 +855,7 @@ fun MileageCalculatorScreen(
                                                         color = pal.ok,
                                                         fontSize = 11.sp,
                                                         lineHeight = 14.sp,
-                                                        fontWeight = FontWeight.Bold,
+                                                        fontWeight = FontWeight.SemiBold,
                                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                                     )
                                                 }
@@ -1001,7 +1001,7 @@ fun MileageCalculatorScreen(
                                         )
                                         if (m.isMissedFillGap) {
                                             Surface(
-                                                shape = RoundedCornerShape(10.dp),
+                                                shape = RoundedCornerShape(8.dp),
                                                 color = pal.ambBg,
                                                 modifier = Modifier
                                                     .padding(top = 3.dp)
@@ -1033,7 +1033,7 @@ fun MileageCalculatorScreen(
                                             text = formatINR(e.amountPaid, currencySymbol),
                                             color = pal.t1,
                                             fontSize = 15.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                             IconButton(

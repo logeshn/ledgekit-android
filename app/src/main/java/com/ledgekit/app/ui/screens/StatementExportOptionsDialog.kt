@@ -119,7 +119,7 @@ internal fun StatementExportOptionsDialog(
                 text = "Statement Export Options",
                 color = cs.textPrimary,
                 fontSize = 20.sp,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.SemiBold
             )
 
             // Month & Year Picker
@@ -131,7 +131,7 @@ internal fun StatementExportOptionsDialog(
                     fontWeight = FontWeight.SemiBold
                 )
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = cs.surfaceSecondary,
                     border = BorderStroke(1.dp, cs.borderPrimary),
                     modifier = Modifier.fillMaxWidth()
@@ -148,7 +148,7 @@ internal fun StatementExportOptionsDialog(
                             text = ymLabel,
                             color = cs.textPrimary,
                             fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         IconButton(
                             enabled = selectedYm.isBefore(currentYm),
@@ -279,7 +279,7 @@ internal fun StatementExportOptionsDialog(
                 ) {
                     Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (isExporting) "Exporting…" else "Export PDF", fontWeight = FontWeight.Bold)
+                    Text(if (isExporting) "Exporting…" else "Export PDF", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -303,7 +303,7 @@ private fun ExportOptionPill(
             text = label,
             color = if (selected) cs.textInfo else cs.textSecondary,
             fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
         )
     }

@@ -73,7 +73,7 @@ fun CategoryDonutChart(
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(centerLabel, style = MaterialTheme.typography.labelSmall, color = LedgeKitDesign.colors.textSecondary)
-            Text(centerAmount, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+            Text(centerAmount, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -147,7 +147,7 @@ fun HorizontalBarRow(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
-            Text(valueText, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+            Text(valueText, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
         }
         Box(
             modifier = Modifier

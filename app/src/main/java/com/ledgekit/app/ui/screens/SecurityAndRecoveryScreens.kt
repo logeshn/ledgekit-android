@@ -49,7 +49,7 @@ fun FingerprintLockScreen(
         val heroInk = TactileVelocityTokens.skyHeroInk()
         val heroMuted = TactileVelocityTokens.skyHeroMutedInk()
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(24.dp),
             color = Color.Transparent,
             border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
             modifier = Modifier.fillMaxWidth()
@@ -81,7 +81,7 @@ fun FingerprintLockScreen(
                     text = stringResource(R.string.lock_screen_title),
                     color = heroInk,
                     fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.SemiBold
                 )
 
                 Text(
@@ -113,7 +113,7 @@ fun FingerprintLockScreen(
                 ) {
                     Icon(Icons.Default.Fingerprint, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Unlock with Fingerprint", fontWeight = FontWeight.Bold)
+                    Text("Unlock with Fingerprint", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -140,7 +140,7 @@ fun StartupCrashRecoveryScreen(errorTrace: String) {
                 text = "LedgeKit Startup Diagnostic",
                 color = Color(0xFFFF6B6B),
                 fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = "The database could not initialize safely. Your data was not deleted. Tap Copy Error below and share it so we can fix it immediately.",
@@ -165,7 +165,7 @@ fun StartupCrashRecoveryScreen(errorTrace: String) {
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .background(LedgeKitDesign.colors.surfacePrimary, RoundedCornerShape(10.dp))
+                    .background(LedgeKitDesign.colors.surfacePrimary, RoundedCornerShape(8.dp))
                     .padding(10.dp)
                     .verticalScroll(rememberScrollState())
             ) {

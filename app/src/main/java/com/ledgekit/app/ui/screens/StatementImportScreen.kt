@@ -513,7 +513,7 @@ fun StatementImportScreen(
                     Column {
                         Text(
                             text = "Extract",
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = 18.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -626,7 +626,7 @@ fun StatementImportScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "${selectedItems.size} selected",
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp
                             )
                             Text(

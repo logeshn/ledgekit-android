@@ -60,7 +60,7 @@ internal fun MoreHubTile(
 ) {
     val cs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = modifier.height(60.dp).d3SpringPress(pressedScale = 0.97f, onClick = onClick)
@@ -92,7 +92,7 @@ internal fun EditDataGridTile(
 ) {
     val cs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = modifier.height(104.dp).d3SpringPress(pressedScale = 0.97f, onClick = onClick)
@@ -143,7 +143,7 @@ internal fun EditDataDetailContent(
             Text(
                 text = "Manage ${section.label}",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 color = cs.textPrimary
             )
             if (section == EditDataSection.ACCOUNTS) {
@@ -174,7 +174,7 @@ internal fun EditDataDetailContent(
                 var editingWalletId by remember { mutableStateOf<Long?>(null) }
 
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = cs.surfaceSecondary,
                     border = BorderStroke(1.dp, cs.borderPrimary),
                     modifier = Modifier.fillMaxWidth()
@@ -186,7 +186,7 @@ internal fun EditDataDetailContent(
                         Text(
                             text = "Add account",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = cs.textPrimary
                         )
                         Row(
@@ -229,7 +229,7 @@ internal fun EditDataDetailContent(
                             ),
                             modifier = Modifier.fillMaxWidth().height(44.dp)
                         ) {
-                            Text("Add account", fontWeight = FontWeight.Bold)
+                            Text("Add account", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -245,7 +245,7 @@ internal fun EditDataDetailContent(
                         val wBal = state.walletBalance(w)
                         val accentColor = Color(w.colorHex)
                         Surface(
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = cs.surfacePrimary,
                             border = BorderStroke(
                                 width = 1.dp,
@@ -285,7 +285,7 @@ internal fun EditDataDetailContent(
                                             Text(
                                                 text = w.name,
                                                 style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.SemiBold,
                                                 color = cs.textPrimary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -347,7 +347,7 @@ internal fun EditDataDetailContent(
                                                 contentColor = Color.White
                                             )
                                         ) {
-                                            Text("Save", fontWeight = FontWeight.Bold)
+                                            Text("Save", fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 }
@@ -422,7 +422,7 @@ internal fun EditDataDetailContent(
                         Card(shape = RoundedCornerShape(12.dp)) {
                             Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column {
-                                    Text(b.name, fontWeight = FontWeight.Bold)
+                                    Text(b.name, fontWeight = FontWeight.SemiBold)
                                     Text("Limit: ${formatINR(b.limitAmount, displaySym)}", style = MaterialTheme.typography.bodySmall)
                                 }
                                 IconButton(onClick = { onDeleteBudget(b) }) { Icon(Icons.Default.DeleteOutline, contentDescription = "Delete") }
@@ -456,7 +456,7 @@ internal fun EditDataDetailContent(
                         Card(shape = RoundedCornerShape(12.dp)) {
                             Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column {
-                                    Text(g.name, fontWeight = FontWeight.Bold)
+                                    Text(g.name, fontWeight = FontWeight.SemiBold)
                                     Text("${formatINR(g.savedAmount, displaySym)} / ${formatINR(g.targetAmount, displaySym)}", style = MaterialTheme.typography.bodySmall)
                                 }
                                 IconButton(onClick = { onDeleteGoal(g) }) { Icon(Icons.Default.DeleteOutline, contentDescription = "Delete") }
@@ -482,7 +482,7 @@ internal fun EditDataDetailContent(
                                         Text(tx.title, fontWeight = FontWeight.SemiBold)
                                         Text("${tx.type} • ${formatShortDate(tx.dateMillis)}", style = MaterialTheme.typography.labelSmall)
                                     }
-                                    Text(formatINR(tx.amount, walletCurrencyById[tx.walletId] ?: displaySym), fontWeight = FontWeight.Bold)
+                                    Text(formatINR(tx.amount, walletCurrencyById[tx.walletId] ?: displaySym), fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -699,7 +699,7 @@ internal fun DeveloperTerminalDialog(onDismiss: () -> Unit) {
                                         text = "[${DateTimeFormatters.formatLogTime(entry.timestampMillis)}] [${entry.level}/${entry.tag}]",
                                         color = lvlColor,
                                         fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         fontSize = 10.sp
                                     )
                                     Text(

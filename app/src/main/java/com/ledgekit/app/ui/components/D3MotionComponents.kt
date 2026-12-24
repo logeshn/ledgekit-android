@@ -201,7 +201,7 @@ fun D3SectionTag(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             color = accentColor,
             fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.08.em,
             maxLines = 1
         )

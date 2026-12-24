@@ -114,7 +114,7 @@ internal fun OrderVaultAccountProfilesSheet(
             Text(
                 text = "${platform.label} Accounts",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 color = cs.textPrimary
             )
             Text(
@@ -126,7 +126,7 @@ internal fun OrderVaultAccountProfilesSheet(
             // Save Current Session Card (hidden automatically once current session is saved)
             if (showSaveCard) {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = cs.surfacePrimary,
                     border = BorderStroke(1.dp, cs.borderPrimary),
                     modifier = Modifier.fillMaxWidth()
@@ -138,7 +138,7 @@ internal fun OrderVaultAccountProfilesSheet(
                         Text(
                             text = "Save current ${platform.label} login",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = cs.textPrimary
                         )
                         Row(
@@ -151,7 +151,7 @@ internal fun OrderVaultAccountProfilesSheet(
                                 onValueChange = { labelInput = it.take(28) },
                                 label = { Text("Account label") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f),
                                 colors = ledgeKitOutlinedTextFieldColors()
                             )
@@ -180,12 +180,12 @@ internal fun OrderVaultAccountProfilesSheet(
                                         ).show()
                                     }
                                 },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.height(52.dp)
                             ) {
                                 Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("Save", fontWeight = FontWeight.Bold)
+                                Text("Save", fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -235,7 +235,7 @@ internal fun OrderVaultAccountProfilesSheet(
             // Saved Accounts List
             if (profiles.isNotEmpty()) {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = LedgeKitDesign.colors.surfacePrimary,
                     border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary.copy(alpha = 0.6f)),
                     modifier = Modifier.fillMaxWidth()
@@ -257,7 +257,7 @@ internal fun OrderVaultAccountProfilesSheet(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = profile.label,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         fontSize = 14.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -285,7 +285,7 @@ internal fun OrderVaultAccountProfilesSheet(
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Spacer(Modifier.width(4.dp))
-                                        Text("Use", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text("Use", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                     IconButton(
                                         onClick = {
@@ -329,7 +329,7 @@ internal fun OrderVaultAccountProfilesSheet(
                         } else {
                             "Fetch All ${profiles.size} ${platform.label} Accounts"
                         },
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }

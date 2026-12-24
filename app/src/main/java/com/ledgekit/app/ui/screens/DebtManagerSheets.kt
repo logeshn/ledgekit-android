@@ -92,7 +92,7 @@ internal fun DebtSettingsSheet(
             Text(
                 text = "Debt settings",
                 fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = palette.ink
             )
 
@@ -147,7 +147,7 @@ internal fun DebtSettingsSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
-                    shape = RoundedCornerShape(26.dp),
+                    shape = RoundedCornerShape(24.dp),
                     border = BorderStroke(1.5.dp, palette.borderStrong),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink),
                     contentPadding = PaddingValues(horizontal = 18.dp)
@@ -247,7 +247,7 @@ internal fun DebtSettingsSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
-                        shape = RoundedCornerShape(26.dp),
+                        shape = RoundedCornerShape(24.dp),
                         border = BorderStroke(1.5.dp, palette.err),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = palette.errSurface,
@@ -264,7 +264,7 @@ internal fun DebtSettingsSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
-                        shape = RoundedCornerShape(26.dp),
+                        shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.btn,
                             contentColor = palette.btnText
@@ -282,7 +282,7 @@ internal fun DebtSettingsSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(24.dp),
                 border = BorderStroke(1.5.dp, palette.borderStrong),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink)
             ) {
@@ -341,7 +341,7 @@ internal fun DebtPersonHistorySheet(
                     Text(
                         text = debtInitialsFor(person.name),
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = Color.White
                     )
                 }
@@ -349,7 +349,7 @@ internal fun DebtPersonHistorySheet(
                     Text(
                         text = person.name,
                         fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = palette.ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -364,7 +364,7 @@ internal fun DebtPersonHistorySheet(
             }
 
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = when {
                     isSettled -> palette.neutral
                     isOweMe -> palette.okSurface
@@ -391,7 +391,7 @@ internal fun DebtPersonHistorySheet(
                     Text(
                         text = if (isSettled) "${currencySymbol}0" else formatINR(Money.fromPaise(stats.remainingPaise), currencySymbol),
                         fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = palette.ink
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -423,7 +423,7 @@ internal fun DebtPersonHistorySheet(
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp),
-                        shape = RoundedCornerShape(26.dp),
+                        shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.btn,
                             contentColor = palette.btnText
@@ -439,7 +439,7 @@ internal fun DebtPersonHistorySheet(
                     modifier = Modifier
                         .weight(1f)
                         .height(52.dp),
-                    shape = RoundedCornerShape(26.dp),
+                    shape = RoundedCornerShape(24.dp),
                     border = BorderStroke(1.5.dp, palette.borderStrong),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink)
                 ) {
@@ -505,7 +505,7 @@ internal fun DebtPersonHistorySheet(
                                 Text(
                                     text = formatINR(Money.fromPaise(entry.amountPaise), currencySymbol),
                                     fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = palette.ink
                                 )
                                 IconButton(onClick = { onDeleteEntry(entry.id) }) {
@@ -527,7 +527,7 @@ internal fun DebtPersonHistorySheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(24.dp),
                 border = BorderStroke(1.5.dp, palette.borderStrong),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink)
             ) {

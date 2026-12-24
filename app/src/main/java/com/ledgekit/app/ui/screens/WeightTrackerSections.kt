@@ -220,7 +220,7 @@ internal fun WeightBmiCard(
                             text = "BMI & healthy range",
                             color = cs.textPrimary,
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = if (selectedProfile.heightCm > 0.0) {
@@ -248,7 +248,7 @@ internal fun WeightBmiCard(
                             text = bmi.category,
                             color = catFg,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
@@ -275,7 +275,7 @@ internal fun WeightBmiCard(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier.height(34.dp)
                     ) {
-                        Text("Set Height", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Set Height", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             } else if (bmi == null) {
@@ -303,7 +303,7 @@ internal fun WeightBmiCard(
                                 text = String.format(Locale.US, "%.1f", bmi.bmi),
                                 color = cs.textPrimary,
                                 fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -321,7 +321,7 @@ internal fun WeightBmiCard(
                                 text = String.format(Locale.US, "%.1f – %.1f kg", bmi.healthyMinKg, bmi.healthyMaxKg),
                                 color = cs.textPrimary,
                                 fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -388,7 +388,7 @@ internal fun WeightBackupStatusCard(
 ) {
     val cs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = Modifier.fillMaxWidth()
@@ -438,7 +438,7 @@ internal fun WeightBackupStatusCard(
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text("Sync Drive", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Sync Drive", color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -496,7 +496,7 @@ internal fun WeightHistoryCard(
                     text = "History",
                     color = cs.textPrimary,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "${entriesDesc.size} logs",
@@ -522,7 +522,7 @@ internal fun WeightHistoryCard(
                         text = "No weight entries for $selectedPerson",
                         color = cs.textPrimary,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Use Quick Log above or tap '+ Log Weight' to record your first entry.",
@@ -561,7 +561,7 @@ internal fun WeightHistoryCard(
                                     text = String.format(Locale.US, "%.1f kg", entry.weightKg),
                                     color = cs.textPrimary,
                                     fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 if (delta != null && abs(delta) >= 0.05) {
                                     val isLoss = delta < 0.0
@@ -578,7 +578,7 @@ internal fun WeightHistoryCard(
                                             ),
                                             color = if (isLoss) cs.textSuccess else cs.textWarning,
                                             fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                         )
                                     }

@@ -82,7 +82,7 @@ internal fun OverviewSpendCompositionCard(
     val topSegments = categories.take(6)
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = Modifier.fillMaxWidth()
@@ -101,13 +101,13 @@ internal fun OverviewSpendCompositionCard(
                         text = "$rangeLabel outgoing",
                         color = cs.textTertiary,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = formatINR(totalSpend, currencySymbol),
                         color = cs.textPrimary,
                         fontSize = 24.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.5).sp
                     )
                 }
@@ -184,7 +184,7 @@ internal fun OverviewSpendCompositionCard(
                                     text = cat.name,
                                     color = if (isExpanded) cs.actionPrimary else cs.textPrimary,
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -230,7 +230,7 @@ internal fun OverviewExpandableCategoryCard(
     val avgPerTx = if (node.txCount > 0) node.amount / node.txCount.toDouble() else 0.0
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, if (isExpanded) openBorderColor else cs.borderPrimary),
         modifier = Modifier
@@ -251,7 +251,7 @@ internal fun OverviewExpandableCategoryCard(
                 horizontalArrangement = Arrangement.spacedBy(11.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(13.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = cs.surfaceSecondary,
                     border = BorderStroke(1.8.dp, accentColor),
                     modifier = Modifier.size(40.dp)
@@ -275,7 +275,7 @@ internal fun OverviewExpandableCategoryCard(
                         text = node.name,
                         color = cs.textPrimary,
                         fontSize = 14.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -297,7 +297,7 @@ internal fun OverviewExpandableCategoryCard(
                         text = formatINR(node.amount, currencySymbol),
                         color = cs.textPrimary,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "${node.txCount} tx",
@@ -393,7 +393,7 @@ internal fun OverviewExpandableCategoryCard(
                             text = if (isAllOpen) "Hide ${node.name} tx" else "Inspect all ${node.txCount} ${node.name} tx ›",
                             color = cs.actionPrimary,
                             fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
                                 .clickable { onToggleDrillDown(node.id) }
@@ -470,13 +470,13 @@ private fun OverviewSubcategoryBranchRow(
         }
 
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             color = cs.surfaceSecondary,
             border = BorderStroke(1.dp, cs.borderPrimary),
             modifier = Modifier
                 .weight(1f)
                 .padding(vertical = 3.5.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .clickable(onClick = onClick)
         ) {
             Row(
@@ -487,7 +487,7 @@ private fun OverviewSubcategoryBranchRow(
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = cs.surfacePrimary,
                     border = BorderStroke(1.dp, cs.borderPrimary),
                     modifier = Modifier.size(32.dp)
@@ -516,7 +516,7 @@ private fun OverviewSubcategoryBranchRow(
                             text = sub.name,
                             color = cs.textPrimary,
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
@@ -530,7 +530,7 @@ private fun OverviewSubcategoryBranchRow(
                                 text = "${sub.pctOfCategory}%",
                                 color = cs.textSecondary,
                                 fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                             )
                         }
@@ -561,7 +561,7 @@ private fun OverviewSubcategoryBranchRow(
                         text = formatINR(sub.amount, currencySymbol),
                         color = cs.textError,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "${sub.txCount} tx ›",

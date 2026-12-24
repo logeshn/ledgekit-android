@@ -170,7 +170,7 @@ internal fun DayGroupedTransactionRow(
                     text = "$prefix${formatINR(tx.amount, currencySymbol)}",
                     color = amountColor,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                 )
             }
@@ -181,7 +181,7 @@ internal fun DayGroupedTransactionRow(
         rowContent()
     } else {
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(16.dp),
             color = if (isSelected) palette.acs.copy(alpha = 0.45f) else palette.s1,
             border = BorderStroke(
                 if (isSelected) 1.5.dp else 1.dp,
@@ -190,7 +190,7 @@ internal fun DayGroupedTransactionRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 3.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .then(clickModifier)
         ) {
             rowContent()
@@ -223,7 +223,7 @@ fun TransactionRow(
     val prefix = if (tx.type == TxType.TRANSFER) "⇄ " else if (isPositive) "+" else "-"
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = Modifier
@@ -290,7 +290,7 @@ fun TransactionRow(
                         text = "$prefix${formatINR(tx.amount, currencySymbol)}",
                         color = amtColor,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }

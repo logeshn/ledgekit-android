@@ -373,7 +373,7 @@ internal fun LogFuelFillDialog(
                         text = if (isEditing) "Edit Fill-Up" else "Log Fill-Up",
                         color = pal.t1,
                         fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Enter any two of amount, price and liters. The third fills in automatically.",
@@ -459,7 +459,7 @@ internal fun LogFuelFillDialog(
                             ),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = pal.s1,
                                 unfocusedContainerColor = pal.s1,
@@ -499,7 +499,7 @@ internal fun LogFuelFillDialog(
                                 fontWeight = FontWeight.Medium
                             ),
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = pal.s1,
                                 unfocusedContainerColor = pal.s1,
@@ -530,7 +530,7 @@ internal fun LogFuelFillDialog(
 
                     // Reserve Fill Toggle Card
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = pal.s1,
                         border = BorderStroke(1.dp, pal.bd),
                         modifier = Modifier
@@ -609,7 +609,7 @@ internal fun LogFuelFillDialog(
                             onValueChange = { tripStr = it },
                             label = { Text("Trip Name (e.g. Chennai Trip)") },
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = pal.s1,
                                 unfocusedContainerColor = pal.s1,
@@ -635,7 +635,7 @@ internal fun LogFuelFillDialog(
                             onValueChange = { noteStr = it },
                             label = { Text("Station / Note") },
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = pal.s1,
                                 unfocusedContainerColor = pal.s1,
@@ -666,7 +666,7 @@ internal fun LogFuelFillDialog(
                                 label = { Text("Approx. missed fuel $activeCurrencySymbol (blank to reset)") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedContainerColor = pal.s1,
                                     unfocusedContainerColor = pal.s1,
@@ -722,7 +722,7 @@ internal fun LogFuelFillDialog(
                 ) {
                     OutlinedButton(
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(26.dp),
+                        shape = RoundedCornerShape(24.dp),
                         border = BorderStroke(1.dp, pal.bd),
                         modifier = Modifier
                             .weight(1f)
@@ -801,7 +801,7 @@ internal fun LogFuelFillDialog(
                             } else null
                             onSaveEntry(entry, ledgerTx)
                         },
-                        shape = RoundedCornerShape(26.dp),
+                        shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = pal.blue,
                             contentColor = Color.White
@@ -813,7 +813,7 @@ internal fun LogFuelFillDialog(
                         Text(
                             text = if (isEditing) "Update" else "Save",
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -845,7 +845,7 @@ private fun FuelAutoField(
             )
             if (isAuto) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = pal.pbg
                 ) {
                     Text(
@@ -890,7 +890,7 @@ private fun FuelAutoField(
                 ),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = if (isAuto) pal.pbg else pal.s1,
                     unfocusedContainerColor = if (isAuto) pal.pbg else pal.s1,
@@ -1003,7 +1003,7 @@ internal fun AddVehicleDialog(
                     value = newVehicleInput,
                     onValueChange = onNewVehicleInputChange,
                     label = { Text("Vehicle name (e.g., Sport Bike, Jupiter)") },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = mileageModalFieldColors(pal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -1013,7 +1013,7 @@ internal fun AddVehicleDialog(
                         value = tankCapStr,
                         onValueChange = { tankCapStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
                         label = { Text("Tank (L)") },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = mileageModalFieldColors(pal),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
@@ -1023,7 +1023,7 @@ internal fun AddVehicleDialog(
                         value = reserveCapStr,
                         onValueChange = { reserveCapStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
                         label = { Text("Reserve (L)") },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = mileageModalFieldColors(pal),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
@@ -1038,7 +1038,7 @@ internal fun AddVehicleDialog(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = pal.s2,
                     border = BorderStroke(1.dp, pal.bd),
                     modifier = Modifier
@@ -1059,13 +1059,13 @@ internal fun AddVehicleDialog(
                             onAdd(VehicleProfile(name = name, tankCapacityLiters = tank, reserveCapacityLiters = reserve))
                         }
                     },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = pal.blue),
                     modifier = Modifier
                         .weight(1.2f)
                         .height(46.dp)
                 ) {
-                    Text("Add Vehicle", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Add Vehicle", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -1096,7 +1096,7 @@ internal fun EditVehicleDialog(
                     value = editName,
                     onValueChange = { editName = it },
                     label = { Text("Vehicle name (e.g., Sport Bike, Jupiter)") },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = mileageModalFieldColors(pal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -1106,7 +1106,7 @@ internal fun EditVehicleDialog(
                         value = editTank,
                         onValueChange = { editTank = it.filter { ch -> ch.isDigit() || ch == '.' } },
                         label = { Text("Tank (L)") },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = mileageModalFieldColors(pal),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
@@ -1116,7 +1116,7 @@ internal fun EditVehicleDialog(
                         value = editReserve,
                         onValueChange = { editReserve = it.filter { ch -> ch.isDigit() || ch == '.' } },
                         label = { Text("Reserve (L)") },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = mileageModalFieldColors(pal),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
@@ -1132,7 +1132,7 @@ internal fun EditVehicleDialog(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = pal.s2,
                         border = BorderStroke(1.dp, pal.bd),
                         modifier = Modifier
@@ -1155,13 +1155,13 @@ internal fun EditVehicleDialog(
                             val reserve = (editReserve.toDoubleOrNull()?.takeIf { it.isFinite() } ?: selectedProfile.reserveCapacityLiters).coerceIn(0.0, tank)
                             onSave(selectedProfile.name, VehicleProfile(cleanName, tank, reserve))
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = pal.blue),
                         modifier = Modifier
                             .weight(1.2f)
                             .height(46.dp)
                     ) {
-                        Text("Save Changes", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("Save Changes", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 if (canDelete) {
@@ -1258,7 +1258,7 @@ internal fun OdometerScanSourceDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = onTakeCameraPhoto,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = pal.blue),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1266,10 +1266,10 @@ internal fun OdometerScanSourceDialog(
                 ) {
                     Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Take Photo with Camera", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Take Photo with Camera", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = pal.s2,
                     border = BorderStroke(1.dp, pal.bd),
                     modifier = Modifier
@@ -1291,7 +1291,7 @@ internal fun OdometerScanSourceDialog(
         },
         actions = {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = pal.s2,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1377,7 +1377,7 @@ internal fun AdaptMissedFillDialog(
                 value = estSpendInput,
                 onValueChange = { estSpendInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
                 label = { Text("Approx. Missed Fuel Spend ($currencySymbol)") },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = mileageModalFieldColors(pal),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
@@ -1390,7 +1390,7 @@ internal fun AdaptMissedFillDialog(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = pal.s2,
                     border = BorderStroke(1.dp, pal.bd),
                     modifier = Modifier
@@ -1415,13 +1415,13 @@ internal fun AdaptMissedFillDialog(
                             )
                         )
                     },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = pal.blue),
                     modifier = Modifier
                         .weight(1.4f)
                         .height(46.dp)
                 ) {
-                    Text("Adapt & Recalc", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Adapt & Recalc", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -1464,7 +1464,7 @@ internal fun OdometerScanResultDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // Big Detected KM preview card
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = pal.pbg,
                     border = BorderStroke(1.dp, pal.blue.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
@@ -1478,13 +1478,13 @@ internal fun OdometerScanResultDialog(
                             text = "${activeCandidate.label.uppercase(Locale.US)} READING",
                             color = pal.ptx,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "${parsedKm ?: resolvedKm} km",
                             color = pal.t1,
                             fontSize = 28.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = if (isManuallyEdited) {
@@ -1510,7 +1510,7 @@ internal fun OdometerScanResultDialog(
                     },
                     label = { Text("Edit scanned reading (km)") },
                     suffix = { Text("km", color = pal.t2, fontSize = 12.sp) },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = mileageModalFieldColors(pal),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
@@ -1583,7 +1583,7 @@ internal fun OdometerScanResultDialog(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = pal.s2,
                     border = BorderStroke(1.dp, pal.bd),
                     modifier = Modifier
@@ -1598,7 +1598,7 @@ internal fun OdometerScanResultDialog(
                 Button(
                     onClick = { parsedKm?.let { onPickKm(it) } },
                     enabled = parsedKm != null,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = pal.blue),
                     modifier = Modifier
                         .weight(1.3f)
@@ -1608,7 +1608,7 @@ internal fun OdometerScanResultDialog(
                         text = if (parsedKm != null) "Use $parsedKm km" else "Enter valid km",
                         color = Color.White,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -1629,7 +1629,7 @@ internal fun MileageKpiCard(
     val border = if (isHero) pal.blue else pal.bd
     val valueColor = if (isHero) pal.blue else accent
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = pal.s1,
         border = BorderStroke(1.dp, border),
         modifier = modifier
@@ -1647,7 +1647,7 @@ internal fun MileageKpiCard(
                 color = valueColor,
                 fontSize = 18.sp,
                 lineHeight = 22.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

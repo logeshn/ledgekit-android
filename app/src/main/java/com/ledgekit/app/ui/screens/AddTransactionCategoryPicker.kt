@@ -147,7 +147,7 @@ internal fun AddTransactionCategoryPicker(
                 text = "Pick category",
                 color = ink,
                 fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.2).sp,
                 modifier = Modifier.weight(1f)
             )
@@ -213,13 +213,13 @@ internal fun AddTransactionCategoryPicker(
                             val isSelected = cat.id == selectedCategoryId
                             val pName = cat.parentCategoryId?.let { categoryById[it]?.name }
                             Surface(
-                                shape = RoundedCornerShape(20.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = if (isSelected) EditSheetPalette.Cobalt else cardBg,
                                 border = if (cs.isDark && !isSelected) BorderStroke(1.dp, cs.borderPrimary) else null,
                                 shadowElevation = if (cs.isDark || isSelected) 0.dp else 1.dp,
                                 modifier = Modifier
                                     .height(40.dp)
-                                    .clip(RoundedCornerShape(20.dp))
+                                    .clip(RoundedCornerShape(16.dp))
                                     .clickable { onPickCategory(cat.id) }
                             ) {
                                 Row(
@@ -270,13 +270,13 @@ internal fun AddTransactionCategoryPicker(
                             val isSelected = sc.id == selectedCategoryId
                             val pName = sc.parentCategoryId?.let { categoryById[it]?.name }
                             Surface(
-                                shape = RoundedCornerShape(20.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = if (isSelected) EditSheetPalette.Cobalt else cardBg,
                                 border = if (cs.isDark && !isSelected) BorderStroke(1.dp, cs.borderPrimary) else null,
                                 shadowElevation = if (cs.isDark || isSelected) 0.dp else 1.dp,
                                 modifier = Modifier
                                     .height(40.dp)
-                                    .clip(RoundedCornerShape(20.dp))
+                                    .clip(RoundedCornerShape(16.dp))
                                     .clickable { onPickCategory(sc.id) }
                             ) {
                                 Row(
@@ -330,7 +330,7 @@ internal fun AddTransactionCategoryPicker(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = cardBg,
                         border = when {
                             highlightRing -> BorderStroke(2.dp, EditSheetPalette.Cobalt)
@@ -347,7 +347,7 @@ internal fun AddTransactionCategoryPicker(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(RoundedCornerShape(12.dp))
                                     .clickable {
                                         if (kids.isEmpty()) {
                                             onPickCategory(parent.id)
@@ -362,7 +362,7 @@ internal fun AddTransactionCategoryPicker(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
                                         .size(44.dp)
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(RoundedCornerShape(12.dp))
                                         .background(badgeBg)
                                 ) {
                                     CategoryIconBadge(
@@ -459,11 +459,11 @@ private fun CategorySubChip(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = if (selected) EditSheetPalette.Cobalt else idleBg,
         modifier = Modifier
             .height(40.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
     ) {
         Row(

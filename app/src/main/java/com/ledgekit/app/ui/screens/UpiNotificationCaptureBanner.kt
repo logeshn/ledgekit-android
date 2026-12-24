@@ -50,7 +50,7 @@ internal fun UpiNotificationCaptureBanner(
     }
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = Modifier.fillMaxWidth()
@@ -80,7 +80,7 @@ internal fun UpiNotificationCaptureBanner(
                             text = "Live UPI / Bank Capture",
                             color = cs.textPrimary,
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = if (accessGranted) {
@@ -105,7 +105,7 @@ internal fun UpiNotificationCaptureBanner(
                             text = if (captureEnabled) "ON" else "PAUSED",
                             color = if (captureEnabled) Color(0xFF16A34A) else cs.textSecondary,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }

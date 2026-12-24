@@ -101,7 +101,7 @@ internal fun StatementCategoryPickerSection(
                         text = "Loaded from title",
                         color = cs.textInfo,
                         fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
@@ -128,7 +128,7 @@ internal fun StatementCategoryPickerSection(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(13.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = cs.surfaceSecondary,
                     border = BorderStroke(1.dp, cs.borderPrimary),
                     modifier = Modifier.size(44.dp)
@@ -152,7 +152,7 @@ internal fun StatementCategoryPickerSection(
                         text = activeParentName.ifBlank { heroCat?.name ?: "Select category" },
                         color = cs.textPrimary,
                         fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -172,7 +172,7 @@ internal fun StatementCategoryPickerSection(
                         text = if (categoryPickerOpen) "Done" else "Change",
                         color = cs.textInfo,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Icon(
                         Icons.Default.KeyboardArrowDown,
@@ -233,7 +233,7 @@ internal fun StatementCategoryPickerSection(
                                 }
                             }
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         colors = ledgeKitOutlinedTextFieldColors()
                     )
@@ -350,7 +350,7 @@ internal fun StatementNotesSection(
             placeholder = { Text("Add a note, such as what this was for", fontSize = 13.5.sp) },
             minLines = 3,
             maxLines = 5,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth(),
             colors = ledgeKitOutlinedTextFieldColors()
         )
@@ -389,7 +389,7 @@ internal fun StatementAccountChip(
 ) {
     val cs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = if (selected) cs.actionPrimary.copy(alpha = 0.14f) else cs.surfacePrimary,
         border = BorderStroke(
             width = 1.5.dp,
@@ -422,7 +422,7 @@ internal fun StatementAccountChip(
                 text = name,
                 color = if (selected) cs.textInfo else cs.textPrimary,
                 fontSize = 13.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
             )
         }
     }
@@ -438,7 +438,7 @@ private fun StatementCategoryIconChip(
 ) {
     val cs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = if (selected) cs.actionPrimary.copy(alpha = 0.14f) else cs.surfacePrimary,
         border = BorderStroke(
             width = 1.5.dp,
@@ -472,7 +472,7 @@ private fun StatementCategoryIconChip(
                 text = label,
                 color = if (selected) cs.textInfo else cs.textPrimary,
                 fontSize = 13.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -503,7 +503,7 @@ private fun StatementCategorySearchResultRow(
             horizontalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = cs.surfacePrimary,
                 border = BorderStroke(1.dp, cs.borderPrimary),
                 modifier = Modifier.size(36.dp)
@@ -551,7 +551,7 @@ private fun StatementQuickNoteChip(
 ) {
     val cs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.2.dp, cs.borderPrimary),
         modifier = Modifier.clickable(onClick = onClick)

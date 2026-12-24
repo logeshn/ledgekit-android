@@ -103,7 +103,7 @@ internal fun LoansDebtsOverviewSection(
                     "People Loans & Debts",
                     color = cs.textPrimary,
                     fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
             }
             if (overview.settledCount > 0) {
@@ -145,7 +145,7 @@ internal fun LoansDebtsOverviewSection(
                         formatINR(Money.fromPaise(overview.totalTheyOweYouPaise), state.totalBalanceCurrencySymbol),
                         color = Color(0xFF16A34A),
                         fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -166,7 +166,7 @@ internal fun LoansDebtsOverviewSection(
                         formatINR(Money.fromPaise(overview.totalYouOweThemPaise), state.totalBalanceCurrencySymbol),
                         color = Color(0xFFEF4444),
                         fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -249,7 +249,7 @@ private fun PersonLoanCard(
                         text = person.displayName,
                         color = cs.textPrimary,
                         fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -264,7 +264,7 @@ private fun PersonLoanCard(
                         text = formatINR(Money.fromPaise(person.absNetBalancePaise), currencySymbol),
                         color = statusColor,
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = statusLabel,
@@ -328,7 +328,7 @@ private fun LoanRepaymentDialog(
             Text(
                 if (person.theyOweYou) "Payment from ${person.displayName}"
                 else "Repay ${person.displayName}",
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
         },
         text = {
@@ -458,7 +458,7 @@ internal fun BudgetSubLimitsSection(
                             text = "${formatINR(Money.fromPaise(item.spentPaise), currencySymbol)} / ${formatINR(Money.fromPaise(item.subLimit.limitPaise), currencySymbol)}",
                             color = if (item.isOver) Color(0xFFEF4444) else cs.textSecondary,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         IconButton(
                             onClick = { onRemoveSubLimit(item.subLimit.categoryId) },
@@ -506,7 +506,7 @@ internal fun AddBudgetSubLimitDialog(
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
-        title = { Text("Add Category Sub-Limit", fontWeight = FontWeight.Bold) },
+        title = { Text("Add Category Sub-Limit", fontWeight = FontWeight.SemiBold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -560,7 +560,7 @@ internal fun AddBudgetSubLimitDialog(
                                     text = cat.name,
                                     color = LedgeKitDesign.colors.textPrimary,
                                     fontSize = 13.sp,
-                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

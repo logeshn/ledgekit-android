@@ -127,7 +127,7 @@ internal fun MoreHubModalSheet(
                 Text(
                     text = sheet.title,
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                     color = LedgeKitDesign.colors.textPrimary
                 )
             }
@@ -163,12 +163,12 @@ internal fun MoreHubModalSheet(
 
                 MoreHubSheet.SECURITY -> {
                     val lastBgRun = remember { SpendAlertManager.getLastBackgroundRunMillis(ctx) }
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary)) {
+                    Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary)) {
                         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     text = if (dbEncrypted) "Database Encryption: SQLCipher AES-256 Active" else "Database Encryption: Unencrypted Fallback",
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = if (dbEncrypted) Color(0xFF10B981) else LedgeKitDesign.colors.actionError
                                 )
                                 Text(
@@ -193,7 +193,7 @@ internal fun MoreHubModalSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Biometric / Fingerprint Lock", fontWeight = FontWeight.Bold)
+                                    Text("Biometric / Fingerprint Lock", fontWeight = FontWeight.SemiBold)
                                     Text("Require fingerprint or screen lock when opening LedgeKit.", style = MaterialTheme.typography.bodySmall)
                                 }
                                 Switch(checked = state.biometricLockEnabled, onCheckedChange = onToggleBiometricLock)
@@ -205,7 +205,7 @@ internal fun MoreHubModalSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Block Screenshots (FLAG_SECURE)", fontWeight = FontWeight.Bold)
+                                    Text("Block Screenshots (FLAG_SECURE)", fontWeight = FontWeight.SemiBold)
                                     Text("Hide LedgeKit from screenshots and recent apps.", style = MaterialTheme.typography.bodySmall)
                                 }
                                 Switch(
@@ -235,7 +235,7 @@ internal fun MoreHubModalSheet(
                         }
                     }
 
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary)) {
+                    Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary)) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -243,7 +243,7 @@ internal fun MoreHubModalSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Budget & Delivery Spend Alerts", fontWeight = FontWeight.Bold)
+                                    Text("Budget & Delivery Spend Alerts", fontWeight = FontWeight.SemiBold)
                                     Text(
                                         "Notify at 80%/100% of monthly budgets or weekly delivery spend spikes.",
                                         style = MaterialTheme.typography.bodySmall,
@@ -277,13 +277,13 @@ internal fun MoreHubModalSheet(
                                             SpendAlertSeverity.INFO -> Color(0xFF38BDF8)
                                         }
                                         Surface(
-                                            shape = RoundedCornerShape(10.dp),
+                                            shape = RoundedCornerShape(8.dp),
                                             color = tint.copy(alpha = 0.14f),
                                             border = BorderStroke(0.8.dp, tint.copy(alpha = 0.45f)),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(alert.title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tint)
+                                                Text(alert.title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = tint)
                                                 Text(alert.message, fontSize = 11.sp, color = LedgeKitDesign.colors.textPrimary)
                                             }
                                         }
@@ -312,9 +312,9 @@ internal fun MoreHubModalSheet(
                 }
 
                 MoreHubSheet.CURRENCY -> {
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary)) {
+                    Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary)) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Display Currency & FX Rates", fontWeight = FontWeight.Bold)
+                            Text("Display Currency & FX Rates", fontWeight = FontWeight.SemiBold)
                             Text(
                                 text = "Roll up multi-currency wallets into $displayCurrencyCode (${FxRateStore.symbolForCode(displayCurrencyCode)}) using local offline rates.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -340,7 +340,7 @@ internal fun MoreHubModalSheet(
                 }
 
                 MoreHubSheet.APPEARANCE -> {
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary)) {
+                    Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary)) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),

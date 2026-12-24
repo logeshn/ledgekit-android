@@ -190,7 +190,7 @@ internal fun CategoryIconPickerSection(
                 listOf("3D Pack (${CategoryIconPack.ALL_ICONS.size})" to 0, "Emojis" to 1).forEach { (title, idx) ->
                     val isSel = activeTab == idx
                     Surface(
-                        shape = RoundedCornerShape(9.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = if (isSel) TactileVelocityTokens.royalBlueCta else Color.Transparent,
                         modifier = Modifier
                             .weight(1f)
@@ -200,7 +200,7 @@ internal fun CategoryIconPickerSection(
                             text = title,
                             color = if (isSel) Color.White else cs.textSecondary,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
@@ -263,7 +263,7 @@ internal fun CategoryIconPickerSection(
             }
 
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = cs.surfaceSecondary.copy(alpha = 0.55f),
                 border = BorderStroke(1.dp, cs.borderPrimary),
                 modifier = Modifier.fillMaxWidth()
@@ -334,7 +334,7 @@ internal fun CategoryIconPickerSection(
                 .getOrElse(selectedEmojiGroupIdx) { CategoryEmojiHelper.PREDEFINED_EMOJI_GROUPS.first() }
                 .second
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = cs.surfaceSecondary.copy(alpha = 0.55f),
                 border = BorderStroke(1.dp, cs.borderPrimary),
                 modifier = Modifier.fillMaxWidth()
@@ -388,7 +388,7 @@ private fun PackIconTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(
                 if (isSelected) selectedColor.copy(alpha = if (cs.isDark) 0.28f else 0.16f)
                 else Color.Transparent
@@ -396,7 +396,7 @@ private fun PackIconTile(
             .border(
                 width = if (isSelected) 1.8.dp else 0.8.dp,
                 color = if (isSelected) selectedColor else cs.borderPrimary.copy(alpha = 0.6f),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(12.dp)
             )
             .clickable(onClick = onClick)
             .padding(vertical = 6.dp, horizontal = 4.dp)
@@ -407,13 +407,13 @@ private fun PackIconTile(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(38.dp)
-                .clip(RoundedCornerShape(9.dp))
+                .clip(RoundedCornerShape(8.dp))
         )
         Text(
             text = icon.label,
             color = if (isSelected) cs.textPrimary else cs.textSecondary,
             fontSize = 9.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center

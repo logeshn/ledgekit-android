@@ -108,7 +108,7 @@ internal fun StatementImportEmptyView(
 
         // Editorial Statement Upload Card (aligned with LedgeKitDesign tokens)
         Surface(
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(24.dp),
             color = cs.surfacePrimary,
             border = BorderStroke(1.dp, cs.borderPrimary),
             modifier = Modifier.fillMaxWidth()
@@ -124,7 +124,7 @@ internal fun StatementImportEmptyView(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = cs.actionPrimary.copy(alpha = 0.12f),
                         border = BorderStroke(1.dp, cs.actionPrimary.copy(alpha = 0.24f)),
                         modifier = Modifier.size(44.dp)
@@ -142,7 +142,7 @@ internal fun StatementImportEmptyView(
                         Text(
                             text = "Import a statement",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.SemiBold,
                             color = cs.textPrimary
                         )
                         Text(
@@ -183,7 +183,7 @@ internal fun StatementImportEmptyView(
 
                 Button(
                     onClick = onPickFile,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = cs.actionPrimary,
                         contentColor = Color.White
@@ -200,7 +200,7 @@ internal fun StatementImportEmptyView(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = "Choose statement file",
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp
                     )
                 }
@@ -283,7 +283,7 @@ private fun QuickImportSourceCard(
     val cs = LedgeKitDesign.colors
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = modifier
@@ -293,7 +293,7 @@ private fun QuickImportSourceCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = iconBg,
                 modifier = Modifier.size(40.dp)
             ) {
@@ -310,7 +310,7 @@ private fun QuickImportSourceCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -336,7 +336,7 @@ private fun StatementParseErrorBanner(
 ) {
     val errColor = LedgeKitDesign.colors.textError
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = errColor.copy(alpha = 0.08f),
         border = BorderStroke(1.dp, errColor.copy(alpha = 0.28f)),
         modifier = Modifier.fillMaxWidth()
@@ -368,7 +368,7 @@ private fun StatementParseErrorBanner(
                     Text(
                         text = "Couldn't read transactions",
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = errColor
                     )
                     if (!loadedFileName.isNullOrBlank()) {
@@ -415,7 +415,7 @@ private fun StatementParseErrorBanner(
                     Text(
                         text = "Paste text instead",
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = errColor,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                     )
@@ -443,7 +443,7 @@ internal fun SummaryStatPill(label: String, tint: Color) {
         Text(
             text = label,
             fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = tint,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
@@ -528,7 +528,7 @@ internal fun StatementCandidateRow(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = item.editedTitle,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -542,7 +542,7 @@ internal fun StatementCandidateRow(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = "$amountPrefix${Money.format(Money.fromPaise(item.entry.amountPaise), currencySymbol)}",
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
                         color = amountColor
                     )
@@ -597,7 +597,7 @@ internal fun StatementCandidateRow(
                             Text(
                                 text = if (canReviewMatch) "Review" else item.matchStatus.label,
                                 fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = statusColor,
                                 maxLines = 1,
                                 softWrap = false,
@@ -613,7 +613,7 @@ internal fun StatementCandidateRow(
                             Text(
                                 text = item.matchStatus.label,
                                 fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = statusColor,
                                 maxLines = 1,
                                 softWrap = false
@@ -645,7 +645,7 @@ internal fun StatementCandidateRow(
                             Text(
                                 text = "#$tag",
                                 fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = LedgeKitDesign.colors.actionPrimary,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
@@ -710,7 +710,7 @@ internal fun GmailScanDialog(
                 Text(
                     text = "Scan Gmail Transactions",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                     color = cs.textPrimary
                 )
             }
@@ -758,7 +758,7 @@ internal fun GmailScanDialog(
                                 Text(
                                     text = label,
                                     fontSize = 12.5.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     color = if (isSelected) Color.White else cs.textSecondary,
                                     maxLines = 1,
                                     softWrap = false
@@ -772,13 +772,13 @@ internal fun GmailScanDialog(
         confirmButton = {
             Button(
                 onClick = { onStartScan(selectedDays) },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = cs.actionPrimary,
                     contentColor = Color.White
                 )
             ) {
-                Text("Scan Gmail", fontWeight = FontWeight.Bold)
+                Text("Scan Gmail", fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {

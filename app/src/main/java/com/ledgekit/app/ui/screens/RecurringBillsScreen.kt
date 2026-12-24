@@ -273,14 +273,14 @@ fun RecurringBillsScreen(
                         text = "Recurring Bills",
                         color = p.inkPrimary,
                         fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.2).sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = p.royalBlueTint,
                         modifier = Modifier
                             .height(44.dp)
@@ -310,7 +310,7 @@ fun RecurringBillsScreen(
                                 text = "?",
                                 color = p.royalBlueDark,
                                 fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -339,13 +339,13 @@ fun RecurringBillsScreen(
                             text = "$defaultCurrencySymbol${String.format(Locale.US, "%.0f", monthlyTotal)}",
                             color = Color.White,
                             fontSize = 44.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-1).sp,
                             style = TextStyle(fontFeatureSettings = "tnum")
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(
-                                shape = RoundedCornerShape(17.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = if (dueSoonCount > 0) p.warnBg else p.pillBg
                             ) {
                                 Text(
@@ -357,7 +357,7 @@ fun RecurringBillsScreen(
                                 )
                             }
                             Surface(
-                                shape = RoundedCornerShape(17.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = Color.White
                             ) {
                                 Text(
@@ -430,7 +430,7 @@ fun RecurringBillsScreen(
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(p.royalBlueTint),
                             contentAlignment = Alignment.Center
                         ) {
@@ -484,7 +484,7 @@ fun RecurringBillsScreen(
                         Box(
                             modifier = Modifier
                                 .height(44.dp)
-                                .clip(RoundedCornerShape(22.dp))
+                                .clip(RoundedCornerShape(24.dp))
                                 .background(if (selected) p.selectedDarkPillBg else p.trackBg)
                                 .clickable { filterMode = idx }
                                 .padding(horizontal = 14.dp),
@@ -517,7 +517,7 @@ fun RecurringBillsScreen(
                             Box(
                                 modifier = Modifier
                                     .size(44.dp)
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(RoundedCornerShape(12.dp))
                                     .background(p.royalBlueTint),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -532,7 +532,7 @@ fun RecurringBillsScreen(
                                 text = if (bills.isEmpty()) "No recurring bills yet" else "No bills match this filter",
                                 color = p.inkPrimary,
                                 fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Center
                             )
                             Text(
@@ -611,7 +611,7 @@ fun RecurringBillsScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(44.dp)
-                                            .clip(RoundedCornerShape(14.dp))
+                                            .clip(RoundedCornerShape(12.dp))
                                             .background(p.royalBlueTint),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -653,11 +653,11 @@ fun RecurringBillsScreen(
                                             text = "$billSym${String.format(Locale.US, "%.0f", bill.amount)}",
                                             color = p.dangerFg,
                                             fontSize = 17.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.SemiBold,
                                             style = TextStyle(fontFeatureSettings = "tnum")
                                         )
                                         Surface(
-                                            shape = RoundedCornerShape(10.dp),
+                                            shape = RoundedCornerShape(8.dp),
                                             color = badgeBg
                                         ) {
                                             Text(
@@ -680,7 +680,7 @@ fun RecurringBillsScreen(
                                 ) {
                                     if (bill.autoLogToLedger) {
                                         Surface(
-                                            shape = RoundedCornerShape(14.dp),
+                                            shape = RoundedCornerShape(12.dp),
                                             color = p.okBg
                                         ) {
                                             Text(
@@ -693,7 +693,7 @@ fun RecurringBillsScreen(
                                         }
                                     }
                                     Surface(
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         color = p.pillBg
                                     ) {
                                         Text(
@@ -710,7 +710,7 @@ fun RecurringBillsScreen(
                                         Box(
                                             modifier = Modifier
                                                 .height(44.dp)
-                                                .clip(RoundedCornerShape(22.dp))
+                                                .clip(RoundedCornerShape(24.dp))
                                                 .background(p.pillBg)
                                                 .clickable {
                                                     val (updatedBill, tx) = RecurringBillsStore.markBillPaid(bill)
@@ -750,7 +750,7 @@ fun RecurringBillsScreen(
                 .padding(start = 16.dp, end = 16.dp, bottom = 88.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = p.toastBg,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -765,7 +765,7 @@ fun RecurringBillsScreen(
 
         // Prototype Floating Pill FAB ("+ Add Bill")
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(24.dp),
             color = p.royalBlue,
             shadowElevation = 4.dp,
             modifier = Modifier
@@ -792,7 +792,7 @@ fun RecurringBillsScreen(
                     text = "Add Bill",
                     color = Color.White,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
@@ -872,7 +872,7 @@ private fun RecurringBillsGuideSheet(
                         text = "Recurring Bills Guide",
                         color = p.inkPrimary,
                         fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Swipe cards or tap Next to explore",
@@ -925,7 +925,7 @@ private fun RecurringBillsGuideSheet(
 
             // 2-Column Segmented Tabs
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = p.guideTrackBg,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -936,7 +936,7 @@ private fun RecurringBillsGuideSheet(
                     listOf("Step-by-Step Tour" to false, "View All (${RECURRING_GUIDE_STEPS.size})" to true).forEach { (label, allMode) ->
                         val selected = viewAll == allMode
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = if (selected) p.bgCard else Color.Transparent,
                             shadowElevation = if (selected) 2.dp else 0.dp,
                             modifier = Modifier
@@ -990,7 +990,7 @@ private fun RecurringBillsGuideSheet(
                                 text = step.title,
                                 color = p.inkPrimary,
                                 fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "What it does",
@@ -1030,7 +1030,7 @@ private fun RecurringBillsGuideSheet(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(28.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = p.pillBg,
                         modifier = Modifier
                             .height(56.dp)
@@ -1056,7 +1056,7 @@ private fun RecurringBillsGuideSheet(
                                 onDismiss()
                             }
                         },
-                        shape = RoundedCornerShape(28.dp),
+                        shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = p.royalBlue,
                             contentColor = Color.White
@@ -1068,7 +1068,7 @@ private fun RecurringBillsGuideSheet(
                         Text(
                             text = if (stepIndex < RECURRING_GUIDE_STEPS.lastIndex) "Next →" else "Got It!",
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }

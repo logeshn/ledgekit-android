@@ -130,7 +130,7 @@ internal fun LazyListScope.homeTransactionFeedItems(
                     text = "Recent Activity",
                     color = palette.txPrimary,
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 Surface(
                     shape = RoundedCornerShape(999.dp),

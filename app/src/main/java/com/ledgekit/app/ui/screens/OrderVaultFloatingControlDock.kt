@@ -82,7 +82,7 @@ internal fun OrderVaultFloatingControlDock(
     }
 
     Surface(
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         color = fetchCs.surfacePrimary,
         border = BorderStroke(1.dp, fetchCs.borderPrimary),
         shadowElevation = 8.dp,
@@ -114,7 +114,7 @@ internal fun OrderVaultFloatingControlDock(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(13.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = primaryBg,
                     modifier = Modifier
                         .weight(1f)
@@ -143,7 +143,7 @@ internal fun OrderVaultFloatingControlDock(
                             text = fetchLabel,
                             color = Color.White,
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -151,7 +151,7 @@ internal fun OrderVaultFloatingControlDock(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(13.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = fetchCs.surfaceSecondary,
                     border = BorderStroke(1.dp, fetchCs.borderPrimary),
                     modifier = Modifier
@@ -168,7 +168,7 @@ internal fun OrderVaultFloatingControlDock(
                             text = "All Apps",
                             color = if (isFetchingAll) fetchCs.textTertiary else fetchCs.textPrimary,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -199,7 +199,7 @@ internal fun OrderVaultFloatingControlDock(
                             text = if (fullSyncMode) "Full Sync" else "New Only",
                             color = if (fullSyncMode) TactileVelocityTokens.pastelBlueText() else fetchCs.textSecondary,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                         )
                     }
@@ -217,7 +217,7 @@ internal fun OrderVaultFloatingControlDock(
                             text = if (autoSyncEnabled) "Auto-Sync On" else "Auto-Sync Off",
                             color = if (autoSyncEnabled) TactileVelocityTokens.pastelGreenText() else fetchCs.textSecondary,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                         )
                     }
@@ -258,7 +258,7 @@ internal fun OrderVaultFloatingControlDock(
                         onClick = onReload
                     )
                     Surface(
-                        shape = RoundedCornerShape(9.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = fetchCs.surfaceSecondary,
                         border = BorderStroke(1.dp, fetchCs.borderPrimary),
                         modifier = Modifier
@@ -273,7 +273,7 @@ internal fun OrderVaultFloatingControlDock(
                                 text = "Orders",
                                 color = fetchCs.textPrimary,
                                 fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1
                             )
                         }
@@ -293,7 +293,7 @@ private fun DockMiniIconButton(
 ) {
     val fetchCs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(9.dp),
+        shape = RoundedCornerShape(8.dp),
         color = fetchCs.surfaceSecondary,
         border = BorderStroke(1.dp, fetchCs.borderPrimary),
         modifier = Modifier

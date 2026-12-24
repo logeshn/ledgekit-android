@@ -126,7 +126,7 @@ fun FeatureWalkthroughDialog(
                                 text = "$screenTitle Guide",
                                 color = cs.textPrimary,
                                 fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "Swipe cards or tap Next to explore",
@@ -146,7 +146,7 @@ fun FeatureWalkthroughDialog(
 
                 // Purpose Banner
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = cs.surfaceSecondary,
                     border = BorderStroke(1.dp, primaryBlue.copy(alpha = if (cs.isDark) 0.35f else 0.22f)),
                     modifier = Modifier.fillMaxWidth()
@@ -159,7 +159,7 @@ fun FeatureWalkthroughDialog(
                             text = "WHY THIS SCREEN EXISTS",
                             color = primaryBlue,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = screenPurpose,
@@ -193,7 +193,7 @@ fun FeatureWalkthroughDialog(
                                     text = label,
                                     color = if (sel) Color.White else cs.textSecondary,
                                     fontSize = 12.sp,
-                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
+                                    fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium
                                 )
                             }
                         }
@@ -258,13 +258,13 @@ fun FeatureWalkthroughDialog(
                                                 text = "STEP ${pageIndex + 1} OF ${steps.size} • ${step.badge.uppercase()}",
                                                 color = primaryBlue,
                                                 fontSize = 10.sp,
-                                                fontWeight = FontWeight.ExtraBold
+                                                fontWeight = FontWeight.SemiBold
                                             )
                                             Text(
                                                 text = step.title,
                                                 color = cs.textPrimary,
                                                 fontSize = 17.sp,
-                                                fontWeight = FontWeight.ExtraBold
+                                                fontWeight = FontWeight.SemiBold
                                             )
                                         }
                                     }
@@ -274,7 +274,7 @@ fun FeatureWalkthroughDialog(
                                             text = "What it does",
                                             color = cs.textTertiary,
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
                                             text = step.whyItExists,
@@ -298,7 +298,7 @@ fun FeatureWalkthroughDialog(
                                                 text = "How to use it",
                                                 color = primaryBlue,
                                                 fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.SemiBold
                                             )
                                             Text(
                                                 text = step.howToUse,
@@ -373,7 +373,7 @@ fun FeatureWalkthroughDialog(
                             Text(
                                 text = if (currentIdx < steps.lastIndex) "Next →" else "Got It!",
                                 color = Color.White,
-                                fontWeight = FontWeight.ExtraBold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -384,7 +384,7 @@ fun FeatureWalkthroughDialog(
                     ) {
                         itemsIndexed(steps) { idx, step ->
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = cs.surfaceSecondary,
                                 border = BorderStroke(1.dp, cs.borderPrimary),
                                 modifier = Modifier.fillMaxWidth()
@@ -407,7 +407,7 @@ fun FeatureWalkthroughDialog(
                                             text = "${idx + 1}. ${step.title}",
                                             color = cs.textPrimary,
                                             fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.weight(1f)
                                         )
                                         Surface(
@@ -418,7 +418,7 @@ fun FeatureWalkthroughDialog(
                                                 text = step.badge,
                                                 color = primaryBlue,
                                                 fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
@@ -448,7 +448,7 @@ fun FeatureWalkthroughDialog(
                             contentColor = Color.White
                         )
                     ) {
-                        Text("Close Guide", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Close Guide", color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

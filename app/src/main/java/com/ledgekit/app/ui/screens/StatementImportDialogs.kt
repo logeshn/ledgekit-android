@@ -98,7 +98,7 @@ internal fun PasteStatementTextDialog(
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
-        title = { Text("Paste Statement Text", fontWeight = FontWeight.Bold) },
+        title = { Text("Paste Statement Text", fontWeight = FontWeight.SemiBold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -112,7 +112,7 @@ internal fun PasteStatementTextDialog(
                     label = { Text("Statement text") },
                     minLines = 5,
                     maxLines = 10,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     colors = ledgeKitOutlinedTextFieldColors()
                 )
@@ -146,7 +146,7 @@ internal fun PdfPasswordPromptDialog(
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
-        title = { Text("Password-Protected PDF", fontWeight = FontWeight.Bold) },
+        title = { Text("Password-Protected PDF", fontWeight = FontWeight.SemiBold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -167,7 +167,7 @@ internal fun PdfPasswordPromptDialog(
                     label = { Text("PDF Password") },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     colors = ledgeKitOutlinedTextFieldColors()
                 )
@@ -329,7 +329,7 @@ internal fun EditStatementItemDialog(
                         text = "Edit transaction",
                         color = cs.textPrimary,
                         fontSize = 21.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Spacer(Modifier.height(3.dp))
                     Row(
@@ -352,13 +352,13 @@ internal fun EditStatementItemDialog(
                 }
                 Spacer(Modifier.width(12.dp))
                 Surface(
-                    shape = RoundedCornerShape(19.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = animatedAmountBg
                 ) {
                     Text(
                         text = "$amountPrefix${Money.format(Money.fromPaise(item.entry.amountPaise), currencySymbol)}",
                         color = animatedAmountColor,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 16.sp,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
@@ -383,7 +383,7 @@ internal fun EditStatementItemDialog(
             ) {
                 // Statement Provenance Banner
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = cs.surfaceSecondary,
                     border = BorderStroke(1.dp, cs.borderPrimary),
                     modifier = Modifier.fillMaxWidth()
@@ -406,7 +406,7 @@ internal fun EditStatementItemDialog(
                                 text = "From statement · ${item.matchStatus.label}",
                                 color = cs.textInfo,
                                 fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
@@ -422,7 +422,7 @@ internal fun EditStatementItemDialog(
                 if (onSplitRequest != null && item.entry.amountPaise >= 2L) {
                     OutlinedButton(
                         onClick = onSplitRequest,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.2.dp, cs.actionPrimary.copy(alpha = 0.55f)),
                         modifier = Modifier.fillMaxWidth(),
                         colors = ledgeKitOutlinedButtonColors()
@@ -438,7 +438,7 @@ internal fun EditStatementItemDialog(
                             text = "Split this bill into multiple categories / parts",
                             color = cs.textInfo,
                             fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -486,7 +486,7 @@ internal fun EditStatementItemDialog(
                                 }
                             }
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         colors = ledgeKitOutlinedTextFieldColors()
                     )
@@ -505,7 +505,7 @@ internal fun EditStatementItemDialog(
                                 val sugParentName = sugCat?.parentCategoryId?.let { categoryById[it]?.name }
                                 val catLabel = sugParentName ?: sugCat?.name.orEmpty()
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = cs.surfaceSecondary,
                                     border = BorderStroke(1.dp, cs.borderPrimary),
                                     modifier = Modifier.clickable {
@@ -554,7 +554,7 @@ internal fun EditStatementItemDialog(
                         fontWeight = FontWeight.SemiBold
                     )
                     Surface(
-                        shape = RoundedCornerShape(15.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = cs.surfaceSecondary,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -581,7 +581,7 @@ internal fun EditStatementItemDialog(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(11.dp))
+                                        .clip(RoundedCornerShape(12.dp))
                                         .background(chipBg)
                                         .clickable {
                                             selectedType = typeKey
@@ -605,7 +605,7 @@ internal fun EditStatementItemDialog(
                                     Text(
                                         text = label,
                                         fontSize = 13.5.sp,
-                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
+                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.SemiBold,
                                         color = chipText
                                     )
                                 }
@@ -750,7 +750,7 @@ internal fun EditStatementItemDialog(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(7.dp),
+                                shape = RoundedCornerShape(6.dp),
                                 color = if (applyToSameUpiId) cs.actionPrimary else cs.surfacePrimary,
                                 border = BorderStroke(
                                     width = 1.5.dp,
@@ -780,7 +780,7 @@ internal fun EditStatementItemDialog(
                                     },
                                     color = cs.textPrimary,
                                     fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     lineHeight = 18.sp
                                 )
                                 Spacer(Modifier.height(3.dp))
@@ -817,7 +817,7 @@ internal fun EditStatementItemDialog(
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(25.dp),
+                    shape = RoundedCornerShape(24.dp),
                     border = BorderStroke(1.5.dp, cs.borderTertiary),
                     modifier = Modifier
                         .weight(1f)
@@ -841,7 +841,7 @@ internal fun EditStatementItemDialog(
                             applyToSameUpiId
                         )
                     },
-                    shape = RoundedCornerShape(25.dp),
+                    shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = cs.actionPrimary,
                         contentColor = Color.White
@@ -852,7 +852,7 @@ internal fun EditStatementItemDialog(
                 ) {
                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Save changes", fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+                    Text("Save changes", fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
                 }
             }
         }

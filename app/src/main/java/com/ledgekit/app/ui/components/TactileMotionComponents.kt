@@ -299,7 +299,7 @@ fun TactileSemiCircularArcGauge(
                     text = centerValue,
                     color = cs.textPrimary,
                     fontSize = 26.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                     style = LedgeKitTextStyles.Heading4.copy(fontFeatureSettings = "tnum")
                 )
                 Text(
@@ -377,7 +377,7 @@ fun TactileBentoMetricTile(
 ) {
     val cs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
         modifier = modifier
@@ -396,7 +396,7 @@ fun TactileBentoMetricTile(
                 Box(
                     modifier = Modifier
                         .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .background(iconBg),
                     contentAlignment = Alignment.Center
                 ) {
@@ -416,7 +416,7 @@ fun TactileBentoMetricTile(
                             text = deltaBadge,
                             color = deltaInk,
                             fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -435,7 +435,7 @@ fun TactileBentoMetricTile(
                     text = value,
                     color = cs.textPrimary,
                     fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                     style = LedgeKitTextStyles.Title1.copy(fontFeatureSettings = "tnum"),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -503,7 +503,7 @@ fun TactileFilterPillChip(
             text = label,
             color = fg,
             fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
@@ -540,7 +540,7 @@ fun TactileSelectableTiltCard(
     )
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(if (selected) 1.6.dp else 1.dp, borderColor),
         shadowElevation = if (selected) 4.dp else 0.dp,
@@ -614,7 +614,7 @@ fun TactileSelectionDock(
     )
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, if (isReady) TactileVelocityTokens.royalBlueCta.copy(alpha = 0.35f) else cs.borderPrimary),
         modifier = modifier
@@ -637,7 +637,7 @@ fun TactileSelectionDock(
                         text = title,
                         color = cs.textPrimary,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -688,7 +688,7 @@ fun TactileSelectionDock(
                         text = ctaLabel,
                         color = ctaFg,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     if (isReady) {
                         Icon(

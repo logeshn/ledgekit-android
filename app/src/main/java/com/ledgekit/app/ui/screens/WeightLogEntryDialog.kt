@@ -126,7 +126,7 @@ internal fun WeightLogEntryDialog(
                             text = if (editingEntry == null) "Log Weight" else "Edit Entry",
                             color = cs.textPrimary,
                             fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = selectedPerson,
@@ -152,7 +152,7 @@ internal fun WeightLogEntryDialog(
                     onValueChange = { weightText = it.filter { ch -> ch.isDigit() || ch == '.' } },
                     placeholder = { Text("e.g. 72.5", color = cs.textTertiary) },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = fieldColors,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
@@ -198,7 +198,7 @@ internal fun WeightLogEntryDialog(
                     )
                 }
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = cs.surfaceSecondary,
                     border = BorderStroke(1.dp, cs.borderPrimary),
                     modifier = Modifier
@@ -226,7 +226,7 @@ internal fun WeightLogEntryDialog(
                             text = DateTimeFormatters.formatDayMonthYear(pickedDateMillis),
                             color = cs.textPrimary,
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -244,7 +244,7 @@ internal fun WeightLogEntryDialog(
                     onValueChange = { noteText = it },
                     placeholder = { Text("Morning weigh-in, post-workout…", color = cs.textTertiary) },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -270,7 +270,7 @@ internal fun WeightLogEntryDialog(
                     )
                     onSave(item)
                 },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = accent,
                     contentColor = Color.White
@@ -282,7 +282,7 @@ internal fun WeightLogEntryDialog(
                 Text(
                     text = if (editingEntry == null) "Save weight" else "Update weight",
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }

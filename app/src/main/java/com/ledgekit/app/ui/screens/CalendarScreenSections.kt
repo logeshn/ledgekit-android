@@ -53,7 +53,7 @@ internal fun CalendarSummaryPillBar(
     activeCurrencySymbol: String
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = LedgeKitDesign.colors.surfacePrimary,
         border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
         modifier = Modifier
@@ -72,12 +72,12 @@ internal fun CalendarSummaryPillBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("▾ ", color = Color(0xFFEF4444), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("▾ ", color = Color(0xFFEF4444), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = formatINR(periodExpense, activeCurrencySymbol),
                     color = LedgeKitDesign.colors.textError,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -88,12 +88,12 @@ internal fun CalendarSummaryPillBar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("▴ ", color = Color(0xFF10B981), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("▴ ", color = Color(0xFF10B981), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = formatINR(periodIncome, activeCurrencySymbol),
                     color = LedgeKitDesign.colors.textSuccess,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -118,7 +118,7 @@ internal fun CalendarSummaryPillBar(
                     text = "$netPrefix${formatINR(abs(periodNet), activeCurrencySymbol)}",
                     color = netColor,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -143,7 +143,7 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
     if (groupedByDay.isEmpty()) {
         item {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = LedgeKitDesign.colors.surfacePrimary,
                 border = BorderStroke(0.7.dp, LedgeKitDesign.colors.borderPrimary),
                 modifier = Modifier
@@ -200,7 +200,7 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                         text = "$daySign${formatINR(abs(group.netTotal), activeCurrencySymbol)}",
                         color = dayColor,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -292,7 +292,7 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                                                 tint = LedgeKitDesign.colors.textInfo,
                                                 modifier = Modifier.size(18.dp)
                                             )
-                                            Text("Edit", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text("Edit", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                     } else if (dir == SwipeToDismissBoxValue.EndToStart) {
                                         Row(
@@ -303,7 +303,7 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                                                 "Delete",
                                                 color = LedgeKitDesign.colors.textError,
                                                 fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.SemiBold
                                             )
                                             Icon(
                                                 Icons.Default.Delete,

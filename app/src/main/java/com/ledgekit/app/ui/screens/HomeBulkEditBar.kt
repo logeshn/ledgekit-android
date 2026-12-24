@@ -138,7 +138,7 @@ internal fun HomeBulkEditBar(
         exit = shrinkVertically() + fadeOut()
     ) {
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(16.dp),
             color = cs.surfaceInverted,
             modifier = Modifier
                 .fillMaxWidth()
@@ -164,7 +164,7 @@ internal fun HomeBulkEditBar(
                             text = "${selectedIds.size} selected",
                             color = cs.textInverted,
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                     Surface(
@@ -378,7 +378,7 @@ private fun BulkCategoryPickerDialog(
                         val emoji = CategoryEmojiHelper.emojiFor(cat, parent)
                         val label = if (parent != null) "$parent › ${cat.name}" else cat.name
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = LedgeKitDesign.colors.surfaceSecondary,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -493,7 +493,7 @@ private fun BulkWalletDialog(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 wallets.forEach { w ->
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = LedgeKitDesign.colors.surfaceSecondary,
                         modifier = Modifier
                             .fillMaxWidth()

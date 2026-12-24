@@ -101,7 +101,7 @@ internal fun OrderVaultVendorStatusSheet(
                         text = "Vendor Logins & Accounts",
                         color = cs.textPrimary,
                         fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "$loggedInCount logged in • $loggedOutCount logged out",
@@ -131,7 +131,7 @@ internal fun OrderVaultVendorStatusSheet(
                             text = label,
                             color = if (selected) Color.White else cs.textSecondary,
                             fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                         )
                     }
@@ -148,7 +148,7 @@ internal fun OrderVaultVendorStatusSheet(
                     val brandColor = Color(status.platform.accentHex)
                     val isLoggedIn = status.isEffectivelyLoggedIn
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = cs.surfaceSecondary,
                         border = BorderStroke(
                             1.dp,
@@ -168,7 +168,7 @@ internal fun OrderVaultVendorStatusSheet(
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
-                                        .clip(RoundedCornerShape(9.dp))
+                                        .clip(RoundedCornerShape(8.dp))
                                         .background(brandColor.copy(alpha = 0.16f)),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -185,7 +185,7 @@ internal fun OrderVaultVendorStatusSheet(
                                         text = status.platform.label,
                                         color = cs.textPrimary,
                                         fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -231,7 +231,7 @@ internal fun OrderVaultVendorStatusSheet(
                                             text = if (isLoggedIn) "Logged In" else "Logged Out",
                                             color = if (isLoggedIn) successText else cs.textSecondary,
                                             fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                 }
@@ -265,7 +265,7 @@ internal fun OrderVaultVendorStatusSheet(
                             ) {
                                 if (!isLoggedIn) {
                                     Surface(
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(8.dp),
                                         color = accent,
                                         modifier = Modifier
                                             .weight(1f)
@@ -290,13 +290,13 @@ internal fun OrderVaultVendorStatusSheet(
                                                 text = "Login & Save Cookies",
                                                 color = Color.White,
                                                 fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.SemiBold
                                             )
                                         }
                                     }
                                 } else {
                                     Surface(
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(8.dp),
                                         color = cs.surfacePrimary,
                                         border = BorderStroke(1.dp, cs.borderPrimary),
                                         modifier = Modifier
@@ -322,13 +322,13 @@ internal fun OrderVaultVendorStatusSheet(
                                                 text = "Manage",
                                                 color = cs.textPrimary,
                                                 fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.SemiBold
                                             )
                                         }
                                     }
 
                                     Surface(
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(8.dp),
                                         color = accentSoft,
                                         modifier = Modifier
                                             .weight(1f)
@@ -353,7 +353,7 @@ internal fun OrderVaultVendorStatusSheet(
                                                 text = "Add Account",
                                                 color = accentText,
                                                 fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.SemiBold
                                             )
                                         }
                                     }

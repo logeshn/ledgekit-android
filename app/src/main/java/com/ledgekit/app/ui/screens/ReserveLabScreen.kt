@@ -109,7 +109,7 @@ internal fun FuelLogReserveHeroBanner(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.linearGradient(
                     colors = listOf(HeroGradStart, HeroGradMid, HeroGradEnd)
@@ -142,7 +142,7 @@ internal fun FuelLogReserveHeroBanner(
                         text = if (expectedRangeKm > 0.0) "+${expectedRangeKm.roundToInt()} km" else "Log fill",
                         color = Color.White,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
                 }
@@ -156,7 +156,7 @@ internal fun FuelLogReserveHeroBanner(
                     text = if (band != null) "${fmtInt(band.first)} – ${fmtInt(band.third)}" else "—",
                     color = Color.White,
                     fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-0.5).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -216,7 +216,7 @@ private fun HeroMiniStatCard(
             text = label,
             color = Color.White.copy(alpha = 0.68f),
             fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.6.sp,
             maxLines = 1
         )
@@ -224,7 +224,7 @@ private fun HeroMiniStatCard(
             text = value,
             color = Color.White,
             fontSize = 13.5.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )
         Text(
@@ -261,7 +261,7 @@ internal fun ExpectedReserveHeroBanner(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.linearGradient(
                     colors = listOf(HeroGradStart, HeroGradMid, HeroGradEnd)
@@ -319,7 +319,7 @@ internal fun ExpectedReserveHeroBanner(
                         } else "—",
                         color = Color.White,
                         fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.5).sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -437,7 +437,7 @@ internal fun ExpectedReserveHeroBanner(
                         text = "LIVE ODO CHECK",
                         color = Color.White.copy(alpha = 0.72f),
                         fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.7.sp
                     )
                     Box(
@@ -469,7 +469,7 @@ internal fun ExpectedReserveHeroBanner(
                             },
                             color = Color.White,
                             fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1
                         )
                         if (kmLeftMid != null && kmLeftMid > 0) {
@@ -504,7 +504,7 @@ internal fun ExpectedReserveHeroBanner(
                             textStyle = TextStyle(
                                 color = Color(0xFF11142B),
                                 fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.End
                             ),
                             cursorBrush = SolidColor(HeroGradMid),
@@ -528,7 +528,7 @@ internal fun ExpectedReserveHeroBanner(
                             text = "km",
                             color = Color(0xFF6B7088),
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -618,7 +618,7 @@ internal fun ReserveLabTabContent(
                         text = if (autoSyncFuelLog) "SYNC ON" else "LAB ONLY",
                         color = if (autoSyncFuelLog) pal.ok else pal.amb,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.5.sp
                     )
                 }
@@ -628,7 +628,7 @@ internal fun ReserveLabTabContent(
         // Sub-tab switcher: Overview | Analytics | Log (N)
         item {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = pal.s2,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -643,7 +643,7 @@ internal fun ReserveLabTabContent(
                     ).forEach { (idx, label) ->
                         val active = subTab == idx
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = if (active) pal.s1 else Color.Transparent,
                             modifier = Modifier
                                 .weight(1f)
@@ -679,7 +679,7 @@ internal fun ReserveLabTabContent(
                 // Baseline Switcher with clear heading
                 item {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = pal.s1,
                         border = BorderStroke(1.dp, pal.bd),
                         modifier = Modifier.fillMaxWidth()
@@ -697,7 +697,7 @@ internal fun ReserveLabTabContent(
                                     text = "ESTIMATE RESERVE USING",
                                     color = pal.t1,
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     letterSpacing = 0.6.sp
                                 )
                                 Text(
@@ -756,7 +756,7 @@ internal fun ReserveLabTabContent(
                                             textStyle = TextStyle(
                                                 color = pal.t1,
                                                 fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.SemiBold,
                                                 textAlign = TextAlign.Center
                                             ),
                                             cursorBrush = SolidColor(pal.blue),
@@ -855,7 +855,7 @@ internal fun ReserveLabTabContent(
                 // Mileage Trend Bar Chart
                 item {
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = pal.s1,
                         border = BorderStroke(1.dp, pal.bd),
                         modifier = Modifier.fillMaxWidth()
@@ -873,7 +873,7 @@ internal fun ReserveLabTabContent(
                                     text = "Mileage Trend",
                                     color = pal.t1,
                                     fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TrendDotLegend("Flat", HeroGradMid)
@@ -889,7 +889,7 @@ internal fun ReserveLabTabContent(
                 // Condition Breakdowns
                 item {
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = pal.s1,
                         border = BorderStroke(1.dp, pal.bd),
                         modifier = Modifier.fillMaxWidth()
@@ -902,7 +902,7 @@ internal fun ReserveLabTabContent(
                                 text = "Condition Breakdown",
                                 color = pal.t1,
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             BreakdownSection(pal, "Load (Single vs Doubles)", summary.loadBreakdown, HeroGradMid)
                             BreakdownSection(pal, "Terrain (Flat vs Hill)", summary.terrainBreakdown, LabHillAmber)
@@ -916,7 +916,7 @@ internal fun ReserveLabTabContent(
                 if (deltaLaps.isNotEmpty()) {
                     item {
                         Surface(
-                            shape = RoundedCornerShape(22.dp),
+                            shape = RoundedCornerShape(24.dp),
                             color = pal.s1,
                             border = BorderStroke(1.dp, pal.bd),
                             modifier = Modifier.fillMaxWidth()
@@ -929,7 +929,7 @@ internal fun ReserveLabTabContent(
                                     text = "Expected vs Actual Reserve",
                                     color = pal.t1,
                                     fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 deltaLaps.reversed().forEach { lap ->
                                     val delta = (lap.deltaKm ?: 0.0).roundToInt()
@@ -962,7 +962,7 @@ internal fun ReserveLabTabContent(
                                                 text = if (pos) "+$delta km" else "$delta km",
                                                 color = if (pos) pal.ok else LabBadRed,
                                                 fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.SemiBold
                                             )
                                         }
                                     }
@@ -978,7 +978,7 @@ internal fun ReserveLabTabContent(
                 if (summary.eventsDesc.isEmpty()) {
                     item {
                         Surface(
-                            shape = RoundedCornerShape(22.dp),
+                            shape = RoundedCornerShape(24.dp),
                             color = pal.s1,
                             border = BorderStroke(1.dp, pal.bd),
                             modifier = Modifier.fillMaxWidth()
@@ -1000,7 +1000,7 @@ internal fun ReserveLabTabContent(
                                     text = "No Reserve Lab events yet",
                                     color = pal.t1,
                                     fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     text = "Tap + Add Event to log Reserve Hits and Fill-Ups. Fill-Ups sync to Fuel Log & Ledger when enabled.",
@@ -1023,7 +1023,7 @@ internal fun ReserveLabTabContent(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = pal.s2,
                                 modifier = Modifier.weight(1f)
                             ) {
@@ -1033,12 +1033,12 @@ internal fun ReserveLabTabContent(
                                         if (latestOdo > 0.0) "${fmtInt(latestOdo)} km" else "—",
                                         color = pal.t1,
                                         fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = pal.s2,
                                 modifier = Modifier.weight(1f)
                             ) {
@@ -1048,12 +1048,12 @@ internal fun ReserveLabTabContent(
                                         "${fmtDec(totalLit, 2)} L",
                                         color = pal.t1,
                                         fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = pal.s2,
                                 modifier = Modifier.weight(1f)
                             ) {
@@ -1063,7 +1063,7 @@ internal fun ReserveLabTabContent(
                                         "$currencySymbol${totalAmt.roundToInt()}",
                                         color = pal.t1,
                                         fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
@@ -1116,7 +1116,7 @@ private fun LabKpiCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = pal.s1,
         border = BorderStroke(1.dp, pal.bd),
         modifier = modifier
@@ -1139,7 +1139,7 @@ private fun LabKpiCard(
                     text = value,
                     color = valueColor,
                     fontSize = 21.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1243,7 +1243,7 @@ private fun MileageTrendBarChart(laps: List<ReserveLabLap>) {
                         text = fmtDec(lap.mileageKmPerL, 1),
                         color = if (lap.isExcluded) LabBadRed else Color(0xFF11142B),
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
                     Text(
@@ -1289,7 +1289,7 @@ private fun BreakdownSection(
                         text = "${fmtDec(item.avgMileageKmPerL, 1)} km/L",
                         color = pal.t1,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
                 Box(
@@ -1653,7 +1653,7 @@ private fun TimelineEventRow(
                     text = "${fmtInt(odometerKm)} km",
                     color = pal.t1,
                     fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -1731,7 +1731,7 @@ private fun TimelineEventRow(
                         text = "$currencySymbol${fillEvent.amountInr.roundToInt()}",
                         color = pal.t1,
                         fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
 
@@ -1809,7 +1809,7 @@ private fun TimelineMileagePillRow(
             )
         }
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(16.dp),
             color = if (lap.isExcluded) LabBadRed else TimelineBlue,
             modifier = Modifier
                 .weight(1f)
@@ -1829,7 +1829,7 @@ private fun TimelineMileagePillRow(
                         text = "${fmtDec(lap.mileageKmPerL, 1)} km/L",
                         color = Color.White,
                         fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     if (lap.isExcluded) {
                         Text(
@@ -1933,7 +1933,7 @@ private fun HowMileageCalculatedDialog(
                             text = "${fmtInt(lap.endOdo)} − ${fmtInt(lap.startOdo)} = ${fmtInt(lap.distanceKm)} km",
                             color = cs.textPrimary,
                             fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -1958,7 +1958,7 @@ private fun HowMileageCalculatedDialog(
                             text = fillsBreakdownText,
                             color = cs.textPrimary,
                             fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -1983,7 +1983,7 @@ private fun HowMileageCalculatedDialog(
                             text = "${fmtInt(lap.distanceKm)} ÷ ${fmtDec(lap.liters, 2)} = ${fmtDec(lap.mileageKmPerL, 1)} km/L",
                             color = cs.textPrimary,
                             fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "$currencySymbol${lap.costInr.roundToInt()} total · $currencySymbol${fmtDec(lap.costPerKm, 2)}/km",
@@ -2210,7 +2210,7 @@ internal fun AddReserveLabEventDialog(
                     ).forEach { (m, lbl) ->
                         val active = mode == m
                         Surface(
-                            shape = RoundedCornerShape(9.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = if (active) pal.s1 else Color.Transparent,
                             modifier = Modifier
                                 .weight(1f)
@@ -2320,7 +2320,7 @@ internal fun AddReserveLabEventDialog(
                             modifier = Modifier.weight(1f)
                         )
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = pal.s2,
                             modifier = Modifier.weight(0.85f)
                         ) {
@@ -2333,7 +2333,7 @@ internal fun AddReserveLabEventDialog(
                                     text = litersInput.takeIf { it.isNotBlank() }?.let { "$it L" } ?: "—",
                                     color = pal.t1,
                                     fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1
                                 )
                             }
@@ -2356,7 +2356,7 @@ internal fun AddReserveLabEventDialog(
                         append(if (tagsExpanded) " ▴" else " ▾")
                     }
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = pal.s1,
                         border = BorderStroke(1.dp, pal.bd),
                         modifier = Modifier.fillMaxWidth()
@@ -2476,7 +2476,7 @@ internal fun AddReserveLabEventDialog(
                 // Sync Bar
                 if (includeFill) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = if (syncToFuelLog) Color(0xFFECFDF5) else pal.s2,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -2526,7 +2526,7 @@ internal fun AddReserveLabEventDialog(
                 ) {
                     OutlinedButton(
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(13.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(0.75f).height(44.dp),
                         colors = ledgeKitOutlinedButtonColors()
                     ) {
@@ -2578,7 +2578,7 @@ internal fun AddReserveLabEventDialog(
                             onSave(eventsToSave, syncToFuelLog)
                         },
                         enabled = canSave,
-                        shape = RoundedCornerShape(13.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = pal.blue),
                         modifier = Modifier.weight(1.25f).height(44.dp)
                     ) {
@@ -2593,7 +2593,7 @@ internal fun AddReserveLabEventDialog(
                                 }
                             },
                             fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -2616,7 +2616,7 @@ private fun CompactInputBox(
     onTrailingAction: (() -> Unit)? = null
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = pal.s2.copy(alpha = 0.7f),
         border = BorderStroke(1.dp, pal.bd),
         modifier = modifier
@@ -2648,7 +2648,7 @@ private fun CompactInputBox(
                 textStyle = TextStyle(
                     color = pal.t1,
                     fontSize = if (smallText) 13.5.sp else 16.sp,
-                    fontWeight = if (smallText) FontWeight.SemiBold else FontWeight.Bold
+                    fontWeight = if (smallText) FontWeight.SemiBold else FontWeight.SemiBold
                 ),
                 cursorBrush = SolidColor(pal.blue),
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
@@ -2695,7 +2695,7 @@ private fun <T> QuietTagLine(
             options.forEach { (value, lbl) ->
                 val isSel = value == selected
                 Surface(
-                    shape = RoundedCornerShape(9.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = if (isSel) pal.t1 else pal.s2,
                     modifier = Modifier
                         .weight(1f)
@@ -2727,7 +2727,7 @@ private fun DateTimeTriggerPill(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = if (active) pal.pbg else pal.s2.copy(alpha = 0.7f),
         border = BorderStroke(1.dp, if (active) pal.blue else pal.bd),
         modifier = modifier.clickable(onClick = onClick)
@@ -2743,7 +2743,7 @@ private fun DateTimeTriggerPill(
                 Text(label, color = if (active) pal.blue else pal.t2, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
                 Text(if (active) "▴" else "▾", color = if (active) pal.blue else pal.t2, fontSize = 10.5.sp)
             }
-            Text(value, color = pal.t1, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(value, color = pal.t1, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -2811,21 +2811,21 @@ private fun InlineDatePickerCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(9.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = pal.s1,
                     border = BorderStroke(1.dp, pal.bd),
                     modifier = Modifier.size(28.dp).clickable(onClick = onPrevMonth)
                 ) {
-                    Box(contentAlignment = Alignment.Center) { Text("‹", color = pal.t1, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                    Box(contentAlignment = Alignment.Center) { Text("‹", color = pal.t1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
                 }
-                Text("$monthFullName $calYear", color = pal.t1, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                Text("$monthFullName $calYear", color = pal.t1, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 Surface(
-                    shape = RoundedCornerShape(9.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = pal.s1,
                     border = BorderStroke(1.dp, pal.bd),
                     modifier = Modifier.size(28.dp).clickable(onClick = onNextMonth)
                 ) {
-                    Box(contentAlignment = Alignment.Center) { Text("›", color = pal.t1, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                    Box(contentAlignment = Alignment.Center) { Text("›", color = pal.t1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
                 }
             }
 
@@ -2862,10 +2862,10 @@ private fun InlineDatePickerCard(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(30.dp)
-                                        .clip(RoundedCornerShape(9.dp))
+                                        .clip(RoundedCornerShape(8.dp))
                                         .background(if (isSel) pal.blue else Color.Transparent)
                                         .then(
-                                            if (!isSel && isToday) Modifier.border(1.dp, pal.blue, RoundedCornerShape(9.dp))
+                                            if (!isSel && isToday) Modifier.border(1.dp, pal.blue, RoundedCornerShape(8.dp))
                                             else Modifier
                                         )
                                         .clickable { onSelectDay(calYear, calMonth, dayNum) }
@@ -2891,7 +2891,7 @@ private fun InlineDatePickerCard(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = pal.t1,
                     modifier = Modifier.clickable(onClick = onDone)
                 ) {
@@ -2963,7 +2963,7 @@ private fun InlineTimePickerCard(
                     onPlus = { onSetTime(if (hour12 == 12) 1 else hour12 + 1, minute, isPm) },
                     modifier = Modifier.weight(1f)
                 )
-                Text(":", color = pal.t2, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(":", color = pal.t2, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 TimeStepperBox(
                     pal = pal,
                     value = String.format(Locale.US, "%02d", minute),
@@ -2980,7 +2980,7 @@ private fun InlineTimePickerCard(
                         listOf("AM" to false, "PM" to true).forEach { (lbl, pm) ->
                             val act = isPm == pm
                             Surface(
-                                shape = RoundedCornerShape(7.dp),
+                                shape = RoundedCornerShape(6.dp),
                                 color = if (act) pal.blue else Color.Transparent,
                                 modifier = Modifier.clickable { onSetTime(hour12, minute, pm) }
                             ) {
@@ -2988,7 +2988,7 @@ private fun InlineTimePickerCard(
                                     text = lbl,
                                     color = if (act) Color.White else pal.t2,
                                     fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
@@ -2999,7 +2999,7 @@ private fun InlineTimePickerCard(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = pal.t1,
                     modifier = Modifier.clickable(onClick = onDone)
                 ) {
@@ -3019,7 +3019,7 @@ private fun TimeStepperBox(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(13.dp),
+        shape = RoundedCornerShape(12.dp),
         color = pal.s1,
         border = BorderStroke(1.dp, pal.bd),
         modifier = modifier
@@ -3030,19 +3030,19 @@ private fun TimeStepperBox(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                shape = RoundedCornerShape(9.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = pal.s2,
                 modifier = Modifier.size(30.dp).clickable(onClick = onMinus)
             ) {
-                Box(contentAlignment = Alignment.Center) { Text("−", color = pal.t1, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                Box(contentAlignment = Alignment.Center) { Text("−", color = pal.t1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
             }
-            Text(value, color = pal.t1, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(value, color = pal.t1, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Surface(
-                shape = RoundedCornerShape(9.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = pal.s2,
                 modifier = Modifier.size(30.dp).clickable(onClick = onPlus)
             ) {
-                Box(contentAlignment = Alignment.Center) { Text("+", color = pal.t1, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                Box(contentAlignment = Alignment.Center) { Text("+", color = pal.t1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
     }
@@ -3069,7 +3069,7 @@ private fun <T> TagSelectorRow(
             options.forEach { (value, label) ->
                 val isSel = selected == value
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = if (isSel) HeroGradMid else Color(0xFFEEF0FA),
                     modifier = Modifier
                         .weight(1f)

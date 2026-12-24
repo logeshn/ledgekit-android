@@ -131,14 +131,14 @@ internal fun YearlyStatsDrillDownCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = LedgeKitDesign.colors.surfacePrimary,
         border = BorderStroke(0.9.dp, LedgeKitDesign.colors.borderPrimary),
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = LedgeKitDesign.colors.textInfo, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = LedgeKitDesign.colors.textInfo, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 IconButton(onClick = onClose, modifier = Modifier.size(22.dp)) {
                     Icon(Icons.Default.Close, contentDescription = "Close", tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(14.dp))
                 }
@@ -163,12 +163,12 @@ internal fun YearlyStatsDrillDownCard(
                     yearly.forEach { yb ->
                         val isSelectedYr = selectedYear == yb.year
                         Surface(
-                            shape = RoundedCornerShape(9.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = if (isSelectedYr) D3Colors.SignalPrimary.copy(alpha = 0.18f) else Color.Transparent,
                             border = if (isSelectedYr) BorderStroke(1.dp, D3Colors.SignalPrimary) else null,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(9.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable {
                                     selectedYear = if (isSelectedYr) null else yb.year
                                 }
@@ -182,13 +182,13 @@ internal fun YearlyStatsDrillDownCard(
                                         "${yb.year} • ${yb.count} orders",
                                         color = if (isSelectedYr) LedgeKitDesign.colors.textPrimary else LedgeKitDesign.colors.textSecondary,
                                         fontSize = 12.sp,
-                                        fontWeight = if (isSelectedYr) FontWeight.Bold else FontWeight.SemiBold
+                                        fontWeight = if (isSelectedYr) FontWeight.SemiBold else FontWeight.SemiBold
                                     )
                                     Text(
                                         "${formatINR(yb.total)} (avg ${formatCompactINR(yb.avg)})",
                                         color = LedgeKitDesign.colors.textSuccess,
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                                 Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
@@ -271,13 +271,13 @@ internal fun YearlyStatsDrillDownCard(
                         }
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(formatINR(o.amount), color = Color(0xFFFF6B6B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(formatINR(o.amount), color = Color(0xFFFF6B6B), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
             if (filteredOrders.size > 6) {
                 Surface(
-                    shape = RoundedCornerShape(9.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = LedgeKitDesign.colors.surfaceSecondary,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -307,7 +307,7 @@ internal fun StatMiniPill(label: String, value: String, modifier: Modifier = Mod
     Surface(shape = RoundedCornerShape(8.dp), color = LedgeKitDesign.colors.surfacePrimary, modifier = modifier) {
         Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, color = LedgeKitDesign.colors.textSecondary, fontSize = 9.sp)
-            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -322,7 +322,7 @@ internal fun WrappedStatRow(label: String, value: String, subtitle: String) {
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotBlank()) {
                 Text(subtitle, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

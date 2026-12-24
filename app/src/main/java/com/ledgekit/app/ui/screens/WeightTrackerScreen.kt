@@ -160,7 +160,7 @@ fun WeightTrackerScreen(
                         text = stringResource(R.string.screen_weight_tracker),
                         color = cs.textPrimary,
                         fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -217,7 +217,7 @@ fun WeightTrackerScreen(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text("Log Weight", fontWeight = FontWeight.Bold)
+                Text("Log Weight", fontWeight = FontWeight.SemiBold)
             }
         }
     ) { innerPadding ->
@@ -259,7 +259,7 @@ fun WeightTrackerScreen(
                                 text = profile.name,
                                 color = if (sel) Color.White else cs.textSecondary,
                                 fontSize = 12.sp,
-                                fontWeight = if (sel) FontWeight.Bold else FontWeight.SemiBold,
+                                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                             )
                         }
@@ -273,7 +273,7 @@ fun WeightTrackerScreen(
                             text = "+ Add",
                             color = accent,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
                         )
                     }
@@ -324,7 +324,7 @@ fun WeightTrackerScreen(
                                         text = "Current weight",
                                         color = cs.textPrimary,
                                         fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         text = selectedPerson,
@@ -346,7 +346,7 @@ fun WeightTrackerScreen(
                                         text = goalPillText,
                                         color = accent,
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
@@ -363,7 +363,7 @@ fun WeightTrackerScreen(
                                     text = analytics.currentWeightKg?.let { String.format(Locale.US, "%.1f", it) } ?: "—",
                                     color = cs.textPrimary,
                                     fontSize = 42.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontWeight = FontWeight.SemiBold,
                                     lineHeight = 44.sp
                                 )
                                 Spacer(Modifier.width(4.dp))
@@ -386,7 +386,7 @@ fun WeightTrackerScreen(
                                             text = String.format(Locale.US, "%s %.1f kg", arrow, abs(chg)),
                                             color = badgeFg,
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                         )
                                     }
@@ -401,7 +401,7 @@ fun WeightTrackerScreen(
                             listOf("All" to 0, "30D" to 30, "90D" to 90, "1Y" to 365).forEach { (label, days) ->
                                 val sel = rangeDays == days
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = if (sel) accentSoft else cs.surfaceSecondary,
                                     modifier = Modifier
                                         .weight(1f)
@@ -413,7 +413,7 @@ fun WeightTrackerScreen(
                                             text = label,
                                             color = if (sel) accent else cs.textSecondary,
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                 }
@@ -437,7 +437,7 @@ fun WeightTrackerScreen(
                                 onValueChange = { quickWeightText = it.filter { ch -> ch.isDigit() || ch == '.' } },
                                 placeholder = { Text("Quick log (kg)", color = cs.textTertiary, fontSize = 13.sp) },
                                 singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedContainerColor = cs.surfacePrimary,
@@ -475,12 +475,12 @@ fun WeightTrackerScreen(
                                         ).show()
                                     }
                                 },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
                                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
                                 modifier = Modifier.height(52.dp)
                             ) {
-                                Text("Log", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text("Log", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }

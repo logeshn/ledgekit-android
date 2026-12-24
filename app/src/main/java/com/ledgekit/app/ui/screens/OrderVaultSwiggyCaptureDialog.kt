@@ -66,7 +66,7 @@ internal fun SwiggyAppCaptureDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = Color(0xFFFC8019))
-                Text("Swiggy App Capture", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("Swiggy App Capture", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
             }
         },
         text = {
@@ -104,7 +104,7 @@ internal fun SwiggyAppCaptureDialog(
                                 text = readyLabel,
                                 color = if (isServiceBound) TactileVelocityTokens.pastelGreenText() else TactileVelocityTokens.pastelAmberText(),
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             TactileFloatingPillBadge(
                                 text = if (captureState.isCapturing) "LIVE" else "$readinessSteps/3 ready",
@@ -124,7 +124,7 @@ internal fun SwiggyAppCaptureDialog(
 
                 if (isServiceEnabled && !isServiceBound) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = LedgeKitDesign.colors.background,
                         border = BorderStroke(0.8.dp, Color(0xFFF59E0B).copy(alpha = 0.6f)),
                         modifier = Modifier.fillMaxWidth()
@@ -158,7 +158,7 @@ internal fun SwiggyAppCaptureDialog(
 
                 if (!isServiceEnabled) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = LedgeKitDesign.colors.background,
                         border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
@@ -209,7 +209,7 @@ internal fun SwiggyAppCaptureDialog(
                         containerColor = LedgeKitDesign.colors.surfacePrimary,
                         titleContentColor = LedgeKitDesign.colors.textPrimary,
                         textContentColor = LedgeKitDesign.colors.textSecondary,
-                        title = { Text("Accessibility Service Disclosure", fontWeight = FontWeight.Bold) },
+                        title = { Text("Accessibility Service Disclosure", fontWeight = FontWeight.SemiBold) },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
@@ -270,7 +270,7 @@ internal fun SwiggyAppCaptureDialog(
 
                 // Live status box
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = LedgeKitDesign.colors.background,
                     border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                     modifier = Modifier.fillMaxWidth()
@@ -301,7 +301,7 @@ internal fun SwiggyAppCaptureDialog(
                     onClick = { SwiggyCaptureController.stopCapture("Stopped by user") },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
                 ) {
-                    Text("Stop Capture", fontWeight = FontWeight.Bold)
+                    Text("Stop Capture", fontWeight = FontWeight.SemiBold)
                 }
             } else {
                 Button(
@@ -327,7 +327,7 @@ internal fun SwiggyAppCaptureDialog(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFC8019))
                 ) {
-                    Text("Start & Open Swiggy", fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Start & Open Swiggy", fontWeight = FontWeight.SemiBold, color = Color.White)
                 }
             }
         },
@@ -367,7 +367,7 @@ internal fun SwiggyAppCaptureChip(
                 text = if (active) "Swiggy App • $capturedThisSession" else "Swiggy App",
                 color = fetchCs.textPrimary,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
         }
     }
@@ -394,7 +394,7 @@ internal fun SwiggyStatementChip(
                 text = label,
                 color = fetchCs.textPrimary,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
         }
     }

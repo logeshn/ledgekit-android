@@ -101,7 +101,7 @@ fun TactileVerticalStatusTimeline(
     )
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
         modifier = modifier.fillMaxWidth()
@@ -213,7 +213,7 @@ fun TactileVerticalStatusTimeline(
                             text = step.title,
                             color = cs.textPrimary,
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = step.subtitle,
@@ -312,7 +312,7 @@ fun TactileChunkedSquareMeter(
             Box(
                 modifier = Modifier
                     .size(blockSize)
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(RoundedCornerShape(2.dp))
                     .background(color)
             )
         }
@@ -415,7 +415,7 @@ fun TactileCircularProgressRing(
             text = labelOverride ?: "$pctInt%",
             color = labelColor,
             fontSize = if (size >= 60.dp) 15.sp else 12.sp,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.SemiBold,
             style = LedgeKitTextStyles.Caption3.copy(fontFeatureSettings = "tnum"),
             maxLines = 1
         )
@@ -553,7 +553,7 @@ fun TactileAnimatedBreakdownBar(
             text = valueText,
             color = cs.textSecondary,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             style = LedgeKitTextStyles.Caption3.copy(fontFeatureSettings = "tnum"),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -581,7 +581,7 @@ fun TactileExpandableAccordionCard(
         label = "accordionChevron"
     )
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = modifier.fillMaxWidth()

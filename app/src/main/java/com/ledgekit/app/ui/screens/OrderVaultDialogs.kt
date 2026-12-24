@@ -69,7 +69,7 @@ internal fun OrderVaultSyncControlsDialog(
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
-        title = { Text("Sync Controls", fontWeight = FontWeight.Bold) },
+        title = { Text("Sync Controls", fontWeight = FontWeight.SemiBold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
@@ -248,7 +248,7 @@ internal fun OrderVaultConfirmRemoveSyncedDialog(
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
-        title = { Text("Remove Synced OrderVault Entries?", fontWeight = FontWeight.Bold) },
+        title = { Text("Remove Synced OrderVault Entries?", fontWeight = FontWeight.SemiBold) },
         text = {
             Text(
                 "This removes transactions created by OrderVault sync and unlinks manual entries merged in v3.5.15+. Note: manual entries merged in versions prior to v3.5.15 cannot be distinguished from app-created synced rows and will also be removed — back up first if you merged older manual transactions.",

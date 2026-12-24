@@ -68,7 +68,7 @@ internal fun BackupHubSheetHeader(
             Text(
                 text = "Import, Export & Backup",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 color = LedgeKitDesign.colors.textPrimary
             )
             Text(
@@ -165,14 +165,14 @@ internal fun BackupHubContent(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(15.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = primarySoft,
                         modifier = Modifier.size(44.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = initials,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp,
                                 color = primary
                             )
@@ -185,7 +185,7 @@ internal fun BackupHubContent(
                         ) {
                             Text(
                                 text = displayName,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 15.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -225,7 +225,7 @@ internal fun BackupHubContent(
                     Text(
                         text = if (isLocalAccount) "Connect" else "Sign out",
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = if (isLocalAccount) primary else errorColor,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
@@ -239,24 +239,24 @@ internal fun BackupHubContent(
             ) {
                 Button(
                     onClick = onBackupDriveJson,
-                    shape = RoundedCornerShape(15.dp),
+                    shape = RoundedCornerShape(16.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
                     modifier = Modifier.weight(1f),
                     colors = ledgeKitPrimaryButtonColors()
                 ) {
                     Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Sync to Drive", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("Sync to Drive", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
                 FilledTonalButton(
                     onClick = onRequestRestoreDrive,
-                    shape = RoundedCornerShape(15.dp),
+                    shape = RoundedCornerShape(16.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Restore", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("Restore", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
 
@@ -272,7 +272,7 @@ internal fun BackupHubContent(
                     Text(
                         text = "Auto Drive backup",
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Surface(
                         shape = RoundedCornerShape(999.dp),
@@ -300,7 +300,7 @@ internal fun BackupHubContent(
                     }
                 }
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = LedgeKitDesign.colors.surfaceSecondary.copy(alpha = 0.6f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -318,7 +318,7 @@ internal fun BackupHubContent(
                                     SpendAlertManager.setAutoBackupFrequency(ctx, freq)
                                     Toast.makeText(ctx, "Auto Drive backup: ${freq.label}", Toast.LENGTH_SHORT).show()
                                 },
-                                shape = RoundedCornerShape(11.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = if (selected) LedgeKitDesign.colors.surfacePrimary else Color.Transparent,
                                 shadowElevation = if (selected) 1.dp else 0.dp,
                                 modifier = Modifier.weight(1f)
@@ -330,7 +330,7 @@ internal fun BackupHubContent(
                                     Text(
                                         text = freq.label,
                                         fontSize = 12.5.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                         color = if (selected) primary else LedgeKitDesign.colors.textSecondary,
                                         maxLines = 1
                                     )
@@ -360,7 +360,7 @@ internal fun BackupHubContent(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(11.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = if (hasCloudPassphrase) greenColor.copy(alpha = 0.14f) else LedgeKitDesign.colors.surfacePrimary,
                             modifier = Modifier.size(34.dp)
                         ) {
@@ -377,7 +377,7 @@ internal fun BackupHubContent(
                             Text(
                                 text = if (hasCloudPassphrase) "Cloud encryption: On" else "Cloud encryption: Off",
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = if (hasCloudPassphrase) greenColor else LedgeKitDesign.colors.textPrimary
                             )
                             Text(
@@ -392,13 +392,13 @@ internal fun BackupHubContent(
                     Spacer(Modifier.width(8.dp))
                     Surface(
                         onClick = onOpenPassphrase,
-                        shape = RoundedCornerShape(11.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = primarySoft
                     ) {
                         Text(
                             text = if (hasCloudPassphrase) "Manage" else "Set",
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = primary,
                             modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                         )
@@ -412,7 +412,7 @@ internal fun BackupHubContent(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.linearGradient(
                     colors = listOf(primary, primary.copy(alpha = 0.84f))
@@ -430,7 +430,7 @@ internal fun BackupHubContent(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = Color.White.copy(alpha = 0.2f),
                 modifier = Modifier.size(44.dp)
             ) {
@@ -447,7 +447,7 @@ internal fun BackupHubContent(
                 Text(
                     text = "Import payment statements",
                     color = Color.White,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 15.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -508,7 +508,7 @@ internal fun BackupHubContent(
                         Text(
                             text = "Monthly PDF report",
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "Printable summary with charts",
@@ -522,7 +522,7 @@ internal fun BackupHubContent(
                     onClick = onOpenStatementExportOptions,
                     colors = ledgeKitTextButtonColors()
                 ) {
-                    Text("Options", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Options", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 }
             }
             Row(
@@ -532,7 +532,7 @@ internal fun BackupHubContent(
                 FilledTonalButton(
                     enabled = !isExportingPdf,
                     onClick = { onExportMonthlyPdf(YearMonth.now(), state.transactions) },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
@@ -540,7 +540,7 @@ internal fun BackupHubContent(
                     Text(
                         text = if (isExportingPdf) "Exporting…" else "This month",
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
                 }
@@ -548,7 +548,7 @@ internal fun BackupHubContent(
                     onClick = {
                         if (!isExportingPdf) onExportMonthlyPdf(YearMonth.now().minusMonths(1), state.transactions)
                     },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = LedgeKitDesign.colors.surfaceSecondary.copy(alpha = 0.65f),
                     modifier = Modifier
                         .weight(1f)
@@ -558,7 +558,7 @@ internal fun BackupHubContent(
                         Text(
                             text = "Last month",
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = LedgeKitDesign.colors.textPrimary,
                             maxLines = 1
                         )
@@ -579,7 +579,7 @@ internal fun BackupHubContent(
             Text(
                 text = "Local files & migration",
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = LedgeKitDesign.colors.textSecondary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
             )
@@ -640,7 +640,7 @@ private fun LocalBackupRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -656,26 +656,26 @@ private fun LocalBackupRow(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Surface(
                 onClick = onLeftClick,
-                shape = RoundedCornerShape(11.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = if (leftPrimary) primary else LedgeKitDesign.colors.surfaceSecondary.copy(alpha = 0.7f)
             ) {
                 Text(
                     text = leftLabel,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = if (leftPrimary) Color.White else LedgeKitDesign.colors.textPrimary,
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                 )
             }
             Surface(
                 onClick = onRightClick,
-                shape = RoundedCornerShape(11.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = primarySoft
             ) {
                 Text(
                     text = rightLabel,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = primary,
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                 )

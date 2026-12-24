@@ -197,7 +197,7 @@ fun OnboardingScreen(
                         Text(
                             text = "Welcome to LedgeKit",
                             style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center
                         )
                         Spacer(Modifier.height(8.dp))
@@ -212,7 +212,7 @@ fun OnboardingScreen(
                         Spacer(Modifier.height(26.dp))
 
                         Card(
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary),
                             border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary.copy(alpha = 0.5f)),
                             modifier = Modifier.fillMaxWidth()
@@ -224,7 +224,7 @@ fun OnboardingScreen(
                                 Text(
                                     text = "What should we call you?",
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 OutlinedTextField(
                                     value = nameInput,
@@ -244,7 +244,7 @@ fun OnboardingScreen(
                                             currentStep = 1
                                         }
                                     ),
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = ledgeKitOutlinedTextFieldColors()
                                 )
@@ -282,7 +282,7 @@ fun OnboardingScreen(
                         Box(
                             modifier = Modifier
                                 .size(76.dp)
-                                .clip(RoundedCornerShape(22.dp))
+                                .clip(RoundedCornerShape(24.dp))
                                 .background(page.accent.copy(alpha = 0.16f)),
                             contentAlignment = Alignment.Center
                         ) {
@@ -300,14 +300,14 @@ fun OnboardingScreen(
                             text = page.badge,
                             color = page.accent,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.SemiBold,
                             letterSpacing = 1.2.sp
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = page.title,
                             style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center
                         )
                         Spacer(Modifier.height(8.dp))
@@ -348,7 +348,7 @@ fun OnboardingScreen(
                                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Text(
                                                 text = item.title,
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.SemiBold,
                                                 fontSize = 14.sp
                                             )
                                             Text(
@@ -417,7 +417,7 @@ fun OnboardingScreen(
                                 currentStep < totalSteps - 1 -> "Next"
                                 else -> "Start Using LedgeKit"
                             },
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1
                         )
                     }

@@ -40,11 +40,11 @@ internal fun SettingsFeatureModulesCard(
     onWeightEnabledChange: (Boolean) -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfacePrimary)
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Feature Modules & Kill Switches", fontWeight = FontWeight.Bold)
+            Text("Feature Modules & Kill Switches", fontWeight = FontWeight.SemiBold)
             val incomeTrackingEnabled by FeatureFlagsStore.incomeTrackingFlow(ctx).collectAsState()
             Row(
                 modifier = Modifier.fillMaxWidth(),

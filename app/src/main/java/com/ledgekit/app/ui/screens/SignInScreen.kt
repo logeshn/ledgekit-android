@@ -66,7 +66,7 @@ fun SignInScreen(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(84.dp)
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(24.dp))
                 )
             }
 
@@ -113,7 +113,7 @@ fun SignInScreen(
                         horizontalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S100)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = TactileVelocityTokens.skyInnerCardBg()
                         ) {
                             Box(

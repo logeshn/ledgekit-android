@@ -167,7 +167,7 @@ internal fun CreateSplitGroupDialog(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(primary.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -176,7 +176,7 @@ internal fun CreateSplitGroupDialog(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Create Split Group",
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 18.sp,
                         color = LedgeKitDesign.colors.textPrimary,
                         maxLines = 1,
@@ -269,7 +269,7 @@ internal fun CreateSplitGroupDialog(
                     onValueChange = { name = it },
                     placeholder = { Text(selectedPreset.placeholder) },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     trailingIcon = {
                         if (name.isNotEmpty()) {
                             IconButton(onClick = { name = "" }) {
@@ -335,7 +335,7 @@ internal fun CreateSplitGroupDialog(
                                     Text(
                                         text = person.trim().firstOrNull()?.uppercase() ?: "?",
                                         fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = Color.White
                                     )
                                 }
@@ -372,7 +372,7 @@ internal fun CreateSplitGroupDialog(
                         onValueChange = { newPersonName = it },
                         placeholder = { Text("Add person name") },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { addPersonNow() }),
                         modifier = Modifier.weight(1f),
@@ -380,7 +380,7 @@ internal fun CreateSplitGroupDialog(
                     )
                     FilledTonalButton(
                         onClick = { addPersonNow() },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = primary.copy(alpha = 0.14f),
                             contentColor = primary
@@ -389,7 +389,7 @@ internal fun CreateSplitGroupDialog(
                     ) {
                         Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("Add", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        Text("Add", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -418,7 +418,7 @@ internal fun CreateSplitGroupDialog(
                     onValueChange = { upiId = it },
                     placeholder = { Text("name@okicici") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     colors = ledgeKitOutlinedTextFieldColors()
                 )
@@ -461,14 +461,14 @@ internal fun CreateSplitGroupDialog(
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),
                     colors = ledgeKitOutlinedButtonColors()
                 ) {
-                    Text("Cancel", fontWeight = FontWeight.Bold, color = LedgeKitDesign.colors.textSecondary)
+                    Text("Cancel", fontWeight = FontWeight.SemiBold, color = LedgeKitDesign.colors.textSecondary)
                 }
                 Button(
                     onClick = {
@@ -492,7 +492,7 @@ internal fun CreateSplitGroupDialog(
                         )
                     },
                     enabled = canCreate,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .weight(1.7f)
                         .height(48.dp),
@@ -503,7 +503,7 @@ internal fun CreateSplitGroupDialog(
                     } else {
                         "Create Group"
                     }
-                    Text(label, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    Text(label, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -524,7 +524,7 @@ internal fun AddPersonToGroupDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
-        title = { Text("Add Person", fontWeight = FontWeight.Bold) },
+        title = { Text("Add Person", fontWeight = FontWeight.SemiBold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Add someone new to split expenses with in this group.", color = LedgeKitDesign.colors.textSecondary, fontSize = 12.sp)
@@ -598,7 +598,7 @@ internal fun AddSplitExpenseDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
-        title = { Text("Add Shared Expense", fontWeight = FontWeight.Bold) },
+        title = { Text("Add Shared Expense", fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier
@@ -643,7 +643,7 @@ internal fun AddSplitExpenseDialog(
                 }
                 // Calendar Date Picker row
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = LedgeKitDesign.colors.surfaceSecondary,
                     border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                     modifier = Modifier
@@ -676,7 +676,7 @@ internal fun AddSplitExpenseDialog(
                             text = "Change Date",
                             color = D3Colors.SignalBright,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -697,7 +697,7 @@ internal fun AddSplitExpenseDialog(
                                 text = m,
                                 color = if (sel) Color.White else LedgeKitDesign.colors.textSecondary,
                                 fontSize = 12.sp,
-                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
@@ -713,7 +713,7 @@ internal fun AddSplitExpenseDialog(
                     SplitMode.entries.forEach { mode ->
                         val sel = splitMode == mode
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = if (sel) Color(0xFF10B981) else LedgeKitDesign.colors.surfaceSecondary,
                             border = BorderStroke(1.dp, if (sel) Color(0xFF34D399) else LedgeKitDesign.colors.borderPrimary),
                             modifier = Modifier
@@ -728,7 +728,7 @@ internal fun AddSplitExpenseDialog(
                                     text = mode.label,
                                     color = if (sel) Color(0xFF052E16) else LedgeKitDesign.colors.textSecondary,
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
@@ -756,7 +756,7 @@ internal fun AddSplitExpenseDialog(
                                 text = if (selectedMembers.size == group.members.size) "All selected" else "Select All",
                                 color = D3Colors.SignalBright,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.clickable { selectedMembers = group.members.toSet() }
                             )
                         }
@@ -764,7 +764,7 @@ internal fun AddSplitExpenseDialog(
                             group.members.forEach { m ->
                                 val sel = m in selectedMembers
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = if (sel) Color(0xFF10B981).copy(alpha = 0.14f) else LedgeKitDesign.colors.surfaceSecondary,
                                     border = BorderStroke(1.dp, if (sel) Color(0xFF10B981) else LedgeKitDesign.colors.borderPrimary),
                                     modifier = Modifier
@@ -801,7 +801,7 @@ internal fun AddSplitExpenseDialog(
                                             text = if (sel) "$currencySymbol${String.format(Locale.US, "%.0f", share)}" else "Skipped",
                                             color = if (sel) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textSecondary,
                                             fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                 }
@@ -821,13 +821,13 @@ internal fun AddSplitExpenseDialog(
                                 text = "Assigned $currencySymbol${String.format(Locale.US, "%.0f", assigned)} / $currencySymbol${String.format(Locale.US, "%.0f", totalAmount)}",
                                 color = if (abs(remaining) <= 0.5 && totalAmount > 0.0) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textWarning,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = if (abs(remaining) <= 0.5) "✓ Balanced" else "Left: $currencySymbol${String.format(Locale.US, "%.0f", remaining)}",
                                 color = if (abs(remaining) <= 0.5) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textError,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -868,13 +868,13 @@ internal fun AddSplitExpenseDialog(
                                 text = "Total: ${String.format(Locale.US, "%.1f", totalPct)}%",
                                 color = if (abs(remPct) <= 0.5) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textWarning,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = if (abs(remPct) <= 0.5) "✓ 100% matched" else "${String.format(Locale.US, "%.1f", remPct)}% left",
                                 color = if (abs(remPct) <= 0.5) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textError,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1021,7 +1021,7 @@ internal fun SettleTransferDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
-        title = { Text("Settle $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)}", fontWeight = FontWeight.Bold) },
+        title = { Text("Settle $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)}", fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier
@@ -1062,7 +1062,7 @@ internal fun SettleTransferDialog(
                                         text = w.name,
                                         color = if (sel) Color(0xFF052E16) else LedgeKitDesign.colors.textSecondary,
                                         fontSize = 11.sp,
-                                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                                        fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                     )
                                 }
@@ -1110,7 +1110,7 @@ internal fun ShareSplitDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
-        title = { Text("Share '${group.name}'", fontWeight = FontWeight.Bold) },
+        title = { Text("Share '${group.name}'", fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier
@@ -1181,7 +1181,7 @@ internal fun ShareSplitDialog(
                             else -> "Enable & Copy Live Auto-Update Link"
                         },
                         color = Color.White,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
 
@@ -1215,7 +1215,7 @@ internal fun ShareSplitDialog(
                     Text(
                         text = if (liveShareUrl != null) "Share WhatsApp Summary + Live Link" else "Share WhatsApp Summary + Link",
                         color = Color(0xFF052E16),
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
 
@@ -1285,7 +1285,7 @@ internal fun ImportSplitLinkDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
-        title = { Text("Import Split Link", fontWeight = FontWeight.Bold) },
+        title = { Text("Import Split Link", fontWeight = FontWeight.SemiBold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(

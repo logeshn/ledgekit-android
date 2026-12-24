@@ -175,7 +175,7 @@ internal fun StatementMultiTagSection(
                                 text = "#$tag",
                                 color = cs.textInfo,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Icon(
                                 Icons.Default.Close,
@@ -199,12 +199,12 @@ internal fun StatementMultiTagSection(
                 onValueChange = { tagInput = it },
                 placeholder = { Text("Add tags (e.g. karur, friends)", fontSize = 13.sp) },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.weight(1f),
                 colors = ledgeKitOutlinedTextFieldColors()
             )
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = if (tagInput.isNotBlank()) cs.actionPrimary else cs.surfaceSecondary,
                 modifier = Modifier
                     .size(48.dp)
@@ -346,7 +346,7 @@ internal fun SplitStatementItemDialog(
                         text = "Split transaction",
                         color = cs.textPrimary,
                         fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = item.editedTitle,
@@ -363,7 +363,7 @@ internal fun SplitStatementItemDialog(
                     Text(
                         text = Money.format(Money.fromPaise(totalPaise), currencySymbol),
                         color = cs.textInfo,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
@@ -379,7 +379,7 @@ internal fun SplitStatementItemDialog(
                 else -> cs.textWarning
             }
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = statusColor.copy(alpha = 0.12f),
                 border = BorderStroke(1.dp, statusColor.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
@@ -397,11 +397,11 @@ internal fun SplitStatementItemDialog(
                         },
                         color = statusColor,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = ::splitEqually, colors = ledgeKitTextButtonColors()) {
-                        Text("Split Equally", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Split Equally", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -438,7 +438,7 @@ internal fun SplitStatementItemDialog(
                                     text = "Split #${idx + 1}",
                                     color = cs.textInfo,
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 if (legs.size > 2) {
                                     IconButton(
@@ -510,7 +510,7 @@ internal fun SplitStatementItemDialog(
                                         val sugCat = categoryById[sug.categoryId]
                                         val sugParent = sugCat?.parentCategoryId?.let { categoryById[it]?.name }
                                         Surface(
-                                            shape = RoundedCornerShape(10.dp),
+                                            shape = RoundedCornerShape(8.dp),
                                             color = cs.actionPrimary.copy(alpha = 0.10f),
                                             border = BorderStroke(1.dp, cs.actionPrimary.copy(alpha = 0.35f)),
                                             modifier = Modifier.clickable {
@@ -594,7 +594,7 @@ internal fun SplitStatementItemDialog(
                                         text = if (isCatOpen) "Done" else "Change",
                                         color = cs.textInfo,
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
@@ -627,7 +627,7 @@ internal fun SplitStatementItemDialog(
                                             }
                                         },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier.fillMaxWidth(),
                                         colors = ledgeKitOutlinedTextFieldColors()
                                     )
@@ -652,7 +652,7 @@ internal fun SplitStatementItemDialog(
                                         val candParent = candidate.parentCategoryId?.let { categoryById[it]?.name }
                                         val label = if (!candParent.isNullOrBlank()) "$candParent › ${candidate.name}" else candidate.name
                                         Surface(
-                                            shape = RoundedCornerShape(10.dp),
+                                            shape = RoundedCornerShape(8.dp),
                                             color = if (isSel) cs.actionPrimary.copy(alpha = 0.16f) else cs.surfacePrimary,
                                             border = BorderStroke(
                                                 1.dp,
@@ -683,7 +683,7 @@ internal fun SplitStatementItemDialog(
                                                     text = label,
                                                     color = if (isSel) cs.textInfo else cs.textPrimary,
                                                     fontSize = 11.5.sp,
-                                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                                                     maxLines = 1
                                                 )
                                                     }
@@ -729,7 +729,7 @@ internal fun SplitStatementItemDialog(
                                             text = "#$tag",
                                             color = if (active) cs.textInfo else cs.textSecondary,
                                             fontSize = 11.sp,
-                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )
                                     }
@@ -752,7 +752,7 @@ internal fun SplitStatementItemDialog(
                             note = item.editedNote
                         )
                     },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     colors = ledgeKitOutlinedButtonColors()
                 ) {
@@ -799,7 +799,7 @@ internal fun SplitStatementItemDialog(
                 ) {
                     Icon(Icons.Default.CallSplit, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Apply Split (${legs.size})", fontWeight = FontWeight.Bold)
+                    Text("Apply Split (${legs.size})", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -856,7 +856,7 @@ internal fun BulkTagStatementItemsDialog(
                 text = "Tag $selectedCount selected transaction(s)",
                 color = cs.textPrimary,
                 fontSize = 19.sp,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = "Pick one or more #tags to attach to all selected rows before importing.",
@@ -874,12 +874,12 @@ internal fun BulkTagStatementItemsDialog(
                     onValueChange = { customInput = it },
                     placeholder = { Text("New tag(s), e.g. karur, trip", fontSize = 13.sp) },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f),
                     colors = ledgeKitOutlinedTextFieldColors()
                 )
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = if (customInput.isNotBlank()) cs.actionPrimary else cs.surfaceSecondary,
                     modifier = Modifier
                         .size(48.dp)
@@ -912,7 +912,7 @@ internal fun BulkTagStatementItemsDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text("#$tag", color = cs.textInfo, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("#$tag", color = cs.textInfo, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 Icon(Icons.Default.Close, contentDescription = null, tint = cs.textInfo, modifier = Modifier.size(13.dp))
                             }
                         }
@@ -939,7 +939,7 @@ internal fun BulkTagStatementItemsDialog(
                             text = if (isSel) "✓ #$tag" else "+ #$tag",
                             color = if (isSel) cs.textInfo else cs.textSecondary,
                             fontSize = 12.sp,
-                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )
                     }
@@ -979,7 +979,7 @@ internal fun BulkTagStatementItemsDialog(
                 ) {
                     Icon(Icons.Default.Tag, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Apply Tags", fontWeight = FontWeight.Bold)
+                    Text("Apply Tags", fontWeight = FontWeight.SemiBold)
                 }
             }
         }

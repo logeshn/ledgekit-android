@@ -181,7 +181,7 @@ internal fun PrototypePillSwitch(
         Box(
             modifier = Modifier
                 .size(width = 52.dp, height = 30.dp)
-                .clip(RoundedCornerShape(15.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(trackColor)
                 .padding(3.dp),
             contentAlignment = Alignment.CenterStart

@@ -144,7 +144,7 @@ internal fun PersonProfileDialog(
                         text = title,
                         color = cs.textPrimary,
                         fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
                 IconButton(onClick = onDismiss) {
@@ -159,7 +159,7 @@ internal fun PersonProfileDialog(
                     onValueChange = { name = it },
                     placeholder = { Text("e.g. Me, Spouse, Mom", color = cs.textTertiary) },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -183,7 +183,7 @@ internal fun PersonProfileDialog(
                                 text = label,
                                 color = if (sel) Color.White else cs.textSecondary,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
                         }
@@ -198,7 +198,7 @@ internal fun PersonProfileDialog(
                     placeholder = { Text("Height in cm (e.g. 172)", color = cs.textTertiary) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -210,7 +210,7 @@ internal fun PersonProfileDialog(
                         placeholder = { Text("Feet (e.g. 5)", color = cs.textTertiary) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = fieldColors,
                         modifier = Modifier.weight(1f)
                     )
@@ -220,7 +220,7 @@ internal fun PersonProfileDialog(
                         placeholder = { Text("Inches (e.g. 8)", color = cs.textTertiary) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = fieldColors,
                         modifier = Modifier.weight(1f)
                     )
@@ -239,7 +239,7 @@ internal fun PersonProfileDialog(
                         placeholder = { Text("Optional", color = cs.textTertiary) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = fieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -255,7 +255,7 @@ internal fun PersonProfileDialog(
                         placeholder = { Text("Opt", color = cs.textTertiary) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = fieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -276,7 +276,7 @@ internal fun PersonProfileDialog(
                                 text = g,
                                 color = if (sel) Color.White else cs.textSecondary,
                                 fontSize = 12.sp,
-                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                             )
                         }
@@ -309,7 +309,7 @@ internal fun PersonProfileDialog(
                         )
                     )
                 },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = accent,
                     contentColor = Color.White
@@ -318,7 +318,7 @@ internal fun PersonProfileDialog(
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Text("Save profile", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Save profile", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
 
             if (canDelete) {
@@ -347,7 +347,7 @@ internal fun WeightStatTile(
 ) {
     val cs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = modifier
@@ -366,7 +366,7 @@ internal fun WeightStatTile(
                 text = valueText,
                 color = cs.textPrimary,
                 fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
         }
     }

@@ -84,7 +84,7 @@ internal fun MoreHubTopBar(
         Text(
             text = "More",
             style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.SemiBold,
             color = cs.textPrimary
         )
         Row(
@@ -114,7 +114,7 @@ internal fun MoreHubTopBar(
                         text = "$securityScore/3 Protected",
                         color = okColor,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -208,7 +208,7 @@ internal fun MoreSpendingHeroCard(
     val statusGreen = Color(0xFF34D399)
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
         color = heroBg,
         border = BorderStroke(1.dp, Color(0x18FFFFFF)),
         modifier = Modifier.fillMaxWidth()
@@ -224,7 +224,7 @@ internal fun MoreSpendingHeroCard(
                         text = "All Spending Summary",
                         color = heroInk,
                         fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Your spending statistics all in one place",
@@ -248,7 +248,7 @@ internal fun MoreSpendingHeroCard(
                             text = "Open",
                             color = Color.White,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
@@ -385,7 +385,7 @@ internal fun MoreSectionHeader(
             text = title,
             color = cs.textPrimary,
             fontSize = 15.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.SemiBold
         )
         if (!hint.isNullOrBlank()) {
             Text(
@@ -430,7 +430,7 @@ internal fun MoreShortcutDock(items: List<MoreShortcutItem>) {
                                 Box(
                                     modifier = Modifier
                                         .size(36.dp)
-                                        .clip(RoundedCornerShape(11.dp))
+                                        .clip(RoundedCornerShape(12.dp))
                                         .background(primary.copy(alpha = if (cs.isDark) 0.20f else 0.11f)),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -476,7 +476,7 @@ internal fun MoreShortcutDock(items: List<MoreShortcutItem>) {
                                         color = cs.background,
                                         fontSize = 9.sp,
                                         lineHeight = 11.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         softWrap = false,
                                         textAlign = TextAlign.Center
@@ -498,7 +498,7 @@ internal fun MoreShortcutDock(items: List<MoreShortcutItem>) {
 internal fun MoreGroupedListCard(rows: List<MoreListRowItem>) {
     val cs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = Modifier.fillMaxWidth()

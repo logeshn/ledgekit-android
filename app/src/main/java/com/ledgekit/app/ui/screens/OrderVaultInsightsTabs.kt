@@ -155,7 +155,7 @@ internal fun LazyListScope.itemsTreeTab(
                                 grp.groupName,
                                 color = LedgeKitDesign.colors.textPrimary,
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -168,7 +168,7 @@ internal fun LazyListScope.itemsTreeTab(
                     }
                     Spacer(Modifier.width(8.dp))
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(formatINR(grp.estimatedSpend), color = grp.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(formatINR(grp.estimatedSpend), color = grp.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         Icon(
                             imageVector = if (isTreeOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                             contentDescription = null,
@@ -222,7 +222,7 @@ internal fun LazyListScope.itemsTreeTab(
                             val subOpen = expandedKey == sub.id
                             val subPct = if (grp.estimatedSpend > 0) ((sub.estimatedSpend / grp.estimatedSpend) * 100.0).roundToInt() else 0
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 color = LedgeKitDesign.colors.surfacePrimary,
                                 border = BorderStroke(if (subOpen) 1.dp else 0.5.dp, if (subOpen) grp.accent else LedgeKitDesign.colors.borderPrimary),
                                 modifier = Modifier.fillMaxWidth().clickable {
@@ -251,7 +251,7 @@ internal fun LazyListScope.itemsTreeTab(
                                             )
                                         }
                                         Spacer(Modifier.width(8.dp))
-                                        Text(formatINR(sub.estimatedSpend), color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text(formatINR(sub.estimatedSpend), color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                     if (subOpen) {
                                         YearlyStatsDrillDownCard("${sub.name} • Yearly Breakdown", sub.orders) { onExpandedKeyChange(null) }
@@ -262,7 +262,7 @@ internal fun LazyListScope.itemsTreeTab(
 
                         if (grp.subItems.size > 15 && query.isBlank()) {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 color = LedgeKitDesign.colors.surfaceSecondary,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -324,7 +324,7 @@ internal fun LazyListScope.dishInflationTab(
                 ) {
                     Column(Modifier.padding(11.dp)) {
                         Text("Tracked Dishes", color = LedgeKitDesign.colors.textSecondary, fontSize = 10.sp)
-                        Text("${inflationStats.size}", color = LedgeKitDesign.colors.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("${inflationStats.size}", color = LedgeKitDesign.colors.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Surface(
@@ -340,7 +340,7 @@ internal fun LazyListScope.dishInflationTab(
                             "$sign${avgPct.roundToInt()}%",
                             color = if (avgPct > 1.0) LedgeKitDesign.colors.textError else if (avgPct < -1.0) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textPrimary,
                             fontSize = 17.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -357,7 +357,7 @@ internal fun LazyListScope.dishInflationTab(
                                 "+${topHike.pctChange.roundToInt()}%",
                                 color = LedgeKitDesign.colors.textError,
                                 fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 topHike.dishName,
@@ -381,7 +381,7 @@ internal fun LazyListScope.dishInflationTab(
     if (filteredInf.isEmpty()) {
         item {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = LedgeKitDesign.colors.surfacePrimary,
                 border = BorderStroke(0.8.dp, LedgeKitDesign.colors.borderPrimary),
                 modifier = Modifier.fillMaxWidth()
@@ -412,7 +412,7 @@ internal fun LazyListScope.dishInflationTab(
                 else -> "0%"
             }
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = LedgeKitDesign.colors.surfacePrimary,
                 border = BorderStroke(if (isOpen) 1.dp else 0.7.dp, if (isOpen) badgeColor else LedgeKitDesign.colors.borderPrimary),
                 modifier = Modifier
@@ -430,7 +430,7 @@ internal fun LazyListScope.dishInflationTab(
                                 text = stat.dishName,
                                 color = LedgeKitDesign.colors.textPrimary,
                                 fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -452,7 +452,7 @@ internal fun LazyListScope.dishInflationTab(
                                 text = pctText,
                                 color = if (stat.pctChange >= 1.0) LedgeKitDesign.colors.textError else if (stat.pctChange <= -1.0) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textPrimary,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
@@ -473,7 +473,7 @@ internal fun LazyListScope.dishInflationTab(
                             text = "$deltaSign${formatINR(kotlin.math.abs(stat.deltaRupees))}",
                             color = badgeColor,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                     if (isOpen) {
@@ -586,14 +586,14 @@ internal fun LazyListScope.orderVaultWrappedTab(
                                 text = "LEDGEKIT ORDERVAULT",
                                 color = LedgeKitDesign.colors.textSuccess,
                                 fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 1.4.sp
                             )
                             Text(
                                 text = periodLabel,
                                 color = LedgeKitDesign.colors.textPrimary,
                                 fontSize = 22.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                         Surface(
@@ -605,7 +605,7 @@ internal fun LazyListScope.orderVaultWrappedTab(
                                 text = foodiePersona,
                                 color = LedgeKitDesign.colors.textSuccess,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
@@ -614,24 +614,24 @@ internal fun LazyListScope.orderVaultWrappedTab(
                     // Hero spend + orders row
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = LedgeKitDesign.colors.surfaceSecondary,
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(Modifier.padding(12.dp)) {
-                                Text("TOTAL SPENT", color = LedgeKitDesign.colors.textInfo, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text(formatINR(wrappedTotal), color = LedgeKitDesign.colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("TOTAL SPENT", color = LedgeKitDesign.colors.textInfo, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                Text(formatINR(wrappedTotal), color = LedgeKitDesign.colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                                 Text("Avg ${formatINR(wrappedAvg)} / order", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                             }
                         }
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = LedgeKitDesign.colors.surfaceSecondary,
                             modifier = Modifier.weight(0.75f)
                         ) {
                             Column(Modifier.padding(12.dp)) {
-                                Text("ORDERS", color = LedgeKitDesign.colors.textSuccess, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text("${wrappedOrders.size}", color = LedgeKitDesign.colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("ORDERS", color = LedgeKitDesign.colors.textSuccess, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                Text("${wrappedOrders.size}", color = LedgeKitDesign.colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                                 Text(topPlatform?.let { "${it.key} #1" } ?: "—", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -685,7 +685,7 @@ internal fun LazyListScope.orderVaultWrappedTab(
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null, tint = Color(0xFF052E16), modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Save Wrapped PNG to Gallery", color = Color(0xFF052E16), fontWeight = FontWeight.ExtraBold)
+                        Text("Save Wrapped PNG to Gallery", color = Color(0xFF052E16), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

@@ -118,7 +118,7 @@ internal fun AddTransactionReceiptPreviewDialog(
                     Text(
                         text = "Receipt Preview",
                         color = sheetCs.textPrimary,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp
                     )
                     IconButton(onClick = onDismiss) {
@@ -195,7 +195,7 @@ internal fun AddTransactionStepSheetsOverlay(
         contentAlignment = Alignment.BottomCenter
     ) {
         Surface(
-            shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             color = sheetDark,
             modifier = Modifier
                 .fillMaxWidth()
@@ -225,7 +225,7 @@ internal fun AddTransactionStepSheetsOverlay(
                                 "Enter Title",
                                 color = sheetCs.textPrimary,
                                 fontSize = 24.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                fontWeight = FontWeight.SemiBold
                             )
                             IconButton(onClick = onOpenDatePicker) {
                                 Icon(
@@ -247,7 +247,7 @@ internal fun AddTransactionStepSheetsOverlay(
                                         Icon(Icons.Default.Close, contentDescription = "Clear", tint = sheetCs.textSecondary)
                                     }
                                 } else {
-                                    Text("T", color = sheetCs.textSecondary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    Text("T", color = sheetCs.textSecondary, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                                 }
                             },
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -316,14 +316,14 @@ internal fun AddTransactionStepSheetsOverlay(
                                 containerColor = pillAccent,
                                 contentColor = pillAccentText
                             ),
-                            shape = RoundedCornerShape(26.dp),
+                            shape = RoundedCornerShape(24.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(52.dp)
                         ) {
                             Text(
                                 nextLabel,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 15.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -367,11 +367,11 @@ internal fun AddTransactionStepSheetsOverlay(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Select Category", color = sheetCs.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Select Category", color = sheetCs.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                             TextButton(onClick = {
                                 onStepChange(if (amtVal <= 0.0) CashewAddStep.ENTER_AMOUNT else CashewAddStep.FULL_FORM)
                             }, colors = ledgeKitTextButtonColors()) {
-                                Text("Done", color = pillAccent, fontWeight = FontWeight.Bold)
+                                Text("Done", color = pillAccent, fontWeight = FontWeight.SemiBold)
                             }
                         }
 
@@ -389,7 +389,7 @@ internal fun AddTransactionStepSheetsOverlay(
                                 focusedTextColor = sheetCs.textPrimary,
                                 unfocusedTextColor = sheetCs.textPrimary
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -511,12 +511,12 @@ internal fun AddTransactionStepSheetsOverlay(
                                 containerColor = pillAccent,
                                 contentColor = pillAccentText
                             ),
-                            shape = RoundedCornerShape(26.dp),
+                            shape = RoundedCornerShape(24.dp),
                             modifier = Modifier.fillMaxWidth().height(50.dp)
                         ) {
                             Text(
                                 if (amtVal <= 0.0) "Next • Enter Amount" else "Confirm Category",
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -557,7 +557,7 @@ internal fun AddTransactionStepSheetsOverlay(
                                 "Enter Amount",
                                 color = sheetCs.textPrimary,
                                 fontSize = 24.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                fontWeight = FontWeight.SemiBold
                             )
                             TextButton(onClick = { onStepChange(CashewAddStep.ENTER_TITLE) }, colors = ledgeKitTextButtonColors()) {
                                 Text(
@@ -590,7 +590,7 @@ internal fun AddTransactionStepSheetsOverlay(
                                 text = liveResultText,
                                 color = if (liveResultText == "—") LedgeKitDesign.colors.textError else sheetCs.textPrimary,
                                 fontSize = resultFontSize,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.End,
                                 maxLines = 1,
                                 softWrap = false,
@@ -626,7 +626,7 @@ internal fun AddTransactionStepSheetsOverlay(
                             listOf(".", "0", "⌫", "+")
                         )
                         Surface(
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = cardDark,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -645,7 +645,7 @@ internal fun AddTransactionStepSheetsOverlay(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .height(54.dp)
-                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .clip(RoundedCornerShape(12.dp))
                                                     .combinedClickable(
                                                         onClick = {
                                                             amountError = null
@@ -705,12 +705,12 @@ internal fun AddTransactionStepSheetsOverlay(
                                 containerColor = pillAccent,
                                 contentColor = pillAccentText
                             ),
-                            shape = RoundedCornerShape(26.dp),
+                            shape = RoundedCornerShape(24.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(52.dp)
                         ) {
-                            Text("Set Amount", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("Set Amount", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                         }
                     }
                 }

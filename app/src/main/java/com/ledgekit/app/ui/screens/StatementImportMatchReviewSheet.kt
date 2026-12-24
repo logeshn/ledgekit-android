@@ -143,7 +143,7 @@ internal fun StatementImportMatchReviewSheet(
                                 "Review Possible Match"
                             },
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = cs.textPrimary
                         )
                         Text(
@@ -195,7 +195,7 @@ internal fun StatementImportMatchReviewSheet(
             // Optional amount update toggle when near-match (±₹10)
             if (diffPaise != 0L) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = cs.surfaceSecondary,
                     border = BorderStroke(0.8.dp, cs.borderTertiary),
                     modifier = Modifier
@@ -234,7 +234,7 @@ internal fun StatementImportMatchReviewSheet(
             // Primary Action: Merge
             Button(
                 onClick = { onMerge(useIncomingAmount) },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
@@ -242,7 +242,7 @@ internal fun StatementImportMatchReviewSheet(
             ) {
                 Icon(Icons.Default.MergeType, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Merge into Existing", fontWeight = FontWeight.Bold)
+                Text("Merge into Existing", fontWeight = FontWeight.SemiBold)
             }
 
             // Secondary Actions: Add New & Ignore New
@@ -252,7 +252,7 @@ internal fun StatementImportMatchReviewSheet(
             ) {
                 OutlinedButton(
                     onClick = onAddNew,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, LedgeKitDesign.colors.actionPrimary.copy(alpha = 0.45f)),
                     modifier = Modifier
                         .weight(1f)
@@ -265,7 +265,7 @@ internal fun StatementImportMatchReviewSheet(
                 }
                 OutlinedButton(
                     onClick = onIgnoreNew,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, cs.textError.copy(alpha = 0.45f)),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.textError),
                     modifier = Modifier
@@ -310,7 +310,7 @@ private fun MatchComparisonCard(
                 Text(
                     text = badgeText,
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = badgeTint,
                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                 )
@@ -323,7 +323,7 @@ private fun MatchComparisonCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title.ifBlank { "Untitled" },
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
                         color = cs.textPrimary,
                         maxLines = 2,
@@ -338,7 +338,7 @@ private fun MatchComparisonCard(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = amountText,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 15.sp,
                     color = amountColor
                 )

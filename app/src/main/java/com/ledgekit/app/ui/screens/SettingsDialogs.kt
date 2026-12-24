@@ -84,7 +84,7 @@ internal fun SettingsEditDataSheet(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text("Edit Data", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+            Text("Edit Data", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 EditDataGridTile(Icons.Default.AccountBalanceWallet, "Accounts", Modifier.weight(1f)) {
                     onSelectSection(EditDataSection.ACCOUNTS)
@@ -131,7 +131,7 @@ internal fun SettingsQuickDrawerSheet(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             if (transactions.isEmpty()) {
                 Text("No entries found here yet.", style = MaterialTheme.typography.bodySmall, color = LedgeKitDesign.colors.textSecondary)
             } else {
@@ -159,7 +159,7 @@ internal fun SettingsQuickDrawerSheet(
                                 Box(
                                     modifier = Modifier
                                         .size(38.dp)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(RoundedCornerShape(8.dp))
                                         .background(catColor.copy(alpha = 0.14f)),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -187,7 +187,7 @@ internal fun SettingsQuickDrawerSheet(
                                     if (!tx.isPaid) {
                                         TextButton(onClick = { onMarkTxPaid(tx) }, colors = ledgeKitTextButtonColors()) { Text("Pay", fontSize = 11.sp) }
                                     }
-                                    Text(formatINR(tx.amount), fontWeight = FontWeight.Bold, color = cs.textPrimary)
+                                    Text(formatINR(tx.amount), fontWeight = FontWeight.SemiBold, color = cs.textPrimary)
                                 }
                             }
                         }
@@ -215,7 +215,7 @@ internal fun SettingsEditNameDialog(
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
         onDismissRequest = onDismiss,
-        title = { Text("Your Display Name", fontWeight = FontWeight.Bold) },
+        title = { Text("Your Display Name", fontWeight = FontWeight.SemiBold) },
         text = {
             OutlinedTextField(
                 value = draftName,
@@ -303,7 +303,7 @@ internal fun SettingsCurrencyPickerDialog(
                 items(FxRateStore.SUPPORTED_CURRENCIES, key = { it.code }) { cur ->
                     val selected = cur.code == displayCurrencyCode
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = if (selected) LedgeKitDesign.colors.surfacePrimarySubtle else Color.Transparent,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -318,9 +318,9 @@ internal fun SettingsCurrencyPickerDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("${cur.code} (${cur.symbol}) • ${cur.name}", fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, fontSize = 13.sp)
+                            Text("${cur.code} (${cur.symbol}) • ${cur.name}", fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, fontSize = 13.sp)
                             if (selected) {
-                                Text("Active", color = LedgeKitDesign.colors.actionPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Active", color = LedgeKitDesign.colors.actionPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }

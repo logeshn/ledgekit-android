@@ -71,7 +71,7 @@ internal fun SpendingHeatmapCard(
                         text = "Spending Heatmap",
                         color = cs.textPrimary,
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "$monthLabel • ${heatmap.activeDays} active days • Avg ${formatINR(Money.fromPaise(heatmap.averageActiveDayPaise), currencySymbol)}/day",
@@ -131,7 +131,7 @@ internal fun SpendingHeatmapCard(
                                             text = cell.dayOfMonth.toString(),
                                             color = if (cell.spentPaise > 0L && cell.intensity >= 0.45f) Color.White else cs.textPrimary,
                                             fontSize = 11.sp,
-                                            fontWeight = if (cell.spentPaise > 0L) FontWeight.Bold else FontWeight.Normal
+                                            fontWeight = if (cell.spentPaise > 0L) FontWeight.SemiBold else FontWeight.Normal
                                         )
                                     }
                                 }
@@ -163,7 +163,7 @@ internal fun SpendingHeatmapCard(
                                 text = formatINR(Money.fromPaise(cell.spentPaise), currencySymbol),
                                 color = if (cell.spentPaise > 0L) Color(0xFFEF4444) else cs.textSecondary,
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -208,7 +208,7 @@ internal fun MonthOverMonthComparisonCard(
                         text = "$curLabel vs $prevLabel",
                         color = cs.textPrimary,
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Biggest month-over-month shifts",
@@ -277,7 +277,7 @@ internal fun MonthOverMonthComparisonCard(
                             text = "$sign${formatINR(Money.fromPaise(abs(row.deltaPaise)), currencySymbol)}$pctStr",
                             color = deltaColor,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -306,7 +306,7 @@ internal fun TagSpendBreakdownCard(
                     text = "Spend by Tag",
                     color = cs.textPrimary,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "${items.size} active #tags in this period",
@@ -333,7 +333,7 @@ internal fun TagSpendBreakdownCard(
                             text = "${formatINR(Money.fromPaise(item.totalPaise), currencySymbol)} • ${item.sharePercent.toInt()}%",
                             color = cs.textSecondary,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                     LinearProgressIndicator(

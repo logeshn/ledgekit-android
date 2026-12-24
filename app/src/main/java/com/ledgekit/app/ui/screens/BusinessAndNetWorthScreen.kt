@@ -127,7 +127,7 @@ fun BusinessAndNetWorthScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.screen_business_net_worth), fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.screen_business_net_worth), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -185,7 +185,7 @@ fun BusinessAndNetWorthScreen(
                             Text(
                                 text = "NET WORTH • ${netWorth.walletRows.size} ACCOUNTS",
                                 fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = heroMuted
                             )
                             LedgeKitAnimatedAmount(
@@ -250,11 +250,11 @@ fun BusinessAndNetWorthScreen(
                         HorizontalDivider(color = TactileVelocityTokens.skyHeroBorder())
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Lent (Receivables)", color = heroMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            Text(AskLedgeKitEngine.formatMoney(netWorth.lentReceivablesPaise, netWorth.currencySymbol), color = bnCs.textSuccess, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(AskLedgeKitEngine.formatMoney(netWorth.lentReceivablesPaise, netWorth.currencySymbol), color = bnCs.textSuccess, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Borrowed (Payables)", color = heroMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            Text(AskLedgeKitEngine.formatMoney(netWorth.borrowedPayablesPaise, netWorth.currencySymbol), color = bnCs.textError, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(AskLedgeKitEngine.formatMoney(netWorth.borrowedPayablesPaise, netWorth.currencySymbol), color = bnCs.textError, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     if (netWorth.walletRows.isNotEmpty()) {
@@ -271,7 +271,7 @@ fun BusinessAndNetWorthScreen(
                                     text = AskLedgeKitEngine.formatMoney(row.balancePaise, row.wallet.currencySymbol),
                                     color = if (row.isLiability) bnCs.textError else heroInk,
                                     fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
@@ -282,7 +282,7 @@ fun BusinessAndNetWorthScreen(
             // 2. Daily Business Closing Card
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = LedgeKitDesign.colors.surfaceSecondary.copy(alpha = 0.55f)
                 )
@@ -300,7 +300,7 @@ fun BusinessAndNetWorthScreen(
                     Text(
                         text = AskLedgeKitEngine.formatMoney(dailyClosing.netProfitPaise, dailyClosing.currencySymbol),
                         style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.SemiBold,
                         color = if (dailyClosing.netProfitPaise >= 0L) LedgeKitDesign.colors.textSuccess else Color(0xFFFB7185)
                     )
                     MetricRow(
@@ -335,7 +335,7 @@ fun BusinessAndNetWorthScreen(
             // 3. Monthly Business P&L Statement Card
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = LedgeKitDesign.colors.surfaceSecondary.copy(alpha = 0.55f)
                 )
@@ -386,7 +386,7 @@ fun BusinessAndNetWorthScreen(
 
             // Customer / Supplier Khata Ledger
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfaceSecondary),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -399,7 +399,7 @@ fun BusinessAndNetWorthScreen(
                         Text(
                             text = "Customer & Supplier Khata",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         TextButton(onClick = { showAddKhataDialog = true }, colors = ledgeKitTextButtonColors()) { Text("+ Entry") }
                     }
@@ -437,7 +437,7 @@ fun BusinessAndNetWorthScreen(
                                 Text(
                                     text = AskLedgeKitEngine.formatMoney(entry.balancePaise, monthlyPnL.currencySymbol),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = if (entry.balancePaise >= 0L) LedgeKitDesign.colors.textSuccess else Color(0xFFFB7185)
                                 )
                                 IconButton(
@@ -465,7 +465,7 @@ fun BusinessAndNetWorthScreen(
 
             // Business Inventory Stock Tracker
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfaceSecondary),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -478,7 +478,7 @@ fun BusinessAndNetWorthScreen(
                         Text(
                             text = "Inventory Stock Tracker",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         TextButton(onClick = { showAddInventoryDialog = true }, colors = ledgeKitTextButtonColors()) { Text("+ Item") }
                     }
@@ -519,7 +519,7 @@ fun BusinessAndNetWorthScreen(
                                 Text(
                                     text = AskLedgeKitEngine.formatMoney(item.stockValuePaise, monthlyPnL.currencySymbol),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = if (item.isLowStock) Color(0xFFF59E0B) else LedgeKitDesign.colors.textPrimary
                                 )
                                 IconButton(

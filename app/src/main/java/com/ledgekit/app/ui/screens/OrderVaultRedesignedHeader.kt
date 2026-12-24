@@ -79,7 +79,7 @@ internal fun OrderVaultTopWorkspaceBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = cs.surfaceSecondary,
                 border = BorderStroke(1.dp, cs.borderPrimary),
                 modifier = Modifier
@@ -100,7 +100,7 @@ internal fun OrderVaultTopWorkspaceBar(
                 Text(
                     text = "OrderVault",
                     color = cs.textPrimary,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 16.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -132,7 +132,7 @@ internal fun OrderVaultTopWorkspaceBar(
                     text = "$loggedInVendorsCount/${VaultPlatform.entries.size}",
                     color = if (loggedInVendorsCount > 0) successText else cs.textSecondary,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
@@ -152,7 +152,7 @@ internal fun OrderVaultTopWorkspaceBar(
                     text = if (pendingSyncCount > 0) "$pendingSyncCount to sync" else "All synced",
                     color = if (pendingSyncCount > 0) accentText else successText,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -160,7 +160,7 @@ internal fun OrderVaultTopWorkspaceBar(
             }
 
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = if (isGuideActive) successSoft else cs.surfaceSecondary,
                 border = BorderStroke(1.dp, cs.borderPrimary),
                 modifier = Modifier
@@ -216,7 +216,7 @@ internal fun OrderVaultTopWorkspaceBar(
                         label = "ovWorkspaceTabBg_$idx"
                     )
                     Surface(
-                        shape = RoundedCornerShape(9.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = pillBg,
                         shadowElevation = if (isSel) 1.dp else 0.dp,
                         border = if (isSpotlight) {
@@ -247,7 +247,7 @@ internal fun OrderVaultTopWorkspaceBar(
                                     else -> cs.textSecondary
                                 },
                                 fontSize = 12.sp,
-                                fontWeight = if (isSel || isSpotlight) FontWeight.Bold else FontWeight.SemiBold,
+                                fontWeight = if (isSel || isSpotlight) FontWeight.SemiBold else FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -261,7 +261,7 @@ internal fun OrderVaultTopWorkspaceBar(
                                         text = "$badge",
                                         color = accentText,
                                         fontSize = 10.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                     )
@@ -330,7 +330,7 @@ internal fun OrderVaultActiveAccountStrip(
                 text = (primaryProfile?.label?.firstOrNull() ?: platform.label.first()).uppercaseChar().toString(),
                 color = Color.White,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.SemiBold
             )
         }
 
@@ -339,7 +339,7 @@ internal fun OrderVaultActiveAccountStrip(
                 text = titleText,
                 color = cs.textPrimary,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -353,7 +353,7 @@ internal fun OrderVaultActiveAccountStrip(
         }
 
         Surface(
-            shape = RoundedCornerShape(9.dp),
+            shape = RoundedCornerShape(8.dp),
             color = cs.surfacePrimary,
             border = BorderStroke(1.dp, cs.borderPrimary),
             modifier = Modifier.d3SpringPress(pressedScale = 0.94f) { onOpenAccounts() }
@@ -373,7 +373,7 @@ internal fun OrderVaultActiveAccountStrip(
                     text = if (profiles.isNotEmpty()) "Accounts (${profiles.size})" else "Accounts",
                     color = cs.textPrimary,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false
                 )

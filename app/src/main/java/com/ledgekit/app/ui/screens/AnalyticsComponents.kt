@@ -79,7 +79,7 @@ internal fun SimSliderRow(label: String, pct: Float, monthlySave: Double, curren
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text("${pct.roundToInt()}% (Saves ${formatINR(monthlySave, currencySymbol)}/mo)", color = LedgeKitDesign.colors.textInfo, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("${pct.roundToInt()}% (Saves ${formatINR(monthlySave, currencySymbol)}/mo)", color = LedgeKitDesign.colors.textInfo, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         Slider(value = pct, onValueChange = onChange, valueRange = 0f..100f, steps = 19)
     }
@@ -88,7 +88,7 @@ internal fun SimSliderRow(label: String, pct: Float, monthlySave: Double, curren
 @Composable
 internal fun MiniStatCard(title: String, value: String, badge: String, badgeColor: Color, modifier: Modifier = Modifier) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = LedgeKitDesign.colors.surfacePrimary,
         border = BorderStroke(0.7.dp, LedgeKitDesign.colors.borderPrimary),
         modifier = modifier
@@ -96,9 +96,9 @@ internal fun MiniStatCard(title: String, value: String, badge: String, badgeColo
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = LedgeKitDesign.colors.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                Text(badge, color = badgeColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(badge, color = badgeColor, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             }
-            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -113,7 +113,7 @@ internal fun KpiCard(title: String, value: String, sub: String, accent: Color, m
     ) {
         Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-            Text(value, color = accent, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, color = accent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, color = LedgeKitDesign.colors.textTertiary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -140,7 +140,7 @@ internal fun CategoryTreeSection(
     )
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = Modifier
@@ -155,7 +155,7 @@ internal fun CategoryTreeSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable { onToggleTile(node.id) }
                     .padding(vertical = 4.dp, horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -191,7 +191,7 @@ internal fun CategoryTreeSection(
                         text = node.name,
                         color = cs.textPrimary,
                         fontSize = 15.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -207,7 +207,7 @@ internal fun CategoryTreeSection(
                         text = "▾ ${formatINR(node.amount, currencySymbol)}",
                         color = cs.textError,
                         fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "${node.txCount} transactions",
@@ -256,13 +256,13 @@ internal fun CategoryTreeSection(
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = cs.surfaceSecondary,
                             border = BorderStroke(1.dp, cs.borderPrimary),
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(vertical = 4.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable { onToggleTile(sub.id) }
                         ) {
                             Row(
@@ -273,7 +273,7 @@ internal fun CategoryTreeSection(
                                 horizontalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = cs.surfacePrimary,
                                     border = BorderStroke(1.dp, cs.borderPrimary),
                                     modifier = Modifier.size(30.dp)
@@ -301,7 +301,7 @@ internal fun CategoryTreeSection(
                                             text = sub.name,
                                             color = cs.textPrimary,
                                             fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f, fill = false)
@@ -315,7 +315,7 @@ internal fun CategoryTreeSection(
                                                 text = "${sub.pctOfCategory}%",
                                                 color = cs.textSecondary,
                                                 fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                             )
                                         }
@@ -341,7 +341,7 @@ internal fun CategoryTreeSection(
                                         text = "▾ ${formatINR(sub.amount, currencySymbol)}",
                                         color = cs.textError,
                                         fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         text = "${sub.txCount} tx ›",
@@ -374,14 +374,14 @@ internal fun InlineTxDrillDown(
 ) {
     val cs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = cs.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(title, color = cs.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 TextButton(onClick = onHide, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(24.dp), colors = ledgeKitTextButtonColors()) {
                     Icon(Icons.Default.Close, contentDescription = "Hide", tint = cs.textSecondary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
@@ -391,7 +391,7 @@ internal fun InlineTxDrillDown(
             txs.take(25).forEach { tx ->
                 val catName = state.categoryDisplayName(tx.categoryId)
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(cs.surfaceSecondary).padding(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(cs.surfaceSecondary).padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -401,7 +401,7 @@ internal fun InlineTxDrillDown(
                         if (tx.note.isNotBlank()) Text(tx.note, color = cs.textTertiary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(formatINR(Money.fromPaise(tx.effectiveAmountPaise), currencySymbol), color = if (tx.type == TxType.INCOME) cs.textSuccess else cs.textError, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(formatINR(Money.fromPaise(tx.effectiveAmountPaise), currencySymbol), color = if (tx.type == TxType.INCOME) cs.textSuccess else cs.textError, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             if (txs.size > 25) {

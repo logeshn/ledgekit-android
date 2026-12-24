@@ -141,7 +141,7 @@ fun EmiCalculatorScreen(
                     text = "EMI Calculator",
                     color = p.inkPrimary,
                     fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-0.2).sp
                 )
             }
@@ -239,7 +239,7 @@ fun EmiCalculatorScreen(
                                 textStyle = TextStyle(
                                     color = p.inkPrimary,
                                     fontSize = 48.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     letterSpacing = (-1.5).sp,
                                     fontFeatureSettings = "tnum"
                                 ),
@@ -253,7 +253,7 @@ fun EmiCalculatorScreen(
                                                 text = "0",
                                                 color = p.inkSubtle,
                                                 fontSize = 48.sp,
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.SemiBold,
                                                 letterSpacing = (-1.5).sp
                                             )
                                         }
@@ -440,7 +440,7 @@ fun EmiCalculatorScreen(
                             text = "Ready to calculate",
                             color = p.inkPrimary,
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "Enter an amount and bank interest rate above to see the full monthly statement schedule.",
@@ -497,7 +497,7 @@ fun EmiCalculatorScreen(
                             text = EmiCalculatorEngine.formatMoneyPaise(result.month1TotalPaise, currencySymbol),
                             color = p.inkPrimary,
                             fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             style = TextStyle(fontFeatureSettings = "tnum")
                         )
                     }
@@ -523,7 +523,7 @@ fun EmiCalculatorScreen(
                                 addedToBills = true
                             }
                         },
-                        shape = RoundedCornerShape(28.dp),
+                        shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (addedToBills) p.okFg else p.royalBlue,
                             contentColor = Color.White
@@ -533,7 +533,7 @@ fun EmiCalculatorScreen(
                         Text(
                             text = if (addedToBills) "Added" else "+ Add to Bills",
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
@@ -566,7 +566,7 @@ private fun EmiLabeledInput(
             overflow = TextOverflow.Ellipsis
         )
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             color = palette.bgCard,
             border = BorderStroke(1.5.dp, palette.borderInput),
             modifier = Modifier
@@ -659,7 +659,7 @@ private fun EmiHeroResultCard(
                     text = EmiCalculatorEngine.formatMoneyPaise(headPaise, currencySymbol),
                     color = Color.White,
                     fontSize = 38.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-1).sp,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )
@@ -670,7 +670,7 @@ private fun EmiHeroResultCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(10.dp)
-                    .clip(RoundedCornerShape(5.dp)),
+                    .clip(RoundedCornerShape(4.dp)),
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 if (principalFrac > 0.001f) {
@@ -722,14 +722,14 @@ private fun EmiHeroResultCard(
                     text = EmiCalculatorEngine.formatMoneyPaise(result.grandTotalPaise, currencySymbol),
                     color = Color.White,
                     fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )
             }
 
             if (result.extraOverEnteredPaise > 0L) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = Color.White,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -804,7 +804,7 @@ private fun EmiBreakdownCard(
                 text = "Breakdown",
                 color = palette.inkPrimary,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
 
             rows.forEach { (label, value) ->
@@ -839,13 +839,13 @@ private fun EmiBreakdownCard(
                     text = "Grand total",
                     color = palette.inkPrimary,
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = EmiCalculatorEngine.formatMoneyPaise(result.grandTotalPaise, currencySymbol),
                     color = palette.royalBlueDark,
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )
             }
@@ -878,7 +878,7 @@ private fun EmiMonthlyScheduleCard(
                 text = "Monthly Statement Schedule",
                 color = palette.inkPrimary,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = "Rounded to the nearest paisa; final month adjusts closing balance to zero.",
@@ -981,8 +981,8 @@ private fun ScheduleTableRow(
     totalColor: Color,
     isHeaderOrSum: Boolean
 ) {
-    val weight = if (isHeaderOrSum) FontWeight.Bold else FontWeight.Normal
-    val totalWeight = FontWeight.Bold
+    val weight = if (isHeaderOrSum) FontWeight.SemiBold else FontWeight.Normal
+    val totalWeight = FontWeight.SemiBold
     val cellStyle = TextStyle(fontSize = 11.sp, fontFeatureSettings = "tnum")
 
     Row(

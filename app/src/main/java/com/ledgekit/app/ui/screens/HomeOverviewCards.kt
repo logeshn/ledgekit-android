@@ -123,7 +123,7 @@ internal fun HomeWalletStrip(
             val allDisplayAmt = if (incomeEnabled) allBalWithConfig else (LedgerQueries.expensePaise(state.transactions) / 100.0)
             val allNeg = incomeEnabled && allDisplayAmt < 0.0
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = palette.s1,
                 border = BorderStroke(
                     width = if (allSelected) 1.5.dp else 1.dp,
@@ -165,7 +165,7 @@ internal fun HomeWalletStrip(
                         color = if (incomeEnabled && allNeg) palette.er else palette.txPrimary,
                         style = LedgeKitTextStyles.Body1.copy(
                             fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.4).sp
                         )
                     )
@@ -204,7 +204,7 @@ internal fun HomeWalletStrip(
             }
             val isNeg = incomeEnabled && wBal < 0.0
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = palette.s1,
                 border = BorderStroke(
                     width = if (isSelected) 1.5.dp else 1.dp,
@@ -248,7 +248,7 @@ internal fun HomeWalletStrip(
                         color = if (isNeg) palette.er else palette.txPrimary,
                         style = LedgeKitTextStyles.Body1.copy(
                             fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.4).sp
                         )
                     )
@@ -279,7 +279,7 @@ internal fun HomeLentBorrowedRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(16.dp),
             color = palette.s1,
             border = BorderStroke(1.dp, palette.bd),
             modifier = Modifier.weight(1f)
@@ -313,14 +313,14 @@ internal fun HomeLentBorrowedRow(
                     text = formatINR(lentTotal, currencySymbol),
                     color = palette.ok,
                     fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(16.dp),
             color = palette.s1,
             border = BorderStroke(1.dp, palette.bd),
             modifier = Modifier.weight(1f)
@@ -354,7 +354,7 @@ internal fun HomeLentBorrowedRow(
                     text = formatINR(borrowedTotal, currencySymbol),
                     color = palette.er,
                     fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -433,7 +433,7 @@ internal fun HomeNetTrendCard(
                     text = formatINR(activeBalanceValue, activeBalanceSym),
                     color = palette.txPrimary,
                     fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
             }
             Canvas(

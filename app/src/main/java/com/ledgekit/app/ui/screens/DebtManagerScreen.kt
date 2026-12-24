@@ -334,7 +334,7 @@ fun DebtManagerScreen(
                     Text(
                         text = "Debt manager",
                         fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = palette.ink
                     )
                 },
@@ -365,7 +365,7 @@ fun DebtManagerScreen(
                     addTargetPerson = null
                     showAddSheet = true
                 },
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 containerColor = palette.btn,
                 contentColor = palette.btnText
             ) {
@@ -462,7 +462,7 @@ fun DebtManagerScreen(
                             Triple("Settled", formatINR(Money.fromPaise(sumSettled), currencySymbol), palette.ink)
                         ).forEach { (title, amount, color) ->
                             Surface(
-                                shape = RoundedCornerShape(18.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = palette.surface,
                                 border = BorderStroke(1.dp, palette.borderSubtle),
                                 modifier = Modifier.weight(1f)
@@ -480,7 +480,7 @@ fun DebtManagerScreen(
                                     Text(
                                         text = amount,
                                         fontSize = 15.5.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = color,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -502,7 +502,7 @@ fun DebtManagerScreen(
                             onValueChange = { searchQuery = it },
                             modifier = Modifier.weight(1f),
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             leadingIcon = {
                                 Icon(
                                     Icons.Default.Search,
@@ -528,12 +528,12 @@ fun DebtManagerScreen(
                             )
                         )
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = palette.surface,
                             border = BorderStroke(1.5.dp, palette.borderSubtle),
                             modifier = Modifier
                                 .height(54.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable { txSortDesc = !txSortDesc }
                         ) {
                             Row(
@@ -563,7 +563,7 @@ fun DebtManagerScreen(
                         items(DebtTxFilter.entries) { filter ->
                             val selected = txFilter == filter
                             Surface(
-                                shape = RoundedCornerShape(22.dp),
+                                shape = RoundedCornerShape(24.dp),
                                 color = if (selected) palette.tint else palette.surface,
                                 border = BorderStroke(
                                     1.5.dp,
@@ -571,7 +571,7 @@ fun DebtManagerScreen(
                                 ),
                                 modifier = Modifier
                                     .height(40.dp)
-                                    .clip(RoundedCornerShape(22.dp))
+                                    .clip(RoundedCornerShape(24.dp))
                                     .clickable { txFilter = filter }
                             ) {
                                 Box(
@@ -613,7 +613,7 @@ fun DebtManagerScreen(
                 if (flatTransactions.isEmpty()) {
                     item(key = "debt_tx_empty") {
                         Surface(
-                            shape = RoundedCornerShape(22.dp),
+                            shape = RoundedCornerShape(24.dp),
                             color = palette.surface,
                             border = BorderStroke(1.dp, palette.borderSubtle),
                             modifier = Modifier.fillMaxWidth()
@@ -632,7 +632,7 @@ fun DebtManagerScreen(
                 } else {
                     item(key = "debt_tx_flat_list") {
                         Surface(
-                            shape = RoundedCornerShape(22.dp),
+                            shape = RoundedCornerShape(24.dp),
                             color = palette.surface,
                             border = BorderStroke(1.dp, palette.borderSubtle),
                             modifier = Modifier.fillMaxWidth()
@@ -661,7 +661,7 @@ fun DebtManagerScreen(
                     onValueChange = { searchQuery = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     leadingIcon = {
                         Icon(
                             Icons.Default.Search,
@@ -700,7 +700,7 @@ fun DebtManagerScreen(
                         val selected = activeFilter == filter
                         val count = filterCounts[filter] ?: 0
                         Surface(
-                            shape = RoundedCornerShape(22.dp),
+                            shape = RoundedCornerShape(24.dp),
                             color = if (selected) palette.tint else palette.surface,
                             border = BorderStroke(
                                 1.5.dp,
@@ -708,7 +708,7 @@ fun DebtManagerScreen(
                             ),
                             modifier = Modifier
                                 .height(44.dp)
-                                .clip(RoundedCornerShape(22.dp))
+                                .clip(RoundedCornerShape(24.dp))
                                 .clickable { activeFilter = filter }
                         ) {
                             Row(
@@ -947,7 +947,7 @@ private fun DebtHeroSummaryCard(
                     color = palette.textSecondary
                 )
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = palette.neutral
                 ) {
                     Text(
@@ -963,7 +963,7 @@ private fun DebtHeroSummaryCard(
             Text(
                 text = "$netSign${formatINR(Money.fromPaise(kotlin.math.abs(totals.netPaise)), currencySymbol)}",
                 fontSize = 36.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = netColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -974,7 +974,7 @@ private fun DebtHeroSummaryCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = palette.okSurface,
                     modifier = Modifier.weight(1f)
                 ) {
@@ -1000,7 +1000,7 @@ private fun DebtHeroSummaryCard(
                         Text(
                             text = formatINR(Money.fromPaise(totals.toReceivePaise), currencySymbol),
                             fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = palette.ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1017,7 +1017,7 @@ private fun DebtHeroSummaryCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = palette.errSurface,
                     modifier = Modifier.weight(1f)
                 ) {
@@ -1043,7 +1043,7 @@ private fun DebtHeroSummaryCard(
                         Text(
                             text = formatINR(Money.fromPaise(totals.toPayPaise), currencySymbol),
                             fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = palette.ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1115,7 +1115,7 @@ private fun DebtPersonCard(
                     Text(
                         text = debtInitialsFor(person.name),
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = Color.White
                     )
                 }
@@ -1143,7 +1143,7 @@ private fun DebtPersonCard(
                     Text(
                         text = if (isSettled) "${currencySymbol}0" else formatINR(Money.fromPaise(stats.remainingPaise), currencySymbol),
                         fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = amountColor
                     )
                     Spacer(modifier = Modifier.height(2.dp))
@@ -1194,7 +1194,7 @@ private fun DebtPersonCard(
                         modifier = Modifier
                             .weight(1.2f)
                             .height(44.dp),
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.btn,
                             contentColor = palette.btnText
@@ -1211,7 +1211,7 @@ private fun DebtPersonCard(
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(24.dp),
                     border = BorderStroke(1.5.dp, palette.borderStrong),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink),
                     contentPadding = PaddingValues(horizontal = 8.dp)
@@ -1225,7 +1225,7 @@ private fun DebtPersonCard(
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(24.dp),
                     border = BorderStroke(1.5.dp, palette.borderStrong),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink),
                     contentPadding = PaddingValues(horizontal = 8.dp)
@@ -1308,7 +1308,7 @@ private fun DebtFlatTransactionRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             color = badgeBg,
             modifier = Modifier.size(40.dp)
         ) {
@@ -1366,7 +1366,7 @@ private fun DebtFlatTransactionRow(
             Text(
                 text = "$sign${formatINR(Money.fromPaise(entry.amountPaise), currencySymbol)}",
                 fontSize = 15.5.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = amtColor,
                 maxLines = 1
             )

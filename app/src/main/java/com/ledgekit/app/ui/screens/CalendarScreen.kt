@@ -420,7 +420,7 @@ fun CalendarScreen(
                                 text = if (selectionMode) "${selectedTxIds.size} Selected" else "Activity",
                                 color = limeInk,
                                 fontSize = 24.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.SemiBold,
                                 letterSpacing = (-0.5).sp
                             )
                             Row(
@@ -475,7 +475,7 @@ fun CalendarScreen(
                                             text = if (isViewingCurrent) "Show Insights" else "Insights",
                                             color = Color.White,
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.SemiBold,
                                             maxLines = 1
                                         )
                                     }
@@ -496,7 +496,7 @@ fun CalendarScreen(
                                         text = "Today",
                                         color = TactileVelocityTokens.limeActiveDayText(),
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                     )
                                 }
@@ -590,7 +590,7 @@ fun CalendarScreen(
                                         text = d.dayOfMonth.toString().padStart(2, '0'),
                                         color = tileFg,
                                         fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                     Box(
                                         modifier = Modifier
@@ -614,7 +614,7 @@ fun CalendarScreen(
                             text = "${displayedTxs.size} ${if (displayedTxs.size == 1) "entry" else "entries"}",
                             color = limeInk,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -692,7 +692,7 @@ fun CalendarScreen(
                                 text = mode.label,
                                 color = if (isSel) cs.textInverted else cs.textSecondary,
                                 fontSize = 12.sp,
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                             )
                         }
@@ -798,7 +798,7 @@ fun CalendarScreen(
                         Text(
                             text = monthTitle,
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = LedgeKitDesign.colors.textPrimary
                         )
 
@@ -837,12 +837,12 @@ fun CalendarScreen(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .height(46.dp)
-                                                .clip(RoundedCornerShape(10.dp))
+                                                .clip(RoundedCornerShape(8.dp))
                                                 .background(if (isSel) D3Colors.SignalPrimary.copy(alpha = 0.24f) else LedgeKitDesign.colors.surfacePrimary)
                                                 .border(
                                                     width = if (isSel) 1.5.dp else 0.5.dp,
                                                     color = if (isSel) D3Colors.SignalBright else LedgeKitDesign.colors.borderPrimary,
-                                                    shape = RoundedCornerShape(10.dp)
+                                                    shape = RoundedCornerShape(8.dp)
                                                 )
                                                 .clickable { selectedDay = dayNum }
                                                 .padding(3.dp)
@@ -856,7 +856,7 @@ fun CalendarScreen(
                                                     "$dayNum",
                                                     fontSize = 11.sp,
                                                     color = LedgeKitDesign.colors.textPrimary,
-                                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium
                                                 )
                                                 if (inc > 0) Text("+${formatCompactINR(inc, activeCurrencySymbol)}", fontSize = 8.sp, color = Color(0xFF10B981), maxLines = 1)
                                                 if (exp > 0) Text("-${formatCompactINR(exp, activeCurrencySymbol)}", fontSize = 8.sp, color = Color(0xFFEF4444), maxLines = 1)
@@ -944,7 +944,7 @@ fun CalendarScreen(
                         ) {
                             Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Category", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Category", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
                         OutlinedButton(
                             onClick = { showBulkDeleteConfirm = true },
@@ -956,7 +956,7 @@ fun CalendarScreen(
                         ) {
                             Icon(Icons.Default.Delete, contentDescription = null, tint = LedgeKitDesign.colors.textError, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Delete", fontSize = 11.sp, color = LedgeKitDesign.colors.textError, fontWeight = FontWeight.Bold)
+                            Text("Delete", fontSize = 11.sp, color = LedgeKitDesign.colors.textError, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -996,7 +996,7 @@ fun CalendarScreen(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         colors = ledgeKitTextButtonColors()
                     ) {
-                        Text("UNDO", color = LedgeKitDesign.colors.textSuccess, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                        Text("UNDO", color = LedgeKitDesign.colors.textSuccess, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                     }
                     IconButton(onClick = { recentlyDeletedTx = null }, modifier = Modifier.size(24.dp)) {
                         Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(15.dp))

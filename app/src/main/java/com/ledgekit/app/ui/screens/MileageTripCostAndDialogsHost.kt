@@ -71,7 +71,7 @@ internal fun MileageSoftField(
             trailingIcon = trailingIcon,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             textStyle = TextStyle(
                 color = cs.textPrimary,
                 fontSize = 15.sp,
@@ -104,7 +104,7 @@ internal fun MileageStatTile(
     val titleColor = if (isHero) TactileVelocityTokens.pastelBlueText() else cs.textSecondary
     val valueColor = if (isHero) TactileVelocityTokens.pastelBlueText() else cs.textPrimary
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = container,
         border = BorderStroke(1.dp, border),
         modifier = modifier
@@ -120,7 +120,7 @@ internal fun MileageStatTile(
                 text = value,
                 color = valueColor,
                 fontSize = if (isHero) 22.sp else 18.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )
             Text(
@@ -175,7 +175,7 @@ internal fun MileageQuickCalculatorCard(
                     text = "Mileage & Cost / km",
                     color = cs.textPrimary,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -188,7 +188,7 @@ internal fun MileageQuickCalculatorCard(
                         listOf("Distance" to false, "Odometer" to true).forEach { (lbl, isOdo) ->
                             val sel = useOdometerMode == isOdo
                             Surface(
-                                shape = RoundedCornerShape(9.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 color = if (sel) cs.surfacePrimary else Color.Transparent,
                                 modifier = Modifier.clickable { onUseOdometerModeChange(isOdo) }
                             ) {
@@ -345,7 +345,7 @@ internal fun MileageTripCostEstimatorCard(
                     text = "Trip Cost Estimator",
                     color = cs.textPrimary,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "Split with riders",
@@ -395,7 +395,7 @@ internal fun MileageTripCostEstimatorCard(
                     (1..5).forEach { cnt ->
                         val isSel = ridersCount == cnt
                         Surface(
-                            shape = RoundedCornerShape(11.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = if (isSel) TactileVelocityTokens.royalBlueCta else cs.surfaceSecondary,
                             modifier = Modifier.clickable { onRidersCountChange(cnt) }
                         ) {
@@ -403,7 +403,7 @@ internal fun MileageTripCostEstimatorCard(
                                 text = "$cnt",
                                 color = if (isSel) Color.White else cs.textSecondary,
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                             )
                         }
@@ -412,7 +412,7 @@ internal fun MileageTripCostEstimatorCard(
             }
 
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = cs.surfaceSecondary,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -433,7 +433,7 @@ internal fun MileageTripCostEstimatorCard(
                             text = if (estCost > 0.0) formatINR(perRiderCost, currencySymbol) else "—",
                             color = TactileVelocityTokens.royalBlueCta,
                             fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -87,7 +87,7 @@ internal fun SegmentedOptionBar(
     val inactiveFg = if (cs.isDark) cs.textSecondary else EditSheetPalette.MutedLight
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = trackBg,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -98,14 +98,14 @@ internal fun SegmentedOptionBar(
             options.forEach { (key, label) ->
                 val isSelected = key == selectedKey
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = if (isSelected) activeBg else Color.Transparent,
                     shadowElevation = if (isSelected && !cs.isDark) 2.dp else 0.dp,
                     border = if (isSelected && cs.isDark) BorderStroke(1.dp, cs.borderPrimary) else null,
                     modifier = Modifier
                         .weight(1f)
                         .height(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .clickable { onSelect(key) }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -182,7 +182,7 @@ internal fun AddTransactionDetailsCard(
                         fontWeight = FontWeight.Medium,
                         color = ink
                     ),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = fieldBg,
                         unfocusedContainerColor = fieldBg,
@@ -255,7 +255,7 @@ internal fun AddTransactionDetailsCard(
                                         text = platformBadge,
                                         color = Color(0xFFEA580C),
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                     )
                                 }
@@ -277,7 +277,7 @@ internal fun AddTransactionDetailsCard(
                         placeholder = { Text("Add a note", color = muted) },
                         minLines = 3,
                         textStyle = TextStyle(fontSize = 15.sp, color = ink),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = fieldBg,
                             unfocusedContainerColor = fieldBg,
@@ -323,7 +323,7 @@ internal fun AddTransactionDetailsCard(
                             onValueChange = onOrderMerchantChange,
                             label = { Text("Store") },
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             colors = ledgeKitOutlinedTextFieldColors()
                         )
@@ -332,7 +332,7 @@ internal fun AddTransactionDetailsCard(
                             onValueChange = onOrderLocationChange,
                             label = { Text("City") },
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             colors = ledgeKitOutlinedTextFieldColors()
                         )
@@ -341,7 +341,7 @@ internal fun AddTransactionDetailsCard(
                         value = orderItems,
                         onValueChange = onOrderItemsChange,
                         label = { Text("Items (e.g. Chicken Biryani x1)") },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         colors = ledgeKitOutlinedTextFieldColors()
                     )
@@ -354,12 +354,12 @@ internal fun AddTransactionDetailsCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = softPillBg,
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable(onClick = onScanReceiptClick)
                 ) {
                     Row(
@@ -387,11 +387,11 @@ internal fun AddTransactionDetailsCard(
                 if (attachedReceipts.isNotEmpty()) {
                     val targetReceipt = attachedReceipts.last()
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = if (cs.isDark) cs.surfaceSecondary else EditSheetPalette.InnerTrackLight,
                         modifier = Modifier
                             .height(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { onViewReceiptClick(targetReceipt) }
                     ) {
                         Row(
@@ -410,12 +410,12 @@ internal fun AddTransactionDetailsCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = if (isOnlineOrder) EditSheetPalette.Cobalt else softPillBg,
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable(onClick = onToggleOnlineOrder)
                 ) {
                     Row(
@@ -561,12 +561,12 @@ internal fun AddTransactionOrganiseCard(
                 ) {
                     activeTags.forEach { tag ->
                         Surface(
-                            shape = RoundedCornerShape(17.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = EditSheetPalette.Cobalt.copy(alpha = if (cs.isDark) 0.28f else 0.14f),
                             border = BorderStroke(1.dp, EditSheetPalette.Cobalt.copy(alpha = 0.45f)),
                             modifier = Modifier
                                 .height(34.dp)
-                                .clip(RoundedCornerShape(17.dp))
+                                .clip(RoundedCornerShape(16.dp))
                                 .clickable { onNoteChange(TransactionTagEngine.removeTag(note, tag)) }
                         ) {
                             Row(
@@ -592,11 +592,11 @@ internal fun AddTransactionOrganiseCard(
 
                     suggestedTags.take(if (activeTags.isEmpty()) 3 else 2).forEach { tag ->
                         Surface(
-                            shape = RoundedCornerShape(17.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = softTagBg,
                             modifier = Modifier
                                 .height(34.dp)
-                                .clip(RoundedCornerShape(17.dp))
+                                .clip(RoundedCornerShape(16.dp))
                                 .clickable { onNoteChange(TransactionTagEngine.appendTag(note, tag)) }
                         ) {
                             Box(
@@ -614,12 +614,12 @@ internal fun AddTransactionOrganiseCard(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(17.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = Color.Transparent,
                         border = BorderStroke(1.5.dp, if (cs.isDark) cs.borderPrimary else Color(0xFFAEB5D6)),
                         modifier = Modifier
                             .height(34.dp)
-                            .clip(RoundedCornerShape(17.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .clickable { showAddTagRow = !showAddTagRow }
                     ) {
                         Row(
@@ -881,7 +881,7 @@ internal fun AddTransactionMoreOptionsDrawer(
                             onValueChange = { onSplitCountChange(it.filter { ch -> ch.isDigit() }) },
                             label = { Text("Split ways") },
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             colors = ledgeKitOutlinedTextFieldColors()
                         )
@@ -891,7 +891,7 @@ internal fun AddTransactionMoreOptionsDrawer(
                                 onValueChange = { onRecurringDaysChange(it.filter { ch -> ch.isDigit() }) },
                                 label = { Text("Repeat days") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f),
                                 colors = ledgeKitOutlinedTextFieldColors()
                             )

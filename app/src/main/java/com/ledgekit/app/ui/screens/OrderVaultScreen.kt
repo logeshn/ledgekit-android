@@ -499,7 +499,7 @@ fun OrderVaultScreen(
                                     text = platform.label,
                                     color = if (isSel) fetchCs.textPrimary else fetchCs.textSecondary,
                                     fontSize = 12.sp,
-                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium
                                 )
                                 if (platformCount > 0) {
                                     Surface(
@@ -510,7 +510,7 @@ fun OrderVaultScreen(
                                             text = "$platformCount",
                                             color = if (isSel) fetchCs.textPrimary else fetchCs.textTertiary,
                                             fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                         )
                                     }
@@ -565,7 +565,7 @@ fun OrderVaultScreen(
                     val hudInk = TactileVelocityTokens.skyHeroInk()
                     val hudMuted = TactileVelocityTokens.skyHeroMutedInk()
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = Color.Transparent,
                         border = BorderStroke(1.dp, TactileVelocityTokens.skyHeroBorder()),
                         modifier = Modifier
@@ -612,7 +612,7 @@ fun OrderVaultScreen(
                                         },
                                         color = hudMuted,
                                         fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                                 Text(
@@ -639,7 +639,7 @@ fun OrderVaultScreen(
                                     text = "Stop",
                                     color = Color.White,
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
@@ -668,7 +668,7 @@ fun OrderVaultScreen(
                             Text(
                                 text = "Live WebView Capture Paused",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Spacer(Modifier.height(6.dp))
                             Text(

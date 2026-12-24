@@ -98,7 +98,7 @@ internal fun AddTransactionTopBar(
             text = if (isEditing) "Edit transaction" else "Add transaction",
             color = ink,
             fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.2).sp,
             modifier = Modifier.weight(1f)
         )
@@ -271,7 +271,7 @@ internal fun AddTransactionHeroCard(
                         text = formattedNumberOnly,
                         color = ink,
                         fontSize = amountSize,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-1.5).sp,
                         maxLines = 1,
                         softWrap = false,
@@ -283,11 +283,11 @@ internal fun AddTransactionHeroCard(
 
             // Embedded Category Selector Row
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = rowBg,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .clickable(enabled = txType != TxType.TRANSFER, onClick = onTapCategory)
             ) {
                 Row(
@@ -301,7 +301,7 @@ internal fun AddTransactionHeroCard(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(badgeBg)
                     ) {
                         when {
@@ -398,14 +398,14 @@ internal fun AddTransactionDateTimeRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(16.dp),
             color = cardBg,
             border = cardBorder,
             shadowElevation = if (cs.isDark) 0.dp else 1.dp,
             modifier = Modifier
                 .weight(1f)
                 .height(56.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .clickable(onClick = onOpenDatePicker)
         ) {
             Row(
@@ -431,14 +431,14 @@ internal fun AddTransactionDateTimeRow(
         }
 
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(16.dp),
             color = cardBg,
             border = cardBorder,
             shadowElevation = if (cs.isDark) 0.dp else 1.dp,
             modifier = Modifier
                 .width(136.dp)
                 .height(56.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .clickable(onClick = onOpenTimePicker)
         ) {
             Row(

@@ -88,7 +88,7 @@ internal fun OrderVaultFloatingFetchActions(
                         text = if (isSingleRunning) "Stop" else "Fetch ${selectedPlatform.label}",
                         color = if (isSingleRunning) Color.White else fetchCs.textPrimary,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         softWrap = false
                     )
@@ -123,7 +123,7 @@ internal fun OrderVaultFloatingFetchActions(
                     text = if (isFetchingAllApps) "Stop ($multiAppCurrentIndex/$multiAppTotalCount)" else "Fetch All Apps",
                     color = Color.White,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false
                 )

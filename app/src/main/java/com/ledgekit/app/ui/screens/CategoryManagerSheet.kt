@@ -151,12 +151,12 @@ internal fun CategoryManagerContent(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.weight(1f),
                 colors = ledgeKitOutlinedTextFieldColors()
             )
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = TactileVelocityTokens.royalBlueCta,
                 modifier = Modifier
                     .size(52.dp)
@@ -216,7 +216,7 @@ internal fun CategoryManagerContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("No matching categories", fontWeight = FontWeight.Bold, color = cs.textPrimary)
+                    Text("No matching categories", fontWeight = FontWeight.SemiBold, color = cs.textPrimary)
                     Text(
                         "Tap + to add a main category or subcategory with custom emojis.",
                         fontSize = 12.sp,
@@ -258,7 +258,7 @@ internal fun CategoryManagerContent(
                             .padding(bottom = 10.dp)
                     ) {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = cs.surfaceSecondary,
                         border = BorderStroke(1.dp, cs.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
@@ -275,9 +275,9 @@ internal fun CategoryManagerContent(
                                 Box(
                                     modifier = Modifier
                                         .size(46.dp)
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(RoundedCornerShape(12.dp))
                                         .background(badgeColor.copy(alpha = if (cs.isDark) 0.28f else 0.18f))
-                                        .border(1.5.dp, badgeColor.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                                        .border(1.5.dp, badgeColor.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
                                         .clickable {
                                             editingCategory = parent
                                             preselectedParentId = null
@@ -300,7 +300,7 @@ internal fun CategoryManagerContent(
                                     Text(
                                         text = parent.name,
                                         color = cs.textPrimary,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         fontSize = 15.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -365,7 +365,7 @@ internal fun CategoryManagerContent(
                                 subs.forEach { sub ->
                                     val subEmoji = CategoryEmojiHelper.emojiFor(sub, parent.name)
                                     Surface(
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(8.dp),
                                         color = cs.surfacePrimary,
                                         border = BorderStroke(1.dp, cs.borderPrimary),
                                         modifier = Modifier.clickable {
@@ -402,7 +402,7 @@ internal fun CategoryManagerContent(
                                 }
 
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = cs.surfacePrimary,
                                     border = BorderStroke(1.dp, cs.borderPrimary),
                                     modifier = Modifier.clickable {
@@ -567,7 +567,7 @@ internal fun AddEditCategoryDialog(
                         },
                         color = cs.textPrimary,
                         fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (onDelete != null) {
@@ -587,7 +587,7 @@ internal fun AddEditCategoryDialog(
 
                 // Expense / Income segmented toggle
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = cs.surfaceSecondary,
                     border = BorderStroke(1.dp, cs.borderPrimary),
                     modifier = Modifier.fillMaxWidth()
@@ -596,7 +596,7 @@ internal fun AddEditCategoryDialog(
                         listOf(false to "Expense", true to "Income").forEach { (inc, label) ->
                             val selected = isIncome == inc
                             Surface(
-                                shape = RoundedCornerShape(11.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = if (selected) TactileVelocityTokens.royalBlueCta else Color.Transparent,
                                 modifier = Modifier
                                     .weight(1f)
@@ -618,7 +618,7 @@ internal fun AddEditCategoryDialog(
                                         text = label,
                                         color = if (selected) Color.White else cs.textSecondary,
                                         fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
@@ -655,7 +655,7 @@ internal fun AddEditCategoryDialog(
                         label = { Text("Category Name") },
                         placeholder = { Text("e.g. Groceries, Fruits, Salon") },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f),
                         colors = ledgeKitOutlinedTextFieldColors()
                     )
@@ -691,7 +691,7 @@ internal fun AddEditCategoryDialog(
 
                 // Main Category vs Subcategory selector
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = cs.surfaceSecondary,
                     border = BorderStroke(1.dp, cs.borderPrimary),
                     modifier = Modifier.fillMaxWidth()
@@ -719,7 +719,7 @@ internal fun AddEditCategoryDialog(
                                 text = "Main Category",
                                 color = cs.textPrimary,
                                 fontSize = 14.sp,
-                                fontWeight = if (!isSubcategory) FontWeight.Bold else FontWeight.Medium
+                                fontWeight = if (!isSubcategory) FontWeight.SemiBold else FontWeight.Medium
                             )
                         }
                         Row(
@@ -749,7 +749,7 @@ internal fun AddEditCategoryDialog(
                                 text = if (matchingParents.isEmpty()) "Subcategory (add a main category first)" else "Subcategory",
                                 color = if (matchingParents.isEmpty()) cs.textTertiary else cs.textPrimary,
                                 fontSize = 14.sp,
-                                fontWeight = if (isSubcategory) FontWeight.Bold else FontWeight.Medium
+                                fontWeight = if (isSubcategory) FontWeight.SemiBold else FontWeight.Medium
                             )
                         }
                     }
@@ -781,7 +781,7 @@ internal fun AddEditCategoryDialog(
                         )
                         if (selectedParent != null) {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = TactileVelocityTokens.royalBlueCta.copy(alpha = if (cs.isDark) 0.22f else 0.10f),
                                 border = BorderStroke(1.2.dp, TactileVelocityTokens.royalBlueCta.copy(alpha = 0.65f)),
                                 modifier = Modifier.fillMaxWidth()
@@ -810,7 +810,7 @@ internal fun AddEditCategoryDialog(
                                             text = selectedParent.name,
                                             color = cs.textPrimary,
                                             fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -840,7 +840,7 @@ internal fun AddEditCategoryDialog(
                             )
                         }
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = cs.surfaceSecondary,
                             border = BorderStroke(1.dp, cs.borderPrimary),
                             modifier = Modifier
@@ -894,7 +894,7 @@ internal fun AddEditCategoryDialog(
                                                     text = p.name,
                                                     color = if (isSel) Color.White else cs.textPrimary,
                                                     fontSize = 12.sp,
-                                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
@@ -949,7 +949,7 @@ internal fun AddEditCategoryDialog(
                         }
                     },
                     enabled = canSave,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = TactileVelocityTokens.royalBlueCta,
                         contentColor = Color.White
@@ -965,7 +965,7 @@ internal fun AddEditCategoryDialog(
                             else -> "Save Changes"
                         },
                         fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }

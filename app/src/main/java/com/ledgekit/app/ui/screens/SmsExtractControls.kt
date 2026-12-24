@@ -60,7 +60,7 @@ internal fun SmsInboxScannerCard(
 ) {
     val cs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = modifier.fillMaxWidth()
@@ -92,7 +92,7 @@ internal fun SmsInboxScannerCard(
                         text = "Scan SMS inbox",
                         color = cs.textPrimary,
                         fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "ICICI, Pluxee, SBI, HDFC, Axis & UPI alerts",
@@ -124,7 +124,7 @@ internal fun SmsInboxScannerCard(
                 Text(
                     text = "Scan ${selectedRange.displayLabel} SMS",
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false
                 )
@@ -154,7 +154,7 @@ internal fun ExtractSummaryCard(
 ) {
     val cs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cs.surfacePrimary,
         border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = Modifier.fillMaxWidth()
@@ -171,7 +171,7 @@ internal fun ExtractSummaryCard(
                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
                         text = title,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp,
                         color = cs.textPrimary,
                         maxLines = 1,
@@ -194,7 +194,7 @@ internal fun ExtractSummaryCard(
                     Text(
                         text = "Change",
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = cs.actionPrimary,
                         maxLines = 1,
                         softWrap = false,
@@ -230,7 +230,7 @@ internal fun ExtractSummaryCard(
                     Text(
                         text = "Skip dups",
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = cs.textWarning,
                         maxLines = 1,
                         softWrap = false,
@@ -268,7 +268,7 @@ private fun TappableStatPill(
         Text(
             text = label,
             fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = tint,
             maxLines = 1,
             softWrap = false,
@@ -289,7 +289,7 @@ internal fun SmsTimeRangeSegmentedBar(
 ) {
     val cs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = cs.surfaceSecondary,
         border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = Modifier.fillMaxWidth()
@@ -307,7 +307,7 @@ internal fun SmsTimeRangeSegmentedBar(
                         onSelectRange(range)
                         if (isSmsMode) onRescanRange(range)
                     },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = if (active) cs.surfacePrimary else Color.Transparent,
                     shadowElevation = if (active) 1.dp else 0.dp,
                     modifier = Modifier.weight(1f)
@@ -319,7 +319,7 @@ internal fun SmsTimeRangeSegmentedBar(
                         Text(
                             text = range.shortLabel,
                             fontSize = 12.sp,
-                            fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.SemiBold,
                             color = if (active) cs.actionPrimary else cs.textSecondary,
                             maxLines = 1,
                             softWrap = false
@@ -384,7 +384,7 @@ internal fun CompactPillChip(
         Text(
             text = label,
             fontSize = 11.5.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = if (selected) accent else cs.textSecondary,
             maxLines = 1,
             softWrap = false,
@@ -421,7 +421,7 @@ internal fun ExtractBulkActionRow(
             Text(
                 text = "New ($visibleNewCount)",
                 fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = cs.actionPrimary,
                 maxLines = 1,
                 softWrap = false,
@@ -644,7 +644,7 @@ internal fun FilteredEmptyCard(onResetFilters: () -> Unit) {
             )
             Text(
                 text = "No matching alerts",
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
                 color = cs.textPrimary
             )

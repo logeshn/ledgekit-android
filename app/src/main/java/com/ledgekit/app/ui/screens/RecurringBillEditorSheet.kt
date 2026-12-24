@@ -148,7 +148,7 @@ internal fun AddOrEditBillSheet(
                     text = if (isEdit) "Edit Recurring Bill" else "Add Recurring Bill",
                     color = p.inkPrimary,
                     fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-0.2).sp
                 )
                 Surface(
@@ -235,7 +235,7 @@ internal fun AddOrEditBillSheet(
                                     textStyle = TextStyle(
                                         color = p.inkPrimary,
                                         fontSize = 52.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         letterSpacing = (-1.5).sp,
                                         textAlign = TextAlign.Center,
                                         fontFeatureSettings = "tnum"
@@ -248,7 +248,7 @@ internal fun AddOrEditBillSheet(
                                                     text = "0",
                                                     color = p.inkSubtle,
                                                     fontSize = 52.sp,
-                                                    fontWeight = FontWeight.Bold,
+                                                    fontWeight = FontWeight.SemiBold,
                                                     letterSpacing = (-1.5).sp
                                                 )
                                             }
@@ -267,7 +267,7 @@ internal fun AddOrEditBillSheet(
 
                         // Monthly Equivalent Pill
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = p.royalBlueTint
                         ) {
                             Text(
@@ -288,7 +288,7 @@ internal fun AddOrEditBillSheet(
                             BillTag.entries.forEach { t ->
                                 val selected = tag == t
                                 Surface(
-                                    shape = RoundedCornerShape(22.dp),
+                                    shape = RoundedCornerShape(24.dp),
                                     color = if (selected) p.royalBlueTint else p.pillBg,
                                     border = BorderStroke(
                                         1.5.dp,
@@ -373,7 +373,7 @@ internal fun AddOrEditBillSheet(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(44.dp)
-                                        .clip(RoundedCornerShape(22.dp))
+                                        .clip(RoundedCornerShape(24.dp))
                                         .background(if (selected) p.royalBlue else p.pillBg)
                                         .clickable { cycle = c },
                                     contentAlignment = Alignment.Center
@@ -407,7 +407,7 @@ internal fun AddOrEditBillSheet(
                             )
                         }
                         Surface(
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = p.bgCard,
                             border = BorderStroke(1.5.dp, p.borderInput),
                             modifier = Modifier
@@ -471,7 +471,7 @@ internal fun AddOrEditBillSheet(
                                 wallets.forEach { w ->
                                     val selected = walletId == w.id
                                     Surface(
-                                        shape = RoundedCornerShape(22.dp),
+                                        shape = RoundedCornerShape(24.dp),
                                         color = if (selected) p.royalBlueTint else p.pillBg,
                                         border = BorderStroke(
                                             1.5.dp,
@@ -515,7 +515,7 @@ internal fun AddOrEditBillSheet(
                                     modifier = Modifier
                                         .weight(if (d == 0) 1.6f else 1f)
                                         .height(44.dp)
-                                        .clip(RoundedCornerShape(22.dp))
+                                        .clip(RoundedCornerShape(24.dp))
                                         .background(if (selected) p.royalBlue else p.pillBg)
                                         .clickable { remindDays = d },
                                     contentAlignment = Alignment.Center
@@ -632,7 +632,7 @@ internal fun AddOrEditBillSheet(
             // Inline validation error banner
             if (errorMessage.isNotBlank()) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = p.toastBg,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -657,7 +657,7 @@ internal fun AddOrEditBillSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = if (isEdit) p.dangerBg else p.pillBg,
                     modifier = Modifier
                         .height(56.dp)
@@ -709,7 +709,7 @@ internal fun AddOrEditBillSheet(
                             )
                         )
                     },
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = p.royalBlue,
                         contentColor = Color.White
@@ -727,7 +727,7 @@ internal fun AddOrEditBillSheet(
                     Text(
                         text = if (isEdit) "Update Bill" else "Save Bill",
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -743,7 +743,7 @@ private fun PrototypeOutlinedInput(
     palette: RecurringBillsPalette
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = palette.bgCard,
         border = BorderStroke(1.5.dp, palette.borderInput),
         modifier = Modifier

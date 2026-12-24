@@ -604,7 +604,7 @@ fun AddTransactionSheet(
                         .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(28.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = if (transferInvalid) sheetCs.surfaceSecondary else EditSheetPalette.Cobalt,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -636,7 +636,7 @@ fun AddTransactionSheet(
                             Text(
                                 text = bottomCtaLabel,
                                 color = if (transferInvalid) sheetCs.textDisabled else Color.White,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 16.sp,
                                 modifier = Modifier.padding(start = 8.dp)
                             )
@@ -694,7 +694,7 @@ fun AddTransactionSheet(
                             },
                             colors = ledgeKitTextButtonColors()
                         ) {
-                            Text("Delete", color = EditSheetPalette.ExpenseRed, fontWeight = FontWeight.Bold)
+                            Text("Delete", color = EditSheetPalette.ExpenseRed, fontWeight = FontWeight.SemiBold)
                         }
                     },
                     dismissButton = {

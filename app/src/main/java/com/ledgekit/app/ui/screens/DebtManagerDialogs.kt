@@ -323,7 +323,7 @@ internal fun AddDebtRecordSheet(
                     Text(
                         text = "New record",
                         fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = palette.ink
                     )
                     Spacer(modifier = Modifier.height(2.dp))
@@ -436,7 +436,7 @@ internal fun AddDebtRecordSheet(
                         color = palette.textSecondary
                     )
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = palette.surface,
                         border = BorderStroke(1.5.dp, palette.borderStrong),
                         modifier = Modifier
@@ -453,7 +453,7 @@ internal fun AddDebtRecordSheet(
                             Text(
                                 text = currencySymbol,
                                 fontSize = 28.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = palette.textSecondary
                             )
                             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -461,7 +461,7 @@ internal fun AddDebtRecordSheet(
                                     Text(
                                         text = "0",
                                         fontSize = 32.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = palette.muted
                                     )
                                 }
@@ -475,7 +475,7 @@ internal fun AddDebtRecordSheet(
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     textStyle = TextStyle(
                                         fontSize = 32.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = palette.ink
                                     ),
                                     cursorBrush = SolidColor(palette.accent),
@@ -491,13 +491,13 @@ internal fun AddDebtRecordSheet(
                     ) {
                         listOf(100, 500, 1000, 2000).forEach { delta ->
                             Surface(
-                                shape = RoundedCornerShape(22.dp),
+                                shape = RoundedCornerShape(24.dp),
                                 color = palette.surface,
                                 border = BorderStroke(1.5.dp, palette.borderSubtle),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(44.dp)
-                                    .clip(RoundedCornerShape(22.dp))
+                                    .clip(RoundedCornerShape(24.dp))
                                     .clickable {
                                         val cur = amountText.toDoubleOrNull() ?: 0.0
                                         val next = cur + delta
@@ -539,7 +539,7 @@ internal fun AddDebtRecordSheet(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             placeholder = { Text("Type name or pick phone contact", color = palette.muted) },
                             trailingIcon = {
                                 IconButton(onClick = { toggleContactDropdownOrRequest() }) {
@@ -614,7 +614,7 @@ internal fun AddDebtRecordSheet(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(RoundedCornerShape(10.dp))
+                                                .clip(RoundedCornerShape(8.dp))
                                                 .clickable {
                                                     permissionLauncher.launch(Manifest.permission.READ_CONTACTS)
                                                 }
@@ -653,7 +653,7 @@ internal fun AddDebtRecordSheet(
                                                 Row(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .clip(RoundedCornerShape(8.dp))
                                                         .clickable {
                                                             nameText = cName
                                                             phoneText = cPhone
@@ -713,7 +713,7 @@ internal fun AddDebtRecordSheet(
                                 recentPeople.take(10).forEach { person ->
                                     val active = nameText.trim().equals(person.name.trim(), ignoreCase = true)
                                     Surface(
-                                        shape = RoundedCornerShape(20.dp),
+                                        shape = RoundedCornerShape(16.dp),
                                         color = if (active) palette.tint else palette.surface,
                                         border = BorderStroke(
                                             1.5.dp,
@@ -721,7 +721,7 @@ internal fun AddDebtRecordSheet(
                                         ),
                                         modifier = Modifier
                                             .height(38.dp)
-                                            .clip(RoundedCornerShape(20.dp))
+                                            .clip(RoundedCornerShape(16.dp))
                                             .clickable {
                                                 nameText = person.name
                                                 phoneText = person.phone
@@ -772,7 +772,7 @@ internal fun AddDebtRecordSheet(
                                     onValueChange = { phoneText = it },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     placeholder = { Text("Phone number", color = palette.muted) },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                                     colors = OutlinedTextFieldDefaults.colors(
@@ -810,7 +810,7 @@ internal fun AddDebtRecordSheet(
                         onValueChange = { noteText = it },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         placeholder = { Text("Optional", color = palette.muted) },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = palette.surface,
@@ -842,7 +842,7 @@ internal fun AddDebtRecordSheet(
                             wallets.forEach { w ->
                                 val picked = selectedWalletId == w.id
                                 Surface(
-                                    shape = RoundedCornerShape(20.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     color = if (picked) palette.tint else palette.surface,
                                     border = BorderStroke(
                                         1.5.dp,
@@ -850,7 +850,7 @@ internal fun AddDebtRecordSheet(
                                     ),
                                     modifier = Modifier
                                         .height(40.dp)
-                                        .clip(RoundedCornerShape(20.dp))
+                                        .clip(RoundedCornerShape(16.dp))
                                         .clickable { selectedWalletId = w.id }
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp)) {
@@ -923,7 +923,7 @@ internal fun AddDebtRecordSheet(
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp),
-                        shape = RoundedCornerShape(28.dp),
+                        shape = RoundedCornerShape(24.dp),
                         border = BorderStroke(1.5.dp, palette.borderStrong),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink)
                     ) {
@@ -949,7 +949,7 @@ internal fun AddDebtRecordSheet(
                             .weight(1.5f)
                             .height(56.dp)
                             .alpha(if (canSave) 1f else 0.45f),
-                        shape = RoundedCornerShape(28.dp),
+                        shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.btn,
                             contentColor = palette.btnText,
@@ -1009,7 +1009,7 @@ internal fun DebtSettlementSheet(
                 Text(
                     text = "Settle · ${person.name}",
                     fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = palette.ink
                 )
                 Spacer(modifier = Modifier.height(2.dp))
@@ -1021,7 +1021,7 @@ internal fun DebtSettlementSheet(
             }
 
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = if (isOweMe) palette.okSurface else palette.errSurface,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1036,7 +1036,7 @@ internal fun DebtSettlementSheet(
                     Text(
                         text = formatINR(Money.fromPaise(stats.remainingPaise), currencySymbol),
                         fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = palette.ink
                     )
                 }
@@ -1049,13 +1049,13 @@ internal fun DebtSettlementSheet(
                 listOf(100 to "Full", 75 to "75%", 50 to "50%", 25 to "25%").forEach { (pct, lbl) ->
                     val selected = activePct == pct
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = if (selected) palette.tint else palette.surface,
                         border = BorderStroke(1.5.dp, if (selected) palette.accent else palette.borderSubtle),
                         modifier = Modifier
                             .weight(1f)
                             .height(42.dp)
-                            .clip(RoundedCornerShape(22.dp))
+                            .clip(RoundedCornerShape(24.dp))
                             .clickable {
                                 activePct = pct
                                 val paise = (stats.remainingPaise * pct) / 100L
@@ -1104,7 +1104,7 @@ internal fun DebtSettlementSheet(
                         Text(
                             text = currencySymbol,
                             fontSize = 26.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = palette.textSecondary
                         )
                         BasicTextField(
@@ -1120,7 +1120,7 @@ internal fun DebtSettlementSheet(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             textStyle = TextStyle(
                                 fontSize = 28.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = palette.ink
                             ),
                             cursorBrush = SolidColor(palette.accent),
@@ -1152,7 +1152,7 @@ internal fun DebtSettlementSheet(
                 onValueChange = { noteText = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 placeholder = { Text("Note (e.g., GPay UPI, Cash)", color = palette.muted) },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = palette.surface,
@@ -1173,7 +1173,7 @@ internal fun DebtSettlementSheet(
                     modifier = Modifier
                         .weight(1f)
                         .height(56.dp),
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(24.dp),
                     border = BorderStroke(1.5.dp, palette.borderStrong),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink)
                 ) {
@@ -1191,7 +1191,7 @@ internal fun DebtSettlementSheet(
                     modifier = Modifier
                         .weight(1.5f)
                         .height(56.dp),
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.btn,
                         contentColor = palette.btnText
@@ -1415,12 +1415,12 @@ private fun DebtDatePickerField(
 
         // Time Picker Bar
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             color = palette.surface,
             border = BorderStroke(1.5.dp, palette.borderSubtle),
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .clickable { showTimePicker = true }
         ) {
             Row(
@@ -1454,7 +1454,7 @@ private fun DebtDatePickerField(
                     Text(
                         text = formattedTime,
                         fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = palette.ink
                     )
                     Surface(

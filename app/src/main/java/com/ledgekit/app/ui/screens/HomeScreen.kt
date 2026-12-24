@@ -354,7 +354,7 @@ fun HomeScreen(
                         Text(
                             text = if (displayName.isNotBlank()) displayName else "LedgeKit",
                             fontSize = 21.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.3).sp,
                             lineHeight = 24.sp,
                             color = palette.txPrimary,
@@ -429,7 +429,7 @@ fun HomeScreen(
                         onValueChange = { quickSearch = it },
                         placeholder = { Text("Search Tea, Petrol, Biryani...", fontSize = 13.sp) },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         colors = ledgeKitOutlinedTextFieldColors()
                     )
@@ -571,7 +571,7 @@ fun HomeScreen(
                                     color = palette.txPrimary,
                                     style = LedgeKitTextStyles.Heading4.copy(
                                         fontSize = 28.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         letterSpacing = (-0.6).sp
                                     )
                                 )
@@ -606,7 +606,7 @@ fun HomeScreen(
                         )
 
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = palette.s2,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -690,7 +690,7 @@ fun HomeScreen(
         if (state.selectedWalletId == null && state.isMultiCurrency) {
             item {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = homeCs.surfaceSecondary,
                     border = BorderStroke(1.dp, homeCs.borderPrimary),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
@@ -703,12 +703,12 @@ fun HomeScreen(
                             text = "BALANCES BY CURRENCY (NO FX CONVERSION)",
                             color = homeCs.textTertiary,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.SemiBold
                         )
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(state.currencySubtotals, key = { it.isoCode }) { sub ->
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = homeCs.surfacePrimary,
                                     border = BorderStroke(0.8.dp, homeCs.borderPrimary)
                                 ) {
@@ -721,13 +721,13 @@ fun HomeScreen(
                                             text = sub.isoCode,
                                             color = LedgeKitDesign.colors.actionPrimary,
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.ExtraBold
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
                                             text = formatINR(sub.totalBalance, sub.symbol),
                                             color = homeCs.textPrimary,
                                             fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                 }

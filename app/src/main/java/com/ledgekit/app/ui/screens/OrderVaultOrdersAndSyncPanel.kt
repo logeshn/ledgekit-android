@@ -197,13 +197,13 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                     text = "LEDGER SYNC STATUS",
                                     color = heroMuted,
                                     fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     text = "$syncedEligibleCount of ${eligibleOrders.size} synced",
                                     color = heroInk,
                                     fontSize = 18.sp,
-                                    fontWeight = FontWeight.ExtraBold
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     text = "$activeWalletLabel • $activeCatLabel",
@@ -251,7 +251,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                         )
 
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = TactileVelocityTokens.skyInnerCardBg(),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -282,7 +282,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Icon(Icons.Default.Info, contentDescription = "Guide", tint = TactileVelocityTokens.pastelGreenText(), modifier = Modifier.size(13.dp))
-                                            Text("Guide", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TactileVelocityTokens.pastelGreenText())
+                                            Text("Guide", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = TactileVelocityTokens.pastelGreenText())
                                         }
                                     }
                                     Surface(
@@ -296,7 +296,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Icon(Icons.Default.Tune, contentDescription = "Controls", tint = TactileVelocityTokens.pastelBlueText(), modifier = Modifier.size(13.dp))
-                                            Text("Controls", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TactileVelocityTokens.pastelBlueText())
+                                            Text("Controls", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = TactileVelocityTokens.pastelBlueText())
                                         }
                                     }
                                 }
@@ -340,7 +340,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                     val maxPlatSpend = byPlatform.maxOfOrNull { it.third }?.coerceAtLeast(1.0) ?: 1.0
                     val platPalette = listOf(Color(0xFFFC8019), Color(0xFFE23744), Color(0xFF10B981), Color(0xFFF59E0B))
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = LedgeKitDesign.colors.surfacePrimary,
                         border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
                         modifier = Modifier.fillMaxWidth()
@@ -353,7 +353,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 text = "Spend by Platform",
                                 color = LedgeKitDesign.colors.textPrimary,
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             byPlatform.take(4).forEachIndexed { idx, (plat, cnt, spend) ->
                                 TactileAnimatedBreakdownBar(
@@ -401,7 +401,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 "Synced in Date Range ($olderExcludedCount older in Controls)"
                             else -> "All Visible Orders Synced"
                         },
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -454,7 +454,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             "Last 2 Years Already Synced"
                         },
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -502,7 +502,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 "2+ Yr Old Matched"
                             },
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -538,7 +538,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 "2+ Yr Old Synced"
                             },
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -553,24 +553,24 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 onShowConfirmRepairSynced()
                                 onSyncedIdsChange(emptySet())
                             },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier.weight(1f).height(38.dp)
                         ) {
                             Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text("Fix Synced ($syncedInLedgerCount)", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("Fix Synced ($syncedInLedgerCount)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                         OutlinedButton(
                             onClick = { onShowConfirmRemoveSynced() },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier.weight(1f).height(38.dp),
                             colors = ledgeKitOutlinedButtonColors()
                         ) {
                             Icon(Icons.Default.Delete, contentDescription = null, tint = LedgeKitDesign.colors.textError, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text("Undo Synced", fontSize = 11.sp, color = LedgeKitDesign.colors.textError, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("Undo Synced", fontSize = 11.sp, color = LedgeKitDesign.colors.textError, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                     }
                 }
@@ -664,7 +664,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text("Total Spend", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
-                        Text(formatINR(totalSpend), color = LedgeKitDesign.colors.textError, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(formatINR(totalSpend), color = LedgeKitDesign.colors.textError, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                         Text("${filteredOrders.size} orders", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                     }
                 }
@@ -676,7 +676,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text("Avg Order", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
-                        Text(formatINR(avgOrder), color = D3Colors.SignalBright, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(formatINR(avgOrder), color = D3Colors.SignalBright, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                         Text("${byPlatform.size} platforms", color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp)
                     }
                 }
@@ -693,7 +693,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Spend by Platform", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("Spend by Platform", color = LedgeKitDesign.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         byPlatform.forEach { (plat, cnt, sum) ->
                             val frac = (sum / grandTot).toFloat().coerceIn(0.03f, 1f)
                             val pAccent = Color(
@@ -705,7 +705,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("$plat ($cnt)", color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                    Text(formatINR(sum), color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(formatINR(sum), color = LedgeKitDesign.colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(LedgeKitDesign.colors.borderPrimary)) {
                                     Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(pAccent))
@@ -738,7 +738,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 Text(
                                     label,
                                     fontSize = 11.sp,
-                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
@@ -769,7 +769,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 Text(
                                     mode.label,
                                     fontSize = 11.sp,
-                                    fontWeight = if (sortMode == mode) FontWeight.Bold else FontWeight.Normal
+                                    fontWeight = if (sortMode == mode) FontWeight.SemiBold else FontWeight.Normal
                                 )
                             }
                         )
@@ -812,7 +812,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                     }
                 )
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = if (isSelected) D3Colors.SignalPrimary.copy(alpha = 0.16f) else LedgeKitDesign.colors.surfacePrimary,
                     border = BorderStroke(if (isSelected) 1.2.dp else 0.7.dp, if (isSelected) D3Colors.SignalPrimary else LedgeKitDesign.colors.borderPrimary),
                     modifier = Modifier
@@ -868,7 +868,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
                             text = formatINR(o.amount),
                             color = LedgeKitDesign.colors.textError,
                             fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }

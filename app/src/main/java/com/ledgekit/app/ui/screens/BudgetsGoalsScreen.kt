@@ -144,10 +144,10 @@ fun BudgetsGoalsScreen(
                                 text = "MONTHLY BUDGETS",
                                 color = heroMuted,
                                 fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 letterSpacing = androidx.compose.ui.unit.TextUnit(0.08f, androidx.compose.ui.unit.TextUnitType.Em)
                             )
-                            Text(stringResource(R.string.screen_budgets_goals), color = heroInk, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(stringResource(R.string.screen_budgets_goals), color = heroInk, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 text = if (visibleBudgets.isEmpty()) "No monthly limits yet"
                                 else "${formatINR(totalSpent, state.totalBalanceCurrencySymbol)} of ${formatINR(totalLimit, state.totalBalanceCurrencySymbol)}",
@@ -225,7 +225,7 @@ fun BudgetsGoalsScreen(
                                 text = if (rolloverEnabled) "Rollover: ON" else "Rollover: OFF",
                                 color = if (rolloverEnabled) LedgeKitDesign.colors.textInverted else LedgeKitDesign.colors.textSecondary,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                             )
                         }
@@ -240,7 +240,7 @@ fun BudgetsGoalsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                Text("Add budget", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Add budget", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -271,7 +271,7 @@ fun BudgetsGoalsScreen(
                 Column(modifier = Modifier.padding(LedgeKitSpacing.S200), verticalArrangement = Arrangement.spacedBy(LedgeKitSpacing.S75)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(b.name, fontWeight = FontWeight.Bold)
+                            Text(b.name, fontWeight = FontWeight.SemiBold)
                             val scopeLabel = if (b.categoryId == null) "All Categories" else state.categoryDisplayName(b.categoryId)
                             Text(
                                 text = scopeLabel,

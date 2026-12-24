@@ -128,7 +128,7 @@ internal fun CalendarCategoryFilterDialog(
                         text = "Filter by Category",
                         color = cs.textPrimary,
                         fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Search or pick any category or subcategory",
@@ -144,7 +144,7 @@ internal fun CalendarCategoryFilterDialog(
                         },
                         colors = ledgeKitTextButtonColors()
                     ) {
-                        Text("Clear", color = cs.actionPrimary, fontWeight = FontWeight.Bold)
+                        Text("Clear", color = cs.actionPrimary, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -180,7 +180,7 @@ internal fun CalendarCategoryFilterDialog(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = cs.surfaceSecondary,
                     unfocusedContainerColor = cs.surfaceSecondary,
@@ -201,7 +201,7 @@ internal fun CalendarCategoryFilterDialog(
                 item(key = "cf_all") {
                     val isAllSelected = selectedCategoryId == null
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = if (isAllSelected) cs.actionPrimary.copy(alpha = 0.14f) else cs.surfaceSecondary,
                         border = BorderStroke(
                             1.dp,
@@ -209,7 +209,7 @@ internal fun CalendarCategoryFilterDialog(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable {
                                 onSelectCategory(null)
                                 onDismiss()
@@ -226,7 +226,7 @@ internal fun CalendarCategoryFilterDialog(
                                 text = "All Categories",
                                 color = if (isAllSelected) cs.actionPrimary else cs.textPrimary,
                                 fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             if (isAllSelected) {
                                 Icon(
@@ -281,7 +281,7 @@ private fun CategoryFilterGroupItem(
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             color = if (isParentSelected) cs.actionPrimary.copy(alpha = 0.14f) else cs.surfaceSecondary,
             border = BorderStroke(
                 1.dp,
@@ -289,7 +289,7 @@ private fun CategoryFilterGroupItem(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .clickable { onSelect(parent.id) }
         ) {
             Row(
@@ -311,7 +311,7 @@ private fun CategoryFilterGroupItem(
                     text = parent.name,
                     color = if (isParentSelected) cs.actionPrimary else cs.textPrimary,
                     fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -346,14 +346,14 @@ private fun CategoryFilterGroupItem(
                     val isSubSelected = selectedCategoryId == sub.id
                     val subEmoji = CategoryEmojiHelper.emojiFor(sub.name, parent.name, sub.isIncome, sub.iconKey)
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = if (isSubSelected) cs.actionPrimary else cs.surfacePrimary,
                         border = BorderStroke(
                             1.dp,
                             if (isSubSelected) cs.actionPrimary else cs.borderPrimary
                         ),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable { onSelect(sub.id) }
                     ) {
                         Row(
@@ -399,7 +399,7 @@ internal fun CalendarBulkCategoryDialog(
         titleContentColor = cs.textPrimary,
         textContentColor = cs.textSecondary,
         onDismissRequest = onDismiss,
-        title = { Text("Move $selectedCount Transactions", fontWeight = FontWeight.Bold) },
+        title = { Text("Move $selectedCount Transactions", fontWeight = FontWeight.SemiBold) },
         text = {
             LazyColumn(
                 modifier = Modifier.heightIn(max = 340.dp),
@@ -444,7 +444,7 @@ internal fun CalendarBulkDeleteDialog(
         titleContentColor = cs.textPrimary,
         textContentColor = cs.textSecondary,
         onDismissRequest = onDismiss,
-        title = { Text("Delete $selectedCount Transactions?", fontWeight = FontWeight.Bold) },
+        title = { Text("Delete $selectedCount Transactions?", fontWeight = FontWeight.SemiBold) },
         text = { Text("This will permanently remove the $selectedCount selected transactions from your ledger.") },
         confirmButton = {
             Button(
@@ -470,7 +470,7 @@ internal fun InlinePeriodTabItem(
 ) {
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
+            .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
             .clickable { onClick() }
             .padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -484,7 +484,7 @@ internal fun InlinePeriodTabItem(
                 text = title,
                 color = if (isSelected) LedgeKitDesign.colors.textPrimary else LedgeKitDesign.colors.textTertiary,
                 fontSize = 15.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1
             )
             if (hasActivity && !isSelected) {

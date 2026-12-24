@@ -61,7 +61,7 @@ internal fun OrderVaultActionRequiredSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Action Required (${actionRequiredOrders.size})", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Action Required (${actionRequiredOrders.size})", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     Text(
                         "Match old ledger expenses to update notes, add as new, or dismiss.",
                         style = MaterialTheme.typography.bodySmall,
@@ -124,7 +124,7 @@ internal fun OrderVaultActionRequiredSheet(
                         val previewNote = OrderVaultStore.buildCleanLedgerNote(o)
 
                         Card(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             colors = CardDefaults.cardColors(containerColor = LedgeKitDesign.colors.surfaceSecondary)
                         ) {
                             Column(
@@ -137,7 +137,7 @@ internal fun OrderVaultActionRequiredSheet(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("${o.platform} • ${o.restaurant}", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("${o.platform} • ${o.restaurant}", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
                                             (if (o.hasValidDate) DateTimeFormatters.formatDateWithYear(o.dateMillis) else "Date unknown") + " • $previewTitle",
                                             style = MaterialTheme.typography.labelSmall,
@@ -147,7 +147,7 @@ internal fun OrderVaultActionRequiredSheet(
                                     Spacer(Modifier.width(10.dp))
                                     Text(
                                         "₹${String.format(Locale.US, "%.2f", o.amount)}",
-                                        fontWeight = FontWeight.ExtraBold,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = LedgeKitDesign.colors.actionPrimary
                                     )
                                 }
@@ -176,7 +176,7 @@ internal fun OrderVaultActionRequiredSheet(
                                             "Combines with $peers = ₹${String.format(Locale.US, "%.2f", tx.amount)}"
                                         }
                                         Surface(
-                                            shape = RoundedCornerShape(10.dp),
+                                            shape = RoundedCornerShape(8.dp),
                                             color = LedgeKitDesign.colors.surfaceWarningSubtle.copy(alpha = 0.45f),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
@@ -210,7 +210,7 @@ internal fun OrderVaultActionRequiredSheet(
                                                     Text(
                                                         if (cm.orders.size > 1) "Merge ${cm.orders.size}" else "Merge Note",
                                                         fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold
+                                                        fontWeight = FontWeight.SemiBold
                                                     )
                                                 }
                                             }
@@ -263,7 +263,7 @@ internal fun OrderVaultActionRequiredSheet(
                                     displayedCandidates.forEach { tx ->
                                         val linkedCount = OrderVaultStore.parseSourceOrderIds(tx.sourceOrderId).size
                                         Surface(
-                                            shape = RoundedCornerShape(10.dp),
+                                            shape = RoundedCornerShape(8.dp),
                                             color = LedgeKitDesign.colors.surfacePrimary,
                                             modifier = Modifier.fillMaxWidth()
                                         ) {

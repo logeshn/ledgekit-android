@@ -119,7 +119,7 @@ internal fun OrderVaultGuideOverlay(
                             text = "Analyze button is right here",
                             color = Color.White,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -131,7 +131,7 @@ internal fun OrderVaultGuideOverlay(
             )
 
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = LedgeKitDesign.colors.surfacePrimary,
                 border = BorderStroke(1.3.dp, Color(0xFF34D399)),
                 modifier = Modifier.fillMaxWidth()
@@ -149,7 +149,7 @@ internal fun OrderVaultGuideOverlay(
                             text = "How OrderVault Works",
                             color = LedgeKitDesign.colors.textPrimary,
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.SemiBold
                         )
                         IconButton(onClick = onDismiss, modifier = Modifier.size(26.dp)) {
                             Icon(
@@ -195,7 +195,7 @@ internal fun OrderVaultGuideOverlay(
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White)
                             ) {
-                                Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+                                Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -219,11 +219,11 @@ private fun VaultGuideStepRow(step: String, title: String, body: String) {
             modifier = Modifier.size(24.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Text(step, color = LedgeKitDesign.colors.textInfo, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(step, color = LedgeKitDesign.colors.textInfo, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = LedgeKitDesign.colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Text(body, color = LedgeKitDesign.colors.textSecondary, fontSize = 11.sp, lineHeight = 15.sp)
         }
     }
@@ -293,7 +293,7 @@ internal fun AnalyzeReadyCoachmark(
                                 text = if (newCount > 0) "Fetch Complete! (+$newCount new)" else "Fetch Complete!",
                                 color = LedgeKitDesign.colors.textSuccess,
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                         IconButton(onClick = onDismiss, modifier = Modifier.size(22.dp)) {
@@ -328,7 +328,7 @@ internal fun AnalyzeReadyCoachmark(
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+                            Text("Open Analyze →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -441,7 +441,7 @@ internal fun OrdersSyncWalkthroughOverlay(
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(16.dp),
             color = LedgeKitDesign.colors.surfacePrimary,
             border = BorderStroke(1.2.dp, Color(0xFF34D399).copy(alpha = 0.75f)),
             modifier = Modifier
@@ -464,7 +464,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                             text = "Orders & Sync Walkthrough",
                             color = LedgeKitDesign.colors.textPrimary,
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = if (showAllMode) "All ${steps.size} buttons & controls" else "Step ${stepIndex + 1} of ${steps.size}",
@@ -486,7 +486,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                 text = if (showAllMode) "Tour View" else "View All",
                                 color = LedgeKitDesign.colors.textSuccess,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
@@ -538,7 +538,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                         ) {
                             // Visual button badge preview
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 color = current.accent.copy(alpha = 0.18f),
                                 border = BorderStroke(1.dp, current.accent.copy(alpha = 0.65f))
                             ) {
@@ -557,7 +557,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                         text = current.badgeLabel,
                                         color = LedgeKitDesign.colors.textPrimary,
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
@@ -566,7 +566,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                 text = current.title,
                                 color = LedgeKitDesign.colors.textPrimary,
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = current.whatItDoes,
@@ -576,7 +576,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                             )
 
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 color = LedgeKitDesign.colors.surfacePrimary,
                                 border = BorderStroke(0.7.dp, LedgeKitDesign.colors.borderPrimary),
                                 modifier = Modifier.fillMaxWidth()
@@ -623,7 +623,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                 text = if (stepIndex < steps.lastIndex) "Next →" else "Got it ✓",
                                 color = Color.White,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -665,7 +665,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                                             text = "${idx + 1}. ${step.badgeLabel}",
                                             color = LedgeKitDesign.colors.textPrimary,
                                             fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                     Text(
@@ -684,7 +684,7 @@ internal fun OrdersSyncWalkthroughOverlay(
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White)
                     ) {
-                        Text("Got it ✓", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Got it ✓", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
