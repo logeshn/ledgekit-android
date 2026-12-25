@@ -140,6 +140,7 @@ object ReserveLabStore {
     private const val KEY_BASELINE_MODE = "reserve_lab_baseline_mode"
     private const val KEY_CUSTOM_RATE = "reserve_lab_custom_rate"
     private const val KEY_AUTO_SYNC_FUEL_LOG = "reserve_lab_auto_sync_fuel_log"
+    private const val KEY_IMPORTED_FUEL_IDS = "reserve_lab_imported_fuel_ids_v1"
     private const val LOW_SAMPLE_LITERS_THRESHOLD = 2.5
     private const val ANOMALY_MEDIAN_MULTIPLIER = 1.35
 
@@ -232,6 +233,104 @@ object ReserveLabStore {
         }
         saveEvents(context, next)
         return next
+    }
+
+    /**
+     * One-time idempotent migration of legacy MileageStore FuelFillEntry rows into
+     * the unified Fuel Log timeline so existing user fuel history is never lost.
+     */
+    fun importMissingFromFuelEntries(
+        context: Context,
+        fuelEntries: List<FuelFillEntry>
+    ): List<ReserveLabEvent> {
+        val existing = loadEvents(context)
+        if (fuelEntries.isEmpty()) return existing
+
+        val importedIds = prefs(context)
+            .getStringSet(KEY_IMPORTED_FUEL_IDS, emptySet())
+            ?.toMutableSet()
+            ?: mutableSetOf()
+
+        val additions = mutableListOf<ReserveLabEvent>()
+        var importedSetChanged = false
+
+        for (entry in fuelEntries) {
+            if (entry.id in importedIds) continue
+            val alreadyPresent = existing.any { ev ->
+                ev.copiedToFuelLogId == entry.id || (
+                    ev.vehicleName.equals(entry.vehicleName, ignoreCase = true) &&
+                        abs(ev.odometerKm - entry.odometerKm) < 0.25 &&
+                        abs(ev.timestampMs - entry.dateMillis) < 120_000L
+                    )
+            }
+            importedIds.add(entry.id)
+            importedSetChanged = true
+            if (alreadyPresent) continue
+
+            if (entry.isReserve && entry.liters > 0.0) {
+                additions.add(
+                    ReserveLabEvent(
+                        vehicleName = entry.vehicleName,
+                        type = ReserveLabEventType.RESERVE_HIT,
+                        odometerKm = entry.odometerKm,
+                        timestampMs = entry.dateMillis,
+                        city = entry.city,
+                        note = entry.note,
+                        copiedToFuelLogId = entry.id
+                    )
+                )
+                additions.add(
+                    ReserveLabEvent(
+                        vehicleName = entry.vehicleName,
+                        type = ReserveLabEventType.FILL_UP,
+                        odometerKm = entry.odometerKm,
+                        timestampMs = entry.dateMillis + 1_000L,
+                        amountInr = entry.amountPaid,
+                        pricePerLiter = entry.pricePerLiter,
+                        liters = entry.liters,
+                        city = entry.city,
+                        note = entry.note,
+                        copiedToFuelLogId = entry.id
+                    )
+                )
+            } else if (entry.isReserve) {
+                additions.add(
+                    ReserveLabEvent(
+                        vehicleName = entry.vehicleName,
+                        type = ReserveLabEventType.RESERVE_HIT,
+                        odometerKm = entry.odometerKm,
+                        timestampMs = entry.dateMillis,
+                        city = entry.city,
+                        note = entry.note,
+                        copiedToFuelLogId = entry.id
+                    )
+                )
+            } else {
+                additions.add(
+                    ReserveLabEvent(
+                        vehicleName = entry.vehicleName,
+                        type = ReserveLabEventType.FILL_UP,
+                        odometerKm = entry.odometerKm,
+                        timestampMs = entry.dateMillis,
+                        amountInr = entry.amountPaid,
+                        pricePerLiter = entry.pricePerLiter,
+                        liters = entry.liters,
+                        city = entry.city,
+                        note = entry.note,
+                        copiedToFuelLogId = entry.id
+                    )
+                )
+            }
+        }
+
+        if (importedSetChanged) {
+            prefs(context).edit().putStringSet(KEY_IMPORTED_FUEL_IDS, importedIds).apply()
+        }
+        if (additions.isEmpty()) return existing
+
+        val merged = existing + additions
+        saveEvents(context, merged)
+        return merged
     }
 
     private fun serializeEvent(e: ReserveLabEvent): JSONObject = JSONObject().apply {

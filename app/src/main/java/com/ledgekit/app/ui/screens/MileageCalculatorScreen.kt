@@ -156,7 +156,7 @@ fun MileageCalculatorScreen(
         vehicleProfiles = loadedProfiles
         entries = loadedEntries
         savedGpsTrips = GpsOdometerStore.loadTrips(context)
-        labEvents = ReserveLabStore.loadEvents(context)
+        labEvents = ReserveLabStore.importMissingFromFuelEntries(context, loadedEntries)
         labAutoSyncFuelLog = ReserveLabStore.loadAutoSyncFuelLog(context)
         labBaselineMode = ReserveLabStore.loadBaselineMode(context)
         val savedCustom = ReserveLabStore.loadCustomMileage(context)
@@ -713,10 +713,19 @@ fun MileageCalculatorScreen(
                     onToggleLapExcluded = { endEventId, currentlyExcluded ->
                         labEvents = ReserveLabStore.toggleLapExcluded(context, endEventId, currentlyExcluded)
                     },
-                    autoSyncFuelLog = labAutoSyncFuelLog,
+                    selectedProfile = selectedProfile,
+                    onAddVehicle = { showAddVehicleDialog = true },
+                    onEditVehicle = { showEditVehicleDialog = true },
+                    onAddEvent = { showAddLabEventDialog = true },
                     existingFuelEntryIds = remember(entries) { entries.map { it.id }.toSet() },
                     onDeleteEvent = { eventId ->
+                        val linkedId = labEvents.firstOrNull { it.id == eventId }?.copiedToFuelLogId
                         labEvents = ReserveLabStore.deleteEvent(context, eventId)
+                        if (!linkedId.isNullOrBlank() && labEvents.none { it.copiedToFuelLogId == linkedId }) {
+                            scope.launch {
+                                entries = MileageStore.deleteEntrySuspend(context, linkedId)
+                            }
+                        }
                         Toast.makeText(context, "Fuel event deleted", Toast.LENGTH_SHORT).show()
                     },
                     onEditCard = { resEv, fillEv ->

@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -722,7 +723,10 @@ internal fun ReserveLabTabContent(
     liveOdoInput: String,
     onLiveOdoChange: (String) -> Unit,
     onToggleLapExcluded: (endEventId: String, currentlyExcluded: Boolean) -> Unit,
-    autoSyncFuelLog: Boolean = true,
+    selectedProfile: VehicleProfile? = null,
+    onAddVehicle: () -> Unit = {},
+    onEditVehicle: () -> Unit = {},
+    onAddEvent: () -> Unit = {},
     existingFuelEntryIds: Set<String> = emptySet(),
     onDeleteEvent: (eventId: String) -> Unit,
     onEditCard: (reserveEvent: ReserveLabEvent?, fillEvent: ReserveLabEvent?) -> Unit = { _, _ -> },
@@ -738,16 +742,13 @@ internal fun ReserveLabTabContent(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Vehicle Selector + TEST ONLY Badge
+        // Vehicle Selector + Add Vehicle pill
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LazyRow(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     items(vehicles) { v ->
                         val isSel = selectedVehicle.equals(v, ignoreCase = true)
@@ -777,21 +778,62 @@ internal fun ReserveLabTabContent(
                             }
                         }
                     }
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = pal.s2,
+                            modifier = Modifier.clickable(onClick = onAddVehicle)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = null,
+                                    tint = pal.blue,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = "Add vehicle",
+                                    color = pal.t1,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
                 }
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (autoSyncFuelLog) pal.okBg else pal.ambBg)
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        text = if (autoSyncFuelLog) "SYNC ON" else "LAB ONLY",
-                        color = if (autoSyncFuelLog) pal.ok else pal.amb,
-                        fontSize = LedgeKitTextStyles.MicroSm.fontSize,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = LedgeKitLetterSpacing.Wide
-                    )
+                if (selectedProfile != null) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = pal.s1,
+                        border = BorderStroke(1.dp, pal.bd),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Tank ${fmtDec(selectedProfile.tankCapacityLiters, 1)} L · Reserve ${fmtDec(selectedProfile.reserveCapacityLiters, 1)} L · Usable ${fmtDec(selectedProfile.usableCapacityLiters, 1)} L",
+                                color = pal.t2,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize
+                            )
+                            Text(
+                                text = "Edit",
+                                color = pal.blue,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.clickable(onClick = onEditVehicle)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1179,6 +1221,16 @@ internal fun ReserveLabTabContent(
                                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     textAlign = TextAlign.Center
                                 )
+                                Spacer(Modifier.height(4.dp))
+                                Button(
+                                    onClick = onAddEvent,
+                                    shape = RoundedCornerShape(999.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = pal.blue)
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Add Event", fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                     }
@@ -2372,7 +2424,7 @@ internal fun AddReserveLabEventDialog(
                     Text(
                         text = when {
                             mode == LabLogMode.BOTH && syncToFuelLog -> "Saves Reserve + Fill-Up and syncs $previewTitle"
-                            mode == LabLogMode.BOTH -> "Saves Reserve Hit + Fill-Up in Lab only"
+                            mode == LabLogMode.BOTH -> "Saves Reserve Hit + Fill-Up in Fuel Log"
                             includeFill && syncToFuelLog -> "Saves Fill-Up and syncs $previewTitle"
                             else -> "Anchors the next Fill-Up for $vehicleName"
                         },
