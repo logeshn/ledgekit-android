@@ -421,21 +421,21 @@ fun MileageCalculatorScreen(
                         ) {
                             MileageStatTile(
                                 label = "Mileage",
-                                value = mileageKmPerL?.let { String.format(Locale.US, "%.1f", it) } ?: "—",
+                                value = mileageKmPerL?.let { Money.formatNumber(it, maxDecimals = 2, grouped = false) } ?: "—",
                                 sub = "km/L",
                                 isHero = true,
                                 modifier = Modifier.weight(1.1f)
                             )
                             MileageStatTile(
                                 label = "Cost / km",
-                                value = costPerKm?.let { String.format(Locale.US, "%s%.2f", currencySymbol, it) } ?: "—",
+                                value = costPerKm?.let { formatINR(it, currencySymbol) } ?: "—",
                                 sub = if (computedDistanceKm > 0.0) "${Money.formatNumber(computedDistanceKm)} km" else "Distance",
                                 modifier = Modifier.weight(1f)
                             )
                             MileageStatTile(
                                 label = "Fuel spend",
                                 value = if (computedSpend > 0.0) formatINR(computedSpend, currencySymbol) else "—",
-                                sub = if (computedLiters > 0.0) String.format(Locale.US, "%.2f L", computedLiters) else "Litres",
+                                sub = if (computedLiters > 0.0) "${Money.formatNumber(computedLiters, maxDecimals = 2, grouped = false)} L" else "Litres",
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -611,7 +611,7 @@ fun MileageCalculatorScreen(
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
-                                            text = summary.averageMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "—",
+                                            text = summary.averageMileageKmPerL?.let { "${Money.formatNumber(it, maxDecimals = 2, grouped = false)} km/L" } ?: "—",
                                             color = pal.blue,
                                             fontSize = LedgeKitTextStyles.Title2.fontSize,
                                             lineHeight = LedgeKitTextStyles.Body3.lineHeight,
@@ -623,7 +623,7 @@ fun MileageCalculatorScreen(
                                             text = if (summary.missedGapCount > 0) {
                                                 "${summary.missedGapCount} missed gap(s) adapted"
                                             } else {
-                                                summary.bestMileageKmPerL?.let { String.format(Locale.US, "Best %.1f km/L", it) } ?: "Log 2+ reserve fills"
+                                                summary.bestMileageKmPerL?.let { "Best ${Money.formatNumber(it, maxDecimals = 2, grouped = false)} km/L" } ?: "Log 2+ reserve fills"
                                             },
                                             color = pal.t3,
                                             fontSize = LedgeKitTextStyles.Micro.fontSize,
@@ -645,7 +645,7 @@ fun MileageCalculatorScreen(
                                                 letterSpacing = LedgeKitLetterSpacing.Wide
                                             )
                                             Text(
-                                                text = "${formatINR(summary.openReserveSpend, currencySymbol)} · ${String.format(Locale.US, "%.2f L", summary.openReserveLiters)}",
+                                                text = "${formatINR(summary.openReserveSpend, currencySymbol)} · ${Money.formatNumber(summary.openReserveLiters, maxDecimals = 2, grouped = false)} L",
                                                 color = pal.t1,
                                                 fontSize = LedgeKitTextStyles.Body6.fontSize,
                                                 lineHeight = LedgeKitTextStyles.Body6.lineHeight,
@@ -667,7 +667,7 @@ fun MileageCalculatorScreen(
                                 }
                                 MileageKpiCard(
                                     label = "Latest fill",
-                                    value = summary.latestMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "—",
+                                    value = summary.latestMileageKmPerL?.let { "${Money.formatNumber(it, maxDecimals = 2, grouped = false)} km/L" } ?: "—",
                                     sub = if (summary.totalDistanceKm > 0.0) {
                                         "${formatKm(summary.totalDistanceKm)} km tracked"
                                     } else {
@@ -682,8 +682,8 @@ fun MileageCalculatorScreen(
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 MileageKpiCard(
                                     label = "Cost per km",
-                                    value = summary.avgCostPerKm?.let { String.format(Locale.US, "%s%.2f/km", currencySymbol, it) } ?: "—",
-                                    sub = String.format(Locale.US, "%.2f L total", summary.totalLiters),
+                                    value = summary.avgCostPerKm?.let { "${formatINR(it, currencySymbol)}/km" } ?: "—",
+                                    sub = "${Money.formatNumber(summary.totalLiters, maxDecimals = 2, grouped = false)} L total",
                                     accent = pal.blue,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -746,7 +746,7 @@ fun MileageCalculatorScreen(
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                                 Text(
-                                                    text = tr.avgMileageKmPerL?.let { String.format(Locale.US, "%.1f km/L", it) } ?: "Baseline fill",
+                                                    text = tr.avgMileageKmPerL?.let { "${Money.formatNumber(it, maxDecimals = 2, grouped = false)} km/L" } ?: "Baseline fill",
                                                     color = pal.blue,
                                                     fontSize = LedgeKitTextStyles.Body6.fontSize,
                                                     fontWeight = FontWeight.SemiBold
@@ -850,7 +850,7 @@ fun MileageCalculatorScreen(
                                                     color = pal.okBg
                                                 ) {
                                                     Text(
-                                                        text = String.format(Locale.US, "%.1f km/L", m.mileageKmPerL),
+                                                        text = "${Money.formatNumber(m.mileageKmPerL, maxDecimals = 2, grouped = false)} km/L",
                                                         color = pal.ok,
                                                         fontSize = LedgeKitTextStyles.Micro.fontSize,
                                                         lineHeight = LedgeKitTextStyles.Caption5.lineHeight,
@@ -966,7 +966,7 @@ fun MileageCalculatorScreen(
                                                     append(" · Cycle ${formatKm(m.cycleDistanceKm)} km")
                                                 }
                                                 if (m.costPerKm != null) {
-                                                    append(String.format(Locale.US, " · %s%.2f/km", currencySymbol, m.costPerKm))
+                                                    append(" · ${formatINR(m.costPerKm, currencySymbol)}/km")
                                                 }
                                             },
                                             color = pal.t2,
@@ -989,7 +989,7 @@ fun MileageCalculatorScreen(
                                             )
                                         }
                                         Text(
-                                            text = String.format(Locale.US, "%.2f L @ %s%.2f/L", e.liters, currencySymbol, e.pricePerLiter) +
+                                            text = "${Money.formatNumber(e.liters, maxDecimals = 2, grouped = false)} L @ ${formatINR(e.pricePerLiter, currencySymbol)}/L" +
                                                 (if (e.estimatedMissedLiters > 0.0) String.format(Locale.US, " (+%.1f L missed)", e.estimatedMissedLiters) else "") +
                                                 if (e.note.isNotBlank()) " · ${e.note}" else "",
                                             color = pal.t3,

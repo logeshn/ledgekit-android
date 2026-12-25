@@ -180,7 +180,7 @@ internal fun FuelLogReserveHeroBanner(
             ) {
                 HeroMiniStatCard(
                     label = "FUEL POOL",
-                    value = String.format(Locale.US, "%.2f L", summary.openReserveLiters),
+                    value = "${Money.formatNumber(summary.openReserveLiters, maxDecimals = 2, grouped = false)} L",
                     sub = if (summary.hasOpenReserveCycle) "open cycle" else "no pool",
                     modifier = Modifier.weight(1f)
                 )
@@ -344,7 +344,7 @@ internal fun ExpectedReserveHeroBanner(
                     ) {
                         HeroMiniStatCard(
                             label = "FUEL ADDED",
-                            value = String.format(Locale.US, "%.2f L", summary.openLiters),
+                            value = "${Money.formatNumber(summary.openLiters, maxDecimals = 2, grouped = false)} L",
                             sub = "$currencySymbol${summary.openCostInr.roundToInt()}",
                             modifier = Modifier.weight(1f)
                         )
@@ -2149,7 +2149,7 @@ internal fun AddReserveLabEventDialog(
         val a = amtStr.toDoubleOrNull()
         val p = priceStr.toDoubleOrNull()
         if (a != null && p != null && p > 0.0) {
-            litersInput = String.format(Locale.US, "%.2f", a / p)
+            litersInput = Money.formatEditable(a / p)
         }
     }
 
