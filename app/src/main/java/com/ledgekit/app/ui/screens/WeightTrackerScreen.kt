@@ -132,6 +132,25 @@ fun WeightTrackerScreen(
     var importMode by remember { mutableStateOf(WeightImportMode.ADD) }
     var includeInBackup by remember { mutableStateOf(true) }
 
+    val selectedProfile = remember(snapshot.profiles, selectedPerson) {
+        snapshot.profiles.firstOrNull { it.name.equals(selectedPerson, ignoreCase = true) }
+            ?: WeightPersonProfile(name = selectedPerson)
+    }
+
+    val filteredEntries = remember(snapshot.entries, selectedPerson, rangeDays) {
+        val forPerson = snapshot.entries.filter { it.personName.equals(selectedPerson, ignoreCase = true) }
+        if (rangeDays <= 0) {
+            forPerson
+        } else {
+            val cutoff = System.currentTimeMillis() - rangeDays * 86_400_000L
+            forPerson.filter { it.dateMillis >= cutoff }
+        }
+    }
+    val analytics = remember(filteredEntries, selectedPerson, selectedProfile.heightCm) {
+        WeightTrackerStore.computeAnalytics(selectedPerson, filteredEntries, selectedProfile.heightCm)
+    }
+    val entriesDesc = remember(analytics) { analytics.entriesAsc.reversed() }
+
     val importFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -259,25 +278,6 @@ fun WeightTrackerScreen(
             WeightTrackerStore.isIncludedInBackup(context)
         }
     }
-
-    val selectedProfile = remember(snapshot.profiles, selectedPerson) {
-        snapshot.profiles.firstOrNull { it.name.equals(selectedPerson, ignoreCase = true) }
-            ?: WeightPersonProfile(name = selectedPerson)
-    }
-
-    val filteredEntries = remember(snapshot.entries, selectedPerson, rangeDays) {
-        val forPerson = snapshot.entries.filter { it.personName.equals(selectedPerson, ignoreCase = true) }
-        if (rangeDays <= 0) {
-            forPerson
-        } else {
-            val cutoff = System.currentTimeMillis() - rangeDays * 86_400_000L
-            forPerson.filter { it.dateMillis >= cutoff }
-        }
-    }
-    val analytics = remember(filteredEntries, selectedPerson, selectedProfile.heightCm) {
-        WeightTrackerStore.computeAnalytics(selectedPerson, filteredEntries, selectedProfile.heightCm)
-    }
-    val entriesDesc = remember(analytics) { analytics.entriesAsc.reversed() }
 
     Scaffold(
         containerColor = cs.background,
@@ -892,15 +892,15 @@ fun WeightTrackerScreen(
                 )
             },
             onExportCsvClick = {
-                val stamp = DateTimeFormatters.formatCompactTimestamp(System.currentTimeMillis(), includeTime = false)
+                val stamp = DateTimeFormatters.formatCompactTimestamp(System.currentTimeMillis(), hasTime = false)
                 exportCsvLauncher.launch("LedgeKit_Weight_${selectedPerson}_$stamp.csv")
             },
             onExportExcelClick = {
-                val stamp = DateTimeFormatters.formatCompactTimestamp(System.currentTimeMillis(), includeTime = false)
+                val stamp = DateTimeFormatters.formatCompactTimestamp(System.currentTimeMillis(), hasTime = false)
                 exportExcelLauncher.launch("LedgeKit_Weight_${selectedPerson}_$stamp.xlsx")
             },
             onExportJsonClick = {
-                val stamp = DateTimeFormatters.formatCompactTimestamp(System.currentTimeMillis(), includeTime = false)
+                val stamp = DateTimeFormatters.formatCompactTimestamp(System.currentTimeMillis(), hasTime = false)
                 exportJsonLauncher.launch("LedgeKit_Weight_$stamp.json")
             },
             onToggleIncludeInBackup = { enabled ->

@@ -441,7 +441,7 @@ object WeightTransferHelper {
             deltas.add(
                 WeightSwingPoint(
                     dateMillis = cur.dateMillis,
-                    dateLabel = DateTimeFormatters.formatDayMonth(cur.dateMillis),
+                    dateLabel = DateTimeFormatters.formatDayMonth(cur.dateMillis, zoneId),
                     diffKg = diff
                 )
             )
