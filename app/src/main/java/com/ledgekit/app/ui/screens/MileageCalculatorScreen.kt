@@ -62,6 +62,22 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import com.ledgekit.app.ui.components.formatINR
 import java.util.Locale
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Looper
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.ui.draw.clip
+import androidx.core.content.ContextCompat
+import com.ledgekit.app.data.GpsOdometerStore
+import com.ledgekit.app.data.GpsTripRecord
+import kotlinx.coroutines.delay
+import kotlin.math.max
 
 private enum class OdoScanTarget {
     START_ODO,
@@ -87,7 +103,8 @@ fun MileageCalculatorScreen(
         wallets.firstOrNull { it.id == defaultWalletId }?.currencySymbol?.ifBlank { null }
             ?: LedgerQueries.primaryCurrencySymbol(wallets)
     }
-    var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Calculator, 1 = Fuel Log
+    var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Calc, 1 = Fuel & Reserve, 2 = GPS Trip
+    var fuelSubTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Fuel Log, 1 = Reserve Lab
 
     // Stored fuel logs & vehicle profiles (name, tank capacity, reserve capacity)
     var vehicleProfiles by remember { mutableStateOf(listOf(VehicleProfile("My Bike", 12.0, 2.0), VehicleProfile("My Car", 40.0, 6.0))) }
@@ -107,6 +124,19 @@ fun MileageCalculatorScreen(
     var labAutoSyncFuelLog by remember { mutableStateOf(true) }
     var showAddLabEventDialog by remember { mutableStateOf(false) }
     var editingLabPair by remember { mutableStateOf<Pair<ReserveLabEvent?, ReserveLabEvent?>?>(null) }
+
+    // GPS Odometer & Speedometer state (defaults to 0.0 km per vehicle)
+    var savedGpsTrips by remember { mutableStateOf<List<GpsTripRecord>>(emptyList()) }
+    var gpsBaseOdometerKm by remember { mutableDoubleStateOf(0.0) }
+    var gpsFuelUsedInput by rememberSaveable { mutableStateOf("") }
+    var gpsFuelPriceInput by rememberSaveable {
+        mutableStateOf(String.format(Locale.US, "%.2f", MileageStore.getLastFuelPrice(context)))
+    }
+    var completedGpsTrip by remember { mutableStateOf<GpsTripRecord?>(null) }
+    var gpsState by remember {
+        mutableStateOf(GpsLiveUiState(hasLocationPermission = hasGpsLocationPermission(context)))
+    }
+    var lastGpsLocation by remember { mutableStateOf<Location?>(null) }
     LaunchedEffect(Unit) {
         showGuide = !WalkthroughPrefs.hasSeenSuspend(context, "mileage_calculator")
         val loadedProfiles = MileageStore.loadVehicleProfilesSuspend(context)
@@ -114,6 +144,7 @@ fun MileageCalculatorScreen(
         vehicleProfiles = loadedProfiles
         entries = loadedEntries
         labEvents = ReserveLabStore.loadEvents(context)
+        savedGpsTrips = GpsOdometerStore.loadTrips(context)
         labBaselineMode = ReserveLabStore.loadBaselineMode(context)
         labAutoSyncFuelLog = ReserveLabStore.loadAutoSyncFuelLog(context)
         val savedCustom = ReserveLabStore.loadCustomMileage(context)
@@ -126,6 +157,199 @@ fun MileageCalculatorScreen(
     }
     val summary = remember(entries, selectedVehicle) {
         MileageStore.computeVehicleSummary(selectedVehicle, entries)
+    }
+
+    LaunchedEffect(selectedVehicle) {
+        gpsBaseOdometerKm = GpsOdometerStore.getOdometerKm(context, selectedVehicle)
+    }
+
+    val gpsBaselineKmPerL = remember(summary, selectedVehicle) {
+        summary.averageMileageKmPerL
+            ?: if (selectedVehicle.contains("car", ignoreCase = true)) 15.5 else 45.0
+    }
+    val gpsRemainingReserveKm = remember(summary, selectedProfile, gpsBaselineKmPerL) {
+        val usableKm = selectedProfile.usableCapacityLiters * gpsBaselineKmPerL
+        val openDist = summary.entriesWithMetrics.firstOrNull()?.distanceSincePrevKm ?: 0.0
+        (usableKm - openDist).takeIf { it > 0.0 }
+    }
+    val fuelLogLatestOdoKm = remember(summary) {
+        summary.entriesWithMetrics.firstOrNull { it.entry.odometerKm > 0.0 }?.entry?.odometerKm
+    }
+
+    fun startGpsTripNow() {
+        val now = System.currentTimeMillis()
+        gpsState = if (gpsState.status == GpsTrackingStatus.PAUSED) {
+            gpsState.copy(status = GpsTrackingStatus.RUNNING, hasLocationPermission = true)
+        } else {
+            lastGpsLocation = null
+            gpsState.copy(
+                status = GpsTrackingStatus.RUNNING,
+                hasLocationPermission = true,
+                currentSpeedKmh = 0.0,
+                maxSpeedKmh = 0.0,
+                tripKm = 0.0,
+                elapsedSec = 0L,
+                startOdoKm = gpsBaseOdometerKm,
+                startTimeMillis = now,
+                startLat = null,
+                startLng = null,
+                endLat = null,
+                endLng = null,
+                speedHistory = listOf(0.0, 0.0, 0.0, 0.0, 0.0),
+                mileageHistory = List(5) { gpsBaselineKmPerL }
+            )
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        gpsState = gpsState.copy(hasLocationPermission = granted)
+        if (granted) {
+            startGpsTripNow()
+        } else {
+            Toast.makeText(context, "Location permission is required for GPS tracking", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun toggleGpsStartOrPause() {
+        when (gpsState.status) {
+            GpsTrackingStatus.RUNNING -> {
+                gpsState = gpsState.copy(status = GpsTrackingStatus.PAUSED, currentSpeedKmh = 0.0)
+            }
+            GpsTrackingStatus.PAUSED, GpsTrackingStatus.IDLE -> {
+                if (hasGpsLocationPermission(context)) {
+                    startGpsTripNow()
+                } else {
+                    locationPermissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun finishAndSaveGpsTrip() {
+        val st = gpsState
+        if (st.status == GpsTrackingStatus.IDLE) return
+        val startOdo = st.startOdoKm ?: gpsBaseOdometerKm
+        val endOdo = startOdo + st.tripKm
+        val duration = st.elapsedSec.coerceAtLeast(1L)
+        val avgSpeed = if (st.tripKm > 0.0) (st.tripKm / (duration / 3600.0)).coerceIn(0.0, 220.0) else 0.0
+        val parsedFuel = gpsFuelUsedInput.toDoubleOrNull()?.takeIf { it > 0.0 }
+        val isCar = selectedVehicle.contains("car", ignoreCase = true)
+        val ecoMin = if (isCar) 55.0 else 38.0
+        val ecoMax = if (isCar) 85.0 else 62.0
+        val reading = GpsOdometerStore.computeLiveMileage(
+            tripKm = st.tripKm,
+            fuelLiters = parsedFuel,
+            currentSpeedKmh = avgSpeed.takeIf { it > 0.0 } ?: st.currentSpeedKmh,
+            baselineKmPerL = gpsBaselineKmPerL,
+            ecoMinKmh = ecoMin,
+            ecoMaxKmh = ecoMax,
+            isTrackingActive = true
+        )
+        val record = GpsTripRecord(
+            vehicleName = selectedVehicle,
+            startOdoKm = startOdo,
+            endOdoKm = endOdo,
+            distanceKm = st.tripKm,
+            durationSec = duration,
+            avgSpeedKmh = avgSpeed,
+            maxSpeedKmh = st.maxSpeedKmh,
+            startLat = st.startLat,
+            startLng = st.startLng,
+            endLat = st.endLat,
+            endLng = st.endLng,
+            fuelLiters = parsedFuel,
+            mileageKmPerL = reading.kmPerL,
+            startedAtMillis = st.startTimeMillis ?: System.currentTimeMillis(),
+            endedAtMillis = System.currentTimeMillis()
+        )
+        savedGpsTrips = GpsOdometerStore.saveTrip(context, record)
+        GpsOdometerStore.setOdometerKm(context, selectedVehicle, endOdo)
+        gpsBaseOdometerKm = endOdo
+        completedGpsTrip = record
+        lastGpsLocation = null
+        gpsState = GpsLiveUiState(hasLocationPermission = hasGpsLocationPermission(context))
+    }
+
+    LaunchedEffect(gpsState.status) {
+        while (gpsState.status == GpsTrackingStatus.RUNNING) {
+            delay(1000L)
+            gpsState = gpsState.copy(elapsedSec = gpsState.elapsedSec + 1L)
+        }
+    }
+
+    DisposableEffect(gpsState.status, gpsState.hasLocationPermission, selectedVehicle, gpsBaselineKmPerL) {
+        if (gpsState.status != GpsTrackingStatus.RUNNING || !hasGpsLocationPermission(context)) {
+            onDispose { }
+        } else {
+            val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            val isCar = selectedVehicle.contains("car", ignoreCase = true)
+            val ecoMin = if (isCar) 55.0 else 38.0
+            val ecoMax = if (isCar) 85.0 else 62.0
+            val listener = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    val prev = lastGpsLocation
+                    var addedKm = 0.0
+                    if (prev != null) {
+                        val step = GpsOdometerStore.haversineKm(
+                            prev.latitude,
+                            prev.longitude,
+                            location.latitude,
+                            location.longitude
+                        )
+                        if (GpsOdometerStore.shouldAcceptGpsStep(step, location.accuracy)) {
+                            addedKm = step
+                            lastGpsLocation = location
+                        }
+                    } else if (location.accuracy <= 60f) {
+                        lastGpsLocation = location
+                    }
+
+                    val speedKmh = if (location.hasSpeed()) {
+                        (location.speed * 3.6).coerceIn(0.0, 220.0)
+                    } else {
+                        gpsState.currentSpeedKmh
+                    }
+                    val nextTripKm = gpsState.tripKm + addedKm
+                    val parsedFuel = gpsFuelUsedInput.toDoubleOrNull()?.takeIf { it > 0.0 }
+                    val reading = GpsOdometerStore.computeLiveMileage(
+                        tripKm = nextTripKm,
+                        fuelLiters = parsedFuel,
+                        currentSpeedKmh = speedKmh,
+                        baselineKmPerL = gpsBaselineKmPerL,
+                        ecoMinKmh = ecoMin,
+                        ecoMaxKmh = ecoMax,
+                        isTrackingActive = true
+                    )
+                    val nextSpeedHist = (gpsState.speedHistory + speedKmh).takeLast(24)
+                    val nextMileageHist = (gpsState.mileageHistory + (reading.kmPerL ?: gpsBaselineKmPerL)).takeLast(24)
+                    gpsState = gpsState.copy(
+                        currentSpeedKmh = speedKmh,
+                        maxSpeedKmh = max(gpsState.maxSpeedKmh, speedKmh),
+                        tripKm = nextTripKm,
+                        accuracyMeters = location.accuracy,
+                        startLat = gpsState.startLat ?: location.latitude,
+                        startLng = gpsState.startLng ?: location.longitude,
+                        endLat = location.latitude,
+                        endLng = location.longitude,
+                        speedHistory = nextSpeedHist,
+                        mileageHistory = nextMileageHist
+                    )
+                }
+            }
+            registerGpsLocationUpdates(context, locationManager, listener)
+            onDispose {
+                runCatching { locationManager?.removeUpdates(listener) }
+            }
+        }
     }
 
     // Quick Calculator state
@@ -171,6 +395,7 @@ fun MileageCalculatorScreen(
     LaunchedEffect(autoOpenOdometerScanner) {
         if (autoOpenOdometerScanner) {
             activeTab = 1
+            fuelSubTab = 0
             showLogFillDialog = true
             scanTarget = OdoScanTarget.LOG_FILL_ODO
             showScanSourceDialog = true
@@ -261,7 +486,7 @@ fun MileageCalculatorScreen(
             )
         },
         floatingActionButton = {
-            if (activeTab == 1) {
+            if (activeTab == 1 && fuelSubTab == 0) {
                 ExtendedFloatingActionButton(
                     onClick = {
                         editingEntry = null
@@ -276,7 +501,7 @@ fun MileageCalculatorScreen(
                     Spacer(Modifier.width(6.dp))
                     Text("Log Fill-Up", fontWeight = FontWeight.SemiBold)
                 }
-            } else if (activeTab == 2) {
+            } else if (activeTab == 1 && fuelSubTab == 1) {
                 ExtendedFloatingActionButton(
                     onClick = { showAddLabEventDialog = true },
                     shape = RoundedCornerShape(24.dp),
@@ -313,8 +538,8 @@ fun MileageCalculatorScreen(
                     val activePillText = pal.ptx
                     listOf(
                         Triple("Calc", Icons.Default.Calculate, 0),
-                        Triple("Fuel Log (${entries.size})", Icons.Default.LocalGasStation, 1),
-                        Triple("Lab (${countPairedLabEntries(labEvents)})", Icons.Default.Science, 2)
+                        Triple("Fuel & Reserve", Icons.Default.LocalGasStation, 1),
+                        Triple("GPS Trip", Icons.Outlined.Speed, 2)
                     ).forEach { (label, icon, idx) ->
                         val isSel = activeTab == idx
                         val pillBg by animateColorAsState(
@@ -349,10 +574,27 @@ fun MileageCalculatorScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                if (idx == 2 && gpsState.status == GpsTrackingStatus.RUNNING) {
+                                    Spacer(Modifier.width(5.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(pal.ok)
+                                    )
+                                }
                             }
                         }
                     }
                 }
+            }
+
+            if (gpsState.status == GpsTrackingStatus.RUNNING && activeTab != 2) {
+                LiveGpsActiveBanner(
+                    gpsState = gpsState,
+                    pal = pal,
+                    onOpenGpsTab = { activeTab = 2 }
+                )
             }
 
             if (activeTab == 0) {
@@ -388,6 +630,59 @@ fun MileageCalculatorScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    // Quick bridge from latest saved GPS trip
+                    val latestGpsForVehicle = savedGpsTrips.firstOrNull {
+                        it.vehicleName.equals(selectedVehicle, ignoreCase = true)
+                    }
+                    if (latestGpsForVehicle != null) {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = pal.s1,
+                                border = BorderStroke(1.dp, pal.bd),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        startOdoInput = Money.formatNumber(latestGpsForVehicle.startOdoKm, maxDecimals = 1, grouped = false)
+                                        endOdoInput = Money.formatNumber(latestGpsForVehicle.endOdoKm, maxDecimals = 1, grouped = false)
+                                        useOdometerMode = true
+                                        Toast.makeText(
+                                            context,
+                                            "Loaded GPS trip (+${Money.formatNumber(latestGpsForVehicle.distanceKm, maxDecimals = 2, grouped = false)} km)",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.Speed, contentDescription = null, tint = pal.ok, modifier = Modifier.size(16.dp))
+                                        Text(
+                                            text = "Pull latest GPS trip (+${Money.formatNumber(latestGpsForVehicle.distanceKm, maxDecimals = 2, grouped = false)} km)",
+                                            color = pal.t1,
+                                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    Text(
+                                        text = "Use",
+                                        color = pal.blue,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     // Card 1: Instant Mileage Calculator (Extracted to MileageTripCostAndDialogsHost.kt)
                     item {
                         MileageQuickCalculatorCard(
@@ -458,7 +753,50 @@ fun MileageCalculatorScreen(
                     item { Spacer(Modifier.height(28.dp)) }
                 }
             } else if (activeTab == 1) {
-                // ==================== TAB 1: VEHICLE FUEL LOG & HISTORY ====================
+                // ==================== TAB 1: UNIFIED FUEL LOG & RESERVE LAB ====================
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = pal.s1,
+                    border = BorderStroke(1.dp, pal.bd),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(
+                            "Fuel Log (${entries.size})" to 0,
+                            "Reserve Lab (${countPairedLabEntries(labEvents)})" to 1
+                        ).forEach { (subLabel, subIdx) ->
+                            val isSubSel = fuelSubTab == subIdx
+                            Surface(
+                                shape = RoundedCornerShape(11.dp),
+                                color = if (isSubSel) pal.s2 else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { fuelSubTab = subIdx }
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = subLabel,
+                                        color = if (isSubSel) pal.t1 else pal.t2,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (fuelSubTab == 0) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
@@ -1064,8 +1402,8 @@ fun MileageCalculatorScreen(
                         }
                     }
                 }
-            } else {
-                // ==================== TAB 2: ISOLATED RESERVE LAB ====================
+                } else {
+                // ==================== SUB-TAB 1: RESERVE LAB ====================
                 val labFallback = if (selectedVehicle.contains("car", ignoreCase = true)) 15.5 else 42.0
                 val customRateParsed = labCustomRateInput.toDoubleOrNull()?.takeIf { it > 0.0 }
                 val labSummary = remember(selectedVehicle, labEvents, labBaselineMode, customRateParsed, labFallback) {
@@ -1145,6 +1483,47 @@ fun MileageCalculatorScreen(
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
+                    }
+                )
+                }
+            } else {
+                // ==================== TAB 2: GPS ODOMETER & SPEEDOMETER ====================
+                GpsOdometerTabContent(
+                    pal = pal,
+                    vehicles = vehicles,
+                    selectedVehicle = selectedVehicle,
+                    onSelectVehicle = { selectedVehicle = it },
+                    baseOdometerKm = gpsBaseOdometerKm,
+                    fuelLogLatestOdoKm = fuelLogLatestOdoKm,
+                    baselineKmPerL = gpsBaselineKmPerL,
+                    remainingReserveKm = gpsRemainingReserveKm,
+                    currencySymbol = currencySymbol,
+                    gpsState = gpsState,
+                    fuelUsedInput = gpsFuelUsedInput,
+                    onFuelUsedChange = { gpsFuelUsedInput = it },
+                    fuelPriceInput = gpsFuelPriceInput,
+                    onFuelPriceChange = { gpsFuelPriceInput = it },
+                    savedTrips = savedGpsTrips,
+                    onStartOrPause = { toggleGpsStartOrPause() },
+                    onEndAndSave = { finishAndSaveGpsTrip() },
+                    onSetOdometer = { newOdo ->
+                        GpsOdometerStore.setOdometerKm(context, selectedVehicle, newOdo)
+                        gpsBaseOdometerKm = newOdo
+                        if (gpsState.status != GpsTrackingStatus.IDLE) {
+                            gpsState = gpsState.copy(startOdoKm = newOdo)
+                        }
+                        Toast.makeText(
+                            context,
+                            "Odometer set to ${Money.formatNumber(newOdo)} km",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
+                    onLoadTripToCalc = { trip ->
+                        startOdoInput = Money.formatNumber(trip.startOdoKm, maxDecimals = 1, grouped = false)
+                        endOdoInput = Money.formatNumber(trip.endOdoKm, maxDecimals = 1, grouped = false)
+                        useOdometerMode = true
+                        activeTab = 0
+                        Toast.makeText(context, "Loaded GPS trip into Calculator", Toast.LENGTH_SHORT).show()
                     }
                 )
             }
@@ -1300,6 +1679,69 @@ fun MileageCalculatorScreen(
                 }
             }
         )
+    }
+
+    val finishedTrip = completedGpsTrip
+    if (finishedTrip != null) {
+        GpsTripSummarySheet(
+            trip = finishedTrip,
+            pal = pal,
+            onDone = { completedGpsTrip = null },
+            onOpenInCalculator = {
+                startOdoInput = Money.formatNumber(finishedTrip.startOdoKm, maxDecimals = 1, grouped = false)
+                endOdoInput = Money.formatNumber(finishedTrip.endOdoKm, maxDecimals = 1, grouped = false)
+                useOdometerMode = true
+                activeTab = 0
+                completedGpsTrip = null
+            },
+            onLogFillUp = {
+                editingEntry = null
+                logFillOdoInput = Money.formatNumber(finishedTrip.endOdoKm, maxDecimals = 1, grouped = false)
+                activeTab = 1
+                fuelSubTab = 0
+                showLogFillDialog = true
+                completedGpsTrip = null
+            }
+        )
+    }
+}
+
+private fun hasGpsLocationPermission(context: Context): Boolean {
+    val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+    val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+    return fine || coarse
+}
+
+@SuppressLint("MissingPermission")
+private fun registerGpsLocationUpdates(
+    context: Context,
+    locationManager: LocationManager?,
+    listener: LocationListener
+) {
+    if (locationManager == null || !hasGpsLocationPermission(context)) return
+    runCatching {
+        if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+            locationManager.requestLocationUpdates(
+                LocationManager.GPS_PROVIDER,
+                1000L,
+                2f,
+                listener,
+                Looper.getMainLooper()
+            )
+        }
+    }
+    runCatching {
+        if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+            locationManager.requestLocationUpdates(
+                LocationManager.NETWORK_PROVIDER,
+                2000L,
+                5f,
+                listener,
+                Looper.getMainLooper()
+            )
+        }
     }
 }
 
